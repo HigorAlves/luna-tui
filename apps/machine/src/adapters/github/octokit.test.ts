@@ -377,11 +377,11 @@ describe("OctokitGitHub", () => {
 
   it("speaks gh pr checks' vocabulary for check runs and statuses", async () => {
     const { github } = stub({
-      "checks.listForRef": { check_runs: [{ name: "build", status: "completed", conclusion: "success", html_url: "u1" }, { name: "e2e", status: "in_progress", conclusion: null, html_url: null }] },
+      "checks.listForRef": { check_runs: [{ name: "build", status: "completed", conclusion: "success", html_url: "u1", started_at: "2026-01-01T10:00:00Z", completed_at: "2026-01-01T10:20:00Z" }, { name: "e2e", status: "in_progress", conclusion: null, html_url: null }] },
       "repos.getCombinedStatusForRef": { statuses: [{ context: "lint", state: "failure", target_url: null }] },
     });
     expect(await github.prChecks("o/a", "feat/x")).toEqual([
-      { name: "build", state: "SUCCESS", link: "u1" },
+      { name: "build", state: "SUCCESS", link: "u1", startedAt: "2026-01-01T10:00:00Z", completedAt: "2026-01-01T10:20:00Z" },
       { name: "e2e", state: "IN_PROGRESS", link: null },
       { name: "lint", state: "FAILURE", link: null },
     ]);

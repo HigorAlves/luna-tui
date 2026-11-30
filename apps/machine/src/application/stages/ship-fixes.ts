@@ -64,6 +64,10 @@ export interface ReviewLoop {
     bringBack: (cardPath: string, freshPath: string, branch: string, from: string) => Promise<{ ok: boolean; reason?: string }>;
     remove: (path: string) => Promise<void>;
     keep?: (path: string, taskId: string, runId: string) => Promise<void>;
+    /** Keeps `sha` (a merge commit of the fresh clone) in the card's repository as `ref`, so a later round can start from it; false when it could not. */
+    keepResolution?: (cardPath: string, freshPath: string, sha: string, ref: string) => Promise<boolean>;
+    /** Brings `ref` from the card's repository into the fresh clone; the commit it names, or null when there is none. */
+    takeResolution?: (cardPath: string, freshPath: string, ref: string) => Promise<string | null>;
   };
   /** Runs git (default: the real one); tests inject a recorder. */
   exec?: GitExec;

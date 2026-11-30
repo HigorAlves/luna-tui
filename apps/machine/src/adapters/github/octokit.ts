@@ -941,7 +941,7 @@ export class OctokitGitHub implements GitHub {
       call(`listing the statuses on ${ref}`, () => this.octokit.rest.repos.getCombinedStatusForRef({ owner, repo, ref, per_page: 100 })),
     ]);
     return [
-      ...runs.data.check_runs.map((run) => ({ name: run.name, state: checkRunState(run), link: run.html_url, startedAt: run.started_at ?? null, completedAt: run.completed_at ?? null })),
+      ...runs.data.check_runs.map((run) => ({ name: run.name, state: checkRunState(run), link: run.html_url, ...(run.started_at ? { startedAt: run.started_at } : {}), ...(run.completed_at ? { completedAt: run.completed_at } : {}) })),
       ...statuses.data.statuses.map((s) => ({ name: s.context, state: s.state.toUpperCase(), link: s.target_url })),
     ];
   }

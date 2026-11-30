@@ -252,6 +252,59 @@ describe("mergeRound: a branch that no longer merges", () => {
     expect(git(w.remote, "rev-parse", "refs/heads/card")).toBe(w.before);
   });
 
+  it("starts the next round from the kept resolution after a failed one: the same conflicts are not resolved again", async () => {
+    const w = await world("conflict");
+    let calls = 0;
+    const first = deps(w, (path) => writeFileSync(join(path, "doc.md"), `one\nresolved, call ${++calls}\nthree\n`));
+    // The first round's resolution stands, its checks stay red through every repair round: the round stops.
+    (first.d.loop.checks as ReturnType<typeof vi.fn>).mockResolvedValue({ outcome: "fail", detail: { error: "unit tests failed" } });
+    const stopped = await mergeRound(first.d, first.context, input(w));
+    expect(stopped.ok).toBe(false);
+    expect(first.runPack).toHaveBeenCalledTimes(4);
+    // Back on the card's own head, the remote untouched; the resolution is kept under the base's name.
+    expect(wgit(w.workspace.path, "rev-parse", "HEAD")).toBe(w.before);
+    // The next round: the pack is never asked for the resolution again, the checks run on the kept state and pass.
+    const next = deps(w, () => {
+      throw new Error("the pack must not be asked to resolve the same conflicts again");
+    });
+    const out = await mergeRound(next.d, next.context, input(w));
+    expect(out).toMatchObject({ ok: true, resolved: ["doc.md"] });
+    expect(next.runPack).not.toHaveBeenCalled();
+    const head = git(w.remote, "rev-parse", "refs/heads/card");
+    expect(wgit(w.workspace.path, "rev-list", "--parents", "-n", "1", head).split(" ").slice(1)).toEqual([w.before, w.base]);
+    // What the last repair round left is what ships, not a fresh resolution.
+    expect(wgit(w.workspace.path, "show", `${head}:doc.md`)).toBe("one\nresolved, call 4\nthree");
+  });
+
+  it("ignores a kept resolution made for another head of the card", async () => {
+    const w = await world("conflict");
+    const first = deps(w, (path) => writeFileSync(join(path, "doc.md"), "one\nold resolution\nthree\n"));
+    (first.d.loop.checks as ReturnType<typeof vi.fn>).mockResolvedValue({ outcome: "fail", detail: { error: "red" } });
+    await mergeRound(first.d, first.context, input(w));
+    // The card moved: a new commit of its own, so the kept merge no longer has this head as a parent.
+    writeFileSync(join(w.workspace.path, "other.md"), "card change\n");
+    wgit(w.workspace.path, "commit", "-q", "-am", "card: more");
+    const moved = wgit(w.workspace.path, "rev-parse", "HEAD");
+    const next = deps({ ...w, before: moved }, (path) => writeFileSync(join(path, "doc.md"), "one\nnew resolution\nthree\n"));
+    const out = await mergeRound(next.d, next.context, input(w));
+    expect(out).toMatchObject({ ok: true });
+    expect(next.runPack).toHaveBeenCalledTimes(1);
+  });
+
+  it("with no PR yet (the end of Build) merges on the card alone: nothing is pushed, no PR is read, the base is recorded", async () => {
+    const w = await world("conflict");
+    const { d, context, runPack } = deps(w, (path) => writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n"));
+    const out = await mergeRound(d, context, { ...input(w), number: null });
+    expect(out).toMatchObject({ ok: true, resolved: ["doc.md"] });
+    expect(runPack).toHaveBeenCalledTimes(1);
+    expect(d.github.prHeadSha).not.toHaveBeenCalled();
+    expect(d.github.prFacts).not.toHaveBeenCalled();
+    const head = wgit(w.workspace.path, "rev-parse", "HEAD");
+    expect(wgit(w.workspace.path, "rev-list", "--parents", "-n", "1", head).split(" ").slice(1)).toEqual([w.before, w.base]);
+    expect(git(w.remote, "rev-parse", "refs/heads/card")).toBe(w.before);
+    expect(wgit(w.workspace.path, "rev-parse", "refs/luna/base")).toBe(w.base);
+  });
+
   it("refuses a second round's edit to a file that neither conflicted nor is the card's, and pushes nothing", async () => {
     const w = await world("conflict");
     let calls = 0;

@@ -38,6 +38,7 @@ import { setupRunner } from "../application/stages/setup.ts";
 import { mergeRunner } from "../application/stages/ship.ts";
 import { shipWatchRunner } from "../application/stages/ship-watch.ts";
 import { type ReviewLoop, type ShipDecide } from "../application/stages/ship-fixes.ts";
+import { withBaseMerge } from "../application/stages/base-merge.ts";
 import { mergeRound } from "../application/stages/ship-merge.ts";
 import type { DeliverDeps } from "../application/stages/deliver.ts";
 import { type ShipMonitorDeps, shipMonitor } from "../application/stages/ship-monitor.ts";
@@ -78,7 +79,7 @@ import { keepFolder } from "../application/kept-sandboxes.ts";
 import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "../adapters/git/clone.ts";
 import { at } from "../adapters/git/machine-repo.ts";
 import { repoPrivateOf } from "../application/design-publish.ts";
-import { HOST_GIT, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "../adapters/git/worktree.ts";
+import { HOST_GIT, probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "../adapters/git/worktree.ts";
 import { checkpointPush } from "../application/stages/checkpoint.ts";
 import { judgeRedCheck } from "../application/stages/build-watch.ts";
 import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "../application/stages/sweep.ts";
@@ -791,6 +792,18 @@ export async function buildRealStages(
   };
   const resolveConflicts: DeliverDeps["resolveConflicts"] = (context, input) =>
     mergeRound({ github, loop: reviewLoop, policies, evidence: { load: evidenceDeps.load, save: saveEvidence, publish: publishByPolicy, store: evidenceStore }, stateDir: config.stateDir }, context, input);
+  // The end of Build: a branch that conflicts with its base is merged now, so Verify proves the merged tree (`withBaseMerge`). The default branch is GitHub's answer for the slug.
+  if (real.implementing) {
+    real.implementing = withBaseMerge(real.implementing, {
+      probe: async (context) => {
+        const { worktreePath, repoPath } = context.task;
+        const slug = worktreePath ? await originSlugOf(worktreePath) : null;
+        if (!worktreePath || !slug) return null;
+        return probeBaseConflict(exec, worktreePath, repoPath ?? worktreePath, () => github.defaultBranch(slug).catch(() => null));
+      },
+      mergeRound: (context, input) => resolveConflicts!(context, { ...input, slug: input.slug }),
+    });
+  }
   return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, checksExec, proofRig, shipGateProbe: shipGateProbe({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
 }
 

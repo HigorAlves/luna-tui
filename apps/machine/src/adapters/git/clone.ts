@@ -414,6 +414,37 @@ export async function bringBack(cardPath: string, freshPath: string, branch: str
   }
 }
 
+const KEPT_REF = /^refs\/luna\/merge\/[0-9a-f]{40,64}$/;
+const STAGING_REF = "refs/luna/kept-merge";
+
+/**
+ * Keeps a merge commit of a fresh workspace in the card's repository under `refs/luna/merge/<base>`: the fresh repository's ref is set by the
+ * machine, then fetched with every object checked, as `bringBack` fetches. Nothing of the card's branch changes. False when it could not be kept.
+ */
+export async function keepResolution(cardPath: string, freshPath: string, sha: string, ref: string): Promise<boolean> {
+  if (!/^[0-9a-f]{40,64}$/.test(sha) || !KEPT_REF.test(ref)) return false;
+  const staged = await exec("git", [...HOST_GIT, ...at(freshPath), "update-ref", STAGING_REF, sha]);
+  if (staged.code !== 0) return false;
+  try {
+    const fetched = await exec("git", [...HOST_GIT, ...at(cardPath), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", machineGitDir(freshPath), `+${STAGING_REF}:${ref}`], { timeoutMs: CLONE_TIMEOUT_MS });
+    return fetched.code === 0;
+  } finally {
+    await exec("git", [...HOST_GIT, ...at(freshPath), "update-ref", "-d", STAGING_REF]);
+  }
+}
+
+/** The reverse: the commit `ref` names in the card's repository, brought into the fresh workspace's (never checked out); null when the card has none. */
+export async function takeResolution(cardPath: string, freshPath: string, ref: string): Promise<string | null> {
+  if (!KEPT_REF.test(ref)) return null;
+  const named = await exec("git", [...HOST_GIT, ...at(cardPath), "rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+  const sha = named.code === 0 ? named.stdout.trim() : "";
+  if (!/^[0-9a-f]{40,64}$/.test(sha)) return null;
+  const fetched = await exec("git", [...HOST_GIT, ...at(freshPath), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", machineGitDir(cardPath), `+${ref}:${STAGING_REF}`], { timeoutMs: CLONE_TIMEOUT_MS });
+  if (fetched.code !== 0) return null;
+  await exec("git", [...HOST_GIT, ...at(freshPath), "update-ref", "-d", STAGING_REF]);
+  return sha;
+}
+
 /** The fresh workspace Verify runs on, beside the card's as `<card>.verify-<run>`: made at the card's head, brought back as a fast-forward, removed with its repository. */
 export const hostFreshWorkspace = {
   async make(cardPath: string, branch: string, runId: string, options?: { reuse?: boolean }): Promise<{ path: string; commit: string }> {
@@ -429,6 +460,8 @@ export const hostFreshWorkspace = {
     return { path, commit };
   },
   bringBack: (cardPath: string, freshPath: string, branch: string, from: string) => bringBack(cardPath, freshPath, branch, from),
+  keepResolution,
+  takeResolution,
   async remove(path: string): Promise<void> {
     removeClone(path);
   },
