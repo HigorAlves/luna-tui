@@ -118,6 +118,13 @@ describe("a PR review's draft sent back", () => {
     expect(await decide(id, { decision: "sent_back", reason: "again" })).toMatchObject({ status: 200, body: { state: "escalated", reason: "the card could not be moved to the PR's current head" } });
   });
 
+  it("stops the card with GitHub's words when the verdict's post is refused, and an approval tries again", async () => {
+    const { id } = await atVerdict();
+    stubs.plan("shipping", { outcome: "escalated", detail: { reason: "the review of abc1234 was not posted: 422" } });
+    expect(await decide(id, { decision: "approved", gate: await served(id) })).toMatchObject({ status: 200, body: { state: "escalated", reason: "the review of abc1234 was not posted: 422" } });
+    expect(await decide(id, { decision: "approved", gate: await served(id) })).toMatchObject({ status: 200, body: { state: "pr_watch" } });
+  });
+
   it("with none, drops the draft and keeps watching the PR", async () => {
     for (const body of [{}, { reason: null }, { reason: "   " }, { comment: "" }]) {
       const { id, handed } = await atVerdict();

@@ -435,3 +435,43 @@ describe("leaving out what nobody reviews", () => {
     expect(result.detail).not.toHaveProperty("skipped");
   });
 });
+
+describe("the commit a review is posted on", () => {
+  const answer = { verdict: "approve", summary: "Fine.", findings: [], comments: [] };
+  const at = (oid: string) => ({ commits: { nodes: [{ commit: { oid, statusCheckRollup: null } }] } });
+  const payloadOf = (result: StageResult) => (result.requested![0] as { payload: Record<string, unknown> }).payload;
+  const run = async (opts: { localDiff?: PrReviewDeps["localDiff"]; headOf?: PrReviewDeps["headOf"] }) => {
+    const github = fakeGitHub({ prFacts: async () => ({ ...node, ...at("listed1") }) as never, prDiff: async () => "diff --git a/a.ts b/a.ts\n+x\n", prFiles: async () => [], prComments: async () => [] });
+    const { context } = setup(null);
+    return payloadOf(await prReviewRunner({ github, runPack: async () => ({ outcome: "pass", detail: { answer } }), ...opts })(context));
+  };
+
+  it("keeps on the draft the commit that was read: the card's head when host git made the diff", async () => {
+    expect(await run({ localDiff: async () => "diff --git a/a.ts b/a.ts\n+x\n", headOf: async (path) => `${path}-head` })).toMatchObject({ headSha: "/wt-head" });
+  });
+
+  it("keeps the head GitHub had when it gave the diff itself", async () => {
+    expect(await run({ headOf: async () => "stale" })).toMatchObject({ headSha: "listed1" });
+  });
+
+  const approval = (payload: Record<string, unknown>): ApprovalRow =>
+    ({ id: "a1", taskId: "t1", kind: "awaiting_ship", requested: { actions: [{ kind: "pr_review_post", target: node.url, payload }] }, decision: "approved", reason: null, response: null, createdAt: new Date(), decidedAt: new Date() }) as ApprovalRow;
+
+  it("posts the review on that commit, so a later push is not covered by it", async () => {
+    const github = fakeGitHub({ postReview: async () => {} });
+    const { context } = setup(null);
+    await postVerdictRunner({ github })({ ...context, stage: "shipping", approvals: [approval({ event: "APPROVE", body: "LGTM", comments: [], headSha: "abc1234def" })] });
+    expect(github.postReview).toHaveBeenCalledWith("o/a", 12, { event: "APPROVE", body: "LGTM", comments: [], commitId: "abc1234def" });
+  });
+
+  it("stops for you with GitHub's words when it refuses that commit, and never posts without it", async () => {
+    const github = fakeGitHub({ postReview: async () => { throw new Error("posting a review on o/a#12 failed (422): No commit found for SHA"); } });
+    const { context } = setup(null);
+    const threadReplies = [{ threadId: "T1", body: "a", resolve: true }];
+    const result = await postVerdictRunner({ github })({ ...context, stage: "shipping", approvals: [approval({ event: "APPROVE", body: "s", comments: [], threadReplies, headSha: "abc1234def" })] });
+    expect(result.outcome).toBe("escalated");
+    expect(String(result.detail?.reason)).toMatch(/abc1234.*No commit found/);
+    expect(github.postReview).toHaveBeenCalledTimes(1);
+    expect(github.calls.map((c) => c[0])).toEqual(["postReview"]);
+  });
+});

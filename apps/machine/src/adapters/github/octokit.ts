@@ -645,7 +645,7 @@ export class OctokitGitHub implements GitHub {
   async postReview(slug: string, number: number, review: ReviewPost): Promise<void> {
     const { owner, repo } = repoRef(slug);
     await call(`posting a review on ${slug}#${number}`, () =>
-      this.octokit.rest.pulls.createReview({ owner, repo, pull_number: number, event: review.event, body: review.body, comments: review.comments }),
+      this.octokit.rest.pulls.createReview({ owner, repo, pull_number: number, event: review.event, body: review.body, comments: review.comments, ...(review.commitId ? { commit_id: review.commitId } : {}) }),
     );
   }
 

@@ -659,6 +659,7 @@ export async function buildRealStages(
       github,
       localDiff: ({ repoPath, baseRef, worktree }) => localPrDiff(repoPath, baseRef, worktree),
       syncHead: syncPrHead,
+      headOf: headCommit,
       compliance,
       // The security, migration, infrastructure and second-opinion passes: sub-runs of their own packs, all at once beside the main review. Each reads a read-only clone of its own, cloned from the card's repository at the PR's head (what the main reviewer reads), so the card's folder is never touched; finding_confirm is bound late like Verify's decisions.
       helpers: {

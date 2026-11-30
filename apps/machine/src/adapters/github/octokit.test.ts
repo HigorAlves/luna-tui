@@ -981,3 +981,13 @@ describe("OctokitGitHub: more review threads than a page", () => {
     expect((await github.prThreads("o/a", 3)).map((t) => t.id)).toEqual(["T3"]);
   });
 });
+
+describe("OctokitGitHub: the commit a review is on", () => {
+  it("sends commit_id when the review names one, and none otherwise", async () => {
+    const { github, calls } = stub({ "pulls.createReview": {} });
+    await github.postReview("o/a", 3, { event: "APPROVE", body: "b", comments: [], commitId: "abc" });
+    await github.postReview("o/a", 3, { event: "APPROVE", body: "b", comments: [] });
+    expect(calls[0]![1]).toEqual({ owner: "o", repo: "a", pull_number: 3, event: "APPROVE", body: "b", comments: [], commit_id: "abc" });
+    expect(calls[1]![1]).not.toHaveProperty("commit_id");
+  });
+});

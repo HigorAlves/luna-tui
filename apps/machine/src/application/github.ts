@@ -81,6 +81,8 @@ export interface ReviewPost {
   event: "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
   body: string;
   comments: Array<{ path: string; line: number; side: "RIGHT" | "LEFT"; body: string }>;
+  /** The commit the review was read from, which GitHub records it on; left out, GitHub takes the PR's latest. */
+  commitId?: string;
 }
 
 export interface NewPr {
