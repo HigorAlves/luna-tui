@@ -17,8 +17,8 @@ export function redAfter(red: ReadonlySet<string>, prs: readonly PullRequest[]):
 }
 
 /**
- * What changed from `before` to `after`, stamped `at`. `red` is `redAfter` up to `before`; `unread` names the PRs `before` could
- * not read at all, which are no news when they turn up. The first poll (`before` never polled) has
+ * What changed from `before` to `after`, stamped `at`. `red` is `redAfter` up to `before`; `unread` names the PRs not read
+ * once since the first poll, which are no news when they turn up. The first poll (`before` never polled) has
  * nothing to compare with: the digest sums it up instead of one line per open PR. A PR first seen
  * now raises only a review asked of you; the rest need a before to change from.
  */

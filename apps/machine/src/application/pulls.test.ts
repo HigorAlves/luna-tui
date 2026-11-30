@@ -703,6 +703,21 @@ describe("GitHubPulls: what the inbox says out loud", () => {
     expect(said).toEqual([]);
   });
 
+  it("announces a review newly asked of you once it reads, though its first read failed", async () => {
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, theirs), 2: node(2, theirs) } };
+    const { said, poll } = listening(world);
+    await poll();
+    world.hits = [hit(1), hit(2)];
+    world.factsErrors = { 2: "boom (502)" };
+    await poll();
+    await poll();
+    expect(said).toEqual([]);
+    world.factsErrors = {};
+    await poll();
+    await poll();
+    expect(said).toEqual(["review_requested 2"]);
+  });
+
   it("keeps a PR ready to merge while GitHub works out mergeability on the same head", async () => {
     const ready = { mergeStateStatus: "CLEAN", commits: rollup("SUCCESS") };
     const world: World = { hits: [hit(1)], nodes: { 1: node(1, { ...ready, mergeStateStatus: "BLOCKED", mergeable: "MERGEABLE" }) } };

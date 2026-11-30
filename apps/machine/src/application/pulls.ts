@@ -153,7 +153,8 @@ export class GitHubPulls implements PullsPort {
   private readonly now: () => Date;
   /** The inbox's PRs that could not be read and had nothing kept to show, as the latest poll found them. */
   private unread: ReadonlySet<string> = new Set();
-  /** What activity is told against: the last poll that succeeded (never a failed one), what it could not read, and the PRs red since. */
+  /** What activity is told against: the last poll that succeeded (never a failed one), the PRs red since, and those unread ever since the
+   *  first such poll, which are no news when they turn up. */
   private told: { snapshot: PrSnapshot; unread: ReadonlySet<string>; red: ReadonlySet<string> } | null = null;
 
   constructor(private readonly options: GitHubPullsOptions) {
@@ -298,7 +299,9 @@ export class GitHubPulls implements PullsPort {
       const activity = activityOf(told.snapshot, next, at, told.red, told.unread);
       if (activity.length > 0) this.options.publishActivity?.(activity);
     }
-    this.told = { snapshot: next, unread: this.unread, red: redAfter(told?.red ?? new Set(), next.prs) };
+    // Only what has never been read since the first poll stays quiet: a PR that turns up unread later is news once it reads.
+    const unread = told ? new Set([...told.unread].filter((k) => this.unread.has(k))) : this.unread;
+    this.told = { snapshot: next, unread, red: redAfter(told?.red ?? new Set(), next.prs) };
   }
 
 
