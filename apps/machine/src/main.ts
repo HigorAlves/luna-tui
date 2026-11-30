@@ -64,6 +64,7 @@ import { createPrTask } from "./application/pr-tasks.ts";
 import { PrWatch } from "./application/pr-watch.ts";
 import { prFollowUpRunner } from "./application/stages/pr-address.ts";
 import { postVerdictRunner } from "./application/stages/pr-review.ts";
+import { learnAtMerge } from "./application/review-truth.ts";
 import { RepoMap } from "./application/repo-map.ts";
 import { ThreadReplies } from "./application/threads.ts";
 import { noTokenJira } from "./application/jira.ts";
@@ -95,13 +96,13 @@ import { sharedWiki } from "./adapters/git/wiki.ts";
 import { questionnaireWriters } from "./application/compliance-writers.ts";
 import { Questionnaires } from "./application/questionnaires.ts";
 import { graphifyGraph } from "./adapters/graph/graphify.ts";
-import { imageExists, imageId, imageLabel, runSandbox } from "./adapters/docker/docker.ts";
+import { imageExists, imageId, imageLabel, removeContainer, runSandbox } from "./adapters/docker/docker.ts";
 import { repoSecrets } from "./adapters/credentials/repo-secrets.ts";
 import { homedir } from "node:os";
 import { removeRunNetwork } from "./adapters/docker/egress.ts";
 import { sweepRunSecrets } from "./adapters/docker/leftover-secrets.ts";
 import { LOCKFILES, type EnvRecord, envOf } from "./domain/env-hash.ts";
-import { lockfilesAt } from "./adapters/git/worktree.ts";
+import { lockfilesAt, reformattedSince } from "./adapters/git/worktree.ts";
 import { GraphWatch } from "./application/graph-watch.ts";
 import { approveRepoBase } from "./application/approve-base.ts";
 import { repoHealthOf } from "./application/repo-health.ts";
@@ -280,7 +281,7 @@ let graphImage: (repoPath: string, signal?: AbortSignal) => Promise<string> = as
 /** The fact proposer: the `fact_propose` pack, run through PackRuns once it exists (bound below). */
 const factProposer: { run: Propose | null } = { run: null };
 const economy = config.economy ? economyOver(economyStore(config.stateDir), (line) => console.warn(line), (repoPath) => finishedRunsOf(db, repoPath, config.stateDir), (repoPath) => defaultBranchFile(repoPath, [CONTEXT_FILE])) : noEconomy();
-const graph = graphifyGraph({ stateDir: config.stateDir, image: (repoPath, signal) => graphImage(repoPath, signal), imageId, graphifyVersion: () => imageLabel(config.runnerImage, "dev.hardness.graphify"), worktreesDir: config.worktreesDir, sandbox: runSandbox, limitsOf: async (repoPath) => sandboxSizeOf(await policies.for(repoPath), "trusted") });
+const graph = graphifyGraph({ stateDir: config.stateDir, image: (repoPath, signal) => graphImage(repoPath, signal), imageId, graphifyVersion: () => imageLabel(config.runnerImage, "dev.hardness.graphify"), worktreesDir: config.worktreesDir, sandbox: runSandbox, removeStale: removeContainer, limitsOf: async (repoPath) => sandboxSizeOf(await policies.for(repoPath), "trusted") });
 /** The graph watch, built below once the pipeline and the repo map exist; a stage with no graph asks it for a first build. */
 let graphWatch: GraphWatch | null = null;
 /** Each engine's credential as every part of the machine sees it: an engine on a runtime
@@ -425,6 +426,8 @@ const realVerifyRunner = verifyRunner({
   fresh: keptFresh,
   // A failing check is asked again on the base, in a throwaway clone: a failure that is there too is the environment's, not the card's.
   baseline: hostBaselineWorkspace,
+  // A locked test the formatter reflowed: the review's findings on it are dropped (DISC-53).
+  reformattedTests: reformattedSince,
   // The environment Build recorded, and the one Verify's fresh clone has.
   buildEnv: async (taskId) => {
     const env = (await pipeline.latestStageFinish(taskId, "implementing"))?.detail?.env as EnvRecord | undefined;
@@ -458,7 +461,7 @@ const runnerFor = buildRunnerFor({
       exec,
       latestAnswer: async (taskId) => (await pipeline.latestStageFinish(taskId, "addressing"))?.detail?.answer,
     }),
-    postVerdictRunner: postVerdictRunner({ github }),
+    postVerdictRunner: postVerdictRunner({ github, truth: decisionTruth, stateDir: config.stateDir }),
   },
 });
 
@@ -659,6 +662,8 @@ const prWatch = new PrWatch({
     if (task.repoPath && task.worktreePath && task.source?.kind === "github_pr") await syncPrHead(task.repoPath, task.source.headRef, task.worktreePath);
   },
   send: (id, what, key) => pipeline.prWatch(id, what, key),
+  // A review's resolved threads still resolved at the merge confirm the decisions that resolved them.
+  onMerged: (card, source) => (card.route === "review" ? learnAtMerge({ stateDir: config.stateDir, truth: decisionTruth, github }, card.id, source.repo, source.number) : Promise.resolve()),
   policy: async (repoPath) => (repoPath ? (await policies.for(repoPath)).factory.review : FACTORY_DEFAULTS.review),
 });
 const prTasks = {

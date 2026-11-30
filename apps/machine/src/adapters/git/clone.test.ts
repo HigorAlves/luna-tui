@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { bringBack, copiedSettings, hostBaselineWorkspace, inUseClones, removeLeftovers, ensureClone, ensurePrClone, syncPrHead, freshClone, isClone, isFreshWorkspace, moveToClone, publishBranch, readCopy, removeClone, reviewClone, localPrDiff, ownCommitsSince, unpushedCommits } from "./clone.ts";
+import { bringBack, copiedSettings, ensureClone, ensurePrClone, freshClone, hostBaselineWorkspace, inUseClones, isClone, isFreshWorkspace, localPrDiff, moveToClone, ownCommitsSince, publishBranch, readCopy, removeCardSiblings, removeClone, removeLeftovers, reviewClone, syncPrHead, unpushedCommits } from "./clone.ts";
 import { configureMachineRepos, machineGitDir, machineRepoRoot } from "./machine-repo.ts";
 import { branchBase, changedPaths, commitAll, ensureWorktree, nestedLockfilesAt, removeWorktree, scopeStartOf, workspaceFor } from "./worktree.ts";
 
@@ -103,6 +103,30 @@ describe("a card's workspace is a folder and a repository of the machine's", () 
     const workspace = workspaceFor(task, repo, dir);
     await ensureClone(repo, workspace);
     expect(wgit(workspace.path, "remote", "get-url", "origin")).toBe(repo);
+  });
+
+  it("answers the card's own fork point when the user's branch is behind its remote, not where the local branch stands (DISC-53: develop was 19 behind origin)", async () => {
+    const { repo, dir, remote } = withRemote("clone-");
+    const old = git(repo, "rev-parse", "HEAD");
+    // Someone else moves origin/main on; the user fetches but never pulls.
+    const other = join(dir, "..", "other");
+    execFileSync("git", ["clone", "-q", remote, other]);
+    writeFileSync(join(other, "infra.tfvars"), "x = 1\n");
+    git(other, "add", "-A");
+    git(other, "commit", "-q", "-m", "chore: someone else's change");
+    git(other, "push", "-q", "origin", "main");
+    git(repo, "fetch", "-q", "origin");
+    const upstream = git(repo, "rev-parse", "refs/remotes/origin/main");
+    // The card was cut from the remote's tip, and adds its own commit.
+    const workspace = workspaceFor(task, repo, dir);
+    await ensureClone(repo, workspace);
+    wgit(workspace.path, "fetch", "-q", remote, "main");
+    wgit(workspace.path, "reset", "-q", "--hard", upstream);
+    writeFileSync(join(workspace.path, "b.txt"), "b\n");
+    await commitAll(workspace.path, "feat: b");
+    expect(git(repo, "rev-parse", "HEAD")).toBe(old);
+    expect(await branchBase(workspace.path, repo)).toBe(upstream);
+    expect(await changedPaths(workspace.path, repo)).toEqual(["b.txt"]);
   });
 
   it("answers branchBase and changedPaths as a worktree did, even after the repository moved on", async () => {
@@ -353,14 +377,16 @@ describe("a fresh workspace for Verify and fixes", () => {
     expect(existsSync(join(path, ".git"))).toBe(false);
   });
 
-  it("makes a throwaway workspace at the base beside the card's, without the card's change, and removes it with its repository", async () => {
+  it("makes a workspace at the base beside the card's, one per base commit, without the card's change; it outlives the round and goes with the card's siblings", async () => {
     const { workspace, sha } = await card();
     const base = wgit(workspace.path, "rev-parse", `${sha}~1`);
     const made = await hostBaselineWorkspace.clone(workspace.path, workspace.branch, "run-1-base", base);
-    expect(made.path).toBe(`${workspace.path}.base-run1base`);
+    expect(made.path).toBe(`${workspace.path}.base-${base.slice(0, 12)}`);
     expect(wgit(made.path, "rev-parse", "HEAD")).toBe(base);
     expect(existsSync(join(made.path, "b.txt"))).toBe(false);
     await hostBaselineWorkspace.remove(made.path);
+    expect(existsSync(made.path)).toBe(true);
+    await removeCardSiblings(workspace.path);
     expect(existsSync(made.path)).toBe(false);
     expect(existsSync(machineGitDir(made.path))).toBe(false);
   });
@@ -632,7 +658,8 @@ describe("scopeStartOf", () => {
     wgit(workspace.path, "merge", "-q", "--no-edit", "FETCH_HEAD");
     wgit(workspace.path, "update-ref", "refs/luna/base", main);
     const from = await scopeStartOf(workspace.path, repo, start);
-    expect(from).toBe(main);
+    // The card's start with main merged in (main was merged, not rebased onto): it holds main, and only the card's own change is measured.
+    expect(wgit(workspace.path, "merge-base", "--is-ancestor", main, from)).toBe("");
     expect(wgit(workspace.path, "diff", "--name-only", `${from}..HEAD`)).toBe("card.md");
     // A base ref the branch does not hold (main moved on, not merged) is not taken.
     git(repo, "commit", "-q", "--allow-empty", "-m", "later");

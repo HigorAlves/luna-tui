@@ -17,7 +17,7 @@ import type { ApprovalRow, TaskRow } from "../domain/task.ts";
 import type { StageOutcome } from "../domain/transition.ts";
 
 /** The rows a running stage may log through `emit`: the diagram's names for facts only it knows. Never a kind other code acts on (`transition`, `task.reply`...). */
-export const EMITTABLE = ["ship.event", "ship.ready", "ship.approval_needed", "evidence.published", "evidence.stale", "scenario.red", "scenario.red_check", "build.checkpoint", "build.sweep_failed", "scenario.green", "sla.reminder", "sla.escalated", "evidence.edited", "ship.override", "sandbox.egress_blocked", "design.mcp_call", "design.run", ...HELPER_EVENT_KINDS] as const;
+export const EMITTABLE = ["ship.event", "ship.ready", "ship.approval_needed", "evidence.published", "evidence.stale", "scenario.red", "scenario.red_check", "build.checkpoint", "build.sweep_failed", "build.sweep_red_on_base", "scenario.green", "sla.reminder", "sla.escalated", "evidence.edited", "ship.override", "sandbox.egress_blocked", "design.mcp_call", "design.run", ...HELPER_EVENT_KINDS] as const;
 export type EmittableKind = (typeof EMITTABLE)[number];
 
 export interface StageContext {
@@ -41,6 +41,8 @@ export interface StageContext {
   planChangedSinceTests?: boolean;
   /** For implementing: locked test files a person approved changing (the plan approved after the implementer's test change named them). */
   unlockedTests?: string[];
+  /** For implementing: files outside the plan that earlier Build runs of the card declared, in runs whose scope did not fail: still declared now. */
+  acceptedOutOfMap?: string[];
   /** For implementing: the minutes Build's budget has left; a run's time limit is the smaller of its own and this. */
   budgetMinutes?: number;
   /** For delivering: what the draft PR's body is fed, from the rows of the stages before it (the open findings, the files outside the map, each scenario's test file). */

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SecretsMissingError } from "../../adapters/docker/docker.ts";
 import { EgressUnsupportedError } from "../../adapters/docker/egress.ts";
 import { InstallFailedError } from "../install.ts";
-import { runChecks, runSweep, selectSweep } from "./sweep.ts";
+import { runChecks, runSweep, selectSweep, tailOf } from "./sweep.ts";
 
 const check = (name: string, over: Partial<CheckSpec> = {}): CheckSpec => ({ name, run: `run-${name}`, ...over });
 const names = (list: CheckSpec[]) => list.map((c) => c.name);
@@ -70,6 +70,19 @@ describe("runChecks", () => {
     expect(out.aborted).toBe(false);
   });
 
+  it("says so, with the exit code, when a check fails having printed nothing (DISC-53: three unit-test checks failed with empty tails, and no one could tell why)", async () => {
+    const out = await runChecks({
+      commands: [{ name: "killed", cmd: "k", argv: ["k"] }, { name: "silent", cmd: "s", argv: ["s"] }],
+      exec: async (c) => (c === "k" ? { code: 137, stdout: "", stderr: "" } : { code: 1, stdout: "", stderr: "" }),
+      cwd: "/w",
+      env: {},
+      stage: "implementing",
+      timeoutMs: 60_000,
+    });
+    expect(out.reports[0]!.tail).toMatch(/printed nothing and exited 137.*killed/);
+    expect(out.reports[1]!.tail).toMatch(/printed nothing and exited 1\b/);
+  });
+
   it("stops and says aborted when the stage's signal aborts", async () => {
     const controller = new AbortController();
     const out = await runChecks({ commands: [{ name: "a", cmd: "a", argv: ["a"] }], exec: async () => (controller.abort(), ok), cwd: "/w", env: {}, stage: "implementing", timeoutMs: 1000, signal: controller.signal });
@@ -94,6 +107,12 @@ describe("runSweep", () => {
   it("fails with the failing check's name and the tail of its output", async () => {
     const exec = async (_c: string, args: string[]) => (args[1]!.includes("lint") ? { code: 1, stdout: "", stderr: "lint: unexpected var" } : ok);
     expect(await runSweep(base({ exec }), input)).toMatchObject({ status: "failed", failed: [{ name: "lint", tail: "lint: unexpected var" }] });
+  });
+
+  it("hands back the full log of what ran, each command with its exit and output, for the stage's record", async () => {
+    const exec = async (_c: string, args: string[]) => (args[1]!.includes("lint") ? { code: 1, stdout: "", stderr: "lint: unexpected var" } : ok);
+    const out = await runSweep(base({ exec }), input);
+    expect(out.log?.join("\n")).toMatch(/\(exit 1\)\nlint: unexpected var/);
   });
 
   it("skips, and says so, for a repo with no checks", async () => {
@@ -186,5 +205,90 @@ describe("runSweep and the git identity", () => {
     let seen: Record<string, string | undefined> = {};
     await sweep({ name: "Ada L", email: "ada@x.dev" }, async (_c, _a, options) => ((seen = (options as { env: Record<string, string | undefined> }).env), { code: 0, stdout: "", stderr: "" }));
     expect(seen).toMatchObject({ PATH: "/bin", GIT_AUTHOR_NAME: "Ada L", GIT_AUTHOR_EMAIL: "ada@x.dev", GIT_COMMITTER_NAME: "Ada L", GIT_COMMITTER_EMAIL: "ada@x.dev" });
+  });
+});
+
+describe("tailOf: a long check output keeps its failures", () => {
+  // DISC-53: turbo's last 60 lines were all `outputs` warnings, and the implementer never saw which test failed.
+  const noise = Array.from({ length: 300 }, (_, i) => `WARNING no output files found for task @discover/pkg${i}#test:unit. Please check your \`outputs\` key in \`turbo.json\``);
+  const failing = [" FAIL  src/forms/forms.service.test.ts > save > writes the components", "AssertionError: expected 404 to be 200", " ❯ src/forms/forms.service.test.ts:42:17"];
+  const text = [...noise.slice(0, 120), ...failing, ...noise.slice(120), "ERROR run failed: command exited (1)"].join("\n");
+
+  it("ends with the failing lines from anywhere in the output, after the last lines", () => {
+    const tail = tailOf(text);
+    expect(tail).toContain("FAIL  src/forms/forms.service.test.ts > save > writes the components");
+    expect(tail).toContain("AssertionError: expected 404 to be 200");
+    expect(tail.trimEnd().split("\n").at(-1)).toMatch(/forms\.service\.test\.ts:42:17|AssertionError|FAIL/);
+    expect(tail).toContain("ERROR run failed: command exited (1)");
+  });
+
+  it("keeps the line before each failing line, where a linter names the file (DISC-53: Biome's `×` lines carry no path)", () => {
+    const biome = [...noise.slice(0, 100), "packages/domain/src/Task/index.ts:8:1 assist/source/organizeImports FIXABLE", "  × The imports and exports are not sorted.", ...noise.slice(100)].join("\n");
+    const tail = tailOf(biome);
+    expect(tail).toContain("packages/domain/src/Task/index.ts:8:1 assist/source/organizeImports FIXABLE\n  × The imports and exports are not sorted.");
+  });
+
+  it("finds a failing line the runner coloured, and keeps it without its colour codes (DISC-53: vitest's coloured FAIL never matched)", () => {
+    const coloured = [...noise.slice(0, 100), "\u001b[41m\u001b[1mFAIL\u001b[22m\u001b[49m src/forms/forms.service.test.ts > save", ...noise.slice(100)].join("\n");
+    const tail = tailOf(coloured);
+    expect(tail).toContain("FAIL src/forms/forms.service.test.ts > save");
+    expect(tail).not.toContain("\u001b[");
+  });
+
+  it("leaves out a passing test's logged errors and keeps the runner's own failure lines (DISC-53: 'Error: db down' logs pushed vitest's FAIL out)", () => {
+    const logs = Array.from({ length: 200 }, (_, i) => `@discover/api:test:unit: stderr | src/m${i}.test.ts > logs and recovers\n@discover/api:test:unit: Failed to resolve the PDF password; sealing with a random one Error: db down`);
+    const out = [...logs.slice(0, 50), "@discover/api:test:unit:  FAIL  src/forms/forms.service.test.ts > save > writes the components", "@discover/api:test:unit: AssertionError: expected 404 to be 200", ...logs.slice(50), "@discover/api:test:unit:  Test Files  1 failed | 211 passed (212)", ...noise.slice(0, 70)].join("\n");
+    const tail = tailOf(out);
+    expect(tail).toContain("FAIL  src/forms/forms.service.test.ts > save > writes the components");
+    expect(tail).toContain("AssertionError: expected 404 to be 200");
+    expect(tail).toContain("Test Files  1 failed");
+    expect(tail).not.toContain("Error: db down");
+  });
+
+  it("does not take a log line that counts failures of its own (DISC-53: 'Auth0 provisioning completed: 1 succeeded, 1 failed', 'job-1 failed')", () => {
+    const out = [...noise.slice(0, 100), "@discover/api:test:unit: Auth0 provisioning completed: 1 succeeded, 1 failed", "@discover/api:test:unit: [Worker] Aggregated PDF job job-1 failed: Error: nope", "@discover/api:test:unit: ❯ src/a.test.ts (25 tests | 2 failed) 460ms", ...noise.slice(100)].join("\n");
+    const tail = tailOf(out);
+    expect(tail).toContain("(25 tests | 2 failed)");
+    expect(tail).not.toContain("Auth0 provisioning");
+    expect(tail).not.toContain("job-1 failed");
+  });
+
+  it("keeps a run that failed with no failing test: unhandled errors, a worker that died, a heap out of memory (DISC-53: Build was handed only 'Failed: @discover/api#test:unit')", () => {
+    const crashes = [
+      "@discover/api:test:unit: ⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯",
+      "@discover/api:test:unit: Vitest caught 1 unhandled error during the test run.",
+      "@discover/api:test:unit: Error: [vitest-pool]: Timeout starting forks runner.",
+      "@discover/api:test:unit:       Errors  1 error",
+      "@discover/api:test:unit: FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory",
+      "@discover/api:test:unit: Error: Worker exited unexpectedly",
+    ];
+    const out = [...noise.slice(0, 100), ...crashes, ...noise.slice(100), "@discover/api:test:unit: Tasks: 17 successful, 18 total", "Failed: @discover/api#test:unit"].join("\n");
+    const tail = tailOf(out);
+    for (const line of crashes) expect(tail).toContain(line.replace("@discover/api:test:unit: ", ""));
+  });
+
+  it("keeps the lines that explain a failure right after it: the error and where it came from (DISC-53: 'Vitest caught 7 unhandled errors' reached the investigator without 'window is not defined' or the test file)", () => {
+    // GitHub's own layout: every line stamped, a stamp-only blank, a banner per error, the error, its stack, then where it came from.
+    const explained = [
+      "Vitest caught 7 unhandled errors during the test run.",
+      "This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.",
+      "",
+      "⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯",
+      "ReferenceError: window is not defined",
+      " ❯ ../../node_modules/react-dom/cjs/react-dom-client.development.js:17920:15",
+      " ❯ processImmediate node:internal/timers:484:21",
+      "",
+      'This error originated in "src/modules/files/__tests__/uploadModals.test.tsx" test file.',
+    ].map((l) => `2026-11-30T14:24:57.7005835Z ${l}`);
+    const out = [...noise.slice(0, 100), ...explained, ...noise.slice(100)].join("\n");
+    const tail = tailOf(out);
+    expect(tail).toContain("ReferenceError: window is not defined");
+    expect(tail).toContain("uploadModals.test.tsx");
+  });
+
+  it("is the last lines as before for a short output, or one with no failing line", () => {
+    expect(tailOf("a\nb\nc")).toBe("a\nb\nc");
+    const quiet = noise.join("\n");
+    expect(tailOf(quiet)).toBe(noise.slice(-60).join("\n"));
   });
 });

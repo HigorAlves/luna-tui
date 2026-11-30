@@ -54,6 +54,8 @@ function setup(opts: {
   docsDrift?: NonNullable<Parameters<typeof verifyRunner>[0]["docsDrift"]>;
   /** An exec that can open a session of checks sharing one set of services. */
   session?: () => Promise<{ exec: (command: string, args: string[], options?: unknown) => Promise<ExecResult>; close: () => Promise<void> }>;
+  /** The tests commit's files the repo's formatter alone changed since, and the tests commit the context names. */
+  reformatted?: string[];
 }) {
   const stateDir = mkdtempSync(join(tmpdir(), "verify-"));
   const calls: string[][] = [];
@@ -75,6 +77,7 @@ function setup(opts: {
     ...("decide" in opts ? { decide: opts.decide } : {}),
     changedPaths: async () => ("changed" in opts ? opts.changed! : null),
     ...(opts.diffSince ? { diffSince: opts.diffSince } : {}),
+    ...(opts.reformatted ? { reformattedTests: async () => opts.reformatted! } : {}),
   });
   const controller = opts.controller ?? new AbortController();
   const context: StageContext = {
@@ -84,6 +87,7 @@ function setup(opts: {
     runId: "run-1",
     approvals: opts.approvals ?? [],
     signal: controller.signal,
+    ...(opts.reformatted ? { testsCommit: "c".repeat(40) } : {}),
   };
   return { run, context, exec, runPack, calls, stateDir };
 }
@@ -111,6 +115,19 @@ describe("verifying stage", () => {
       expect(passed.findings).toHaveLength(2);
       const hard = setup({ pack: answer([finding({ severity: "blocker", confidence: 0.9 })]) });
       expect((await hard.run(hard.context)).outcome).toBe("fail");
+    });
+  });
+
+  describe("a locked test the repo's formatter reflowed", () => {
+    const answer = (findings: unknown[]): StageResult => ({ outcome: "pass", detail: { answer: { summary: "s", findings } } });
+    it("is not the review's to ask back: its findings are dropped, the others stand (DISC-53: 'revert this formatting edit' sent Build to undo what lint requires)", async () => {
+      const locked = "apps/lambdas/evaluation/src/ui.contract.test.ts";
+      const { run, context } = setup({
+        pack: answer([finding({ path: locked, severity: "should_fix", title: "Forbidden locked UI-contract test was changed", confidence: 1 }), finding({ path: "src/instances.ts", severity: "should_fix", title: "real", confidence: 1 })]),
+        reformatted: [locked],
+      });
+      const result = await run(context);
+      expect((result.findings ?? []).map((f) => f.path)).toEqual(["src/instances.ts"]);
     });
   });
 
@@ -786,7 +803,7 @@ describe("verifying stage", () => {
 describe("verify on a fresh clone", () => {
   const card = { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" };
   const build = (outcome: "pass" | "fail" | "escalated", broughtBack: { ok: boolean; reason?: string } = { ok: true }) => {
-    const seen = { cwd: [] as (string | undefined)[], packPath: "", removed: [] as string[], kept: [] as string[][], back: [] as string[][], made: [] as string[][] };
+    const seen = { cwd: [] as (string | undefined)[], packPath: "", removed: [] as string[], kept: [] as string[][], back: [] as string[][], made: [] as string[][], reused: [] as boolean[] };
     const runner = verifyRunner({
       exec: async (_c, _a, options) => (seen.cwd.push(options.cwd), { code: 0, stdout: "", stderr: "" }),
       runPack: async (context) => {
@@ -798,7 +815,7 @@ describe("verify on a fresh clone", () => {
       gitIdentity: async () => ({ name: "a", email: "a@b" }),
       changedPaths: async () => null,
       fresh: {
-        make: async (path, branch, runId) => (seen.made.push([path, branch, runId]), { path: "/card.verify", commit: "a".repeat(40) }),
+        make: async (path, branch, runId, options) => (seen.made.push([path, branch, runId]), seen.reused.push(options?.reuse === true), { path: "/card.verify", commit: "a".repeat(40) }),
         bringBack: async (path, freshPath, branch, from) => (seen.back.push([path, freshPath, branch, from]), broughtBack),
         remove: async (path) => void seen.removed.push(path),
         keep: async (path, taskId, runId) => void seen.kept.push([path, taskId, runId]),
@@ -817,6 +834,15 @@ describe("verify on a fresh clone", () => {
     expect(result.detail).toMatchObject({ freshClone: { commit: "a".repeat(40) } });
     // The fresh folder is never the task's workspace.
     expect(result.workspace).toBeUndefined();
+  });
+
+  it("reuses the fresh clone when it resumes a running container, never making it again under that container (DISC-53: a reattached review's /work was wiped)", async () => {
+    const { runner, context, seen } = build("pass");
+    await runner({ ...context, resume: { container: "c-1", inputCommit: null } } as StageContext);
+    expect(seen.reused).toEqual([true]);
+    const fresh = build("pass");
+    await fresh.runner(fresh.context);
+    expect(fresh.seen.reused).toEqual([false]);
   });
 
   it("brings the commits back after a pass, and removes the folder", async () => {
@@ -1016,38 +1042,45 @@ describe("a failing check asked again on the base", () => {
   const ok: ExecResult = { code: 0, stdout: "ok\n", stderr: "" };
 
   /** One verifyRunner whose checks run as `head` answers in the card's folder and as `base` answers in the throwaway clone at the base. */
-  function rig(opts: { head: (script: string) => ExecResult; base: (script: string) => ExecResult; checks?: Array<{ name: string; run: string }>; cache?: Map<string, never>; withBaseline?: boolean }) {
+  function rig(opts: { head: (script: string) => ExecResult; base: (script: string) => ExecResult; cloneMs?: number; also?: { sha: string; answer: (script: string) => ExecResult }; checks?: Array<{ name: string; run: string }>; cache?: Map<string, never>; withBaseline?: boolean; checksBudgetMs?: number; slow?: string }) {
     const stateDir = mkdtempSync(join(tmpdir(), "verify-base-"));
-    const ran: Array<{ where: "head" | "base"; script: string; image?: string; services?: unknown; identity?: string }> = [];
-    const clone = vi.fn(async (_card: string, _branch: string, _run: string, _sha: string) => ({ path: "/base-clone" }));
+    const ran: Array<{ where: "head" | "base" | "also"; script: string; image?: string; services?: unknown; identity?: string }> = [];
+    const clone = vi.fn(async (_card: string, _branch: string, _run: string, sha: string) => {
+      // A clone and its install take time of their own; the clock is moved, not slept.
+      if (opts.cloneMs) vi.setSystemTime(Date.now() + opts.cloneMs);
+      return { path: opts.also && sha === opts.also.sha ? "/also-clone" : "/base-clone" };
+    });
     const remove = vi.fn(async (_path: string) => {});
     const pack = vi.fn(async () => ({ outcome: "pass" as const, detail: { answer: { verdict: "pass", summary: "fine", findings: [] } } }));
     const checks = opts.checks ?? [{ name: "machine tests", run: "pnpm --filter @hardness/machine test" }];
     const runner = verifyRunner({
       exec: async (_command, args, options) => {
-        const where = options.cwd === "/base-clone" ? "base" : "head";
+        const where = options.cwd === "/base-clone" ? "base" : options.cwd === "/also-clone" ? "also" : "head";
         const script = args[args.length - 1]!;
         ran.push({ where, script, image: options.image, services: options.services, identity: options.env?.GIT_AUTHOR_NAME });
-        return (where === "base" ? opts.base : opts.head)(script);
+        // A check that eats the budget: it outlasts it and fails, as a killed run does.
+        if (where === "head" && opts.slow && script.includes(opts.slow)) await new Promise((r) => setTimeout(r, (opts.checksBudgetMs ?? 0) + 30));
+        return (where === "base" ? opts.base : where === "also" ? opts.also!.answer : opts.head)(script);
       },
+      ...(opts.checksBudgetMs !== undefined ? { checksBudgetMs: () => opts.checksBudgetMs! } : {}),
       runPack: pack,
       stateDir,
       gitIdentity: async () => ({ name: "Ada L", email: "ada@x.dev" }),
       policy: async () => ({ checks: checks.map((c) => ({ ...c, minutes: 1 })) as never, services: { db: { image: "postgres" } } }),
       changedPaths: async () => null,
       imageOf: async () => "sha256:image",
-      ...(opts.withBaseline === false ? {} : { baseline: { base: async () => BASE, clone, remove, cache: (opts.cache ?? new Map()) as never } }),
+      ...(opts.withBaseline === false ? {} : { baseline: { base: async () => BASE, ...(opts.also ? { also: async () => opts.also!.sha } : {}), clone, remove, cache: (opts.cache ?? new Map()) as never } }),
     });
     const context = { task: { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" }, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], signal: new AbortController().signal } as unknown as StageContext;
-    return { runner, context, ran, clone, remove, pack };
+    return { runner, context, ran, clone, remove, pack, stateDir };
   }
 
-  it("escalates as env_broken with red_on_base, naming the tests, when the failing test file fails on the base too, and runs only that file there in the same image, services and identity", async () => {
+  it("goes on, noting the check as the base's, when the failing test file fails on the base too, and runs only that file there in the same image, services and identity", async () => {
     const { runner, context, ran, clone, remove } = rig({ head: () => fail(RED), base: () => fail(RED) });
     const result = await runner(context);
-    expect(result.outcome).toBe("escalated");
-    expect(result.detail).toMatchObject({ escalation: "env_broken", envBroken: true, step: "checks", red_on_base: true, base: BASE, tests: ["src/clone.test.ts"] });
-    expect(String(result.detail?.reason)).toMatch(/machine tests fails on the base commit bbbbbbb too, so this change did not cause it \(src\/clone\.test\.ts\)/);
+    expect(result.outcome).not.toBe("escalated");
+    expect(result.outcome).not.toBe("fail");
+    expect(result.detail).toMatchObject({ redOnBase: [{ name: "machine tests", tests: ["src/clone.test.ts"] }], base: BASE });
     const onBase = ran.filter((r) => r.where === "base");
     expect(onBase).toHaveLength(1);
     expect(onBase[0]).toMatchObject({ script: "pnpm --filter @hardness/machine test 'src/clone.test.ts'", image: "sha256:image", services: { db: { image: "postgres" } }, identity: "Ada L" });
@@ -1071,10 +1104,41 @@ describe("a failing check asked again on the base", () => {
   it("runs the whole check on the base when no failing test file can be named, and a red there is the base's", async () => {
     const lint = { name: "lint", run: "pnpm run lint" };
     const red = rig({ head: () => fail("error: something is wrong"), base: () => fail("error: something is wrong"), checks: [lint] });
-    expect((await red.runner(red.context)).detail).toMatchObject({ escalation: "env_broken", red_on_base: true });
+    expect((await red.runner(red.context)).detail).toMatchObject({ redOnBase: [{ name: "lint" }] });
     expect(red.ran.filter((r) => r.where === "base").map((r) => r.script)).toEqual(["pnpm run lint"]);
     const green = rig({ head: () => fail("error: something is wrong"), base: () => ok, checks: [lint] });
     expect((await green.runner(green.context)).outcome).toBe("fail");
+  });
+
+  it("keeps a lint check the card's when it fails on a line the base does not, though the base's lint is red too (DISC-53: develop's lint has 24 errors)", async () => {
+    const lint = { name: "lint", run: "pnpm run lint" };
+    const baseLint = "packages/domain/src/Task/index.ts:8:1 organizeImports\n  × The imports and exports are not sorted.";
+    const cardLint = `${baseLint}\napps/lambdas/evaluation/src/app.ts:1:1 format\n  × Formatter would have printed the following content:`;
+    const { runner, context } = rig({ head: () => fail(cardLint), base: () => fail(baseLint), checks: [lint] });
+    const result = await runner(context);
+    expect(result.outcome).toBe("fail");
+    expect(result.findings).toMatchObject([{ title: "lint failed" }]);
+  });
+
+  it("asks a second commit too when it is given one, and a failing line found on either is not the change's (DISC-53's merge round: lint errors the card's head already had, and develop's own)", async () => {
+    const lint = { name: "lint", run: "pnpm run lint" };
+    const HEAD = "c".repeat(40);
+    const developLint = "packages/domain/src/Task/index.ts:8:1 organizeImports\n  × The imports and exports are not sorted.";
+    const cardOwn = "apps/lambdas/evaluation/src/legacyContract.integration.test.ts:1:1 format\n  × Formatter would have printed the following content:";
+    const merged = `${developLint}\n${cardOwn}`;
+    const { runner, context, ran } = rig({ head: () => fail(merged), base: () => fail(developLint), also: { sha: HEAD, answer: () => fail(cardOwn) }, checks: [lint] });
+    const result = await runner(context);
+    expect(result.outcome).not.toBe("fail");
+    expect(result.detail).toMatchObject({ redOnBase: [{ name: "lint" }] });
+    expect(ran.filter((r) => r.where === "also")).toHaveLength(1);
+  });
+
+  it("still blames the change for a line neither commit has (the merge itself broke it)", async () => {
+    const lint = { name: "lint", run: "pnpm run lint" };
+    const developLint = "packages/domain/src/Task/index.ts:8:1 organizeImports\n  × The imports and exports are not sorted.";
+    const merged = `${developLint}\ninfra/cdk/lib/discover-stack.ts:40:1 format\n  × Formatter would have printed the following content:`;
+    const { runner, context } = rig({ head: () => fail(merged), base: () => fail(developLint), also: { sha: "c".repeat(40), answer: () => fail(developLint) }, checks: [lint] });
+    expect((await runner(context)).outcome).toBe("fail");
   });
 
   it("sends back only the checks the change broke when others fail on the base too, and says which were the base's", async () => {
@@ -1089,15 +1153,84 @@ describe("a failing check asked again on the base", () => {
     expect(result.detail).toMatchObject({ failed: [{ name: "lint" }], redOnBase: [{ name: "machine tests", tests: ["src/clone.test.ts"] }] });
   });
 
+  it("escalates, sending nothing to Build, when the only checks left failing are the ones the budget ran out on (DISC-53: client and admin checks were skipped, then counted as failures)", async () => {
+    const checks = [{ name: "backend unit tests", run: "pnpm backend" }, { name: "client unit tests", run: "pnpm client" }];
+    const { runner, context } = rig({ checks, head: (s) => (s.includes("backend") ? fail("killed") : ok), base: () => ok, checksBudgetMs: 20, slow: "backend", withBaseline: false });
+    const result = await runner(context);
+    expect(result.outcome).toBe("escalated");
+    expect(String(result.detail?.reason)).toMatch(/checks budget.*ran out.*client unit tests/);
+    expect(result.findings ?? []).toEqual([]);
+  });
+
+  it("sends Build only the real failures when some checks failed and others ran out of budget", async () => {
+    const checks = [{ name: "lint", run: "pnpm lint" }, { name: "backend unit tests", run: "pnpm backend" }, { name: "client unit tests", run: "pnpm client" }];
+    const { runner, context } = rig({ checks, head: (s) => (s.includes("lint") ? fail("lint: 3 problems") : s.includes("backend") ? fail("killed") : ok), base: () => ok, checksBudgetMs: 20, slow: "backend", withBaseline: false });
+    const result = await runner(context);
+    expect(result.outcome).toBe("fail");
+    expect(result.findings).toMatchObject([{ title: "lint failed" }]);
+    expect(result.detail).toMatchObject({ notRun: ["backend unit tests", "client unit tests"] });
+  });
+
+  it("does not count the base clone's install against the base check's time, and records each base answer in the checks log (DISC-53: a 15-minute install made develop's red lint read as 'timed out')", async () => {
+    const lint = { name: "lint", run: "pnpm run lint" };
+    const red = "packages/domain/src/Task/index.ts:8:1 organizeImports\n  × The imports and exports are not sorted.";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { runner, context, ran, stateDir } = rig({ head: () => fail(red), base: () => fail(red), checks: [lint], cloneMs: 20 * 60_000 });
+      const result = await runner(context);
+      expect(ran.filter((r) => r.where === "base")).toHaveLength(1);
+      expect(result.detail).toMatchObject({ redOnBase: [{ name: "lint" }] });
+      const log = readFileSync(join(stateDir, "runs", "run-1", "checks.log"), "utf8");
+      expect(log).toMatch(/base bbbbbbbb: lint failed there too.*not the change's/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("runs a failing test file once more on the change before blaming it: one that passes the second time is a flake, noted and not sent to Build (DISC-53: a mock-order flake in a develop test sent a finished card back)", async () => {
+    let tries = 0;
+    const { runner, context, ran } = rig({
+      head: (script) => (script.includes("'src/clone.test.ts'") ? (tries++, { code: 0, stdout: "ok\n", stderr: "" }) : fail(RED)),
+      base: () => ok,
+    });
+    const result = await runner(context);
+    expect(result.outcome).not.toBe("fail");
+    expect(tries).toBe(1);
+    expect(result.detail).toMatchObject({ flaky: [{ name: "machine tests", tests: ["src/clone.test.ts"] }] });
+    expect(ran.filter((r) => r.where === "base")).toHaveLength(0);
+  });
+
+  it("still blames the change for a failing file that fails again on the second run", async () => {
+    const { runner, context } = rig({ head: () => fail(RED), base: () => ok });
+    expect((await runner(context)).outcome).toBe("fail");
+  });
+
   it("asks the base once per (base, image, check, files): a second card on the same base reuses the answer", async () => {
     const cache = new Map<string, never>();
     const first = rig({ head: () => fail(RED), base: () => fail(RED), cache });
     await first.runner(first.context);
     const second = rig({ head: () => fail(RED), base: () => fail(RED), cache });
     const result = await second.runner(second.context);
-    expect(result.detail).toMatchObject({ red_on_base: true });
+    expect(result.detail).toMatchObject({ redOnBase: [{ name: "machine tests" }] });
     expect(second.ran.filter((r) => r.where === "base")).toHaveLength(0);
     expect(second.clone).not.toHaveBeenCalled();
+  });
+
+  it("keeps a red answer for a lint, type or format check for hours: no service can fix it, and the next merge round asks nothing (DISC-53)", async () => {
+    const lint = { name: "lint", run: "pnpm run lint" };
+    const red = "packages/domain/src/Task/index.ts:8:1 organizeImports\n  × The imports and exports are not sorted.";
+    const cache = new Map<string, never>();
+    const first = rig({ head: () => fail(red), base: () => fail(red), checks: [lint], cache });
+    await first.runner(first.context);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 40 * 60_000);
+      const second = rig({ head: () => fail(red), base: () => fail(red), checks: [lint], cache });
+      expect((await second.runner(second.context)).detail).toMatchObject({ redOnBase: [{ name: "lint" }] });
+      expect(second.ran.filter((r) => r.where === "base")).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks again once a red answer is a couple of minutes old: the environment it blamed may have been fixed since", async () => {

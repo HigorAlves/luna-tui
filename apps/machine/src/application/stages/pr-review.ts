@@ -19,10 +19,13 @@ import { type HelperDeps, type HelpersOutcome, type PassMount, type PassWorkspac
 import { followUp } from "./thread-followup.ts";
 import { addUsage } from "./usage.ts";
 import { excerptOf } from "./verify.ts";
+import type { TruthSink } from "../decision-truth.ts";
 import { type GitHub, type ReviewPost, messageOf } from "../github.ts";
+import type { ApprovalRow } from "../../domain/task.ts";
 import type { Jira } from "../jira.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
 import { type LinkableCard, type PrLinkDeps, type PrLinks, linkReview } from "../pr-link.ts";
+import { type ThreadMemory, keepThreadDecisions } from "../review-truth.ts";
 import { readTickets } from "../review-tickets.ts";
 
 export interface PrReviewDeps {
@@ -71,6 +74,8 @@ export interface ThreadReply {
   resolve: boolean;
   by: "decision" | "reviewer";
   settled?: "fixed" | "reply_holds";
+  /** The thread_settle record that resolved the thread, for what happens to it later. */
+  settleRecord?: string;
   severity?: string;
   path: string | null;
   line: number | null;
@@ -335,7 +340,7 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     const cardPath = context.task.worktreePath ?? null;
     if (deps.rereview && cardPath) {
       try {
-        plan = await prepareRereview(deps.rereview, github, { repo: pr.repo, number: pr.number, worktree: cardPath, repoPath: context.task.repoPath ?? null, baseRef: review.pr.baseRef, fullDiff: review.diff, log: (line) => console.warn(`review: ${line}`) });
+        plan = await prepareRereview(deps.rereview, github, { taskId: context.task.id, repo: pr.repo, number: pr.number, worktree: cardPath, repoPath: context.task.repoPath ?? null, baseRef: review.pr.baseRef, fullDiff: review.diff, log: (line) => console.warn(`review: ${line}`) });
       } catch (error) {
         console.warn(`review: could not prepare a re-review of ${pr.url} (${messageOf(error)}); reviewing the whole diff`);
       }
@@ -511,6 +516,7 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     // Our threads: what the decision settled, what the reviewer resolved, and what stays open. An open thread counts at its severity, and one the reviewer
     // did not answer stays open as a question, so a review never approves past a thread nobody looked at.
     const threadReplies: ThreadReply[] = [];
+    const acknowledged: Array<{ threadId: string; recordId: string }> = [];
     const stillOpen: Array<{ severity: string }> = [];
     if (plan) {
       const answered = new Map((parsed.data.threads ?? []).map((t) => [t.threadId, t]));
@@ -523,6 +529,8 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
         }
         // An acknowledgement ("will fix") gets no reply: the thread stays open until a later commit addresses it.
         if (t.settle === "acknowledged") {
+          const intent = plan.records[t.id]?.intent;
+          if (intent) acknowledged.push({ threadId: t.id, recordId: intent });
           stillOpen.push({ severity: "question" });
           continue;
         }
@@ -539,7 +547,7 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
           continue;
         }
         if (t.settle !== "unsettled") {
-          threadReplies.push({ threadId: t.id, body: settledReply(t.settle, plan.head), resolve: true, by: "decision", settled: t.settle, ...where });
+          threadReplies.push({ threadId: t.id, body: settledReply(t.settle, plan.head), resolve: true, by: "decision", settled: t.settle, ...(plan.records[t.id]?.settle ? { settleRecord: plan.records[t.id]!.settle! } : {}), ...where });
           continue;
         }
         const a = answered.get(t.id);
@@ -584,6 +592,8 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
       answer.comments.map((c) => ({ path: c.path, line: c.line, side: c.side, body: c.body, ...(unsureAt.has(`${c.path}:${c.line}`) ? { unsure: true } : {}) })),
       answer.findings,
     );
+    const commented = new Set(comments.map((c) => `${c.path}:${c.line}`));
+    const proposed = new Map((confirmed?.records ?? []).filter((r) => commented.has(`${r.finding.path}:${r.finding.line}`)).map((r) => [`${r.finding.path}:${r.finding.line}`, r.recordId] as const));
     // The sub-runs' cost joins the review's, so the budget and the engine's counters see all of it.
     const usage = addUsage(addUsage(pack.usage, helpers?.usage), compliance?.usage);
     const base = { ...pack, ...(usage ? { usage } : {}), findings: answer.findings };
@@ -628,6 +638,8 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
       ...(alreadyRaised.length > 0 ? { alreadyRaised } : {}),
       ...(recalibrated.length > 0 ? { recalibrated } : {}),
       ...(confirmed && confirmed.main.length > 0 ? { mainConfirm: confirmed.mainVerdicts } : {}),
+      // finding_confirm's record of each finding that reached the gate as a comment: what the person keeps or deletes there is its truth.
+      ...(proposed.size > 0 ? { decisions: { finding_confirm: Object.fromEntries(proposed) } } : {}),
       ...(compliance ? { compliance: { regimesRun: compliance.regimesRun, findings: compliance.findings.length, notes: compliance.notes } } : {}),
       ...(parsed.data.verdict !== verdict ? { modelVerdict: parsed.data.verdict } : {}),
       posted: false,
@@ -644,7 +656,7 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
       }
     }
     const requested: RequestedAction[] = [
-      { kind: "pr_review_post", target: pr.url, payload: { event: EVENT_OF[verdict], body, comments, ...(plan ? { threadReplies } : {}), ...(reviewedHead ? { headSha: reviewedHead } : {}) } },
+      { kind: "pr_review_post", target: pr.url, payload: { event: EVENT_OF[verdict], body, comments, ...(plan ? { threadReplies, ...(acknowledged.length > 0 ? { acknowledged } : {}) } : {}), ...(reviewedHead ? { headSha: reviewedHead } : {}) } },
     ];
     return { ...base, detail, requested };
   }
@@ -656,8 +668,29 @@ const sentBackNote = (approvals: StageContext["approvals"]): string | null => {
   return gate?.decision === "sent_back" ? gate.reason?.trim() || null : null;
 };
 
+/** The thread decisions a gate carried that the card keeps: the threads it resolved on a decision's word, and the acknowledgements it left open. */
+function memoryOf(payload: Record<string, unknown>): Partial<ThreadMemory> {
+  const rows = (key: string): Array<Record<string, unknown>> => (Array.isArray(payload[key]) ? (payload[key] as Array<Record<string, unknown>>) : []);
+  return {
+    resolved: rows("threadReplies").flatMap((r) => (r.resolve === true && r.by === "decision" && typeof r.threadId === "string" && typeof r.settleRecord === "string" && (r.settled === "fixed" || r.settled === "reply_holds") ? [{ threadId: r.threadId, recordId: r.settleRecord, settle: r.settled }] : [])),
+    acknowledged: rows("acknowledged").flatMap((r) => (typeof r.threadId === "string" && typeof r.recordId === "string" ? [{ threadId: r.threadId, recordId: r.recordId }] : [])),
+  };
+}
+
+/** A comment the person left in the review is a finding they judged real; one that was proposed and is gone from what was posted, one they judged not. Only an approval tells it (a dropped review says nothing of each finding). Never throws. */
+async function learnFromPostedComments(truth: TruthSink | undefined, gate: ApprovalRow | undefined, posted: ReadonlyArray<{ path: string; line: number }>, taskId: string): Promise<void> {
+  const ids = (gate?.requested as { decisions?: { finding_confirm?: unknown } } | undefined)?.decisions?.finding_confirm;
+  if (!truth || ids === null || typeof ids !== "object") return;
+  const kept = new Set(posted.map((c) => `${c.path}:${c.line}`));
+  for (const [at, recordId] of Object.entries(ids)) {
+    if (typeof recordId !== "string") continue;
+    const real = kept.has(at);
+    await truth.learned({ pack: "finding_confirm", recordId, label: { real: { value: real } }, kind: "person", source: real ? "review_comment_kept" : "review_comment_deleted", taskId }).catch(() => false);
+  }
+}
+
 /** The review route's `shipping`: posts the review the gate carried (APPROVE, REQUEST_CHANGES or COMMENT) with its line comments. */
-export function postVerdictRunner(deps: { github: GitHub }): StageRunner {
+export function postVerdictRunner(deps: { github: GitHub; truth?: TruthSink; /** Where the card keeps which threads it resolved or left as acknowledged, for the truth later facts give them. */ stateDir?: string }): StageRunner {
   return async (context) => {
     const pr = prOf(context);
     if (!pr) return { outcome: "fail", detail: { error: "not a PR task" } };
@@ -682,12 +715,15 @@ export function postVerdictRunner(deps: { github: GitHub }): StageRunner {
       const reason = `the review of ${commitId.slice(0, 7)} was not posted: ${messageOf(error)}. If the branch was rewritten, archive this card and run Review again.`;
       return { outcome: "escalated", detail: { reason, error: messageOf(error) } };
     }
+    await learnFromPostedComments(deps.truth, gate, comments, context.task.id);
     // A re-review also answers our own threads, after the review: a reply each, and a resolve where the gate says so.
     const replies = Array.isArray(post.payload.threadReplies)
       ? (post.payload.threadReplies as Array<Record<string, unknown>>).flatMap((r) => (typeof r.threadId === "string" && typeof r.body === "string" && r.body !== "" ? [{ threadId: r.threadId, body: r.body, resolve: r.resolve === true }] : []))
       : [];
     if (replies.length === 0) return { outcome: "pass", detail: { posted: event, prUrl: pr.url } };
     const followed = await followUp(deps.github, replies);
+    // What was decided about the threads is kept only when every answer reached GitHub: a stopped follow-up leaves no certain resolve to judge.
+    if (followed.ok && deps.stateDir) await keepThreadDecisions(deps.stateDir, context.task.id, memoryOf(post.payload));
     const threads = { replied: followed.replied, resolved: followed.resolved, skipped: followed.skipped };
     if (!followed.ok) {
       // The review is out: failing the stage would escalate it, and a retry posts the whole review again. The card watches the PR next, and
