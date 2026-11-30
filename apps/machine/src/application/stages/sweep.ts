@@ -18,7 +18,7 @@ const GATE_NAME = /lint|type-?check|tsc|format|fmt|prettier|eslint|biome/i;
 /** A line that says what failed, in the common runners (vitest, jest, mocha, pytest, cargo, go, turbo, biome/eslint, tsc), and a run that failed
  *  with no failing test: vitest's unhandled errors and pool timeouts, a worker that died, a heap out of memory (DISC-53: Build was handed only
  *  turbo's "Failed: @discover/api#test:unit"). */
-export const FAILING_LINE = /\bFAIL\b|\bFAILED\b|✗|×|✖|AssertionError|error TS\d+|\bpanicked\b|--- FAIL|exited \(\d+\)|\bFailed: \S+#|Tests? +\d+ failed|Test Files +\d+ failed|\(\d+ tests? \| \d+ failed\)|❯ \S+:\d+:\d+|⎯+ Unhandled (?:Errors?|Rejections?) ⎯|Vitest caught \d+ unhandled|\[vitest-(?:pool|worker)\]|\bErrors +\d+ errors?\b|JavaScript heap out of memory|FATAL ERROR:|Worker exited unexpectedly|Worker terminated due to reaching memory limit/;
+export const FAILING_LINE = /\bFAIL\b|\bFAILED\b|✗|×|✖|AssertionError|error TS\d+|\bpanicked\b|--- FAIL|exited \(\d+\)|\bFailed: \S+#|Tests? +\d+ failed|Test Files +\d+ failed|\(\d+ tests? \| \d+ failed\)|❯ \S+:\d+:\d+|⎯+ (?:Unhandled (?:Errors?|Rejections?)|Uncaught (?:Exceptions?|Errors?)) ⎯|Vitest caught \d+ unhandled|\[vitest-(?:pool|worker)\]|\bErrors +\d+ errors?\b|JavaScript heap out of memory|FATAL ERROR:|Worker exited unexpectedly|Worker terminated due to reaching memory limit/;
 /** A line a passing test logs on purpose (vitest's `stderr |` header, a caught error it prints): not a failure, however it reads. */
 export const LOGGED_LINE = /\bstderr \|/;
 /** A file and a line: `src/a.ts:8:1`, `packages/x/y.tsx:12`. */
@@ -40,6 +40,13 @@ export function placeOf(lines: readonly string[], i: number): number | null {
   return null;
 }
 const FAILING_MAX = 40;
+/** How many lines after a failing line are kept with it, and what ends them early: a passing test's line. */
+const EXPLAIN_LINES = 3;
+const PASSED_LINE = /(^|\s)✓\s/;
+/** GitHub Actions' timestamp at the start of each log line. */
+const STAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z\s?/;
+/** A runner's own notices, never what explains a failure: turbo's warnings and its telemetry note. */
+const NOTICE_LINE = /\bWARNING\s+no output files|Attention: Turborepo|telemetry|Remote caching/;
 
 /** The last lines of a check's output; a longer one that has failing lines ends with them, from wherever they are (DISC-53: turbo's last 60 lines were
  *  all warnings, and the implementer never saw which test failed). The failing lines come last, as the input to Build keeps the end of the text. */
@@ -60,8 +67,18 @@ export const tailOf = (text: string): string => {
     const place = placeOf(head, i);
     if (place !== null) keep.add(place);
     keep.add(i);
+    // The lines right after it say what failed and where: the assertion, the error, "This error originated in <file>" (DISC-53: an unhandled-errors
+    // banner reached the investigator without its "window is not defined"). Up to EXPLAIN_LINES, until a passing test's log or the next failure.
+    for (let j = i + 1, taken = 0; j < head.length && taken < EXPLAIN_LINES; j++) {
+      const next = head[j]!;
+      if (LOGGED_LINE.test(next) || PASSED_LINE.test(next) || NOTICE_LINE.test(next) || FAILING_LINE.test(next)) break;
+      // A CI log stamps every line; one with only its stamp is blank.
+      if (next.replace(STAMP, "").trim() === "") continue;
+      keep.add(j);
+      taken++;
+    }
   });
-  const failing = [...keep].sort((a, b) => a - b).map((i) => head[i]!).slice(-FAILING_MAX * 2);
+  const failing = [...keep].sort((a, b) => a - b).map((i) => head[i]!).slice(-FAILING_MAX * 3);
   if (failing.length === 0) return last.join("\n");
   return [...last.slice(-20), "--- failing lines, from the whole output ---", ...failing].join("\n");
 };

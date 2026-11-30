@@ -267,6 +267,25 @@ describe("tailOf: a long check output keeps its failures", () => {
     for (const line of crashes) expect(tail).toContain(line.replace("@discover/api:test:unit: ", ""));
   });
 
+  it("keeps the lines that explain a failure right after it: the error and where it came from (DISC-53: 'Vitest caught 7 unhandled errors' reached the investigator without 'window is not defined' or the test file)", () => {
+    // GitHub's own layout: every line stamped, a stamp-only blank, a banner per error, the error, its stack, then where it came from.
+    const explained = [
+      "Vitest caught 7 unhandled errors during the test run.",
+      "This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.",
+      "",
+      "⎯⎯⎯⎯⎯ Uncaught Exception ⎯⎯⎯⎯⎯",
+      "ReferenceError: window is not defined",
+      " ❯ ../../node_modules/react-dom/cjs/react-dom-client.development.js:17920:15",
+      " ❯ processImmediate node:internal/timers:484:21",
+      "",
+      'This error originated in "src/modules/files/__tests__/uploadModals.test.tsx" test file.',
+    ].map((l) => `2026-11-30T14:24:57.7005835Z ${l}`);
+    const out = [...noise.slice(0, 100), ...explained, ...noise.slice(100)].join("\n");
+    const tail = tailOf(out);
+    expect(tail).toContain("ReferenceError: window is not defined");
+    expect(tail).toContain("uploadModals.test.tsx");
+  });
+
   it("is the last lines as before for a short output, or one with no failing line", () => {
     expect(tailOf("a\nb\nc")).toBe("a\nb\nc");
     const quiet = noise.join("\n");
