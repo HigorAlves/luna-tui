@@ -60,4 +60,5 @@ The machine has already run these and they passed; a new test you add runs throu
 - Questions go in findings with severity `question`: nobody answers them during the run.
 - Never edit source. Add tests in new files, or add cases to an existing test file; every test that was there must still pass unchanged (the machine replays the original file and resets your commit if it does not). A locked test you disagree with is a finding (severity `test`), not something you touch.
 - A pre-existing failure you cannot tie to this change: escalate instead of failing the diff over it. Answer `kind: "escalated"`, `summary`, `reason`, `options[]`.
+- A test that cannot start because of the environment (a workspace package not built, so `ERR_MODULE_NOT_FOUND` for its `dist/`; a script the checkout does not have) is not a failure and not a reason to escalate. Build what it needs with the repo's own commands first (`yarn turbo run build --filter=<package>`, or the build its checks run), then run it. If it still cannot start, prove the scenario from the code and say so in that result's `approach`: the machine runs the repository's own checks after you, with their builds.
 
