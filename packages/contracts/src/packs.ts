@@ -516,8 +516,9 @@ export type QuestionCouncilAnswer = z.infer<typeof QuestionCouncilAnswer>;
 export const HelperAnswer = z.object({ answer: z.string(), findings: z.array(Finding).optional() });
 export type HelperAnswer = z.infer<typeof HelperAnswer>;
 
-/** What a delegated helper's run as a whole may spend at most; the parent's remaining turns and time cap it further. */
-export const HELPER_LIMITS = { maxTurns: 25, timeoutMs: 10 * MINUTE };
+/** What a delegated helper's run as a whole may spend at most. A helper has its own turns (they are not taken from what the stage's own agent has left,
+ *  which the agent has spent on reading by the time it asks), at most `maxCount` helpers start in one stage, and the stage's remaining time still caps each. */
+export const HELPER_LIMITS = { maxTurns: 25, timeoutMs: 10 * MINUTE, maxCount: 3 };
 
 /** What every pack has, whatever runs it: the machine reads the limits, the runner the rest. */
 interface PackBase {

@@ -4,8 +4,9 @@
 // and findings as its answer), through the same runtimes, into /out/children/<n>/ (prompt.md,
 // result.json, events.jsonl). Its validated answer is the tool's result; a child that could not
 // answer is a tool error the agent goes on without. Delegation has depth 1 (a child has no
-// helpers, so no tool), children run one at a time, and each gets only what is left of the
-// parent's turns and time. The parent's stream gets a `child` event as each starts and as it ends,
+// helpers, so no tool), children run one at a time, and each gets its own turns (`HELPER_LIMITS`,
+// at most `maxCount` per stage) and what is left of the parent's time. A refusal for time or count is
+// final: later requests get it at once. The parent's stream gets a `child` event as each starts and as it ends,
 // and the parent's usage the children's cost (`withChildren`).
 import { type AgentPack, type AgentRole, type EngineId, HELPER_LIMITS, type Helper, type Pack, type ResolvedEngine, type RunEvent, type RuntimeId, type StageInput, credentialOwner, helperPack, helpersOn, resolveEngine } from "@hardness/contracts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -109,20 +110,28 @@ export function delegation(o: DelegationOptions): Delegation {
   const tool = delegateTool(o.helpers, join(o.paths.factoryRoot, "roles"));
   const spent: Delegation["spent"] = { costUsd: null, turns: 0 };
   let children = 0;
+  /** Helpers that really started: a refused request is not one. */
+  let started = 0;
+  /** Why no helper can start in this run, once a request was refused for the stage's time or its count: every later request gets it at once, with no child folder, no event and no model call. */
+  let stopped: string | null = null;
   let queue: Promise<unknown> = Promise.resolve();
 
   const one = async (args: unknown): Promise<unknown> => {
     const parsed = z.object(tool.input).safeParse(args ?? {});
     if (!parsed.success) return { error: parsed.error.issues.map((i) => `${i.path.join(".") || "(input)"}: ${i.message}`).join("; ") };
+    if (stopped) return { error: stopped };
     const helper = o.helpers.find((h) => h.role === parsed.data.helper)!;
     const n = ++children;
     const ids = { runId: `child-${n}`, pack: o.pack.id, role: helper.role, engine: helper.engine };
     o.emit({ kind: "child", payload: { phase: "start", ...ids } });
-    const run = await runChild(o, helper, parsed.data.message, n, spent.turns);
+    const run = await runChild(o, helper, parsed.data.message, n, { started, onStart: () => void started++ });
     spent.turns += run.turns;
     if (run.costUsd !== null) spent.costUsd = (spent.costUsd ?? 0) + run.costUsd;
     o.emit({ kind: "child", payload: { phase: "end", ...ids, ok: run.ok, ...(run.error !== null && { error: run.error }), costUsd: run.costUsd } });
-    return run.ok ? run.structured : { error: `${helper.role} on ${helper.engine} gave no answer: ${run.error ?? "no answer"}. Go on without it.` };
+    if (run.ok) return run.structured;
+    const error = `${helper.role} on ${helper.engine} gave no answer: ${run.error ?? "no answer"}. Go on without it.`;
+    if (run.error?.includes(GO_ON)) stopped = error;
+    return { error };
   };
 
   return {
@@ -138,18 +147,32 @@ export function delegation(o: DelegationOptions): Delegation {
 }
 
 /** What a child's limits and prompt are made from: the parent's pack, input, paths, clock and turns. */
-export type ChildOptions = Pick<DelegationOptions, "pack" | "input" | "paths" | "env" | "startedAt" | "turnsUsed">;
+export type ChildOptions = Pick<DelegationOptions, "pack" | "input" | "paths" | "env" | "startedAt" | "turnsUsed"> & {
+  /** The helper has turns of its own (`HELPER_LIMITS`), none taken from what the parent has left, and at most `HELPER_LIMITS.maxCount` start in a stage. Set where the
+   *  parent's turns cannot be counted exactly: the bridge counts the parent's tool calls, which outnumber its turns (calls run side by side), so by the time a
+   *  reviewer that has read 100 files asks for a helper the count says it has no turns left. Absent, the helper takes what the parent has left (eve counts its turns). */
+  ownBudget?: boolean;
+  /** How many helpers this stage has started so far (with `ownBudget`). */
+  startedHelpers?: number;
+};
 
-/** The child's limits out of what the parent has left, or why there is not enough. */
-export function childLimits(o: Pick<ChildOptions, "input" | "startedAt" | "turnsUsed">, childTurns: number): StageInput["limits"] | { error: string } {
+/** What a refusal says to the model that asked: it cannot be answered by asking again. */
+const GO_ON = "Go on without a helper and do not ask again: none can start in this run.";
+
+/** The child's limits, or why it cannot start. */
+export function childLimits(o: Pick<ChildOptions, "input" | "startedAt" | "turnsUsed" | "ownBudget" | "startedHelpers">, childTurns: number): StageInput["limits"] | { error: string } {
   const { maxTurns, timeoutMs } = o.input.limits;
   const left = o.startedAt + deadlineMs(timeoutMs) - Date.now();
   // The parent keeps a margin to read the answer and give its own.
   const time = Math.min(HELPER_LIMITS.timeoutMs, left - Math.min(60_000, Math.round(timeoutMs / 10)));
+  if (time < MIN_CHILD_MS) return { error: `the stage has ${Math.max(0, Math.round(left / 1000))} s left, not enough for a helper. ${GO_ON}` };
+  if (o.ownBudget) {
+    if ((o.startedHelpers ?? 0) >= HELPER_LIMITS.maxCount) return { error: `this stage has already started ${HELPER_LIMITS.maxCount} helpers, the most one stage may. ${GO_ON}` };
+    return { maxTurns: HELPER_LIMITS.maxTurns, timeoutMs: time };
+  }
   const turnsLeft = maxTurns - o.turnsUsed() - childTurns;
   const turns = Math.min(HELPER_LIMITS.maxTurns, turnsLeft - 1);
-  if (time < MIN_CHILD_MS) return { error: `the stage has ${Math.max(0, Math.round(left / 1000))} s left, not enough for a helper` };
-  if (turns < MIN_CHILD_TURNS) return { error: `the stage has ${Math.max(0, turnsLeft)} turns left, not enough for a helper` };
+  if (turns < MIN_CHILD_TURNS) return { error: `the stage has ${Math.max(0, turnsLeft)} turns left, not enough for a helper. ${GO_ON}` };
   return { maxTurns: turns, timeoutMs: time };
 }
 
@@ -179,7 +202,7 @@ export function prepareChild(o: ChildOptions, helper: Helper, message: string, n
 }
 
 /** Runs one child to its settled outcome and writes its folder, however it ended. */
-async function runChild(o: DelegationOptions, helper: Helper, message: string, n: number, childTurns: number): Promise<RunOutcome> {
+async function runChild(o: DelegationOptions, helper: Helper, message: string, n: number, bridge: { started: number; onStart: () => void }): Promise<RunOutcome> {
   const pack = helperPack(o.pack, helper);
   const engine = resolveEngine(helper.engine);
   // A helper runs at the parent's effort: the run's, else the pack's own (what helperPack copies).
@@ -201,9 +224,11 @@ async function runChild(o: DelegationOptions, helper: Helper, message: string, n
   else {
     const scratch = mkdtempSync(join(tmpdir(), "luna-scratch-"));
     try {
-      const prepared = prepareChild(o, helper, message, n, childTurns);
+      // The helper has its own turns here: the bridge cannot count the parent's turns exactly (see `ChildOptions.ownBudget`).
+      const prepared = prepareChild({ ...o, ownBudget: true, startedHelpers: bridge.started }, helper, message, n, 0);
       if ("error" in prepared) run = refused(prepared.error);
       else {
+        bridge.onStart();
         writeFileSync(join(out, "prompt.md"), prepared.prompt);
         info = runInfo(runtime, engine, pack, prepared.template, o.paths.factoryRoot, undefined, effort);
         // A helper has its own pack: the parent's guard envelope, mask and facts are not its own, and it has no judge.
