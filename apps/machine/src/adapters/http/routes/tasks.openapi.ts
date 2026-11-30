@@ -2,7 +2,7 @@
 // Every response a route can give is in zod; the shapes the contracts keep as interfaces are held to them with `expectSame`.
 import {
   AddFindingInput, AnswersInput, ArchiveInput, ArtifactKind, type Approval, type Artifact, type BuildProgress, CardEventName, ContextInput, DecisionInput, DedupAnswerInput, DismissFindingInput,
-  EditCasesInput, EditPlanInput, EditRecordInput, EditStagesInput, EngineId, EscalationReasonInput, EvidenceFeedbackInput, MergeCardInput, NewTaskInput, type ShipView, type StageRun, type TaskDetail,
+  EditCasesInput, EditPlanInput, EditRecordInput, EditStagesInput, EngineId, EscalationReasonInput, EvidenceFeedbackInput, GateHoldInput, MergeCardInput, NewTaskInput, type ShipView, type StageRun, type TaskDetail,
   type TaskDiff, type TaskDiffFile, type TaskEvent, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -314,6 +314,17 @@ export const escalationReasonRoute = createRoute({
   description: "Corrects the reason an escalation was decided with (the enum only); the card stays at its escalated gate.",
   request: { params: TaskIdParams, ...jsonBody(EscalationReasonInput) },
   responses: { 200: taskResponse("The task after the correction"), ...changes },
+});
+
+export const gateHoldRoute = createRoute({
+  operationId: "holdGate",
+  method: "post",
+  path: "/tasks/{id}/gate/hold",
+  tags: TAGS,
+  summary: "Hold or release the escalated gate",
+  description: "Asks the open escalated gate to wait (`hold: true`: the machine never answers it by itself) or to go back to the clock (`hold: false`: its wait counts afresh). It sets `auto.held` on the gate. 409 `no_escalation` when the card has no open escalated gate.",
+  request: { params: TaskIdParams, ...jsonBody(GateHoldInput) },
+  responses: { 200: taskResponse("The task, its gate held or released"), ...changes },
 });
 
 export const archiveRoute = createRoute({

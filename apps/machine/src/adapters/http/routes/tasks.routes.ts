@@ -148,6 +148,13 @@ export function tasksRoutes(deps: RouteDeps) {
     return c.json(await serialize(await pipeline.correctEscalationReason(id, reason)), 200);
   });
 
+  /** Holds the open escalated gate (the machine will not answer it) or lets it go back to the clock. */
+  app.openapi(r.gateHoldRoute, async (c) => {
+    const id = taskId(c);
+    const { hold } = c.req.valid("json");
+    return c.json(await serialize(await pipeline.holdGate(id, hold)), 200);
+  });
+
   /** Ends the task as archived with a reason (duplicate, sla_expired, rejected, not_for_agent, pr_closed). */
   app.openapi(r.archiveRoute, async (c) => {
     const id = taskId(c);
