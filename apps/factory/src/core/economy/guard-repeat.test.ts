@@ -61,11 +61,11 @@ describe("the repeat stop", () => {
     const { guard, events } = setup({ repeatStop: 2 });
     guard.fold(fail(SAME, ["a.test.ts", "b.test.ts", "c.test.ts", "d.test.ts", "e.test.ts"]), BASH);
     guard.fold(fail(SAME, ["f.test.ts"]), BASH);
-    const stop = events.find((e) => e.payload.action === "stop")!;
-    expect((stop.payload.tests as string[]).length).toBeLessThanOrEqual(5);
+    const stopOf = (list: RunEvent[]) => list.find((e) => e.kind === "economy.guard" && e.payload.action === "stop")!.payload as Record<string, unknown>;
+    expect((stopOf(events).tests as string[]).length).toBeLessThanOrEqual(5);
     const bare = setup({ repeatStop: 2 });
     bare.guard.fold({ failure: SAME, errorClass: "Error" }, BASH);
     bare.guard.fold({ failure: SAME, errorClass: "Error" }, BASH);
-    expect(bare.events.find((e) => e.payload.action === "stop")!.payload).not.toHaveProperty("tests");
+    expect(stopOf(bare.events)).not.toHaveProperty("tests");
   });
 });

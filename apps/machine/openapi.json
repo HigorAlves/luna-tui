@@ -9540,6 +9540,15 @@
                   "type": "string",
                   "pattern": "^[0-9a-f]{10}$"
                 },
+                "tests": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "pattern": "^[A-Za-z_][\\w.\\-/]*(?:::[\\w.\\-[\\]]+)*$"
+                  },
+                  "maxItems": 5
+                },
                 "at": {
                   "type": "string"
                 },
