@@ -626,7 +626,8 @@ export function sandboxExecutor(
         // A file not yet on disk (the setup proposal, a file being proved) adds its own `sandbox.egress.allow` on top of the machine's list.
         // In a session the network is the session's: it was opened once, with the list, for every check of the pass.
         ...(images.egress && !shared ? { egress: withAllow(await images.egress(options.repoPath), options.egressAllow) } : {}),
-        ...(size ? { limits: size } : {}),
+        // A check that runs beside another container (Verify's steady checks beside its reviewer) takes a share of the size, not all of it again.
+        ...(size ? { limits: options.share ? { ...size, cpu: Math.max(1, Math.round(size.cpu * options.share.cpu)), memoryGb: Math.max(1, Math.round(size.memoryGb * options.share.memory)) } : size } : {}),
         gitIdentity,
         services: options.services,
         cacheVolume: cacheVolumeFor(options.repoPath ?? dirname(options.cwd), size?.cacheTrust),
@@ -677,7 +678,7 @@ export function sandboxExecutor(
   return Object.assign(exec, { session });
 }
 
-type ExecOptions = { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; image?: string; egressAllow?: readonly string[]; trust?: "trusted" | "untrusted" };
+type ExecOptions = { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; image?: string; egressAllow?: readonly string[]; trust?: "trusted" | "untrusted"; /** Fractions (0 to 1) of the repository's CPUs and memory this check may take, for one that runs beside another container. */ share?: { cpu: number; memory: number } };
 export interface SessionOptions {
   cwd: string;
   repoPath?: string;

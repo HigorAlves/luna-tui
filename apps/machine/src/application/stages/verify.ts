@@ -9,7 +9,8 @@ import { alsoOnBase } from "./sweep-baseline.ts";
 import { baseAnswerStore } from "../../adapters/fs/base-answer-store.ts";
 import { type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "../../domain/base-answers.ts";
 
-import { branchBase, branchDiffStat, changedPaths as hostChangedPaths, diffText, gitIdentity as hostGitIdentity } from "../../adapters/git/worktree.ts";
+import { branchBase, branchDiffStat, changedPaths as hostChangedPaths, diffText, gitIdentity as hostGitIdentity, headCommit } from "../../adapters/git/worktree.ts";
+import { type Early, STEADY_GRACE_MS, type SteadyRun, startSteady } from "./verify-steady.ts";
 import { RepoImageError } from "../repo-images.ts";
 import { EgressUnsupportedError } from "../../adapters/docker/egress.ts";
 import { SeccompUnavailableError } from "../../adapters/docker/seccomp.ts";
@@ -47,8 +48,10 @@ export interface VerifyDeps {
   exec: SessionExec<(
     command: string,
     args: string[],
-    options: { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; image?: string; trust?: Trust },
+    options: { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; image?: string; trust?: Trust; share?: { cpu: number; memory: number } },
   ) => Promise<ExecResult>> | null;
+  /** The commit a clone is at now; default: git's. Read after the review, to tell whether the reviewer committed. */
+  headOf?: (path: string) => Promise<string>;
   /** Runs the verifying review pack; null when agents are off, which skips the review. */
   runPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) => Promise<StageResult>) | null;
   /** The compliance review beside the review pack, when the repo declares regimes (`slugOf` names the repo's GitHub slug for its wiki); its findings join the review's. */
@@ -219,7 +222,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       return [];
     }
   };
-  const verify = async (context: StageContext, state: { radius: string[]; image?: string; /** The card's own folder, when the stage runs in a clone of it. */ card?: string }): Promise<StageResult> => {
+  const verify = async (context: StageContext, state: { radius: string[]; image?: string; /** The card's own folder, when the stage runs in a clone of it. */ card?: string; /** Set when steady checks run beside the review: removes their clone and stops them, whatever way the stage ends. */ cleanup?: () => Promise<void> }): Promise<StageResult> => {
     const { task, signal } = context;
     // No worktree means implementing was stubbed (agents off): behave like the stub, not an escalation.
     if (!task.worktreePath) return { outcome: "pass", detail: { note: "no worktree; implementer was stubbed" } };
@@ -315,8 +318,47 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     let pack: StageResult | null = null;
     let reviewed: Finding[] = [];
     let classification: Record<string, unknown> = {};
+    // The checks that read only the code (lint, types, format) start in a clean clone and a container of their own once the reviewer's container runs, and
+    // their answers are used when the review ends with the clone's head where it was; the test checks stay after the review (verify-steady.ts).
+    const steadyCommands = commands.filter((c) => isSteadyCheck(c.name, c.argv));
+    let steady: SteadyRun | null = null;
+    let reviewContext = context;
+    if (deps.runPack && deps.fresh && state.card && task.branch && steadyCommands.length > 0) {
+      const { fresh } = deps;
+      const [card, branch] = [state.card, task.branch];
+      const run = startSteady({
+        commands: steadyCommands,
+        exec: checkExec,
+        make: () => fresh.make(card, branch, `${context.runId}-steady`),
+        remove: fresh.remove,
+        signal,
+        budgetMs: (deps.checksBudgetMs ?? checksBudgetOf)(context.approvals),
+        env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+        trust: trustOf(task),
+        ...(task.repoPath ? { repoPath: task.repoPath } : {}),
+        ...(state.image ? { image: state.image } : {}),
+        blocked: async (rows) => {
+          for (const payload of blockedPayloads(rows as Parameters<typeof blockedPayloads>[0], "check")) await Promise.resolve(context.emit?.("sandbox.egress_blocked", payload)).catch(() => {});
+        },
+      });
+      steady = run;
+      state.cleanup = () => run.dispose();
+      reviewContext = { ...context, started: async (facts) => { run.go(); await context.started?.(facts); } };
+    }
+    /** What the steady checks had answered when the review found a blocker, so the report still carries them; they get a short grace to finish. */
+    const steadyReport = async (): Promise<Record<string, unknown>> => {
+      if (!steady?.began) return {};
+      const done = await steady.result(STEADY_GRACE_MS);
+      const rows = steadyCommands.flatMap((c) => {
+        const e = done?.early.get(c.name);
+        if (!e) return [];
+        const text = `${e.result.stdout}${e.result.stderr ? `\n${e.result.stderr}` : ""}`;
+        return [{ name: c.name, cmd: c.cmd, ok: e.result.code === 0, tail: tailOf(text) }];
+      });
+      return { checks: rows, ...(rows.length === steadyCommands.length ? {} : { note: "the steady checks had not all finished when the review found a blocker" }) };
+    };
     if (deps.runPack) {
-      pack = await deps.runPack(context, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}) });
+      pack = await deps.runPack(reviewContext, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}) });
       if (signal.aborted) return aborted();
       // A deliberate escalation is the pack's own answer, verbatim: it has no findings to compute a verdict from.
       if (pack.outcome === "escalated") return { ...pack, detail: { ...pack.detail, step: "review" } };
@@ -338,7 +380,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       const reflowed = context.testsCommit && deps.reformattedTests ? new Set(await deps.reformattedTests(cwd, context.testsCommit).catch(() => [] as string[])) : null;
       if (reflowed && reflowed.size > 0) reviewed = reviewed.filter((f) => !reflowed.has(f.path));
       classification = { ...classification, ...(await classify(reviewed)) };
-      if (pack.outcome === "fail") return { ...pack, detail: { ...pack.detail, step: "review", ...classification } };
+      if (pack.outcome === "fail") return { ...pack, detail: { ...pack.detail, step: "review", ...classification, ...(await steadyReport()) } };
       // The docs-keeper names the doc sections the change made stale: nits after the classification, so no check or verdict reads them.
       if (deps.docsDrift && task.repoPath) {
         const slug = (await deps.docsDrift.slugOf(task.repoPath).catch(() => null)) ?? `local/${basename(task.repoPath).replace(/[^A-Za-z0-9_.-]/g, "-") || "repo"}`;
@@ -351,7 +393,17 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       }
       const standing = assemble(pack, reviewed, classification);
       const blockers = standing.outcome === "fail" ? 1 : 0;
-      if (verifySteps({ env: "matched", review: "done", blockers, checks: null }) === "fail") return standing;
+      if (verifySteps({ env: "matched", review: "done", blockers, checks: null }) === "fail") return { ...standing, detail: { ...standing.detail, ...(await steadyReport()) } };
+    }
+    // The steady checks' answers, when they finished and the review left its clone's head where the checks' clone was made: a reviewer that committed
+    // tests has them linted too, in its own clone, as before.
+    let reuse = new Map<string, Early>();
+    if (steady) {
+      steady.go();
+      const done = await steady.result();
+      if (signal.aborted) return aborted();
+      const head = await (deps.headOf ?? headCommit)(cwd).catch(() => null);
+      if (done && head && head === done.commit) reuse = done.early;
     }
 
     const log: string[] = [];
@@ -371,11 +423,15 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     try {
       for (const { name, cmd, argv, secrets: declaredSecrets } of commands) {
-        const began = Date.now();
+        const early = reuse.get(name);
+        // A check the steady run already answered takes the time it took (the answer is read as if it ran here).
+        const began = Date.now() - (early?.ms ?? 0);
         const remaining = deadline - Date.now();
         let result: ExecResult;
         let timedOut = false;
-        if (remaining <= 0) {
+        if (early) {
+          result = early.result;
+        } else if (remaining <= 0) {
           result = { code: 1, stdout: "", stderr: `skipped: the ${budgetSaid} checks budget ran out` };
           timedOut = true;
         } else {
@@ -722,7 +778,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
   };
   return async (context) => {
     const { task } = context;
-    const state: { radius: string[]; image?: string; card?: string } = { radius: [], ...(task.worktreePath ? { card: task.worktreePath } : {}) };
+    const state: { radius: string[]; image?: string; card?: string; cleanup?: () => Promise<void> } = { radius: [], ...(task.worktreePath ? { card: task.worktreePath } : {}) };
     // The repository's image is chosen once here: the environment compared below, the checks and the review run in this one, so what is recorded
     // is what ran even when a floating base moves meanwhile. One that cannot be built is an environment problem with the reason.
     if (deps.imageOf && task.repoPath) {
@@ -752,9 +808,15 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         }
       }
     }
-    let result = verifySteps({ env: envFinding ? "mismatch" : "matched", review: null, blockers: 0, checks: null }) === "fail" && envFinding
-      ? ({ outcome: "fail", detail: { step: "env", error: envFinding.body, summary: envFinding.title, findings: [envFinding] }, findings: [envFinding] } as StageResult)
-      : await verify(inFresh, state);
+    let result: StageResult;
+    try {
+      result = verifySteps({ env: envFinding ? "mismatch" : "matched", review: null, blockers: 0, checks: null }) === "fail" && envFinding
+        ? ({ outcome: "fail", detail: { step: "env", error: envFinding.body, summary: envFinding.title, findings: [envFinding] }, findings: [envFinding] } as StageResult)
+        : await verify(inFresh, state);
+    } finally {
+      // Steady checks beside the review, if any: stopped and their clone removed however the stage ended.
+      await state.cleanup?.().catch(() => {});
+    }
     if (fresh) {
       // The fresh folder is never the task's workspace.
       const { workspace: _fresh, ...rest } = result;
