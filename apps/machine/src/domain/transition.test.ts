@@ -91,6 +91,11 @@ describe("typed escalations", () => {
     const step = transition(at("implementing", { retries: { ...NO_RETRIES, total: 1 } }), { type: "stage_done", outcome: "escalated", escalation: "too_complex", reason: "the refactor spans six modules" });
     expect(step).toMatchObject({ state: "implementing", effect: { kind: "run", stage: "implementing" }, retries: { total: 2, stronger: 1, strongerNext: true }, reason: "the refactor spans six modules" });
   });
+  it("too_complex the machine found no evidence of difficulty for (noStronger) goes to a person at once, with the stronger engine's one shot kept", () => {
+    const step = transition(at("implementing", { retries: { ...NO_RETRIES, total: 1 } }), { type: "stage_done", outcome: "escalated", escalation: "too_complex", noStronger: true, reason: "the minutes budget was reached" });
+    expect(step).toMatchObject({ state: "escalated", resumeTo: "implementing", escalation: "too_complex", retries: { stronger: 0 } });
+    expect(step.retries.strongerNext).toBeFalsy();
+  });
   it("a second too_complex, or one past the implementer's cap, waits for a person", () => {
     const again = transition(at("implementing", { retries: { ...NO_RETRIES, total: 2, stronger: 1 } }), { type: "stage_done", outcome: "escalated", escalation: "too_complex", reason: "r" });
     expect(again).toMatchObject({ state: "escalated", resumeTo: "implementing", escalation: "too_complex" });

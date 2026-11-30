@@ -345,15 +345,38 @@ describe("why Build escalated is a typed decision", () => {
     expect(await lastMove(p, id)).toMatchObject({ escalation: "flaky_tests" });
   });
 
-  it("gives a decided too_complex the stronger model once with one fresh full budget counted from its own start, then a person, and never twice", async () => {
+  // Sixteen ledger rows spend the iterations; `tail` says how the ledger ends: slices landing (a green last) or one slice red again and again.
+  const spentLedger = (tail: "green" | "red") => Array.from({ length: 16 }, (_, i) => ({ at: new Date(i).toISOString(), kind: tail === "red" && i >= 14 ? "slice.red" : i % 2 ? "slice.green" : "slice.red", payload: { id: 1 } }));
+
+  it("gives a decided too_complex the stronger model once, when the ledger ends on a slice red after real attempts, with one fresh full budget counted from its own start, then a person, and never twice", async () => {
     const ran: number[] = [];
-    const events = Array.from({ length: 16 }, (_, i) => ({ at: new Date(i).toISOString(), kind: i % 2 ? "slice.green" : "slice.red", payload: { id: 1 } }));
+    const events = spentLedger("red");
     const p = build(async () => choice("too_complex", 0.9), async () => (ran.push(1), { outcome: "fail" as const, events }));
     const id = await approvedCard(p);
     expect(ran).toHaveLength(2);
     expect((await p.events(id)).filter((e) => e.kind === "build.budget_reset")).toHaveLength(1);
     expect(await lastMove(p, id)).toMatchObject({ escalation: "too_complex" });
     expect((await p.get(id)).state).toBe("escalated");
+  });
+
+  it("does not give a decided too_complex the stronger model when the ledger shows no real attempts: a spent budget alone is no evidence of difficulty", async () => {
+    const ran: number[] = [];
+    const events = spentLedger("green");
+    const p = build(async () => choice("too_complex", 0.9), async () => (ran.push(1), { outcome: "fail" as const, events }));
+    const id = await approvedCard(p);
+    expect(ran).toHaveLength(1);
+    expect((await p.get(id)).state).toBe("escalated");
+    expect(await lastMove(p, id)).toMatchObject({ escalation: "too_complex" });
+    expect((await p.events(id)).filter((e) => e.kind === "build.budget_reset")).toHaveLength(0);
+    expect((await p.events(id)).find((e) => e.kind === "build.stronger_skipped")?.payload).toMatchObject({ why: expect.stringMatching(/no slice shows real attempts/) });
+  });
+
+  it("does not give it the stronger model after a run whose failures were the environment's, whatever the ledger says", async () => {
+    const ran: number[] = [];
+    const p = build(async () => choice("too_complex", 0.9), async () => (ran.push(1), { outcome: "fail" as const, events: spentLedger("red"), detail: { fault: "environment" } }));
+    const id = await approvedCard(p);
+    expect(ran).toHaveLength(1);
+    expect((await p.events(id)).find((e) => e.kind === "build.stronger_skipped")?.payload).toMatchObject({ why: expect.stringMatching(/environment/) });
   });
 
   it("gives an escalation the machine made, the run cap, a reason too", async () => {
@@ -2413,7 +2436,8 @@ describe("retries and escalation", () => {
 
   it("runs implementing once more on a stronger engine after too_complex, and asks a person after a second", async () => {
     const engines: Array<EngineId | undefined> = [];
-    const tooComplex: StageResult = { outcome: "escalated", detail: { reason: "spans six modules", escalation: "too_complex" } };
+    // The ledger shows real attempts (two reds on a slice): that is what earns the stronger engine.
+    const tooComplex: StageResult = { outcome: "escalated", events: [{ at: new Date(0).toISOString(), kind: "slice.red", payload: { id: 1 } }, { at: new Date(1).toISOString(), kind: "slice.red", payload: { id: 1 } }], detail: { reason: "spans six modules", escalation: "too_complex" } };
     const implementing = (results: StageResult[]): StageRunner => async ({ engine }) => {
       engines.push(engine);
       return results.shift() ?? { outcome: "pass" };
@@ -5057,13 +5081,13 @@ describe("a big plan built a few slices a run", () => {
     const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push(stage), stubs.runnerFor(stage)(ctx));
     pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
     const size = (done: number) => ({ outcome: "escalated", workspace: { branch: "task/x", worktreePath: "/wt/x" }, detail: { escalation: "too_complex", reason: "a size problem: the rest needs another session", slices: { done, total: 5 } } }) as const;
-    // Two runs that each commit slices, then one that commits none, then the stronger engine's one shot, which commits none either.
+    // Two runs that each commit slices, then one that commits none.
     stubs.plan("implementing", size(2), size(4), size(4), size(4));
     const task = await newTask();
     const ended = await startAndApprove(task.id);
     const builds = seen.filter((s) => s === "implementing").length;
-    // 2 slices, then 4: both went on; the third run committed none, so the stronger engine's one shot ran (4 again) and a person is asked.
-    expect(builds).toBe(4);
+    // 2 slices, then 4: both went on; the third run committed none and the ledger shows no attempts, so no stronger engine is tried and a person is asked.
+    expect(builds).toBe(3);
     expect(ended.state).toBe("escalated");
     expect((await pipeline.get(task.id)).retries).toMatchObject({ continued: 2 });
   });

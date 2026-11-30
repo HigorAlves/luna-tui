@@ -171,7 +171,7 @@ describe("minutes are working time, not wall clock", () => {
     expect(buildBudget([identified("r1", 0, null)], events, limits, at(300)).minutes).toBe(20);
   });
 
-  it("does not spend the minutes limit on a run that only waited (the third DISC-53 spend: 493 minutes for a few hours of work)", () => {
+  it("does not spend the minutes limit on a run that only waited (a run recorded 493 minutes for a few hours of work)", () => {
     const events = [...every("r1", 0, 30), ...every("r1", 470, 492)];
     const budget = buildBudget([identified("r1", 0, 493)], events, limits);
     expect(budget.minutes).toBeLessThan(limits.max_minutes);

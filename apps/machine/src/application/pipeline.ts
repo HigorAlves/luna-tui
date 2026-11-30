@@ -56,6 +56,7 @@ import { CONFIG_FILE, POLICY_FILE, PolicyStore } from "./policy.ts";
 
 import { type CommitFact, type PriorityTruthEntry, truthName } from "./ground-truth.ts";
 import { safe } from "../domain/evidence-markdown.ts";
+import { strongerVerdict } from "../domain/stronger-engine.ts";
 import { type BuildLimits, budgetRowsOf, buildBudget, rateLimitWaitMs, scaledBuildLimits } from "../domain/build-budget.ts";
 import { type DesignBudget, designBudget } from "../domain/design-budget.ts";
 import { DECIDED_REASONS, type DecidedEscalation, decideEscalation } from "./stages/escalation.ts";
@@ -3217,7 +3218,11 @@ export class Pipeline {
         const headSha = decided && this.headOf ? await this.headOf((await this.get(id)).worktreePath ?? "").catch(() => null) : null;
         const chosen: PipelineEvent = decided ? { type: "stage_done", outcome: "escalated", reason: decided.reasonText, escalation: decided.decision.reason } : planned;
         // A Build escalation says whether its run committed slices: a big plan that needs another run goes on (transition's CONTINUE_CAP).
-        const next: PipelineEvent = stage === "implementing" && chosen.type === "stage_done" && chosen.outcome === "escalated" && (await this.buildProgressed(id)) ? { ...chosen, progressed: true } : chosen;
+        const progressed = stage === "implementing" && chosen.type === "stage_done" && chosen.outcome === "escalated" && (await this.buildProgressed(id));
+        const grown: PipelineEvent = progressed && chosen.type === "stage_done" ? { ...chosen, progressed: true } : chosen;
+        // The stronger engine is for difficulty the ledger shows, never for a budget reached while slices landed or a failure of the environment.
+        const noStronger = stage === "implementing" && grown.type === "stage_done" && grown.outcome === "escalated" && grown.escalation === "too_complex" ? await this.strongerSkipped(id, result, progressed) : null;
+        const next: PipelineEvent = noStronger !== null && grown.type === "stage_done" ? { ...grown, noStronger: true } : grown;
         const detail =
           result.needsInput?.length || result.requested?.length || decided
             ? {
@@ -3638,6 +3643,20 @@ export class Pipeline {
     if (!now) return false;
     const before = slicesOf(rows[1]);
     return now.done > (before && before.total === now.total ? before.done : 0);
+  }
+
+  /** Why a too_complex stop does not earn the stronger engine's one run, or null when it does (`strongerVerdict`). Logs the reason as a `build.stronger_skipped` row. */
+  private async strongerSkipped(id: string, result: StageResult, progressed: boolean): Promise<string | null> {
+    const task = await this.get(id);
+    const { runs, events } = await this.budgetRows(id);
+    const budget = buildBudget(runs, events, await this.buildLimitsOf(id, task.repoPath));
+    // A spent budget replaces the run's result with its own, so the run's own finish row is read too: what the run found is on it.
+    const last = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing");
+    const environmental = [result.detail ?? {}, objectOf(last?.payload.detail) ?? {}].some((detail) => detail.envBroken === true || detail.fault === "environment" || objectOf(detail.sweep)?.environmental === true);
+    const verdict = strongerVerdict({ consecutiveReds: budget.consecutiveReds, progressed, environmental, budgetSpent: budget.spent });
+    if (verdict.warranted) return null;
+    await this.log(id, "build.stronger_skipped", { why: verdict.why, consecutiveReds: budget.consecutiveReds, progressed, environmental, ...(budget.spent ? { budget: budget.spent } : {}) });
+    return verdict.why;
   }
 
   private async loopCap(id: string, stage: TaskState, result: StageResult): Promise<{ loopCap?: number }> {
