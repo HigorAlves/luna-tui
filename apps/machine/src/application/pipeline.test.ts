@@ -3884,6 +3884,7 @@ describe("re-attaching to a container after a restart", () => {
     const task = await newTask();
     await running(task.id, "hardness-c1");
     const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async () => {}, sweepRunSecrets: async () => { throw new Error("EACCES"); } });
+    for (const attempt of [1, 2]) await restarted.record(task.id, "stage.retry", { stage: "implementing", attempt, of: 2 });
     expect(await restarted.recover()).toBe(1);
   });
 
@@ -3940,10 +3941,11 @@ describe("re-attaching to a container after a restart", () => {
     expect(removed.sort()).toEqual(["hardness-c1", "hardness-ok"]);
   });
 
-  it("still escalates when the container is gone", async () => {
+  it("still escalates when the container is gone and the stage was already run again twice after restarts", async () => {
     const task = await newTask();
     await running(task.id, "hardness-c1");
     const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async () => {} });
+    for (const attempt of [1, 2]) await restarted.record(task.id, "stage.retry", { stage: "implementing", attempt, of: 2, line: "ran the stage again after the machine restarted" });
     expect(await restarted.recover()).toBe(1);
     expect(await restarted.get(task.id)).toMatchObject({ state: "escalated", resumeTo: "implementing" });
     expect((await restarted.stageRuns(task.id))[0]).toMatchObject({ status: "aborted" });

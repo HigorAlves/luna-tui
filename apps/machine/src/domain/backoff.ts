@@ -4,7 +4,7 @@
 export const PUSH_BACKOFF_MS = [1000, 5000, 25000];
 
 /** A timer the signal cuts short: resolves when the wait is over or the signal aborts. */
-const wait = (ms: number, signal?: AbortSignal): Promise<void> =>
+export const wait = (ms: number, signal?: AbortSignal): Promise<void> =>
   new Promise((resolve) => {
     if (signal?.aborted) return resolve();
     const done = () => {

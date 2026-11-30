@@ -40,6 +40,10 @@ describe("a transient environment failure, which a retry can fix", () => {
     expect(transientCause(install("the card changes .npmrc, which differs from the repository's own", "fetch failed"))).toBeNull();
   });
 
+  it("does not read the command line as the problem: a pnpm install that ran with --frozen-lockfile can still have lost its connection", () => {
+    expect(transientCause(install("`pnpm install --frozen-lockfile --ignore-scripts` failed (exit 1), installing from pnpm-lock.yaml", "fetch failed"))).toMatch(/network/);
+  });
+
   it("is only an environment escalation: any other stop is not retried", () => {
     expect(transientCause({ escalation: "too_complex", reason: "fetch failed" })).toBeNull();
     expect(transientCause({ reason: "fetch failed" })).toBeNull();

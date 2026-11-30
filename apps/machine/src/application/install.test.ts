@@ -11,7 +11,7 @@ const root = mkdtempSync(join(tmpdir(), "install-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 let n = 0;
 
-function setup(over: { changed?: string[]; lockfiles?: Record<string, string>; exit?: number; modules?: boolean; scripts?: boolean; run?: "on" | "off"; dirty?: string[]; nested?: string[]; sub?: Record<string, string>; exitFor?: (argv: string[]) => number; modulesAt?: (dir: string) => boolean; changedFor?: (dirs: readonly string[]) => string[] } = {}) {
+function setup(over: { stderr?: string; changed?: string[]; lockfiles?: Record<string, string>; exit?: number; modules?: boolean; scripts?: boolean; run?: "on" | "off"; dirty?: string[]; nested?: string[]; sub?: Record<string, string>; exitFor?: (argv: string[]) => number; modulesAt?: (dir: string) => boolean; changedFor?: (dirs: readonly string[]) => string[] } = {}) {
   const runs: SandboxExec[] = [];
   const asked: unknown[] = [];
   const restored: Array<[string, string[]]> = [];
@@ -27,7 +27,7 @@ function setup(over: { changed?: string[]; lockfiles?: Record<string, string>; e
     exec: async (run) => {
       runs.push(run);
       const code = over.exitFor ? over.exitFor(run.argv) : (over.exit ?? 0);
-      return { code, stdout: "out line\n", stderr: code ? "boom: tail\n" : "" };
+      return { code, stdout: "out line\n", stderr: code ? (over.stderr ?? "boom: tail\n") : "" };
     },
     egress: { for: async (request) => (asked.push(request), { allow: ["registry.npmjs.org:443"], allowPrivate: [], proxyImage: "machine:dev" }) },
     yarnBerry: async () => false,
@@ -195,6 +195,13 @@ describe("ensureInstalled: lockfiles in subfolders", () => {
     expect(out.ok && out.notes.join("\n")).toContain("installing from board/Cargo.lock: a check under board may fail for it");
     const root = setup({ sub, exitFor: (argv) => (argv.includes("pnpm") ? 1 : 0) });
     expect(await ensureInstalled(root.deps, root.input)).toMatchObject({ ok: false, detail: { step: "install", lockfile: "pnpm-lock.yaml" } });
+  });
+
+  it("says a network failure is the environment's, suggests running the install again, and names the failing line; any other failure keeps its own advice", async () => {
+    const network = setup({ exit: 1, stderr: "info starting\nInternal Error: fetch failed\n" });
+    expect(await ensureInstalled(network.deps, network.input)).toMatchObject({ ok: false, detail: { fault: "environment", failing: "Internal Error: fetch failed", options: [expect.stringMatching(/run the install again/)] } });
+    const lockfile = setup({ exit: 1, stderr: "YN0028: The lockfile would have been modified\n" });
+    expect(await ensureInstalled(lockfile.deps, lockfile.input)).toMatchObject({ ok: false, detail: { fault: "environment", options: [expect.stringMatching(/fix the lockfile or the image/)] } });
   });
 
   it("keys on the subfolders' lockfiles too, and installs again when a subfolder's node_modules is missing", async () => {

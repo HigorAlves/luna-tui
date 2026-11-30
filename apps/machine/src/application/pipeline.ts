@@ -68,6 +68,8 @@ import { replanOf } from "../domain/replan.ts";
 import { controlPlaneFiles } from "../domain/control-plane.ts";
 import { NoGateToHoldError, type StopFacts, autoAnswerRecord, autoPlan, clockOf, machineAnswers, openGate, stopSignature, suggestionOf } from "../domain/gate-auto.ts";
 export { NoGateToHoldError };
+import { TRANSIENT_BACKOFF_MS, TRANSIENT_RETRIES, transientCause, transientError } from "../domain/transient.ts";
+import { wait } from "../domain/backoff.ts";
 import { type OwnersFound, type OwnersState, applyRiskOverride, approvalRule, outsideSatisfied, ownersStateOf, ruleFiles, sameName } from "../domain/approvers.ts";
 import { bareLink } from "../domain/jira-link.ts";
 import { findJiraKey, issueUrl } from "./jira.ts";
@@ -259,6 +261,9 @@ export interface PipelineOptions {
   headOf?: (worktreePath: string) => Promise<string>;
   /** Runs the `escalation_reason` decision on a Build escalation; its `decide` is bound late and read at call time (null: the agent's own word stands). */
   escalationDecide?: { decide: Decide | null };
+  /** The wait before each retry of a transient environment failure (`TRANSIENT_BACKOFF_MS`), and the timer that waits it; tests shorten both. */
+  transientBackoffMs?: readonly number[];
+  transientSleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   /** The token economy: folds each finished stage run into the repository's envelope and ledger; absent, nothing is kept. */
   economy?: Economy;
   /** Runs the fact_propose pack when a card closes; bound late (once PackRuns exists). Absent or null, no card asks for facts. */
@@ -481,6 +486,8 @@ export class Pipeline {
   private readonly boardUrl: string | null;
   private readonly knownRepos: (() => Promise<string[]>) | null;
   private readonly escalationDecide: { decide: Decide | null };
+  private readonly transientBackoff: readonly number[];
+  private readonly transientSleep: (ms: number, signal: AbortSignal) => Promise<void>;
   private readonly economy: Economy;
   private readonly proposer: { run: Propose | null } | undefined;
   private readonly escalationTruth: NonNullable<PipelineOptions["escalationTruth"]> | undefined;
@@ -546,6 +553,8 @@ export class Pipeline {
     this.store = new PgTaskStore(db);
     this.onEvent = options.onEvent ?? (() => {});
     this.escalationDecide = options.escalationDecide ?? { decide: null };
+    this.transientBackoff = options.transientBackoffMs ?? TRANSIENT_BACKOFF_MS;
+    this.transientSleep = options.transientSleep ?? ((ms, signal) => wait(ms, signal));
     this.economy = options.economy ?? noEconomy();
     this.proposer = options.proposer;
     this.escalationTruth = options.escalationTruth;
@@ -2685,9 +2694,21 @@ export class Pipeline {
         const loop = this.startLoop(task.id, task.state, controller);
         if (this.inline) await loop;
       } else {
-        const dead = (await this.store.listStageRuns(task.id)).findLast((r) => r.stage === task.state && r.containerId);
+        const runs = await this.store.listStageRuns(task.id);
+        const dead = runs.findLast((r) => r.stage === task.state && r.containerId);
         if (dead?.containerId) await this.removeRun(dead.containerId);
-        await this.apply(task.id, { type: "abort" }, { detail: { note: "the machine restarted mid-stage" } });
+        // A stage a restart cut off is run again, twice, before a person is asked: nothing the card did is lost, and a restart is not the card's fault.
+        const tried = await this.retriesSinceMove(task.id);
+        if (tried.length < TRANSIENT_RETRIES) {
+          const cut = runs.findLast((r) => r.status === "running" && r.stage === task.state);
+          if (cut) await this.store.markRunningStageRunsAborted([cut.id]);
+          await this.log(task.id, "stage.retry", { stage: task.state, cause: "the machine restarted while the stage ran", attempt: tried.length + 1, of: TRANSIENT_RETRIES, afterMs: 0, line: "ran the stage again after the machine restarted" }, cut?.id);
+          const controller = this.reserveSlot(task.id, task.state);
+          const loop = this.startLoop(task.id, task.state, controller);
+          if (this.inline) await loop;
+          continue;
+        }
+        await this.apply(task.id, { type: "abort" }, { detail: { note: "the machine restarted mid-stage", fault: "environment", tried } });
         escalated++;
       }
     }
@@ -3127,6 +3148,13 @@ export class Pipeline {
         fallback = undefined;
         // An abort already moved the task on; this stage's result no longer applies.
         if (controller.signal.aborted) return;
+        // A transient environment failure is not a gate yet: the stage runs again, twice, after a wait; then the stop says what was tried.
+        const retried = await this.retryTransient(id, stage, result, controller.signal);
+        if (retried === "again") {
+          if (controller.signal.aborted) return;
+          continue;
+        }
+        result = retried;
         // GitHub shows the PR closed and not merged (the stage read GitHub's own state, never a comment): the card is archived `pr_closed` here, by the loop
         // that is driving it (`archive()` waits for the loop to end, which would be this one), and the close step runs.
         if ((stage === "shipping" || stage === "awaiting_ship") && result.outcome === "fail" && result.detail?.prClosed === true) {
@@ -3407,6 +3435,33 @@ export class Pipeline {
     const opened = openGate({ facts, config, approvals: await this.store.listApprovals(task.id), now: new Date() });
     const { reason, options, fault, failing, tried, auto, autoOff } = opened.requested;
     return { reason: opened.reason, fields: { reason, options, fault, ...(failing !== undefined ? { failing } : {}), ...(tried !== undefined ? { tried } : {}), auto, ...(autoOff !== undefined ? { autoOff } : {}) } };
+  }
+
+  /** What the machine already tried for this stop: the `stage.retry` rows since the card last moved. */
+  private async retriesSinceMove(id: string): Promise<string[]> {
+    const events = await this.events(id);
+    const moved = events.findLastIndex((e) => e.kind === "transition");
+    return events.slice(moved + 1).filter((e) => e.kind === "stage.retry").map((e) => String(e.payload.line ?? "ran the stage again"));
+  }
+
+  /**
+   * `again` when the result is a transient environment failure that has retries left (a row `stage.retry` records the cause and which retry it is, and the
+   * loop waits the backoff first); the result itself otherwise. When the retries are spent, a transient failure becomes an environment escalation that says
+   * what was tried. What a retry cannot fix (see `transientCause`) is returned untouched, and escalates at once.
+   */
+  private async retryTransient(id: string, stage: TaskState, result: StageResult, signal: AbortSignal): Promise<"again" | StageResult> {
+    const cause = result.outcome === "escalated" ? transientCause(result.detail) : result.outcome === "fail" && typeof result.detail?.transient === "string" ? result.detail.transient : null;
+    if (!cause || result.rateLimited) return result;
+    const tried = await this.retriesSinceMove(id);
+    if (tried.length < TRANSIENT_RETRIES) {
+      const afterMs = this.transientBackoff[tried.length] ?? this.transientBackoff.at(-1) ?? 0;
+      const after = afterMs < 60_000 ? `${Math.round(afterMs / 1000)} s` : `${Math.round(afterMs / 60_000)} min`;
+      await this.log(id, "stage.retry", { stage, cause, attempt: tried.length + 1, of: TRANSIENT_RETRIES, afterMs, line: `ran the stage again after ${after}: ${cause}` });
+      await this.transientSleep(afterMs, signal);
+      return "again";
+    }
+    const reason = typeof result.detail?.reason === "string" && result.outcome === "escalated" ? result.detail.reason : `${stage} failed: ${cause}`;
+    return { ...result, outcome: "escalated", detail: { ...result.detail, escalation: "env_broken", envBroken: true, fault: "environment", reason, tried } };
   }
 
   /** The stop an open escalated gate is, and whether and when the machine will answer it, read from the row and the card as they are now. */
@@ -3963,7 +4018,9 @@ export class Pipeline {
     } catch (thrown) {
       error = thrown instanceof Error ? thrown.message : String(thrown);
       // A service that never became ready is the environment's fault, a fact the escalation reason does not ask a model about.
-      result = { outcome: "fail", ...(thrown instanceof Error && thrown.name === "ServiceNotReadyError" ? { detail: { envBroken: true } } : {}) };
+      // A container name still taken, the egress proxy's protocol error: the environment hiccuped, and the loop runs the stage again before it counts a failure.
+      const transient = transientError(error);
+      result = { outcome: "fail", ...(thrown instanceof Error && thrown.name === "ServiceNotReadyError" ? { detail: { envBroken: true } } : transient ? { detail: { transient, error: safe(error).slice(0, 500) } } : {}) };
     }
 
     const status = signal.aborted

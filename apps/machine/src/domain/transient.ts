@@ -28,7 +28,8 @@ const text = (value: unknown): string => (typeof value === "string" ? value : ""
  */
 export function transientCause(detail: Record<string, unknown> | undefined): string | null {
   if (!detail || detail.escalation !== "env_broken" || detail.step !== "install") return null;
-  const log = `${text(detail.reason)}\n${text(detail.logTail)}\n${text(detail.error)}`;
+  // The command line in the reason (`pnpm install --frozen-lockfile`) says what ran, not what went wrong.
+  const log = `${text(detail.reason).replace(/`[^`]*`/g, "")}\n${text(detail.logTail)}\n${text(detail.error)}`;
   if (PERMANENT.test(log)) return null;
   return NETWORK.find(([pattern]) => pattern.test(log))?.[1] ?? null;
 }

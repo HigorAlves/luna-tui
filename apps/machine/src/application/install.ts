@@ -12,6 +12,7 @@ import type { ExecResult } from "../adapters/process/exec.ts";
 import { LOCKFILES } from "../domain/env-hash.ts";
 import { safe } from "../domain/evidence-markdown.ts";
 import { sandboxSizeOf } from "../domain/sandbox-bounds.ts";
+import { transientCause } from "../domain/transient.ts";
 import type { Trust } from "../domain/trust.ts";
 import { type InstallStep, argvIn, installKey, installPlanOf, nestedPlansOf } from "../domain/install-plan.ts";
 import type { EgressPolicy } from "./egress-policy.ts";
@@ -152,10 +153,15 @@ export async function ensureInstalled(deps: InstallDeps, input: InstallInput): P
         notes.push(`${why}, installing from ${step.lockfile}: a check under ${step.dir} may fail for it (${safe(`${result.stderr || result.stdout}`.trim().split("\n").at(-1) ?? "").slice(0, 200)})`);
         continue;
       }
+      const reason = `${why}, installing from ${step.lockfile}`;
+      const logTail = tail(`${result.stdout}\n${result.stderr}`);
+      // A network failure is fixed by running the install again; anything else is the lockfile's or the image's to fix.
+      const cause = transientCause({ escalation: "env_broken", step: "install", reason, logTail });
+      const failing = safe(`${result.stderr || result.stdout}`.trim().split("\n").at(-1) ?? "").slice(0, 200);
       return {
         ok: false,
         blocked,
-        detail: { escalation: "env_broken", envBroken: true, step: "install", tool: step.tool, lockfile: step.lockfile, reason: `${why}, installing from ${step.lockfile}`, logTail: tail(`${result.stdout}\n${result.stderr}`), options: ["fix the lockfile or the image (sandbox.image.base), or set sandbox.install.run: off in luna.yaml, then resume"] },
+        detail: { escalation: "env_broken", envBroken: true, step: "install", tool: step.tool, lockfile: step.lockfile, reason, logTail, fault: "environment", ...(failing ? { failing } : {}), options: [cause ? `run the install again: ${cause}` : "fix the lockfile or the image (sandbox.image.base), or set sandbox.install.run: off in luna.yaml, then resume"] },
       };
     }
     ran.push(`${step.dir ? `${step.dir}: ` : ""}${step.argv.join(" ")}`);
