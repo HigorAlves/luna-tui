@@ -15,6 +15,7 @@ mod digest;
 mod discover;
 mod economy;
 mod foreman;
+mod gate;
 mod herdr;
 mod inbox;
 mod intake;
