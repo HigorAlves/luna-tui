@@ -17,7 +17,7 @@ export const prFields = ({ requests, threads, contexts }: PrFieldLimits): string
     reviewDecision mergeable mergeStateStatus
     reviewRequests(first:${requests}){nodes{requestedReviewer{__typename ... on User{login} ... on Team{slug}}}}
     timelineItems(itemTypes:[REVIEW_REQUESTED_EVENT],last:10){nodes{... on ReviewRequestedEvent{createdAt requestedReviewer{__typename ... on User{login} ... on Team{slug}}}}}
-    reviewThreads(first:${threads}){totalCount nodes{isResolved}}
+    reviewThreads(first:${threads}){totalCount pageInfo{hasNextPage endCursor} nodes{isResolved}}
     commits(last:1){nodes{commit{oid committedDate statusCheckRollup{state contexts(first:${contexts}){nodes{__typename
       ... on CheckRun{name status conclusion detailsUrl}
       ... on StatusContext{context state targetUrl}}}}}}}`;
@@ -71,7 +71,7 @@ export interface PrNode {
   /** When a review was asked of whom; absent from older fixtures. */
   timelineItems?: { nodes: Array<{ createdAt?: string; requestedReviewer?: { login?: string; slug?: string } | null }> } | null;
   /** `totalCount` is absent from older fixtures, which read as complete. */
-  reviewThreads: { totalCount?: number; nodes: Array<{ isResolved: boolean }> };
+  reviewThreads: { totalCount?: number; pageInfo?: { hasNextPage: boolean; endCursor: string | null }; nodes: Array<{ isResolved: boolean }> };
   commits: {
     nodes: Array<{
       commit: { oid?: string | null; committedDate?: string | null; statusCheckRollup: { state: string; contexts: { nodes: Array<CheckRunNode | StatusContextNode> } } | null };
@@ -239,7 +239,9 @@ function blocker(pr: Omit<PullRequest, "actions">, action: PrMenuAction, checked
   if (action === "review") return pr.mine ? "review is for other people's PRs" : null;
   if (action === "address") {
     if (!pr.mine) return "threads are answered on your own PRs";
-    return threadsMayBeOpen(pr) || pr.reviewDecision === "CHANGES_REQUESTED" ? null : "no unresolved threads";
+    if (pr.unresolvedThreads > 0 || pr.reviewDecision === "CHANGES_REQUESTED") return null;
+    // Some were not read: there may be one open, but Answer threads cannot be said to have anything to answer.
+    return pr.threadsComplete ? "no unresolved threads" : "not every review thread could be read; check them on GitHub";
   }
   switch (pr.checks.state) {
     case "failure":

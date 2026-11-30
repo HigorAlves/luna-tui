@@ -258,6 +258,8 @@ describe("actionsOf: each action, and why it can't run", () => {
     expect(reasons(base({ checks: { state: "none", passed: 0, total: 0, failed: [], all: [] } })).ci_fix).toBe("there are no checks");
     expect(reasons(base({ unresolvedThreads: 2 })).address).toBeNull();
     expect(reasons(base({ reviewDecision: "CHANGES_REQUESTED" })).address).toBeNull();
-    expect(reasons(base({ threadsComplete: false })).address).toBeNull();
+    // Threads cut short with none open among those read: Answer threads would find nothing, so it says why instead of offering it.
+    expect(reasons(base({ threadsComplete: false })).address).toBe("not every review thread could be read; check them on GitHub");
+    expect(reasons(base({ threadsComplete: false, unresolvedThreads: 1 })).address).toBeNull();
   });
 });

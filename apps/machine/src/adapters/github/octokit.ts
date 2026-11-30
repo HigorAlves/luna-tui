@@ -81,9 +81,14 @@ export interface OctokitLike {
   paginate<T = unknown>(method: unknown, params?: Record<string, unknown>): Promise<T[]>;
 }
 
-const THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!){
+/** How many pages of a hundred review threads a PR is read to; past it, its facts say the threads are not all read. */
+const THREAD_PAGES = 20;
+const MORE_THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){
   repository(owner:$owner,name:$name){ pullRequest(number:$number){
-    reviewThreads(first:100){nodes{ id isResolved isOutdated path line originalLine
+    reviewThreads(first:100, after:$after){pageInfo{hasNextPage endCursor} nodes{isResolved}} } } }`;
+const THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){
+  repository(owner:$owner,name:$name){ pullRequest(number:$number){
+    reviewThreads(first:100, after:$after){pageInfo{hasNextPage endCursor} nodes{ id isResolved isOutdated path line originalLine
       comments(first:50){nodes{databaseId author{login} authorAssociation body createdAt originalCommit{oid}}} }} } } }`;
 const REPLY_MUTATION = `mutation($threadId:ID!,$body:String!){
   addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id}} }`;
@@ -238,6 +243,25 @@ export const checkRunState = (run: { status: string; conclusion: string | null }
 /** What `time_period: "month"` of the rule-suites API covers, counted back from the call. */
 const RULE_SUITE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** A page of a PR's review threads. */
+interface ThreadPage<T> {
+  pageInfo?: { hasNextPage: boolean; endCursor: string | null };
+  nodes: T[];
+}
+
+/** Every node of a connection, from its first page on: `next` reads the page after a cursor. */
+async function everyThread<T>(first: ThreadPage<T>, next: (after: string) => Promise<ThreadPage<T> | undefined>): Promise<T[]> {
+  const nodes = [...first.nodes];
+  let info = first.pageInfo;
+  for (let page = 1; page < THREAD_PAGES && info?.hasNextPage && info.endCursor !== null; page++) {
+    const more = await next(info.endCursor);
+    if (!more) break;
+    nodes.push(...more.nodes);
+    info = more.pageInfo;
+  }
+  return nodes;
+}
+
 export class OctokitGitHub implements GitHub {
   constructor(
     private readonly octokit: OctokitLike,
@@ -382,7 +406,15 @@ export class OctokitGitHub implements GitHub {
     const data = await call(`reading ${slug}#${number}`, () =>
       this.octokit.graphql<{ repository: { pullRequest: PrNode | null } | null }>(PR_QUERY, { owner, name: repo, number }),
     );
-    return data.repository?.pullRequest ?? null;
+    const pr = data.repository?.pullRequest ?? null;
+    if (!pr?.reviewThreads.pageInfo?.hasNextPage) return pr;
+    const nodes = await everyThread(pr.reviewThreads, async (after) => {
+      const more = await call(`reading the threads of ${slug}#${number}`, () =>
+        this.octokit.graphql<{ repository: { pullRequest: Pick<PrNode, "reviewThreads"> | null } | null }>(MORE_THREADS_QUERY, { owner, name: repo, number, after }),
+      );
+      return more.repository?.pullRequest?.reviewThreads;
+    });
+    return { ...pr, reviewThreads: { ...pr.reviewThreads, nodes } };
   }
 
   async prDiff(slug: string, number: number): Promise<string> {
@@ -416,26 +448,23 @@ export class OctokitGitHub implements GitHub {
 
   async prThreads(slug: string, number: number, options: { includeResolved?: boolean } = {}) {
     const { owner, repo } = repoRef(slug);
-    const data = await call(`reading the threads of ${slug}#${number}`, () =>
-      this.octokit.graphql<{
-        repository: {
-          pullRequest: {
-            reviewThreads: {
-              nodes: Array<{
-                id: string;
-                isResolved: boolean;
-                isOutdated?: boolean;
-                path: string | null;
-                line: number | null;
-                originalLine?: number | null;
-                comments: { nodes: Array<{ databaseId?: number | null; author: { login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
-              }>;
-            };
-          } | null;
-        } | null;
-      }>(THREADS_QUERY, { owner, name: repo, number }),
-    );
-    const nodes = data.repository?.pullRequest?.reviewThreads.nodes ?? [];
+    interface ThreadNode {
+      id: string;
+      isResolved: boolean;
+      isOutdated?: boolean;
+      path: string | null;
+      line: number | null;
+      originalLine?: number | null;
+      comments: { nodes: Array<{ databaseId?: number | null; author: { login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
+    }
+    const read = async (after: string | null): Promise<ThreadPage<ThreadNode> | undefined> => {
+      const data = await call(`reading the threads of ${slug}#${number}`, () =>
+        this.octokit.graphql<{ repository: { pullRequest: { reviewThreads: ThreadPage<ThreadNode> } | null } | null }>(THREADS_QUERY, { owner, name: repo, number, after }),
+      );
+      return data.repository?.pullRequest?.reviewThreads;
+    };
+    const first = await read(null);
+    const nodes = first ? await everyThread(first, read) : [];
     return nodes
       .filter((t) => options.includeResolved || !t.isResolved)
       .map((t) => ({

@@ -310,7 +310,13 @@ export class GitHubPulls implements PullsPort {
     if (note && note !== this.warnedCapped) console.warn(`github prs (all): ${note}`);
     this.warnedCapped = note;
     console.log(`github prs (all): ${prs.length} PRs in ${calls} GraphQL calls`);
-    return Promise.all(prs.map(({ repo, node }) => this.build(node, repo, me)));
+    return mapLimit(prs, FETCH_AT_ONCE, async ({ repo, node }) => {
+      const built = await this.build(node, repo, me);
+      // The bulk read lists fewer threads than a PR may have. Only your own PR's split and menu turn on them, so only that one is read again, alone, where they are all paged.
+      if (!built.mine || built.threadsComplete) return built;
+      const alone = await this.options.github.prFacts(repo, node.number).catch(() => null);
+      return alone ? this.build(alone, repo, me) : built;
+    });
   }
 
   private async fetchAll(feed: Feed): Promise<PullRequest[]> {

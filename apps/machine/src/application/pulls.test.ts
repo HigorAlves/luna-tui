@@ -628,3 +628,13 @@ describe("GitHubPulls.close: only your own", () => {
     expect(calls.filter((c) => c[0] === "close")).toEqual([]);
   });
 });
+
+describe("GitHubPulls.pollAllOnce: your PR with more threads than the bulk read lists", () => {
+  it("reads that one on its own, which pages them all, and no one else's", async () => {
+    const cut = { totalCount: 60, nodes: [{ isResolved: true }] };
+    const w: World = { hits: [], reachable: [hit(1), hit(4)], nodes: { 1: node(1, { reviewThreads: cut }), 4: node(4, { reviewThreads: cut, author: { login: "them" } }) } };
+    const { pulls, calls } = setup(w);
+    await pulls.pollAllOnce();
+    expect(factsCalls(calls)).toEqual(["o/a#1"]);
+  });
+});

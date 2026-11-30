@@ -954,3 +954,30 @@ describe("release notes", () => {
     await expect(broken.github.latestRelease("o/a")).rejects.toBeInstanceOf(GitHubError);
   });
 });
+
+describe("OctokitGitHub: more review threads than a page", () => {
+  const info = (next: string | null) => ({ hasNextPage: next !== null, endCursor: next });
+  const thread = (id: string, isResolved = true) => ({ id, isResolved, path: "a.ts", line: 1, comments: { nodes: [] } });
+  const pages = (make: (id: string) => unknown) => (_query: string, variables?: Record<string, unknown>) => {
+    const after = (variables?.after as string | null | undefined) ?? null;
+    const threads =
+      after === null
+        ? { totalCount: 3, pageInfo: info("c1"), nodes: [make("T1")] }
+        : after === "c1"
+          ? { totalCount: 3, pageInfo: info("c2"), nodes: [make("T2")] }
+          : { totalCount: 3, pageInfo: info(null), nodes: [make("T3")] };
+    return { repository: { pullRequest: { number: 3, reviewThreads: threads } } };
+  };
+
+  it("counts every thread in a PR's facts", async () => {
+    const { github } = stub({ graphql: pages((id) => ({ isResolved: id !== "T3" })) });
+    const node = await github.prFacts("o/a", 3);
+    expect(node!.reviewThreads.nodes).toEqual([{ isResolved: true }, { isResolved: true }, { isResolved: false }]);
+    expect(node!.reviewThreads.totalCount).toBe(3);
+  });
+
+  it("reads every unresolved thread, past the first page", async () => {
+    const { github } = stub({ graphql: pages((id) => thread(id, id !== "T3")) });
+    expect((await github.prThreads("o/a", 3)).map((t) => t.id)).toEqual(["T3"]);
+  });
+});
