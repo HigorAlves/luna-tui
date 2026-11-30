@@ -581,4 +581,43 @@ describe("how long a re-run is waited for", () => {
   it("has a ceiling, so a job that hung for hours does not park the card for as long again", () => {
     expect(rerunWaitMs([{ name: "x", state: "FAILURE", link: null, ...at(600) }])).toBe(120 * 60_000);
   });
+
+  it("hands the comments that mention a failed job first, then the newest, whatever their age", async () => {
+    const github = fakeGitHub({
+      findPr: async () => ({ url: "https://github.com/o/r/pull/7", number: 7, isDraft: true }),
+      failedRunLog: async () => "Error: boom",
+      listPrComments: async () => [
+        { id: 1, body: "### Shard report\nunit (4/4) took 21 min and failed 2 tests", url: "u1", author: "ci-reporter[bot]" },
+        { id: 2, body: "preview ready", url: "u2", author: "preview[bot]" },
+        { id: 3, body: "large pull request guidelines", url: "u3", author: "size-bot[bot]" },
+        { id: 4, body: "all quiet here", url: "u4", author: "quiet[bot]" },
+      ],
+    });
+    const failed = [{ name: "test-suite / Test (unit 4/4)", state: "FAILURE", link: "https://github.com/o/r/actions/runs/9/job/1" }, { name: "unit (4/4)", state: "FAILURE", link: "https://github.com/o/r/actions/runs/9/job/2" }];
+    const ci = await ciContextOf(github, "o/r", "b", failed, failed);
+    const text = ci.logs!;
+    expect(text).toContain("unit (4/4) took 21 min");
+    expect(text.indexOf("unit (4/4) took 21 min")).toBeLessThan(text.indexOf("all quiet here"));
+    // Two comments in all: the one that names the job, then the newest of the rest.
+    expect(text).not.toContain("large pull request guidelines");
+    expect(text).not.toContain("preview ready");
+  });
+
+  it("fetches a failed job's log once more when it comes back empty or unavailable, before the pack is asked (six escalations were 'log not available')", async () => {
+    const empty = fakeGitHub({ findPr: async () => null, listPrComments: async () => [] });
+    empty.failedRunLog.mockResolvedValueOnce("").mockResolvedValueOnce("== unit ==\nFAIL src/a.test.ts > boom");
+    const failed = [{ name: "unit", state: "FAILURE", link: "https://github.com/o/r/actions/runs/9/job/1" }];
+    expect((await ciContextOf(empty, "o/r", "b", failed, failed)).logs).toContain("FAIL src/a.test.ts");
+    expect(empty.failedRunLog).toHaveBeenCalledTimes(2);
+
+    const refused = fakeGitHub({ findPr: async () => null, listPrComments: async () => [] });
+    refused.failedRunLog.mockRejectedValueOnce(new Error("502 bad gateway")).mockResolvedValueOnce("== unit ==\nFAIL src/a.test.ts > boom");
+    expect((await ciContextOf(refused, "o/r", "b", failed, failed)).logs).toContain("FAIL src/a.test.ts");
+
+    const stuck = fakeGitHub({ findPr: async () => null, listPrComments: async () => [] });
+    stuck.failedRunLog.mockRejectedValue(new Error("no log"));
+    const ci = await ciContextOf(stuck, "o/r", "b", failed, failed);
+    expect(stuck.failedRunLog).toHaveBeenCalledTimes(2);
+    expect(ci.logs).toContain("could not be read: no log");
+  });
 });

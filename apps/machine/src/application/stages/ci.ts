@@ -77,7 +77,7 @@ export const failedChecks = (checks: Check[]): Check[] => checks.filter((c) => F
 /** The workflow run a check belongs to, from its link. */
 export const ciRunIdOf = (check: Check): string | undefined => /\/actions\/runs\/(\d+)/.exec(check.link ?? "")?.[1];
 
-/** How long to wait for a re-run of these failed jobs: a long CI is not given the 15 minutes a short one is (DISC-53: a shard's re-run took 13 of 15). */
+/** How long to wait for a re-run of these failed jobs: a long CI is not given the 15 minutes a short one is. */
 export function rerunWaitMs(failed: readonly Check[]): number {
   const took = Math.max(0, ...failed.map((c) => (c.startedAt && c.completedAt ? Date.parse(c.completedAt) - Date.parse(c.startedAt) : 0)).filter(Number.isFinite));
   return Math.min(RERUN_WAIT_CEILING_MS, Math.max(RERUN_WAIT_FLOOR_MS, Math.round(took * 1.5) + 5 * MINUTE));
@@ -96,13 +96,29 @@ export function failingLineOf(text: string): string | undefined {
   return undefined;
 }
 
+/** Whether a fetched log says anything: its job headers alone are not a log. */
+const hasLog = (log: string): boolean => log.replace(/^==\s.+\s==$/gm, "").trim() !== "";
+
+/** The bot comments to hand the investigator: those that mention a failed job (by its name, or the last part of a `workflow / job` name) first, then the newest of the others, `BOT_COMMENTS` in all. */
+function postedBy<C extends { body: string; author: string | null }>(comments: C[], failed: Check[]): C[] {
+  const bots = comments.filter((c) => c.author?.endsWith("[bot]"));
+  const names = [...new Set(failed.flatMap((f) => [f.name, f.name.split(" / ").at(-1) ?? f.name]).map((n) => n.trim().toLowerCase()).filter((n) => n.length >= 3))];
+  const mentions = (c: C) => names.some((n) => c.body.toLowerCase().includes(n));
+  const relevant = bots.filter(mentions).slice(-BOT_COMMENTS);
+  const rest = bots.filter((c) => !relevant.includes(c)).slice(-(BOT_COMMENTS - relevant.length));
+  return [...relevant, ...rest];
+}
+
 /** What the ci_watch pack cannot fetch itself (the sandbox has no GitHub credential): the PR, every check, and the failed runs' log tail. */
 export async function ciContextOf(github: GitHub, slug: string, branch: string, checks: Check[], failed: Check[]): Promise<CiContext> {
   const pr = await github.findPr(slug, branch).catch(() => null);
   const runIds = [...new Set(failed.map(ciRunIdOf).filter((id): id is string => Boolean(id)))];
   const logs: string[] = [];
   for (const id of runIds) {
-    logs.push(await github.failedRunLog(slug, id).catch((error: unknown) => `(the log of run ${id} could not be read: ${messageOf(error)})`));
+    // A log that is empty or could not be fetched is asked for once more: GitHub often has it a moment later.
+    let log = await github.failedRunLog(slug, id).catch((error: unknown) => error);
+    if (typeof log !== "string" || !hasLog(log)) log = await github.failedRunLog(slug, id).catch((error: unknown) => error);
+    logs.push(typeof log === "string" ? log : `(the log of run ${id} could not be read: ${messageOf(log)})`);
   }
   // Each failed job's log keeps its failing lines from anywhere in it, in an equal share of the room: a long job's FAIL is never cut so that a
   // later job's tail fits (DISC-53: the unit shard's failure was lost and only the summary job's "[ERROR] Test Suite failed" was handed on).
@@ -114,13 +130,11 @@ export async function ciContextOf(github: GitHub, slug: string, branch: string, 
     const kept = /^==\s.+\s==$/.test(header) ? `${header}\n${tailOf(body)}` : tailOf(job);
     return kept.length > share ? kept.slice(-share) : kept;
   }).join("\n");
-  // What CI posted on the PR (a coverage table, a size report): a summary job's log often says only "see the PR comment" (DISC-53's
-  // "Coverage thresholds not met"), and the investigator has no GitHub access to read it. Bots only, the newest few, newest last; a person's
-  // comment is review, not CI.
+  // What CI posted on the PR (a coverage table, a size report): a summary job's log often says only "see the PR comment" (a coverage threshold that
+  // was not met), and the investigator has no GitHub access to read it. Bots only; a person's comment is review, not CI. The ones that mention a
+  // failed job come first, whatever their age, then the newest of the rest.
   const posted = pr
-    ? (await github.listPrComments(slug, pr.number).catch(() => []))
-        .filter((c) => c.author?.endsWith("[bot]"))
-        .slice(-BOT_COMMENTS)
+    ? postedBy(await github.listPrComments(slug, pr.number).catch(() => []), failed)
         // A long comment keeps its start and its end: a summary often puts the table that failed last.
         .map((c) => `--- posted on the PR by ${c.author} ---\n${c.body.length > BOT_COMMENT_CHARS ? `${c.body.slice(0, BOT_COMMENT_CHARS / 2)}\n…\n${c.body.slice(-BOT_COMMENT_CHARS / 2)}` : c.body}`)
         .join("\n\n")
