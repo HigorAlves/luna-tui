@@ -111,6 +111,12 @@ export function removedLinesOf(diff: string): AddedLine[] {
   return removed;
 }
 
+/** A lint or format config file, and a line in one that turns a check off: a rule set to off, a tool disabled, a path ignored (DISC-53: biome.json
+ *  turned the formatter off for a scenario test so lint would pass). An ignore file's every added line ignores a path. */
+const CHECK_CONFIG = /(?:^|\/)(?:biome\.jsonc?|\.eslintrc(?:\.\w+)?|eslint\.config\.\w+|\.prettierrc(?:\.\w+)?|prettier\.config\.\w+|\.stylelintrc(?:\.\w+)?|ruff\.toml|\.rubocop\.yml|\.golangci\.ya?ml)$/;
+const IGNORE_FILE = /(?:^|\/)\.(?:prettier|eslint|biome|stylelint)ignore$/;
+const CHECK_OFF = /"enabled"\s*:\s*false|:\s*["']off["']|:\s*0\s*[,}]?\s*$|["']?ignore(?:Patterns|s)?["']?\s*:|"!\S|# *noqa|disable/i;
+const checkSwitchedOff = (l: { path: string; line: string }): boolean => (IGNORE_FILE.test(l.path) ? l.line.trim() !== "" && !l.line.trim().startsWith("#") : CHECK_CONFIG.test(l.path) && CHECK_OFF.test(l.line));
 const SWITCHED_OFF = /\b(?:it|test|describe)\.(?:skip|only|skipIf|runIf|todo|fixme|fails)\b|\bx(?:it|describe|test)\(|@Ignore\b|@Disabled\b|\bt\.Skip(?:Now|f)?\(|#\[ignore\b|pytest\.mark\.(?:skip|skipif|xfail)|\bpytest\.skip\(|@unittest\.(?:skip|skipIf|skipUnless|expectedFailure)|\bthis\.skip\(/;
 const ISSUE_CAP = 120;
 const SCENARIO_TAG = /@scenario:([A-Za-z0-9_-]+)/g;
@@ -185,7 +191,7 @@ export function scopeFacts(input: { nameStatus: string; addedLines: AddedLine[];
       ...changed.filter((p) => !deleted.has(p) && SECRET_FILE.test(p)),
       ...input.addedLines.filter((l) => TOKEN.test(l.line)).map((l) => `${l.path}: ${TOKEN.exec(l.line)![0].slice(0, 4)}\u2026`),
     ],
-    switchedOff: input.addedLines.filter((l) => SWITCHED_OFF.test(l.line)).map((l) => `${l.path}: ${l.line.trim()}`),
+    switchedOff: input.addedLines.filter((l) => SWITCHED_OFF.test(l.line) || checkSwitchedOff(l)).map((l) => `${l.path}: ${l.line.trim()}`),
     lockedTouched: lockedTouchedOf(input.locks, input.commits ?? [], input.picked ?? new Set()),
     weakened: weakenedOf(input.removedLines ?? [], input.addedLines, input.nameStatus, input.scenarioTests ?? [], input.protectedPaths ?? [], input.inlineTests ?? []),
   };
@@ -247,4 +253,19 @@ const FACT_CAP = 160;
 export function sanitizeFacts(facts: ScopeFacts): ScopeFacts {
   const clean = (lines: string[]) => lines.map((l) => safe(l).slice(0, FACT_CAP));
   return { ...facts, todos: clean(facts.todos), switchedOff: clean(facts.switchedOff), newDependencies: clean(facts.newDependencies), secrets: clean(facts.secrets) };
+}
+
+/** The text a formatter does not change: no whitespace or line breaks, one quote kind, no semicolons, no trailing comma before a closer. */
+const formatless = (text: string): string => text.replace(/\s+/g, "").replace(/["'`]/g, "'").replace(/;/g, "").replace(/,(?=[)\]}])/g, "");
+
+/** The files whose change is a formatter's only (Biome, Prettier, rustfmt reflowing what was there): the removed and added lines say the same
+ *  once whitespace, quotes, semicolons and trailing commas are set aside. A change to what a test asserts is never one (DISC-53's S27). */
+export function formattingOnly(paths: readonly string[], added: readonly AddedLine[], removed: readonly AddedLine[]): Set<string> {
+  const only = new Set<string>();
+  for (const path of paths) {
+    const before = removed.filter((l) => l.path === path).map((l) => l.line).join("\n");
+    const after = added.filter((l) => l.path === path).map((l) => l.line).join("\n");
+    if ((before || after) && formatless(before) === formatless(after)) only.add(path);
+  }
+  return only;
 }

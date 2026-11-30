@@ -81,14 +81,15 @@ import { repoPrivateOf } from "../application/design-publish.ts";
 import { HOST_GIT, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "../adapters/git/worktree.ts";
 import { checkpointPush } from "../application/stages/checkpoint.ts";
 import { judgeRedCheck } from "../application/stages/build-watch.ts";
-import { runSweep } from "../application/stages/sweep.ts";
+import { runChecks, runSweep } from "../application/stages/sweep.ts";
+import { confirmOnBase } from "../application/stages/sweep-baseline.ts";
 import { noIdentityDetail } from "../application/env-broken.ts";
 import { rmSync } from "node:fs";
+import { appendFile, mkdir } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
-import { readdir } from "node:fs/promises";
 import { readRegularFile } from "../adapters/fs/bounded.ts";
 import { testExcerpt } from "../domain/test-excerpt.ts";
-import { repoCommandsOf } from "../domain/command-check.ts";
+import { readRepoCommands } from "../application/repo-commands.ts";
 import { buildTestsStep } from "../application/stages/build-tests.ts";
 import { exec } from "../adapters/process/exec.ts";
 import { type GitHub, noTokenGitHub } from "../application/github.ts";
@@ -392,8 +393,9 @@ export async function buildRealStages(
       exec: checksExec,
       runPack: null,
       stateDir: config.stateDir,
-      // A red check is asked again on the base: a merge round names the base's own tip, a fix the commit the branch left.
-      baseline: { ...hostBaselineWorkspace, ...(base ? { base: async () => base } : {}) },      policy: async (repoPath) => {
+      // A red check is asked again on the base: a merge round names the base's own tip, a fix the commit the branch left. A merge round asks the
+      // branch's head from before the merge too (`since`): what the branch already failed on is not the merge's (DISC-53: the card's own lint).
+      baseline: { ...hostBaselineWorkspace, ...(base ? { base: async () => base, also: async () => since } : {}) },      policy: async (repoPath) => {
         const { checks, services, decisions, factory } = await policies.for(repoPath);
         return { checks, services, decisions, verify: factory.verify };
       },
@@ -406,8 +408,8 @@ export async function buildRealStages(
     },
     runPack: (pack, subContext, extra) => {
       if (pack === "pr_reply") return runAgent(deps, subContext, "pr_reply", { ship: extra as ShipContext });
-      const more = extra as { threads?: AgentExtra["threads"]; baseCommit?: string; ci?: AgentExtra["ci"] };
-      return runAgent(deps, subContext, pack, { ...(more.threads ? { threads: more.threads } : {}), ...(more.baseCommit ? { baseCommit: more.baseCommit } : {}), ...(more.ci ? { ci: more.ci } : {}) });
+      const more = extra as { threads?: AgentExtra["threads"]; baseCommit?: string; ci?: AgentExtra["ci"]; install?: false };
+      return runAgent(deps, subContext, pack, { ...(more.threads ? { threads: more.threads } : {}), ...(more.baseCommit ? { baseCommit: more.baseCommit } : {}), ...(more.ci ? { ci: more.ci } : {}), ...(more.install === false ? { install: false as const } : {}) });
     },
     checks: deltaChecks,
     // A fix is made on a fresh clone at the PR's head and comes back as a fast-forward.
@@ -427,35 +429,12 @@ export async function buildRealStages(
     implementing: buildTestsStep({
       implement: (context, extra) => runAgent(deps, context, "implementing", extra),
       runWriter: (context, extra) => runAgent(deps, context, "build_tests", extra.plan ? { plan: extra.plan } : {}),
-      judgeRed: async (check, repoPath) => {
+      judgeRed: async (check, repoPath, waive) => {
         const policy = repoPath ? await policies.for(repoPath) : null;
-        return judgeRedCheck(buildDecisions?.decide ?? null, check, repoPath, policy?.decisions ?? {});
+        return judgeRedCheck(buildDecisions?.decide ?? null, check, repoPath, policy?.decisions ?? {}, undefined, waive);
       },
-      repoCommands: async (repoPath) => {
-        // The user's checkout is the source, never the card's folder: a card cannot turn its own scenario into a check.
-        const pkg = await readRegularFile(resolve(repoPath, "package.json"), 1024 * 1024).catch(() => "");
-        let scripts: string[] = [];
-        try {
-          const parsed = JSON.parse(pkg) as { scripts?: Record<string, unknown> };
-          scripts = Object.keys(parsed.scripts ?? {});
-        } catch {
-          // no package.json, or not JSON: no scripts
-        }
-        // Each workspace package one folder down (a package.json with a name), with its scripts.
-        const workspaces: { name: string; dir: string; scripts: string[] }[] = [];
-        for (const entry of await readdir(repoPath, { withFileTypes: true }).catch(() => [])) {
-          if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules") continue;
-          const text = await readRegularFile(resolve(repoPath, entry.name, "package.json"), 1024 * 1024).catch(() => "");
-          try {
-            const parsed = JSON.parse(text) as { name?: unknown; scripts?: Record<string, unknown> };
-            if (typeof parsed.name === "string" && parsed.name) workspaces.push({ name: parsed.name, dir: entry.name, scripts: Object.keys(parsed.scripts ?? {}) });
-          } catch {
-            // no package.json there
-          }
-        }
-        const policy = await policies.for(repoPath);
-        return repoCommandsOf(scripts, (policy.checks ?? []).map((c) => c.run), workspaces);
-      },
+      // The user's checkout is the source, never the card's folder: a card cannot turn its own scenario into a check.
+      repoCommands: async (repoPath) => readRepoCommands(repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)),
       readTest: async (worktree, file, scenario) => {
         // The path is a tagged file git named in the diff: it stays inside the worktree, and a link or a big file is never read.
         const path = resolve(worktree, file);
@@ -466,7 +445,8 @@ export async function buildRealStages(
       sweep: async (context) => {
         const { task } = context;
         if (!task.worktreePath || !task.repoPath) return { status: "skipped", ran: [], failed: [], note: "there was no worktree to sweep" };
-        return runSweep(
+        const onBlocked = (_check: string, rows: Parameters<typeof blockedPayloads>[0]) => void Promise.all(blockedPayloads(rows, "check").map((payload) => context.emit?.("sandbox.egress_blocked", payload))).catch(() => {});
+        const swept = await runSweep(
           {
             exec: checksExec,
             gitIdentity,
@@ -480,8 +460,29 @@ export async function buildRealStages(
               return { checks: policy.checks, services: policy.services, wholeSuiteMinutes: policy.factory.build.regression_full_suite_minutes };
             },
           },
-          { worktree: task.worktreePath, repoPath: task.repoPath, trust: trustOf(task), signal: context.signal, env: process.env, onBlocked: (_check, rows) => void Promise.all(blockedPayloads(rows, "check").map((payload) => context.emit?.("sandbox.egress_blocked", payload))).catch(() => {}) },
+          { worktree: task.worktreePath, repoPath: task.repoPath, trust: trustOf(task), signal: context.signal, env: process.env, onBlocked },
         );
+        // The sweep's full log (each command, its exit and output) goes in the run's folder: a failure Build cannot read is still on record (DISC-53).
+        if (swept.log?.length) {
+          const dir = join(config.stateDir, "runs", context.runId);
+          await mkdir(dir, { recursive: true }).then(() => appendFile(join(dir, "sweep.log"), `=== ${new Date().toISOString()}\n${swept.log!.join("\n")}\n`)).catch(() => {});
+        }
+        // A failing check is asked again on the base, in a fresh clone the machine installs: one that fails there the same way is the repository's
+        // own and does not block Build (sweep-baseline.ts).
+        if (swept.status !== "failed" || !task.branch) return swept;
+        const policy = await policies.for(task.repoPath);
+        const worktree = task.worktreePath;
+        const repoPath = task.repoPath;
+        const branch = task.branch;
+        const confirmed = await confirmOnBase(swept, {
+          checks: policy.checks ?? [],
+          base: () => branchBase(worktree, repoPath),
+          clone: (sha) => hostBaselineWorkspace.clone(worktree, branch, `${context.runId}-sweepbase`, sha),
+          remove: (path) => hostBaselineWorkspace.remove(path),
+          run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: process.env, services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
+        });
+        if ("redOnBase" in confirmed && confirmed.redOnBase?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase, base: confirmed.base ?? null }).catch(() => {});
+        return confirmed;
       },
       checkpoint: async (context, worktree, follows) => {
         if (!context.task.branch) return;

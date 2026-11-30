@@ -17,14 +17,14 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, 
 const wgit = (path: string, ...args: string[]) => execFileSync("git", ["--git-dir=" + machineGitDir(path), "--work-tree=" + path, "-C", path, ...ID, ...args], { encoding: "utf8" }).trim();
 
 /** A repository with a bare origin, a card's workspace on `card` with its own change to `doc.md`, and `main` moved on by someone else. */
-async function world(theirs: string) {
+async function world(theirs: string, file = "doc.md") {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "ship-merge-")));
   configureMachineRepos(join(root, "machine-repos"));
   const remote = join(root, "remote.git");
   const repo = join(root, "repo");
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote]);
   execFileSync("git", ["init", "-q", "-b", "main", repo]);
-  writeFileSync(join(repo, "doc.md"), "one\ntwo\nthree\n");
+  writeFileSync(join(repo, file), "one\ntwo\nthree\n");
   writeFileSync(join(repo, "other.md"), "x\n");
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "init");
@@ -32,12 +32,12 @@ async function world(theirs: string) {
   git(repo, "push", "-q", "origin", "main");
   const workspace = { path: join(root, "cards", "card"), branch: "card" };
   await ensureClone(repo, workspace);
-  writeFileSync(join(workspace.path, "doc.md"), "one\nTWO, the card's rewrite\nthree\n");
+  writeFileSync(join(workspace.path, file), "one\nTWO, the card's rewrite\nthree\n");
   wgit(workspace.path, "commit", "-q", "-am", "card: rewrite");
   wgit(workspace.path, "push", "-q", "origin", "card");
   const before = wgit(workspace.path, "rev-parse", "HEAD");
   // The default branch moves: someone else edits the same line, or another file.
-  writeFileSync(join(repo, theirs === "conflict" ? "doc.md" : "new.md"), theirs === "conflict" ? "one\ntwo, and a new fact\nthree\n" : "new\n");
+  writeFileSync(join(repo, theirs === "conflict" ? file : "new.md"), theirs === "conflict" ? "one\ntwo, and a new fact\nthree\n" : "new\n");
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "main moves");
   git(repo, "push", "-q", "origin", "main");
@@ -51,7 +51,8 @@ function deps(w: Awaited<ReturnType<typeof world>>, resolve: ((path: string) => 
     // The pack edits the files in the folder it is given and commits there (its commits come back like this).
     const path = context.task.worktreePath!;
     resolve?.(path);
-    if (packCommits) wgit(path, "commit", "-q", "-am", "resolve the conflict");
+    // A pack with nothing to commit (a second round that changed nothing) commits nothing.
+    if (packCommits && wgit(path, "status", "--porcelain") !== "") wgit(path, "commit", "-q", "-am", "resolve the conflict");
     // The pack stops on purpose and says why: its outcome is escalated, with the reason it gave (the shape the pack runner reports).
     if (escalates) return { outcome: "escalated", detail: { summary: "edits left", reason: "The edits are in the worktree but uncommitted", escalation: escalates, options: [] } } as StageResult;
     return { outcome: "pass", detail: { answer: { kind: "done", summary: "resolved", replies: [] } } } as StageResult;
@@ -93,6 +94,21 @@ describe("mergeRound: a branch that no longer merges", () => {
     expect(readFileSync(join(w.workspace.path, "doc.md"), "utf8")).toBe("one\nTWO, the card's rewrite, and a new fact\nthree\n");
     expect(wgit(w.workspace.path, "log", "--format=%s", head)).not.toContain("conflicts to resolve");
     expect(git(w.remote, "rev-parse", "refs/heads/card")).toBe(head);
+  });
+
+  it("runs the pack without the machine's install when a conflicted file is one the install reads (DISC-53: packages/ui/package.json with markers failed `yarn install --immutable` before the pack began)", async () => {
+    const w = await world("conflict", "package.json");
+    const { d, context, runPack } = deps(w, (path) => writeFileSync(join(path, "package.json"), "one\nTWO, the card's rewrite, and a new fact\nthree\n"));
+    const out = await mergeRound(d, context, input(w));
+    expect(out).toMatchObject({ ok: true, resolved: ["package.json"] });
+    expect(runPack.mock.calls[0]![2]).toMatchObject({ install: false });
+  });
+
+  it("keeps the install for a conflict in source files only, so the pack works with the dependencies", async () => {
+    const w = await world("conflict");
+    const { d, context, runPack } = deps(w, (path) => writeFileSync(join(path, "doc.md"), "one\nTWO, the card's rewrite, and a new fact\nthree\n"));
+    await mergeRound(d, context, input(w));
+    expect((runPack.mock.calls[0]![2] as { install?: boolean }).install).toBeUndefined();
   });
 
   it("commits the pack's edits itself when the pack could not (its tool rules refuse `git -C`), and still checks them", async () => {
@@ -138,7 +154,7 @@ describe("mergeRound: a branch that no longer merges", () => {
       for (const [name, resolve, checks, said] of [
         ["outside", (path: string) => { resolveDoc(path); writeFileSync(join(path, "other.md"), "sneaked\n"); }, { outcome: "pass" }, "changed files that had no conflict (other.md)"],
         ["markers", (path: string) => writeFileSync(join(path, "doc.md"), readFileSync(join(path, "doc.md"), "utf8").replace("three", "3")), { outcome: "pass" }, "conflict markers are left in doc.md"],
-        ["checks", resolveDoc, { outcome: "fail", detail: { error: "lint failed" } }, "the checks failed after merging main: lint failed"],
+        ["checks", resolveDoc, { outcome: "fail", detail: { error: "lint failed" } }, "the checks failed after merging main"],
       ] as const) {
         const w = await world("conflict");
         const { d, context } = deps(w, resolve, checks as StageResult, false, "env_broken");
@@ -170,6 +186,87 @@ describe("mergeRound: a branch that no longer merges", () => {
     expect(String(out.result.detail?.reason)).toMatch(/nothing was committed/);
   });
 
+  it("gives the pack a second round with the failures when the checks fail only on the merged tree, and ships the fix in one merge commit (DISC-53)", async () => {
+    const w = await world("conflict");
+    let calls = 0;
+    const { d, context, runPack } = deps(w, (path) => {
+      calls++;
+      writeFileSync(join(path, "doc.md"), calls === 1 ? "one\nresolved\nthree\n" : "one\nresolved, with the base's audit carried in\nthree\n");
+    });
+    const red: StageResult = { outcome: "fail", detail: { error: "1 check failed" }, findings: [{ title: "unit tests failed", body: "S3 documents exactly the registered routes: - GET /docs" }] as never };
+    (d.loop.checks as ReturnType<typeof vi.fn>).mockResolvedValueOnce(red).mockResolvedValueOnce({ outcome: "pass" });
+    const out = await mergeRound(d, context, input(w));
+    expect(out).toMatchObject({ ok: true, resolved: ["doc.md"] });
+    expect(runPack).toHaveBeenCalledTimes(2);
+    const second = (runPack.mock.calls[1]![2] as { threads: { threads: Array<{ id: string; comments: Array<{ body: string }> }> } }).threads.threads[0]!;
+    expect(second.id).toBe("merge-fix");
+    expect(second.comments[0]!.body).toContain("GET /docs");
+    expect(second.comments[0]!.body).toContain("carry the base's change to where the card moved that code");
+    const head = git(w.remote, "rev-parse", "refs/heads/card");
+    expect(wgit(w.workspace.path, "rev-list", "--parents", "-n", "1", head).split(" ").slice(1)).toEqual([w.before, w.base]);
+    expect(wgit(w.workspace.path, "show", `${head}:doc.md`)).toBe("one\nresolved, with the base's audit carried in\nthree");
+    expect(d.loop.checks).toHaveBeenCalledTimes(2);
+  });
+
+  it("says why when the checks could not answer (the budget ran out), and runs no second round for it", async () => {
+    const w = await world("conflict");
+    const { d, context, runPack } = deps(w, (path) => writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n"), { outcome: "escalated", detail: { escalation: "env_broken", reason: "the 60 minute checks budget ran out before admin unit tests finished, so they say nothing about the change" } });
+    const out = await mergeRound(d, context, input(w));
+    expect(out.ok).toBe(false);
+    expect(String(out.result.detail?.reason)).toContain("the 60 minute checks budget ran out before admin unit tests finished");
+    expect(runPack).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps repairing, up to three rounds, while the merged tree still fails, and hands each round the repo's lint and failing checks to run first (DISC-53: the /docs fix added an import Biome orders elsewhere)", async () => {
+    const w = await world("conflict");
+    let calls = 0;
+    const { d, context, runPack } = deps(w, (path) => {
+      calls++;
+      writeFileSync(join(path, "doc.md"), `one\nresolved, round ${calls}\nthree\n`);
+    });
+    (d as { policies: unknown }).policies = { for: async () => ({ decisions: {}, checks: [{ name: "lint", run: "yarn lint" }, { name: "unit tests", run: "yarn test" }, { name: "e2e", run: "yarn e2e" }] }) };
+    (d.loop.checks as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ outcome: "fail", findings: [{ title: "unit tests failed", body: "S3 documents exactly the registered routes" }] })
+      .mockResolvedValueOnce({ outcome: "fail", findings: [{ title: "lint failed", body: "app.test.ts:1:1 assist/source/organizeImports" }] })
+      .mockResolvedValueOnce({ outcome: "pass" });
+    const out = await mergeRound(d, context, input(w));
+    expect(out).toMatchObject({ ok: true });
+    expect(runPack).toHaveBeenCalledTimes(3);
+    const body = (n: number) => (runPack.mock.calls[n]![2] as { threads: { threads: Array<{ comments: Array<{ body: string }> }> } }).threads.threads[0]!.comments[0]!.body;
+    expect(body(1)).toContain("- unit tests: `yarn test`");
+    expect(body(1)).toContain("- lint: `yarn lint`");
+    expect(body(1)).not.toContain("yarn e2e");
+    expect(body(2)).toContain("organizeImports");
+    expect(wgit(w.workspace.path, "show", `${git(w.remote, "rev-parse", "refs/heads/card")}:doc.md`)).toBe("one\nresolved, round 3\nthree");
+  });
+
+  it("stops after three repair rounds that leave the merged tree red, and says so", async () => {
+    const w = await world("conflict");
+    let calls = 0;
+    const { d, context, runPack } = deps(w, (path) => writeFileSync(join(path, "doc.md"), `one\nresolved, round ${++calls}\nthree\n`));
+    (d.loop.checks as ReturnType<typeof vi.fn>).mockResolvedValue({ outcome: "fail", detail: { error: "lint failed" } });
+    const out = await mergeRound(d, context, input(w));
+    expect(out.ok).toBe(false);
+    expect(runPack).toHaveBeenCalledTimes(4);
+    expect(String(out.result.detail?.reason)).toContain("3 rounds with the pack did not fix them");
+    expect(git(w.remote, "rev-parse", "refs/heads/card")).toBe(w.before);
+  });
+
+  it("refuses a second round's edit to a file that neither conflicted nor is the card's, and pushes nothing", async () => {
+    const w = await world("conflict");
+    let calls = 0;
+    const { d, context } = deps(w, (path) => {
+      calls++;
+      if (calls === 1) writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n");
+      else writeFileSync(join(path, "other.md"), "changed by the second round\n");
+    });
+    (d.loop.checks as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ outcome: "fail", detail: { error: "1 check failed" } });
+    const out = await mergeRound(d, context, input(w));
+    expect(out.ok).toBe(false);
+    expect(String(out.result.detail?.reason)).toContain("neither conflicted nor are the card's (other.md)");
+    expect(git(w.remote, "rev-parse", "refs/heads/card")).toBe(w.before);
+  });
+
   it("asks the checks about the base's own tip, and says the base is red when they fail there too (env_broken, not `other`)", async () => {
     const w = await world("conflict");
     const red: StageResult = { outcome: "escalated", detail: { escalation: "env_broken", red_on_base: true, reason: "machine tests fails on the base commit abc1234 too, so this change did not cause it (src/clone.test.ts)" } };
@@ -185,7 +282,7 @@ describe("mergeRound: a branch that no longer merges", () => {
     for (const [name, resolve, checks, said] of [
       ["markers", (path: string) => writeFileSync(join(path, "doc.md"), readFileSync(join(path, "doc.md"), "utf8").replace("three", "3")), { outcome: "pass" }, "conflict markers are left in doc.md"],
       ["outside", (path: string) => { writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n"); writeFileSync(join(path, "other.md"), "sneaked\n"); }, { outcome: "pass" }, "changed files that had no conflict (other.md)"],
-      ["checks", (path: string) => writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n"), { outcome: "fail", detail: { error: "lint failed" } }, "the checks failed after merging main: lint failed"],
+      ["checks", (path: string) => writeFileSync(join(path, "doc.md"), "one\nresolved\nthree\n"), { outcome: "fail", detail: { error: "lint failed" } }, "the checks failed after merging main"],
     ] as const) {
       const w = await world("conflict");
       const { d, context } = deps(w, resolve, checks as StageResult);

@@ -526,6 +526,19 @@ describe("a scope problem gets one fix pass, then a person", () => {
     expect(asked).toEqual([]);
   });
 
+  it("counts scope reds afresh after a person approves the escalation: the next run gets its fix pass again (DISC-53: four false reds before a fix made the first real one escalate at once)", async () => {
+    const ran: Array<number> = [];
+    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(1), red) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(ran).toHaveLength(2);
+    expect((await p.get(task.id)).state).toBe("escalated");
+    await p.decide(task.id, "approved");
+    expect(ran).toHaveLength(4);
+    expect((await p.get(task.id)).state).toBe("escalated");
+  });
+
   it("does not count a red that is not a scope red (a failing run of any other kind) against the one fix pass", async () => {
     const ran: Array<number> = [];
     const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(1), ran.length === 1 ? red : { outcome: "fail" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
@@ -538,6 +551,29 @@ describe("a scope problem gets one fix pass, then a person", () => {
 
 describe("Build's budget", () => {
   const events = (n: number) => Array.from({ length: n }, (_, i) => ({ at: new Date(i).toISOString(), kind: i % 2 ? "slice.green" : "slice.red", payload: { id: 1 } }));
+
+  it("lets a test change through to the re-plan when the budget is spent: the plan gate is a person's decision, and approving resets the budget (DISC-53)", async () => {
+    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => ({ outcome: "test_change" as const, events: events(16), detail: { request: "unlock apps/admin/src/x.test.ts", summary: "a locked test mocks a retired procedure", reason: "the implementer asks to change a locked test" } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    const moved = (await p.events(task.id)).find((e) => e.kind === "transition" && e.payload.from === "implementing" && e.payload.to === "test_design");
+    expect(moved?.payload.outcome).toBe("test_change");
+    expect((await p.events(task.id)).some((e) => e.kind === "transition" && e.payload.from === "implementing" && e.payload.to === "escalated")).toBe(false);
+  });
+
+  it("scales the budget with the approved plan's slices, so a big plan is not cut at 15 iterations", async () => {
+    const ran: string[] = [];
+    const slices = Array.from({ length: 13 }, (_, i) => ({ title: `slice ${i + 1}`, touchpoints: [`src/s${i}.ts`] }));
+    stubs.plan("test_design", { outcome: "pass", detail: { brief: "b", criteria: ["c1"], slices, risk: { level: "low", scores: {} } } });
+    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), ran.length === 1 ? { outcome: "fail" as const, events: events(16) } : { outcome: "pass" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    // 16 iterations is under 13 slices x 3: the implementer runs again.
+    expect(ran.length).toBeGreaterThan(1);
+    expect((await p.events(task.id)).some((e) => e.kind === "build.budget")).toBe(false);
+  });
 
   it("escalates a card whose iterations are spent instead of running the implementer again, with the numbers", async () => {
     const ran: string[] = [];
@@ -2439,9 +2475,90 @@ describe("a test change a person approves", () => {
     expect(next.unlockedTests).toEqual(["site/src/components/landing/static-sections.test.tsx"]);
   });
 
+  it("keeps the request as the replan's evidence when the replan escalates and a person retries it (DISC-53: a graph failure mid-replan lost it)", async () => {
+    const seen: Array<{ stage: string; ctx: StageContext }> = [];
+    const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
+    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    const request = "In web/cart.test.ts, S8 contradicts S15; change S8.";
+    stubs.plan(
+      "implementing",
+      { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } },
+      { outcome: "test_change", detail: { request, summary: "two locked tests contradict", reason: "the implementer asks to change a locked test: two locked tests contradict" } },
+    );
+    stubs.plan("verifying", { outcome: "fail", run: { inputCommit: "aaa", outputCommit: "bbb" }, detail: { findings: [] } });
+    const ok = { outcome: "pass", detail: { brief: "b", criteria: ["c1"], risk: { level: "low", scores: {} } } } as const;
+    // The first plan passes, the replan fails as the graph build did, the retry passes.
+    stubs.plan("test_design", ok, { outcome: "fail", detail: { reason: "the code graph could not be built" } }, ok);
+    const task = await newTask();
+    expect((await startAndApprove(task.id)).state).toBe("escalated");
+    await pipeline.decide(task.id, "approved");
+    const retried = seen.filter((s) => s.stage === "test_design").at(-1)!.ctx;
+    expect(retried.replan?.reason).toContain("web/cart.test.ts");
+  });
+
+  it("unlocks an existing test the approved plan names by its exact path, but never the tests step's own tests or a folder (DISC-53: four planned test edits failed the run)", async () => {
+    const seen: Array<{ stage: string; ctx: StageContext }> = [];
+    const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
+    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    const slices = [{ title: "Retire the procedures", touchpoints: ["apps/api/src/routers/viewer.ts", "apps/api/src/routers/__test__/viewer.test.ts", "apps/lambdas/evaluation/src/app.test.ts", "apps/admin/src/__tests__"] }];
+    stubs.plan("test_design", { outcome: "pass", detail: { brief: "b", criteria: ["c1"], slices, rollback: "r", risk: { level: "low", scores: {} } } });
+    const testsStep = { status: "committed", commit: "t1", scenarioTests: [{ scenario: "S1", file: "apps/lambdas/evaluation/src/app.test.ts" }] };
+    stubs.plan("implementing", { outcome: "fail", workspace: { branch: "task/x", worktreePath: "/wt/x" }, detail: { testsStep } }, { outcome: "pass" });
+    const task = await newTask();
+    await pipeline.start(task.id);
+    expect((await pipeline.get(task.id)).state).toBe("awaiting_approval");
+    await pipeline.decide(task.id, "approved");
+    const second = seen.filter((s) => s.stage === "implementing")[1]?.ctx;
+    expect(second?.unlockedTests ?? []).toEqual(["apps/api/src/routers/__test__/viewer.test.ts"]);
+  });
+
+  it("keeps every approved request's tests unlocked, not only the last one's (DISC-53: approving a second request locked the first one's file again)", async () => {
+    const seen: Array<{ stage: string; ctx: StageContext }> = [];
+    const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
+    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    const ask = (file: string) => ({ outcome: "test_change", detail: { request: `Unlock ${file}: it mocks a retired procedure.`, summary: "a locked test mocks a retired procedure", reason: "the implementer asks to change a locked test" } }) as const;
+    stubs.plan("implementing", { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } }, ask("apps/client/src/a/Page.test.tsx"), ask("apps/client/src/a/store.test.ts"));
+    stubs.plan("verifying", { outcome: "fail", run: { inputCommit: "aaa", outputCommit: "bbb" }, detail: { findings: [] } });
+    const task = await newTask();
+    expect((await startAndApprove(task.id)).state).toBe("awaiting_approval");
+    await pipeline.decide(task.id, "approved");
+    // The second request's re-plan is at the gate now; approving it unlocks both files.
+    expect((await pipeline.get(task.id)).state).toBe("awaiting_approval");
+    await pipeline.decide(task.id, "approved");
+    const next = seen.filter((s) => s.stage === "implementing").at(-1)!.ctx;
+    expect([...(next.unlockedTests ?? [])].sort()).toEqual(["apps/client/src/a/Page.test.tsx", "apps/client/src/a/store.test.ts"]);
+  });
+
+  it("unlocks a test the request names without its folder, from the files the tests step recorded (DISC-53: approving the plan unlocked nothing)", async () => {
+    const seen: Array<{ stage: string; ctx: StageContext }> = [];
+    const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
+    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    const request = "S8 and S9 (app.test.ts) contradict S15 (behaviour.integration.test.ts): change S8 in app.test.ts.";
+    const testsStep = { status: "committed", commit: "t1", scenarioTests: [{ scenario: "S8", file: "apps/lambdas/evaluation/src/app.test.ts" }, { scenario: "S15", file: "apps/lambdas/evaluation/src/behaviour.integration.test.ts" }] };
+    stubs.plan(
+      "implementing",
+      { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } },
+      { outcome: "test_change", detail: { request, testsStep, summary: "two locked tests contradict", reason: "the implementer asks to change a locked test: two locked tests contradict" } },
+    );
+    stubs.plan("verifying", { outcome: "fail", run: { inputCommit: "aaa", outputCommit: "bbb" }, detail: { findings: [] } });
+    const task = await newTask();
+    expect((await startAndApprove(task.id)).state).toBe("awaiting_approval");
+    await pipeline.decide(task.id, "approved");
+    const next = seen.filter((s) => s.stage === "implementing").at(-1)!.ctx;
+    expect([...(next.unlockedTests ?? [])].sort()).toEqual(["apps/lambdas/evaluation/src/app.test.ts", "apps/lambdas/evaluation/src/behaviour.integration.test.ts"]);
+  });
+
   it("unlocks nothing before a plan is approved after the request", async () => {
     expect(testPathsIn("no test is named here")).toEqual([]);
     expect(testPathsIn("change web/cart.test.ts and docs/api.md; not ../x.test.ts or /abs/y.test.ts")).toEqual(["web/cart.test.ts"]);
+  });
+
+  it("resolves a test named without its folder against the locked test files, when exactly one has that name (DISC-53: approving the plan unlocked nothing)", () => {
+    const locked = ["apps/lambdas/evaluation/src/app.test.ts", "apps/lambdas/evaluation/src/behaviour.integration.test.ts", "apps/api/src/app.test.ts", "apps/lambdas/evaluation/src/legacyContract.integration.test.ts"];
+    const request = "S8 and S9 (app.test.ts) against S15 (behaviour.integration.test.ts); and legacyContract.integration.test.ts S5. Not other.test.ts.";
+    // app.test.ts names two locked files: neither is guessed.
+    expect(testPathsIn(request, locked).sort()).toEqual(["apps/lambdas/evaluation/src/behaviour.integration.test.ts", "apps/lambdas/evaluation/src/legacyContract.integration.test.ts"]);
+    expect(testPathsIn("app.test.ts", ["apps/lambdas/evaluation/src/app.test.ts"])).toEqual(["apps/lambdas/evaluation/src/app.test.ts"]);
   });
 });
 
@@ -4930,3 +5047,21 @@ describe("the design sign-off's answers (RFC 0013 phase 3)", () => {
   });
 });
 
+
+describe("a big plan built a few slices a run", () => {
+  it("runs Build again when a too_complex escalation committed slices, and asks a person when a run commits none (DISC-53: Opus built slices 2-3 of 13 and stopped)", async () => {
+    const seen: TaskState[] = [];
+    const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push(stage), stubs.runnerFor(stage)(ctx));
+    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    const size = (done: number) => ({ outcome: "escalated", workspace: { branch: "task/x", worktreePath: "/wt/x" }, detail: { escalation: "too_complex", reason: "a size problem: the rest needs another session", slices: { done, total: 5 } } }) as const;
+    // Two runs that each commit slices, then one that commits none, then the stronger engine's one shot, which commits none either.
+    stubs.plan("implementing", size(2), size(4), size(4), size(4));
+    const task = await newTask();
+    const ended = await startAndApprove(task.id);
+    const builds = seen.filter((s) => s === "implementing").length;
+    // 2 slices, then 4: both went on; the third run committed none, so the stronger engine's one shot ran (4 again) and a person is asked.
+    expect(builds).toBe(4);
+    expect(ended.state).toBe("escalated");
+    expect((await pipeline.get(task.id)).retries).toMatchObject({ continued: 2 });
+  });
+});

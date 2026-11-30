@@ -5,13 +5,14 @@ import { type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PA
 import { constants, opendirSync } from "node:fs";
 import { copyFile, lstat, mkdir, open, opendir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
+import { NOT_TAUTOLOGICAL_PROBLEM, RIGHT_REASON_PROBLEM } from "../../domain/red-review.ts";
 
 import { type TruthSink, redCheckTruth, scopeFactsTruth } from "../decision-truth.ts";
 import { scopeFacts as diffFacts } from "../../domain/scope-facts.ts";
 import { type Decide, judgeCheck } from "./check-decide.ts";
 import type { CardHit } from "../../domain/card-search.ts";
 import { looksLikeTestPath } from "../../domain/locked-files.ts";
-import { type AddedLine, type ScopeFacts, type ScopeLocks, addedLinesOf, removedLinesOf, sanitizeFacts, scopeFacts } from "../../domain/scope.ts";
+import { type AddedLine, type ScopeFacts, type ScopeLocks, addedLinesOf, formattingOnly, removedLinesOf, sanitizeFacts, scopeFacts } from "../../domain/scope.ts";
 
 /** The most a request file the container writes may hold: a request is a few lines of JSON. */
 export const MAX_MAILBOX_BYTES = 64 * 1024;
@@ -631,6 +632,8 @@ export interface CheckAnswer {
 export type { Decide };
 
 export interface BuildChecksDeps {
+  /** Files outside the plan that earlier Build runs of the card declared, in runs the scope check did not fail: still declared in this one. */
+  accepted?: string[];
   /** The run's `/out` on the host: answers go to `checks/` beside the requests. */
   outDir: string;
   repoPath: string | null;
@@ -649,6 +652,9 @@ export interface BuildChecksDeps {
   /** Which of `paths` are the repo's own files (on its default branch). A deleted test only a card's branch had (one the harness wrote, such as a
    *  prose test on a docs card) is neither a removed test nor an undeclared change. Absent, every deleted test counts. */
   repoFiles?: (paths: string[]) => Promise<Set<string>>;
+  /** Tests a person unlocked (approved test-change requests, existing tests the approved plan names): changing or removing one is not a
+   *  weakened or removed test, and neither is changing a fixture in the folder of an unlocked test. */
+  unlocked?: readonly string[];
   /** Source files that hold Rust's inline tests (the tests step took them as test changes): changing one is not a weakened test. */
   inlineTests?: string[];
   /** Null when no decision can run: every check is skipped. Read at call time. */
@@ -677,8 +683,8 @@ function problemsOf(pack: "red_check" | "scope_check", answer: Record<string, un
   const no = (question: string, problem: string) => (flag(answer, question) === false ? [problem] : []);
   if (pack === "red_check") {
     return [
-      ...no("right_reason", "the test fails for a reason other than the missing behaviour (a typo, an import, a path or a fixture)"),
-      ...no("not_tautological", "the test would still pass without the behaviour: it asserts its own setup (a scenario that already holds before the change goes in holdsToday, with its reason, and gets no test)"),
+      ...no("right_reason", RIGHT_REASON_PROBLEM),
+      ...no("not_tautological", NOT_TAUTOLOGICAL_PROBLEM),
     ];
   }
   return [
@@ -691,12 +697,19 @@ function problemsOf(pack: "red_check" | "scope_check", answer: Record<string, un
   ];
 }
 
-/** red_check over one check context (a slice's red, or a scenario's in Build's tests step): the verdict, and what a no says is wrong whatever the confidence. */
-export async function judgeRedCheck(decide: Decide | null, check: CheckContext, repoPath: string | null, overrides: Record<string, DecisionOverrides>, log: (line: string) => void = () => {}): Promise<CheckAnswer & { recordId?: string }> {
-  const { verdict, answer, recordId } = await judgeCheck(decide, "red_check", check, repoPath, overrides, log);
+const VERDICT_ORDER = ["proceed", "flag", "ask"] as const;
+
+/** red_check over one check context (a slice's red, or a scenario's in Build's tests step): the verdict, and what a no says is wrong whatever the confidence.
+ *  A waived question (`right_reason` when the red is a module the plan creates and is not there yet) counts toward neither; the others are judged as ever. */
+export async function judgeRedCheck(decide: Decide | null, check: CheckContext, repoPath: string | null, overrides: Record<string, DecisionOverrides>, log: (line: string) => void = () => {}, waive: readonly string[] = []): Promise<CheckAnswer & { recordId?: string }> {
+  const { verdict, answer, recordId, verdicts } = await judgeCheck(decide, "red_check", check, repoPath, overrides, log);
   if (!answer) return { verdict: "skipped", problems: [] };
-  const problems = problemsOf("red_check", answer);
-  return { verdict: verdict === "proceed" && problems.length > 0 ? "flag" : verdict, problems, ...(recordId ? { recordId } : {}) };
+  const kept = Object.fromEntries(Object.entries(answer).filter(([question]) => !waive.includes(question)));
+  const problems = problemsOf("red_check", kept);
+  const overall = waive.length > 0 && verdicts
+    ? Object.entries(verdicts).filter(([question]) => !waive.includes(question)).reduce<(typeof VERDICT_ORDER)[number]>((worst, [, v]) => (VERDICT_ORDER.indexOf(v) > VERDICT_ORDER.indexOf(worst) ? v : worst), "proceed")
+    : verdict;
+  return { verdict: overall === "proceed" && problems.length > 0 ? "flag" : overall, problems, ...(recordId ? { recordId } : {}) };
 }
 
 /** The machine's side of the mailbox: judges a red slice and a scope request, answers in files the
@@ -715,7 +728,9 @@ export function buildChecks(deps: BuildChecksDeps) {
     return { verdict: verdict === "proceed" && problems.length > 0 ? "flag" : verdict, problems };
   };
 
-  const factsFor = async (declared: { path: string }[]): Promise<ScopeFacts> => {
+  const factsFor = async (declaredNow: { path: string }[]): Promise<ScopeFacts> => {
+    // What earlier runs of the card declared stays declared: this run's scope is the card's whole change since its start, not this run's alone.
+    const declared = [...declaredNow, ...(deps.accepted ?? []).map((path) => ({ path }))];
     if (deps.inputCommit === null) throw new Error("there is no commit the card's change can be measured from");
     const [nameStatus, diff] = await Promise.all([deps.git.nameStatus(deps.inputCommit, "HEAD"), deps.git.diff(deps.inputCommit, "HEAD")]);
     const addedLines: AddedLine[] = addedLinesOf(diff);
@@ -733,7 +748,16 @@ export function buildChecks(deps: BuildChecksDeps) {
     const from = deps.inputCommit;
     // Each lock is judged against the commits since it began (a helper's, since its base), not the whole change; none is read for a card with no lock.
     const locks = await Promise.all(sets.map(async (l) => (l.other.length > 0 && commitFiles ? { ...l, commits: await commitFiles(l.since ?? from, "HEAD") } : l)));
-    const facts = sanitizeFacts(scopeFacts({ nameStatus, addedLines, removedLines, ...(sets.length > 0 ? { locks, picked: deps.picked?.() ?? new Set<string>() } : {}), planned: deps.planned, declared, planPresent: deps.planPresent === true, ...(deps.scenarioTests?.length ? { scenarioTests: deps.scenarioTests } : {}), ...(deps.protectedPaths?.length ? { protectedPaths: deps.protectedPaths } : {}), ...(deps.inlineTests?.length ? { inlineTests: deps.inlineTests } : {}) }));
+    // A test a person unlocked is the change's to edit or remove; so is a fixture in the folder of an unlocked test (DISC-53's callOp helper).
+    const unlocked = new Set(deps.unlocked ?? []);
+    const unlockedDirs = [...unlocked].map((p) => p.slice(0, p.lastIndexOf("/") + 1)).filter(Boolean);
+    const isUnlocked = (path: string) => unlocked.has(path) || (/(^|\/)(__fixtures__|fixtures)\//.test(path) && unlockedDirs.some((dir) => path.startsWith(dir)));
+    // A scenario test the repo's formatter reflowed says the same as before: it is not weakened (the tests step's file failed Biome).
+    const reformatted = formattingOnly([...new Set([...(deps.scenarioTests ?? []).map((t) => t.file), ...(deps.protectedPaths ?? [])])], addedLines, removedLinesOf(diff));
+    const scenarioTests = (deps.scenarioTests ?? []).filter((t) => !isUnlocked(t.file) && !reformatted.has(t.file));
+    const protectedPaths = (deps.protectedPaths ?? []).filter((p) => !isUnlocked(p) && !reformatted.has(p));
+    const raw = sanitizeFacts(scopeFacts({ nameStatus, addedLines, removedLines, ...(sets.length > 0 ? { locks, picked: deps.picked?.() ?? new Set<string>() } : {}), planned: deps.planned, declared, planPresent: deps.planPresent === true, ...(scenarioTests.length ? { scenarioTests } : {}), ...(protectedPaths.length ? { protectedPaths } : {}), ...(deps.inlineTests?.length ? { inlineTests: deps.inlineTests } : {}) }));
+    const facts = unlocked.size ? { ...raw, removedTests: raw.removedTests.filter((p) => !isUnlocked(p)) } : raw;
     if (harness.size === 0) return facts;
     return { ...facts, removedTests: facts.removedTests.filter((p) => !harness.has(p)), undeclared: facts.undeclared.filter((p) => !harness.has(p)) };
   };

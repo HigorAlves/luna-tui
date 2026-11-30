@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ExecResult } from "../process/exec.ts";
 import { RuntimeUnavailableError } from "./runtimes.ts";
-import { CACHE_ENV, SecretsMissingError, type RunDeps, cacheVolumeFor, hostUser, execInSandbox, runSandbox, sandboxArgs, sandboxExecArgs, sandboxExecutor, secretNameProblem, writeSecretFiles, type SandboxRun } from "./docker.ts";
+import { CACHE_ENV, SecretsMissingError, type RunDeps, cacheVolumeFor, hostUser, execInSandbox, runSandbox, sandboxArgs, sandboxExecArgs, sandboxExecutor, secretNameProblem, writeSecretFiles, type SandboxRun, tmpfsSizeMb } from "./docker.ts";
 import { appArgs } from "./app.ts";
 import { EgressUnsupportedError } from "./egress.ts";
 
@@ -43,7 +43,7 @@ describe("sandboxArgs", () => {
 
   it("hardens the container and points HOME, TMPDIR and the SDK's config dir at the tmpfs", () => {
     const args = sandboxArgs(run(), "/state/runs/r1/in", "/state/runs/r1/out");
-    expect(args).toEqual(expect.arrayContaining(["--read-only", "--tmpfs", "/tmp:rw,exec,size=512m", "--security-opt", "no-new-privileges"]));
+    expect(args).toEqual(expect.arrayContaining(["--read-only", "--tmpfs", "/tmp:rw,exec,size=1024m", "--security-opt", "no-new-privileges"]));
     for (const env of ["HOME=/tmp", "TMPDIR=/tmp", "CLAUDE_CONFIG_DIR=/tmp/claude"]) {
       expect(args.join(" ")).toContain(`-e ${env}`);
     }
@@ -240,8 +240,14 @@ describe("sandboxExecArgs", () => {
     expect(args.slice(-3)).toEqual(["img:1", "run", "test"]);
   });
 
+  it("sizes /tmp to a quarter of the container's memory, 512 MB to 2 GB (DISC-53: a 12 GB check container's 512 MB /tmp filled with vitest's temp files, ENOSPC)", () => {
+    expect(tmpfsSizeMb({ cpu: 8, memoryGb: 12 })).toBe(2048);
+    expect(tmpfsSizeMb({ cpu: 4, memoryGb: 4 })).toBe(1024);
+    expect(tmpfsSizeMb({ cpu: 1, memoryGb: 1 })).toBe(512);
+  });
+
   it("is hardened like a stage: read-only root, exec tmpfs, no new privileges, the limits, HOME on the tmpfs", () => {
-    expect(args).toEqual(expect.arrayContaining(["--read-only", "--tmpfs", "/tmp:rw,exec,size=512m", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp", "-e", "TMPDIR=/tmp", "--memory", "4g"]));
+    expect(args).toEqual(expect.arrayContaining(["--read-only", "--tmpfs", "/tmp:rw,exec,size=1024m", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp", "-e", "TMPDIR=/tmp", "--memory", "4g"]));
   });
 
   it("mounts the same cache volume for a check run, so verify's install is warm too", () => {

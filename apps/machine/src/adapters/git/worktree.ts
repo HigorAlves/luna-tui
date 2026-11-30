@@ -7,6 +7,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { branchLinkOf, jiraBranch, slug } from "../../domain/jira-link.ts";
 import { DEFAULT_JIRA_BRANCH } from "../../domain/policy.ts";
 import { rustTestRegions } from "../../domain/rust-test-regions.ts";
+import { addedLinesOf, formattingOnly, removedLinesOf } from "../../domain/scope.ts";
 import { exec, execOrThrow } from "../process/exec.ts";
 import { assertNoNestedRepository, at, isUnderWorkspaces, machineGitDir } from "./machine-repo.ts";
 
@@ -125,6 +126,18 @@ const failed = (stage: string, out: { code: number; stdout: string; stderr: stri
 
 const conflictsOf = (out: { stdout: string }): string[] => out.stdout.split("\n").map((l) => l.trim()).filter(Boolean);
 
+/** The files git refused to touch because the work tree has them changed ("Your local changes to the following files would be overwritten by …"), one per tab-indented line. */
+function overwrittenIn(said: string): string[] {
+  const at = said.search(/local changes to the following files would be overwritten/i);
+  if (at < 0) return [];
+  const files: string[] = [];
+  for (const line of said.slice(at).split("\n").slice(1)) {
+    if (!/^\t\S/.test(line)) break;
+    files.push(line.trim());
+  }
+  return files;
+}
+
 async function defaultTarget(defaultBranchOf: (repoPath: string) => Promise<string | null>, repoPath: string): Promise<string | RebaseResult> {
   const base = await defaultBranchOf(repoPath);
   return !base || !isBranchName(base) ? { ok: false, error: `no usable default branch: ${JSON.stringify(base ?? null)}`, conflicts: [] } : base;
@@ -133,9 +146,10 @@ async function defaultTarget(defaultBranchOf: (repoPath: string) => Promise<stri
 /** The rebase of a card that is, or was, stacked: `--onto <onto> refs/luna/base` replays only the card's own commits; aborted when it stops (the folder is left as it was), with the files in conflict. Its commits are unsigned, as every commit the machine makes is. */
 /** A stopped rebase, carried on while every file in conflict is one `parentWins` gives to the parent: that side is kept (or the file removed, when the
  *  parent removed it) and the rebase continues; a commit left empty is dropped. Any other conflict, or any other stop, is aborted as before. */
-async function settleRebase(run: GitExec, worktreePath: string, first: { code: number; stdout: string; stderr: string }, options: RebaseOptions): Promise<{ ok: true; resolved: string[] } | { ok: false; error: string; conflicts: string[] }> {
+export async function settleRebase(run: GitExec, worktreePath: string, first: { code: number; stdout: string; stderr: string }, options: RebaseOptions): Promise<{ ok: true; resolved: string[] } | { ok: false; error: string; conflicts: string[] }> {
   const git = (...args: string[]) => run("git", [...HOST_GIT, ...at(worktreePath), ...args]);
   const resolved = new Set<string>();
+  let refreshed = false;
   let step = first;
   for (let n = 0; step.code !== 0 && n < 200; n++) {
     const unmerged = conflictsOf(await git("diff", "--name-only", "--diff-filter=U"));
@@ -143,6 +157,20 @@ async function settleRebase(run: GitExec, worktreePath: string, first: { code: n
     if (unmerged.length === 0 && /nothing to commit|is now empty|empty commit|--allow-empty/i.test(said)) {
       step = await git("-c", "core.editor=true", "rebase", "--skip");
       continue;
+    }
+    // A pick refused over files git says would be overwritten, with nothing in conflict: on a workspace behind Docker Desktop's file share a
+    // file's stat can change with its content untouched, and git trusts the stat (DISC-53, pick 9 of 24). The index is refreshed and the pick
+    // tried again, once; refused again, those files are what the rebase stopped on, so a stage's merge round on a fresh clone can answer it.
+    const overwritten = unmerged.length === 0 ? overwrittenIn(said) : [];
+    if (overwritten.length > 0) {
+      if (!refreshed) {
+        refreshed = true;
+        await git("update-index", "-q", "--refresh");
+        step = await git("-c", "core.editor=true", "-c", "commit.gpgsign=false", "rebase", "--continue");
+        continue;
+      }
+      await git("rebase", "--abort");
+      return { ok: false, error: said.trim(), conflicts: overwritten };
     }
     if (!options.parentWins || unmerged.length === 0 || !unmerged.every(options.parentWins)) {
       await git("rebase", "--abort");
@@ -182,6 +210,7 @@ async function mergeBaseInstead(run: GitExec, worktreePath: string, ref: string,
  */
 async function replayOwn(run: GitExec, worktreePath: string, onto: string, label: string, options: RebaseOptions = {}): Promise<RebaseResult> {
   const useMerge = options.mergeFallback !== false;
+  let settledConflicts: string[] = [];
   const merges = useMerge ? await run("git", [...HOST_GIT, ...at(worktreePath), "rev-list", "--merges", "--max-count=1", `${BASE_REF}..HEAD`]) : null;
   if (!merges || merges.code !== 0 || merges.stdout.trim() === "") {
     const rebased = await run("git", [...HOST_GIT, ...at(worktreePath), "-c", "commit.gpgsign=false", "rebase", "--empty=drop", "--onto", onto, BASE_REF]);
@@ -189,10 +218,12 @@ async function replayOwn(run: GitExec, worktreePath: string, onto: string, label
     if (settled.ok) return { ok: true, onto: label, ...(settled.resolved.length ? { resolved: settled.resolved } : {}) };
     // Only the files the replay named can be a conflict the card does not really have: a merge compares final results and says.
     if (!useMerge || settled.conflicts.length === 0) return settled;
+    settledConflicts = settled.conflicts;
   }
   const instead = await mergeBaseInstead(run, worktreePath, onto, label);
   if (instead.ok) return { ok: true, onto: label, merged: true };
-  return { ok: false, error: `merging ${label} into the branch stopped on a conflict`, conflicts: instead.conflicts };
+  // A merge refused before it started (the same files said to be overwritten) names nothing: the replay's files stand.
+  return { ok: false, error: `merging ${label} into the branch stopped on a conflict`, conflicts: instead.conflicts.length > 0 ? instead.conflicts : settledConflicts };
 }
 
 /** The refusal a nested repository in the folder gets: a failed result, never a thrown error. */
@@ -512,12 +543,37 @@ export async function branchBase(worktreePath: string, repoPath: string): Promis
   const repoHead = await exec("git", [...HOST_GIT, "-C", repoPath, "rev-parse", "HEAD"]);
   if (repoHead.code !== 0) return null;
   const head = repoHead.stdout.trim();
-  // A clone shares no objects with the repo: when the repo moved on, bring its HEAD over (a read of the repo, never a write to it).
-  if ((await exec("git", [...HOST_GIT, ...at(worktreePath), "cat-file", "-e", `${head}^{commit}`])).code !== 0) {
-    await exec("git", [...HOST_GIT, ...at(worktreePath), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", repoPath, head], { timeoutMs: FETCH_TIMEOUT_MS });
+  // The tips the card may have left: the repo's HEAD, and its remote's tip for the same branch (or the remote's HEAD). A user whose branch
+  // is behind its remote would otherwise move the base back to their own HEAD, and every commit of the remote since would read as the
+  // card's (DISC-53: develop was 19 behind origin, and Verify reviewed someone else's terraform as this task's).
+  const branch = await exec("git", [...HOST_GIT, "-C", repoPath, "symbolic-ref", "--quiet", "--short", "HEAD"]);
+  const remoteRefs = [...(branch.code === 0 && branch.stdout.trim() ? [`refs/remotes/origin/${branch.stdout.trim()}`] : []), "refs/remotes/origin/HEAD"];
+  let upstream: string | null = null;
+  for (const ref of remoteRefs) {
+    const found = await exec("git", [...HOST_GIT, "-C", repoPath, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+    if (found.code === 0 && found.stdout.trim()) {
+      upstream = found.stdout.trim();
+      break;
+    }
   }
-  const base = await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "HEAD", head]);
-  return base.code === 0 ? base.stdout.trim() || null : null;
+  const bases: string[] = [];
+  for (const tip of [...new Set([head, ...(upstream ? [upstream] : [])])]) {
+    // A clone shares no objects with the repo: when the repo moved on, bring the tip over (a read of the repo, never a write to it).
+    if ((await exec("git", [...HOST_GIT, ...at(worktreePath), "cat-file", "-e", `${tip}^{commit}`])).code !== 0) {
+      await exec("git", [...HOST_GIT, ...at(worktreePath), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", repoPath, tip], { timeoutMs: FETCH_TIMEOUT_MS });
+    }
+    const merged = await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "HEAD", tip]);
+    if (merged.code === 0 && merged.stdout.trim()) bases.push(merged.stdout.trim());
+  }
+  if (bases.length === 0) return null;
+  // The newest of them is where the card left: the other is its ancestor.
+  let base = bases[0]!;
+  for (const other of bases.slice(1)) {
+    if (other === base) continue;
+    const older = await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "--is-ancestor", base, other]);
+    if (older.code === 0) base = other;
+  }
+  return base;
 }
 
 /**
@@ -528,13 +584,34 @@ export async function branchBase(worktreePath: string, repoPath: string): Promis
  * card's (PR #213: about 130 paths, two scope reds, an escalation). The base is a commit of the repository's or the machine's own ref, never
  * one the card made, so moving to it cannot hide the card's own change.
  */
+/** `start` with `base` merged in, as a commit (never on a branch) the scope is measured from; null when `start` is not in HEAD's history or is
+ *  already below `base` (a rebase, or nothing merged), or when git cannot make it. A file both sides changed keeps git's merge of it, markers
+ *  and all, so the card's resolution of it is measured as the card's: it is. */
+async function mergedStart(worktreePath: string, start: string, base: string): Promise<string | null> {
+  const git = (...args: string[]) => exec("git", [...HOST_GIT, ...at(worktreePath), ...args]);
+  if ((await git("merge-base", "--is-ancestor", start, "HEAD")).code !== 0) return null;
+  if ((await git("merge-base", "--is-ancestor", start, base)).code === 0) return null;
+  // `merge-tree --write-tree` prints the merged tree first, and exits 1 when files conflict; the tree is written either way.
+  const tree = (await git("merge-tree", "--write-tree", start, base)).stdout.split("\n")[0]?.trim() ?? "";
+  if (!/^[0-9a-f]{40,64}$/.test(tree)) return null;
+  const made = await git("commit-tree", tree, "-p", start, "-p", base, "-m", "luna: the card's start with its base merged in (scope)");
+  const sha = made.stdout.trim();
+  return made.code === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : null;
+}
+
 export async function scopeStartOf(worktreePath: string, repoPath: string, start: string): Promise<string> {
   if (!/^[0-9a-f]{7,64}$/.test(start)) return start;
   // The machine's own base ref, when the branch holds it: only the machine writes it (a cut, a rebase, a merge round), so it needs no tie to
   // `start`. A card that started on a parent's tip which was then squash-merged (PR #214) has a start that is in no default-branch history.
   const own = await exec("git", [...HOST_GIT, ...at(worktreePath), "rev-parse", "--verify", "--quiet", `${BASE_REF}^{commit}`]);
   const ownSha = own.code === 0 ? own.stdout.trim() : "";
-  if (/^[0-9a-f]{40,64}$/.test(ownSha) && ownSha !== start && (await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "--is-ancestor", ownSha, "HEAD"])).code === 0) return ownSha;
+  if (/^[0-9a-f]{40,64}$/.test(ownSha) && ownSha !== start && (await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "--is-ancestor", ownSha, "HEAD"])).code === 0) {
+    // The base was merged into the branch, not rebased onto: `start` is still in the branch's history and is not below the base. Measured from
+    // the base, everything the card added before `start` reads as new (DISC-53: the tests commit's scenario tests read as "changed after the tests
+    // commit"). The scope starts at the card's start with the base merged in, so only the card's own change since then is measured.
+    const merged = await mergedStart(worktreePath, start, ownSha);
+    return merged ?? ownSha;
+  }
   const base = await branchBase(worktreePath, repoPath);
   if (!base || base === start) return start;
   const descends = await exec("git", [...HOST_GIT, ...at(worktreePath), "merge-base", "--is-ancestor", start, base]);
@@ -794,6 +871,19 @@ export async function readCommitDiff(path: string, sha: string): Promise<{ nameS
     execOrThrow("git", [...HOST_GIT, ...at(path), "rev-parse", `${sha}^`]).catch(() => ""),
   ]);
   return { nameStatus, diff, modes: modesOf(raw), testRegions: await rustRegionsOf(path, rustFilesOf(nameStatus, "after"), sha), testRegionsBefore: parent ? await rustRegionsOf(path, rustFilesOf(nameStatus, "before"), parent) : {}, parent };
+}
+
+/** The files of `sha` (the tests commit) changed since only in formatting: the repo's formatter reflowed them, and nothing they say changed. */
+export async function reformattedSince(path: string, sha: string): Promise<string[]> {
+  if (!/^[0-9a-f]{7,64}$/.test(sha)) return [];
+  const files = (await exec("git", [...HOST_GIT, ...at(path), "show", "--name-only", "--format=", sha])).stdout.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (files.length === 0) return [];
+  const diff = await exec("git", [...HOST_GIT, ...at(path), "diff", "--no-color", "--no-ext-diff", sha, "HEAD", "--", ...files]);
+  if (diff.code !== 0 || !diff.stdout.trim()) return [];
+  const added = addedLinesOf(diff.stdout);
+  const removed = removedLinesOf(diff.stdout);
+  const touched = [...new Set([...added, ...removed].map((l) => l.path))];
+  return [...formattingOnly(touched, added, removed)];
 }
 
 /** The branch the worktree is on (`HEAD` when detached). */

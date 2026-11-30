@@ -47,7 +47,7 @@ export type ShipDecisionPack = "event_class" | "comment_intent" | "fix_scope" | 
 export type ShipDecide = (pack: ShipDecisionPack, ship: ShipContext, repoPath: string | null) => Promise<Record<string, unknown>>;
 export type LoopPack = "pr_reply" | "addressing" | "verifying" | "ci_watch";
 /** What a sub-run is handed: the ship context for pr_reply; for the others the extra the pack reads. */
-export type LoopExtra = ShipContext | { threads?: ThreadsContext; baseCommit?: string; ci?: CiContext };
+export type LoopExtra = ShipContext | { threads?: ThreadsContext; baseCommit?: string; ci?: CiContext; /** false: no install before the run (`AgentExtra.install`). */ install?: false };
 
 /** What the review loop needs beyond the monitor's own: the decisions, the packs and the project's checks. */
 export interface ReviewLoop {
@@ -55,7 +55,8 @@ export interface ReviewLoop {
   decide: ShipDecide | null;
   runPack: (pack: LoopPack, context: StageContext, extra: LoopExtra) => Promise<StageResult>;
   /** The project's checks over what changed since `since` (a commit): a verifying run with no review pack. Absent, no fix is trusted.
-   *  A red check is asked again on `base` (a commit the machine read; by default where the branch left the repository's), and red there too comes back `escalated` with `red_on_base`. */
+   *  A red check is asked again on `base` (a commit the machine read; by default where the branch left the repository's), and red there too is noted in `redOnBase`;
+   *  with a `base` given (a merge round), on `since` too, so a failure the branch already had is not the merge's. */
   checks?: (context: StageContext, since: string, base?: string) => Promise<StageResult>;
   /** A fresh clone of the card's clone at the PR's head, where a fix is made; absent, the fix runs in the card's own folder. */
   fresh?: {

@@ -5,7 +5,7 @@ import type { Check } from "../github.ts";
 import { fakeGitHub } from "../../test/github.ts";
 import { type Learned, type TruthSink, tagged } from "../decision-truth.ts";
 import type { Decide } from "./check-decide.ts";
-import { ciWatchRunner } from "./ci.ts";
+import { ciContextOf, ciWatchRunner, eachJobShare } from "./ci.ts";
 import type { StageContext, StageResult } from "../ports.ts";
 
 const checks = (...states: Array<[string, string]>): Check[] =>
@@ -212,22 +212,30 @@ describe("ci_watch classifies a red run by a typed decision", () => {
   it("does not read a re-run as green while GitHub lists only the other checks, nor as red while it still shows the old job", async () => {
     // PR #216 (2026-11-08): right after the re-run the list held only Vercel and GitGuardian; "nothing red" passed while fresh-clone was queued.
     const gap = setup({ polls: red([{ name: "vercel", state: "SUCCESS", link: "https://vercel.com/x" }], checks(["lint", "FAILURE"])), classOf: "infra" });
-    expect(await gap.run(gap.context)).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken" } });
+    // The re-run's red is the answer once it is listed: the investigator reads it (green by default here), never the partial list.
+    expect(await gap.run(gap.context)).not.toMatchObject({ detail: { note: "infrastructure failure, re-run passed" } });
+    expect(gap.runPack).toHaveBeenCalledTimes(1);
     const stale = setup({ polls: red(checks(["lint", "FAILURE"]), checks(["lint", "SUCCESS"])), classOf: "flake", staleAfterRerun: 1 });
     // The first poll after the re-run still shows the old red job: that is not the re-run's answer, so the green one after it is.
     expect(await stale.run(stale.context)).toMatchObject({ outcome: "pass", detail: { note: "flake, re-run passed" } });
   });
 
-  it("sends an infrastructure failure to a person when it stays red after the re-run, or when no re-run is allowed", async () => {
-    const red2 = setup({ polls: red(checks(["lint", "FAILURE"])), classOf: "infra" });
-    const result = await red2.run(red2.context);
-    expect(red2.github.rerunFailedJobs).toHaveBeenCalledTimes(1);
-    expect(red2.runPack).not.toHaveBeenCalled();
-    expect(result).toMatchObject({ outcome: "escalated", detail: { class: "infra", escalation: "env_broken" } });
-    expect((result.detail as { reason: string }).reason).toContain("stayed red after 1 re-run");
+  it("hands an infrastructure failure that stays red after the re-run to the investigator, since it is not transient (DISC-53: 'Coverage thresholds not met' was classed infra)", async () => {
+    const fixable = setup({ polls: red(checks(["lint", "FAILURE"])), classOf: "infra", pack: pack({ verdict: "fixable", summary: "@discover/domain functions 88.9% < 90%", findings: [finding] }) });
+    const result = await fixable.run(fixable.context);
+    expect(fixable.github.rerunFailedJobs).toHaveBeenCalledTimes(1);
+    expect(fixable.runPack).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ outcome: "fail", detail: { verdict: "fixable", class: "infra" } });
+    // The investigator may still find the infrastructure at fault: a person decides with its reason.
+    const infra = setup({ polls: red(checks(["lint", "FAILURE"])), classOf: "infra", pack: pack({ verdict: "infra", summary: "the registry is down", reason: "the registry is down" }) });
+    expect(await infra.run(infra.context)).toMatchObject({ outcome: "escalated", detail: { verdict: "infra", reason: "the registry is down" } });
+  });
+
+  it("sends an infrastructure failure to a person when no re-run is allowed", async () => {
     const none = setup({ polls: red(), classOf: "infra", reruns: 0 });
     expect(await none.run(none.context)).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken" } });
     expect(none.github.rerunFailedJobs).not.toHaveBeenCalled();
+    expect(none.runPack).not.toHaveBeenCalled();
   });
 
   it("rebases on a drift when verify.auto_rebase allows, and watches again; otherwise a person decides", async () => {
@@ -314,7 +322,7 @@ describe("ci_watch", () => {
         { name: "lint", state: "FAILURE", url: "https://github.com/a/b/actions/runs/111/job/1" },
         { name: "unit", state: "SUCCESS", url: "https://github.com/a/b/actions/runs/222/job/1" },
       ],
-      logs: "log of run 111\nFAIL src/a.test.ts > boom\n",
+      logs: "log of run 111\nFAIL src/a.test.ts > boom",
     });
   });
 
@@ -355,6 +363,28 @@ describe("ci_watch on a conflicting PR", () => {
     expect(result).toMatchObject({ outcome: "pass", detail: { step: "checks", rebased: true } });
     expect(rebase).toHaveBeenCalledTimes(1);
     expect(exec).toHaveBeenCalledWith("git", expect.arrayContaining(["push", "--force-with-lease", "origin", "hardness/t1"]));
+  });
+
+  it("answers the conflict before it waits for CI: a conflicting PR runs no CI on its merge, so waiting first only loses the time (DISC-53)", async () => {
+    const { run, context, rebase, github } = setup({ polls: [green], mergeable: ["CONFLICTING", "MERGEABLE"] });
+    const order: string[] = [];
+    const prChecks = github.prChecks.getMockImplementation()!;
+    github.prChecks.mockImplementation(async (...args) => (order.push("checks"), prChecks(...args)));
+    rebase.mockImplementation(async () => (order.push("rebase"), { ok: true, onto: "origin/main" }));
+    const result = await run(context);
+    expect(result).toMatchObject({ outcome: "pass", detail: { rebased: true } });
+    expect(order[0]).toBe("rebase");
+  });
+
+  it("stops waiting for CI as soon as the PR starts to conflict (the base moved while checks ran), and answers the conflict", async () => {
+    const { run, context, rebase, github } = setup({ polls: [checks(["lint", "PENDING"]), green], mergeable: ["MERGEABLE", "CONFLICTING", "MERGEABLE"] });
+    const order: string[] = [];
+    const prChecks = github.prChecks.getMockImplementation()!;
+    github.prChecks.mockImplementation(async (...args) => (order.push("checks"), prChecks(...args)));
+    rebase.mockImplementation(async () => (order.push("rebase"), { ok: true, onto: "origin/main" }));
+    const result = await run(context);
+    expect(result).toMatchObject({ outcome: "pass", detail: { rebased: true } });
+    expect(order.slice(0, 2)).toEqual(["checks", "rebase"]);
   });
 
   it("puts the branch back where it was when the forced push after the rebase fails, and pins the lease to that head", async () => {
@@ -445,5 +475,42 @@ describe("ci_watch on a conflicting PR", () => {
     const { run, context, rebase } = setup({ polls: [green] });
     expect((await run(context)).outcome).toBe("pass");
     expect(rebase).not.toHaveBeenCalled();
+  });
+});
+
+describe("the failed jobs' logs the CI investigator is handed", () => {
+  it("keeps each job's failing lines, however long its log, not only the last job's tail (DISC-53: the unit shard's FAIL was cut and only the summary job's '[ERROR] Test Suite failed' reached it)", async () => {
+    const noise = Array.from({ length: 3000 }, (_, i) => `2026-11-30T14:01:${String(i % 60).padStart(2, "0")}.0000000Z  ✓ src/m${i}.test.ts (3 tests) 12ms`).join("\n");
+    const unit = [noise.slice(0, noise.length / 2), "2026-11-30T14:01:47.1764655Z  FAIL  src/Email/test/emailAddressFormat.test.ts > isWellFormedEmailAddress > rejects a 100k-char adversarial input in under 100 ms", "2026-11-30T14:01:47.1825250Z AssertionError: expected 133.23360000000002 to be less than 100", noise.slice(noise.length / 2)].join("\n");
+    const summary = Array.from({ length: 400 }, (_, i) => `2026-11-30T14:05:00Z summary line ${i}`).join("\n") + "\n2026-11-30T14:05:01Z [ERROR] Test Suite failed: Unit, integration, and E2E tests";
+    const github = fakeGitHub({ findPr: async () => ({ url: "u", number: 7, isDraft: true }), failedRunLog: async () => `== test-suite / Test (unit 4/4) ==\n${unit}\n== 📊 CI Summary ==\n${summary}`, listPrComments: async () => [] });
+    const failed = [{ name: "test-suite / Test (unit 4/4)", state: "FAILURE", link: "https://github.com/o/r/actions/runs/1/job/2" }];
+    const ci = await ciContextOf(github, "o/r", "b", failed, failed);
+    expect(ci.logs).toContain("rejects a 100k-char adversarial input in under 100 ms");
+    expect(ci.logs).toContain("expected 133.23360000000002 to be less than 100");
+    expect(ci.logs).toContain("[ERROR] Test Suite failed");
+    expect(ci.logs!.length).toBeLessThanOrEqual(20_000);
+    // What the flake-or-real decision reads, in its 4000 characters: each job's share, the unit shard's failure among them.
+    expect(eachJobShare(ci.logs!, 4000)).toContain("expected 133.23360000000002 to be less than 100");
+  });
+});
+
+describe("what the CI investigator is handed", () => {
+  it("carries what CI bots posted on the PR beside the failed log, newest last, and no person's comment (DISC-53: the summary job's log only said 'see the Test Coverage table in the PR comment')", async () => {
+    const github = fakeGitHub({
+      findPr: async () => ({ url: "https://github.com/o/r/pull/7", number: 7, isDraft: true }),
+      failedRunLog: async () => "##[error]Coverage thresholds not met — see the 📊 Test Coverage table in the PR comment for details",
+      listPrComments: async () => [
+        { id: 1, body: "old deploy preview", url: "u1", author: "vercel[bot]" },
+        { id: 2, body: "please also rename this", url: "u2", author: "a-reviewer" },
+        { id: 3, body: "### 📊 Test Coverage\n| ❌ | **`@discover/domain`** | 96.2% / 91% | 98.7% / 92% | 88.9% / 90% `(-1.1)` |", url: "u3", author: "github-actions[bot]" },
+      ],
+    });
+    const failed = [{ name: "📊 CI Summary", state: "FAILURE", link: "https://github.com/o/r/actions/runs/46058503414/job/1" }];
+    const ci = await ciContextOf(github, "o/r", "story/x", failed, failed);
+    expect(ci.logs).toContain("Coverage thresholds not met");
+    expect(ci.logs).toContain("`@discover/domain`** | 96.2% / 91% | 98.7% / 92% | 88.9% / 90%");
+    expect(ci.logs).not.toContain("please also rename this");
+    expect(ci.logs!.indexOf("old deploy preview")).toBeLessThan(ci.logs!.indexOf("Test Coverage"));
   });
 });

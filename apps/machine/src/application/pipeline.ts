@@ -56,7 +56,7 @@ import { CONFIG_FILE, POLICY_FILE, PolicyStore } from "./policy.ts";
 
 import { type CommitFact, type PriorityTruthEntry, truthName } from "./ground-truth.ts";
 import { safe } from "../domain/evidence-markdown.ts";
-import { budgetRowsOf, buildBudget, rateLimitWaitMs } from "../domain/build-budget.ts";
+import { type BuildLimits, budgetRowsOf, buildBudget, rateLimitWaitMs, scaledBuildLimits } from "../domain/build-budget.ts";
 import { type DesignBudget, designBudget } from "../domain/design-budget.ts";
 import { DECIDED_REASONS, type DecidedEscalation, decideEscalation } from "./stages/escalation.ts";
 import { type Economy, type Propose, noEconomy } from "./economy.ts";
@@ -3108,8 +3108,9 @@ export class Pipeline {
           } finally {
             this.offPool.delete(id);
           }
-          // ... and when one ends: a run that would be followed by another does not get one when the budget is spent.
-          if (stage === "implementing" && (result.outcome === "fail" || result.outcome === "test_change") && !result.rateLimited) {
+          // ... and when one ends: a run that would be followed by another does not get one when the budget is spent. A test change is not
+          // one: it goes to the re-plan and the plan gate, where a person decides and an approval resets the budget (DISC-53's was swallowed).
+          if (stage === "implementing" && result.outcome === "fail" && !result.rateLimited) {
             result = (await this.spentBuildBudget(id)) ?? result;
           }
           // A provider's rate limit waits for its reset, clamped to the repo's `build.backoff_minutes`.
@@ -3183,7 +3184,9 @@ export class Pipeline {
         // An escalation from Build, the machine's own included, carries a decided reason: a fact where one decides, else the typed decision.
         const decided = stage === "implementing" ? await this.decideBuildEscalation(id, result, planned, { secondScopeRed, stuck: stuck ?? null, loopGuard: stopped }) : null;
         const headSha = decided && this.headOf ? await this.headOf((await this.get(id)).worktreePath ?? "").catch(() => null) : null;
-        const next: PipelineEvent = decided ? { type: "stage_done", outcome: "escalated", reason: decided.reasonText, escalation: decided.decision.reason } : planned;
+        const chosen: PipelineEvent = decided ? { type: "stage_done", outcome: "escalated", reason: decided.reasonText, escalation: decided.decision.reason } : planned;
+        // A Build escalation says whether its run committed slices: a big plan that needs another run goes on (transition's CONTINUE_CAP).
+        const next: PipelineEvent = stage === "implementing" && chosen.type === "stage_done" && chosen.outcome === "escalated" && (await this.buildProgressed(id)) ? { ...chosen, progressed: true } : chosen;
         const detail =
           result.needsInput?.length || result.requested?.length || decided
             ? {
@@ -3467,6 +3470,22 @@ export class Pipeline {
   }
 
   /** The failures the browser run's or CI's loop may have before a person is asked: the repository's `verify.e2e_rounds` or `verify.ci_rounds`. */
+  /** Whether the Build run that just finished committed more of the plan's slices than the Build run before it. Its own finish row is the
+   *  newest (runStage writes it); a ledger with another slice count is another plan's, and counts from none. */
+  private async buildProgressed(id: string): Promise<boolean> {
+    const slicesOf = (row: EventRow | undefined) => {
+      const slices = objectOf(objectOf(row?.payload.detail)?.slices);
+      const done = Number(slices?.done);
+      const total = Number(slices?.total);
+      return Number.isFinite(done) && Number.isFinite(total) ? { done, total } : null;
+    };
+    const rows = (await this.store.findFinishedEvents(id)).filter((e) => e.payload.stage === "implementing");
+    const now = slicesOf(rows[0]);
+    if (!now) return false;
+    const before = slicesOf(rows[1]);
+    return now.done > (before && before.total === now.total ? before.done : 0);
+  }
+
   private async loopCap(id: string, stage: TaskState, result: StageResult): Promise<{ loopCap?: number }> {
     if (result.outcome !== "fail" || (stage !== "e2e" && stage !== "ci_watch")) return {};
     const { verify } = (await this.policyFor((await this.get(id)).repoPath)).factory;
@@ -3487,7 +3506,9 @@ export class Pipeline {
    *  row with the very same error is going nowhere; a human is cheaper than the rest of the
    *  retry cap. Returns the escalation reason, or null when the failures differ. */
   private async stuckReason(id: string, stage: TaskState): Promise<string | null> {
-    const finished = await this.store.findFinishedEvents(id);
+    // Counted from the last approved escalation: a person's go-ahead asks for a retry, so failures before it are not this loop's.
+    const since = await this.lastGoAhead(id);
+    const finished = (await this.store.findFinishedEvents(id)).filter((e) => e.at.getTime() > since);
     const errors: string[] = [];
     for (const event of finished) {
       if (event.payload.stage !== stage) continue;
@@ -3551,7 +3572,7 @@ export class Pipeline {
     const last = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing");
     const lastDetail = objectOf(last?.payload.detail);
     const agentReason = EscalationReason.safeParse(detail.escalation);
-    const limits = (await this.policyFor(task.repoPath)).factory.build;
+    const limits = await this.buildLimitsOf(id, task.repoPath);
     const decision = await withTask(id, async () => decideEscalation({
       stage: "implementing",
       summary: text(detail.summary) || reasonText,
@@ -3576,8 +3597,17 @@ export class Pipeline {
   }
 
   /** How many implementing runs of the card ended in a scope red (a blocker the scope check found). */
+  /** Scope reds since a person last approved an escalation: an approval is the person's go-ahead, so the next run gets its fix pass again (DISC-53:
+   *  four false reds, before the merge-base fix, made the first real one escalate at once). */
   private async scopeReds(id: string): Promise<number> {
-    return (await this.store.findFinishedEvents(id)).filter((e) => e.payload.stage === "implementing" && objectOf(e.payload.detail)?.scopeRed === true).length;
+    const since = await this.lastGoAhead(id);
+    return (await this.store.findFinishedEvents(id)).filter((e) => e.payload.stage === "implementing" && objectOf(e.payload.detail)?.scopeRed === true && e.at.getTime() > since).length;
+  }
+
+  /** When a person last approved an escalation of this card (epoch ms; 0 for never): the loop guards count from there, since the approval asks for a retry. */
+  private async lastGoAhead(id: string): Promise<number> {
+    const approved = (await this.store.listApprovals(id)).filter((a) => a.kind === "escalated" && a.decision === "approved" && a.decidedAt !== null).map((a) => a.decidedAt!.getTime());
+    return approved.length > 0 ? Math.max(...approved) : 0;
   }
 
   /** The commit the card's first implementing run started from, from the machine's own `stage_runs` rows (the host read it before the container ran); undefined before any run has one. */
@@ -3597,16 +3627,55 @@ export class Pipeline {
     return events.slice(made + 1).some((e) => e.kind === "transition" && e.payload.from === "awaiting_approval" && e.payload.event === "approved");
   }
 
-  /** The locked test files a person approved changing: those the implementer's last test-change request names, once a plan was approved after it. */
+  /** The locked test files a person approved changing: those every test-change request names, each one a plan was approved after, and each
+   *  existing test the approved plan names by its exact path (a change that retires code changes its tests, and the plan said so). They add
+   *  up: approving a second request does not lock the first one's files again. The tests step's own tests stay locked unless a request names
+   *  them, and a folder in the plan unlocks nothing. */
+  /** The files outside the plan that the card's earlier Build runs declared, in runs whose scope check did not fail (DISC-53: a later run measures the
+   *  card's whole change since its start, and an accepted declaration read as undeclared). */
+  private async acceptedOutOfMapOf(id: string): Promise<string[]> {
+    const paths = new Set<string>();
+    for (const event of await this.store.findFinishedEvents(id)) {
+      if (event.payload.stage !== "implementing") continue;
+      const detail = objectOf(event.payload.detail);
+      if (detail?.scopeRed === true) continue;
+      const outOfMap = objectOf(detail?.answer)?.outOfMap;
+      if (!Array.isArray(outOfMap)) continue;
+      for (const entry of outOfMap) {
+        const path = objectOf(entry)?.path;
+        if (typeof path === "string" && path) paths.add(path);
+      }
+    }
+    return [...paths];
+  }
+
   private async unlockedTestsOf(id: string): Promise<string[]> {
     const events = await this.events(id);
+    const isFinishedBuild = (e: EventRow) => e.kind === "stage.finished" && e.payload.stage === "implementing";
+    // The tests commit's files, which a test named without its folder resolves against: from every Build finish, since a resumed run
+    // whose plan was renumbered maps no scenario to a file, and only the run that wrote the tests recorded them all.
+    const locked = [...new Set(events.filter(isFinishedBuild).flatMap((row) => {
+      const testsStep = objectOf(objectOf(row.payload.detail)?.testsStep);
+      return Array.isArray(testsStep?.scenarioTests) ? testsStep.scenarioTests.map((t) => String(objectOf(t)?.file ?? "")) : [];
+    }).filter(Boolean))];
+    const unlocked = new Set<string>();
     // Event ids are bigints as strings: order by position in the stream, never by comparing the ids as text.
-    const at = events.findLastIndex((e) => e.kind === "transition" && e.payload.to === "test_design" && e.payload.outcome === "test_change");
-    if (at === -1) return [];
-    const approvedAfter = events.slice(at + 1).some((e) => e.kind === "transition" && e.payload.from === "awaiting_approval" && e.payload.event === "approved");
-    if (!approvedAfter) return [];
-    const finished = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing" && typeof objectOf(e.payload.detail)?.request === "string");
-    return testPathsIn(String(objectOf(finished?.payload.detail)?.request ?? ""));
+    events.forEach((e, at) => {
+      if (e.kind !== "transition" || e.payload.to !== "test_design" || e.payload.outcome !== "test_change") return;
+      const approvedAfter = events.slice(at + 1).some((x) => x.kind === "transition" && x.payload.from === "awaiting_approval" && x.payload.event === "approved");
+      if (!approvedAfter) return;
+      // The request is on the Build finish row just before this move.
+      const finished = events.slice(0, at).findLast((x) => isFinishedBuild(x) && typeof objectOf(x.payload.detail)?.request === "string");
+      for (const path of testPathsIn(String(objectOf(finished?.payload.detail)?.request ?? ""), locked)) unlocked.add(path);
+    });
+    const approved = (await this.store.listApprovals(id)).findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
+    const plan = Plan.safeParse(approved?.requested.plan);
+    const planned = plan.success ? plan.data.steps.flatMap((step) => step.touchpoints) : (Array.isArray(approved?.requested.slices) ? approved.requested.slices : []).flatMap((slice) => (Array.isArray(objectOf(slice)?.touchpoints) ? (objectOf(slice)!.touchpoints as unknown[]).map(String) : []));
+    for (const path of planned) {
+      const exactFile = /\/[^/]+\.[A-Za-z0-9]+$/.test(path) && !path.startsWith("/") && !path.includes("..");
+      if (exactFile && looksLikeTestPath(path) && !locked.includes(path)) unlocked.add(path);
+    }
+    return [...unlocked];
   }
 
   /** The scenarios the tests step recorded as already holding, from the newest implementing finish row that kept a tests commit. */
@@ -3634,7 +3703,7 @@ export class Pipeline {
   async buildBudgetState(id: string): Promise<{ spent: boolean; minutesLeft: number }> {
     const task = await this.get(id);
     const { runs, events } = await this.budgetRows(id);
-    const budget = buildBudget(runs, events, (await this.policyFor(task.repoPath)).factory.build);
+    const budget = buildBudget(runs, events, await this.buildLimitsOf(id, task.repoPath));
     return { spent: budget.spent !== null, minutesLeft: budget.minutesLeft };
   }
 
@@ -3660,9 +3729,17 @@ export class Pipeline {
     return (await this.events(id)).some((e) => e.kind === "design.card_off");
   }
 
+  /** Build's limits for this card: the repo's, scaled up by the approved plan's slices (scaledBuildLimits), so a big plan's budget fits it. */
+  private async buildLimitsOf(id: string, repoPath: string | null): Promise<BuildLimits> {
+    const limits = (await this.policyFor(repoPath)).factory.build;
+    const approved = (await this.store.listApprovals(id)).findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
+    const slices = Array.isArray(approved?.requested.slices) ? approved.requested.slices.length : Array.isArray(objectOf(approved?.requested.plan)?.steps) ? (objectOf(approved?.requested.plan)!.steps as unknown[]).length : 0;
+    return scaledBuildLimits(limits, slices);
+  }
+
   /** The minutes of Build's budget the card has left. */
   private async buildMinutesLeft(id: string, repoPath: string | null): Promise<number> {
-    const limits = (await this.policyFor(repoPath)).factory.build;
+    const limits = await this.buildLimitsOf(id, repoPath);
     const { runs, events } = await this.budgetRows(id);
     return buildBudget(runs, events, limits).minutesLeft;
   }
@@ -3677,7 +3754,7 @@ export class Pipeline {
   private async spentBuildBudget(id: string): Promise<StageResult | null> {
     const task = await this.get(id);
     if (task.route !== "feature") return null;
-    const limits = (await this.policyFor(task.repoPath)).factory.build;
+    const limits = await this.buildLimitsOf(id, task.repoPath);
     const { runs, events } = await this.budgetRows(id);
     const budget = buildBudget(runs, events, limits);
     if (!budget.spent) return null;
@@ -3690,7 +3767,8 @@ export class Pipeline {
   /** When the plan stage runs because a plan was found wrong (the last move into it was a `plan_wrong`): who raised it, why, and what the raising
    *  stage's last run said, flattened and capped (`replanOf`). Null for any other run of the plan stage. */
   private async replanEvidence(id: string): Promise<ReturnType<typeof replanOf> | null> {
-    const entry = (await this.events(id)).findLast((e) => e.kind === "transition" && e.payload.to === "test_design");
+    // A person retrying an escalated plan stage moves it in from `escalated`: the move that brought the replan in is the one before.
+    const entry = (await this.events(id)).findLast((e) => e.kind === "transition" && e.payload.to === "test_design" && e.payload.from !== "escalated");
     // A test change the implementer asked for is evidence too: the planner and the person at the plan gate read the request.
     if (entry && entry.payload.outcome === "test_change") {
       const finished = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing");
@@ -3740,6 +3818,7 @@ export class Pipeline {
       const testsHoldsToday = testsCommit && stage === "implementing" ? await this.testsHoldsTodayOf(id) : [];
       const planChangedSinceTests = testsCommit && stage === "implementing" ? await this.planChangedSinceTestsOf(id) : false;
       const unlockedTests = stage === "implementing" ? await this.unlockedTestsOf(id) : [];
+      const acceptedOutOfMap = stage === "implementing" ? await this.acceptedOutOfMapOf(id) : [];
       const firstInputCommit = stage === "implementing" && task.route === "feature" ? await this.firstInputCommitOf(id) : undefined;
       // The entry contract of Build: the feature route builds only from what Plan hands over; what is missing goes back to the planner (once per card), then to a person.
       const entry = stage === "implementing" && task.route === "feature" && !resume ? buildEntryOf(approvals, task.record) : null;
@@ -3762,6 +3841,7 @@ export class Pipeline {
         ...(testsHoldsToday.length ? { testsHoldsToday } : {}),
         ...(planChangedSinceTests ? { planChangedSinceTests } : {}),
         ...(unlockedTests.length ? { unlockedTests } : {}),
+        ...(acceptedOutOfMap.length ? { acceptedOutOfMap } : {}),
         ...(firstInputCommit ? { firstInputCommit } : {}),
         signal,
         ...(resume ? { resume: { container: resume.container, inputCommit: resume.inputCommit, engine: resume.engine } } : {}),
@@ -3868,7 +3948,7 @@ export class Pipeline {
     const [task, runs, events] = await Promise.all([this.get(id), this.store.listStageRuns(id), this.store.listEvents(id)]);
     // This run's finish is not logged yet: it is the newest row.
     const current: EventRow = { id: "0", taskId: id, stageRunId: null, kind: "stage.finished", payload: finishing, at: new Date() };
-    return stage === "implementing" ? buildReportOf(task, runs, [...events, current], (await this.policyFor(task.repoPath)).factory.build) : verifyReportOf(task, runs, [...events, current], await this.store.listApprovals(id));
+    return stage === "implementing" ? buildReportOf(task, runs, [...events, current], await this.buildLimitsOf(id, task.repoPath)) : verifyReportOf(task, runs, [...events, current], await this.store.listApprovals(id));
   }
 
   /** Build's progress while it runs (for the board's detail): null for a card that has not begun to build. Counts from the last fresh budget. */
@@ -3876,13 +3956,13 @@ export class Pipeline {
     const task = await this.get(id);
     if (task.route !== "feature") return null;
     const [runs, events] = await Promise.all([this.stageRuns(id), this.events(id)]);
-    return buildProgressOf(runs, events, (await this.policyFor(task.repoPath)).factory.build);
+    return buildProgressOf(runs, events, await this.buildLimitsOf(id, task.repoPath));
   }
 
   /** The task's Build and Verify Reports, each null until its stage has passed; `GET /tasks/:id` shows them. */
   async reports(id: string): Promise<TaskReports> {
     const [task, runs, events] = await Promise.all([this.get(id), this.store.listStageRuns(id), this.store.listEvents(id)]);
-    const build = buildReportOf(task, runs, events, (await this.policyFor(task.repoPath)).factory.build);
+    const build = buildReportOf(task, runs, events, await this.buildLimitsOf(id, task.repoPath));
     const ciPassed = runs.some((r) => r.stage === "ci_watch" && r.status === "passed");
     return { build, verify: ciPassed ? verifyReportOf(task, runs, events, await this.store.listApprovals(id)) : null };
   }
@@ -3910,9 +3990,16 @@ function budgetWasSpent(requested: Record<string, unknown>): boolean {
 }
 
 /** The test files a test-change request names (repo-relative paths that look like tests), each once. */
-export function testPathsIn(request: string): string[] {
+/** The test files a request names. `locked`: the tests commit's files. A file named without its folder (`app.test.ts`) is the locked file of
+ *  that name when exactly one has it: an implementer names tests the way it reads them, and an unresolved name unlocked nothing. */
+export function testPathsIn(request: string, locked: readonly string[] = []): string[] {
   // A path starts where no path character is before it: `/abs/y.test.ts` is not `abs/y.test.ts`, and `../x` is refused below.
   const paths = request.match(/(?<![A-Za-z0-9_@.\/-])[A-Za-z0-9_@.\-]+(?:\/[A-Za-z0-9_@.\-]+)+\.[A-Za-z0-9]+/g) ?? [];
-  return [...new Set(paths.filter((p) => !p.startsWith("/") && !p.includes("..") && looksLikeTestPath(p)))];
+  const bare = request.match(/(?<![A-Za-z0-9_@.\/-])[A-Za-z0-9_@\-][A-Za-z0-9_@.\-]*\.[A-Za-z0-9]+(?![A-Za-z0-9_@\/-])/g) ?? [];
+  const byName = bare.flatMap((name) => {
+    const matches = locked.filter((path) => path.split("/").at(-1) === name);
+    return matches.length === 1 ? matches : [];
+  });
+  return [...new Set([...paths, ...byName].filter((p) => !p.startsWith("/") && !p.includes("..") && looksLikeTestPath(p)))];
 }
 

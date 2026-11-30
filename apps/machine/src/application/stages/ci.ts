@@ -17,6 +17,7 @@ import { type CiFact, type TruthSink, ciClassTruth } from "../decision-truth.ts"
 import { type Decide, judgeCheck } from "./check-decide.ts";
 import { followUpAfterMerge, headSha, parentWinsFor, pushBranch, restoreHead } from "./deliver.ts";
 import type { MergeInput, MergeOutcome } from "./ship-merge.ts";
+import { tailOf } from "./sweep.ts";
 
 const MINUTE = 60_000;
 const RERUN_WAIT_MS = 15 * MINUTE;
@@ -25,6 +26,9 @@ const RERUN_WAIT_MS = 15 * MINUTE;
 const NEW_RUN_GRACE_MS = 3 * MINUTE;
 /** The pack reads a log tail, not a whole run: the end is where the failure is. */
 const LOG_TAIL_CHARS = 20_000;
+/** The CI bot comments the investigator gets beside the log, and how much of each: enough for a coverage or size table. */
+const BOT_COMMENTS = 2;
+const BOT_COMMENT_CHARS = 4_000;
 
 export interface CiDeps {
   github: GitHub;
@@ -76,19 +80,49 @@ export async function ciContextOf(github: GitHub, slug: string, branch: string, 
   for (const id of runIds) {
     logs.push(await github.failedRunLog(slug, id).catch((error: unknown) => `(the log of run ${id} could not be read: ${messageOf(error)})`));
   }
-  const joined = logs.join("\n");
+  // Each failed job's log keeps its failing lines from anywhere in it, in an equal share of the room: a long job's FAIL is never cut so that a
+  // later job's tail fits (DISC-53: the unit shard's failure was lost and only the summary job's "[ERROR] Test Suite failed" was handed on).
+  const jobs = logs.join("\n").split(/^(?===\s.+\s==$)/m).filter((part) => part.trim() !== "");
+  const share = Math.floor(LOG_TAIL_CHARS / 2 / Math.max(1, jobs.length));
+  const joined = jobs.map((job) => {
+    const [header = "", ...rest] = job.split("\n");
+    const body = rest.join("\n");
+    const kept = /^==\s.+\s==$/.test(header) ? `${header}\n${tailOf(body)}` : tailOf(job);
+    return kept.length > share ? kept.slice(-share) : kept;
+  }).join("\n");
+  // What CI posted on the PR (a coverage table, a size report): a summary job's log often says only "see the PR comment" (DISC-53's
+  // "Coverage thresholds not met"), and the investigator has no GitHub access to read it. Bots only, the newest few, newest last; a person's
+  // comment is review, not CI.
+  const posted = pr
+    ? (await github.listPrComments(slug, pr.number).catch(() => []))
+        .filter((c) => c.author?.endsWith("[bot]"))
+        .slice(-BOT_COMMENTS)
+        // A long comment keeps its start and its end: a summary often puts the table that failed last.
+        .map((c) => `--- posted on the PR by ${c.author} ---\n${c.body.length > BOT_COMMENT_CHARS ? `${c.body.slice(0, BOT_COMMENT_CHARS / 2)}\n…\n${c.body.slice(-BOT_COMMENT_CHARS / 2)}` : c.body}`)
+        .join("\n\n")
+    : "";
+  const tail = joined ? joined.slice(-(LOG_TAIL_CHARS - posted.length)) : "";
+  const text = [posted, tail].filter(Boolean).join("\n\n--- the failed jobs' log ---\n");
   return {
     pr: pr ? { number: pr.number, url: pr.url } : null,
     checks: checks.map((c) => ({ name: c.name, state: c.state, url: c.link ?? null })),
-    logs: joined ? joined.slice(-LOG_TAIL_CHARS) : null,
+    logs: text || null,
   };
+}
+
+/** The failed jobs' logs in `room` characters, each job its equal share from its end: one job's long tail never pushes out another's failure. */
+export function eachJobShare(text: string, room: number): string {
+  const jobs = text.split(/^(?===\s.+\s==$)/m).filter((part) => part.trim() !== "");
+  if (jobs.length <= 1) return text.slice(-room);
+  const share = Math.floor(room / jobs.length);
+  return jobs.map((job) => (job.length > share ? job.slice(-share) : job)).join("\n");
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : undefined;
 
-type Settled = { kind: "settled"; checks: Check[] } | { kind: "timeout" } | { kind: "aborted" } | { kind: "error"; error: string };
+type Settled = { kind: "settled"; checks: Check[] } | { kind: "conflict"; checks: Check[] } | { kind: "timeout" } | { kind: "aborted" } | { kind: "error"; error: string };
 
 export function ciWatchRunner(deps: CiDeps): StageRunner {
   const pollMs = deps.pollMs ?? 30_000;
@@ -144,7 +178,9 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
     /** Polls until nothing is pending. After a re-run, `before` (the checks as they stood when it was asked) must also be seen through: every
      *  check of it listed again, and none still red on its old link (the re-run's job has a new one), since GitHub first drops the re-run
      *  jobs from the list and may still show the old red for a moment; reading either as settled would call the re-run green, or red, unseen. */
-    async function settle(waitMs: number, before?: readonly Check[]): Promise<Settled> {
+    /** With `watchConflict`, every poll that finds checks still pending also asks whether the PR conflicts with its base: one that started to
+     *  (the base moved while CI ran) stops the wait at once, since a green run on a branch that does not merge says nothing about the merge. */
+    async function settle(waitMs: number, before?: readonly Check[], watchConflict = false): Promise<Settled> {
       const deadline = Date.now() + waitMs;
       const wasRed = before ? failedOf([...before]) : [];
       for (;;) {
@@ -163,6 +199,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
             : false;
           if (!missing && !rerunUnseen) return { kind: "settled", checks };
         }
+        if (watchConflict && (await conflicting())) return { kind: "conflict", checks };
         if (Date.now() >= deadline) return { kind: "timeout" };
         await sleep(pollMs);
       }
@@ -182,10 +219,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
 
     const gather = (checks: Check[], failed: Check[]) => ciContextOf(deps.github, slug, branch, checks, failed);
 
-    const first = await settle(maxWaitMs);
-    const early = stopped(first);
-    if (early) return early;
-    let checks = (first as { checks: Check[] }).checks;
+    let checks: Check[] = [];
 
     // A conflict with the base: GitHub runs no CI on it. Rebase the branch once, push it back, watch again.
     const conflicting = async (): Promise<boolean> => {
@@ -254,13 +288,24 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       rebased = true;
       graceEnds = Date.now() + graceMs;
       expected = null;
-      const again = await settle(maxWaitMs);
+      // A conflict again while the rebased branch's CI runs ends the wait: the caller asks once more and a person decides.
+      const again = await settle(maxWaitMs, undefined, true);
       const stoppedAfter = stopped(again);
       if (stoppedAfter) return stoppedAfter;
       checks = (again as { checks: Check[] }).checks;
       return null;
     };
-    if (await conflicting()) {
+    // A PR that conflicts with its base runs no CI on its merge: the conflict is answered first, never after waiting up to `maxWaitMs` for
+    // checks that will not come (DISC-53 waited on CI, then found the conflict). A PR that merges is watched until its checks settle.
+    let conflictedNow = await conflicting();
+    if (!conflictedNow) {
+      const first = await settle(maxWaitMs, undefined, true);
+      const early = stopped(first);
+      if (early) return early;
+      checks = (first as { checks: Check[] }).checks;
+      conflictedNow = first.kind === "conflict";
+    }
+    if (conflictedNow || (await conflicting())) {
       // Rebasing and force-pushing is the repository's to allow (`verify.auto_rebase`); off, a person does it.
       const allowed = deps.policy ? (await deps.policy(task.repoPath ?? null)).autoRebase >= 1 : true;
       if (!allowed) return stuck("the branch conflicts with the default branch and the repository does not allow an automatic rebase (verify.auto_rebase is 0)");
@@ -275,7 +320,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       if (checks.length === 0) {
         return { outcome: "pass", detail: { step: "checks", checks, note: "no CI checks are configured on this PR" } };
       }
-      const failed = failedOf(checks);
+      let failed = failedOf(checks);
       if (failed.length === 0) {
         // Green after a Build fix: the red the last round named was a real failure, if it was the same job.
         const before = acted || rebased || !deps.lastRed ? null : await deps.lastRed(task.id).catch(() => null);
@@ -284,11 +329,11 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       }
 
       // Red: what kind of red is a typed decision on the failing job and its log; only a real failure asks the investigator for the fix.
-      const ci = await gather(checks, failed);
+      let ci = await gather(checks, failed);
       const settings = deps.policy ? await deps.policy(task.repoPath ?? null) : { reruns: 1, autoRebase: 1 };
       const decide = deps.decide ?? null;
       const asked = decide
-        ? await judgeCheck(decide, "ci_failure_class", { kind: "ci", ci: { job: safe(failed[0]?.name ?? "").slice(0, 200), log: safe(ci.logs ?? "").slice(-4000) } }, task.repoPath ?? null, settings.decisions ?? {})
+        ? await judgeCheck(decide, "ci_failure_class", { kind: "ci", ci: { job: safe(failed[0]?.name ?? "").slice(0, 200), log: eachJobShare(safe(ci.logs ?? ""), 4000) } }, task.repoPath ?? null, settings.decisions ?? {})
         : null;
       const choice = (asked?.answer?.class as { choice?: unknown } | undefined)?.choice;
       const kind = asked && (asked.verdict === "proceed" || asked.verdict === "flag") && (choice === "real" || choice === "flake" || choice === "infra" || choice === "drift") ? choice : null;
@@ -316,7 +361,11 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
           checks = (next as { checks: Check[] }).checks;
           if (failedOf(checks).length === 0) return { outcome: "pass", detail: { step: "checks", verdict: "infra", class: "infra", checks, note: "infrastructure failure, re-run passed" } };
         }
-        return infraEscalation(runId && settings.reruns > 0 ? `; it stayed red after ${settings.reruns} re-run${settings.reruns === 1 ? "" : "s"}` : "");
+        if (!runId || settings.reruns < 1) return infraEscalation("");
+        // Still red after the re-run: not transient, so the class was likely wrong (DISC-53: "Coverage thresholds not met" read as infra). The
+        // investigator reads the job as for a real failure; it may still find the infrastructure at fault, and then a person decides with its reason.
+        failed = failedOf(checks);
+        ci = await gather(checks, failed);
       }
       if (kind === "drift") {
         if (rebased || settings.autoRebase < 1) return person("the base branch moved under the change and the branch was not rebased automatically", "other", ["rebase the branch by hand and approve", "merge the default branch into the branch and approve"]);

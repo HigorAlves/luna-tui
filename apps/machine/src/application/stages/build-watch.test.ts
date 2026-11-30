@@ -72,6 +72,14 @@ describe("the files the implementer declared to scope_check", () => {
   });
 });
 
+describe("files earlier Build runs of the card declared", () => {
+  it("stay declared: a later run measures the card's whole change, and need not declare them again (DISC-53: an accepted client types file read as undeclared)", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    expect((await checks(out, null, { planPresent: true }).finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
+    expect((await checks(out, null, { planPresent: true, accepted: ["src/extra.ts"] }).finalFacts([])).undeclared).toEqual([]);
+  });
+});
+
 describe("a scenario's red check", () => {
   const scenarioCheck: CheckContext = { kind: "red", scenario: { id: "S1", title: "t" }, exists: true, output: "TypeError: x is not a function" };
 
@@ -82,6 +90,15 @@ describe("a scenario's red check", () => {
     expect(seen).toEqual([["red_check", scenarioCheck, "/repo"]]);
     expect(answer.verdict).not.toBe("proceed");
     expect(answer.problems).toEqual([expect.stringContaining("reason other than the missing behaviour")]);
+  });
+
+  it("leaves a waived question out of the verdict and the problems, and still judges the others (a missing module the plan creates)", async () => {
+    const wrongReasonOnly: Decide = async () => ({ right_reason: no(), not_tautological: yes() });
+    expect(await judgeRedCheck(wrongReasonOnly, scenarioCheck, "/repo", {}, undefined, ["right_reason"])).toMatchObject({ verdict: "proceed", problems: [] });
+    const tautological: Decide = async () => ({ right_reason: no(), not_tautological: no() });
+    const answer = await judgeRedCheck(tautological, scenarioCheck, "/repo", {}, undefined, ["right_reason"]);
+    expect(answer.verdict).not.toBe("proceed");
+    expect(answer.problems).toEqual([expect.stringContaining("would still pass without the behaviour")]);
   });
 
   it("is skipped, with no problem, when no decision can run or it throws", async () => {
@@ -864,5 +881,65 @@ describe("writeMailboxFile", () => {
     await writeMailbox(out, "helper-state-3.json", JSON.stringify({ state: "running", attempt: 1 }));
     expect(readFileSync(elsewhere, "utf8")).toBe("untouched");
     expect(JSON.parse(readFileSync(join(out, "checks", "helper-state-3.json"), "utf8"))).toEqual({ state: "running", attempt: 1 });
+  });
+});
+
+describe("the final scope check and the tests a person unlocked", () => {
+  const nameStatus = [
+    "M\tapps/lambdas/evaluation/src/app.test.ts",
+    "M\tapps/lambdas/evaluation/src/__fixtures__/operations.ts",
+    "M\tapps/lambdas/evaluation/src/other.test.ts",
+    "D\tapps/api/src/routers/__test__/forms.assets.test.ts",
+    "D\tapps/api/src/routers/__test__/kept.test.ts",
+  ].join("\n");
+  const diff = "diff --git a/apps/lambdas/evaluation/src/app.test.ts b/apps/lambdas/evaluation/src/app.test.ts\n--- a/apps/lambdas/evaluation/src/app.test.ts\n+++ b/apps/lambdas/evaluation/src/app.test.ts\n@@ -1 +1 @@\n-it('a')\n+it('b')";
+  const scenarioTests = [{ scenario: "S1", file: "apps/lambdas/evaluation/src/app.test.ts" }, { scenario: "S2", file: "apps/lambdas/evaluation/src/other.test.ts" }];
+  const protectedPaths = ["apps/lambdas/evaluation/src/app.test.ts", "apps/lambdas/evaluation/src/__fixtures__/operations.ts", "apps/lambdas/evaluation/src/other.test.ts"];
+
+  it("lets an unlocked scenario test and a fixture beside it change, and an unlocked test file go, but keeps flagging everything else (DISC-53: every approved change failed the last check)", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const unlocked = ["apps/lambdas/evaluation/src/app.test.ts", "apps/api/src/routers/__test__/forms.assets.test.ts"];
+    const c = checks(out, null, { planPresent: true, scenarioTests, protectedPaths, unlocked, planned: ["apps/lambdas/evaluation/src", "apps/api/src/routers"], git: { nameStatus: async () => nameStatus, diff: async () => diff } });
+    const facts = await c.finalFacts([]);
+    expect(facts.weakened).toEqual(["S2"]);
+    expect(facts.removedTests).toEqual(["apps/api/src/routers/__test__/kept.test.ts"]);
+  });
+
+  it("flags them all with nothing unlocked", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const c = checks(out, null, { planPresent: true, scenarioTests, protectedPaths, planned: ["apps/lambdas/evaluation/src", "apps/api/src/routers"], git: { nameStatus: async () => nameStatus, diff: async () => diff } });
+    const facts = await c.finalFacts([]);
+    expect([...facts.weakened].sort()).toEqual(["S1", "S2", "file:apps/lambdas/evaluation/src/__fixtures__/operations.ts"]);
+    expect([...facts.removedTests].sort()).toEqual(["apps/api/src/routers/__test__/forms.assets.test.ts", "apps/api/src/routers/__test__/kept.test.ts"]);
+  });
+});
+
+describe("the final scope check and a scenario test the formatter changed", () => {
+  const file = "apps/lambdas/evaluation/src/ui.contract.test.ts";
+  const scenarioTests = [{ scenario: "S27", file }];
+  const reformat = [
+    `diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, "@@ -65,1 +65,8 @@",
+    "-\t\tconst bad = clientFor('admin', () => new Response(JSON.stringify({ unexpected: true }), { status: 200, headers: { 'content-type': 'application/json' } }))",
+    "+\t\tconst bad = clientFor(",
+    "+\t\t\t'admin',",
+    "+\t\t\t() =>",
+    "+\t\t\t\tnew Response(JSON.stringify({ unexpected: true }), {",
+    "+\t\t\t\t\tstatus: 200,",
+    "+\t\t\t\t\theaders: { 'content-type': 'application/json' },",
+    "+\t\t\t\t}),",
+    "+\t\t)",
+  ].join("\n");
+  const weaken = [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, "@@ -66,1 +66,1 @@", "-\t\tawait expect(bad.forms.search(ORG, {})).rejects.toThrow()", "+\t\tawait expect(bad.forms.search(ORG, {})).resolves.toBeDefined()"].join("\n");
+
+  it("does not count a change the formatter made (whitespace, line breaks, trailing commas) as a weakened test (DISC-53: Biome reformatted S27)", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const c = checks(out, null, { planPresent: true, scenarioTests, protectedPaths: [file], planned: ["apps/lambdas/evaluation/src"], git: { nameStatus: async () => `M\t${file}`, diff: async () => reformat } });
+    expect((await c.finalFacts([])).weakened).toEqual([]);
+  });
+
+  it("still counts a change to what the test asserts", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const c = checks(out, null, { planPresent: true, scenarioTests, protectedPaths: [file], planned: ["apps/lambdas/evaluation/src"], git: { nameStatus: async () => `M\t${file}`, diff: async () => weaken } });
+    expect((await c.finalFacts([])).weakened).toEqual(["S27"]);
   });
 });

@@ -1,9 +1,11 @@
 // The verifying stage, in the diagram's order: the review pack reads the change first, and only when no
 // blocker stands do the project's own checks run in the task worktree. A blocker fails the stage with the
 // findings and no suite run; a red check fails it with its output as a finding of category `tests`.
-import { FACTORY_DEFAULTS, type CheckSpec, type FactoryConfig, type CoverageSummary, type DecisionOverrides, type Finding, type ServiceSpec, mergeDuplicateFindings, normaliseFinding, severityOf } from "@hardness/contracts";
-import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { FACTORY_DEFAULTS, type CheckSpec, type FactoryConfig, type CoverageSummary, type DecisionOverrides, type Finding, type ServiceSpec, mergeDuplicateFindings, normaliseFinding, severityOf, sizeScale } from "@hardness/contracts";
+import { approvedPlan, sizeLinesOf } from "../../domain/stage-input.ts";
+import { appendFile, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
+import { alsoOnBase } from "./sweep-baseline.ts";
 
 import { branchBase, branchDiffStat, changedPaths as hostChangedPaths, diffText, gitIdentity as hostGitIdentity } from "../../adapters/git/worktree.ts";
 import { RepoImageError } from "../repo-images.ts";
@@ -19,7 +21,6 @@ import { type GraphJson, blastRadius } from "../../domain/blast-radius.ts";
 import { failingTestFiles, narrowedArgv } from "../../domain/base-rerun.ts";
 import { checkCommand, selectChecks, skippedReason } from "../../domain/checks.ts";
 import { type Trust, trustOf } from "../../domain/trust.ts";
-import { failureGist } from "../../domain/failure-gist.ts";
 import { addedLineNumbers, coverageFinding, mutationFinding, parseLcov, parseMutationScore, patchCoverage } from "../../domain/coverage.ts";
 import { type EnvRecord, compareEnv } from "../../domain/env-hash.ts";
 import { type ComplianceDeps, runCompliance } from "./compliance-review.ts";
@@ -55,7 +56,7 @@ export interface VerifyDeps {
   detect?: (worktreePath: string) => Promise<DetectedChecks>;
   /** A fresh clone of the card's clone at its head commit, where the checks and the review run; absent, they run in the card's own folder. */
   fresh?: {
-    make: (cardPath: string, branch: string, runId: string) => Promise<{ path: string; commit: string }>;
+    make: (cardPath: string, branch: string, runId: string, options?: { reuse?: boolean }) => Promise<{ path: string; commit: string }>;
     bringBack: (cardPath: string, freshPath: string, branch: string, from: string) => Promise<{ ok: boolean; reason?: string }>;
     remove: (path: string) => Promise<void>;
     /** Registers a folder kept after an escalation, to be removed when the keep ends. */
@@ -85,6 +86,9 @@ export interface VerifyDeps {
   baseline?: {
     /** The commit the change is measured from; null when unknown. Default: where the branch left the repository's HEAD (or its parent's branch, for a stacked card). */
     base?: (worktreePath: string, repoPath: string) => Promise<string | null>;
+    /** A second commit a failing check is asked on when the base alone does not account for it: a failing line or test file found on either is
+     *  not the change's. A merge round names the card's head from before the merge, so what the branch already failed on is not the merge's. */
+    also?: () => Promise<string | null>;
     /** A throwaway clone of the card's repository at `sha`, on `branch`: made like the fresh clone Verify runs in, never the card's own folder. */
     clone: (cardPath: string, branch: string, runId: string, sha: string) => Promise<{ path: string }>;
     remove: (path: string) => Promise<void>;
@@ -93,6 +97,17 @@ export interface VerifyDeps {
   };
   /** Runs finding_classify on a check context; null (or absent) leaves the review's severities unclassified. Read at call time. */
   decide?: Decide | null;
+  /** The tests commit's files whose change since is formatting alone (the repo's formatter reflowed them): the review's findings on them are dropped. */
+  reformattedTests?: (worktreePath: string, testsCommit: string) => Promise<string[]>;
+  /** How long the repository's checks may run in all, from the card's approvals; default: CHECKS_TIMEOUT_MS times the card's size factor. */
+  checksBudgetMs?: (approvals: StageContext["approvals"]) => number;
+}
+
+/** The checks' budget grows with the card, as Build's limits do: a big plan's checks are a big repository's whole suite (DISC-53's client and
+ *  admin checks were skipped when the backend's used the 30 minutes). */
+export function checksBudgetOf(approvals: StageContext["approvals"]): number {
+  const plan = approvedPlan(approvals as never);
+  return CHECKS_TIMEOUT_MS * sizeScale(sizeLinesOf(plan?.slices, approvals as never));
 }
 
 interface CheckReport {
@@ -108,8 +123,13 @@ interface CheckReport {
 
 /** Whether a check fails on the base too, and when that was asked. */
 export interface BaseAnswer {
+  /** The check failed on that commit. */
   red: boolean;
   at: number;
+  /** What it printed when it failed (capped), so each card compares its own failing lines with it. */
+  output?: string;
+  /** A check that reads only the code (lint, types, format): its answer lasts `STEADY_TTL_MS`. */
+  steady?: boolean;
 }
 const SHA = /^[0-9a-f]{40,64}$/;
 const BASE_CACHE_CAP = 500;
@@ -117,12 +137,20 @@ const BASE_CHECK_TIMEOUT_MS = 15 * MINUTE;
 /** A green answer holds for a while (a base commit does not change). A red one is short-lived: the environment it names (a service that was down) is fixed without the image or the commit changing, and the retry must ask again. */
 const GREEN_TTL_MS = 30 * MINUTE;
 const RED_TTL_MS = 2 * MINUTE;
+/** A lint, type or format check reads only the code: no service or network it could be waiting on, so its answer for a (base, image) holds for
+ *  hours, red or green, and a merge round's later checks ask nothing again (DISC-53 cloned, installed and linted develop once per round). */
+const STEADY_TTL_MS = 6 * 60 * MINUTE;
+const STEADY_CHECK = /lint|type-?check|check-types|tsc|format|fmt|prettier|eslint|biome/i;
+/** How much of a failing base run is kept to compare against: the end of it, where runners print what failed. */
+const BASE_OUTPUT_CAP = 200_000;
+/** A test file without the turbo package `failingTestFiles` put before it. */
+const unqualified = (file: string): string => file.replace(/^@?[\w.-]+(?:\/[\w.-]+)?:/, "");
 const baseCache = new Map<string, BaseAnswer>();
 const remember = (cache: Map<string, BaseAnswer>, key: string, answer: BaseAnswer): void => {
   if (cache.size >= BASE_CACHE_CAP) cache.delete(cache.keys().next().value!);
   cache.set(key, answer);
 };
-const stillFresh = (answer: BaseAnswer | undefined): answer is BaseAnswer => !!answer && Date.now() - answer.at < (answer.red ? RED_TTL_MS : GREEN_TTL_MS);
+const stillFresh = (answer: BaseAnswer | undefined): answer is BaseAnswer => !!answer && Date.now() - answer.at < (answer.steady ? STEADY_TTL_MS : answer.red ? RED_TTL_MS : GREEN_TTL_MS);
 
 /** How much code finding_classify gets around each finding. */
 const EXCERPT_RADIUS = 8;
@@ -318,6 +346,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           classification = { compliance: { regimesRun: compliance.regimesRun, summary: compliance.summary, findings: compliance.findings.length, notes: compliance.notes } };
         }
       }
+      // A locked test the repo's formatter reflowed says what it said, and lint requires the reflow: the review is no place to ask for it back
+      // (DISC-53: "revert this formatting edit" sent Build to undo it, then to switch the formatter off for the file).
+      const reflowed = context.testsCommit && deps.reformattedTests ? new Set(await deps.reformattedTests(cwd, context.testsCommit).catch(() => [] as string[])) : null;
+      if (reflowed && reflowed.size > 0) reviewed = reviewed.filter((f) => !reflowed.has(f.path));
       classification = { ...classification, ...(await classify(reviewed)) };
       if (pack.outcome === "fail") return { ...pack, detail: { ...pack.detail, step: "review", ...classification } };
       // The docs-keeper names the doc sections the change made stale: nits after the classification, so no check or verdict reads them.
@@ -337,8 +369,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
 
     const log: string[] = [];
     /** What each check ran and printed, for asking the base about the ones that fail. */
-    const attempts = new Map<string, { argv: string[]; secrets: string[]; text: string; timedOut: boolean }>();
-    const deadline = Date.now() + CHECKS_TIMEOUT_MS;
+    const attempts = new Map<string, { argv: string[]; secrets: string[]; text: string; timedOut: boolean; ms: number }>();
+    const budgetMs = (deps.checksBudgetMs ?? checksBudgetOf)(context.approvals);
+    const budgetSaid = `${Math.round(budgetMs / MINUTE)} minute`;
+    const deadline = Date.now() + budgetMs;
     // The repo's services start once for every check, not once per check, and come down however the loop ends.
     let pass: Awaited<ReturnType<typeof openChecksSession<typeof checkExec>>>;
     try {
@@ -350,11 +384,12 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     try {
       for (const { name, cmd, argv, secrets: declaredSecrets } of commands) {
+        const began = Date.now();
         const remaining = deadline - Date.now();
         let result: ExecResult;
         let timedOut = false;
         if (remaining <= 0) {
-          result = { code: 1, stdout: "", stderr: "skipped: the 30 minute checks budget ran out" };
+          result = { code: 1, stdout: "", stderr: `skipped: the ${budgetSaid} checks budget ran out` };
           timedOut = true;
         } else {
           try {
@@ -391,10 +426,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           };
         }
         const text = `${result.stdout}${result.stderr ? `\n${result.stderr}` : ""}`;
-        const tail = tailOf(timedOut ? `${text}\ntimed out: the 30 minute checks budget ran out` : text);
+        const tail = tailOf(timedOut ? `${text}\ntimed out: the ${budgetSaid} checks budget ran out` : text);
         log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n`);
         reports.push({ name, cmd, ok: result.code === 0, tail });
-        attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut });
+        attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut, ms: Date.now() - began });
       }
     } finally {
       await pass.close();
@@ -412,82 +447,160 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     // A failing check is asked again on the base. What fails there too is not the change's: it is the environment's (a service the container
     // lacks, the user it runs as) or the base's own. Only what passes on the base and fails here goes back to Build.
     const redOnBase: Array<{ name: string; tests: string[] }> = [];
+    /** What each base answer was, for the checks log: a check blamed on the change says why (DISC-53: no one could tell). */
+    const baseLog: string[] = [];
     const baseline = deps.baseline;
     let baseSha: string | null = null;
+    // A failing check whose failing test files can be named and narrowed runs once more on the change, for those files alone: one that passes the
+    // second time is a flake, noted in `flaky` and never sent to Build (DISC-53: a mock-order flake in a develop test sent a finished card back).
+    const flaky: Array<{ name: string; tests: string[] }> = [];
+    for (const r of failed) {
+      const attempt = attempts.get(r.name ?? "");
+      if (!attempt || attempt.timedOut) continue;
+      const files = failingTestFiles(attempt.text);
+      const narrowed = narrowedArgv(attempt.argv, files);
+      if (!narrowed) continue;
+      let again: ExecResult;
+      try {
+        again = await checkExec(narrowed[0]!, narrowed.slice(1), {
+          cwd,
+          signal,
+          timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
+          env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+          services,
+          ...(task.repoPath ? { repoPath: task.repoPath } : {}),
+          trust: trustOf(task),
+          ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
+          ...(state.image ? { image: state.image } : {}),
+        });
+      } catch {
+        if (signal.aborted) return aborted();
+        continue;
+      }
+      if (signal.aborted) return aborted();
+      if (again.code === 0) {
+        flaky.push({ name: r.name ?? "", tests: files });
+        baseLog.push(`${r.name}: ${files.join(", ")} passed when run again on the change, so it is a flake, not the change's`);
+      } else baseLog.push(`${r.name}: ${files.join(", ")} failed again when run again on the change`);
+    }
+    failed = failed.filter((r) => !flaky.some((f) => f.name === r.name));
     if (failed.length > 0 && baseline && task.repoPath && task.branch) {
       const base = await (baseline.base ?? branchBase)(cwd, task.repoPath).catch(() => null);
       if (base && SHA.test(base)) {
         baseSha = base;
         const cache = baseline.cache ?? baseCache;
-        let clone: { path: string } | null = null;
-        try {
-          for (const r of failed) {
-            const attempt = attempts.get(r.name ?? "");
-            if (!attempt || attempt.timedOut) continue;
-            const files = failingTestFiles(attempt.text);
-            const narrowed = narrowedArgv(attempt.argv, files);
-            const key = [base, state.image ?? "", r.name, narrowed ? "files" : "whole", files.join(",")].join("\0");
-            let answer = cache.get(key);
-            if (!stillFresh(answer)) {
-              answer = undefined;
-              const started = Date.now();
-              let ran: ExecResult;
-              try {
-                clone ??= await baseline.clone(cwd, task.branch, `${context.runId}-base`, base);
-                const argv = narrowed ?? attempt.argv;
-                ran = await checkExec(argv[0]!, argv.slice(1), {
-                  cwd: clone.path,
-                  signal,
-                  timeoutMs: BASE_CHECK_TIMEOUT_MS,
-                  env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
-                  services,
-                  repoPath: task.repoPath,
-                  trust: trustOf(task),
-                  ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
-                  ...(state.image ? { image: state.image } : {}),
-                });
-              } catch {
-                // The base could not be asked (no clone, no sandbox): the answer is unknown, so the check stays the change's.
-                if (signal.aborted) return aborted();
-                continue;
+        {
+          const also = baseline.also ? await baseline.also().catch(() => null) : null;
+          const commits = [base, ...(also && SHA.test(also) && also !== base ? [also] : [])];
+          const clones = new Map<string, { path: string }>();
+          try {
+            for (const r of failed) {
+              const attempt = attempts.get(r.name ?? "");
+              if (!attempt || attempt.timedOut) continue;
+              const files = failingTestFiles(attempt.text);
+              const narrowed = narrowedArgv(attempt.argv, files);
+              // Each commit's failing output, joined: the change's failure is not its own when every test file it failed on is named there, and
+              // (with no test file to name: a lint, a typecheck) every failing line it shows is in that output too, so a lint error only the change
+              // has never hides behind a base whose lint is red (DISC-53's develop had 24 lint errors of its own).
+              const seen: string[] = [];
+              for (const commit of commits) {
+                const key = [commit, state.image ?? "", r.name, narrowed ? "files" : "whole", files.join(",")].join("\0");
+                let answer = cache.get(key);
+                // The base run's own time: as long as the check took here, with room, and never less than BASE_CHECK_TIMEOUT_MS (DISC-53: develop's
+                // whole backend suite takes about an hour, and could never answer in 15 minutes).
+                const limit = Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5));
+                let started = Date.now();
+                if (!stillFresh(answer)) {
+                  answer = undefined;
+                  let ran: ExecResult;
+                  try {
+                    let clone = clones.get(commit);
+                    if (!clone) {
+                      clone = await baseline.clone(cwd, task.branch, `${context.runId}-${commit === base ? "base" : "also"}`, commit);
+                      clones.set(commit, clone);
+                    }
+                    // The clock starts once the clone is installed: its install is not the check's time (DISC-53: a 15-minute install made develop's
+                    // red lint read as timed out, so the card was blamed for it).
+                    started = Date.now();
+                    const argv = narrowed ?? attempt.argv;
+                    ran = await checkExec(argv[0]!, argv.slice(1), {
+                      cwd: clone.path,
+                      signal,
+                      timeoutMs: limit,
+                      env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+                      services,
+                      repoPath: task.repoPath,
+                      trust: trustOf(task),
+                      ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
+                      ...(state.image ? { image: state.image } : {}),
+                    });
+                  } catch (error) {
+                    // The commit could not be asked (no clone, no sandbox): the answer is unknown, so it accounts for nothing.
+                    if (signal.aborted) return aborted();
+                    baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} could not be asked (${String((error as Error)?.message ?? error).slice(0, 200)}), so it stays the change's`);
+                    continue;
+                  }
+                  if (signal.aborted) return aborted();
+                  // A run that timed out or could not start says nothing.
+                  if (ran.code === 127 || (ran.code !== 0 && Date.now() - started >= limit)) {
+                    baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} ${ran.code === 127 ? "could not start (exit 127)" : `ran out of its ${Math.round(limit / MINUTE)} minutes`}, so it stays the change's`);
+                    continue;
+                  }
+                  answer = { red: ran.code !== 0, at: Date.now(), ...(STEADY_CHECK.test(`${r.name ?? ""} ${attempt.argv.join(" ")}`) ? { steady: true } : {}), ...(ran.code !== 0 ? { output: `${ran.stdout}\n${ran.stderr}`.slice(-BASE_OUTPUT_CAP) } : {}) };
+                  remember(cache, key, answer);
+                }
+                if (!answer.red || !answer.output) {
+                  baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} passed there, so its failure is the change's`);
+                  continue;
+                }
+                seen.push(answer.output);
+                const together = seen.join("\n");
+                // A narrowed turbo run prints its files without the package the change's output named: compared by path, the package being the same one.
+                const named = failingTestFiles(together).map(unqualified);
+                const sameLines = files.length > 0 || alsoOnBase(attempt.text, together);
+                if (files.every((f) => named.includes(unqualified(f))) && sameLines) {
+                  baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} failed there too, the same way, so it is not the change's`);
+                  redOnBase.push({ name: r.name ?? "", tests: files });
+                  break;
+                }
+                baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} failed there too, but not on every line or test file the change failed on, so it stays the change's`);
               }
-              if (signal.aborted) return aborted();
-              // A run that timed out or could not start says nothing. A run that fails must name every file the change failed on: a file the card added is not on the base.
-              if (ran.code === 127 || (ran.code !== 0 && Date.now() - started >= BASE_CHECK_TIMEOUT_MS)) continue;
-              const named = failingTestFiles(`${ran.stdout}\n${ran.stderr}`);
-              answer = { red: ran.code !== 0 && files.every((f) => named.includes(f)), at: Date.now() };
-              remember(cache, key, answer);
             }
-            if (answer.red) redOnBase.push({ name: r.name ?? "", tests: files });
+          } finally {
+            for (const c of clones.values()) await baseline.remove(c.path).catch(() => {});
           }
-        } finally {
-          if (clone) await baseline.remove(clone.path).catch(() => {});
         }
         failed = failed.filter((r) => !redOnBase.some((red) => red.name === r.name));
+
       }
     }
-    if (redOnBase.length > 0 && failed.length === 0) {
-      const names = redOnBase.map((r) => r.name).join(", ");
-      const tests = [...new Set(redOnBase.flatMap((r) => r.tests))];
-      const gist = failureGist(attempts.get(redOnBase[0]!.name)?.text ?? "", 200);
-      const one = redOnBase.length === 1;
-      return {
-        outcome: "escalated",
-        detail: {
-          escalation: "env_broken",
-          envBroken: true,
-          step: "checks",
-          red_on_base: true,
-          base: baseSha,
-          tests,
-          reason: `${names} ${one ? "fails" : "fail"} on the base commit ${baseSha!.slice(0, 7)} too, so this change did not cause ${one ? "it" : "them"} (${tests.slice(0, 5).join(", ") || gist})`,
-          failed: redOnBase,
-          checks: reports,
-          options: ["fix the environment (a service, a tool, the user the checks run as) or the base, then resume"],
-        },
-        run: { transcriptPath },
-      };
+    // What fails on the base the same way is the repository's own: Verify goes on to its review and says so (the user's call, DISC-53), as the
+    // regression sweep does. Only a failure the change alone has goes back to Build.
+    if (baseLog.length > 0) await appendFile(transcriptPath, `\n--- asked again (on the change, on the base) ---\n${baseLog.join("\n")}\n`).catch(() => {});
+    const baseNote = { ...(redOnBase.length > 0 ? { redOnBase, base: baseSha } : {}), ...(flaky.length > 0 ? { flaky } : {}) };
+    // A check the budget ran out on says nothing about the change: it is not Build's to fix. When nothing else failed, a person decides
+    // (more time, fewer checks); otherwise only the real failures go back, and these are noted.
+    const notRun = failed.filter((r) => attempts.get(r.name ?? "")?.timedOut).map((r) => r.name ?? "");
+    if (notRun.length > 0) {
+      failed = failed.filter((r) => !notRun.includes(r.name ?? ""));
+      if (failed.length === 0) {
+        return {
+          outcome: "escalated",
+          detail: {
+            escalation: "env_broken",
+            envBroken: true,
+            step: "checks",
+            reason: `the ${budgetSaid} checks budget ran out before ${notRun.join(", ")} finished, so they say nothing about the change`,
+            notRun,
+            checks: reports,
+            ...baseNote,
+            options: ["retry: a check that ran long once may fit now", "narrow or speed up the repository's checks in luna.yaml (filters, --concurrency)"],
+          },
+          run: { transcriptPath },
+        };
+      }
     }
+    const notRunNote = notRun.length > 0 ? { notRun } : {};
     if (failed.length > 0) {
       const checkFindings: Finding[] = failed.map((r) => ({
         path: "",
@@ -512,6 +625,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           findings,
           checks: reports,
           ...(redOnBase.length > 0 ? { redOnBase, base: baseSha } : {}),
+          ...notRunNote,
         },
         findings,
         run: { transcriptPath },
@@ -569,9 +683,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     // The review already ran (when agents are on) and no blocker stands: the report is its result with the suite's.
     const noTestsNote = noTests ? { note: "no test command detected; verifying proves the scenarios by direct check" } : {};
     if (!pack) {
-      return { outcome: "pass", detail: { step: "checks", note: "review: skipped (agents off)", checks: reports, ...coverageDetail }, ...(coverageFindings.length > 0 ? { findings: coverageFindings } : {}), run: { transcriptPath } };
+      return { outcome: "pass", detail: { step: "checks", note: "review: skipped (agents off)", checks: reports, ...coverageDetail, ...baseNote }, ...(coverageFindings.length > 0 ? { findings: coverageFindings } : {}), run: { transcriptPath } };
     }
-    return assemble(pack, [...reviewed, ...coverageFindings], { checks: reports, ...coverageDetail, ...classification, ...noTestsNote });
+    return assemble(pack, [...reviewed, ...coverageFindings], { checks: reports, ...coverageDetail, ...classification, ...noTestsNote, ...baseNote });
   };
   /** One should_fix finding when the counted diff is over `size.hard_limit_loc`, unless an approved plan gate carries `keepWhole` (a person's recorded override). */
   const sizeFinding = async (context: StageContext, worktreePath: string | null | undefined, repoPath: string | null): Promise<Finding | null> => {
@@ -596,7 +710,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         return { outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, step: "image", reason: `the repository's image could not be built: ${error.reason}`, options: ["fix sandbox.image.base in luna.yaml, or remove it to use the machine's image, then resume"] } };
       }
     }
-    const fresh = deps.fresh && task.worktreePath && task.branch ? await deps.fresh.make(task.worktreePath, task.branch, context.runId) : null;
+    // A resumed run (the machine restarted, the stage's container still running) reuses the clone that container works in: making it again would
+    // wipe the folder under it (DISC-53: a reattached review's /work was deleted mid-run).
+    const fresh = deps.fresh && task.worktreePath && task.branch ? await deps.fresh.make(task.worktreePath, task.branch, context.runId, context.resume ? { reuse: true } : undefined) : null;
     // Whatever the stage reads and runs is the fresh clone's; the card's folder is only touched to take a fast-forward back.
     const inFresh: StageContext = fresh ? { ...context, task: { ...task, worktreePath: fresh.path } } : context;
     // The environment Verify has, against the one Build recorded: a lockfile that differs at the same commit is a blocker. A different image is a note.

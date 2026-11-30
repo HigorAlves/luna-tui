@@ -527,7 +527,7 @@ describe("agent stages through packs", () => {
     const result = await runAgent(deps(fakeSandbox(output({ answer }))), { ...context("test_design"), runId: "r1-plan" }, "plan", { plan });
     const input = seen!.input as unknown as StageInput;
     expect(input).toMatchObject({ stage: "test_design", pack: "plan", context: { plan }, plan: { brief: "b" } });
-    expect(input.limits.maxTurns).toBe(30);
+    expect(input.limits.maxTurns).toBe(60);
     expect(seen!.name).toMatch(/-plan-1$/);
     expect(seen!.runDir).toMatch(/runs\/r1-plan$/);
     expect(result.detail).toMatchObject({ brief: "the brief", criteria: ["c1"], assumptions: ["a1"], rollback: "revert", slices: [{ title: "s1" }] });
@@ -1192,6 +1192,24 @@ describe("the engine a stage runs on", () => {
     });
   });
 
+  describe("the turns and time a run gets", () => {
+    const slices = [{ title: "s", est_loc: 5000, touchpoints: ["a.ts"], acceptance: ["ok"] }];
+    const plan = { record: null, brief: "b", criteria: ["c"], assumptions: [], slices, round: 1 };
+
+    it("grows with the card's size and says so in a limits event", async () => {
+      const result = await runAgent(deps(fakeSandbox(output({ answer: { kind: "done", summary: "s", cases: [] } }))), { ...context("test_design"), runId: "r1-tests-1" }, "test_design", { plan });
+      expect((seen!.input as unknown as StageInput).limits).toEqual({ maxTurns: 80, timeoutMs: 30 * 60_000 });
+      expect(result.events?.find((e) => e.kind === "limits")?.payload).toEqual({ pack: "test_design", maxTurns: 80, timeoutMs: 30 * 60_000, by: "size×2" });
+    });
+
+    it("takes the repo's luna.yaml limits over the size, and says so", async () => {
+      writeFileSync(join(repo, "luna.yaml"), "limits:\n  test_design:\n    max_turns: 99\n    minutes: 7\n");
+      const result = await runAgent(deps(fakeSandbox(output({ answer: { kind: "done", summary: "s", cases: [] } }))), { ...context("test_design"), runId: "r1-tests-1" }, "test_design", { plan });
+      expect((seen!.input as unknown as StageInput).limits).toEqual({ maxTurns: 99, timeoutMs: 7 * 60_000 });
+      expect(result.events?.find((e) => e.kind === "limits")?.payload).toMatchObject({ by: "luna.yaml" });
+    });
+  });
+
   describe("an effort the runner image may not honour", () => {
     const runInfo = (effort?: string) => ({ runtime: "claude", engine: "claude:opus", modelId: "m", ...(effort ? { effort } : {}), sdk: { name: "s", version: "1" }, fingerprint: "a".repeat(64) }) as StageOutput["run"];
     const asked = () => writeFileSync(join(repo, "luna.yaml"), "effort:\n  triage: low\n");
@@ -1700,6 +1718,14 @@ describe("the machine's install before a writable stage", () => {
     expect(emitted).toContain("sandbox.egress_blocked:install");
     order.length = 0;
     await runAgent(d, context("triage"), "triage");
+    expect(order).toEqual(["sandbox"]);
+  });
+
+  it("installs nothing for a run handed `install: false` (a merge round whose markers sit in a manifest)", async () => {
+    const order: string[] = [];
+    const inner = fakeSandbox(output());
+    const d: AgentDeps = { ...deps(async (run) => (order.push("sandbox"), inner(run))), install: async () => (order.push("install"), outcome) };
+    await runAgent(d, context("implementing"), "implementing", { install: false });
     expect(order).toEqual(["sandbox"]);
   });
 
