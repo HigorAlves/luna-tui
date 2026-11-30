@@ -3,7 +3,7 @@
 // findings and no suite run; a red check fails it with its output as a finding of category `tests`.
 import { FACTORY_DEFAULTS, type CheckSpec, type FactoryConfig, type CoverageSummary, type DecisionOverrides, type Finding, type ServiceSpec, mergeDuplicateFindings, normaliseFinding, severityOf, sizeScale } from "@hardness/contracts";
 import { approvedPlan, sizeLinesOf } from "../../domain/stage-input.ts";
-import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { alsoOnBase } from "./sweep-baseline.ts";
 
@@ -367,7 +367,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
 
     const log: string[] = [];
     /** What each check ran and printed, for asking the base about the ones that fail. */
-    const attempts = new Map<string, { argv: string[]; secrets: string[]; text: string; timedOut: boolean }>();
+    const attempts = new Map<string, { argv: string[]; secrets: string[]; text: string; timedOut: boolean; ms: number }>();
     const budgetMs = (deps.checksBudgetMs ?? checksBudgetOf)(context.approvals);
     const budgetSaid = `${Math.round(budgetMs / MINUTE)} minute`;
     const deadline = Date.now() + budgetMs;
@@ -382,6 +382,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     try {
       for (const { name, cmd, argv, secrets: declaredSecrets } of commands) {
+        const began = Date.now();
         const remaining = deadline - Date.now();
         let result: ExecResult;
         let timedOut = false;
@@ -426,7 +427,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         const tail = tailOf(timedOut ? `${text}\ntimed out: the ${budgetSaid} checks budget ran out` : text);
         log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n`);
         reports.push({ name, cmd, ok: result.code === 0, tail });
-        attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut });
+        attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut, ms: Date.now() - began });
       }
     } finally {
       await pass.close();
@@ -444,6 +445,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     // A failing check is asked again on the base. What fails there too is not the change's: it is the environment's (a service the container
     // lacks, the user it runs as) or the base's own. Only what passes on the base and fails here goes back to Build.
     const redOnBase: Array<{ name: string; tests: string[] }> = [];
+    /** What each base answer was, for the checks log: a check blamed on the change says why (DISC-53: no one could tell). */
+    const baseLog: string[] = [];
     const baseline = deps.baseline;
     let baseSha: string | null = null;
     if (failed.length > 0 && baseline && task.repoPath && task.branch) {
@@ -468,9 +471,12 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               for (const commit of commits) {
                 const key = [commit, state.image ?? "", r.name, narrowed ? "files" : "whole", files.join(",")].join("\0");
                 let answer = cache.get(key);
+                // The base run's own time: as long as the check took here, with room, and never less than BASE_CHECK_TIMEOUT_MS (DISC-53: develop's
+                // whole backend suite takes about an hour, and could never answer in 15 minutes).
+                const limit = Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5));
+                let started = Date.now();
                 if (!stillFresh(answer)) {
                   answer = undefined;
-                  const started = Date.now();
                   let ran: ExecResult;
                   try {
                     let clone = clones.get(commit);
@@ -478,11 +484,14 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                       clone = await baseline.clone(cwd, task.branch, `${context.runId}-${commit === base ? "base" : "also"}`, commit);
                       clones.set(commit, clone);
                     }
+                    // The clock starts once the clone is installed: its install is not the check's time (DISC-53: a 15-minute install made develop's
+                    // red lint read as timed out, so the card was blamed for it).
+                    started = Date.now();
                     const argv = narrowed ?? attempt.argv;
                     ran = await checkExec(argv[0]!, argv.slice(1), {
                       cwd: clone.path,
                       signal,
-                      timeoutMs: BASE_CHECK_TIMEOUT_MS,
+                      timeoutMs: limit,
                       env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
                       services,
                       repoPath: task.repoPath,
@@ -490,26 +499,35 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                       ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
                       ...(state.image ? { image: state.image } : {}),
                     });
-                  } catch {
+                  } catch (error) {
                     // The commit could not be asked (no clone, no sandbox): the answer is unknown, so it accounts for nothing.
                     if (signal.aborted) return aborted();
+                    baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} could not be asked (${String((error as Error)?.message ?? error).slice(0, 200)}), so it stays the change's`);
                     continue;
                   }
                   if (signal.aborted) return aborted();
                   // A run that timed out or could not start says nothing.
-                  if (ran.code === 127 || (ran.code !== 0 && Date.now() - started >= BASE_CHECK_TIMEOUT_MS)) continue;
+                  if (ran.code === 127 || (ran.code !== 0 && Date.now() - started >= limit)) {
+                    baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} ${ran.code === 127 ? "could not start (exit 127)" : `ran out of its ${Math.round(limit / MINUTE)} minutes`}, so it stays the change's`);
+                    continue;
+                  }
                   answer = { red: ran.code !== 0, at: Date.now(), ...(STEADY_CHECK.test(`${r.name ?? ""} ${attempt.argv.join(" ")}`) ? { steady: true } : {}), ...(ran.code !== 0 ? { output: `${ran.stdout}\n${ran.stderr}`.slice(-BASE_OUTPUT_CAP) } : {}) };
                   remember(cache, key, answer);
                 }
-                if (!answer.red || !answer.output) continue;
+                if (!answer.red || !answer.output) {
+                  baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} passed there, so its failure is the change's`);
+                  continue;
+                }
                 seen.push(answer.output);
                 const together = seen.join("\n");
                 const named = failingTestFiles(together);
                 const sameLines = files.length > 0 || alsoOnBase(attempt.text, together);
                 if (files.every((f) => named.includes(f)) && sameLines) {
+                  baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} failed there too, the same way, so it is not the change's`);
                   redOnBase.push({ name: r.name ?? "", tests: files });
                   break;
                 }
+                baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} failed there too, but not on every line or test file the change failed on, so it stays the change's`);
               }
             }
           } finally {
@@ -517,6 +535,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           }
         }
         failed = failed.filter((r) => !redOnBase.some((red) => red.name === r.name));
+        if (baseLog.length > 0) await appendFile(transcriptPath, `\n--- asked again on the base ---\n${baseLog.join("\n")}\n`).catch(() => {});
       }
     }
     // What fails on the base the same way is the repository's own: Verify goes on to its review and says so (the user's call, DISC-53), as the

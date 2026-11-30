@@ -1033,10 +1033,14 @@ describe("a failing check asked again on the base", () => {
   const ok: ExecResult = { code: 0, stdout: "ok\n", stderr: "" };
 
   /** One verifyRunner whose checks run as `head` answers in the card's folder and as `base` answers in the throwaway clone at the base. */
-  function rig(opts: { head: (script: string) => ExecResult; base: (script: string) => ExecResult; also?: { sha: string; answer: (script: string) => ExecResult }; checks?: Array<{ name: string; run: string }>; cache?: Map<string, never>; withBaseline?: boolean; checksBudgetMs?: number; slow?: string }) {
+  function rig(opts: { head: (script: string) => ExecResult; base: (script: string) => ExecResult; cloneMs?: number; also?: { sha: string; answer: (script: string) => ExecResult }; checks?: Array<{ name: string; run: string }>; cache?: Map<string, never>; withBaseline?: boolean; checksBudgetMs?: number; slow?: string }) {
     const stateDir = mkdtempSync(join(tmpdir(), "verify-base-"));
     const ran: Array<{ where: "head" | "base" | "also"; script: string; image?: string; services?: unknown; identity?: string }> = [];
-    const clone = vi.fn(async (_card: string, _branch: string, _run: string, sha: string) => ({ path: opts.also && sha === opts.also.sha ? "/also-clone" : "/base-clone" }));
+    const clone = vi.fn(async (_card: string, _branch: string, _run: string, sha: string) => {
+      // A clone and its install take time of their own; the clock is moved, not slept.
+      if (opts.cloneMs) vi.setSystemTime(Date.now() + opts.cloneMs);
+      return { path: opts.also && sha === opts.also.sha ? "/also-clone" : "/base-clone" };
+    });
     const remove = vi.fn(async (_path: string) => {});
     const pack = vi.fn(async () => ({ outcome: "pass" as const, detail: { answer: { verdict: "pass", summary: "fine", findings: [] } } }));
     const checks = opts.checks ?? [{ name: "machine tests", run: "pnpm --filter @hardness/machine test" }];
@@ -1059,7 +1063,7 @@ describe("a failing check asked again on the base", () => {
       ...(opts.withBaseline === false ? {} : { baseline: { base: async () => BASE, ...(opts.also ? { also: async () => opts.also!.sha } : {}), clone, remove, cache: (opts.cache ?? new Map()) as never } }),
     });
     const context = { task: { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" }, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], signal: new AbortController().signal } as unknown as StageContext;
-    return { runner, context, ran, clone, remove, pack };
+    return { runner, context, ran, clone, remove, pack, stateDir };
   }
 
   it("goes on, noting the check as the base's, when the failing test file fails on the base too, and runs only that file there in the same image, services and identity", async () => {
@@ -1156,6 +1160,22 @@ describe("a failing check asked again on the base", () => {
     expect(result.outcome).toBe("fail");
     expect(result.findings).toMatchObject([{ title: "lint failed" }]);
     expect(result.detail).toMatchObject({ notRun: ["backend unit tests", "client unit tests"] });
+  });
+
+  it("does not count the base clone's install against the base check's time, and records each base answer in the checks log (DISC-53: a 15-minute install made develop's red lint read as 'timed out')", async () => {
+    const lint = { name: "lint", run: "pnpm run lint" };
+    const red = "packages/domain/src/Task/index.ts:8:1 organizeImports\n  × The imports and exports are not sorted.";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { runner, context, ran, stateDir } = rig({ head: () => fail(red), base: () => fail(red), checks: [lint], cloneMs: 20 * 60_000 });
+      const result = await runner(context);
+      expect(ran.filter((r) => r.where === "base")).toHaveLength(1);
+      expect(result.detail).toMatchObject({ redOnBase: [{ name: "lint" }] });
+      const log = readFileSync(join(stateDir, "runs", "run-1", "checks.log"), "utf8");
+      expect(log).toMatch(/base bbbbbbbb: lint failed there too.*not the change's/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks the base once per (base, image, check, files): a second card on the same base reuses the answer", async () => {
