@@ -1289,6 +1289,14 @@ describe("a documentation-only change", () => {
     const off = renderQuoted({ pack: PACKS.verifying, input: { ...input, pack: "verifying", stage: "verifying" } as never, template: verifying });
     expect(off).not.toContain("Write no new test");
   });
+  it("tells Verify to run no package-wide or repository-wide suite for it, and to stop a command that drags on", () => {
+    const on = renderQuoted({ pack: PACKS.verifying, input: { ...input, pack: "verifying", stage: "verifying", context: { ...input.context, docsOnly: true } } as never, template: verifying });
+    // A reviewer once read "the repo's existing checks" as the root `pnpm test`, which ran the whole monorepo until Verify timed out.
+    expect(on).toContain("Run a command only when a scenario's approach names one");
+    expect(on).toContain("never a package-wide or repository-wide suite");
+    expect(on).toContain("stop it and judge that scenario by reading");
+    expect(on).not.toContain("run only the repo's existing checks");
+  });
   it("tells the test designer every scenario is a reading check", () => {
     const prompt = renderQuoted({ pack: PACKS.test_design, input: { ...input, pack: "test_design", stage: "test_design", context: { ...input.context, plan: { docsOnly: true, record: null, brief: "", criteria: ["a"], assumptions: [], slices: [] } } } as never, template: design });
     expect(prompt).toContain("never a new test or test file");
