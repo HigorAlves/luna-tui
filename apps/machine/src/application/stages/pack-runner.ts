@@ -12,6 +12,7 @@ import { removeNestedRepositories } from "../../adapters/git/machine-repo.ts";
 import { bundleImporter } from "../../adapters/git/bundles.ts";
 import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landInWorktree, pickBundle, pickOnto, takeHelperCommits } from "../../adapters/git/helper.ts";
 import { ALIVE_EVERY_MS } from "../../domain/build-budget.ts";
+import { resumeLedger } from "../../domain/ledger-resume.ts";
 import { cardOf } from "../../domain/card-fields.ts";
 import { isUiSlice } from "../../domain/delegation.ts";
 import type { DesignBudget } from "../../domain/design-budget.ts";
@@ -540,6 +541,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     : null;
   // What the economy hands this run; a run with no repository, or an economy that fails, starts without it.
   const economyInput = task.repoPath ? await deps.economy?.inputFor(task.repoPath, pack, policy.factory.economy, context.runId).catch(() => undefined) : undefined;
+  const history = extra.history ?? ((pack === "implementing" || pack === "reviewing_memory") && deps.history ? await deps.history(task.id) : null);
   const input = buildStageInput({
     task: { ...task, branch: workspace.branch },
     stage: context.stage,
@@ -579,8 +581,16 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     checks: policy.checks,
     ...(economyInput ? { economy: economyInput } : {}),
     ...(extra.factCandidates?.length ? { factCandidates: extra.factCandidates } : {}),
-    history: extra.history ?? ((pack === "implementing" || pack === "reviewing_memory") && deps.history ? await deps.history(task.id) : null),
+    history,
   });
+  // A resumed Build run starts from a ledger the machine rebuilds from the plan and the card's earlier ledger (committed slices kept by title while their
+  // commit is on the branch, ids renumbered for the plan), so the agent never seeds it by hand from `git log` (a run found it empty or numbered for an older plan).
+  if (pack === "implementing" && !extra.checkout && history?.runs.some((r) => r.stage === "implementing") && (input.plan?.slices?.length ?? 0) > 0) {
+    const kept = new Set<string>();
+    for (const row of history.ledger?.slices ?? []) if (row.status === "committed" && row.commit && (await isAncestor(workspace.path, row.commit, inputCommit).catch(() => false))) kept.add(row.commit);
+    const rebuilt = resumeLedger({ planned: (input.plan?.slices ?? []).flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : [])), previous: history.ledger, reachable: (sha) => kept.has(sha) });
+    if (rebuilt) input.context.ledger = rebuilt;
+  }
 
   // What the run's turns and time came to and why (the card's size, the repo's luna.yaml, or the pack's default), said as an event so the board can show it.
   const applied = limitsFor({ pack, ...((extra.plan?.slices ?? input.plan?.slices) ? { slices: (extra.plan?.slices ?? input.plan?.slices)! } : {}), approvals: context.approvals, ...(policy.limits ? { repo: policy.limits } : {}) });

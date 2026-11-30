@@ -554,6 +554,30 @@ describe("agent stages through packs", () => {
     expect((seen!.input as unknown as StageInput).context.testCases).toEqual([]);
   });
 
+  describe("the slice ledger of a resumed Build run", () => {
+    const slice = (title: string) => ({ title, est_loc: 5, touchpoints: ["a.ts"], acceptance: ["ok"] });
+    const planned = (...titles: string[]) => ({ ...context("implementing"), approvals: [{ id: "ap1", kind: "awaiting_approval", decision: "approved", requested: { brief: "b", criteria: [], assumptions: [], slices: titles.map(slice) } } as unknown as StageContext["approvals"][number]] });
+    const earlier = { schema: 1 as const, slices: [{ id: 1, title: "old A", status: "committed" as const, commit: "a".repeat(40) }, { id: 2, title: "old B", status: "pending" as const, commit: null }] };
+    const withHistory = (ledger: typeof earlier | null, runs: Array<{ stage: string }>) => ({ ...deps(fakeSandbox(output())), history: async () => ({ ledger, runs: runs.map((r) => ({ stage: r.stage, attempt: 1, outcome: "pass", turns: 1, costUsd: 0, engine: null, durationMs: 1 })) }) }) as unknown as AgentDeps;
+
+    it("is rebuilt from the plan when the card has run Build before and its ledger is gone: every slice pending, numbered from 1", async () => {
+      await runAgent(withHistory(null, [{ stage: "implementing" }]), planned("Add export", "Wire the button"), "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger?.slices.map((s) => [s.id, s.title, s.status])).toEqual([[1, "Add export", "pending"], [2, "Wire the button", "pending"]]);
+    });
+
+    it("is renumbered for a re-planned card: a slice the plan still has by title keeps its commit while the commit is on the branch, the rest start over", async () => {
+      const reachable = { ...earlier, slices: [{ id: 5, title: "Add export", status: "committed" as const, commit: "a".repeat(40) }] };
+      await runAgent(withHistory(reachable, [{ stage: "implementing" }]), planned("Schema", "Add export"), "implementing");
+      // The commit is not in this test's repository, so it is not trusted: pending again, numbered for the new plan.
+      expect((seen!.input as unknown as StageInput).context.ledger?.slices.map((s) => [s.id, s.status, s.commit])).toEqual([[1, "pending", null], [2, "pending", null]]);
+    });
+
+    it("is left alone on the card's first Build run", async () => {
+      await runAgent(withHistory(null, []), planned("Add export"), "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger).toBeUndefined();
+    });
+  });
+
   it("hands implementing the repo's checks from its luna.yaml", async () => {
     writeFileSync(join(repo, "luna.yaml"), "checks:\n  - name: board tests\n    run: cargo test\n    cwd: board\n");
     git(repo, "add", "-A");

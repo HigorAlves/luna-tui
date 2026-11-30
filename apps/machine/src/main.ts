@@ -347,7 +347,8 @@ const { stubReason, real, resolveConflicts, verifyPack, checksExec, proofRig, ag
   policies,
   // The retro reads the task's own record: the last implementing ledger and every run so far.
   async (taskId) => {
-    const ledger = Ledger.safeParse((await pipeline.latestStageFinish(taskId, "implementing"))?.detail?.ledger);
+    // The newest ledger any Build run left, not only the newest run's: a run that stopped before it had one must not make the next start empty.
+    const ledger = Ledger.safeParse((await pipeline.latestLedger(taskId)) ?? undefined);
     const runs = (await pipeline.stageRuns(taskId)).map((run) => ({
       stage: run.stage,
       attempt: run.attempt,

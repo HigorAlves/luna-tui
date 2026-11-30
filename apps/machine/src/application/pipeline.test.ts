@@ -2736,6 +2736,15 @@ describe("the token economy around a stage", () => {
     expect(asked[0]![1].escalation.facts).toContain("the loop guard stopped the run: the same test fails after each edit after 31 calls");
   });
 
+  it("hands a resumed run the newest ledger any Build run left, when the newest run left none", async () => {
+    const ledger = { schema: 1 as const, slices: [{ id: 1, title: "Add export", status: "committed" as const, commit: "a".repeat(40) }] };
+    const results = [{ outcome: "fail" as const, detail: { error: "boom one", ledger } }, { outcome: "escalated" as const, detail: { escalation: "other", reason: "stopped before it had a ledger" } }];
+    const p = build(noEconomy(), async () => results.shift() ?? { outcome: "escalated" as const, detail: { escalation: "other", reason: "again" } });
+    const id = await approvedCard(p);
+    expect(await p.latestLedger(id)).toEqual(ledger);
+    expect(await p.latestLedger((await p.createTask({ title: "Other" })).id)).toBeNull();
+  });
+
   describe("the repeat stop", () => {
     const repeated = (tests: string[], over: Record<string, unknown> = {}) => ({
       outcome: "fail" as const,
