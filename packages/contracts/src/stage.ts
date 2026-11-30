@@ -1125,6 +1125,15 @@ export type QuestionsContext = z.infer<typeof QuestionsContext>;
 export const CouncilTurn = z.object({ member: z.enum(["security", "second"]), round: z.union([z.literal(1), z.literal(2)]), summary: z.string(), findings: z.array(Finding) });
 export type CouncilTurn = z.infer<typeof CouncilTurn>;
 
+/** The locked tests a test-change request names, as the test designer is told: the files, the scenarios they hold, the implementer's reason, and that nothing else may change. */
+export const OnlyTests = z.object({
+  tests: z.array(z.string()),
+  scenarios: z.array(z.object({ id: z.string(), criterion_ref: z.string().nullable(), type: z.string().nullable(), given: z.string().nullable(), when: z.string().nullable(), then: z.string().nullable(), layer: z.string().nullable() })),
+  reason: z.string(),
+  locked: z.string(),
+});
+export type OnlyTests = z.infer<typeof OnlyTests>;
+
 export const PlanContext = z.object({
   /** The machine's fact that every file the plan touches is documentation (or a test): the test designer writes reading checks, no test. */
   docsOnly: z.boolean().optional(),
@@ -1146,7 +1155,17 @@ export const PlanContext = z.object({
   /** The risk scored before the plan, which the planner writes for. */
   risk: PlanRisk.optional(),
   /** A plan found wrong in Build, Verify or review is back with the planner: who raised it, why and the evidence (all data: flattened and capped by the machine). */
-  replan: z.object({ raised_by: z.string(), reason: z.string(), output: z.string().optional(), findings: z.array(z.string()).optional(), thread: z.string().optional() }).optional(),
+  replan: z
+    .object({
+      raised_by: z.string(),
+      reason: z.string(),
+      output: z.string().optional(),
+      findings: z.array(z.string()).optional(),
+      thread: z.string().optional(),
+      /** A narrow test change: Build named locked tests, and the test designer answers only for these scenarios (`replaces` names the one each answer takes the place of). Everything else is locked. */
+      only_tests: OnlyTests.optional(),
+    })
+    .optional(),
   /** For the code mapper: where the graph says the goal lives (the machine's lexical match), to confirm and give roles to. */
   shortlist: z.object({ files: z.array(z.string()), symbols: z.array(z.string()), components: z.array(z.string()), owners: z.array(z.string()) }).optional(),
   /** For the council packs: the plan under review as text, its criteria, the round and what the members said so far. */

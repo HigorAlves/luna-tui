@@ -65,6 +65,8 @@ export const AnswerScenario = z.object({
   layer: ScenarioLayer,
   /** The spec frame this scenario checks, by Figma node id (RFC 0013). */
   frame_ref: z.string().regex(FIGMA_NODE_ID).optional(),
+  /** Only in a narrow test change: the id of the locked scenario this one replaces. The machine reads it and numbers nothing from it. */
+  replaces: z.string().optional(),
 });
 export type AnswerScenario = z.infer<typeof AnswerScenario>;
 
