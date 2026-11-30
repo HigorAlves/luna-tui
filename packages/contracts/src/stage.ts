@@ -1640,6 +1640,8 @@ export const StageInput = z.object({
       decision: z.string(),
       reason: z.string().nullable(),
       answers: z.record(z.string(), z.string()),
+      /** Who made it, when it was the machine (an escalated gate it answered itself, after the wait `gates.escalated` allows); absent means a person. */
+      by: z.enum(["person", "machine"]).optional(),
     }),
   ),
   /** The MCP tools the machine bridged for this run (RFC 0013): served as luna tools; each call goes through the checks mailbox. */

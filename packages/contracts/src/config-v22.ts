@@ -121,6 +121,8 @@ export const FactoryConfigInput = {
     guard: section({ judge_confidence: unit.optional(), redirects: count(3).optional(), backstop_mult: z.number().min(1).max(10).optional(), envelope_min_samples: z.number().int().min(1).max(100).optional() }).optional(),
     prune: section({ runs: z.number().int().min(1).max(500).optional(), min_cards: z.number().int().min(1).max(100).optional(), cards: z.number().int().min(1).max(100).optional() }).optional(),
   }).optional(),
+  /** The gates: how long an escalated card waits for a person before the machine answers with its own suggestion, how many automatic answers one stop and one card may have (0 turns the clock off). */
+  gates: section({ escalated: section({ auto_after_minutes: z.number().min(0).max(1440).optional(), auto_max: count(10).optional(), auto_card_max: count(50).optional() }).optional() }).optional(),
   ship: section({
     preview: z.enum(["off", "on"]).optional(),
     auto_merge: z.enum(["off", "low", "medium_when_review_required", "medium"]).optional(),
@@ -182,6 +184,7 @@ export interface FactoryConfig {
   economy: EconomyConfig;
   ship: { preview: "off" | "on"; auto_merge: "off" | "low" | "medium_when_review_required" | "medium"; merge: { method: "squash" | "merge" | "rebase"; queue: boolean; delete_branch: boolean; commit_template: string | null }; release_owners: string[]; stale_days: number; sla: { reminder_days: number; escalate_days: number }; poll_minutes: number };
   review: { auto_rereview: "on" | "off"; quiet_minutes: number; shard_lines: number; max_shards: number };
+  gates: { escalated: { auto_after_minutes: number; auto_max: number; auto_card_max: number } };
 }
 
 /** The diagram's numbers. A `luna.yaml` section is merged over these. */
@@ -204,6 +207,7 @@ export const FACTORY_DEFAULTS: FactoryConfig = {
   economy: { loop_guard: "on", facts: "on", tool_prune: "propose", propose_every: 3, promote_cards: 5, guard: { judge_confidence: 0.7, redirects: 1, backstop_mult: 2.5, envelope_min_samples: 5 }, prune: { runs: 10, min_cards: 2, cards: 5 } },
   ship: { preview: "off", auto_merge: "medium_when_review_required", merge: { method: "squash", queue: true, delete_branch: true, commit_template: null }, release_owners: [], stale_days: 14, sla: { reminder_days: 2, escalate_days: 5 }, poll_minutes: 5 },
   review: { auto_rereview: "on", quiet_minutes: 15, shard_lines: 4000, max_shards: 25 },
+  gates: { escalated: { auto_after_minutes: 5, auto_max: 2, auto_card_max: 10 } },
 };
 
 /** Every key of the config, and the wave that reads it: `8` means code in this wave does. A key nothing reads is dead config. */
@@ -236,6 +240,7 @@ export const CONSUMED_FROM: Readonly<Record<string, number>> = {
   "economy.prune.runs": 19, "economy.prune.min_cards": 19, "economy.prune.cards": 19,
   "ship.release_owners": 13, "ship.stale_days": 8, "ship.sla.reminder_days": 13, "ship.sla.escalate_days": 13, "ship.poll_minutes": 13,
   "review.auto_rereview": 13, "review.quiet_minutes": 13, "review.shard_lines": 13, "review.max_shards": 13,
+  "gates.escalated.auto_after_minutes": 19, "gates.escalated.auto_max": 19, "gates.escalated.auto_card_max": 19,
 };
 
 /** The leaf keys of the defaults as dotted paths (arrays and the weights/bands maps count as one key). */

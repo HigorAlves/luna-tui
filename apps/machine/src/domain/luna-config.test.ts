@@ -437,6 +437,13 @@ describe("the sections of the v2.2 config reach the policy", () => {
     expect(() => parseLunaConfig(["economy:", "  facts: maybe", ""].join("\n"))).toThrow(/economy\.facts/);
   });
 
+  it("takes the gates section from a real luna.yaml: 5 minutes, 2 answers for a stop and 10 for a card by default, 0 turns the clock off", () => {
+    expect(parseLunaConfig("").factory.gates).toEqual({ escalated: { auto_after_minutes: 5, auto_max: 2, auto_card_max: 10 } });
+    expect(parseLunaConfig(["gates:", "  escalated:", "    auto_after_minutes: 0", "    auto_max: 1", ""].join("\n")).factory.gates.escalated).toEqual({ auto_after_minutes: 0, auto_max: 1, auto_card_max: 10 });
+    expect(() => parseLunaConfig(["gates:", "  escalated:", "    auto_after_minutes: -2", ""].join("\n"))).toThrow(/gates\.escalated\.auto_after_minutes/);
+    expect(renderLunaConfig(validateLunaConfig({ gates: { escalated: { auto_max: 1 } } }))).toContain("gates:");
+  });
+
   it("takes the review section (the watch on a PR card) from a real luna.yaml, and keeps the defaults when it is absent", () => {
     expect(parseLunaConfig("").factory.review).toEqual({ auto_rereview: "on", quiet_minutes: 15, shard_lines: 4000, max_shards: 25 });
     expect(parseLunaConfig(["review:", "  auto_rereview: off", "  quiet_minutes: 5", ""].join("\n")).factory.review).toEqual({ auto_rereview: "off", quiet_minutes: 5, shard_lines: 4000, max_shards: 25 });
