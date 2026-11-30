@@ -268,6 +268,8 @@ export const DecisionInput = z.object({
   reason: z.string().max(2000).nullable().optional(),
   /** The same thing under the diagram's word: a comment with the decision. `reason` wins when both are given. */
   comment: z.string().max(2000).nullable().optional(),
+  /** The id of the gate you are answering (`gate.id` as the task is served). Given and no longer the open gate: `409 stale_gate`, and nothing changes. Left out, the decision answers whatever is open. */
+  gate: z.string().max(100).optional(),
   /** At the memory review gate: false approves without writing the proposed rules. */
   applyRules: z.boolean().optional(),
   /** At a split gate: true keeps the card whole, which is a person's recorded answer (it lifts the size guard for this card). Dropped at any other gate. */

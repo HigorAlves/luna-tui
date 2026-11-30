@@ -300,7 +300,7 @@ export const decisionRoute = createRoute({
   path: "/tasks/{id}/decision",
   tags: TAGS,
   summary: "Decide the gate",
-  description: "Approves or sends back whatever the task is waiting on, including an escalation.",
+  description: "Approves or sends back whatever the task is waiting on, including an escalation. With `gate` (the task's `gate.id`), 409 `stale_gate` when that is no longer the open gate.",
   request: { params: TaskIdParams, ...jsonBody(DecisionInput) },
   responses: { 200: taskResponse("The task after the decision"), ...changes },
 });

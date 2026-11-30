@@ -14,7 +14,7 @@ import type { ShipGateProbe } from "./ship-gate-probe.ts";
 import type { NewTaskRow, TaskChange, TaskStore } from "./task-store.ts";
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
-import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, TaskBusyError, TaskMovedError, TaskNotFoundError, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
+import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
 import { type CardFields, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
 import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.ts";
 import { type DedupAnswer, checkDuplicates } from "./intake-dedup.ts";
@@ -70,7 +70,7 @@ import { type OwnersFound, type OwnersState, applyRiskOverride, approvalRule, ou
 import { bareLink } from "../domain/jira-link.ts";
 import { findJiraKey, issueUrl } from "./jira.ts";
 
-export { ApproverRequiredError, CoverageGapsError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "../domain/task.ts";
+export { ApproverRequiredError, CoverageGapsError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "../domain/task.ts";
 
 /** A reset time as epoch seconds: the runner writes a number; older runners wrote a string (epoch or ISO). */
 export function resetSeconds(value: unknown): number | null {
@@ -337,6 +337,8 @@ const dayKey = (now = new Date()) => now.toISOString().slice(0, 10);
 
 interface DecisionRecord {
   decision: Decision;
+  /** The gate the person answered, when they named it: checked under the row lock, so another gate is never answered in its place. */
+  gate?: string;
   reason?: string;
   response?: Record<string, unknown>;
 }
@@ -1832,8 +1834,14 @@ export class Pipeline {
     wanted: "approved" | "changes_requested" | "rejected" | "sent_back",
     reason?: string,
     response?: Record<string, unknown>,
-    options: { approver?: string; auto?: boolean } = {},
+    options: { approver?: string; auto?: boolean; gate?: string } = {},
   ): Promise<TaskRow> {
+    // First, before anything is written: an answer to a gate that is gone answers nothing.
+    if (options.gate !== undefined) {
+      await this.get(id);
+      const open = (await this.approvals(id)).find((a) => a.decision === null);
+      if (open?.id !== options.gate) throw new StaleGateError(id, open !== undefined);
+    }
     // A person resuming an escalated card: what they do on the branch from here is ground truth for the reason that was decided.
     const before = await this.get(id);
     const escalated = before.state === "escalated" && !options.auto ? (await this.approvals(id)).find((a) => a.kind === "escalated" && a.decision === null) : undefined;
@@ -1867,14 +1875,15 @@ export class Pipeline {
     wanted: "approved" | "changes_requested" | "rejected" | "sent_back",
     reason?: string,
     response?: Record<string, unknown>,
-    options: { approver?: string; auto?: boolean; record?: Extra["record"] } = {},
+    options: { approver?: string; auto?: boolean; gate?: string; record?: Extra["record"] } = {},
   ): Promise<TaskRow> {
     const { approver } = options;
+    const named = options.gate !== undefined ? { gate: options.gate } : {};
     const decision: "approved" | "sent_back" | "rejected" = wanted === "changes_requested" ? "sent_back" : wanted;
     const task = await this.get(id);
     // A state that holds a stage or a gate answers a decision only while a gate is open: a watched card has nobody to answer.
     if (RUN_OR_GATE.has(task.state) && task.route === "feature" && (await this.runsAStage(task))) throw new TransitionError(task, { type: decision === "approved" ? "approved" : "sent_back" });
-    if (decision === "rejected") return this.reject(task, reason, options.auto === true);
+    if (decision === "rejected") return this.reject(task, reason, options.auto === true, options.gate);
     // The gate this decision closes, read before it moves: what a decision pack said about it is judged by what the person does here.
     const gate = this.truth && !options.auto ? (await this.approvals(id)).find((a) => a.decision === null) : undefined;
     const open = task.state === "awaiting_approval" ? (await this.approvals(id)).find((a) => a.kind === "awaiting_approval" && a.decision === null) : undefined;
@@ -1892,12 +1901,12 @@ export class Pipeline {
       if (names.partial) return this.get(id);
       if (names.names.length > 1) response = { ...response, approvers: names.names };
       if (response?.keepWhole !== true) {
-        return this.approveSplit(id, open, { ...(reason ? { reason } : {}), ...(approver ? { approver } : {}), ...(names.names.length > 1 ? { approvers: names.names } : {}), gate });
+        return this.approveSplit(id, open, { ...(options.gate !== undefined ? { named: options.gate } : {}), ...(reason ? { reason } : {}), ...(approver ? { approver } : {}), ...(names.names.length > 1 ? { approvers: names.names } : {}), gate });
       }
       // Kept whole: the gate closes approved with the person's answer, and the plan stage runs again, which now plans without the size guard.
       const size = (open.requested.size ?? {}) as { estLoc?: unknown; planned?: unknown; by?: unknown; limit?: { hard?: unknown } };
       const lines = size.by === "plan" && typeof size.planned === "number" ? size.planned : size.estLoc;
-      const kept = await this.dispatch(id, { type: "sent_back", from: "plan" }, { decision: { decision: "approved", reason, response: { keepWhole: true, ...(approver ? { approver } : {}), ...(names.names.length > 1 ? { approvers: names.names } : {}) } }, onlyFrom: new Set<TaskState>(["awaiting_approval"]) });
+      const kept = await this.dispatch(id, { type: "sent_back", from: "plan" }, { decision: { ...named, decision: "approved", reason, response: { keepWhole: true, ...(approver ? { approver } : {}), ...(names.names.length > 1 ? { approvers: names.names } : {}) } }, onlyFrom: new Set<TaskState>(["awaiting_approval"]) });
       await this.log(id, "size.overridden", { estLoc: typeof lines === "number" ? lines : 0, limit: typeof size.limit?.hard === "number" ? size.limit.hard : 0 });
       if (gate) await this.learnFromGate(id, gate, "approved", { keepWhole: true });
       return kept;
@@ -1913,6 +1922,7 @@ export class Pipeline {
       const ruleOf = (requested: Record<string, unknown>) => this.planRuleOf(task, requested);
       const prior = await this.store.withTaskLock(id, async (_task, tx) => {
         const fresh = await tx.findOpenApproval(id);
+        if (options.gate !== undefined && fresh?.id !== options.gate) throw new StaleGateError(id, fresh !== null);
         if (!fresh || fresh.kind !== "awaiting_approval" || fresh.requested.outcome !== undefined) return null;
         const { rule, owners } = await ruleOf(fresh.requested);
         if (rule.needed <= 1) return { names: [] as string[], partial: false, needed: rule.needed };
@@ -1950,7 +1960,7 @@ export class Pipeline {
       if (typeof release.requested.head === "string") answered = { ...answered, head: release.requested.head };
     }
     if (approver) answered = { ...answered, approver };
-    const record = { decision, reason, ...(answered ? { response: answered } : {}) };
+    const record = { ...named, decision, reason, ...(answered ? { response: answered } : {}) };
     if (decision === "approved" && outcome === "conversation") {
       // One tap: the reply is posted where the card came from and the conversation ends closed, not archived. The close runs under
       // the row lock, so only the request that closed the gate goes on to post.
@@ -2062,7 +2072,7 @@ export class Pipeline {
 
   /** A person approved the split the gate shows: the children are made (cards once each, under `split:<origin>:<n>`; or tickets through the port), then the origin ends `split`.
    *  Checked first against the repository's limits as they are now and against the way of splitting the gate was opened for. A failure midway archives nothing; the next approval goes on from the keys. */
-  private async approveSplit(id: string, open: ApprovalRow, how: { reason?: string; approver?: string; approvers?: string[]; gate: ApprovalRow | undefined }): Promise<TaskRow> {
+  private async approveSplit(id: string, open: ApprovalRow, how: { reason?: string; approver?: string; approvers?: string[]; named?: string; gate: ApprovalRow | undefined }): Promise<TaskRow> {
     const task = await this.get(id);
     const proposed = (open.requested.split ?? {}) as { children?: unknown; via?: unknown };
     const parsed = z.array(SplitChild).safeParse(proposed.children);
@@ -2073,7 +2083,7 @@ export class Pipeline {
     const via = await this.splitVia(task);
     if (proposed.via !== via) throw new SplitChangedError(id, String(proposed.via), via);
     const kids = facts.children;
-    const record = { decision: "approved" as const, ...(how.reason ? { reason: how.reason } : {}), response: { ...(how.approver ? { approver: how.approver } : {}), ...(how.approvers ? { approvers: how.approvers } : {}) } };
+    const record = { decision: "approved" as const, ...(how.named !== undefined ? { gate: how.named } : {}), ...(how.reason ? { reason: how.reason } : {}), response: { ...(how.approver ? { approver: how.approver } : {}), ...(how.approvers ? { approvers: how.approvers } : {}) } };
     // A child is never riskier than the gate's own level allows to fall: its floor is the origin's risk.
     const gateRisk = (open.requested.risk ?? {}) as { level?: unknown; machine?: unknown };
     const floor: "low" | "medium" | "high" = gateRisk.level === "high" || gateRisk.machine === "high" ? "high" : gateRisk.level === "medium" || gateRisk.machine === "medium" ? "medium" : "low";
@@ -2131,12 +2141,12 @@ export class Pipeline {
   }
 
   /** A rejection: the plan gate's alone (an open plan, not triage's outcome and not a later gate). The card is archived with reason `rejected`, the comment kept. */
-  private async reject(task: TaskRow, reason: string | undefined, auto: boolean): Promise<TaskRow> {
+  private async reject(task: TaskRow, reason: string | undefined, auto: boolean, gate?: string): Promise<TaskRow> {
     const gateKind = task.state === "awaiting_approval" || (task.state === "awaiting_ship" && task.route !== "review") || (task.state === "awaiting_setup" && task.route === "config") ? task.state : null;
     const open = gateKind ? (await this.approvals(task.id)).find((a) => a.kind === gateKind && a.decision === null) : undefined;
     // The plan gate, or the watch's release question; the preview gate and every other gate are not rejectable.
     if (!open || auto || (open.requested.outcome !== undefined && !isSplitOutcome(open.requested.outcome)) || (gateKind === "awaiting_ship" && open.requested.gate !== "ship_approval")) throw new RejectNotAllowedError(task.id, task.state);
-    const record = { decision: "rejected" as const, ...(reason ? { reason } : {}) };
+    const record = { decision: "rejected" as const, ...(reason ? { reason } : {}), ...(gate !== undefined ? { gate } : {}) };
     const archived = await this.archive(task.id, "rejected", { onlyFrom: new Set<TaskState>([gateKind!]), decision: record });
     if (isSplitOutcome(open.requested.outcome)) await this.archiveSplitLeftovers(task.id, open);
     if (this.truth) await this.learnFromGate(task.id, open, "sent_back");
@@ -3301,8 +3311,10 @@ export class Pipeline {
   private async apply(id: string, event: PipelineEvent, extra: Extra): Promise<Step> {
     const { step, logged, recorded } = await this.store.withTaskLock(id, async (task, tx) => {
       if (extra.onlyFrom && !extra.onlyFrom.has(task.state)) throw new TaskMovedError(id, task.state, extra.onlyFrom);
-      const step = transition(task, event);
       const open = extra.decision ? await tx.findOpenApproval(id) : null;
+      // Before the transition: a gate replaced meanwhile is said as stale, not as a move the state refuses.
+      if (extra.decision?.gate !== undefined && open?.id !== extra.decision.gate) throw new StaleGateError(id, open !== null);
+      const step = transition(task, event);
       await extra.guard?.(open);
       // Approving the plan adopts triage's criteria: the ticket's, refined and added to.
       const planned = task.state === "awaiting_approval" && event.type === "approved" ? open?.requested.criteria : undefined;
