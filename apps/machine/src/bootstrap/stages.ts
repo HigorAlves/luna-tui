@@ -83,6 +83,7 @@ import { checkpointPush } from "../application/stages/checkpoint.ts";
 import { judgeRedCheck } from "../application/stages/build-watch.ts";
 import { runChecks, runSweep } from "../application/stages/sweep.ts";
 import { confirmOnBase } from "../application/stages/sweep-baseline.ts";
+import { baseAnswerStore } from "../adapters/fs/base-answer-store.ts";
 import { noIdentityDetail } from "../application/env-broken.ts";
 import { rmSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
@@ -476,6 +477,12 @@ export async function buildRealStages(
         const branch = task.branch;
         const confirmed = await confirmOnBase(swept, {
           checks: policy.checks ?? [],
+          // What the base answered is kept on the machine's disk and shared with Verify's comparison (adapters/fs/base-answer-store.ts).
+          answers: {
+            cache: baseAnswerStore(config.stateDir).forRepo(repoPath),
+            image: (await repoImages.ensure(repoPath, undefined, task.id).catch(() => null))?.image ?? "",
+            onAnswer: (answer) => void context.emit?.("build.base_answer", answer).catch(() => {}),
+          },
           base: () => branchBase(worktree, repoPath),
           clone: (sha) => hostBaselineWorkspace.clone(worktree, branch, `${context.runId}-sweepbase`, sha),
           remove: (path) => hostBaselineWorkspace.remove(path),

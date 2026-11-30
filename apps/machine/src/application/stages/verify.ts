@@ -6,6 +6,8 @@ import { approvedPlan, sizeLinesOf } from "../../domain/stage-input.ts";
 import { appendFile, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { alsoOnBase } from "./sweep-baseline.ts";
+import { baseAnswerStore } from "../../adapters/fs/base-answer-store.ts";
+import { type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "../../domain/base-answers.ts";
 
 import { branchBase, branchDiffStat, changedPaths as hostChangedPaths, diffText, gitIdentity as hostGitIdentity } from "../../adapters/git/worktree.ts";
 import { RepoImageError } from "../repo-images.ts";
@@ -92,8 +94,9 @@ export interface VerifyDeps {
     /** A throwaway clone of the card's repository at `sha`, on `branch`: made like the fresh clone Verify runs in, never the card's own folder. */
     clone: (cardPath: string, branch: string, runId: string, sha: string) => Promise<{ path: string }>;
     remove: (path: string) => Promise<void>;
-    /** What was asked, by (base, image, check, files); one for the process by default, so a second card on the same base asks nothing. */
-    cache?: Map<string, BaseAnswer>;
+    /** What was asked, by (base, image, check, command, files). Default: the machine's own store on disk (`<state>/base-answers`), shared with Build's
+     *  comparison and kept across restarts, so a second round or a second card on the same base asks nothing. */
+    cache?: BaseAnswerCache;
   };
   /** Runs finding_classify on a check context; null (or absent) leaves the review's severities unclassified. Read at call time. */
   decide?: Decide | null;
@@ -121,37 +124,13 @@ interface CheckReport {
   skipped?: string;
 }
 
-/** Whether a check fails on the base too, and when that was asked. */
-export interface BaseAnswer {
-  /** The check failed on that commit. */
-  red: boolean;
-  at: number;
-  /** What it printed when it failed (capped), so each card compares its own failing lines with it. */
-  output?: string;
-  /** A check that reads only the code (lint, types, format): its answer lasts `STEADY_TTL_MS`. */
-  steady?: boolean;
-}
+export type { BaseAnswer };
 const SHA = /^[0-9a-f]{40,64}$/;
-const BASE_CACHE_CAP = 500;
 const BASE_CHECK_TIMEOUT_MS = 15 * MINUTE;
-/** A green answer holds for a while (a base commit does not change). A red one is short-lived: the environment it names (a service that was down) is fixed without the image or the commit changing, and the retry must ask again. */
-const GREEN_TTL_MS = 30 * MINUTE;
-const RED_TTL_MS = 2 * MINUTE;
-/** A lint, type or format check reads only the code: no service or network it could be waiting on, so its answer for a (base, image) holds for
- *  hours, red or green, and a merge round's later checks ask nothing again (DISC-53 cloned, installed and linted develop once per round). */
-const STEADY_TTL_MS = 6 * 60 * MINUTE;
-const STEADY_CHECK = /lint|type-?check|check-types|tsc|format|fmt|prettier|eslint|biome/i;
 /** How much of a failing base run is kept to compare against: the end of it, where runners print what failed. */
 const BASE_OUTPUT_CAP = 200_000;
 /** A test file without the turbo package `failingTestFiles` put before it. */
 const unqualified = (file: string): string => file.replace(/^@?[\w.-]+(?:\/[\w.-]+)?:/, "");
-const baseCache = new Map<string, BaseAnswer>();
-const remember = (cache: Map<string, BaseAnswer>, key: string, answer: BaseAnswer): void => {
-  if (cache.size >= BASE_CACHE_CAP) cache.delete(cache.keys().next().value!);
-  cache.set(key, answer);
-};
-const stillFresh = (answer: BaseAnswer | undefined): answer is BaseAnswer => !!answer && Date.now() - answer.at < (answer.steady ? STEADY_TTL_MS : answer.red ? RED_TTL_MS : GREEN_TTL_MS);
-
 /** How much code finding_classify gets around each finding. */
 const EXCERPT_RADIUS = 8;
 const EXCERPT_CAP = 2000;
@@ -488,7 +467,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       const base = await (baseline.base ?? branchBase)(cwd, task.repoPath).catch(() => null);
       if (base && SHA.test(base)) {
         baseSha = base;
-        const cache = baseline.cache ?? baseCache;
+        const cache: BaseAnswerCache = baseline.cache ?? baseAnswerStore(deps.stateDir).forRepo(task.repoPath);
         {
           const also = baseline.also ? await baseline.also().catch(() => null) : null;
           const commits = [base, ...(also && SHA.test(also) && also !== base ? [also] : [])];
@@ -504,8 +483,11 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               // has never hides behind a base whose lint is red (DISC-53's develop had 24 lint errors of its own).
               const seen: string[] = [];
               for (const commit of commits) {
-                const key = [commit, state.image ?? "", r.name, narrowed ? "files" : "whole", files.join(",")].join("\0");
-                let answer = cache.get(key);
+                // A whole check's answer is the same whatever files the change failed on; a narrowed one is the answer for those files.
+                const key = baseAnswerKey({ commit, ...(state.image ? { image: state.image } : {}), name: r.name ?? "", command: attempt.argv.join(" "), files: narrowed ? files : [] });
+                let answer = await cache.get(key);
+                const kept = stillFresh(answer);
+                const said = (result: "hit" | "miss", red?: boolean) => Promise.resolve(context.emit?.("verify.base_answer", { check: r.name ?? "", base: commit, result, ...(red === undefined ? { answered: false } : { red }) })).catch(() => {});
                 // The base run's own time: as long as the check took here, with room, and never less than BASE_CHECK_TIMEOUT_MS (DISC-53: develop's
                 // whole backend suite takes about an hour, and could never answer in 15 minutes).
                 const limit = Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5));
@@ -540,17 +522,20 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                     // The commit could not be asked (no clone, no sandbox): the answer is unknown, so it accounts for nothing.
                     if (signal.aborted) return aborted();
                     baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} could not be asked (${String((error as Error)?.message ?? error).slice(0, 200)}), so it stays the change's`);
+                    await said("miss");
                     continue;
                   }
                   if (signal.aborted) return aborted();
                   // A run that timed out or could not start says nothing.
                   if (ran.code === 127 || (ran.code !== 0 && Date.now() - started >= limit)) {
                     baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} ${ran.code === 127 ? "could not start (exit 127)" : `ran out of its ${Math.round(limit / MINUTE)} minutes`}, so it stays the change's`);
+                    await said("miss");
                     continue;
                   }
-                  answer = { red: ran.code !== 0, at: Date.now(), ...(STEADY_CHECK.test(`${r.name ?? ""} ${attempt.argv.join(" ")}`) ? { steady: true } : {}), ...(ran.code !== 0 ? { output: `${ran.stdout}\n${ran.stderr}`.slice(-BASE_OUTPUT_CAP) } : {}) };
-                  remember(cache, key, answer);
+                  answer = { red: ran.code !== 0, at: Date.now(), ...(isSteadyCheck(r.name ?? "", attempt.argv) ? { steady: true } : {}), ...(ran.code !== 0 ? { output: `${ran.stdout}\n${ran.stderr}`.slice(-BASE_OUTPUT_CAP) } : {}) };
+                  await cache.set(key, answer);
                 }
+                await said(kept ? "hit" : "miss", answer.red);
                 if (!answer.red || !answer.output) {
                   baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} passed there, so its failure is the change's`);
                   continue;
