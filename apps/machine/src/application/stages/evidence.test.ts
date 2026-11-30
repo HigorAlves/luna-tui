@@ -1015,6 +1015,31 @@ describe("evidenceStage", () => {
     expect(asked).toEqual([]);
   });
 
+  it("a skipped browser run (qa: none) shows Verify's own verdict on each scenario, never every scenario as not run", async () => {
+    const cases = [{ title: "Total shows after adding an item", ok: true }, { title: "Empty cart shows zero", ok: false }];
+    const { run, saved } = stage({
+      latestE2e: async () => ({ runId: "e2e-run", detail: { skipped: true, reason: "qa is none for this repository" } }),
+      decideFormat: null,
+      latestFinish: async (_id, name) => (name === "verifying" ? { runId: "v1", detail: { findings: [], cases, checks: [{ name: "unit", cmd: "pnpm test", ok: true, tail: "ok" }] } } : (finishes[name] ?? null)),
+    });
+    await run(taskContext());
+    const pack = (saved[0]![1] as { evidence: { scenarios: { text: string; result: string; test: string | null }[] } }).evidence;
+    expect(pack.scenarios.map((x) => [x.text, x.result])).toEqual([["Total shows after adding an item", "pass"], ["Empty cart shows zero", "fail"]]);
+    // With no tagged test to name, the proof is Verify's review, said so.
+    expect(pack.scenarios.map((x) => x.test)).toEqual(["Verify's review", "Verify's review"]);
+  });
+
+  it("a scenario Verify did not judge stays not run", async () => {
+    const { run, saved } = stage({
+      latestE2e: async () => ({ runId: "e2e-run", detail: { skipped: true, reason: "qa is none" } }),
+      decideFormat: null,
+      latestFinish: async (_id, name) => (name === "verifying" ? { runId: "v1", detail: { findings: [], cases: [{ title: "Total shows after adding an item", ok: true }], checks: [{ name: "unit", cmd: "pnpm test", ok: true, tail: "ok" }] } } : (finishes[name] ?? null)),
+    });
+    await run(taskContext());
+    const pack = (saved[0]![1] as { evidence: { scenarios: { result: string }[] } }).evidence;
+    expect(pack.scenarios.map((x) => x.result)).toEqual(["pass", "not_run"]);
+  });
+
   it("a skipped browser run with no decision wired still falls back to the terminal capture when Verify ran checks", async () => {
     const { run, saved } = stage({
       latestE2e: async () => ({ runId: "e2e-run", detail: { skipped: true, reason: "no web surface detected" } }),

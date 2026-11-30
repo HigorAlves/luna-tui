@@ -101,7 +101,7 @@ interface PreludeFacts {
   manifest: Manifest;
   manifestPath: string | undefined;
   verdict: string;
-  scenarios: { text: string; criterion: string | null; result: string; test: string | null }[];
+  scenarios: { text: string; criterion: string | null; result: string; test: string | null; /** Set when Verify's own case verdict, not a browser row, gave the result. */ provenBy?: "verify" }[];
   artifacts: NonNullable<StageResult["artifacts"]>;
   approvedCount: number;
   /** What is missing from the proof, each as a sentence; the pack's note carries them. */
@@ -176,6 +176,16 @@ async function prelude(deps: EvidenceDeps, context: StageContext): Promise<{ res
   // Only the scenarios the browser run covers can be missing from its manifest or its video: in a plan with layers the others are proven by
   // their tests and judged by Verify (the site card's evidence listed all 23 of them as "no manifest row").
   const inBrowser = new Set(browserCases(approved).map((c) => c.title));
+  // A scenario the browser run did not judge (`qa: none`, or a layer that is not the browser's) shows Verify's own verdict on its case: the review
+  // judged every approved case by title, and showing "not run" beside a green Verify tells the person at the ship gate nothing was proven.
+  const judged = new Map(verifyCasesOf((await deps.latestFinish?.(context.task.id, "verifying").catch(() => null))?.detail?.cases).map((c) => [c.title.trim(), c.ok]));
+  for (const x of scenarios) {
+    const ok = judged.get(x.text.trim());
+    if (x.result !== "not_run" || ok === undefined || !(skippedRun || !inBrowser.has(x.text))) continue;
+    x.result = ok ? "pass" : "fail";
+    x.test ??= "Verify's review";
+    (x as { provenBy?: "verify" }).provenBy = "verify";
+  }
   const noRow = scenarios.filter((x) => x.result === "not_run" && inBrowser.has(x.text)).map((x) => x.text);
   const noChapter = hasVideo ? scenarios.filter((x) => !x.hasChapter && inBrowser.has(x.text)).map((x) => x.text) : [];
   if (noRow.length > 0 && manifestState === "ok") gaps.push(`${noRow.length} approved scenario(s) have no manifest row: ${noRow.join(", ")}`);
@@ -278,6 +288,14 @@ function plainUrl(raw: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** Verify's verdict per case (`detail.cases`: the title the reviewer copied from the approved case, and whether it passed). */
+function verifyCasesOf(value: unknown): { title: string; ok: boolean }[] {
+  return (Array.isArray(value) ? value : []).flatMap((c) => {
+    const item = objectOf(c);
+    return typeof item?.title === "string" && typeof item.ok === "boolean" ? [{ title: item.title, ok: item.ok }] : [];
+  });
 }
 
 /** A scenario's result as the pack stores it: anything the run did not say plainly is a fail, a scenario with no row is `not_run`. */
@@ -399,7 +417,7 @@ export function evidenceStage(deps: EvidenceStageDeps): StageRunner {
     if (commitSha === "") return { outcome: "fail", detail: { step: "evidence", verdict: "missing", artifactCount: 0, error: "the task has no worktree to take the evidence commit from", reason: "the task has no worktree to take the evidence commit from" } };
 
     const approvedScenarioList = approvedScenarios(context.approvals);
-    const scenarioInputs = facts.scenarios.map((x, i) => ({ text: x.text, criterion: x.criterion, result: packResult(x.result), test: x.test, ...(approvedScenarioList[i]?.id !== undefined ? { id: approvedScenarioList[i]!.id } : {}), layer: approvedScenarioList[i]?.layer ?? null }));
+    const scenarioInputs = facts.scenarios.map((x, i) => ({ text: x.text, criterion: x.criterion, result: packResult(x.result), test: x.test, ...(x.provenBy ? { provenBy: x.provenBy } : {}), ...(approvedScenarioList[i]?.id !== undefined ? { id: approvedScenarioList[i]!.id } : {}), layer: approvedScenarioList[i]?.layer ?? null }));
 
     // 2a. What this head made stale: a pack of another commit keeps what the new commit did not touch (a film above all) and makes the rest again.
     const approvedList = approvedScenarios(context.approvals);

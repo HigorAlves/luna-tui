@@ -10,7 +10,7 @@ export interface EvidencePackInput {
   /** The approved plan's rollback and the risk the plan stage graded (the approval's `requested.risk.level`). */
   plan: { rollback?: string | null; risk: Risk | null };
   /** The manifest's rows matched to the approved cases; `test` is the row's first evidence path or the verifying approach. */
-  scenarios: { text: string; criterion: string | null; result: EvidencePack["scenarios"][number]["result"]; test: string | null; /** The scenario's id and layer, from the approved plan: results are counted by layer and the Build Report's tests are found by id. */ id?: string; layer?: ScenarioLayer | null }[];
+  scenarios: { text: string; criterion: string | null; result: EvidencePack["scenarios"][number]["result"]; test: string | null; /** The scenario's id and layer, from the approved plan: results are counted by layer and the Build Report's tests are found by id. */ id?: string; layer?: ScenarioLayer | null; /** Set when Verify's own verdict on the case gave the result (no browser row, no tagged test needed to count it). */ provenBy?: "verify" }[];
   findings: Finding[];
   outOfMap: { path: string; reason: string }[];
   media: EvidencePack["media"];
@@ -63,10 +63,13 @@ function v2Of(report: VerifyReport, media: EvidencePack["media"], input: Evidenc
   const passed = e2eRows.filter((s) => s.result === "pass").length;
   // By layer: the approved scenarios of that layer whose tagged test ended `after: pass`. With no scenario carrying a layer, `unit` is every check Verify ran.
   const layered = input.scenarios.some((s) => s.layer);
+  // A count the machine has: a scenario's tagged test (its `after`), or Verify's own verdict on the case. A layer with no such proof is not counted (null), never 0 of n.
   const byLayer = (layer: ScenarioLayer): { passed: number; total: number } | null => {
     const mine = input.scenarios.filter((s) => s.layer === layer);
-    if (mine.length === 0) return null;
-    const done = mine.filter((s) => s.id !== undefined && input.buildReport?.tests.some((t) => t.scenario === s.id && t.after === "pass")).length;
+    const tagged = (s: (typeof mine)[number]) => input.buildReport?.tests.find((t) => t.scenario === s.id);
+    const known = mine.filter((s) => (s.id !== undefined && tagged(s) !== undefined) || s.provenBy === "verify");
+    if (known.length === 0) return null;
+    const done = known.filter((s) => (s.id !== undefined && tagged(s)?.after === "pass") || (s.provenBy === "verify" && s.result === "pass")).length;
     return { passed: done, total: mine.length };
   };
   return {

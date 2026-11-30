@@ -62,13 +62,13 @@ function mediaLine(pack: EvidencePack, m: EvidencePack["media"][number]): string
 }
 
 const FINDINGS_SHOWN = 20;
-const layerCell = (n: { passed: number; total: number } | null | undefined): string => (n ? `${n.passed}/${n.total}` : "none");
+const layerCell = (n: { passed: number; total: number } | null | undefined, empty = "none"): string => (n ? `${n.passed}/${n.total}` : empty);
 
 /** The results by layer on one line; nothing when the pack has none (a pack from before wave 8). */
 function resultsLine(results: NonNullable<EvidencePack["results"]>): string {
   const e2e = results.e2e ? `${layerCell(results.e2e)}${results.e2e.verdict ? ` (${safe(results.e2e.verdict)})` : ""}` : "none";
   const cover = results.coverageDelta ? `coverage +${results.coverageDelta.added} added, ${results.coverageDelta.covered} covered` : "coverage none";
-  return `**Results** unit ${layerCell(results.unit)} · integration ${layerCell(results.integration)} · e2e ${e2e} · ${cover}`;
+  return `**Results** unit ${layerCell(results.unit, "not counted")} · integration ${layerCell(results.integration, "not counted")} · e2e ${e2e} · ${cover}`;
 }
 
 /** The change in the implementer's words (each flattened) and its size. */
