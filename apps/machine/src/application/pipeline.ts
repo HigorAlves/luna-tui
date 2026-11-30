@@ -66,6 +66,8 @@ import { withTask } from "./task-scope.ts";
 import { buildEntryOf } from "../domain/build-entry.ts";
 import { replanOf } from "../domain/replan.ts";
 import { controlPlaneFiles } from "../domain/control-plane.ts";
+import { NoGateToHoldError, type StopFacts, autoAnswerRecord, autoPlan, clockOf, machineAnswers, openGate, stopSignature, suggestionOf } from "../domain/gate-auto.ts";
+export { NoGateToHoldError };
 import { type OwnersFound, type OwnersState, applyRiskOverride, approvalRule, outsideSatisfied, ownersStateOf, ruleFiles, sameName } from "../domain/approvers.ts";
 import { bareLink } from "../domain/jira-link.ts";
 import { findJiraKey, issueUrl } from "./jira.ts";
@@ -2513,6 +2515,7 @@ export class Pipeline {
     }
     await this.rearmPaused();
     await this.autoApprovePlans();
+    await this.answerEscalations();
     await this.releaseHeld();
     await this.probeShipGates();
     await this.fillSlots();
@@ -3329,6 +3332,9 @@ export class Pipeline {
     const { step, logged, recorded } = await this.store.withTaskLock(id, async (task, tx) => {
       if (extra.onlyFrom && !extra.onlyFrom.has(task.state)) throw new TaskMovedError(id, task.state, extra.onlyFrom);
       const step = transition(task, event);
+      // An escalated gate says what it needs to be answered: the contract's fields, and whether and when the machine will answer it.
+      const opened = step.effect.kind === "wait" && step.effect.gate === "escalated" ? await this.openEscalatedGate(task, step, extra.detail ?? {}) : null;
+      if (opened) step.reason = opened.reason;
       const open = extra.decision ? await tx.findOpenApproval(id) : null;
       await extra.guard?.(open);
       // Approving the plan adopts triage's criteria: the ticket's, refined and added to.
@@ -3370,11 +3376,13 @@ export class Pipeline {
           response: extra.decision.response ?? null,
         });
       }
+      // The ship gate lists what the machine answered by itself on this card, so the person who merges sees it.
+      const shipRecord = step.effect.kind === "wait" && step.effect.gate === "awaiting_ship" ? autoAnswerRecord(await this.store.listApprovals(id)) : null;
       if (step.effect.kind === "wait") {
         await tx.insertApproval({
           taskId: id,
           kind: step.effect.gate,
-          requested: { ...extra.detail, ...(BEFORE_BUILD.has(step.effect.gate as TaskState) && cardOf(task).ticketChanged ? { ticketChanged: cardOf(task).ticketChanged } : {}), ...(step.reason ? { reason: step.reason } : {}), ...(step.escalation ? { escalation: step.escalation } : {}), ...(step.failures ? { failures: step.failures } : {}) },
+          requested: { ...extra.detail, ...(BEFORE_BUILD.has(step.effect.gate as TaskState) && cardOf(task).ticketChanged ? { ticketChanged: cardOf(task).ticketChanged } : {}), ...(step.reason ? { reason: step.reason } : {}), ...(step.escalation ? { escalation: step.escalation } : {}), ...(step.failures ? { failures: step.failures } : {}), ...(opened ? opened.fields : {}), ...(shipRecord ? { autoAnswers: shipRecord } : {}) },
         });
       }
       return { step, logged, recorded };
@@ -3389,6 +3397,97 @@ export class Pipeline {
       await this.postQuestionsOnce(id, asked as Array<{ question: string; recommended: string | null }>, "machine");
     }
     return step;
+  }
+
+  /** The fields an escalated gate opens with, beyond what the stage put in its detail: see `openGate`. */
+  private async openEscalatedGate(task: TaskRow, step: Step, detail: Record<string, unknown>): Promise<{ reason: string; fields: Record<string, unknown> }> {
+    const config = (await this.policyFor(task.repoPath)).factory.gates.escalated;
+    const requested = { ...detail, ...(step.failures ? { failures: step.failures } : {}) };
+    const facts: StopFacts = { escalation: step.escalation ?? (typeof detail.escalation === "string" ? detail.escalation : undefined), reason: step.reason ?? (typeof detail.reason === "string" ? detail.reason : ""), resumeTo: step.resumeTo, route: task.route, requested, untrusted: gateUntrusted(task) };
+    const opened = openGate({ facts, config, approvals: await this.store.listApprovals(task.id), now: new Date() });
+    const { reason, options, fault, failing, tried, auto, autoOff } = opened.requested;
+    return { reason: opened.reason, fields: { reason, options, fault, ...(failing !== undefined ? { failing } : {}), ...(tried !== undefined ? { tried } : {}), auto, ...(autoOff !== undefined ? { autoOff } : {}) } };
+  }
+
+  /** The stop an open escalated gate is, and whether and when the machine will answer it, read from the row and the card as they are now. */
+  private async autoVerdict(task: TaskRow, open: ApprovalRow, approvals: ApprovalRow[]): Promise<{ facts: StopFacts; planned: ReturnType<typeof autoPlan>; signature: string }> {
+    const config = (await this.policyFor(task.repoPath)).factory.gates.escalated;
+    const requested = open.requested;
+    const facts: StopFacts = { escalation: typeof requested.escalation === "string" ? requested.escalation : undefined, reason: typeof requested.reason === "string" ? requested.reason : "", resumeTo: task.resumeTo, route: task.route, requested, untrusted: gateUntrusted(task) };
+    const signature = stopSignature(facts);
+    const history = machineAnswers(approvals);
+    // The wait counts from the row: when the gate opened, or when a person last took a hold off it. Nothing is kept in memory.
+    const from = typeof requested.autoFrom === "string" && !Number.isNaN(Date.parse(requested.autoFrom)) ? new Date(requested.autoFrom) : open.createdAt;
+    const held = (requested.auto as { held?: unknown } | null | undefined)?.held === true;
+    return { facts, signature, planned: autoPlan({ facts, openedAt: from, config: clockOf(config), sameStop: history.bySignature.get(signature) ?? 0, onCard: history.total, held }) };
+  }
+
+  /**
+   * The supervisor's pass over the escalated gates nobody answered: each one that is due is answered by the machine (see `answerEscalation`). Returns how
+   * many it answered. `now` is the clock; a gate's due time comes from its row, so a restart loses nothing.
+   */
+  async answerEscalations(now: Date = new Date()): Promise<number> {
+    let answered = 0;
+    for (const task of await this.store.findStuckTasks(new Set<TaskState>(["escalated"]))) {
+      const open = (await this.store.listApprovals(task.id)).find((a) => a.kind === "escalated" && a.decision === null);
+      if (!open) continue;
+      if (await this.answerEscalation(task.id, open.id, now).catch((error: unknown) => (console.error(`could not answer the escalation of task ${task.id}`, error), false))) answered++;
+    }
+    return answered;
+  }
+
+  /**
+   * Answers one escalated gate as the machine, when it is due and the machine may: the card resumes exactly as it does on a person's approve, with the
+   * suggestion as the decision's reason (which is how a person's note reaches the next run). It is a compare-and-set under the card's row lock: the gate
+   * must still be the open one, still escalated, still not held; a person's answer that landed first leaves it false, and one that lands after finds the
+   * card moved. Never grants what an approve by a person grants beyond a retry: see `STOPS`, and `lastGoAhead`, which skips these answers.
+   */
+  async answerEscalation(id: string, approvalId: string, now: Date = new Date()): Promise<boolean> {
+    const task = await this.store.getTask(id);
+    if (!task || task.state !== "escalated") return false;
+    const approvals = await this.store.listApprovals(id);
+    const open = approvals.find((a) => a.id === approvalId && a.kind === "escalated" && a.decision === null);
+    if (!open) return false;
+    const { facts, planned, signature } = await this.autoVerdict(task, open, approvals);
+    if (!("auto" in planned) || planned.auto.held === true || now.getTime() < Date.parse(planned.auto.at)) return false;
+    const { auto } = planned;
+    const suggestion = suggestionOf(facts);
+    const payload = { approval: approvalId, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature };
+    try {
+      await this.dispatch(id, { type: "approved" }, {
+        decision: { decision: "approved", ...(suggestion ? { reason: suggestion } : {}), response: { by: "machine", auto: true, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature } },
+        onlyFrom: new Set<TaskState>(["escalated"]),
+        guard: async (gate) => {
+          const held = (gate?.requested.auto as { held?: unknown } | null | undefined)?.held === true;
+          if (!gate || gate.id !== approvalId || gate.kind !== "escalated" || gate.decision !== null || held) throw new TaskMovedError(id, "escalated", ["escalated"]);
+        },
+        record: [{ kind: "gate.auto_answered", payload }],
+      });
+      return true;
+    } catch (error) {
+      // A person's answer won: nothing was answered twice.
+      if (error instanceof TaskMovedError || error instanceof TransitionError) return false;
+      throw error;
+    }
+  }
+
+  /** A person asks the open escalated gate to wait (`hold`), or to go back to the clock, which then counts its wait afresh. A gate with no automatic answer has nothing to hold. */
+  async holdGate(id: string, hold: boolean): Promise<TaskRow> {
+    const before = await this.get(id);
+    const afterMinutes = (await this.policyFor(before.repoPath)).factory.gates.escalated.auto_after_minutes;
+    const recorded = await this.store.withTaskLock(id, async (task, tx) => {
+      const open = task.state === "escalated" ? await tx.findOpenApproval(id) : null;
+      if (!open || open.kind !== "escalated") throw new NoGateToHoldError(id);
+      const auto = open.requested.auto as (Record<string, unknown> & { held?: boolean }) | null | undefined;
+      if (!auto || (auto.held === true) === hold) return null;
+      const now = new Date();
+      const { held: _was, ...rest } = auto;
+      const next = hold ? { ...auto, held: true } : { ...rest, at: new Date(now.getTime() + afterMinutes * 60_000).toISOString() };
+      await tx.updateApprovalRequested(open, { ...open.requested, auto: next, ...(hold ? {} : { autoFrom: now.toISOString() }) });
+      return tx.recordEvent({ taskId: id, kind: hold ? "gate.held" : "gate.released", stageRunId: null, payload: { approval: open.id } });
+    });
+    if (recorded) this.onEvent(recorded);
+    return this.get(id);
   }
 
   /** Logs the `task.questions` row for these questions unless the task already has one for the same texts (a triage re-run after a crash asks the same). */
@@ -3606,7 +3705,8 @@ export class Pipeline {
 
   /** When a person last approved an escalation of this card (epoch ms; 0 for never): the loop guards count from there, since the approval asks for a retry. */
   private async lastGoAhead(id: string): Promise<number> {
-    const approved = (await this.store.listApprovals(id)).filter((a) => a.kind === "escalated" && a.decision === "approved" && a.decidedAt !== null).map((a) => a.decidedAt!.getTime());
+    // The machine's own answers are no go-ahead: only a person's approve gives the guards their fresh start.
+    const approved = (await this.store.listApprovals(id)).filter((a) => a.kind === "escalated" && a.decision === "approved" && a.decidedAt !== null && a.response?.by !== "machine").map((a) => a.decidedAt!.getTime());
     return approved.length > 0 ? Math.max(...approved) : 0;
   }
 
@@ -3981,6 +4081,11 @@ export class Pipeline {
   ): Promise<void> {
     this.onEvent(await this.store.recordEvent({ taskId, kind, payload, stageRunId }));
   }
+}
+
+/** A card whose text came from a stranger or from the notch: the machine never answers its stops. */
+function gateUntrusted(task: TaskRow): boolean {
+  return trustOf(task) === "untrusted" || task.source?.kind === "notch";
 }
 
 /** Whether an escalation's gate is Build's spent budget: the pipeline's own check (`budget.spent`) or the tests step's (`budgetSpent`). */

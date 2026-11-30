@@ -69,6 +69,8 @@ export interface StopFacts {
   route: TaskRoute;
   /** The gate's `requested` payload as the stage and the pipeline made it. */
   requested: Record<string, unknown>;
+  /** The card's text came from a stranger (`trustOf`), or from the Luna Notch: a person answers every stop of it. */
+  untrusted?: boolean;
 }
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -84,7 +86,8 @@ export function stopKindOf(facts: StopFacts): StopKind {
   // Build's spent budget has been labelled `too_complex`: the number says what it is, whatever the label.
   if (budgetSpent(facts)) return "budget";
   if (facts.resumeTo === "shipping" || facts.resumeTo === "awaiting_ship") return "ship";
-  if (facts.escalation && facts.escalation in STOPS) return facts.escalation as StopKind;
+  // `other` is what Build's decision calls a stop it has no type for, the machine's own caps included: their sentence says what they are.
+  if (facts.escalation && facts.escalation !== "other" && facts.escalation in STOPS) return facts.escalation as StopKind;
   const reason = facts.reason.trim();
   if (/^aborted$/i.test(reason)) return "aborted";
   if (/^stopped$/i.test(reason)) return "stopped";
@@ -167,6 +170,7 @@ export function autoPlan(input: AutoPlanInput): { auto: GateAuto } | { autoOff: 
   if (config.afterMinutes <= 0) return { autoOff: "automatic answers are off (gates.escalated.auto_after_minutes: 0)" };
   if (config.max <= 0) return { autoOff: "automatic answers are off (gates.escalated.auto_max: 0)" };
   const kind = stopKindOf(facts);
+  if (facts.untrusted === true) return { autoOff: "a card from an untrusted source: only a person answers its stops" };
   const person = personReason(facts, kind);
   if (person) return { autoOff: person };
   if (input.onCard >= config.cardMax) return { autoOff: `answered ${config.cardMax} times by itself on this card, the most it may` };
@@ -208,4 +212,60 @@ export function explainGate(facts: StopFacts): Pick<GatePayload, "reason" | "opt
   const failing = str(facts.requested.failing) || lastFailure;
   const tried = strings(facts.requested.tried);
   return { reason, options, fault, ...(failing ? { failing } : {}), ...(tried.length > 0 ? { tried } : {}) };
+}
+
+/** The automatic answers a card already had: the escalated gates the machine itself approved, in all and by the signature of the stop they answered. */
+export function machineAnswers(approvals: ReadonlyArray<{ kind: string; decision: string | null; response: Record<string, unknown> | null }>): { total: number; bySignature: Map<string, number> } {
+  const bySignature = new Map<string, number>();
+  let total = 0;
+  for (const a of approvals) {
+    if (a.kind !== "escalated" || a.decision !== "approved" || a.response?.by !== "machine") continue;
+    total += 1;
+    const signature = typeof a.response.signature === "string" ? a.response.signature : "";
+    bySignature.set(signature, (bySignature.get(signature) ?? 0) + 1);
+  }
+  return { total, bySignature };
+}
+
+/** A person asked to hold a gate that is not open, or that is not an escalation. */
+export class NoGateToHoldError extends Error {
+  constructor(readonly taskId: string) {
+    super(`task ${taskId} has no open escalated gate to hold`);
+    this.name = "NoGateToHoldError";
+  }
+}
+
+/** The automatic answers for the ship gate's record: how many, and one line each (what stopped, what the machine did). */
+export function autoAnswerRecord(approvals: ReadonlyArray<{ kind: string; decision: string | null; response: Record<string, unknown> | null; requested: Record<string, unknown>; decidedAt: Date | null }>): { count: number; lines: string[] } | null {
+  const answered = approvals.filter((a) => a.kind === "escalated" && a.decision === "approved" && a.response?.by === "machine");
+  if (answered.length === 0) return null;
+  const lines = answered.slice(-20).map((a) => {
+    const stopped = cleanReason(str(a.requested.reason)) || "a stop";
+    const did = str(a.response?.suggestion) || "ran the stage again";
+    return `${a.decidedAt ? `${a.decidedAt.toISOString().slice(0, 16).replace("T", " ")} ` : ""}stopped: ${stopped.slice(0, 160)}; the machine: ${did.slice(0, 160)}`;
+  });
+  return { count: answered.length, lines };
+}
+
+/** The gate's configured clock, as `gates.escalated` in luna.yaml names it. */
+export interface GateClock {
+  auto_after_minutes: number;
+  auto_max: number;
+  auto_card_max: number;
+}
+
+export const clockOf = (config: GateClock): AutoPlanInput["config"] => ({ afterMinutes: config.auto_after_minutes, max: config.auto_max, cardMax: config.auto_card_max });
+
+/**
+ * What an escalated gate's payload is when it opens: the stage's own detail, the contract's fields completed (`reason`, `options`, `fault`, `failing`,
+ * `tried`) and the automatic answer's plan (`auto`) or why there is none (`auto: null`, `autoOff`). The cleaned reason is returned too: the card and its
+ * event say the same sentence the gate does.
+ */
+export function openGate(input: { facts: StopFacts; config: GateClock; approvals: Parameters<typeof machineAnswers>[0]; now: Date }): { requested: Record<string, unknown>; reason: string } {
+  const explained = explainGate(input.facts);
+  const requested = { ...input.facts.requested, ...explained };
+  const facts: StopFacts = { ...input.facts, requested };
+  const history = machineAnswers(input.approvals);
+  const planned = autoPlan({ facts, openedAt: input.now, config: clockOf(input.config), sameStop: history.bySignature.get(stopSignature(facts)) ?? 0, onCard: history.total, held: false });
+  return { requested: { ...requested, ...("auto" in planned ? { auto: planned.auto } : { auto: null, autoOff: planned.autoOff }) }, reason: explained.reason ?? input.facts.reason };
 }

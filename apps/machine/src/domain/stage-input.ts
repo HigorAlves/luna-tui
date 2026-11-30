@@ -298,6 +298,8 @@ export function buildStageInput(opts: {
         decision: a.decision as string,
         reason: a.reason,
         answers: (a.response?.answers ?? {}) as Record<string, string>,
+        // The machine's own answer to an escalated gate (its suggestion, after a wait) says so; a person's has no mark.
+        ...(a.response?.by === "machine" ? { by: "machine" as const } : {}),
       })),
     bridge: opts.bridge ?? [],
     priorFindings: opts.priorFindings.filter((f) => f.confidence >= PRIOR_FINDING_CONFIDENCE),
