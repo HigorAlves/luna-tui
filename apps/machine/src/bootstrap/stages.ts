@@ -84,6 +84,7 @@ import { judgeRedCheck } from "../application/stages/build-watch.ts";
 import { runChecks, runSweep } from "../application/stages/sweep.ts";
 import { confirmOnBase } from "../application/stages/sweep-baseline.ts";
 import { baseAnswerStore } from "../adapters/fs/base-answer-store.ts";
+import { ensurePrepared, withPrepare } from "../application/prepare.ts";
 import { noIdentityDetail } from "../application/env-broken.ts";
 import { rmSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
@@ -268,8 +269,10 @@ export async function buildRealStages(
     },
   });
   // The machine installs from the lockfile before a stage that writes, and before a check on a card's workspace (Verify's fresh one included).
-  const install = (input: InstallInput): Promise<InstallOutcome> =>
+  const installOnly = (input: InstallInput): Promise<InstallOutcome> =>
     ensureInstalled({ stateDir: config.stateDir, policies, containerEnvOf, repoImages, imageId, lockfilesAt, nestedLockfilesAt, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles, configChanged: (i) => configFilesChanged({ cardBlobs: (w, c, names) => lockfilesAt(w, c, names), userBlobs: (r, c, names) => blobsAtRepo(r, c, names), baseOf: (w, r) => branchBase(w, r) }, i) }, input);
+  // After a successful install, the repository's own `sandbox.prepare` commands run once in the same clone (application/prepare.ts); none set, nothing runs.
+  const install = withPrepare(installOnly, (input) => ensurePrepared({ stateDir: config.stateDir, policies, containerEnvOf, repoImages, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles }, input));
   const installFor = async (options: { repoPath?: string; cwd?: string; trust?: Trust; signal?: AbortSignal }): Promise<void> => {
     if (options.repoPath && options.cwd && isClone(options.cwd)) {
       const installed = await install({ taskId: "_checks", repoPath: options.repoPath, workspace: options.cwd, commit: await headCommit(options.cwd), ...(options.trust ? { trust: options.trust } : {}), ...(options.signal ? { signal: options.signal } : {}) });
