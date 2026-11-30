@@ -3,7 +3,7 @@
 // the only remotes and the push settings copied from the user's repository; the host runs git only there, with
 // `W` as the work tree. Whatever a container leaves in `W` (its own `.git` included) is data, never configuration.
 import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { exec, execOrThrow } from "../process/exec.ts";
 import { at, machineGitDir, machineRepoRoot } from "./machine-repo.ts";
@@ -336,6 +336,24 @@ export function removeClone(path: string): void {
   rmSync(machineGitDir(path), { recursive: true, force: true });
 }
 
+/** The folders the machine makes beside a card's own, `<card>.base-<sha>` (kept across rounds) and `<card>.verify-<run>` (kept on an escalation),
+ *  removed with their repositories when the card ends. Another card's folders, even one whose name starts with this one's, are never touched. */
+export async function removeCardSiblings(cardPath: string): Promise<void> {
+  const dir = dirname(cardPath);
+  const prefix = `${basename(cardPath)}.`;
+  let names: string[] = [];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    const rest = name.slice(prefix.length);
+    if (/^(base|verify)-[A-Za-z0-9]+$/.test(rest)) removeClone(join(dir, name));
+  }
+}
+
 /**
  * A new workspace at exactly `sha`, on `branch`, in a new folder: where Verify and fixes run. Its repository is cloned
  * from the card's (both the machine's), so nothing is shared with it, and takes the card's origin and push settings.
@@ -414,15 +432,22 @@ export const hostFreshWorkspace = {
  * card's folder as `<card>.base-<run>`. Made like Verify's fresh one, from the card's own repository, so nothing is shared with it.
  */
 export const hostBaselineWorkspace = {
-  async clone(cardPath: string, branch: string, runId: string, sha: string): Promise<{ path: string }> {
-    const path = `${cardPath}.base-${runId.replace(/[^A-Za-z0-9]/g, "").slice(0, 48)}`;
+  /** One per base commit, beside the card's folder as `<card>.base-<sha>`: a later round on the same base reuses it, its tracked files put back as
+   *  committed and its untracked ones removed, while what is ignored (the install, build output) stays, so the install is skipped (DISC-53: every
+   *  round cloned and installed develop again). Removed with the card's workspace when the card ends. `_runId` is kept for the callers' shape. */
+  async clone(cardPath: string, branch: string, _runId: string, sha: string): Promise<{ path: string }> {
+    const path = `${cardPath}.base-${sha.replace(/[^0-9a-f]/g, "").slice(0, 12)}`;
+    if (isClone(path) && (await headCommit(path).catch(() => null)) === sha) {
+      const reset = await exec("git", [...HOST_GIT, ...at(path), "reset", "--hard", "--quiet", sha]);
+      const cleaned = await exec("git", [...HOST_GIT, ...at(path), "clean", "-fdq"]);
+      if (reset.code === 0 && cleaned.code === 0) return { path };
+    }
     removeClone(path);
     await freshClone(cardPath, sha, branch, path);
     return { path };
   },
-  async remove(path: string): Promise<void> {
-    removeClone(path);
-  },
+  /** Kept for the card's next round on the same base; the card's end removes it (`releaseWorktree`). */
+  async remove(_path: string): Promise<void> {},
 };
 
 /**

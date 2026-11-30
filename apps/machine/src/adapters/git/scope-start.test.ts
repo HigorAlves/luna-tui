@@ -1,13 +1,13 @@
 // Where Build's scope is measured from once the base was merged into the branch (DISC-53): the merge round records the base's tip, and measured
 // from there every file the card ever added, the tests commit's scenario tests among them, read as "changed after the tests commit".
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ensureClone, hostFreshWorkspace } from "./clone.ts";
+import { ensureClone, hostBaselineWorkspace, hostFreshWorkspace, removeCardSiblings } from "./clone.ts";
 import { configureMachineRepos, machineGitDir } from "./machine-repo.ts";
 import { BASE_REF, reformattedSince, scopeStartOf } from "./worktree.ts";
 
@@ -100,5 +100,44 @@ describe("Verify's fresh clone on a resumed run", () => {
     expect(existsSync(join(again.path, "in-progress.txt"))).toBe(true);
     await hostFreshWorkspace.make(c.workspace.path, "card", "run-9");
     expect(existsSync(join(first.path, "in-progress.txt"))).toBe(false);
+  });
+});
+
+describe("the base clone a failing check is asked again in", () => {
+  it("is one per base commit, reused by later rounds with its install kept and the tree as committed, and not removed when a round ends (DISC-53: each round cloned and installed develop again)", async () => {
+    const c = await card();
+    const sha = c.start;
+    const first = await hostBaselineWorkspace.clone(c.workspace.path, "card", "run-1", sha);
+    // A round leaves an install (ignored), an edit to a tracked file and a stray file behind.
+    mkdirSync(join(first.path, "node_modules", "pkg"), { recursive: true });
+    writeFileSync(join(first.path, "node_modules", "pkg", "index.js"), "installed\n");
+    // Ignored as a repository's own .gitignore would ignore it.
+    mkdirSync(join(machineGitDir(first.path), "info"), { recursive: true });
+    writeFileSync(join(machineGitDir(first.path), "info", "exclude"), "node_modules\n");
+    writeFileSync(join(first.path, "scenario.test.ts"), "edited by a run\n");
+    writeFileSync(join(first.path, "stray.txt"), "left by a run\n");
+    await hostBaselineWorkspace.remove(first.path);
+    expect(existsSync(first.path)).toBe(true);
+    const again = await hostBaselineWorkspace.clone(c.workspace.path, "card", "run-2", sha);
+    expect(again.path).toBe(first.path);
+    expect(existsSync(join(again.path, "node_modules", "pkg", "index.js"))).toBe(true);
+    expect(readFileSync(join(again.path, "scenario.test.ts"), "utf8")).toBe("test('S1', () => {})\n");
+    expect(existsSync(join(again.path, "stray.txt"))).toBe(false);
+  });
+});
+
+describe("what the card leaves beside its folder", () => {
+  it("goes with the card: its base clones and its Verify clones, never another card's (DISC-53: base clones are kept across rounds now)", async () => {
+    const c = await card();
+    const base = await hostBaselineWorkspace.clone(c.workspace.path, "card", "run-1", c.start);
+    const verify = await hostFreshWorkspace.make(c.workspace.path, "card", "run-1");
+    const other = `${c.workspace.path}-other.base-123456789abc`;
+    mkdirSync(other, { recursive: true });
+    await removeCardSiblings(c.workspace.path);
+    expect(existsSync(base.path)).toBe(false);
+    expect(existsSync(machineGitDir(base.path))).toBe(false);
+    expect(existsSync(verify.path)).toBe(false);
+    expect(existsSync(other)).toBe(true);
+    expect(existsSync(c.workspace.path)).toBe(true);
   });
 });

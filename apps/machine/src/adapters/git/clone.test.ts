@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { bringBack, copiedSettings, hostBaselineWorkspace, inUseClones, removeLeftovers, ensureClone, ensurePrClone, syncPrHead, freshClone, isClone, isFreshWorkspace, moveToClone, publishBranch, readCopy, removeClone, reviewClone, localPrDiff, ownCommitsSince, unpushedCommits } from "./clone.ts";
+import { bringBack, copiedSettings, ensureClone, ensurePrClone, freshClone, hostBaselineWorkspace, inUseClones, isClone, isFreshWorkspace, localPrDiff, moveToClone, ownCommitsSince, publishBranch, readCopy, removeCardSiblings, removeClone, removeLeftovers, reviewClone, syncPrHead, unpushedCommits } from "./clone.ts";
 import { configureMachineRepos, machineGitDir, machineRepoRoot } from "./machine-repo.ts";
 import { branchBase, changedPaths, commitAll, ensureWorktree, nestedLockfilesAt, removeWorktree, scopeStartOf, workspaceFor } from "./worktree.ts";
 
@@ -377,14 +377,16 @@ describe("a fresh workspace for Verify and fixes", () => {
     expect(existsSync(join(path, ".git"))).toBe(false);
   });
 
-  it("makes a throwaway workspace at the base beside the card's, without the card's change, and removes it with its repository", async () => {
+  it("makes a workspace at the base beside the card's, one per base commit, without the card's change; it outlives the round and goes with the card's siblings", async () => {
     const { workspace, sha } = await card();
     const base = wgit(workspace.path, "rev-parse", `${sha}~1`);
     const made = await hostBaselineWorkspace.clone(workspace.path, workspace.branch, "run-1-base", base);
-    expect(made.path).toBe(`${workspace.path}.base-run1base`);
+    expect(made.path).toBe(`${workspace.path}.base-${base.slice(0, 12)}`);
     expect(wgit(made.path, "rev-parse", "HEAD")).toBe(base);
     expect(existsSync(join(made.path, "b.txt"))).toBe(false);
     await hostBaselineWorkspace.remove(made.path);
+    expect(existsSync(made.path)).toBe(true);
+    await removeCardSiblings(workspace.path);
     expect(existsSync(made.path)).toBe(false);
     expect(existsSync(machineGitDir(made.path))).toBe(false);
   });

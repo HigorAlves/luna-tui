@@ -2,7 +2,7 @@
 // and the nightly sweep both go through it, so neither can drop work the other would keep.
 import { resolve } from "node:path";
 
-import { isClone, unpushedCommits } from "../adapters/git/clone.ts";
+import { isClone, removeCardSiblings, unpushedCommits } from "../adapters/git/clone.ts";
 import { removeWorktree } from "../adapters/git/worktree.ts";
 
 export type WorktreeRelease = { kind: "removed" } | { kind: "kept"; reason: string };
@@ -23,5 +23,7 @@ export async function releaseWorktree(repoPath: string, worktreePath: string, op
   const reason = await worktreeKeepReason(repoPath, worktreePath, openHolder);
   if (reason) return { kind: "kept", reason };
   await removeWorktree(repoPath, worktreePath);
+  // What the machine kept beside it goes too: its base clones (one per base commit, kept across rounds) and Verify clones kept on an escalation.
+  await removeCardSiblings(worktreePath);
   return { kind: "removed" };
 }
