@@ -22,7 +22,7 @@ import { SecretsMissingError } from "../../adapters/docker/docker.ts";
 import type { ExecResult } from "../../adapters/process/exec.ts";
 import { type GraphJson, blastRadius } from "../../domain/blast-radius.ts";
 import { failingTestFiles, narrowedArgv, touchesChange } from "../../domain/base-rerun.ts";
-import { checkCommand, selectChecks, skippedReason } from "../../domain/checks.ts";
+import { checkCommand, reachOf, selectChecks, skippedReason } from "../../domain/checks.ts";
 import { type Trust, trustOf } from "../../domain/trust.ts";
 import { addedLineNumbers, coverageFinding, mutationFinding, parseLcov, parseMutationScore, patchCoverage } from "../../domain/coverage.ts";
 import { type EnvRecord, compareEnv } from "../../domain/env-hash.ts";
@@ -261,7 +261,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     if (declared) {
       changedFiles = task.repoPath ? await changed(cwd, task.repoPath) : null;
       state.radius = task.repoPath ? await radiusOf(task.repoPath, changedFiles) : [];
-      const selected = selectChecks(declared, changedFiles ? [...changedFiles, ...state.radius] : null);
+      const selected = selectChecks(declared, reachOf(changedFiles, state.radius));
       selectedChecks = selected;
       commands = selected.map(checkCommand);
       for (const check of declared) if (!selected.includes(check)) skipped.push({ name: check.name, skipped: skippedReason(check) });
