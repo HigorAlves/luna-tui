@@ -105,6 +105,8 @@ export const FactoryConfigInput = {
     env_flake_retries: count(5).optional(),
     ci_flaky_reruns: count(5).optional(),
     auto_rebase: count(5).optional(),
+    /** Names of environment variables the repository's own tools read for a cache directory (a build tool's cache folder). The machine points each at its own folder in a volume that only Verify's check containers mount, one per card and role. Only a name: never a path or a value. */
+    cache_env: z.array(SecretNameSchema).max(8).optional(),
     e2e: section({
       deploy: section({ command: opaque.nullable().optional(), url_pattern: previewPattern.nullable().optional(), health_check: urlPath.optional(), timeout_minutes: minutes(120).optional(), secrets: secrets.optional() }).nullable().optional(),
       start: section({ command: opaque.nullable().optional(), port: z.number().int().min(1).max(65535).optional(), ready: urlPath.optional(), ready_timeout_s: z.number().int().min(1).max(900).optional(), secrets: secrets.optional() }).nullable().optional(),
@@ -181,7 +183,7 @@ export interface FactoryConfig {
   size: { target_loc: [number, number]; hard_limit_loc: number; max_children: number; max_rounds: number; depth: number };
   build: { max_iterations: number; max_tokens: number; max_minutes: number; backoff_minutes: [number, number]; regression_full_suite_minutes: number };
   sandbox: { cpu: number; memory_gb: number; keep_hours: number; egress: { allow: string[]; registries: "install" | "always" }; install: { run: "on" | "off"; scripts: "off" | "on" }; image: { base: string | null }; prepare: string[] };
-  verify: { coverage_drop_max: number; mutation: { command: string | null; min_score: number }; build_rounds: number; e2e_rounds: number; ci_rounds: number; env_flake_retries: number; ci_flaky_reruns: number; auto_rebase: number; e2e: { deploy: { command: string | null; url_pattern: string | null; health_check: string; timeout_minutes: number; secrets: string[] }; start: { command: string | null; port: number; ready: string; ready_timeout_s: number; secrets: string[] }; seed: { command: string | null; secrets: string[] } } };
+  verify: { coverage_drop_max: number; mutation: { command: string | null; min_score: number }; build_rounds: number; e2e_rounds: number; ci_rounds: number; env_flake_retries: number; ci_flaky_reruns: number; auto_rebase: number; cache_env: string[]; e2e: { deploy: { command: string | null; url_pattern: string | null; health_check: string; timeout_minutes: number; secrets: string[] }; start: { command: string | null; port: number; ready: string; ready_timeout_s: number; secrets: string[] }; seed: { command: string | null; secrets: string[] } } };
   evidence: { video_budget_s: number; regenerate: number; tts: { voice: string | null; language: string | null }; storage: "release_asset" | "local"; retention_days: number };
   economy: EconomyConfig;
   ship: { preview: "off" | "on"; auto_merge: "off" | "low" | "medium_when_review_required" | "medium"; merge: { method: "squash" | "merge" | "rebase"; queue: boolean; delete_branch: boolean; commit_template: string | null }; release_owners: string[]; stale_days: number; sla: { reminder_days: number; escalate_days: number }; poll_minutes: number };
@@ -204,7 +206,7 @@ export const FACTORY_DEFAULTS: FactoryConfig = {
   size: { target_loc: [1000, 2000], hard_limit_loc: 2500, max_children: 8, max_rounds: 3, depth: 2 },
   build: { max_iterations: 15, max_tokens: 2_000_000, max_minutes: 90, backoff_minutes: [1, 30], regression_full_suite_minutes: 10 },
   sandbox: { cpu: 2, memory_gb: 4, keep_hours: 24, egress: { allow: [], registries: "always" }, install: { run: "on", scripts: "off" }, image: { base: null }, prepare: [] },
-  verify: { coverage_drop_max: 0.5, mutation: { command: null, min_score: 0.6 }, build_rounds: 1, e2e_rounds: 3, ci_rounds: 3, env_flake_retries: 1, ci_flaky_reruns: 2, auto_rebase: 1, e2e: { deploy: { command: null, url_pattern: null, health_check: "/", timeout_minutes: 15, secrets: [] }, start: { command: null, port: 3000, ready: "/", ready_timeout_s: 120, secrets: [] }, seed: { command: null, secrets: [] } } },
+  verify: { coverage_drop_max: 0.5, mutation: { command: null, min_score: 0.6 }, build_rounds: 1, e2e_rounds: 3, ci_rounds: 3, env_flake_retries: 1, ci_flaky_reruns: 2, auto_rebase: 1, cache_env: [], e2e: { deploy: { command: null, url_pattern: null, health_check: "/", timeout_minutes: 15, secrets: [] }, start: { command: null, port: 3000, ready: "/", ready_timeout_s: 120, secrets: [] }, seed: { command: null, secrets: [] } } },
   evidence: { video_budget_s: 240, regenerate: 1, tts: { voice: null, language: null }, storage: "release_asset", retention_days: 180 },
   economy: { loop_guard: "on", facts: "on", tool_prune: "propose", propose_every: 3, promote_cards: 5, guard: { judge_confidence: 0.7, redirects: 1, backstop_mult: 2.5, envelope_min_samples: 5, repeat_stop: 5 }, prune: { runs: 10, min_cards: 2, cards: 5 } },
   ship: { preview: "off", auto_merge: "medium_when_review_required", merge: { method: "squash", queue: true, delete_branch: true, commit_template: null }, release_owners: [], stale_days: 14, sla: { reminder_days: 2, escalate_days: 5 }, poll_minutes: 5 },
@@ -230,7 +232,7 @@ export const CONSUMED_FROM: Readonly<Record<string, number>> = {
   "build.max_iterations": 10, "build.max_tokens": 10, "build.max_minutes": 10, "build.backoff_minutes": 10, "build.regression_full_suite_minutes": 10,
   "sandbox.cpu": 11, "sandbox.memory_gb": 11, "sandbox.keep_hours": 11, "sandbox.egress.allow": 11, "sandbox.egress.registries": 11, "sandbox.install.run": 11, "sandbox.install.scripts": 11, "sandbox.image.base": 11, "sandbox.prepare": 11,
   "verify.coverage_drop_max": 12, "verify.mutation.command": 12, "verify.mutation.min_score": 12, "verify.build_rounds": 12, "verify.e2e_rounds": 12, "verify.ci_rounds": 12,
-  "verify.env_flake_retries": 8, "verify.ci_flaky_reruns": 8, "verify.auto_rebase": 8,
+  "verify.env_flake_retries": 8, "verify.ci_flaky_reruns": 8, "verify.auto_rebase": 8, "verify.cache_env": 12,
   "verify.e2e.deploy.command": 11, "verify.e2e.deploy.url_pattern": 11, "verify.e2e.deploy.health_check": 11, "verify.e2e.deploy.timeout_minutes": 11, "verify.e2e.deploy.secrets": 11,
   "verify.e2e.start.command": 11, "verify.e2e.start.port": 11, "verify.e2e.start.ready": 11, "verify.e2e.start.ready_timeout_s": 11, "verify.e2e.start.secrets": 11,
   "verify.e2e.seed.command": 11, "verify.e2e.seed.secrets": 11,

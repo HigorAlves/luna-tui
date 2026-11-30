@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type { ServiceSpec } from "@hardness/contracts";
 
@@ -78,6 +78,20 @@ const WAIT_GRACE_MS = 60_000;
  *  there: a retry, or the next task of the same repo, installs from a warm cache instead of
  *  the network. The worktree keeps its own node_modules; this is the store behind it. */
 export const CACHE_DIR = "/cache";
+/** Where Verify's own check cache is mounted: outside the clone (a mount inside it leaves root-owned folders in the clone on the host). Only a check container Verify starts carries it. */
+export const VCACHE_DIR = "/vcache";
+export type VerifyCacheRole = "change" | "base";
+/** The volume holding one card's Verify cache for one role: the change's checks have one, the base clone's another. The name is made from the card's folder (its repository's folder and its own),
+ *  so the card's end can name it again without a record, and a hash of the whole path keeps two cards apart whatever their names sanitize to. */
+export function verifyCacheVolume(cardPath: string, role: VerifyCacheRole): string {
+  const parts = cardPath.replace(/\/+$/, "").split("/").filter(Boolean).slice(-2);
+  const slug = parts.join("-").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "card";
+  return `hardness-vcache-${slug}-${createHash("sha1").update(cardPath).digest("hex").slice(0, 8)}-${role}`;
+}
+/** Removes both roles' cache volumes of a card that ended; one that does not exist is not an error. */
+export async function removeVerifyCacheVolumes(cardPath: string, run: typeof exec = exec): Promise<void> {
+  await run("docker", ["volume", "rm", "-f", verifyCacheVolume(cardPath, "change"), verifyCacheVolume(cardPath, "base")]);
+}
 export const CACHE_ENV = [
   `XDG_CACHE_HOME=${CACHE_DIR}`,
   `npm_config_cache=${CACHE_DIR}/npm`,
@@ -184,14 +198,14 @@ export function cacheVolumeFor(repoPath: string, trust: "trusted" | "untrusted" 
 const cacheHandedOver = new Set<string>();
 
 /** A cache volume that an earlier run left owned by another uid (root, the image's `node`, a different host user: the stage user changes between `pnpm dev`, a bare compose and `pnpm start`) cannot be written by the stage user: pnpm fails with "Failed to write cafs ... Permission denied" and the card escalates as env_broken. Before the first run that mounts the volume, a short container with no network and only the capabilities `chown` needs hands it to the stage user. It runs once per volume and user for the life of the machine, never stops a run (an install that still cannot write says so itself), and touches nothing but the volume. A name instead of `uid:gid` is left alone. */
-export async function ensureCacheWritable(deps: Pick<RunDeps, "exec">, volume: string | undefined, user: string | undefined, image: string): Promise<void> {
+export async function ensureCacheWritable(deps: Pick<RunDeps, "exec">, volume: string | undefined, user: string | undefined, image: string, dir: string = CACHE_DIR): Promise<void> {
   if (!volume || !user || !/^\d+:\d+$/.test(user)) return;
   const key = `${volume}\n${user}`;
   if (cacheHandedOver.has(key)) return;
   cacheHandedOver.add(key);
   const uid = user.split(":")[0];
-  const script = `if find ${CACHE_DIR} ! -uid ${uid} -print -quit | grep -q .; then chown -R ${user} ${CACHE_DIR}; fi`;
-  const args = ["run", "--rm", "--label", `${CONTAINER_LABEL}=1`, "--network", "none", "--user", "0:0", "--read-only", "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE", "--cap-add", "FOWNER", "--ipc", "private", "--pids-limit", "64", "-v", `${volume}:${CACHE_DIR}`, "--entrypoint", "sh", image, "-c", script];
+  const script = `if find ${dir} ! -uid ${uid} -print -quit | grep -q .; then chown -R ${user} ${dir}; fi`;
+  const args = ["run", "--rm", "--label", `${CONTAINER_LABEL}=1`, "--network", "none", "--user", "0:0", "--read-only", "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE", "--cap-add", "FOWNER", "--ipc", "private", "--pids-limit", "64", "-v", `${volume}:${dir}`, "--entrypoint", "sh", image, "-c", script];
   try {
     const result = await deps.exec("docker", args, { timeoutMs: 120_000 });
     if (result.code !== 0) console.warn(`cache ${volume}: could not hand it to ${user}: ${(result.stderr || result.stdout).trim().slice(0, 200)}`);
@@ -517,6 +531,8 @@ export interface SandboxExec {
   alsoJoin?: string[];
   /** A linked worktree's `.git` file, mounted read-only over `/work/.git` so the check cannot repoint it. */
   gitFile?: string;
+  /** Verify's own cache (`verifyCacheVolume`): the volume mounted at /vcache and the variables pointing the repository's tools into it. Set only by `sandboxExecutor` for a check Verify asked a cache for; a stage (`SandboxRun`) has no such field. */
+  verifyCache?: { volume: string; env: Record<string, string> };
 }
 
 /** Git config every container gets by env: the mounted worktree is another user's to git,
@@ -544,6 +560,8 @@ export function sandboxExecArgs(run: SandboxExec): string[] {
   args.push("-e", "HOME=/tmp", "-e", "TMPDIR=/tmp", ...COREPACK_ENV.flatMap((env) => ["-e", env]), ...TELEMETRY_OFF_ENV.flatMap((env) => ["-e", env]), ...blankedEnv(), ...GIT_CONFIG_ENV.flatMap((env) => ["-e", env]), ...identityEnv(run.gitIdentity));
   for (const [key, value] of Object.entries(run.env ?? {})) args.push("-e", `${key}=${value}`);
   const hasSecrets = Object.keys(run.secrets ?? {}).length > 0;
+  // After the repository's own env: the names it asked a cache for take the machine's folder in the volume.
+  if (run.verifyCache) args.push("-v", `${run.verifyCache.volume}:${VCACHE_DIR}`, ...Object.entries(run.verifyCache.env).flatMap(([key, value]) => ["-e", `${key}=${value}`]));
   if (hasSecrets && !run.secretsDir) throw new Error("sandboxExecArgs: secrets need a secretsDir, they are never passed as -e");
   if (hasSecrets) args.push(...secretsMount(run.secretsDir!));
   args.push(...cacheArgs(run.cacheVolume));
@@ -568,6 +586,7 @@ export async function execInSandbox(
   await deps.checkSeccomp();
   if (run.limits?.runtime) await deps.checkRuntime?.(run.limits.runtime);
   await ensureCacheWritable(deps, run.cacheVolume, (run.user === undefined ? hostUser() : run.user) ?? undefined, run.image);
+  if (run.verifyCache) await ensureCacheWritable(deps, run.verifyCache.volume, (run.user === undefined ? hostUser() : run.user) ?? undefined, run.image, VCACHE_DIR);
   const own = !run.cardNetwork && run.egress ? await deps.openCardNetwork(run.name, run.egress, { proxyImage: run.egress.proxyImage }) : null;
   const card = run.cardNetwork ?? own;
   const folder = run.secrets && Object.keys(run.secrets).length > 0 ? await makeSecretFolder(run.secrets).catch(async (error) => { await own?.teardown(); throw error; }) : null;
@@ -644,6 +663,9 @@ export function sandboxExecutor(
       secrets = loaded.values;
     }
     const size = images.limitsOf ? await images.limitsOf(options.repoPath, options.trust) : undefined;
+    // Verify's own cache: only for a check whose caller asked (Verify's, never Build's), only the names that can be variables, each at its own folder in the volume.
+    const cacheNames = (options.verifyCache?.names ?? []).filter((name) => secretNameProblem(name) === null);
+    const verifyCache = options.verifyCache && cacheNames.length > 0 ? { volume: verifyCacheVolume(options.verifyCache.card, options.verifyCache.role), env: Object.fromEntries(cacheNames.map((name) => [name, `${VCACHE_DIR}/${name}`])) } : undefined;
     const result = await run(
       {
         ...(secrets ? { secrets } : {}),
@@ -661,6 +683,7 @@ export function sandboxExecutor(
         gitIdentity,
         services: options.services,
         cacheVolume: cacheVolumeFor(options.repoPath ?? dirname(options.cwd), size?.cacheTrust),
+        ...(verifyCache ? { verifyCache } : {}),
         ...(shared ? { ...(shared.card ? { cardNetwork: shared.card } : {}), servicesUp: true, network: shared.services.network, serviceEnv: shared.services.env, serviceHosts: shared.services.hosts } : {}),
       },
       { signal: options.signal, timeoutMs: options.timeoutMs },
@@ -708,7 +731,7 @@ export function sandboxExecutor(
   return Object.assign(exec, { session });
 }
 
-type ExecOptions = { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; image?: string; egressAllow?: readonly string[]; trust?: "trusted" | "untrusted"; /** Fractions (0 to 1) of the repository's CPUs and memory this check may take, for one that runs beside another container. */ share?: { cpu: number; memory: number } };
+type ExecOptions = { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; image?: string; egressAllow?: readonly string[]; trust?: "trusted" | "untrusted"; /** Fractions (0 to 1) of the repository's CPUs and memory this check may take, for one that runs beside another container. */ share?: { cpu: number; memory: number }; /** Verify's own check cache: the names of the variables the repository's tools read for a cache folder, the card's folder (the volume's owner) and which role of Verify's checks this is. */ verifyCache?: { names: readonly string[]; card: string; role: VerifyCacheRole } };
 export interface SessionOptions {
   cwd: string;
   repoPath?: string;

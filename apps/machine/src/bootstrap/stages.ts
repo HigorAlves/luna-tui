@@ -66,7 +66,8 @@ import { type Trust, trustOf } from "../domain/trust.ts";
 import { runtimeChecker } from "../adapters/docker/runtimes.ts";
 import { seccompChecker } from "../adapters/docker/seccomp.ts";
 import { randomUUID } from "node:crypto";
-import { execInSandbox, imageExists, imageId, imageLabel, readHostCapacity, hostCapacity, removeLeftoverContainers, runSandbox, sandboxExecutor, setHostCapacity, setSecretsRoot } from "../adapters/docker/docker.ts";
+import { execInSandbox, imageExists, imageId, imageLabel, readHostCapacity, hostCapacity, removeLeftoverContainers, removeVerifyCacheVolumes, runSandbox, sandboxExecutor, setHostCapacity, setSecretsRoot } from "../adapters/docker/docker.ts";
+import { setCardCacheRemover } from "../application/worktree-release.ts";
 import { removeLeftoverApps } from "../adapters/docker/app.ts";
 import { openCardNetwork, openPlainNetwork, removeLeftoverNetworks } from "../adapters/docker/egress.ts";
 import { startServices } from "../adapters/docker/services.ts";
@@ -261,6 +262,8 @@ export async function buildRealStages(
   setSecretsRoot(join(config.stateDir, "run-secrets"));
   // What the Docker host has, read once: no container is asked for more than it can give (docker.ts `sandboxLimits`). Unread, every size stays as asked.
   setHostCapacity(await readHostCapacity());
+  // Verify's own check cache volumes go with their card's workspace.
+  setCardCacheRemover((cardPath) => removeVerifyCacheVolumes(cardPath));
   rmSync(join(config.stateDir, "run-secrets"), { recursive: true, force: true });
   // ... the real token or a secret file a killed run left in its own folder goes too, but in recover(), which knows which runs still have a container.
   const sandboxChecks = sandboxExecutor({

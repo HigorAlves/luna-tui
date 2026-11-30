@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ExecResult } from "../process/exec.ts";
 import { RuntimeUnavailableError } from "./runtimes.ts";
-import { CACHE_ENV, SecretsMissingError, TELEMETRY_OFF_ENV, readHostCapacity, setHostCapacity, type RunDeps, cacheVolumeFor, hostUser, execInSandbox, runSandbox, sandboxArgs, sandboxExecArgs, sandboxExecutor, secretNameProblem, writeSecretFiles, type SandboxRun, tmpfsSizeMb } from "./docker.ts";
+import { CACHE_ENV, SecretsMissingError, TELEMETRY_OFF_ENV, VCACHE_DIR, removeVerifyCacheVolumes, verifyCacheVolume, readHostCapacity, setHostCapacity, type RunDeps, cacheVolumeFor, hostUser, execInSandbox, runSandbox, sandboxArgs, sandboxExecArgs, sandboxExecutor, secretNameProblem, writeSecretFiles, type SandboxRun, tmpfsSizeMb } from "./docker.ts";
 import { appArgs } from "./app.ts";
 import { EgressUnsupportedError } from "./egress.ts";
 
@@ -652,6 +652,52 @@ describe("telemetry off in every container", () => {
     expect(args.lastIndexOf("DO_NOT_TRACK=0")).toBeGreaterThan(args.lastIndexOf("DO_NOT_TRACK=1"));
     const stage = sandboxArgs(run({ extraEnv: { DO_NOT_TRACK: "0" } }), "/in", "/out");
     expect(stage.lastIndexOf("DO_NOT_TRACK=0")).toBeGreaterThan(stage.lastIndexOf("DO_NOT_TRACK=1"));
+  });
+});
+
+describe("Verify's own check cache", () => {
+  const card = "/wt/shop/story-1";
+
+  it("is one volume per card and role, named safely and the same each time", () => {
+    const change = verifyCacheVolume(card, "change");
+    expect(change).toBe(verifyCacheVolume(card, "change"));
+    expect(change).toMatch(/^hardness-vcache-[a-z0-9.-]+-change$/);
+    expect(verifyCacheVolume(card, "base")).not.toBe(change);
+    expect(verifyCacheVolume("/wt/shop/story-2", "change")).not.toBe(change);
+    expect(verifyCacheVolume("/wt/other/story-1", "change")).not.toBe(change);
+    expect(verifyCacheVolume("/wt/a b/stor$y;1", "change")).toMatch(/^hardness-vcache-[a-z0-9.-]+-change$/);
+  });
+
+  const exec = (verifyCache?: { volume: string; env: Record<string, string> }) => sandboxExecArgs({ name: "c", image: "img", worktree: "/wt", argv: ["true"], cacheVolume: "repo-cache", ...(verifyCache ? { verifyCache } : {}) } as never);
+
+  it("is mounted in a check that carries it, with each name pointed at its own folder in it, after the repository's own env so the machine's path wins", () => {
+    const args = sandboxExecArgs({ name: "c", image: "img", worktree: "/wt", argv: ["true"], env: { TURBO_CACHE_DIR: "/elsewhere" }, verifyCache: { volume: "vol-x", env: { TURBO_CACHE_DIR: `${VCACHE_DIR}/TURBO_CACHE_DIR` } } } as never);
+    expect(args).toEqual(expect.arrayContaining(["-v", `vol-x:${VCACHE_DIR}`, "-e", `TURBO_CACHE_DIR=${VCACHE_DIR}/TURBO_CACHE_DIR`]));
+    expect(args.lastIndexOf(`TURBO_CACHE_DIR=${VCACHE_DIR}/TURBO_CACHE_DIR`)).toBeGreaterThan(args.lastIndexOf("TURBO_CACHE_DIR=/elsewhere"));
+    // Outside the clone: nothing is mounted under /work for it.
+    expect(args.join(" ")).not.toContain("/work/vcache");
+  });
+
+  it("is in no container that does not ask for it: a plain check, and every stage, the agent's included", () => {
+    expect(exec().join(" ")).not.toContain(VCACHE_DIR);
+    expect(sandboxArgs(run({ cacheVolume: "repo-cache" }), "/in", "/out").join(" ")).not.toContain(VCACHE_DIR);
+    expect(sandboxArgs(run({ writable: true, mounts: [{ host: "/g", container: "/graph", readOnly: true }] }), "/in", "/out").join(" ")).not.toContain("vcache");
+  });
+
+  it("is asked for by the executor only for a check that names it, with the names the repository gave and a volume for the card and role", async () => {
+    const seen: Array<{ verifyCache?: { volume: string; env: Record<string, string> } }> = [];
+    const fake = (async (r: never) => (seen.push(r), { code: 0, stdout: "", stderr: "" })) as never;
+    const ex = sandboxExecutor({ machine: "m", imageOf: async () => "img" }, fake, NO_DAEMON);
+    await ex("true", [], { cwd: "/wt/shop/story-1.verify-r1", repoPath: "/a/shop" });
+    await ex("true", [], { cwd: "/wt/shop/story-1.verify-r1", repoPath: "/a/shop", verifyCache: { names: ["TURBO_CACHE_DIR", "PATH", "A=b"], card, role: "base" } });
+    expect(seen[0]!.verifyCache).toBeUndefined();
+    expect(seen[1]!.verifyCache).toEqual({ volume: verifyCacheVolume(card, "base"), env: { TURBO_CACHE_DIR: `${VCACHE_DIR}/TURBO_CACHE_DIR` } });
+  });
+
+  it("is removed with the card: both roles' volumes, by name", async () => {
+    const calls: string[][] = [];
+    await removeVerifyCacheVolumes(card, (async (_c: string, args: string[]) => (calls.push(args), { code: 0, stdout: "", stderr: "" })) as never);
+    expect(calls).toEqual([["volume", "rm", "-f", verifyCacheVolume(card, "change"), verifyCacheVolume(card, "base")]]);
   });
 });
 

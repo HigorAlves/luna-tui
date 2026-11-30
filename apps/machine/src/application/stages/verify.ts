@@ -49,7 +49,7 @@ export interface VerifyDeps {
   exec: SessionExec<(
     command: string,
     args: string[],
-    options: { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; image?: string; trust?: Trust; share?: { cpu: number; memory: number } },
+    options: { verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" }; env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; image?: string; trust?: Trust; share?: { cpu: number; memory: number } },
   ) => Promise<ExecResult>> | null;
   /** The commit a clone is at now; default: git's. Read after the review, to tell whether the reviewer committed. */
   headOf?: (path: string) => Promise<string>;
@@ -79,7 +79,7 @@ export interface VerifyDeps {
   gitIdentity?: (repoPath: string) => Promise<{ name: string; email: string } | null>;
   /** The repo's luna.yaml: its own checks (null means detect them from the tree) and the
    *  services to run beside each one. */
-  policy?: (repoPath: string | null) => Promise<{ checks: CheckSpec[] | null; services: Record<string, ServiceSpec>; decisions?: Record<string, DecisionOverrides>; /** The repository's `size` section (the hard limit). */ size?: FactoryConfig["size"]; /** The repository's `verify` section: the coverage bar and the mutation hook; the defaults of `FACTORY_DEFAULTS.verify` when absent. */ verify?: { coverage_drop_max?: number; mutation?: { command: string | null; min_score: number } } }>;
+  policy?: (repoPath: string | null) => Promise<{ checks: CheckSpec[] | null; services: Record<string, ServiceSpec>; decisions?: Record<string, DecisionOverrides>; /** The repository's `size` section (the hard limit). */ size?: FactoryConfig["size"]; /** The repository's `verify` section: the coverage bar and the mutation hook; the defaults of `FACTORY_DEFAULTS.verify` when absent. */ verify?: { coverage_drop_max?: number; cache_env?: string[]; mutation?: { command: string | null; min_score: number } } }>;
   /** The files the branch changed, worktree-relative; null when unknown (then every check runs). */
   changedPaths?: (worktreePath: string, repoPath: string) => Promise<string[] | null>;
   /** The machine's code graphs: when the repo has one, the files that depend on the change widen the checks and steer the review. */
@@ -323,6 +323,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     let classification: Record<string, unknown> = {};
     // The checks that read only the code (lint, types, format) start in a clean clone and a container of their own once the reviewer's container runs, and
     // their answers are used when the review ends with the clone's head where it was; the test checks stay after the review (verify-steady.ts).
+    // Verify's own cache for its checks: the variable names luna.yaml lists, a volume of this card and this role. Only the checks below carry it; the review pack never does.
+    const cacheNames = state.card && task.repoPath ? ((await repoPolicy(task.repoPath).catch(() => null))?.verify?.cache_env ?? []) : [];
+    const cacheFor = (role: "change" | "base"): { verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" } } => (state.card && cacheNames.length > 0 ? { verifyCache: { names: cacheNames, card: state.card, role } } : {});
     const steadyCommands = commands.filter((c) => isSteadyCheck(c.name, c.argv));
     let steady: SteadyRun | null = null;
     let reviewContext = context;
@@ -338,6 +341,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         budgetMs: (deps.checksBudgetMs ?? checksBudgetOf)(context.approvals),
         env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
         trust: trustOf(task),
+        ...(cacheFor("change").verifyCache ? { verifyCache: cacheFor("change").verifyCache! } : {}),
         ...(task.repoPath ? { repoPath: task.repoPath } : {}),
         ...(state.image ? { image: state.image } : {}),
         blocked: async (rows) => {
@@ -446,6 +450,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
               services,
               trust: trustOf(task),
+              ...cacheFor("change"),
               ...(task.repoPath ? { repoPath: task.repoPath } : {}),
               ...(declaredSecrets && declaredSecrets.length > 0 ? { secrets: declaredSecrets } : {}),
               ...(state.image ? { image: state.image } : {}),
@@ -595,6 +600,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                       services,
                       repoPath: task.repoPath,
                       trust: trustOf(task),
+                      ...cacheFor("base"),
                       ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
                       ...(state.image ? { image: state.image } : {}),
                     });

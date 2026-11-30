@@ -47,6 +47,14 @@ describe("the diagram's config defaults", () => {
     expect(new Set(Object.values(CONSUMED_FROM))).toEqual(new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]));
   });
 
+  it("takes `verify.cache_env` as environment variable names only, at most eight, and none by default", () => {
+    expect(FACTORY_DEFAULTS.verify.cache_env).toEqual([]);
+    expect(factoryConfigOf({ verify: { cache_env: ["TURBO_CACHE_DIR"] } }).verify.cache_env).toEqual(["TURBO_CACHE_DIR"]);
+    const accepts = (names: unknown) => LunaConfig.safeParse({ verify: { cache_env: names } }).success;
+    expect(accepts(["TURBO_CACHE_DIR", "YARN_CACHE_FOLDER"])).toBe(true);
+    for (const bad of [["/tmp/cache"], ["npm_config_cache"], ["A B"], ["1ABC"], ["A=b"], ["PATH"], ["HOME"], ["LD_PRELOAD"], ["HARDNESS_X"], Array.from({ length: 9 }, (_, i) => `CACHE_${i}`)]) expect(accepts(bad), JSON.stringify(bad)).toBe(false);
+  });
+
   it("mark exactly the keys whose default already equals today's constant as wave 8", () => {
     expect(Object.entries(CONSUMED_FROM).filter(([, w]) => w === 8).map(([k]) => k).sort()).toEqual(
       ["plan.coverage_rounds", "plan.plan_check_retries", "ship.stale_days", "verify.auto_rebase", "verify.ci_flaky_reruns", "verify.env_flake_retries"].sort(),

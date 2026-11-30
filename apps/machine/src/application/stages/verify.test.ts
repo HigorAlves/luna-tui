@@ -842,6 +842,35 @@ describe("verify on a fresh clone", () => {
     expect(result.workspace).toBeUndefined();
   });
 
+  it("asks Verify's own cache for its checks, named for the card and the change's role, only when luna.yaml lists the variables, and never for the review pack", async () => {
+    const run = async (cacheEnv: string[] | undefined) => {
+      const asked: Array<unknown> = [];
+      const packs: unknown[] = [];
+      const runner = verifyRunner({
+        exec: async (_c, _a, options) => (asked.push(options.verifyCache), { code: 0, stdout: "", stderr: "" }),
+        runPack: async (context, extra) => {
+          packs.push(extra);
+          return { outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [], summary: "ok" } }, workspace: { branch: "task/x", worktreePath: context.task.worktreePath! } } as StageResult;
+        },
+        stateDir: "/tmp/state",
+        detect: async () => ({ test: ["pnpm", "test"] }) as never,
+        gitIdentity: async () => ({ name: "a", email: "a@b" }),
+        changedPaths: async () => null,
+        policy: async () => ({ checks: null, services: {}, ...(cacheEnv ? { verify: { cache_env: cacheEnv } } : {}) }),
+        fresh: { make: async () => ({ path: "/card.verify", commit: "a".repeat(40) }), bringBack: async () => ({ ok: true }), remove: async () => {}, keep: async () => {} },
+      });
+      const context = { task: card, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], signal: new AbortController().signal } as unknown as StageContext;
+      await runner(context);
+      return { asked, packs };
+    };
+    const named = await run(["TURBO_CACHE_DIR"]);
+    expect(named.asked.length).toBeGreaterThan(0);
+    for (const cache of named.asked) expect(cache).toEqual({ names: ["TURBO_CACHE_DIR"], card: "/card", role: "change" });
+    expect(JSON.stringify(named.packs)).not.toContain("TURBO_CACHE_DIR");
+    for (const cache of (await run(undefined)).asked) expect(cache).toBeUndefined();
+    for (const cache of (await run([])).asked) expect(cache).toBeUndefined();
+  });
+
   it("reuses the fresh clone when it resumes a running container, never making it again under that container (DISC-53: a reattached review's /work was wiped)", async () => {
     const { runner, context, seen } = build("pass");
     await runner({ ...context, resume: { container: "c-1", inputCommit: null } } as StageContext);

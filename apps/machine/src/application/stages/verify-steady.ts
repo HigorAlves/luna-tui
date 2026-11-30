@@ -38,9 +38,11 @@ export interface SteadyRun {
   dispose(): Promise<void>;
 }
 
-type CheckOptions = { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; image?: string; trust?: Trust; secrets?: string[]; share?: { cpu: number; memory: number } };
+type CheckOptions = { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; image?: string; trust?: Trust; secrets?: string[]; share?: { cpu: number; memory: number }; verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" } };
 
 export interface SteadyOptions<F extends (command: string, args: string[], options: CheckOptions) => Promise<ExecResult>> {
+  /** Verify's own check cache for these checks (the change's role), when luna.yaml lists the variables. */
+  verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" };
   commands: Array<{ name: string; argv: string[]; secrets?: string[] }>;
   exec: SessionExec<F>;
   /** A clean clone of the card at its head, for the checks alone. */
@@ -90,6 +92,7 @@ export function startSteady<F extends (command: string, args: string[], options:
             services: {},
             trust: o.trust,
             share: { ...STEADY_SHARE },
+            ...(o.verifyCache ? { verifyCache: o.verifyCache } : {}),
             ...(o.repoPath ? { repoPath: o.repoPath } : {}),
             ...(c.secrets && c.secrets.length > 0 ? { secrets: c.secrets } : {}),
             ...(o.image ? { image: o.image } : {}),
