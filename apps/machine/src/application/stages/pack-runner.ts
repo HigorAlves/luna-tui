@@ -11,6 +11,7 @@ import { readRegularFile } from "../../adapters/fs/bounded.ts";
 import { removeNestedRepositories } from "../../adapters/git/machine-repo.ts";
 import { bundleImporter } from "../../adapters/git/bundles.ts";
 import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landInWorktree, pickBundle, pickOnto, takeHelperCommits } from "../../adapters/git/helper.ts";
+import { ALIVE_EVERY_MS } from "../../domain/build-budget.ts";
 import { cardOf } from "../../domain/card-fields.ts";
 import { isUiSlice } from "../../domain/delegation.ts";
 import type { DesignBudget } from "../../domain/design-budget.ts";
@@ -783,6 +784,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       outDir: join(runDir, "out"),
       every: deps.watchEvery ?? 2000,
       log: (line) => void context.note?.(line).catch(() => {}),
+      // Build's minutes count working time: the heartbeat's gaps are where the host slept or the run waited (domain/build-budget.ts).
+      ...(pack === "implementing" && !helperRun ? { onAlive: () => void Promise.resolve(context.emit?.("build.alive", {})).catch(() => {}), aliveEvery: ALIVE_EVERY_MS } : {}),
       ...(checks ? { onRed: async (...a: Parameters<typeof checks.onRed>) => (await importer?.sync(), checks.onRed(...a)), onScopeRequest: async (...a: Parameters<typeof checks.onScopeRequest>) => (await importer?.sync(), checks.onScopeRequest(...a)) } : {}),
       ...(cardSearch ? { onCardSearch: cardSearch.onCardSearch } : {}),
       ...(loopJudge ? { onLoopRequest: loopJudge.onLoopRequest } : {}),

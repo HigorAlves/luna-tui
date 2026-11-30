@@ -2,6 +2,7 @@
 // The machine checks the diff by script (`scenarioTags`), makes the commit itself, and only then runs the implementer. The feature route only.
 import { type CheckContext, Plan, type PlanContext } from "@hardness/contracts";
 
+import { workingNow } from "../../domain/build-budget.ts";
 import { approvedScenarios } from "../../domain/stage-input.ts";
 import { isCommandCheck } from "../../domain/command-check.ts";
 import { plannedMissingModule } from "../../domain/planned-module.ts";
@@ -86,13 +87,13 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
     const { task } = context;
     // One absolute deadline for the whole step: the minutes the card had left when it began. Every sub-run (a writer round, the implementer, a sweep fix) is
     // handed what is left of that and of the budget the store counts now, whichever is smaller; none is handed more than remains.
-    const began = (deps.now ?? Date.now)();
+    const began = (deps.now ?? workingNow)();
     const deadlineMinutes = context.budgetMinutes;
     const spentResult = (): StageResult => ({ outcome: "escalated", detail: { escalation: "other", reason: "Build's budget is spent: the card has no minutes left for the next run; a person decides", budgetSpent: true } });
     /** The context for the next sub-run with its minutes clamped, or null when the budget is spent. */
     const budgeted = async (): Promise<StageContext | null> => {
       const state = await deps.budget?.(context);
-      const own = deadlineMinutes === undefined ? undefined : deadlineMinutes - ((deps.now ?? Date.now)() - began) / 60_000;
+      const own = deadlineMinutes === undefined ? undefined : deadlineMinutes - ((deps.now ?? workingNow)() - began) / 60_000;
       if (state?.spent || (own !== undefined && own <= 0)) return null;
       const minutes = [state?.minutesLeft, own].filter((m): m is number => m !== undefined);
       return minutes.length > 0 ? { ...context, budgetMinutes: Math.min(...minutes) } : context;

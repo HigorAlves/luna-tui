@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type BuildLimits, buildBudget, rateLimitWaitMs, scaledBuildLimits } from "./build-budget.ts";
+import { type BuildLimits, IDLE_GAP_MINUTES, WALL_CLOCK_CAP_MINUTES, buildBudget, workingNow, rateLimitWaitMs, scaledBuildLimits } from "./build-budget.ts";
 
 const limits: BuildLimits = { max_iterations: 15, max_tokens: 2_000_000, max_minutes: 90, backoff_minutes: [1, 30], regression_full_suite_minutes: 10 };
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 5, 12, minute));
@@ -127,5 +127,62 @@ describe("scaledBuildLimits: Build's budget grows with the plan's slices", () =>
     expect(scaledBuildLimits(defaults, 0)).toEqual(defaults);
     const generous = { ...defaults, max_iterations: 100, max_minutes: 600, max_tokens: 9_000_000 };
     expect(scaledBuildLimits(generous, 13)).toEqual(generous);
+  });
+});
+
+describe("workingNow", () => {
+  it("is a monotonic millisecond clock, not the wall clock", () => {
+    const a = workingNow();
+    const b = workingNow();
+    expect(b).toBeGreaterThanOrEqual(a);
+    expect(Math.abs(a - Date.now())).toBeGreaterThan(1_000_000);
+  });
+});
+
+describe("minutes are working time, not wall clock", () => {
+  const identified = (id: string, from: number, to: number | null) => ({ id, stage: "implementing", startedAt: at(from), endedAt: to === null ? null : at(to) });
+  const beat = (id: string, minute: number, kind = "build.alive") => ({ kind, payload: {}, at: at(minute), stageRunId: id });
+  const every = (id: string, from: number, to: number, step = 2) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => beat(id, from + i * step));
+
+  it("does not count the gap between two events longer than the idle threshold: a host that slept through most of a run", () => {
+    // Events every 2 minutes for 10 minutes, nothing for 280 minutes (the lid was shut), then 6 more minutes of work.
+    const events = [...every("r1", 0, 10), ...every("r1", 290, 296)];
+    const budget = buildBudget([identified("r1", 0, 296)], events, limits);
+    expect(IDLE_GAP_MINUTES).toBe(5);
+    expect(budget.minutes).toBe(16);
+    expect(budget.spent).toBeNull();
+  });
+
+  it("counts a gap that is the threshold or shorter in full, and drops one a minute longer", () => {
+    const events = [beat("r1", 0), beat("r1", 5), beat("r1", 10), beat("r1", 16)];
+    expect(buildBudget([identified("r1", 0, 16)], events, limits).minutes).toBe(10);
+  });
+
+  it("reads each run by its own events, so a run's silence is not filled by another run's events", () => {
+    const events = [...every("r1", 0, 10), ...every("r2", 100, 110)];
+    const budget = buildBudget([identified("r1", 0, 10), identified("r2", 100, 110)], events, limits);
+    expect(budget.minutes).toBe(20);
+  });
+
+  it("counts a running run's working time up to now", () => {
+    const events = every("r1", 0, 20);
+    expect(buildBudget([identified("r1", 0, null)], events, limits, at(21)).minutes).toBe(21);
+    // The host slept after the last event: the time since is not working time yet.
+    expect(buildBudget([identified("r1", 0, null)], events, limits, at(300)).minutes).toBe(20);
+  });
+
+  it("does not spend the minutes limit on a run that only waited (the third DISC-53 spend: 493 minutes for a few hours of work)", () => {
+    const events = [...every("r1", 0, 30), ...every("r1", 470, 492)];
+    const budget = buildBudget([identified("r1", 0, 493)], events, limits);
+    expect(budget.minutes).toBeLessThan(limits.max_minutes);
+    expect(budget.spent).toBeNull();
+  });
+
+  it("falls back to the run's wall clock, capped, when it has no events to go by", () => {
+    expect(buildBudget([identified("r1", 0, 80)], [], limits).minutes).toBe(80);
+    expect(buildBudget([identified("r1", 0, 80)], [beat("other", 3)], limits).minutes).toBe(80);
+    expect(buildBudget([identified("r1", 0, 80 + WALL_CLOCK_CAP_MINUTES)], [], limits).minutes).toBe(WALL_CLOCK_CAP_MINUTES);
+    // Rows with no run to attach to (the older shape) are read the same way.
+    expect(buildBudget([run("implementing", 0, 40)], [row("stage.slice.red")], limits).minutes).toBe(40);
   });
 });
