@@ -28509,6 +28509,11 @@
                       "off"
                     ]
                   },
+                  "approval": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
                   "approver": {
                     "type": "string",
                     "minLength": 1,

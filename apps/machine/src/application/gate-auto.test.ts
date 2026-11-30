@@ -8,7 +8,7 @@ import type { Policy } from "../domain/policy.ts";
 import { buildStageInput } from "../domain/stage-input.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { PREVIEW_ON } from "../test/policies.ts";
-import { NoGateToHoldError, Pipeline } from "./pipeline.ts";
+import { NoGateToHoldError, Pipeline, StaleGateError } from "./pipeline.ts";
 import type { StageContext, StageResult, StageRunner } from "./ports.ts";
 import { StubStages } from "./stages/stubs.ts";
 
@@ -98,6 +98,22 @@ describe("answering an escalated gate by itself", () => {
     expect(await p.answerEscalation(id, stale.id, new Date(stale.createdAt.getTime() + 60 * MIN))).toBe(false);
     expect((await openGate(p, id)).id).toBe(again.id);
     expect((await gates(p, id)).filter((a) => a.response?.by === "machine")).toEqual([]);
+  });
+
+  it("refuses a person's approve of the gate the machine just answered, so it never lands on the card's next stop", async () => {
+    const { runner, ran } = stops(flaky);
+    const p = make(runner);
+    const id = await stopped(p);
+    const seen = await openGate(p, id);
+    expect(await p.answerEscalation(id, seen.id, new Date(seen.createdAt.getTime() + 60 * MIN))).toBe(true);
+    const next = await openGate(p, id);
+    expect(next.id).not.toBe(seen.id);
+    const runs = ran.length;
+    await expect(p.decide(id, "approved", "go on", undefined, { approval: seen.id })).rejects.toBeInstanceOf(StaleGateError);
+    expect((await openGate(p, id)).id).toBe(next.id);
+    expect(ran.length).toBe(runs);
+    await p.decide(id, "approved", "go on", undefined, { approval: next.id });
+    expect(ran.length).toBe(runs + 1);
   });
 
   it("answers a gate once when a person and the machine answer it at the same moment", async () => {

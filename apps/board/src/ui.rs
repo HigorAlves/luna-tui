@@ -425,7 +425,9 @@ pub fn draw(frame: &mut Frame, app: &App) {
                 render_engine_picker(frame, pack, &catalog.choices(pack), *cursor);
             }
         }
-        Mode::Reason { id, approve, text } => {
+        Mode::Reason {
+            id, approve, text, ..
+        } => {
             let short = app
                 .task(id)
                 .map(|t| t.short_id().to_string())
@@ -459,7 +461,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
                 );
             }
         }
-        Mode::Reject { id, text } => {
+        Mode::Reject { id, text, .. } => {
             let short = app
                 .task(id)
                 .map(|t| t.short_id().to_string())
@@ -937,7 +939,9 @@ fn footer_line(app: &App, width: u16) -> Line<'static> {
         {
             hint(&[("enter", "send"), ("esc", "cancel")])
         }
-        Mode::Reason { id, approve, text } => {
+        Mode::Reason {
+            id, approve, text, ..
+        } => {
             let placeholder = if !text.is_empty() {
                 None
             } else if *approve {

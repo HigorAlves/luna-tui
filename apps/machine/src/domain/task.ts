@@ -155,6 +155,14 @@ export class TaskMovedError extends Error {
   }
 }
 
+/** A person's decision named a gate that is no longer the card's open one: it was answered (by the machine, or another person) and the card has stopped somewhere else. */
+export class StaleGateError extends Error {
+  constructor(readonly taskId: string) {
+    super("this stop was already answered; the card has a new one");
+    this.name = "StaleGateError";
+  }
+}
+
 export class TaskBusyError extends Error {
   constructor(id: string, state: TaskState) {
     super(`task ${id} is ${state}; abort it first`);

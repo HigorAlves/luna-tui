@@ -139,3 +139,37 @@ describe("POST /tasks/:id/decision at a split gate", () => {
     expect((await decide(await atSplit("split"), { decision: "approved", keepWhole: "yes" })).status).toBe(400);
   });
 });
+
+describe("POST /tasks/:id/decision that names the gate it answers", () => {
+  const open = async (id: string) => (await pipeline.approvals(id)).find((a) => a.decision === null)!;
+
+  it("goes through when the named gate is the card's open one", async () => {
+    const id = await atPlanGate("low");
+    const gate = await open(id);
+    expect(await decide(id, { decision: "approved", approval: gate.id })).toMatchObject({ status: 200, body: { state: "awaiting_ship" } });
+  });
+
+  it("answers 409 stale_gate and changes nothing when the named gate is not the open one", async () => {
+    const id = await atPlanGate("low");
+    const seen = await open(id);
+    await pipeline.decide(id, "sent_back");
+    const now = await open(id);
+    expect(now.id).not.toBe(seen.id);
+    const state = (await pipeline.get(id)).state;
+    const events = (await pipeline.events(id)).length;
+    expect(await decide(id, { decision: "approved", approval: seen.id })).toMatchObject({ status: 409, body: { error: "stale_gate", message: "this stop was already answered; the card has a new one" } });
+    expect(await decide(id, { decision: "sent_back", approval: seen.id })).toMatchObject({ status: 409, body: { error: "stale_gate" } });
+    expect((await pipeline.get(id)).state).toBe(state);
+    expect((await pipeline.events(id)).length).toBe(events);
+    expect((await open(id)).id).toBe(now.id);
+  });
+
+  it("behaves exactly as before when no gate is named", async () => {
+    const id = await atPlanGate("low");
+    expect((await decide(id, { decision: "approved" })).status).toBe(200);
+  });
+
+  it("refuses an approval that is not a string", async () => {
+    expect((await decide(await atPlanGate("low"), { decision: "approved", approval: 7 })).status).toBe(400);
+  });
+});

@@ -457,11 +457,15 @@ pub enum Mode {
         id: String,
         approve: bool,
         text: String,
+        /// The gate that was on screen when the box opened: the decision names it, so it cannot land on a later stop.
+        approval: Option<String>,
     },
     /// `N` at the plan gate: the comment a rejection carries (required: the card ends, archived as rejected).
     Reject {
         id: String,
         text: String,
+        /// The gate that was on screen when the box opened.
+        approval: Option<String>,
     },
     /// `n` on a card with an Evidence Pack: why it was not useful (a note is optional).
     EvidenceNote {
@@ -494,6 +498,8 @@ pub enum Mode {
     DesignBudget {
         id: String,
         guidance: Option<String>,
+        /// The gate that was on screen when the box opened.
+        approval: Option<String>,
     },
     /// `m`: ask the foreman, then walk the actions it suggests. Each runs on its own `y`.
     Foreman(crate::foreman::State),
@@ -2384,7 +2390,13 @@ impl App {
                 self.detail_stale = true;
                 self.notify(done, false);
             }
-            Err(error) => self.notify(error, true),
+            Err(error) => {
+                // A decision that named a gate the machine had already answered: the card has a new stop, so read it again.
+                if self.machine.take_stale() {
+                    self.detail_stale = true;
+                }
+                self.notify(error, true);
+            }
         }
     }
 
@@ -2679,6 +2691,7 @@ impl App {
                     id: id.to_string(),
                     approve: true,
                     text: String::new(),
+                    approval: self.open_approval_id(id),
                 }
             }
             "paused_rate_limit" => self.act(|m| m.resume(id), "resumed"),
@@ -2784,6 +2797,7 @@ impl App {
                     self.mode = Mode::Reject {
                         id: id.to_string(),
                         text: String::new(),
+                        approval: self.open_approval_id(id),
                     };
                 } else {
                     self.notify(
@@ -2801,6 +2815,7 @@ impl App {
                         id: id.to_string(),
                         approve: false,
                         text: String::new(),
+                        approval: self.open_approval_id(id),
                     };
                 } else {
                     self.notify(
@@ -5485,7 +5500,7 @@ impl App {
                 .is_some_and(|t| self.committing_kind(t) == Some(*kind))
             {
                 moved += 1;
-            } else if self.machine.decide(id, true, None).is_ok() {
+            } else if self.machine.decide(id, true, None, None).is_ok() {
                 done += 1;
             } else {
                 failed += 1;
@@ -6934,7 +6949,13 @@ impl App {
     }
 
     fn handle_reason(&mut self, key: KeyEvent) -> Outcome {
-        let Mode::Reason { id, approve, text } = &mut self.mode else {
+        let Mode::Reason {
+            id,
+            approve,
+            text,
+            approval,
+        } = &mut self.mode
+        else {
             return Outcome::Continue;
         };
         match key.code {
@@ -6944,7 +6965,8 @@ impl App {
             }
             KeyCode::Esc => self.mode = Mode::Normal,
             KeyCode::Enter => {
-                let (id, approve, reason) = (id.clone(), *approve, text.trim().to_string());
+                let (id, approve, reason, approval) =
+                    (id.clone(), *approve, text.trim().to_string(), approval.clone());
                 if !approve && reason.is_empty() {
                     self.notify("say why it goes back; the stage reads your reason", true);
                     return Outcome::Continue;
@@ -6979,6 +7001,7 @@ impl App {
                     self.mode = Mode::DesignBudget {
                         id,
                         guidance: reason,
+                        approval,
                     };
                     return Outcome::Continue;
                 }
@@ -6988,7 +7011,10 @@ impl App {
                 } else {
                     "sent back"
                 };
-                self.act(|m| m.decide(&id, approve, reason.as_deref()), done);
+                self.act(
+                    |m| m.decide(&id, approve, reason.as_deref(), approval.as_deref()),
+                    done,
+                );
             }
             _ => {}
         }
@@ -7429,22 +7455,27 @@ impl App {
     }
 
     fn handle_design_budget(&mut self, key: KeyEvent) -> Outcome {
-        let Mode::DesignBudget { id, guidance } = &self.mode else {
+        let Mode::DesignBudget {
+            id,
+            guidance,
+            approval,
+        } = &self.mode
+        else {
             return Outcome::Continue;
         };
-        let (id, guidance) = (id.clone(), guidance.clone());
+        let (id, guidance, approval) = (id.clone(), guidance.clone(), approval.clone());
         match key.code {
             KeyCode::Char('y') => {
                 self.mode = Mode::Normal;
                 self.act(
-                    |m| m.decide(&id, true, guidance.as_deref()),
+                    |m| m.decide(&id, true, guidance.as_deref(), approval.as_deref()),
                     "continuing with a fresh design budget",
                 );
             }
             KeyCode::Char('o') => {
                 self.mode = Mode::Normal;
                 self.act(
-                    |m| m.decide_design_off(&id, guidance.as_deref()),
+                    |m| m.decide_design_off(&id, guidance.as_deref(), approval.as_deref()),
                     "continuing with design off for this card",
                 );
             }
@@ -7472,7 +7503,7 @@ impl App {
     }
 
     fn handle_reject(&mut self, key: KeyEvent) -> Outcome {
-        let Mode::Reject { id, text } = &mut self.mode else {
+        let Mode::Reject { id, text, approval } = &mut self.mode else {
             return Outcome::Continue;
         };
         match key.code {
@@ -7482,7 +7513,7 @@ impl App {
             }
             KeyCode::Esc => self.mode = Mode::Normal,
             KeyCode::Enter => {
-                let (id, comment) = (id.clone(), text.trim().to_string());
+                let (id, comment, approval) = (id.clone(), text.trim().to_string(), approval.clone());
                 if comment.is_empty() {
                     self.notify(
                         "say why it is rejected; the card ends and the comment is kept",
@@ -7491,7 +7522,7 @@ impl App {
                     return Outcome::Continue;
                 }
                 self.mode = Mode::Normal;
-                self.act(|m| m.reject(&id, &comment), "rejected");
+                self.act(|m| m.reject(&id, &comment, approval.as_deref()), "rejected");
             }
             _ => {}
         }
@@ -7677,12 +7708,12 @@ impl App {
             self.notify(MOVED_ON, true);
         } else if held.skip_rules {
             self.act(
-                |m| m.approve_skipping_rules(&held.id),
+                |m| m.approve_skipping_rules(&held.id, held.approval.as_deref()),
                 "approved, rules skipped",
             );
         } else if held.keep_whole {
             self.act(
-                |m| m.keep_whole(&held.id),
+                |m| m.keep_whole(&held.id, held.approval.as_deref()),
                 "kept as one card: recorded, and flagged at every later gate",
             );
         } else {
@@ -7693,7 +7724,10 @@ impl App {
     /// Approves `id`, excusing `untestable` criteria. A plan whose coverage has gaps answers 409: the board opens the picker over
     /// them (keeping what was already ticked) instead of only showing the error.
     fn approve_excusing(&mut self, id: &str, approval: Option<String>, untestable: &[String]) {
-        match self.machine.approve_excusing(id, untestable) {
+        match self
+            .machine
+            .approve_excusing(id, untestable, approval.as_deref())
+        {
             Ok(task) => self.settle(Ok(task), "approved"),
             Err(Refused::CoverageGaps(left)) => {
                 let mut gaps = self.open_gaps(id);
@@ -17117,6 +17151,7 @@ mod design_tests {
             id: id.clone(),
             approve: true,
             text: String::new(),
+            approval: None,
         };
         press(&mut app, KeyCode::Enter);
         assert!(matches!(&app.mode, Mode::DesignBudget { id: asked, .. } if *asked == id));
@@ -17142,6 +17177,7 @@ mod design_tests {
             id: id.clone(),
             approve: true,
             text: String::new(),
+            approval: None,
         };
         press(&mut app, KeyCode::Enter);
         assert!(
@@ -17162,6 +17198,7 @@ mod design_tests {
             id,
             approve: true,
             text: String::new(),
+            approval: None,
         };
         press(&mut app, KeyCode::Enter);
         std::thread::sleep(std::time::Duration::from_millis(100));
@@ -17182,6 +17219,7 @@ mod design_tests {
             id: id.clone(),
             approve: true,
             text: "carry on".into(),
+            approval: None,
         };
         press(&mut app, KeyCode::Enter);
         press(&mut app, KeyCode::Char('y'));
@@ -17196,6 +17234,7 @@ mod design_tests {
             id,
             approve: true,
             text: String::new(),
+            approval: None,
         };
         press(&mut other, KeyCode::Enter);
         assert!(matches!(other.mode, Mode::Normal));
@@ -17259,8 +17298,125 @@ mod gate_key_tests {
             id: id.to_string(),
             approve: true,
             text: note.to_string(),
+            approval: None,
         };
         press(app, KeyCode::Enter);
+    }
+
+    /// A machine that answers every POST with `status` and `reply`, and records each path and body it is sent.
+    fn machine_replying(
+        status: &'static str,
+        reply: String,
+    ) -> (Machine, super::confirm_tests::PostBodies) {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let seen: super::confirm_tests::PostBodies = Default::default();
+        let record = seen.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream);
+                let mut request = String::new();
+                let mut length = 0usize;
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                        break;
+                    }
+                    if let Some(value) = line.to_lowercase().strip_prefix("content-length:") {
+                        length = value.trim().parse().unwrap_or(0);
+                    }
+                    request.push_str(&line);
+                }
+                let mut raw = vec![0; length];
+                let _ = reader.read_exact(&mut raw);
+                let body: serde_json::Value = serde_json::from_slice(&raw).unwrap_or_default();
+                let mut parts = request.split_whitespace();
+                if let (Some("POST"), Some(path)) = (parts.next(), parts.next()) {
+                    record.lock().unwrap().push((path.to_string(), body));
+                }
+                let _ = reader.into_inner().write_all(
+                    format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+                        reply.len()
+                    )
+                    .as_bytes(),
+                );
+            }
+        });
+        (Machine::at(&format!("http://{addr}")), seen)
+    }
+
+    /// Opens the approve box the way `a` does at a stop (the gate on screen is read then) and sends it with enter.
+    fn approve_from_the_stop(app: &mut App) {
+        app.mode = Mode::Normal;
+        let id = app.tasks[0].id.clone();
+        app.select(&id, true);
+        press(app, KeyCode::Char('a'));
+        assert!(matches!(&app.mode, Mode::Reason { approve: true, .. }));
+        press(app, KeyCode::Enter);
+    }
+
+    #[test]
+    fn an_approve_at_a_stop_names_the_gate_that_was_on_screen() {
+        let (mut app, seen, id) = stopped(json!({"options": ["run the install again"]}));
+        approve_from_the_stop(&mut app);
+        let calls = posted(&seen, 1);
+        assert_eq!(calls[0].0, format!("/tasks/{id}/decision"));
+        assert_eq!(calls[0].1["approval"], "e1");
+    }
+
+    #[test]
+    fn a_send_back_and_a_rejection_name_their_gate_too() {
+        let (mut app, seen, id) = stopped(json!({}));
+        app.mode = Mode::Reason {
+            id: id.clone(),
+            approve: false,
+            text: "again".into(),
+            approval: Some("e1".into()),
+        };
+        press(&mut app, KeyCode::Enter);
+        app.mode = Mode::Reject {
+            id,
+            text: "no".into(),
+            approval: Some("e1".into()),
+        };
+        press(&mut app, KeyCode::Enter);
+        let calls = posted(&seen, 2);
+        assert_eq!(calls[0].1["decision"], "sent_back");
+        assert_eq!(calls[0].1["approval"], "e1");
+        assert_eq!(calls[1].1["decision"], "rejected");
+        assert_eq!(calls[1].1["approval"], "e1");
+    }
+
+    #[test]
+    fn a_decision_refused_as_stale_shows_the_machine_s_words_and_reads_the_card_again_without_retrying() {
+        let reply = json!({"error": "stale_gate", "message": "this stop was already answered; the card has a new one"}).to_string();
+        let (machine, seen) = machine_replying("409 Conflict", reply);
+        let (mut app, _unused, _id) = stopped(json!({}));
+        app.machine = machine;
+        app.detail_stale = false;
+        approve_from_the_stop(&mut app);
+        let toast = app.toast.as_ref().expect("the refusal is shown");
+        assert_eq!(toast.text, "this stop was already answered; the card has a new one");
+        assert!(toast.error);
+        assert!(app.detail_stale, "the card is read again");
+        assert!(matches!(app.mode, Mode::Normal));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        assert_eq!(posted(&seen, 1).len(), 1, "no retry");
+    }
+
+    #[test]
+    fn a_machine_that_ignores_the_gate_it_is_named_decides_as_it_always_did() {
+        let task = crate::testkit::task_json("cccccccc3333", "t", "implementing", "Build", json!({}));
+        let (machine, seen) = machine_replying("200 OK", task.to_string());
+        let (mut app, _unused, _id) = stopped(json!({}));
+        app.machine = machine;
+        approve_from_the_stop(&mut app);
+        assert_eq!(posted(&seen, 1)[0].1["approval"], "e1");
+        let toast = app.toast.as_ref().unwrap();
+        assert!(!toast.error, "{}", toast.text);
+        assert_eq!(app.tasks[0].state, "implementing");
     }
 
     #[test]
@@ -17281,6 +17437,7 @@ mod gate_key_tests {
             id,
             approve: true,
             text: String::new(),
+            approval: None,
         };
         let screen = crate::testkit::render(&mut app, 160, 50);
         assert!(
