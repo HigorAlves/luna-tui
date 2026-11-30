@@ -68,9 +68,23 @@ fn strip_ansi(text: &str) -> String {
     out
 }
 
+/// Each line as the terminal would have left it: a progress line that rewrote itself with a bare `\r` is only its last
+/// state, and a `\r\n` is a plain line end.
+fn unrewrite(text: &str) -> String {
+    text.replace("\r\n", "\n")
+        .split('\n')
+        .map(|line| {
+            line.split('\r')
+                .rfind(|segment| !segment.trim().is_empty())
+                .unwrap_or("")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// One line of outside text: escapes gone, control characters and runs of blanks one space.
 fn one_line(text: &str) -> String {
-    crate::model::plain(&strip_ansi(text), 2_000)
+    crate::model::plain(&strip_ansi(&unrewrite(text)), 2_000)
 }
 
 fn text_of(value: &Value) -> Option<String> {
@@ -220,14 +234,10 @@ pub(crate) fn row_note(view: &GateView, now: u64) -> Option<String> {
 /// Text from a tool or a model for a terminal: escape sequences gone, a progress line that rewrote itself with `\r` kept
 /// only as its last state, control characters spaces, trailing blanks cut, then wrapped to `width`.
 pub(crate) fn clean_lines(text: &str, width: usize) -> Vec<String> {
-    let text = strip_ansi(&text.replace("\r\n", "\n"));
+    let text = strip_ansi(&unrewrite(text));
     let mut out = Vec::new();
     for line in text.split('\n') {
-        let last = line
-            .split('\r')
-            .rfind(|segment| !segment.trim().is_empty())
-            .unwrap_or("");
-        let line = crate::text::sanitize(last, false);
+        let line = crate::text::sanitize(line, false);
         let line = line.trim_end();
         if line.trim().is_empty() {
             continue;

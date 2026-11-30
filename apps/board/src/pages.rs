@@ -1008,12 +1008,100 @@ fn question_lines(approval: &Approval, width: usize) -> Vec<Line<'static>> {
     out
 }
 
+/// `prefix` and `text` wrapped under itself, the text in `style`.
+fn styled_hanging(
+    prefix: Vec<Span<'static>>,
+    text: &str,
+    style: ratatui::style::Style,
+    width: usize,
+) -> Vec<Line<'static>> {
+    hanging(prefix, text, width)
+        .into_iter()
+        .map(|line| {
+            let mut spans = line.spans;
+            if let Some(last) = spans.pop() {
+                spans.push(Span::styled(last.content.into_owned(), style));
+            }
+            Line::from(spans)
+        })
+        .collect()
+}
+
+/// What a person decides a stop on, in the order they read it: whose problem it is, why, the failing line, what was tried,
+/// what the machine suggests (and that it will do it), the other options and when it acts by itself. Only what is present.
+/// `said` is the sentence the page already shows under its heading, not repeated.
+fn stop_lines(
+    view: &crate::gate::GateView,
+    said: Option<&str>,
+    width: usize,
+    now: u64,
+) -> Vec<Line<'static>> {
+    use crate::gate;
+    let key = |k: &str| vec![Span::raw("  "), Span::styled(format!("{k} "), theme::label())];
+    let bullet = || vec![Span::raw("    "), Span::styled("· ", theme::label())];
+    let mut out = Vec::new();
+    if let Some(fault) = &view.fault {
+        out.extend(hanging(key("Whose problem:"), &gate::fault_words(fault), width));
+    }
+    if let Some(reason) = view.reason.as_deref().filter(|r| Some(*r) != said) {
+        out.extend(hanging(key("Why:"), reason, width));
+    }
+    if let Some(failing) = &view.failing {
+        out.extend(styled_hanging(
+            key("Failing:"),
+            failing,
+            theme::code(),
+            width,
+        ));
+    }
+    if !view.tried.is_empty() {
+        out.push(Line::from(Span::styled("  Tried:", theme::label())));
+        for tried in &view.tried {
+            out.extend(hanging(bullet(), tried, width));
+        }
+    }
+    if let Some(suggestion) = view.suggestion() {
+        let by_itself = view.auto.as_ref().is_some_and(|a| !a.held && !a.retry);
+        let label = if by_itself {
+            "Luna will do:"
+        } else {
+            "Suggested (a does this):"
+        };
+        out.extend(styled_hanging(key(label), suggestion, theme::done(), width));
+    }
+    if view.options.len() > 1 {
+        out.push(Line::from(Span::styled("  Other options:", theme::label())));
+        for option in &view.options[1..] {
+            out.extend(hanging(bullet(), option, width));
+        }
+    }
+    if let Some(line) = gate::auto_line(view, now) {
+        let held = view.auto.as_ref().is_none_or(|a| a.held);
+        let style = if held {
+            theme::label()
+        } else {
+            theme::working()
+        };
+        out.extend(styled_hanging(vec![Span::raw("  ")], &line, style, width));
+    }
+    if let Some(line) = gate::attempt_line(view) {
+        out.extend(styled_hanging(
+            vec![Span::raw("  ")],
+            &line,
+            theme::label(),
+            width,
+        ));
+    }
+    out
+}
+
 pub(crate) fn stopped_page(
     task: &Task,
     detail: Option<&TaskDetail>,
     can: &[(String, String)],
     width: usize,
     ref_width: usize,
+    now: u64,
 ) -> Page {
     const SHOWN: usize = 20;
     let gate = detail.and_then(|d| {
@@ -1044,6 +1132,11 @@ pub(crate) fn stopped_page(
     ))];
     if let Some(sentence) = under {
         main.extend(hanging(vec![Span::raw("  ")], &sentence, width));
+    }
+    if let Some(g) = gate {
+        let view = crate::gate::GateView::from_requested(&g.requested);
+        let said = task.reason.as_deref().map(|r| crate::model::plain(r, 2_000));
+        main.extend(stop_lines(&view, said.as_deref(), width, now));
     }
     if let Some(d) = decision {
         let mut how = Vec::new();
@@ -3517,6 +3610,209 @@ mod polish_tests {
         assert!(
             bar.contains("a release") && !bar.contains("a ship") && !bar.contains("S ship"),
             "{bar}"
+        );
+    }
+}
+
+#[cfg(test)]
+mod stop_gate_tests {
+    use crate::testkit::escalated_app;
+    use serde_json::{Value, json};
+
+    const NOW: u64 = 1_700_000_000;
+
+    fn iso(secs: u64) -> String {
+        crate::model::iso_of(secs)
+    }
+
+    /// The stopped page's main text, one line per row, for an escalated gate with `extra` merged into its request.
+    fn page(extra: Value, width: usize) -> Vec<String> {
+        let mut app = escalated_app();
+        let detail = app.detail.as_mut().unwrap();
+        let gate = detail
+            .approvals
+            .iter_mut()
+            .find(|a| a.kind.as_deref() == Some("escalated"))
+            .unwrap();
+        for (key, value) in extra.as_object().unwrap() {
+            gate.requested[key] = value.clone();
+        }
+        let detail = app.detail.as_ref().unwrap();
+        super::stopped_page(&detail.task, Some(detail), &[], width, 30, NOW)
+            .main
+            .iter()
+            .map(|l| l.to_string())
+            .collect()
+    }
+
+    fn index(lines: &[String], needle: &str) -> usize {
+        lines
+            .iter()
+            .position(|l| l.contains(needle))
+            .unwrap_or_else(|| panic!("{needle} missing:\n{}", lines.join("\n")))
+    }
+
+    fn all_fields() -> Value {
+        json!({
+            "reason": "The install failed twice against the registry.",
+            "options": ["run the install again", "ask the owner for network access"],
+            "fault": "environment",
+            "failing": "ENOTFOUND registry.example.test",
+            "tried": ["installed twice, 30 s apart"],
+            "auto": {"at": iso(NOW + 192), "action": "suggestion", "attempt": 2, "of": 3},
+        })
+    }
+
+    #[test]
+    fn a_gate_with_every_field_shows_them_in_the_order_the_person_decides_in() {
+        let lines = page(all_fields(), 100);
+        let order = [
+            "Whose problem: the environment, not the change",
+            "The install failed twice against the registry.",
+            "Failing: ENOTFOUND registry.example.test",
+            "Tried:",
+            "installed twice, 30 s apart",
+            "Luna will do: run the install again",
+            "Other options:",
+            "ask the owner for network access",
+            "Luna acts on this in 3:12 unless you answer",
+            "automatic answer 2 of 3: second time on the same stop",
+        ];
+        let at: Vec<usize> = order.iter().map(|n| index(&lines, n)).collect();
+        assert!(
+            at.windows(2).all(|w| w[0] < w[1]),
+            "{at:?}\n{}",
+            lines.join("\n")
+        );
+    }
+
+    #[test]
+    fn a_gate_with_none_of_the_fields_reads_as_it_always_did() {
+        let bare = page(json!({}), 100);
+        let empty = page(
+            json!({"options": [], "tried": [], "reason": " ", "auto": "soon"}),
+            100,
+        );
+        assert_eq!(bare, empty);
+        let text = bare.join("\n");
+        for new in [
+            "Whose problem",
+            "Failing:",
+            "Tried:",
+            "Luna",
+            "Other options",
+            "waiting for you",
+        ] {
+            assert!(!text.contains(new), "{new} showed with no fields:\n{text}");
+        }
+        assert!(
+            text.contains("✗ escalated · too complex for this engine"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn some_fields_alone_show_alone() {
+        let lines = page(json!({"options": ["run it again"]}), 100).join("\n");
+        assert!(
+            lines.contains("Suggested (a does this): run it again"),
+            "{lines}"
+        );
+        assert!(
+            !lines.contains("Whose problem") && !lines.contains("Luna acts"),
+            "{lines}"
+        );
+    }
+
+    #[test]
+    fn auto_in_the_past_says_any_moment_now_and_never_a_negative_time() {
+        let mut fields = all_fields();
+        fields["auto"]["at"] = json!(iso(NOW - 95));
+        let text = page(fields, 100).join("\n");
+        assert!(
+            text.contains("Luna acts on this any moment now unless you answer"),
+            "{text}"
+        );
+        assert!(!text.contains("-1:") && !text.contains("in -"), "{text}");
+    }
+
+    #[test]
+    fn a_retry_says_the_stage_runs_again() {
+        let mut fields = all_fields();
+        fields["auto"]["action"] = json!("retry");
+        let text = page(fields, 100).join("\n");
+        assert!(
+            text.contains("Luna runs the stage again in 3:12 unless you answer"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("Luna will do:"),
+            "a retry applies no suggestion:\n{text}"
+        );
+    }
+
+    #[test]
+    fn a_held_gate_says_it_is_on_hold_and_the_suggestion_waits_for_a_before_it_is_done() {
+        let mut fields = all_fields();
+        fields["auto"]["held"] = json!(true);
+        let text = page(fields, 100).join("\n");
+        assert!(text.contains("on hold: waiting for you"), "{text}");
+        assert!(!text.contains("Luna acts on this in"), "{text}");
+        assert!(
+            text.contains("Suggested (a does this): run the install again"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn auto_off_shows_its_reason() {
+        let text = page(
+            json!({"options": ["merge the base again"], "auto": null, "autoOff": "a person decides which side of the conflict wins"}),
+            100,
+        )
+        .join("\n");
+        assert!(
+            text.contains("waiting for you: a person decides which side of the conflict wins"),
+            "{text}"
+        );
+        assert!(
+            text.contains("Suggested (a does this): merge the base again"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn progress_lines_escapes_and_long_lines_are_cleaned_for_the_terminal() {
+        let long = "word ".repeat(40);
+        let lines = page(
+            json!({
+                "failing": "10%\r55%\r\u{1b}[31mFAIL src/a.test.ts\u{1b}[0m",
+                "reason": long,
+                "tried": ["step\r\none\u{7}"],
+            }),
+            60,
+        );
+        let text = lines.join("\n");
+        assert!(text.contains("Failing: FAIL src/a.test.ts"), "{text}");
+        assert!(
+            !text.contains('\r') && !text.contains('\u{1b}') && !text.contains("55%"),
+            "{text}"
+        );
+        assert!(lines.iter().all(|l| l.chars().count() <= 60), "{text}");
+        assert!(
+            lines.iter().filter(|l| l.contains("word word")).count() > 1,
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn the_reason_the_machine_already_said_is_not_said_twice() {
+        let sentence = "the build budget is spent: 12 of 12 iterations, 3 consecutive reds";
+        let lines = page(json!({"reason": sentence}), 160);
+        assert_eq!(
+            lines.iter().filter(|l| l.contains(sentence)).count(),
+            1,
+            "{lines:?}"
         );
     }
 }

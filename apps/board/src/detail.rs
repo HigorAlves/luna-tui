@@ -469,7 +469,7 @@ pub fn render(frame: &mut Frame, area: Rect, view: &DetailView) {
             None,
         ),
         Section::Stopped => (
-            crate::pages::stopped_page(task, detail, view.can, width, ref_width),
+            crate::pages::stopped_page(task, detail, view.can, width, ref_width, now),
             None,
         ),
         Section::Result => (
@@ -3950,7 +3950,7 @@ mod tests {
 
     /// The stopped page's text, its reference groups open under it.
     fn escalation_lines(detail: &TaskDetail) -> Vec<Line<'static>> {
-        let page = crate::pages::stopped_page(&detail.task, Some(detail), &[], 100, 30);
+        let page = crate::pages::stopped_page(&detail.task, Some(detail), &[], 100, 30, 0);
         let mut lines = page.main;
         for group in page.groups {
             lines.extend(group.lines);
