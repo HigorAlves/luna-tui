@@ -336,13 +336,17 @@ describe("why Build escalated is a typed decision", () => {
     expect(await lastMove(none, await approvedCard(none))).toMatchObject({ escalation: "flaky_tests" });
   });
 
-  it("gives a spent budget to the decision, not to too_complex by default: flaky tests end at a person with no more runs", async () => {
+  it("ends a spent budget at a person as the typed kind budget, whatever the decision called it, with no more runs", async () => {
     const ran: number[] = [];
     const events = Array.from({ length: 16 }, (_, i) => ({ at: new Date(i).toISOString(), kind: i % 2 ? "slice.green" : "slice.red", payload: { id: 1 } }));
     const p = build(async () => choice("flaky_tests", 0.9), async () => (ran.push(1), { outcome: "fail" as const, events, detail: { error: "FAIL a.test.ts" } }));
     const id = await approvedCard(p);
     expect(ran).toHaveLength(1);
-    expect(await lastMove(p, id)).toMatchObject({ escalation: "flaky_tests" });
+    expect(await lastMove(p, id)).toMatchObject({ escalation: "budget" });
+    // The gate says so too, so the board and the machine's table (`STOPS.budget`) agree without reading the reason's words.
+    const gate = (await p.approvals(id)).find((a) => a.kind === "escalated" && a.decision === null);
+    expect(gate?.requested).toMatchObject({ escalation: "budget", escalationDecision: { reason: "budget" } });
+    expect(gate?.requested.auto).toBeNull();
   });
 
   // Sixteen ledger rows spend the iterations; `tail` says how the ledger ends: slices landing (a green last) or one slice red again and again.
@@ -355,7 +359,7 @@ describe("why Build escalated is a typed decision", () => {
     const id = await approvedCard(p);
     expect(ran).toHaveLength(2);
     expect((await p.events(id)).filter((e) => e.kind === "build.budget_reset")).toHaveLength(1);
-    expect(await lastMove(p, id)).toMatchObject({ escalation: "too_complex" });
+    expect(await lastMove(p, id)).toMatchObject({ escalation: "budget" });
     expect((await p.get(id)).state).toBe("escalated");
   });
 
@@ -366,7 +370,7 @@ describe("why Build escalated is a typed decision", () => {
     const id = await approvedCard(p);
     expect(ran).toHaveLength(1);
     expect((await p.get(id)).state).toBe("escalated");
-    expect(await lastMove(p, id)).toMatchObject({ escalation: "too_complex" });
+    expect(await lastMove(p, id)).toMatchObject({ escalation: "budget" });
     expect((await p.events(id)).filter((e) => e.kind === "build.budget_reset")).toHaveLength(0);
     expect((await p.events(id)).find((e) => e.kind === "build.stronger_skipped")?.payload).toMatchObject({ why: expect.stringMatching(/no slice shows real attempts/) });
   });

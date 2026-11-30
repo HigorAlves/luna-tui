@@ -1392,6 +1392,7 @@ pub(crate) fn escalation_words(reason: &str) -> String {
         "undeclared_scope" => "it changed files outside its scope".to_string(),
         "head_moved" => "the branch moved under it".to_string(),
         "design_budget" => "the design budget is spent".to_string(),
+        "budget" => "a Build limit was reached".to_string(),
         "merge_conflict" => {
             "the designer's work and the implementer's do not merge: merge them yourself, or send it back"
                 .to_string()

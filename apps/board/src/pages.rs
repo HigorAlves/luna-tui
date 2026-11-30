@@ -3534,6 +3534,7 @@ mod stopped_tests {
             ("undeclared_scope", "it changed files outside its scope"),
             ("head_moved", "the branch moved under it"),
             ("design_budget", "the design budget is spent"),
+            ("budget", "a Build limit was reached"),
             ("other", "it needs a person"),
         ] {
             let mut app = escalated_app();
@@ -3552,7 +3553,7 @@ mod stopped_tests {
                 "{reason}: {screen}"
             );
             assert!(
-                !screen.contains(reason) || reason == "other",
+                !screen.contains(reason) || matches!(reason, "other" | "budget"),
                 "{reason} shown as a word:\n{screen}"
             );
         }

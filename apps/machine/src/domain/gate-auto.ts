@@ -75,10 +75,11 @@ export interface StopFacts {
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** A spent budget is Build's own flag (`budget.spent`, or the tests step's `budgetSpent`) or the pipeline's "budget: ..." line. */
+/** A spent budget is the typed kind `budget` (what a stop opened now carries), else Build's own flag (`budget.spent`, or the tests step's `budgetSpent`) or the pipeline's "budget: ..." line: the fallback for rows older than the kind. */
 function budgetSpent(facts: StopFacts): boolean {
   const budget = facts.requested.budget as { spent?: unknown } | undefined;
-  return facts.requested.budgetSpent === true || (typeof budget?.spent === "string" && budget.spent !== "") || /^budget:/i.test(facts.reason);
+  const decided = (facts.requested.escalationDecision as { reason?: unknown } | undefined)?.reason;
+  return facts.escalation === "budget" || decided === "budget" || facts.requested.budgetSpent === true || (typeof budget?.spent === "string" && budget.spent !== "") || /^budget:/i.test(facts.reason);
 }
 
 export function stopKindOf(facts: StopFacts): StopKind {

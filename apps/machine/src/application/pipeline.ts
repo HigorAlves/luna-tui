@@ -3232,7 +3232,7 @@ export class Pipeline {
         // An escalation from Build, the machine's own included, carries a decided reason: a fact where one decides, else the typed decision.
         const decided = stage === "implementing" ? await this.decideBuildEscalation(id, result, planned, { secondScopeRed, stuck: stuck ?? null, loopGuard: stopped }) : null;
         const headSha = decided && this.headOf ? await this.headOf((await this.get(id)).worktreePath ?? "").catch(() => null) : null;
-        const chosen: PipelineEvent = decided ? { type: "stage_done", outcome: "escalated", reason: decided.reasonText, escalation: decided.decision.reason } : planned;
+        const chosen: PipelineEvent = decided ? { type: "stage_done", outcome: "escalated", reason: decided.reasonText, escalation: decided.decision.reason, ...(decided.budgetSpent ? { budgetSpent: true as const } : {}) } : planned;
         // A Build escalation says whether its run committed slices: a big plan that needs another run goes on (transition's CONTINUE_CAP).
         const progressed = stage === "implementing" && chosen.type === "stage_done" && chosen.outcome === "escalated" && (await this.buildProgressed(id));
         const grown: PipelineEvent = progressed && chosen.type === "stage_done" ? { ...chosen, progressed: true } : chosen;
@@ -3243,7 +3243,7 @@ export class Pipeline {
           result.needsInput?.length || result.requested?.length || decided
             ? {
                 ...result.detail,
-                ...(decided ? { escalationDecision: { reason: decided.decision.reason, confidence: decided.decision.confidence, source: decided.decision.source, agentReason: decided.decision.agentReason, ...(decided.decision.recordId ? { recordId: decided.decision.recordId } : {}) }, summary: decided.decision.summary, outputTail: decided.decision.outputTail, ...(headSha ? { headSha } : {}) } : {}),
+                ...(decided ? { escalationDecision: { reason: decided.budgetSpent ? ("budget" as const) : decided.decision.reason, confidence: decided.decision.confidence, source: decided.decision.source, agentReason: decided.decision.agentReason, ...(decided.decision.recordId ? { recordId: decided.decision.recordId } : {}) }, summary: decided.decision.summary, outputTail: decided.decision.outputTail, ...(headSha ? { headSha } : {}) } : {}),
                 ...(result.needsInput?.length ? { questions: result.needsInput } : {}),
                 ...(result.requested?.length ? { actions: result.requested } : {}),
               }
@@ -3754,7 +3754,7 @@ export class Pipeline {
 
   /** The decided reason of a Build escalation, or null when this move is not one. The move is previewed through the pure `transition` so that
    *  an escalation the machine makes (the run cap, the loop cap) is decided too. */
-  private async decideBuildEscalation(id: string, result: StageResult, planned: PipelineEvent, why: { secondScopeRed: boolean; stuck: string | null; loopGuard: LoopStop | null }): Promise<{ decision: DecidedEscalation; reasonText: string } | null> {
+  private async decideBuildEscalation(id: string, result: StageResult, planned: PipelineEvent, why: { secondScopeRed: boolean; stuck: string | null; loopGuard: LoopStop | null }): Promise<{ decision: DecidedEscalation; reasonText: string; budgetSpent: boolean } | null> {
     if (planned.type !== "stage_done" || result.rateLimited) return null;
     const task = await this.get(id);
     if (task.route !== "feature") return null;
@@ -3793,7 +3793,8 @@ export class Pipeline {
       repoPath: task.repoPath,
       overrides: (await this.policyFor(task.repoPath)).decisions,
     }));
-    return { decision, reasonText };
+    // Build's own budget flag (the pipeline's `budget`, or the tests step's `budgetSpent`): the gate this ends at is labelled `budget`, not by the decision.
+    return { decision, reasonText, budgetSpent: budget !== undefined || detail.budgetSpent === true };
   }
 
   /** How many implementing runs of the card ended in a scope red (a blocker the scope check found). */
@@ -4217,7 +4218,8 @@ function gateUntrusted(task: TaskRow): boolean {
 /** Whether an escalation's gate is Build's spent budget: the pipeline's own check (`budget.spent`) or the tests step's (`budgetSpent`). */
 function budgetWasSpent(requested: Record<string, unknown>): boolean {
   const budget = requested.budget as { spent?: unknown } | undefined;
-  return requested.budgetSpent === true || (typeof budget?.spent === "string" && budget.spent !== "");
+  const decided = (requested.escalationDecision as { reason?: unknown } | undefined)?.reason;
+  return requested.escalation === "budget" || decided === "budget" || requested.budgetSpent === true || (typeof budget?.spent === "string" && budget.spent !== "");
 }
 
 /** The scenario ids a request names (`S12`), each once. */

@@ -14,6 +14,10 @@ describe("the kind of a stop", () => {
     expect(stopKindOf(facts({ escalation: "undeclared_scope" }))).toBe("undeclared_scope");
   });
 
+  it("is a spent budget by its own typed kind, with no pattern in the reason to match", () => {
+    expect(stopKindOf(facts({ escalation: "budget", reason: "Build has no time left" }))).toBe("budget");
+  });
+
   it("is a spent budget whatever label it carries: Build's budget has been called too_complex", () => {
     expect(stopKindOf(facts({ escalation: "too_complex", requested: { budget: { spent: "minutes" } } }))).toBe("budget");
     expect(stopKindOf(facts({ reason: "budget: task spent $12.00 of $10.00" }))).toBe("budget");
