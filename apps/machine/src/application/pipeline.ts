@@ -3916,7 +3916,7 @@ export class Pipeline {
     const numbers = { iterations: budget.iterations, tokens: budget.tokens, minutes: budget.minutes, consecutiveReds: budget.consecutiveReds, limits };
     await this.log(id, "build.budget", { spent: budget.spent, ...numbers });
     const said = { iterations: `${budget.iterations} of ${limits.max_iterations} iterations`, tokens: `${budget.tokens} of ${limits.max_tokens} tokens`, minutes: `${budget.minutes} of ${limits.max_minutes} minutes` }[budget.spent];
-    return { outcome: "escalated", detail: { reason: `Build's budget is spent: ${said} (${budget.spent}); ${budget.tokensCounted ? "" : "tokens not counted; "}a person decides`, budget: { spent: budget.spent, ...numbers } } };
+    return { outcome: "escalated", detail: { reason: `Build's budget is spent: ${said} (${budget.spent}); ${budget.tokensCounted ? "" : "tokens not counted; "}a limit that was reached, not a sign the card is too complex; approving gives Build a fresh budget`, budget: { spent: budget.spent, ...numbers } } };
   }
 
   /** When the plan stage runs because a plan was found wrong (the last move into it was a `plan_wrong`): who raised it, why, and what the raising
