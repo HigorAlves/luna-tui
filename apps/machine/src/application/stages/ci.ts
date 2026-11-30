@@ -390,6 +390,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
         ? await judgeCheck(decide, "ci_failure_class", { kind: "ci", ci: { job: safe(failed[0]?.name ?? "").slice(0, 200), log: eachJobShare(safe(ci.logs ?? ""), 4000) } }, task.repoPath ?? null, settings.decisions ?? {})
         : null;
       const choice = (asked?.answer?.class as { choice?: unknown } | undefined)?.choice;
+      // `unclear` (the log tail shows no failure) is no class: kind stays null, so no re-run is spent and the investigator, who can read the whole run, is asked.
       const kind = asked && (asked.verdict === "proceed" || asked.verdict === "flag") && (choice === "real" || choice === "flake" || choice === "infra" || choice === "drift") ? choice : null;
       const classFacts = asked?.recordId ? { classRecord: asked.recordId, classJob: safe(failed[0]?.name ?? "").slice(0, 200) } : {};
       const person = (reason: string, escalation: "flaky_tests" | "env_broken" | "other", options: string[], extra: { fault: "base" | "environment" | "unknown"; tried: string[]; verdict?: "flake" | "infra" }): StageResult => {

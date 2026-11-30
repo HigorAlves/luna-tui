@@ -21,7 +21,7 @@
           }
         },
         "criteria": {
-          "class": "the change broke a test, a build or a lint rule; a fix in the code is needed"
+          "class": "a rule the repository sets for its code failed: a test assertion, a build, type or lint error, or a quality gate (a coverage threshold, a size limit, a lint limit: 'thresholds not met', 'below minimum'); a fix in the code or the tests clears it"
         },
         "why": "A plain assertion failure in code the change touched: the change may have broken it."
       },

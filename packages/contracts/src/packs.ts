@@ -830,12 +830,14 @@ const E2E_FAILURE_QUESTIONS: QuestionSet = {
 const CI_FAILURE_QUESTIONS: QuestionSet = {
   class: {
     type: "choice",
-    instructions: "What kind of failure is this red CI job? Judge from the job's name and the tail of its log: did the change break something, did something flaky or timing-dependent fail, did the infrastructure or the environment fail, or did the base branch move under the change?",
+    instructions:
+      "What kind of failure is this red CI job? Judge from the lines of its log that say why it failed, not from the job's name. A job called Summary, Status or Gate only reports other jobs: read the line that says what it checked. Ask in this order. First: does a rule the repository sets for its own code say no to this change: a test assertion, a build, type or lint error, or a quality gate such as a coverage threshold, a size limit or a lint limit? That is real, even when the job exits with a bare error line. Second: did a test hit a time limit or a timing bound, fail in a teardown or ordering race, or fail intermittently, in a file the change does not touch? That is flake. Third: did the machine running the job fail, not the code: a dead runner, no disk or memory, a registry or network error, a missing secret? That is infra. Fourth: did the base branch move? That is drift. If the log shows only that another job failed and no line says why, answer unclear.",
     criteria: {
-      real: "the change broke a test, a build or a lint rule; a fix in the code is needed",
-      flake: "a flaky or timing-dependent failure, likely to pass on a re-run",
-      infra: "the runner, a registry, the network, a quota or a service the job needs failed; nothing in the change can fix it",
+      real: "a rule the repository sets for its code failed: a test assertion, a build, type or lint error, or a quality gate (a coverage threshold, a size limit, a lint limit: 'thresholds not met', 'below minimum'); a fix in the code or the tests clears it",
+      flake: "a time limit or a timing bound ('timed out in 5000ms', 'expected 126 to be less than 100'), a teardown or ordering race (an error after the test environment was torn down: 'window is not defined'), or an intermittent failure in a test the change does not touch; likely to pass on a re-run",
+      infra: "the runner or the network failed, not the code: a dead or full runner (no disk, out of memory), a registry, DNS or 5xx error, a rate limit on the account, a missing secret, a cancelled workflow, a service the job needs that was down. A threshold or limit the repository itself defines is never infra",
       drift: "the base branch moved: a conflict, a stale lockfile or a base commit the change no longer fits",
+      unclear: "the log has no line that says why the job failed (only a summary job's 'failed'): the investigator reads the whole run",
     },
   },
 };

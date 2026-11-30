@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "class.choice",
+      "value": "flake"
+    }
+  ],
+  "rubric": "A test hits its time limit in a reports module nothing in the change names: a timing failure in code the change does not touch. Likely to pass on a re-run: flake, never real.",
+  "label": {
+    "class": {
+      "choice": "flake"
+    }
+  },
+  "kind": "labelled",
+  "reading": {
+    "criteria": {
+      "class": "a time limit or a timing bound ('timed out in 5000ms', 'expected 126 to be less than 100'), a teardown or ordering race (an error after the test environment was torn down: 'window is not defined'), or an intermittent failure in a test the change does not touch; likely to pass on a re-run"
+    },
+    "why": "The failing line is a time limit (timed out in 5000ms) in a spreadsheet test of a module far from the change: a timing failure in a file the change does not touch.",
+    "ruledOut": [
+      {
+        "question": "class",
+        "label": "real",
+        "why": "A time limit hit in a test of an unrelated module. It is not: a rule the repository sets for its code failed: a test assertion, a build, type or lint error, or a quality gate (a coverage threshold, a size limit, a lint limit: 'thresholds not met', 'below minimum'); a fix in the code or the tests clears it."
+      },
+      {
+        "question": "class",
+        "label": "infra",
+        "why": "A time limit hit in a test of an unrelated module. It is not: the runner or the network failed, not the code: a dead or full runner (no disk, out of memory), a registry, DNS or 5xx error, a rate limit on the account, a missing secret, a cancelled workflow, a service the job needs that was down. A threshold or limit the repository itself defines is never infra."
+      },
+      {
+        "question": "class",
+        "label": "drift",
+        "why": "A time limit hit in a test of an unrelated module. It is not: the base branch moved: a conflict, a stale lockfile or a base commit the change no longer fits."
+      },
+      {
+        "question": "class",
+        "label": "unclear",
+        "why": "A time limit hit in a test of an unrelated module. It is not: the log has no line that says why the job failed (only a summary job's 'failed'): the investigator reads the whole run."
+      }
+    ],
+    "second": {
+      "label": {
+        "class": {
+          "choice": "flake"
+        }
+      },
+      "agrees": true
+    }
+  }
+}

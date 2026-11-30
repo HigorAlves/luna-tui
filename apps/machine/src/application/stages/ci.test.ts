@@ -255,6 +255,16 @@ describe("ci_watch classifies a red run by a typed decision", () => {
     expect(off.rebase).not.toHaveBeenCalled();
   });
 
+  it("sends an unclear class to the investigator at once, with no re-run: the log tail does not show the failure", async () => {
+    const { run, context, github, runPack } = setup({ polls: red(), classOf: "unclear", pack: pack({ verdict: "fixable", summary: "s", findings: [finding] }) });
+    const result = await run(context);
+    expect(github.rerunFailedJobs).not.toHaveBeenCalled();
+    expect(runPack).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ outcome: "fail", detail: { verdict: "fixable" }, findings: [finding] });
+    // Nothing is learned from a class the machine did not act on, and the result does not claim one.
+    expect(result.detail).not.toHaveProperty("class", "unclear");
+  });
+
   it("falls back to the investigator's own verdict when the decision cannot be had", async () => {
     const { run, context, runPack } = setup({ polls: red(), classOf: null, pack: pack({ verdict: "fixable", summary: "s", findings: [finding] }) });
     expect((await run(context)).outcome).toBe("fail");
