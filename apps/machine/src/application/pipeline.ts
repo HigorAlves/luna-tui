@@ -66,6 +66,8 @@ import { type Decide } from "./stages/check-decide.ts";
 import { withTask } from "./task-scope.ts";
 import { buildEntryOf } from "../domain/build-entry.ts";
 import { replanOf } from "../domain/replan.ts";
+import { type LockedTest, onlyTestsOf } from "../domain/test-change.ts";
+import { approvedScenarios } from "../domain/stage-input.ts";
 import { controlPlaneFiles } from "../domain/control-plane.ts";
 import { NoGateToHoldError, type StopFacts, autoAnswerRecord, autoPlan, clockOf, machineAnswers, openGate, stopSignature, suggestionOf } from "../domain/gate-auto.ts";
 export { NoGateToHoldError };
@@ -3860,6 +3862,7 @@ export class Pipeline {
       const testsStep = objectOf(objectOf(row.payload.detail)?.testsStep);
       return Array.isArray(testsStep?.scenarioTests) ? testsStep.scenarioTests.map((t) => String(objectOf(t)?.file ?? "")) : [];
     }).filter(Boolean))];
+    const pairs = lockedPairsOf(events);
     const unlocked = new Set<string>();
     // Event ids are bigints as strings: order by position in the stream, never by comparing the ids as text.
     events.forEach((e, at) => {
@@ -3870,7 +3873,10 @@ export class Pipeline {
       // A request the loop guard raised on locked tests is a row of its own, logged after the finish row.
       const finished = events.slice(0, at).findLast((x) => (isFinishedBuild(x) && typeof objectOf(x.payload.detail)?.request === "string") || (x.kind === "build.test_change_request" && typeof x.payload.request === "string"));
       const request = finished?.kind === "build.test_change_request" ? finished.payload.request : objectOf(finished?.payload.detail)?.request;
-      for (const path of testPathsIn(String(request ?? ""), locked)) unlocked.add(path);
+      const named = testPathsIn(String(request ?? ""), locked);
+      for (const path of named) unlocked.add(path);
+      // A request that names scenarios and no file: the tests the tests commit tagged for those scenarios (a scenario named next to a file is only context).
+      if (named.length === 0) for (const id of scenarioIdsIn(String(request ?? ""))) for (const t of pairs) if (t.scenario === id) unlocked.add(t.file);
     });
     const approved = (await this.store.listApprovals(id)).findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
     const plan = Plan.safeParse(approved?.requested.plan);
@@ -3978,7 +3984,12 @@ export class Pipeline {
       const finished = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing");
       const guardRequest = (await this.events(id)).findLast((e) => e.kind === "build.test_change_request")?.payload.request;
       const request = objectOf(finished?.payload.detail)?.request ?? guardRequest;
-      return replanOf({ raisedBy: "implementing (a test change)", reason: typeof request === "string" ? `The implementer asks to change a locked test: ${request}` : "the implementer asks to change a locked test", finished: null });
+      const replan = replanOf({ raisedBy: "implementing (a test change)", reason: typeof request === "string" ? `The implementer asks to change a locked test: ${request}` : "the implementer asks to change a locked test", finished: null });
+      // A request that names locked tests or scenarios that resolve against the approved plan is a narrow change: the designer answers for those scenarios only.
+      const events = await this.events(id);
+      const pairs = lockedPairsOf(events);
+      const only = typeof request === "string" ? onlyTestsOf({ request, paths: testPathsIn(request, [...new Set(pairs.map((t) => t.file))]), locked: pairs, approved: approvedScenarios(await this.approvals(id)) }) : null;
+      return only ? { ...replan, only_tests: only } : replan;
     }
     if (!entry || entry.payload.escalation !== "plan_wrong" || typeof entry.payload.from !== "string") return null;
     const from = entry.payload.from;
@@ -4199,6 +4210,23 @@ function gateUntrusted(task: TaskRow): boolean {
 function budgetWasSpent(requested: Record<string, unknown>): boolean {
   const budget = requested.budget as { spent?: unknown } | undefined;
   return requested.budgetSpent === true || (typeof budget?.spent === "string" && budget.spent !== "");
+}
+
+/** The scenario ids a request names (`S12`), each once. */
+function scenarioIdsIn(request: string): string[] {
+  return [...new Set(request.match(/(?<![A-Za-z0-9_])S\d+(?![A-Za-z0-9_])/g) ?? [])];
+}
+
+/** Each locked test's file with the scenario its tag names, from every Build finish: the tests commit's own record. */
+function lockedPairsOf(events: readonly EventRow[]): LockedTest[] {
+  const seen = new Set<string>();
+  return events
+    .filter((e) => e.kind === "stage.finished" && e.payload.stage === "implementing")
+    .flatMap((row) => {
+      const tests = objectOf(objectOf(row.payload.detail)?.testsStep)?.scenarioTests;
+      return Array.isArray(tests) ? tests.map((t) => ({ scenario: String(objectOf(t)?.scenario ?? ""), file: String(objectOf(t)?.file ?? "") })) : [];
+    })
+    .filter((t) => t.scenario && t.file && !seen.has(`${t.scenario}\u0000${t.file}`) && !!seen.add(`${t.scenario}\u0000${t.file}`));
 }
 
 /** The test files a test-change request names (repo-relative paths that look like tests), each once. */

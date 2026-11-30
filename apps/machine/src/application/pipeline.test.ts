@@ -2573,6 +2573,56 @@ describe("a test change a person approves", () => {
     expect([...(next.unlockedTests ?? [])].sort()).toEqual(["apps/lambdas/evaluation/src/app.test.ts", "apps/lambdas/evaluation/src/behaviour.integration.test.ts"]);
   });
 
+  describe("a narrow request", () => {
+    const cases = [
+      { id: "S1", title: "adds", criterion: "c1", criterion_ref: "C1", type: "happy", given: "a cart", when: "an item is added", then: "the total grows", approach: "x", layer: "unit" },
+      { id: "S2", title: "removes", criterion: "c1", criterion_ref: "C1", type: "edge", given: "a cart", when: "an item is removed", then: "the total shrinks", approach: "x", layer: "unit" },
+    ];
+    const testsStep = { status: "committed", commit: "t1", scenarioTests: [{ scenario: "S1", file: "web/add.test.ts" }, { scenario: "S2", file: "web/remove.test.ts" }] };
+    const run = async (request: string) => {
+      const seen: Array<{ stage: string; ctx: StageContext }> = [];
+      const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
+      pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+      stubs.plan("test_design", { outcome: "pass", detail: { brief: "b", criteria: ["c1"], slices: [{ title: "Cart", touchpoints: ["web/cart.ts"] }], cases, rollback: "r", risk: { level: "low", scores: {} } } });
+      stubs.plan(
+        "implementing",
+        { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } },
+        { outcome: "test_change", detail: { request, testsStep, summary: "s", reason: "the implementer asks to change a locked test" } },
+      );
+      stubs.plan("verifying", { outcome: "fail", run: { inputCommit: "aaa", outputCommit: "bbb" }, detail: { findings: [] } });
+      const task = await newTask();
+      expect((await startAndApprove(task.id)).state).toBe("awaiting_approval");
+      return { seen, task };
+    };
+
+    it("tells the re-plan which scenarios the named locked test holds, and that the rest is locked", async () => {
+      const { seen } = await run("web/remove.test.ts asserts a removal the ticket retires; change it.");
+      const only = seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.only_tests;
+      expect(only?.tests).toEqual(["web/remove.test.ts"]);
+      expect(only?.scenarios.map((s) => s.id)).toEqual(["S2"]);
+      expect(only?.reason).toContain("retires");
+      expect(only?.locked).toMatch(/everything else is locked/i);
+    });
+
+    it("asks for the full re-plan when the request names no test, or one that is not locked", async () => {
+      const none = await run("a locked test is wrong, somehow");
+      expect(none.seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.only_tests).toBeUndefined();
+      expect(none.seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.reason).toContain("somehow");
+    });
+
+    it("asks for the full re-plan when the request names a test file the tests commit does not hold", async () => {
+      const { seen } = await run("web/other.test.ts is wrong");
+      expect(seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.only_tests).toBeUndefined();
+    });
+
+    it("unlocks the test of a scenario the request names by id, once the plan is approved", async () => {
+      const { seen, task } = await run("S1 cannot pass as written: it adds to a cart the ticket retires.");
+      expect(seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.only_tests?.scenarios.map((s) => s.id)).toEqual(["S1"]);
+      await pipeline.decide(task.id, "approved");
+      expect(seen.filter((s) => s.stage === "implementing").at(-1)!.ctx.unlockedTests).toEqual(["web/add.test.ts"]);
+    });
+  });
+
   it("unlocks nothing before a plan is approved after the request", async () => {
     expect(testPathsIn("no test is named here")).toEqual([]);
     expect(testPathsIn("change web/cart.test.ts and docs/api.md; not ../x.test.ts or /abs/y.test.ts")).toEqual(["web/cart.test.ts"]);
