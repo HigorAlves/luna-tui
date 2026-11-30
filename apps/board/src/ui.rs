@@ -2122,6 +2122,11 @@ pub(crate) fn describe(event: &TaskEvent) -> String {
             format!("■ {} #{} {}{error}", s("stage"), p["attempt"], s("status"))
         }
         "task.created" => "created".to_string(),
+        "gate.auto_answered" => crate::gate::event_answer(p),
+        "stage.retry" => match p["cause"].as_str() {
+            Some(cause) => format!("retry #{}: {}", p["attempt"], detail::plain(cause)),
+            None => format!("retry #{}", p["attempt"]),
+        },
         "task.edited" => "edited".to_string(),
         "stage.note" => format!("{}: {}", s("stage"), s("note")),
         "loop.crashed" => format!("stage loop stopped: {}", s("error")),
@@ -5984,6 +5989,38 @@ mod tests {
         assert_eq!(
             continues_line("paused_rate_limit", "verifying"),
             "Continues at: verifying"
+        );
+    }
+
+    #[test]
+    fn a_stop_the_machine_answered_and_a_retry_read_in_words_in_the_activity() {
+        let event = |kind: &str, payload: serde_json::Value| TaskEvent {
+            task_id: "t1".into(),
+            kind: kind.into(),
+            payload,
+            at: "2026-11-03T10:11:12.000Z".into(),
+            names: vec![],
+        };
+        assert_eq!(
+            describe(&event(
+                "gate.auto_answered",
+                serde_json::json!({"attempt": 2, "of": 3, "suggestion": "run it again\u{1b}[31m", "signature": "s"})
+            )),
+            "10:11:12  answered by Luna (2nd time): run it again"
+        );
+        assert_eq!(
+            describe(&event(
+                "gate.auto_answered",
+                serde_json::json!({"attempt": 1, "of": 3})
+            )),
+            "10:11:12  answered by Luna"
+        );
+        assert_eq!(
+            describe(&event(
+                "stage.retry",
+                serde_json::json!({"cause": "install failed", "attempt": 2})
+            )),
+            "10:11:12  retry #2: install failed"
         );
     }
 

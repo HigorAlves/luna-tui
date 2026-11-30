@@ -1879,6 +1879,17 @@ pub(crate) fn gate_header(
         (Some("sent_back"), None) => ("sent back".to_string(), PEACH),
         (Some("rejected"), Some(at)) => (format!("rejected {} ago", age(at, now)), RED),
         (Some("rejected"), None) => ("rejected".to_string(), RED),
+        // The machine's own answer reads as its, never as a person's approve.
+        (Some(_), at) if crate::gate::machine_answer(approval).is_some() => {
+            let said = crate::gate::machine_answer(approval).unwrap_or_default();
+            (
+                match at {
+                    Some(at) => format!("{said} {} ago", age(at, now)),
+                    None => said,
+                },
+                GREEN,
+            )
+        }
         (Some(decision), Some(at)) => (
             format!("{} {} ago", decision.replace('_', " "), age(at, now)),
             GREEN,

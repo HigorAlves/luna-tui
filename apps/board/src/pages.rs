@@ -1834,6 +1834,21 @@ pub(crate) fn result_page(
             ]));
         }
     }
+    // The stops Luna answered without anyone: the person at the release question should know how many, and what each was.
+    let answered = crate::gate::answered_stops(d);
+    if !answered.is_empty() {
+        main.extend([
+            Line::default(),
+            title(&format!("Stops Luna answered by itself ({})", answered.len())),
+        ]);
+        for line in &answered {
+            main.extend(hanging(
+                vec![Span::raw("  "), Span::styled("· ", theme::label())],
+                line,
+                width,
+            ));
+        }
+    }
     let mut groups = Vec::new();
     if let Some(pack) = pack {
         let lines: Vec<Line<'static>> = crate::ui::pack_lines(pack)
@@ -3803,6 +3818,61 @@ mod stop_gate_tests {
             lines.iter().filter(|l| l.contains("word word")).count() > 1,
             "{text}"
         );
+    }
+
+    fn machine_approval(attempt: u64, suggestion: &str) -> crate::model::Approval {
+        serde_json::from_value(json!({"kind": "escalated", "requested": {}, "decision": "approved",
+            "decidedAt": "2026-10-22T10:00:00Z",
+            "response": {"by": "machine", "auto": true, "attempt": attempt, "suggestion": suggestion}}))
+        .unwrap()
+    }
+
+    #[test]
+    fn the_ship_gate_lists_the_stops_the_machine_answered_one_line_each() {
+        let mut app = crate::testkit::ship_stage_app();
+        let detail = app.detail.as_mut().unwrap();
+        detail
+            .approvals
+            .push(machine_approval(1, "run the install again"));
+        detail
+            .approvals
+            .push(machine_approval(2, "merge the base again"));
+        let detail = app.detail.as_ref().unwrap();
+        let page = super::result_page(&detail.task, Some(detail), &[], 100, 30, NOW);
+        let text: Vec<String> = page.main.iter().map(|l| l.to_string()).collect();
+        let text = text.join("\n");
+        assert!(text.contains("Stops Luna answered by itself (2)"), "{text}");
+        assert!(text.contains("answered by Luna: run the install again"), "{text}");
+        assert!(
+            text.contains("answered by Luna (2nd time): merge the base again"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_ship_gate_the_machine_never_answered_for_has_no_such_block() {
+        let app = crate::testkit::ship_stage_app();
+        let detail = app.detail.as_ref().unwrap();
+        let page = super::result_page(&detail.task, Some(detail), &[], 100, 30, NOW);
+        let text: Vec<String> = page.main.iter().map(|l| l.to_string()).collect();
+        assert!(!text.join("\n").contains("Luna answered"));
+    }
+
+    #[test]
+    fn a_gate_the_machine_decided_is_headed_as_luna_s_answer_not_a_person_s() {
+        let a = machine_approval(1, "run the install again");
+        let line = crate::detail::gate_header("Plan", "triage", Some(&a), None, crate::model::unix_secs("2026-10-22T10:00:00Z").unwrap() + 7200)
+            .to_string();
+        assert!(
+            line.contains("answered by Luna: run the install again 2h ago"),
+            "{line}"
+        );
+        let mut person = machine_approval(1, "x");
+        person.response = Some(json!({"approver": "ana"}));
+        let line =
+            crate::detail::gate_header("Plan", "triage", Some(&person), None, crate::model::unix_secs("2026-10-22T10:00:00Z").unwrap() + 7200)
+                .to_string();
+        assert!(line.contains("approved 2h ago") && !line.contains("Luna"), "{line}");
     }
 
     #[test]

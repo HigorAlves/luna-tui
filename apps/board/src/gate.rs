@@ -254,14 +254,42 @@ pub(crate) fn machine_answer(approval: &Approval) -> Option<String> {
     if response["by"].as_str() != Some("machine") && response["auto"].as_bool() != Some(true) {
         return None;
     }
-    let nth = match response["attempt"].as_u64() {
+    Some(answer_line(
+        response["attempt"].as_u64(),
+        text_of(&response["suggestion"]),
+    ))
+}
+
+/// One line per stop the machine answered by itself, oldest first: from the decided approvals, and from the card's
+/// `gate.auto_answered` events when no approval says so (a machine that wrote only events).
+pub(crate) fn answered_stops(detail: &crate::model::TaskDetail) -> Vec<String> {
+    let from_approvals: Vec<String> = detail.approvals.iter().filter_map(machine_answer).collect();
+    if !from_approvals.is_empty() {
+        return from_approvals;
+    }
+    detail
+        .events
+        .iter()
+        .filter(|e| e.kind == "gate.auto_answered")
+        .map(|e| event_answer(&e.payload))
+        .collect()
+}
+
+/// A `gate.auto_answered` event's payload (`attempt`, `of`, `suggestion`) in words.
+pub(crate) fn event_answer(payload: &Value) -> String {
+    answer_line(payload["attempt"].as_u64(), text_of(&payload["suggestion"]))
+}
+
+/// `answered by Luna (2nd time): <suggestion>`.
+fn answer_line(attempt: Option<u64>, suggestion: Option<String>) -> String {
+    let nth = match attempt {
         Some(n) if n > 1 => format!(" ({} time)", ordinal(n)),
         _ => String::new(),
     };
-    Some(match text_of(&response["suggestion"]) {
+    match suggestion {
         Some(suggestion) => format!("answered by Luna{nth}: {suggestion}"),
         None => format!("answered by Luna{nth}"),
-    })
+    }
 }
 
 /// `2nd`, `3rd`, `11th`.
@@ -529,6 +557,96 @@ mod tests {
             machine_answer(&approval(Value::Null, json!({"by": "machine"}))),
             None
         );
+    }
+
+    fn detail(approvals: Value, events: Value) -> crate::model::TaskDetail {
+        serde_json::from_value(json!({
+            "task": crate::testkit::task_json("aaaaaaaa1111", "t", "awaiting_ship", "Ship", json!({})),
+            "stageRuns": [], "artifacts": [], "approvals": approvals, "events": events,
+        }))
+        .unwrap()
+    }
+
+    fn event(kind: &str, payload: Value) -> Value {
+        json!({"id": "x", "taskId": "aaaaaaaa1111", "kind": kind, "payload": payload, "at": "2026-11-03T10:11:12.000Z"})
+    }
+
+    #[test]
+    fn the_stops_the_machine_answered_are_one_line_each_from_the_approvals() {
+        let d = detail(
+            json!([
+                {"kind": "escalated", "requested": {}, "decision": "approved", "response": {"by": "machine", "auto": true, "attempt": 1, "suggestion": "run the install again"}},
+                {"kind": "escalated", "requested": {}, "decision": "approved", "response": {"approver": "ana"}},
+                {"kind": "escalated", "requested": {}, "decision": "approved", "response": {"by": "machine", "auto": true, "attempt": 2, "suggestion": "merge the base again"}},
+                {"kind": "escalated", "requested": {}, "decision": null},
+            ]),
+            json!([]),
+        );
+        assert_eq!(
+            answered_stops(&d),
+            vec![
+                "answered by Luna: run the install again".to_string(),
+                "answered by Luna (2nd time): merge the base again".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn without_such_approvals_the_events_say_what_the_machine_answered() {
+        let d = detail(
+            json!([]),
+            json!([
+                event(
+                    "gate.auto_answered",
+                    json!({"attempt": 1, "of": 3, "suggestion": "run the install again", "signature": "abc"})
+                ),
+                event("stage.started", json!({"stage": "x"})),
+                event(
+                    "gate.auto_answered",
+                    json!({"attempt": 2, "of": 3, "suggestion": "run the install again\u{1b}[31m", "signature": "abc"})
+                ),
+            ]),
+        );
+        assert_eq!(
+            answered_stops(&d),
+            vec![
+                "answered by Luna: run the install again".to_string(),
+                "answered by Luna (2nd time): run the install again".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn approvals_win_over_events_so_a_stop_is_not_counted_twice() {
+        let d = detail(
+            json!([{"kind": "escalated", "requested": {}, "decision": "approved", "response": {"by": "machine", "auto": true, "attempt": 1, "suggestion": "go on"}}]),
+            json!([event(
+                "gate.auto_answered",
+                json!({"attempt": 1, "of": 3, "suggestion": "go on"})
+            )]),
+        );
+        assert_eq!(
+            answered_stops(&d),
+            vec!["answered by Luna: go on".to_string()]
+        );
+    }
+
+    #[test]
+    fn the_plan_history_reads_a_machine_answer_as_luna_s() {
+        let d = detail(
+            json!([{"kind": "awaiting_approval", "requested": {}, "decision": "approved", "decidedAt": "2026-10-22T10:05:00Z",
+                "response": {"by": "machine", "auto": true, "suggestion": "go on"}}]),
+            json!([]),
+        );
+        assert_eq!(
+            crate::model::plan_history(&d),
+            vec!["10:05  answered by Luna: go on".to_string()]
+        );
+    }
+
+    #[test]
+    fn a_card_the_machine_never_answered_has_none() {
+        assert!(answered_stops(&detail(json!([]), json!([]))).is_empty());
     }
 
     #[test]
