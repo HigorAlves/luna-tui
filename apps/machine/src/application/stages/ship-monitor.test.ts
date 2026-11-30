@@ -57,6 +57,9 @@ beforeEach(async () => {
 });
 afterEach(() => rm(stateDir, { recursive: true, force: true }));
 
+/** The repository's default is two re-runs; these tests count the single one. */
+const ONE_RERUN = { factory: { ...FACTORY_DEFAULTS, verify: { ...FACTORY_DEFAULTS.verify, ci_flaky_reruns: 1 } } };
+
 /** The default policy with the old test spelling `autoMerge` read as `factory.ship.auto_merge` ("off" unless a test says otherwise). */
 function policyWith(over: (Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }) | undefined): Policy {
   const { autoMerge, ...rest } = over ?? {};
@@ -899,7 +902,7 @@ describe("the review loop: CI and conflicts", () => {
   it("re-runs a flake once; the same red again goes to a person", async () => {
     const world = ciWorld({ verdict: "flake", summary: "a timeout" });
     let run = 77;
-    const { run: go, github } = review(world, redPr({ prChecks: async () => failedCheck(run++) }), []);
+    const { run: go, github } = review(world, redPr({ prChecks: async () => failedCheck(run++) }), [], { policy: ONE_RERUN });
     expect(await go()).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("red again after one re-run") } });
     expect(calls(github, "rerunFailedJobs")).toEqual([["rerunFailedJobs", "o/a", "77"]]);
     expect((await loadCursor(stateDir, "t1"))!.ciReruns).toBe(1);
@@ -1135,7 +1138,7 @@ describe("the review loop: what the security pass found", () => {
           reruns++;
         },
       },
-      { loop: world.loop, evidence: world.evidence },
+      { loop: world.loop, evidence: world.evidence, policy: ONE_RERUN },
     );
     expect(await run()).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("red again after one re-run") } });
     expect(calls(github, "rerunFailedJobs")).toHaveLength(1);
@@ -1153,7 +1156,7 @@ describe("the review loop: what the security pass found", () => {
         findPr: async () => ({ number: 3, url: REF.url, isDraft: false }) as never,
         rerunFailedJobs: async () => {},
       },
-      { loop: world.loop, evidence: world.evidence },
+      { loop: world.loop, evidence: world.evidence, policy: ONE_RERUN },
     );
     expect(await run()).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("red again after one re-run") } });
     expect(calls(github, "rerunFailedJobs")).toHaveLength(1);

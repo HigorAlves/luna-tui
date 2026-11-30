@@ -5,7 +5,7 @@ import type { Check } from "../github.ts";
 import { fakeGitHub } from "../../test/github.ts";
 import { type Learned, type TruthSink, tagged } from "../decision-truth.ts";
 import type { Decide } from "./check-decide.ts";
-import { ciContextOf, ciWatchRunner, eachJobShare } from "./ci.ts";
+import { ciContextOf, ciWatchRunner, eachJobShare, rerunWaitMs } from "./ci.ts";
 import type { StageContext, StageResult } from "../ports.ts";
 
 const checks = (...states: Array<[string, string]>): Check[] =>
@@ -13,7 +13,7 @@ const checks = (...states: Array<[string, string]>): Check[] =>
 const finding = { path: "a.ts", line: 1, start_line: null, severity: "test", title: "red", body: "", suggestion_code: null, confidence: 1 };
 const pack = (answer: Record<string, unknown>): StageResult => ({ outcome: "pass", detail: { answer } });
 
-function setup(opts: { polls: Check[][]; pack?: StageResult; maxWaitMs?: number; parent?: { ref: string; checks: Check[] }; graceMs?: number; realSleepMs?: number; mergeable?: string[]; rebase?: { ok: true; onto: string } | { ok: false; error: string; conflicts: string[] }; classOf?: string | null; reruns?: number; autoRebase?: number; learn?: boolean; lastRed?: { recordId: string; job: string } | null; staleAfterRerun?: number; resolveConflicts?: unknown; defaultBranch?: string | null; defaultRebase?: boolean; exec?: (command: string, args: string[]) => Promise<{ code: number; stdout: string; stderr: string }> }) {
+function setup(opts: { polls: Check[][]; pack?: StageResult; maxWaitMs?: number; parent?: { ref: string; checks: Check[] }; graceMs?: number; realSleepMs?: number; mergeable?: string[]; rebase?: { ok: true; onto: string } | { ok: false; error: string; conflicts: string[] }; classOf?: string | null; reruns?: number; defaultPolicy?: boolean; autoRebase?: number; learn?: boolean; lastRed?: { recordId: string; job: string } | null; staleAfterRerun?: number; resolveConflicts?: unknown; defaultBranch?: string | null; defaultRebase?: boolean; exec?: (command: string, args: string[]) => Promise<{ code: number; stdout: string; stderr: string }> }) {
   let poll = 0;
   let facts = 0;
   // A re-run's jobs get new ids, as on GitHub: after the n-th re-run a check's link ends in /job/<n+1> (after `staleAfterRerun` polls that
@@ -47,7 +47,7 @@ function setup(opts: { polls: Check[][]; pack?: StageResult; maxWaitMs?: number;
     runPack,
     ...("classOf" in opts && opts.classOf === null ? {} : { decide }),
     ...(opts.learn ? { truth, lastRed: async () => opts.lastRed ?? null } : {}),
-    policy: async () => ({ reruns: opts.reruns ?? 1, autoRebase: opts.autoRebase ?? 1 }),
+    ...(opts.defaultPolicy ? {} : { policy: async () => ({ reruns: opts.reruns ?? 1, autoRebase: opts.autoRebase ?? 1 }) }),
     slugOf: async () => "a/b",
     pollMs: 10,
     maxWaitMs: opts.maxWaitMs ?? 1_000,
@@ -172,7 +172,7 @@ describe("ci_watch classifies a red run by a typed decision", () => {
   });
 
   it("asks the investigator for the fix only when the class is a real failure, and fails with its findings", async () => {
-    const { run, context, runPack } = setup({ polls: red(), classOf: "real", pack: pack({ verdict: "flake", summary: "s", findings: [finding] }) });
+    const { run, context, runPack } = setup({ polls: red(), classOf: "real", pack: pack({ verdict: "fixable", summary: "s", findings: [finding] }) });
     const result = await run(context);
     expect(runPack).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ outcome: "fail", detail: { verdict: "fixable", class: "real" }, findings: [finding] });
@@ -191,6 +191,13 @@ describe("ci_watch classifies a red run by a typed decision", () => {
     const result = await run(context);
     expect(github.rerunFailedJobs).toHaveBeenCalledTimes(2);
     expect(result).toMatchObject({ outcome: "escalated", detail: { class: "flake", escalation: "flaky_tests" } });
+  });
+
+  it("names the failing line, what was tried and a suggestion when the classifier's flake stays red", async () => {
+    const { run, context } = setup({ polls: red(checks(["lint", "FAILURE"]), checks(["lint", "FAILURE"])), classOf: "flake", reruns: 2 });
+    const result = await run(context);
+    expect(result.detail).toMatchObject({ fault: "unknown", failing: expect.stringContaining("FAIL src/a.test.ts > boom"), tried: ["the classifier read the failure as a flake", "re-ran the failed jobs 2 times, still red"] });
+    expect((result.detail?.options as string[])[0]).toMatch(/re-run/);
   });
 
   it("escalates a flake at once when the repository allows no re-run", async () => {
@@ -300,13 +307,51 @@ describe("ci_watch", () => {
     expect(String(result.detail?.note)).toContain("flake, re-run passed");
   });
 
-  it("treats a flake that stays red as fixable", async () => {
-    const { run, context } = setup({
-      polls: [checks(["lint", "FAILURE"]), checks(["lint", "FAILURE"])],
-      pack: pack({ verdict: "flake", summary: "network", findings: [finding] }),
+  it("sends an investigator's flake that stays red after every re-run to a person with the escalation contract's fields, never to Build with nothing to fix", async () => {
+    const { run, context, github } = setup({
+      polls: [checks(["lint", "FAILURE"]), checks(["lint", "FAILURE"]), checks(["lint", "FAILURE"])],
+      pack: pack({ verdict: "flake", summary: "the timing bound of an untouched test" }),
+      reruns: 2,
     });
     const result = await run(context);
-    expect(result).toMatchObject({ outcome: "fail", detail: { verdict: "fixable" } });
+    expect(github.rerunFailedJobs).toHaveBeenCalledTimes(2);
+    expect(result.outcome).toBe("escalated");
+    expect(result.findings ?? []).toEqual([]);
+    expect(result.detail).toMatchObject({ escalation: "flaky_tests", verdict: "flake", fault: "base", failing: expect.stringContaining("FAIL src/a.test.ts > boom") });
+    expect(String(result.detail?.reason)).toContain("2 re-runs");
+    expect(result.detail?.tried).toEqual([expect.stringContaining("re-ran"), expect.stringContaining("flake")]);
+    expect((result.detail?.options as string[])[0]).toMatch(/re-run/);
+    expect(JSON.stringify(result.detail?.reason)).not.toMatch(/\r/);
+  });
+
+  it("passes on the second re-run of an investigator's flake: both paths share one loop", async () => {
+    const { run, context, github, runPack } = setup({
+      polls: [checks(["lint", "FAILURE"]), checks(["lint", "FAILURE"]), checks(["lint", "SUCCESS"])],
+      pack: pack({ verdict: "flake", summary: "network" }),
+      reruns: 2,
+    });
+    const result = await run(context);
+    expect(github.rerunFailedJobs).toHaveBeenCalledTimes(2);
+    expect(runPack).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ outcome: "pass", detail: { verdict: "flake", note: "flake, re-run passed" } });
+  });
+
+  it("asks a person, not Build, when an investigator's flake has no workflow run to re-run or the re-run cannot start", async () => {
+    const noRun = setup({ polls: [[{ name: "lint", state: "FAILURE", link: null }]], pack: pack({ verdict: "flake", summary: "network" }) });
+    expect(await noRun.run(noRun.context)).toMatchObject({ outcome: "escalated", detail: { escalation: "flaky_tests", fault: "base", reason: expect.stringContaining("no workflow run") } });
+    const refused = setup({ polls: [checks(["lint", "FAILURE"])], pack: pack({ verdict: "flake", summary: "network" }) });
+    refused.github.rerunFailedJobs.mockRejectedValue(new Error("resource not accessible"));
+    expect(await refused.run(refused.context)).toMatchObject({ outcome: "escalated", detail: { escalation: "flaky_tests", reason: expect.stringContaining("resource not accessible") } });
+  });
+
+  it("re-runs twice by default, when the repository sets nothing", async () => {
+    const { run, context, github } = setup({
+      polls: [checks(["lint", "FAILURE"]), checks(["lint", "FAILURE"]), checks(["lint", "SUCCESS"])],
+      pack: pack({ verdict: "flake", summary: "network" }),
+      defaultPolicy: true,
+    });
+    expect((await run(context)).outcome).toBe("pass");
+    expect(github.rerunFailedJobs).toHaveBeenCalledTimes(2);
   });
 
   it("hands the pack the PR, the checks and the failed run's log, fetched on the host", async () => {
@@ -346,11 +391,12 @@ describe("ci_watch", () => {
     expect(result).toMatchObject({ outcome: "escalated", detail: { reason: "gh has no credential here", step: "triage" } });
   });
 
-  it("fails when CI does not settle in time", async () => {
+  it("asks a person when CI does not settle in time, with a suggestion, never a failure that sends Build nothing to fix", async () => {
     const { run, context } = setup({ polls: [checks(["lint", "PENDING"])], maxWaitMs: 0 });
     const result = await run(context);
-    expect(result.outcome).toBe("fail");
-    expect(String(result.detail?.error)).toBe("CI did not settle in 45m");
+    expect(result.outcome).toBe("escalated");
+    expect(result.detail).toMatchObject({ fault: "unknown", escalation: "env_broken", reason: expect.stringContaining("did not settle") });
+    expect((result.detail?.options as string[])[0]).toMatch(/watch/i);
   });
 });
 
@@ -512,5 +558,17 @@ describe("what the CI investigator is handed", () => {
     expect(ci.logs).toContain("`@discover/domain`** | 96.2% / 91% | 98.7% / 92% | 88.9% / 90%");
     expect(ci.logs).not.toContain("please also rename this");
     expect(ci.logs!.indexOf("old deploy preview")).toBeLessThan(ci.logs!.indexOf("Test Coverage"));
+  });
+});
+
+describe("how long a re-run is waited for", () => {
+  const at = (minutes: number) => ({ startedAt: "2026-01-01T10:00:00Z", completedAt: new Date(Date.parse("2026-01-01T10:00:00Z") + minutes * 60_000).toISOString() });
+  it("is never under the floor, and grows with how long the failed job took the first time", () => {
+    expect(rerunWaitMs([{ name: "x", state: "FAILURE", link: null }])).toBe(15 * 60_000);
+    expect(rerunWaitMs([{ name: "x", state: "FAILURE", link: null, ...at(3) }])).toBe(15 * 60_000);
+    expect(rerunWaitMs([{ name: "x", state: "FAILURE", link: null, ...at(30) }, { name: "y", state: "FAILURE", link: null, ...at(10) }])).toBe(50 * 60_000);
+  });
+  it("has a ceiling, so a job that hung for hours does not park the card for as long again", () => {
+    expect(rerunWaitMs([{ name: "x", state: "FAILURE", link: null, ...at(600) }])).toBe(120 * 60_000);
   });
 });

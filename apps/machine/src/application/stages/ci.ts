@@ -9,7 +9,8 @@ import { at } from "../../adapters/git/machine-repo.ts";
 import { HOST_GIT, type GitExec, type RebaseResult, isBranchName, originSlugOf, rebaseOntoDefault, stackOf } from "../../adapters/git/worktree.ts";
 import { exec } from "../../adapters/process/exec.ts";
 import { FAILED_CHECK_STATES, PENDING_CHECK_STATES } from "../../domain/check-states.ts";
-import { safe } from "../../domain/evidence-markdown.ts";
+import { redact, safe } from "../../domain/evidence-markdown.ts";
+import { postable } from "../../domain/postable.ts";
 import { type Check, type GitHub, messageOf } from "../github.ts";
 import { alreadyMerged } from "./already-merged.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
@@ -20,7 +21,11 @@ import type { MergeInput, MergeOutcome } from "./ship-merge.ts";
 import { tailOf } from "./sweep.ts";
 
 const MINUTE = 60_000;
-const RERUN_WAIT_MS = 15 * MINUTE;
+/** How long a re-run is waited for: never less than the floor, else half as long again as the failed job took the first time plus five minutes, and never more than the ceiling. */
+const RERUN_WAIT_FLOOR_MS = 15 * MINUTE;
+const RERUN_WAIT_CEILING_MS = 120 * MINUTE;
+/** The re-runs the repository allows when the policy cannot be read: `verify.ci_flaky_reruns`' default. */
+const DEFAULT_RERUNS = 2;
 /** How long a push may take to show the checks the commit before it had: a workflow run is
  *  created a few seconds after the push, and until then only the fast external checks exist. */
 const NEW_RUN_GRACE_MS = 3 * MINUTE;
@@ -52,7 +57,7 @@ export interface CiDeps {
   truth?: TruthSink;
   /** The last red this card's CI stage judged: its record and the failing job; a green after a Build fix confirms it was a real failure. */
   lastRed?: (taskId: string) => Promise<{ recordId: string; job: string } | null>;
-  /** The repository's `verify.ci_flaky_reruns` and `verify.auto_rebase`, and its decision overrides; one re-run and one rebase when absent. */
+  /** The repository's `verify.ci_flaky_reruns` and `verify.auto_rebase`, and its decision overrides; two re-runs and one rebase when absent. */
   policy?: (repoPath: string | null) => Promise<{ reruns: number; autoRebase: number; decisions?: Record<string, DecisionOverrides> }>;
   pollMs?: number;
   maxWaitMs?: number;
@@ -71,6 +76,25 @@ const parentOf = async (cwd: string): Promise<string | null> => {
 export const failedChecks = (checks: Check[]): Check[] => checks.filter((c) => FAILED.has(String(c.state).toUpperCase()));
 /** The workflow run a check belongs to, from its link. */
 export const ciRunIdOf = (check: Check): string | undefined => /\/actions\/runs\/(\d+)/.exec(check.link ?? "")?.[1];
+
+/** How long to wait for a re-run of these failed jobs: a long CI is not given the 15 minutes a short one is (DISC-53: a shard's re-run took 13 of 15). */
+export function rerunWaitMs(failed: readonly Check[]): number {
+  const took = Math.max(0, ...failed.map((c) => (c.startedAt && c.completedAt ? Date.parse(c.completedAt) - Date.parse(c.startedAt) : 0)).filter(Number.isFinite));
+  return Math.min(RERUN_WAIT_CEILING_MS, Math.max(RERUN_WAIT_FLOOR_MS, Math.round(took * 1.5) + 5 * MINUTE));
+}
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the escape character is what is being removed.
+const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g;
+const STAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z\s?/;
+const FAILING = /\bFAIL\s+\S+|\b(?:Assertion|Type|Reference|Range|Syntax)?Error\b|timed out|thresholds? not met|below (?:the )?minimum|is not defined|##\[error\]|expected .+ to /i;
+/** The single most telling failing line of a log: one line, no colour, no timestamp, no token, capped. Undefined when the log shows none. */
+export function failingLineOf(text: string): string | undefined {
+  for (const raw of text.replace(ANSI, "").split(/\r?\n|\r/)) {
+    const line = raw.replace(STAMP, "").trim().replace(/\s+/g, " ");
+    if (line && FAILING.test(line)) return redact(line).slice(0, 200);
+  }
+  return undefined;
+}
 
 /** What the ci_watch pack cannot fetch itself (the sandbox has no GitHub credential): the PR, every check, and the failed runs' log tail. */
 export async function ciContextOf(github: GitHub, slug: string, branch: string, checks: Check[], failed: Check[]): Promise<CiContext> {
@@ -118,6 +142,7 @@ export function eachJobShare(text: string, room: number): string {
   return jobs.map((job) => (job.length > share ? job.slice(-share) : job)).join("\n");
 }
 
+const times = (n: number) => `${n} time${n === 1 ? "" : "s"}`;
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : undefined;
@@ -205,14 +230,18 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       }
     }
 
-    const timedOut = (): StageResult => ({ outcome: "fail", detail: { error: "CI did not settle in 45m" } });
-    const stopped = (s: Settled): StageResult | null =>
+    /** A wait that ended without an answer asks a person, with a suggestion: a failure with no finding would send Build back with nothing to fix. */
+    const unsettled = (reason: string, fault: "unknown" | "environment", tried: string[]): StageResult => ({
+      outcome: "escalated",
+      detail: { step: "checks", verdict: "infra", reason, summary: reason, options: ["watch CI again: the jobs may have finished since"], fault, tried, escalation: "env_broken", checks },
+    });
+    const stopped = (s: Settled, waitMs = maxWaitMs): StageResult | null =>
       s.kind === "aborted"
         ? { outcome: "fail", detail: { error: "aborted" } }
         : s.kind === "timeout"
-          ? timedOut()
+          ? unsettled(`CI did not settle in ${Math.round(waitMs / MINUTE)}m`, "unknown", [`watched the checks for ${Math.round(waitMs / MINUTE)} minutes`])
           : s.kind === "error"
-            ? { outcome: "fail", detail: { error: s.error } }
+            ? unsettled(`the checks could not be read: ${s.error}`, "environment", ["asked GitHub for the checks"])
             : null;
     const failedOf = failedChecks;
     const runIdOf = ciRunIdOf;
@@ -316,6 +345,31 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
     const outcome = await judge(checks);
     return rebased ? { ...outcome, detail: { ...outcome.detail, rebased: true } } : outcome;
 
+    /** One piece of code for every path that re-runs the failed jobs (the classifier's flake and infra, the investigator's flake): up to `allowed`
+     *  rounds, each waited for as long as the failed job took, the next round on whatever is red then. `checks` is left as the last round saw it. */
+    type Rerun = { kind: "green"; rounds: number } | { kind: "red"; rounds: number } | { kind: "stopped"; result: StageResult } | { kind: "not_started"; error: string; rounds: number } | { kind: "none"; why: "no run" | "not allowed" };
+    async function rerun(failed: Check[], allowed: number): Promise<Rerun> {
+      let runId = failed.map(runIdOf).find(Boolean);
+      if (allowed < 1) return { kind: "none", why: "not allowed" };
+      if (!runId) return { kind: "none", why: "no run" };
+      for (let round = 0; round < allowed; round++) {
+        acted = true;
+        const before = checks;
+        try {
+          await deps.github.rerunFailedJobs(slug, runId);
+        } catch (error) {
+          return { kind: "not_started", error: messageOf(error), rounds: round };
+        }
+        const wait = rerunWaitMs(failedOf(before));
+        const next = await settle(wait, before);
+        const stoppedNext = stopped(next, wait);
+        if (stoppedNext) return { kind: "stopped", result: stoppedNext };
+        checks = (next as { checks: Check[] }).checks;
+        if (failedOf(checks).length === 0) return { kind: "green", rounds: round + 1 };
+        runId = failedOf(checks).map(runIdOf).find(Boolean) ?? runId;
+      }
+      return { kind: "red", rounds: allowed };
+    }
     async function judge(checks: Check[]): Promise<StageResult> {
       if (checks.length === 0) {
         return { outcome: "pass", detail: { step: "checks", checks, note: "no CI checks are configured on this PR" } };
@@ -330,7 +384,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
 
       // Red: what kind of red is a typed decision on the failing job and its log; only a real failure asks the investigator for the fix.
       let ci = await gather(checks, failed);
-      const settings = deps.policy ? await deps.policy(task.repoPath ?? null) : { reruns: 1, autoRebase: 1 };
+      const settings = deps.policy ? await deps.policy(task.repoPath ?? null) : { reruns: DEFAULT_RERUNS, autoRebase: 1 };
       const decide = deps.decide ?? null;
       const asked = decide
         ? await judgeCheck(decide, "ci_failure_class", { kind: "ci", ci: { job: safe(failed[0]?.name ?? "").slice(0, 200), log: eachJobShare(safe(ci.logs ?? ""), 4000) } }, task.repoPath ?? null, settings.decisions ?? {})
@@ -338,37 +392,30 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       const choice = (asked?.answer?.class as { choice?: unknown } | undefined)?.choice;
       const kind = asked && (asked.verdict === "proceed" || asked.verdict === "flag") && (choice === "real" || choice === "flake" || choice === "infra" || choice === "drift") ? choice : null;
       const classFacts = asked?.recordId ? { classRecord: asked.recordId, classJob: safe(failed[0]?.name ?? "").slice(0, 200) } : {};
-      const person = (reason: string, escalation: "flaky_tests" | "env_broken" | "other", options: string[]): StageResult => ({
-        outcome: "escalated",
-        detail: { step: "checks", verdict: kind === "flake" ? "flake" : "infra", class: kind, summary: reason, reason, options, checks, escalation, ...classFacts },
-      });
-      // An infrastructure failure (a registry's 504, a runner that died) is often gone a minute later: the failed jobs re-run once, as a flake's
-      // do, and a person is asked only when they stay red. Nothing is taught: a green re-run after an outage does not make the outage a flake.
+      const person = (reason: string, escalation: "flaky_tests" | "env_broken" | "other", options: string[], extra: { fault: "base" | "environment" | "unknown"; tried: string[]; verdict?: "flake" | "infra" }): StageResult => {
+        const failing = failingLineOf(ci.logs ?? "");
+        return {
+          outcome: "escalated",
+          detail: { step: "checks", verdict: extra.verdict ?? (kind === "flake" ? "flake" : "infra"), class: kind, summary: reason, reason, options, checks, escalation, fault: extra.fault, ...(failing ? { failing } : {}), tried: extra.tried, ...classFacts },
+        };
+      };
+      // An infrastructure failure (a registry's 504, a runner that died) is often gone a minute later: the failed jobs re-run, as a flake's do, and a
+      // person is asked only when they stay red. Nothing is taught: a green re-run after an outage does not make the outage a flake.
       if (kind === "infra") {
-        const infraEscalation = (why: string) => person(`the failure is in the CI infrastructure or its environment, not in the change${why}`, "env_broken", ["fix the runner or the service, then re-run CI and approve", "re-run the failed jobs by hand"]);
-        const runId = failed.map(runIdOf).find(Boolean);
-        for (let round = 0; runId && round < settings.reruns; round++) {
-          acted = true;
-          const before = checks;
-          try {
-            await deps.github.rerunFailedJobs(slug, runId);
-          } catch (error) {
-            return infraEscalation(`, and the re-run could not start: ${messageOf(error)}`);
-          }
-          const next = await settle(RERUN_WAIT_MS, before);
-          const stoppedNext = stopped(next);
-          if (stoppedNext) return stoppedNext;
-          checks = (next as { checks: Check[] }).checks;
-          if (failedOf(checks).length === 0) return { outcome: "pass", detail: { step: "checks", verdict: "infra", class: "infra", checks, note: "infrastructure failure, re-run passed" } };
-        }
-        if (!runId || settings.reruns < 1) return infraEscalation("");
-        // Still red after the re-run: not transient, so the class was likely wrong (DISC-53: "Coverage thresholds not met" read as infra). The
-        // investigator reads the job as for a real failure; it may still find the infrastructure at fault, and then a person decides with its reason.
+        const infraEscalation = (why: string, tried: string[]) =>
+          person(`the failure is in the CI infrastructure or its environment, not in the change${why}`, "env_broken", ["fix the runner or the service, then re-run CI and approve", "re-run the failed jobs by hand"], { fault: "environment", tried: ["the classifier read the failure as infrastructure", ...tried] });
+        const again = await rerun(failed, settings.reruns);
+        if (again.kind === "stopped") return again.result;
+        if (again.kind === "green") return { outcome: "pass", detail: { step: "checks", verdict: "infra", class: "infra", checks, note: "infrastructure failure, re-run passed" } };
+        if (again.kind === "not_started") return infraEscalation(`, and the re-run could not start: ${again.error}`, again.rounds > 0 ? [`re-ran the failed jobs ${times(again.rounds)}, still red`] : []);
+        if (again.kind === "none") return infraEscalation("", []);
+        // Still red after the re-run: not transient, so the class was likely wrong (a coverage threshold read as infra). The investigator reads the
+        // job as for a real failure; it may still find the infrastructure at fault, and then a person decides with its reason.
         failed = failedOf(checks);
         ci = await gather(checks, failed);
       }
       if (kind === "drift") {
-        if (rebased || settings.autoRebase < 1) return person("the base branch moved under the change and the branch was not rebased automatically", "other", ["rebase the branch by hand and approve", "merge the default branch into the branch and approve"]);
+        if (rebased || settings.autoRebase < 1) return person("the base branch moved under the change and the branch was not rebased automatically", "other", ["rebase the branch by hand and approve", "merge the default branch into the branch and approve"], { fault: "base", tried: [] });
         const failedRebase = await rebaseAndWatch();
         if (failedRebase) return failedRebase;
         acted = true;
@@ -377,27 +424,22 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
         if (after.outcome === "pass") await teach(asked?.recordId, "rebased");
         return after;
       }
+      /** A flake that no re-run cleared: a person is asked, never Build (it would have nothing to fix). The failing line, what was tried and what the machine suggests go with it. */
+      const flakeStuck = (reason: string, fault: "base" | "unknown", tried: string[]): StageResult =>
+        person(reason, "flaky_tests", ["re-run the failed jobs once more and watch CI again", "fix or quarantine the failing test where it lives (it is not in this change), then approve"], { fault, tried, verdict: "flake" });
+      const rerunsFailed = (again: Rerun): string[] => ((again.kind === "red" || again.kind === "not_started") && again.rounds > 0 ? [`re-ran the failed jobs ${times(again.rounds)}, still red`] : []);
       if (kind === "flake") {
-        const runId = failed.map(runIdOf).find(Boolean);
-        for (let round = 0; runId && round < settings.reruns; round++) {
-          acted = true;
-          const before = checks;
-          try {
-            await deps.github.rerunFailedJobs(slug, runId);
-          } catch (error) {
-            return person(`a flaky failure, and the re-run could not start: ${messageOf(error)}`, "flaky_tests", ["re-run the failed jobs by hand and approve"]);
-          }
-          const next = await settle(RERUN_WAIT_MS, before);
-          const stoppedNext = stopped(next);
-          if (stoppedNext) return stoppedNext;
-          checks = (next as { checks: Check[] }).checks;
-          if (failedOf(checks).length === 0) {
-            await teach(asked?.recordId, "rerun_passed");
-            return { outcome: "pass", detail: { step: "checks", verdict: "flake", class: "flake", checks, note: "flake, re-run passed" } };
-          }
+        const again = await rerun(failed, settings.reruns);
+        if (again.kind === "stopped") return again.result;
+        if (again.kind === "green") {
+          await teach(asked?.recordId, "rerun_passed");
+          return { outcome: "pass", detail: { step: "checks", verdict: "flake", class: "flake", checks, note: "flake, re-run passed" } };
         }
-        if (runId && settings.reruns > 0) await teach(asked?.recordId, "rerun_red");
-        return person(`a flaky failure that stayed red after ${settings.reruns} re-run${settings.reruns === 1 ? "" : "s"}`, "flaky_tests", ["look at the failing job's log and fix or quarantine the test, then approve", "re-run the failed jobs by hand"]);
+        if (again.kind === "red") await teach(asked?.recordId, "rerun_red");
+        const tried = ["the classifier read the failure as a flake", ...rerunsFailed(again)];
+        if (again.kind === "none") return flakeStuck(again.why === "no run" ? "a flaky failure, and no workflow run to re-run" : "a flaky failure, and the repository allows no re-run (verify.ci_flaky_reruns is 0)", "unknown", tried);
+        if (again.kind === "not_started") return flakeStuck(`a flaky failure, and the re-run could not start: ${again.error}`, "unknown", tried);
+        return flakeStuck(`a flaky failure that stayed red after ${settings.reruns} re-run${settings.reruns === 1 ? "" : "s"}`, "unknown", tried);
       }
       const pack = await deps.runPack(context, ci);
       if (pack.outcome === "fail" || pack.outcome === "escalated") {
@@ -424,22 +466,15 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       }
       if (verdict !== "flake") return fixable();
 
-      // Flake: one re-run of the failed workflow, then a second look.
-      const runId = failed.map(runIdOf).find(Boolean);
-      if (!runId) return fixable("flake verdict, but no workflow run id to re-run");
-      try {
-        await deps.github.rerunFailedJobs(slug, runId);
-      } catch (error) {
-        return fixable(`flake verdict, but the re-run failed: ${messageOf(error)}`);
-      }
-      const second = await settle(RERUN_WAIT_MS, checks);
-      const stoppedAgain = stopped(second);
-      if (stoppedAgain) return stoppedAgain;
-      const after = (second as { checks: Check[] }).checks;
-      if (failedOf(after).length === 0) {
-        return { ...base, outcome: "pass", detail: { step: "checks", verdict, summary, checks: after, note: "flake, re-run passed" } };
-      }
-      return fixable("flake verdict, but it stayed red after one re-run");
+      // Flake: the failed jobs re-run as for the classifier's flake (`rerun`); a person is asked when they stay red, never Build.
+      const again = await rerun(failed, settings.reruns);
+      if (again.kind === "stopped") return again.result;
+      if (again.kind === "green") return { ...base, outcome: "pass", detail: { step: "checks", verdict, summary, checks, note: "flake, re-run passed" } };
+      const said = `the investigator read the failure as a flake${summary ? `: ${postable(summary, 200)}` : ""}`;
+      const tried = [...rerunsFailed(again), said];
+      if (again.kind === "none") return flakeStuck(again.why === "no run" ? "a flaky failure, and no workflow run to re-run" : "a flaky failure, and the repository allows no re-run (verify.ci_flaky_reruns is 0)", "base", tried);
+      if (again.kind === "not_started") return flakeStuck(`a flaky failure, and the re-run could not start: ${again.error}`, "base", tried);
+      return flakeStuck(`a flaky failure in code this change does not touch that stayed red after ${settings.reruns} re-run${settings.reruns === 1 ? "" : "s"}`, "base", tried);
     }
   };
 

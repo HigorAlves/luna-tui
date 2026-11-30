@@ -54,6 +54,9 @@ export interface Check {
   name: string;
   state: string;
   link: string | null;
+  /** When the check began and ended (ISO), where the host reports it; a status has neither. CI watch sizes the wait for a re-run from them. */
+  startedAt?: string | null;
+  completedAt?: string | null;
 }
 
 export interface GhIssue {

@@ -56,7 +56,7 @@ export interface OctokitLike {
       uploadReleaseAsset(params: Record<string, unknown>): Promise<{ data: { browser_download_url: string } }>;
     };
     git: { deleteRef(params: Record<string, unknown>): Promise<unknown> };
-    checks: { listForRef(params: Record<string, unknown>): Promise<{ data: { check_runs: Array<{ name: string; status: string; conclusion: string | null; html_url: string | null }> } }> };
+    checks: { listForRef(params: Record<string, unknown>): Promise<{ data: { check_runs: Array<{ name: string; status: string; conclusion: string | null; html_url: string | null; started_at?: string | null; completed_at?: string | null }> } }> };
     issues: {
       listForRepo: unknown;
       get(params: Record<string, unknown>): Promise<{ data: { author_association?: string | null } }>;
@@ -941,7 +941,7 @@ export class OctokitGitHub implements GitHub {
       call(`listing the statuses on ${ref}`, () => this.octokit.rest.repos.getCombinedStatusForRef({ owner, repo, ref, per_page: 100 })),
     ]);
     return [
-      ...runs.data.check_runs.map((run) => ({ name: run.name, state: checkRunState(run), link: run.html_url })),
+      ...runs.data.check_runs.map((run) => ({ name: run.name, state: checkRunState(run), link: run.html_url, startedAt: run.started_at ?? null, completedAt: run.completed_at ?? null })),
       ...statuses.data.statuses.map((s) => ({ name: s.context, state: s.state.toUpperCase(), link: s.target_url })),
     ];
   }
