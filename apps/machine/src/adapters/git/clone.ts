@@ -391,8 +391,13 @@ export async function bringBack(cardPath: string, freshPath: string, branch: str
 
 /** The fresh workspace Verify runs on, beside the card's as `<card>.verify-<run>`: made at the card's head, brought back as a fast-forward, removed with its repository. */
 export const hostFreshWorkspace = {
-  async make(cardPath: string, branch: string, runId: string): Promise<{ path: string; commit: string }> {
+  async make(cardPath: string, branch: string, runId: string, options?: { reuse?: boolean }): Promise<{ path: string; commit: string }> {
     const path = `${cardPath}.verify-${runId.replace(/[^A-Za-z0-9]/g, "").slice(0, 48)}`;
+    // Reused as it is when asked (a resumed run whose container still works in it), and only when it is a clone the machine made.
+    if (options?.reuse && existsSync(machineGitDir(path))) {
+      const commit = await headCommit(path).catch(() => null);
+      if (commit) return { path, commit };
+    }
     removeClone(path);
     const commit = await headCommit(cardPath);
     await freshClone(cardPath, commit, branch, path);

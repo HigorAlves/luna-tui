@@ -56,7 +56,7 @@ export interface VerifyDeps {
   detect?: (worktreePath: string) => Promise<DetectedChecks>;
   /** A fresh clone of the card's clone at its head commit, where the checks and the review run; absent, they run in the card's own folder. */
   fresh?: {
-    make: (cardPath: string, branch: string, runId: string) => Promise<{ path: string; commit: string }>;
+    make: (cardPath: string, branch: string, runId: string, options?: { reuse?: boolean }) => Promise<{ path: string; commit: string }>;
     bringBack: (cardPath: string, freshPath: string, branch: string, from: string) => Promise<{ ok: boolean; reason?: string }>;
     remove: (path: string) => Promise<void>;
     /** Registers a folder kept after an escalation, to be removed when the keep ends. */
@@ -710,7 +710,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         return { outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, step: "image", reason: `the repository's image could not be built: ${error.reason}`, options: ["fix sandbox.image.base in luna.yaml, or remove it to use the machine's image, then resume"] } };
       }
     }
-    const fresh = deps.fresh && task.worktreePath && task.branch ? await deps.fresh.make(task.worktreePath, task.branch, context.runId) : null;
+    // A resumed run (the machine restarted, the stage's container still running) reuses the clone that container works in: making it again would
+    // wipe the folder under it (DISC-53: a reattached review's /work was deleted mid-run).
+    const fresh = deps.fresh && task.worktreePath && task.branch ? await deps.fresh.make(task.worktreePath, task.branch, context.runId, context.resume ? { reuse: true } : undefined) : null;
     // Whatever the stage reads and runs is the fresh clone's; the card's folder is only touched to take a fast-forward back.
     const inFresh: StageContext = fresh ? { ...context, task: { ...task, worktreePath: fresh.path } } : context;
     // The environment Verify has, against the one Build recorded: a lockfile that differs at the same commit is a blocker. A different image is a note.

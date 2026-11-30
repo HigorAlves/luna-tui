@@ -803,7 +803,7 @@ describe("verifying stage", () => {
 describe("verify on a fresh clone", () => {
   const card = { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" };
   const build = (outcome: "pass" | "fail" | "escalated", broughtBack: { ok: boolean; reason?: string } = { ok: true }) => {
-    const seen = { cwd: [] as (string | undefined)[], packPath: "", removed: [] as string[], kept: [] as string[][], back: [] as string[][], made: [] as string[][] };
+    const seen = { cwd: [] as (string | undefined)[], packPath: "", removed: [] as string[], kept: [] as string[][], back: [] as string[][], made: [] as string[][], reused: [] as boolean[] };
     const runner = verifyRunner({
       exec: async (_c, _a, options) => (seen.cwd.push(options.cwd), { code: 0, stdout: "", stderr: "" }),
       runPack: async (context) => {
@@ -815,7 +815,7 @@ describe("verify on a fresh clone", () => {
       gitIdentity: async () => ({ name: "a", email: "a@b" }),
       changedPaths: async () => null,
       fresh: {
-        make: async (path, branch, runId) => (seen.made.push([path, branch, runId]), { path: "/card.verify", commit: "a".repeat(40) }),
+        make: async (path, branch, runId, options) => (seen.made.push([path, branch, runId]), seen.reused.push(options?.reuse === true), { path: "/card.verify", commit: "a".repeat(40) }),
         bringBack: async (path, freshPath, branch, from) => (seen.back.push([path, freshPath, branch, from]), broughtBack),
         remove: async (path) => void seen.removed.push(path),
         keep: async (path, taskId, runId) => void seen.kept.push([path, taskId, runId]),
@@ -834,6 +834,15 @@ describe("verify on a fresh clone", () => {
     expect(result.detail).toMatchObject({ freshClone: { commit: "a".repeat(40) } });
     // The fresh folder is never the task's workspace.
     expect(result.workspace).toBeUndefined();
+  });
+
+  it("reuses the fresh clone when it resumes a running container, never making it again under that container (DISC-53: a reattached review's /work was wiped)", async () => {
+    const { runner, context, seen } = build("pass");
+    await runner({ ...context, resume: { container: "c-1", inputCommit: null } } as StageContext);
+    expect(seen.reused).toEqual([true]);
+    const fresh = build("pass");
+    await fresh.runner(fresh.context);
+    expect(fresh.seen.reused).toEqual([false]);
   });
 
   it("brings the commits back after a pass, and removes the folder", async () => {

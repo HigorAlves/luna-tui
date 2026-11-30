@@ -1,13 +1,13 @@
 // Where Build's scope is measured from once the base was merged into the branch (DISC-53): the merge round records the base's tip, and measured
 // from there every file the card ever added, the tests commit's scenario tests among them, read as "changed after the tests commit".
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ensureClone } from "./clone.ts";
+import { ensureClone, hostFreshWorkspace } from "./clone.ts";
 import { configureMachineRepos, machineGitDir } from "./machine-repo.ts";
 import { BASE_REF, reformattedSince, scopeStartOf } from "./worktree.ts";
 
@@ -87,5 +87,18 @@ describe("the tests commit's files the formatter alone changed since", () => {
     wgit(c.workspace.path, "add", "-A");
     wgit(c.workspace.path, "commit", "-q", "-m", "weaken");
     expect(await reformattedSince(c.workspace.path, tests)).toEqual([]);
+  });
+});
+
+describe("Verify's fresh clone on a resumed run", () => {
+  it("is reused as it is when asked, with the work in it, and made anew otherwise (DISC-53: a reattached review's /work was wiped)", async () => {
+    const c = await card();
+    const first = await hostFreshWorkspace.make(c.workspace.path, "card", "run-9");
+    writeFileSync(join(first.path, "in-progress.txt"), "the review's work\n");
+    const again = await hostFreshWorkspace.make(c.workspace.path, "card", "run-9", { reuse: true });
+    expect(again.path).toBe(first.path);
+    expect(existsSync(join(again.path, "in-progress.txt"))).toBe(true);
+    await hostFreshWorkspace.make(c.workspace.path, "card", "run-9");
+    expect(existsSync(join(first.path, "in-progress.txt"))).toBe(false);
   });
 });
