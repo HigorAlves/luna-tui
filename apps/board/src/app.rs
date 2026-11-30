@@ -2740,6 +2740,7 @@ impl App {
                     };
                 }
             }
+            'H' => self.hold_gate(&task),
             'C' => {
                 if task.state == "escalated" {
                     self.mode = Mode::EscalationReason {
@@ -3435,7 +3436,7 @@ impl App {
     #[cfg(test)]
     pub(crate) const HANDLED_INBOX: &[&str] = &[
         "esc", "I", "q", "?", "j", "k", "l", "h", "1-5", "enter", "A", "a", "S", "e", "R", "r",
-        "N", "u", "X", "w", "Z", "C", "d", "f", "o", "J", "T", "p", "m",
+        "N", "u", "X", "w", "Z", "C", "H", "d", "f", "o", "J", "T", "p", "m",
     ];
 
     /// The Inbox's keys: move, switch split, act in place, open, approve the split.
@@ -5456,6 +5457,7 @@ impl App {
         "w",
         "Z",
         "C",
+        "H",
         "d",
         "f",
         "o",
@@ -5824,7 +5826,7 @@ impl App {
     pub(crate) const HANDLED_DETAIL: &[&str] = &[
         "esc", "enter", "q", "j", "k", "J", "K", "ctrl+d", "ctrl+u", "l", "h", "tab", "space",
         "1-9", "+", "?", ":", "o", "O", "i", "a", "A", "S", "e", "E", "R", "r", "N", "u", "X", "w",
-        "Z", "C", "d", "f", "T", "p", "M", "U", "y", "n",
+        "Z", "C", "H", "d", "f", "T", "p", "M", "U", "y", "n",
     ];
 
     fn handle_detail(&mut self, key: KeyEvent, id: &str) -> Outcome {
@@ -6755,18 +6757,81 @@ impl App {
         Outcome::Continue
     }
 
-    /// Whether the open escalation of `id` was decided with `design_budget`: from the loaded detail, else a read of the card.
-    fn escalation_is_design_budget(&self, id: &str) -> Result<bool, String> {
-        if self.shows_detail_of(id) {
-            return Ok(
-                crate::detail::escalation_reason(self.detail.as_ref()) == Some("design_budget")
-            );
+    /// The open escalation of `id`, as the loaded detail has it, else as a read of the card has it: whether it was decided with
+    /// `design_budget`, and what the machine suggests for it.
+    fn open_escalation(
+        &self,
+        id: &str,
+    ) -> Result<(bool, crate::gate::GateView), String> {
+        let read;
+        let detail = if self.shows_detail_of(id) {
+            self.detail.as_ref()
+        } else {
+            read = self
+                .machine
+                .detail(id)
+                .map_err(|e| format!("could not read the card to learn why it escalated: {e}"))?;
+            Some(&read)
+        };
+        let view = detail
+            .and_then(|d| {
+                d.approvals
+                    .iter()
+                    .rev()
+                    .find(|a| a.kind_or_guess() == "escalated" && a.decision.is_none())
+            })
+            .map(|a| crate::gate::GateView::from_requested(&a.requested))
+            .unwrap_or_default();
+        Ok((
+            crate::detail::escalation_reason(detail) == Some("design_budget"),
+            view,
+        ))
+    }
+
+    /// What the machine suggests at the open stop of `id`, from the loaded detail only (a prompt draws every frame and must not
+    /// ask the machine).
+    pub(crate) fn loaded_suggestion(&self, id: &str) -> Option<String> {
+        let gate = self
+            .detail
+            .as_ref()
+            .filter(|d| d.task.id == id)?
+            .approvals
+            .iter()
+            .rev()
+            .find(|a| a.kind_or_guess() == "escalated" && a.decision.is_none())?;
+        crate::gate::GateView::from_requested(&gate.requested)
+            .suggestion()
+            .map(str::to_string)
+    }
+
+    /// `H` at a stop: holds the machine's automatic answer, or releases it when it is held. A stop the machine will not answer
+    /// by itself has nothing to hold; a machine that does not know the route says so in one line.
+    fn hold_gate(&mut self, task: &Task) {
+        if task.state != "escalated" {
+            return self.notify("this ticket is not stopped", false);
         }
-        let detail = self
-            .machine
-            .detail(id)
-            .map_err(|e| format!("could not read the card to learn why it escalated: {e}"))?;
-        Ok(crate::detail::escalation_reason(Some(&detail)) == Some("design_budget"))
+        let view = match self.open_escalation(&task.id) {
+            Ok((_, view)) => view,
+            Err(error) => return self.notify(error, true),
+        };
+        let Some(auto) = view.auto.as_ref() else {
+            return self.notify("nothing to hold: Luna will not answer this stop by itself", false);
+        };
+        let hold = !auto.held;
+        match self.machine.hold_gate(&task.id, hold) {
+            Ok(()) => {
+                self.detail_stale = true;
+                self.notify(
+                    if hold {
+                        "on hold: Luna waits for you"
+                    } else {
+                        "released: Luna acts when the time is up"
+                    },
+                    false,
+                );
+            }
+            Err(error) => self.notify(crate::model::plain(&error, 90), true),
+        }
     }
 
     fn handle_reason(&mut self, key: KeyEvent) -> Outcome {
@@ -6790,12 +6855,19 @@ impl App {
                     self.notify(MOVED_ON_UNSENT, true);
                     return Outcome::Continue;
                 }
-                let reason = (!reason.is_empty()).then_some(reason);
+                let mut reason = (!reason.is_empty()).then_some(reason);
                 // A spent design budget asks once: a fresh budget, or design off for this card. The reason is read from
                 // the card's detail; a card whose detail is not loaded is read first, so the person is never given a default.
+                // An approve with no note of the person's carries the machine's suggestion as its note: "approve" means
+                // "do what you suggested".
                 let asks = if approve {
-                    match self.escalation_is_design_budget(&id) {
-                        Ok(asks) => asks,
+                    match self.open_escalation(&id) {
+                        Ok((asks, view)) => {
+                            if reason.is_none() {
+                                reason = view.suggestion().map(str::to_string);
+                            }
+                            asks
+                        }
                         Err(error) => {
                             self.notify(error, true);
                             return Outcome::Continue;
@@ -17028,5 +17100,189 @@ mod design_tests {
         };
         press(&mut other, KeyCode::Enter);
         assert!(matches!(other.mode, Mode::Normal));
+    }
+}
+
+#[cfg(test)]
+mod gate_key_tests {
+    use super::confirm_tests::body_recording_machine;
+    use super::*;
+    use crate::testkit::escalated_app;
+    use serde_json::json;
+
+    fn press(app: &mut App, code: KeyCode) {
+        app.handle_key(KeyEvent::from(code));
+    }
+
+    fn toast(app: &App) -> String {
+        app.toast
+            .as_ref()
+            .map(|t| t.text.clone())
+            .unwrap_or_default()
+    }
+
+    /// The paths POSTed so far, once at least `count` have arrived (the call runs on its own thread).
+    fn posted(
+        seen: &super::confirm_tests::PostBodies,
+        count: usize,
+    ) -> Vec<(String, serde_json::Value)> {
+        for _ in 0..200 {
+            if seen.lock().unwrap().len() >= count {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        seen.lock().unwrap().clone()
+    }
+
+    /// An escalated card whose gate carries `fields`, on a machine that records what it is sent.
+    fn stopped(fields: serde_json::Value) -> (App, super::confirm_tests::PostBodies, String) {
+        let (machine, seen) = body_recording_machine();
+        let mut app = escalated_app();
+        app.machine = machine;
+        let id = app.tasks[0].id.clone();
+        let gate = app
+            .detail
+            .as_mut()
+            .unwrap()
+            .approvals
+            .iter_mut()
+            .find(|a| a.kind.as_deref() == Some("escalated"))
+            .unwrap();
+        for (key, value) in fields.as_object().unwrap() {
+            gate.requested[key] = value.clone();
+        }
+        (app, seen, id)
+    }
+
+    fn approve_with(app: &mut App, id: &str, note: &str) {
+        app.mode = Mode::Reason {
+            id: id.to_string(),
+            approve: true,
+            text: note.to_string(),
+        };
+        press(app, KeyCode::Enter);
+    }
+
+    #[test]
+    fn approving_without_a_note_carries_the_suggestion_as_the_note() {
+        let (mut app, seen, id) = stopped(json!({"options": ["run the install again", "ask"]}));
+        approve_with(&mut app, &id, "");
+        let calls = posted(&seen, 1);
+        assert_eq!(calls[0].0, format!("/tasks/{id}/decision"));
+        assert_eq!(calls[0].1["decision"], "approved");
+        assert_eq!(calls[0].1["reason"], "run the install again");
+    }
+
+    #[test]
+    fn the_approve_prompt_says_what_enter_alone_does() {
+        let (mut app, _seen, id) = stopped(json!({"options": ["run the install again"]}));
+        app.toast = None;
+        app.mode = Mode::Reason {
+            id,
+            approve: true,
+            text: String::new(),
+        };
+        let screen = crate::testkit::render(&mut app, 160, 50);
+        assert!(
+            screen.contains("enter alone: run the install again"),
+            "{screen}"
+        );
+        if let Mode::Reason { text, .. } = &mut app.mode {
+            text.push_str("my own words");
+        }
+        let screen = crate::testkit::render(&mut app, 160, 50);
+        assert!(!screen.contains("enter alone"), "{screen}");
+    }
+
+    #[test]
+    fn a_blank_note_counts_as_none() {
+        let (mut app, seen, id) = stopped(json!({"options": ["run the install again"]}));
+        approve_with(&mut app, &id, "   ");
+        assert_eq!(posted(&seen, 1)[0].1["reason"], "run the install again");
+    }
+
+    #[test]
+    fn a_note_of_the_persons_own_is_never_overwritten() {
+        let (mut app, seen, id) = stopped(json!({"options": ["run the install again"]}));
+        approve_with(&mut app, &id, "use the mirror instead");
+        assert_eq!(posted(&seen, 1)[0].1["reason"], "use the mirror instead");
+    }
+
+    #[test]
+    fn a_gate_without_a_suggestion_approves_with_no_note_as_before() {
+        let (mut app, seen, id) = stopped(json!({}));
+        approve_with(&mut app, &id, "");
+        assert_eq!(posted(&seen, 1)[0].1["reason"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn a_suggestion_goes_with_the_design_budget_answer_too() {
+        let (mut app, seen, id) = stopped(json!({"options": ["go on without design"]}));
+        app.detail.as_mut().unwrap().approvals[0].requested["escalationDecision"]["reason"] =
+            "design_budget".into();
+        approve_with(&mut app, &id, "");
+        press(&mut app, KeyCode::Char('y'));
+        let calls = posted(&seen, 1);
+        assert_eq!(calls[0].1["reason"], "go on without design");
+    }
+
+    #[test]
+    fn h_holds_a_gate_that_will_act_and_releases_one_on_hold() {
+        let future = crate::model::iso_of(crate::model::now_secs() + 300);
+        let (mut app, seen, id) = stopped(json!({"options": ["go on"], "auto": {"at": future, "action": "suggestion", "attempt": 1, "of": 3}}));
+        press(&mut app, KeyCode::Char('H'));
+        let calls = posted(&seen, 1);
+        assert_eq!(calls[0].0, format!("/tasks/{id}/gate/hold"));
+        assert_eq!(calls[0].1, json!({"hold": true}));
+        assert!(toast(&app).contains("on hold"), "{}", toast(&app));
+
+        let (mut app, seen, id) = stopped(json!({"options": ["go on"], "auto": {"at": future, "action": "suggestion", "attempt": 1, "of": 3, "held": true}}));
+        press(&mut app, KeyCode::Char('H'));
+        let calls = posted(&seen, 1);
+        assert_eq!(calls[0].0, format!("/tasks/{id}/gate/hold"));
+        assert_eq!(calls[0].1, json!({"hold": false}));
+        assert!(toast(&app).contains("released"), "{}", toast(&app));
+    }
+
+    #[test]
+    fn h_on_a_stop_nothing_will_answer_asks_nothing_of_the_machine() {
+        let (mut app, seen, _id) = stopped(json!({"auto": null, "autoOff": "a person decides"}));
+        press(&mut app, KeyCode::Char('H'));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(seen.lock().unwrap().is_empty());
+        assert!(toast(&app).contains("nothing to hold"), "{}", toast(&app));
+
+        let (mut old, seen, _id) = stopped(json!({}));
+        press(&mut old, KeyCode::Char('H'));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn h_on_a_machine_that_does_not_know_the_route_says_so_in_one_short_line() {
+        let future = crate::model::iso_of(crate::model::now_secs() + 300);
+        let (mut app, _seen, _id) = stopped(json!({"options": ["go on"], "auto": {"at": future, "action": "suggestion", "attempt": 1, "of": 3}}));
+        app.machine = crate::testkit::dead_machine();
+        press(&mut app, KeyCode::Char('H'));
+        let said = toast(&app);
+        assert!(app.toast.as_ref().is_some_and(|t| t.error), "{said}");
+        assert!(!said.is_empty() && said.chars().count() < 100, "{said}");
+        assert!(matches!(app.mode, Mode::Detail(_)), "the view stays where it was");
+    }
+
+    #[test]
+    fn h_is_in_the_key_tables_for_a_stopped_card_and_only_then() {
+        let (app, _seen, _id) = stopped(json!({}));
+        let on = crate::keys::bindings_for(&app, crate::keys::Scope::Detail)
+            .into_iter()
+            .any(|(b, avail)| b.keys == "H" && avail.is_on());
+        assert!(on, "H is offered at a stop");
+        let mut running = crate::testkit::running_build_app();
+        running.mode = Mode::Normal;
+        let on = crate::keys::bindings_for(&running, crate::keys::Scope::Detail)
+            .into_iter()
+            .any(|(b, avail)| b.keys == "H" && avail.is_on());
+        assert!(!on, "H is not offered on a running card");
     }
 }

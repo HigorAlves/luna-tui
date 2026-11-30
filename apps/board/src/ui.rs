@@ -438,10 +438,14 @@ pub fn draw(frame: &mut Frame, app: &App) {
             } else {
                 (format!("send back #{short} — why?"), ACCENT)
             };
-            let placeholder = if text.is_empty() && !*approve {
-                app.task(id).and_then(|t| reason_placeholder(&t.state))
-            } else {
+            let placeholder = if !text.is_empty() {
                 None
+            } else if *approve {
+                enter_alone(app, id)
+            } else {
+                app.task(id)
+                    .and_then(|t| reason_placeholder(&t.state))
+                    .map(str::to_string)
             };
             if app.over_task().is_some() {
                 render_prompt(
@@ -449,7 +453,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
                     app,
                     &title,
                     text,
-                    placeholder.unwrap_or_default(),
+                    placeholder.as_deref().unwrap_or_default(),
                     "enter send · esc cancel",
                     border,
                 );
@@ -933,14 +937,17 @@ fn footer_line(app: &App, width: u16) -> Line<'static> {
         {
             hint(&[("enter", "send"), ("esc", "cancel")])
         }
-        Mode::Reason { approve, text, .. } => {
-            let placeholder = if text.is_empty() && !*approve {
+        Mode::Reason { id, approve, text } => {
+            let placeholder = if !text.is_empty() {
+                None
+            } else if *approve {
+                enter_alone(app, id)
+            } else {
                 app.tasks
                     .iter()
-                    .find(|t| matches!(&app.mode, Mode::Reason { id, .. } if *id == t.id))
+                    .find(|t| t.id == *id)
                     .and_then(|t| reason_placeholder(&t.state))
-            } else {
-                None
+                    .map(str::to_string)
             };
             let prompt = if *approve {
                 " guidance for the retry (optional): "
@@ -1798,6 +1805,12 @@ pub(crate) fn json_list(value: &Value) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The approve prompt's hint at a stop with a suggestion: what an empty answer does.
+fn enter_alone(app: &App, id: &str) -> Option<String> {
+    app.loaded_suggestion(id)
+        .map(|s| format!("enter alone: {}", text::ellipsis(&s, 60)))
 }
 
 /// The reason prompt's hint at a gate that takes a structured note, if it does.

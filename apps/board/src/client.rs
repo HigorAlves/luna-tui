@@ -473,6 +473,22 @@ impl Machine {
         serde_json::from_value(body).map_err(|e| Refused::Other(format!("unexpected reply: {e}")))
     }
 
+    /// Holds (or releases) the machine's automatic answer to the stop `id` waits at: held, only a person answers it. A machine
+    /// older than the route answers 404, which comes back as a short plain error rather than its page.
+    pub fn hold_gate(&self, id: &str, hold: bool) -> Result<(), String> {
+        let reply = self
+            .agent
+            .post(self.url(&format!("/tasks/{id}/gate/hold")))
+            .send_json(json!({ "hold": hold }));
+        if reply
+            .as_ref()
+            .is_ok_and(|response| response.status().as_u16() == 404)
+        {
+            return Err("this machine does not know how to hold a stop yet".to_string());
+        }
+        Self::json(reply).map(|_| ())
+    }
+
     /// Keeps a split card as one card: the split gate approved with `keepWhole`, recorded with the approver's name. Only a split gate takes it.
     pub fn keep_whole(&self, id: &str) -> Result<Task, String> {
         let mut body = json!({ "decision": "approved", "keepWhole": true });
@@ -1994,5 +2010,85 @@ mod prs_all_tests {
             .unwrap_err();
         assert!(!error.not_found());
         assert!(error.to_string().contains("machine unreachable"), "{error}");
+    }
+}
+
+#[cfg(test)]
+mod hold_tests {
+    use std::{
+        io::{BufRead, BufReader, Read, Write},
+        net::TcpListener,
+        sync::mpsc,
+    };
+
+    use super::*;
+
+    /// A machine that answers every call with `status` and `answer`, and sends each request's path and body down the channel.
+    fn machine(status: &'static str, answer: &'static str) -> (Machine, mpsc::Receiver<(String, Value)>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream);
+                let mut request = String::new();
+                let mut length = 0usize;
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                        break;
+                    }
+                    if let Some(value) = line.to_lowercase().strip_prefix("content-length:") {
+                        length = value.trim().parse().unwrap_or(0);
+                    }
+                    request.push_str(&line);
+                }
+                let mut raw = vec![0; length];
+                let _ = reader.read_exact(&mut raw);
+                let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+                let path = request.split_whitespace().nth(1).unwrap_or("").to_string();
+                let _ = tx.send((path, body));
+                let _ = reader.into_inner().write_all(
+                    format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{answer}",
+                        answer.len()
+                    )
+                    .as_bytes(),
+                );
+            }
+        });
+        (Machine::at(&format!("http://{addr}")), rx)
+    }
+
+    #[test]
+    fn holding_and_releasing_post_the_flag_to_the_gate_hold_route() {
+        let (machine, seen) = machine("200 OK", "{}");
+        machine.hold_gate("aaaaaaaa1111", true).unwrap();
+        assert_eq!(
+            seen.recv().unwrap(),
+            ("/tasks/aaaaaaaa1111/gate/hold".to_string(), json!({"hold": true}))
+        );
+        machine.hold_gate("aaaaaaaa1111", false).unwrap();
+        assert_eq!(seen.recv().unwrap().1, json!({"hold": false}));
+    }
+
+    #[test]
+    fn a_machine_that_does_not_know_the_route_answers_a_short_plain_error() {
+        let (machine, _seen) = machine("404 Not Found", "<html>Cannot POST</html>");
+        let error = machine.hold_gate("aaaaaaaa1111", true).unwrap_err();
+        assert!(error.contains("does not know"), "{error}");
+        assert!(error.len() < 80, "{error}");
+    }
+
+    #[test]
+    fn a_refusal_carries_the_machines_own_message() {
+        let (machine, _seen) = machine(
+            "409 Conflict",
+            r#"{"error":"not_escalated","message":"the card is not at a stop"}"#,
+        );
+        assert_eq!(
+            machine.hold_gate("aaaaaaaa1111", true).unwrap_err(),
+            "the card is not at a stop"
+        );
     }
 }

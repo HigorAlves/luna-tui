@@ -891,6 +891,22 @@ const SHARED: &[Binding] = &[
         43,
     ),
     b(
+        "H",
+        "hold or release Luna's answer at a stop",
+        Group::Gate,
+        Scope::Board,
+        |app| {
+            with_task(app, |t| {
+                if t.state == "escalated" {
+                    Avail::On
+                } else {
+                    Avail::Hidden
+                }
+            })
+        },
+        60,
+    ),
+    b(
         "C",
         "correct the escalation reason",
         Group::Ticket,
