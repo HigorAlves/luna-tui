@@ -336,8 +336,15 @@ export function removeClone(path: string): void {
   rmSync(machineGitDir(path), { recursive: true, force: true });
 }
 
-/** The folders the machine makes beside a card's own, `<card>.base-<sha>` (kept across rounds) and `<card>.verify-<run>` (kept on an escalation),
- *  removed with their repositories when the card ends. Another card's folders, even one whose name starts with this one's, are never touched. */
+/** The names, after `<card>.`, of every folder the machine makes beside a card's own, now or in an older version:
+ *  `base-<sha>` (kept across rounds), `verify-<run>` (Verify's clone, kept on an escalation; a merge round's and a fix round's carry their label in the run part),
+ *  the base clone an older version named inside a Verify clone's name (`verify-<run>.base-<sha>`), a helper's clone and an agent's scratch repository. */
+const SIBLING = /^(?:(?:base-[0-9a-f]+|verify-[A-Za-z0-9]+)(?:\.base-[0-9a-f]+)?|helper-\d+-\d+|scratch|moving)$/;
+/** The base clone an older version made inside a Verify clone's name: no current code makes it, so one found at boot is never in use. */
+const LEGACY_BASE_CLONE = /\.verify-[A-Za-z0-9]+\.base-[0-9a-f]+$/;
+
+/** The folders the machine makes beside a card's own (`SIBLING`), removed with their repositories when the card ends.
+ *  Another card's folders, even one whose name starts with this one's, are never touched. */
 export async function removeCardSiblings(cardPath: string): Promise<void> {
   const dir = dirname(cardPath);
   const prefix = `${basename(cardPath)}.`;
@@ -350,7 +357,7 @@ export async function removeCardSiblings(cardPath: string): Promise<void> {
   for (const name of names) {
     if (!name.startsWith(prefix)) continue;
     const rest = name.slice(prefix.length);
-    if (/^(base|verify)-[A-Za-z0-9]+$/.test(rest)) removeClone(join(dir, name));
+    if (SIBLING.test(rest)) removeClone(join(dir, name));
   }
 }
 
@@ -474,6 +481,10 @@ export async function removeLeftovers(workspacesDir: string): Promise<string[]> 
         if (name.endsWith(".scratch")) drop(path);
         // A ui-designer helper's clone (and its repository) a crash left; one a run of this process holds is not a leftover.
         else if (HELPER_CLONE.test(name) && !inUseClones.has(path)) {
+          removeClone(path);
+          removed.push(path);
+        } else if (LEGACY_BASE_CLONE.test(name)) {
+          // A base clone an older version made under a name no later round would ever find again (gigabytes, one per Verify run).
           removeClone(path);
           removed.push(path);
         }

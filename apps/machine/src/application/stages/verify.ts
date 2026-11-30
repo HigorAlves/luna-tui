@@ -237,7 +237,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       return [];
     }
   };
-  const verify = async (context: StageContext, state: { radius: string[]; image?: string }): Promise<StageResult> => {
+  const verify = async (context: StageContext, state: { radius: string[]; image?: string; /** The card's own folder, when the stage runs in a clone of it. */ card?: string }): Promise<StageResult> => {
     const { task, signal } = context;
     // No worktree means implementing was stubbed (agents off): behave like the stub, not an escalation.
     if (!task.worktreePath) return { outcome: "pass", detail: { note: "no worktree; implementer was stubbed" } };
@@ -516,7 +516,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                   try {
                     let clone = clones.get(commit);
                     if (!clone) {
-                      clone = await baseline.clone(cwd, task.branch, `${context.runId}-${commit === base ? "base" : "also"}`, commit);
+                      // Made from the card's own folder, not Verify's clone of it: the base clone is the card's `<card>.base-<sha>`, one per base commit,
+                      // reused by every later round with its install, and removed with the card.
+                      clone = await baseline.clone(state.card ?? cwd, task.branch, `${context.runId}-${commit === base ? "base" : "also"}`, commit);
                       clones.set(commit, clone);
                     }
                     // The clock starts once the clone is installed: its install is not the check's time (DISC-53: a 15-minute install made develop's
@@ -698,8 +700,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     return { path: "", line: 0, start_line: null, severity: "should_fix", category: "size", title: `the change is ${counted.added + counted.removed} lines, over the limit of ${limit}`, body: `${counted.added} lines added and ${counted.removed} removed; the limit is ${limit}. A change this size is hard to review as one pull request.`, suggestion_code: null, confidence: 1 };
   };
   return async (context) => {
-    const state: { radius: string[]; image?: string } = { radius: [] };
     const { task } = context;
+    const state: { radius: string[]; image?: string; card?: string } = { radius: [], ...(task.worktreePath ? { card: task.worktreePath } : {}) };
     // The repository's image is chosen once here: the environment compared below, the checks and the review run in this one, so what is recorded
     // is what ran even when a floating base moves meanwhile. One that cannot be built is an environment problem with the reason.
     if (deps.imageOf && task.repoPath) {
