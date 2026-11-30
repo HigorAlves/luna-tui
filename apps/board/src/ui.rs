@@ -435,6 +435,8 @@ pub fn draw(frame: &mut Frame, app: &App) {
                     format!("guidance for the retry of #{short} (optional)"),
                     ACCENT,
                 )
+            } else if app.task(id).is_some_and(crate::keys::unposted_review) {
+                (format!("review #{short} again — a note (optional)"), ACCENT)
             } else {
                 (format!("send back #{short} — why?"), ACCENT)
             };
@@ -933,7 +935,7 @@ fn footer_line(app: &App, width: u16) -> Line<'static> {
         {
             hint(&[("enter", "send"), ("esc", "cancel")])
         }
-        Mode::Reason { approve, text, .. } => {
+        Mode::Reason { id, approve, text } => {
             let placeholder = if text.is_empty() && !*approve {
                 app.tasks
                     .iter()
@@ -944,6 +946,8 @@ fn footer_line(app: &App, width: u16) -> Line<'static> {
             };
             let prompt = if *approve {
                 " guidance for the retry (optional): "
+            } else if app.task(id).is_some_and(crate::keys::unposted_review) {
+                " review again, note (optional): "
             } else {
                 " send back because: "
             };
