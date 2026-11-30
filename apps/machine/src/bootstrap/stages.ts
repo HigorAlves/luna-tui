@@ -81,7 +81,7 @@ import { repoPrivateOf } from "../application/design-publish.ts";
 import { HOST_GIT, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "../adapters/git/worktree.ts";
 import { checkpointPush } from "../application/stages/checkpoint.ts";
 import { judgeRedCheck } from "../application/stages/build-watch.ts";
-import { runChecks, runSweep } from "../application/stages/sweep.ts";
+import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "../application/stages/sweep.ts";
 import { confirmOnBase } from "../application/stages/sweep-baseline.ts";
 import { baseAnswerStore } from "../adapters/fs/base-answer-store.ts";
 import { ensurePrepared, withPrepare } from "../application/prepare.ts";
@@ -427,6 +427,8 @@ export async function buildRealStages(
   };
   // The docs-drift note runs beside Verify's review, on every repo that has docs.
   const docsDrift: DocsDriftDeps = { run: (subContext, drift) => runAgent(deps, subContext, "docs_drift", { docsDrift: drift }) };
+  // What each card's sweeps found, by commit and check set: a round that ends on a commit already swept is answered from it.
+  const sweepMemories = sweepMemoriesOf();
   const real: Partial<Record<TaskState, StageRunner>> = {
     ...agents,
     // Build: a tests step (one failing, tagged test per scenario, committed by the machine) runs before the implementer.
@@ -464,8 +466,14 @@ export async function buildRealStages(
               return { checks: policy.checks, services: policy.services, wholeSuiteMinutes: policy.factory.build.regression_full_suite_minutes };
             },
           },
-          { worktree: task.worktreePath, repoPath: task.repoPath, trust: trustOf(task), signal: context.signal, env: process.env, onBlocked },
+          { worktree: task.worktreePath, repoPath: task.repoPath, trust: trustOf(task), signal: context.signal, env: process.env, onBlocked, reuse: { head: await headCommit(task.worktreePath).catch(() => `unknown-${Date.now()}`), memory: sweepMemories.for(task.id), run: context.runId } },
         );
+        // What the sweep ends as for this commit is remembered below, after the base comparison; a sweep that was only answered from memory is not run or remembered again.
+        const remember = (outcome: SweepOutcome): SweepOutcome => {
+          if (swept.key && !swept.reused && outcome.status !== "skipped" && !outcome.aborted && !outcome.escalated && !outcome.missingTool && !outcome.environmental?.length) sweepMemories.for(task.id).remember(swept.key, outcome, context.runId);
+          return outcome;
+        };
+        if (swept.reused) return swept;
         // The sweep's full log (each command, its exit and output) goes in the run's folder: a failure Build cannot read is still on record (DISC-53).
         if (swept.log?.length) {
           const dir = join(config.stateDir, "runs", context.runId);
@@ -473,7 +481,7 @@ export async function buildRealStages(
         }
         // A failing check is asked again on the base, in a fresh clone the machine installs: one that fails there the same way is the repository's
         // own and does not block Build (sweep-baseline.ts).
-        if (swept.status !== "failed" || !task.branch) return swept;
+        if (swept.status !== "failed" || !task.branch) return remember(swept);
         const policy = await policies.for(task.repoPath);
         const worktree = task.worktreePath;
         const repoPath = task.repoPath;
@@ -492,7 +500,7 @@ export async function buildRealStages(
           run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: process.env, services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
         });
         if ("redOnBase" in confirmed && confirmed.redOnBase?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase, base: confirmed.base ?? null }).catch(() => {});
-        return confirmed;
+        return remember(confirmed);
       },
       checkpoint: async (context, worktree, follows) => {
         if (!context.task.branch) return;

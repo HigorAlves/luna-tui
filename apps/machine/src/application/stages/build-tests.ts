@@ -14,7 +14,7 @@ import { type ScenarioTagFacts, scenarioTags } from "../../domain/scenario-tags.
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
 import { voteRed } from "./red-vote.ts";
 import { addUsage } from "./usage.ts";
-import type { SweepOutcome } from "./sweep.ts";
+import { type SweepOutcome, environmentDetail } from "./sweep.ts";
 
 /** A tree the writer left, or a commit the step made earlier: what git says changed, and the diff. */
 export interface TestsDiff {
@@ -109,20 +109,35 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
         // A fix run that fails still returns what every run before it spent.
         if (result.outcome !== "pass") return { ...result, ...(usage ? { usage } : {}) };
         const sweep = await deps.sweep(context);
-        const summary = { status: sweep.status, ran: sweep.ran, ...(sweep.note ? { note: sweep.note } : {}), ...(sweep.failed.length ? { failed: sweep.failed.map((f) => f.name) } : {}) };
+        const summary = { status: sweep.status, ran: sweep.ran, ...(sweep.note ? { note: sweep.note } : {}), ...(sweep.failed.length ? { failed: sweep.failed.map((f) => f.name) } : {}), ...(sweep.environmental?.length ? { environmental: true, environmentalChecks: sweep.environmental.map((e) => e.name) } : {}), ...(sweep.reused ? { reused: true } : {}) };
+        // A sweep already done for this commit and these checks is not run again; the row says it was answered from the earlier one.
+        if (sweep.reused) await context.emit?.("build.sweep_reused", { status: sweep.status, checks: sweep.ran.map((n) => safe(n).slice(0, 60)) });
         const done = (outcome: StageResult): StageResult => ({ ...outcome, ...(usage ? { usage } : {}), detail: { ...outcome.detail, sweep: summary } });
         if (sweep.aborted) return done({ outcome: "fail", detail: { error: "aborted" } });
         if (sweep.escalated) return done({ outcome: "escalated", detail: sweep.escalated });
-        if (sweep.missingTool) return done({ outcome: "escalated", detail: { envBroken: true, reason: `\`${safe(sweep.missingTool.cmd).slice(0, 200)}\` cannot run: the runner image lacks the tool (${safe(sweep.missingTool.tail).slice(0, 200)})` } });
+        if (sweep.missingTool) {
+          // The command was run twice by the sweep: a tool the image lacks does not appear on the second try. Same contract as any environment stop.
+          const missing = sweep.environmental?.find((e) => sweep.missingTool!.cmd.includes(e.cmd) || e.cmd.includes(sweep.missingTool!.cmd)) ?? { name: sweep.missingTool.cmd, signature: "the command or a tool was not found (exit 127)", tail: sweep.missingTool.tail, tries: 2 };
+          const detail = environmentDetail({ ...missing, name: safe(missing.name).slice(0, 80), tail: safe(missing.tail), signature: safe(missing.signature) }, true);
+          return done({ outcome: "escalated", detail: { ...detail, reason: `\`${safe(sweep.missingTool.cmd).slice(0, 200)}\` cannot run: the runner image lacks the tool (${safe(sweep.missingTool.tail).slice(0, 200)})` } });
+        }
+        // Checks the environment ended, twice: the person or the next run sees the fault, the implementer is never handed it as a finding. Real failures beside them still go to the implementer.
+        if (sweep.status === "failed" && sweep.failed.length === 0 && sweep.environmental?.length) {
+          const first = sweep.environmental[0]!;
+          const more = sweep.environmental.length - 1;
+          const detail = environmentDetail({ ...first, name: safe(first.name).slice(0, 80), tail: safe(first.tail), signature: safe(first.signature) });
+          return done({ outcome: "escalated", detail: { ...detail, ...(more > 0 ? { reason: `${detail.reason} ${more} other check${more === 1 ? "" : "s"} failed the same way.` } : {}) } });
+        }
         if (sweep.status !== "failed") {
           // The build is green and swept: each scenario's test is green (the implementer runs the full suite before it commits a slice).
           for (const t of extra.scenarioTests ?? []) await context.emit?.("scenario.green", { scenario: t.scenario });
           return done(result);
         }
         const names = sweep.failed.map((f) => safe(f.name).slice(0, 60));
-        await context.emit?.("build.sweep_failed", { checks: names });
-        // The budget is read before each fix run, and the run gets the minutes that are left.
-        const next = fixes >= MAX_SWEEP_FIXES ? null : await budgeted();
+        if (!sweep.reused) await context.emit?.("build.sweep_failed", { checks: names });
+        // The budget is read before each fix run, and the run gets the minutes that are left. A failure found again on the same commit means the fix round
+        // changed nothing: another run would only repeat it.
+        const next = fixes >= MAX_SWEEP_FIXES || sweep.reused ? null : await budgeted();
         if (!next) {
           // Each failing check, with its output, is a finding: the next Build run (a person's retry, a stronger engine) starts from what failed
           // (DISC-53: the run after a spent budget was handed "Prior findings: (none)").
