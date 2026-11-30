@@ -40,6 +40,9 @@ export const DEFAULT_SANDBOX_SIZE: SandboxSize = { cpu: 2, memoryGb: 4 };
  *  leaves zombies that `kill(pid, 0)` still reports alive, and the repo's own suite (`exec.test.ts` "kills the group") fails inside the container and escalates the card. */
 export const INIT_ARGS = ["--init"];
 
+/** The container's /tmp: a quarter of its memory, 512 MB at least and 2 GB at most. It counts against the memory limit only as it fills, and
+ *  a big monorepo's test runs need more than 512 MB of temp files (DISC-53: vitest filled a 12 GB container's 512 MB /tmp, ENOSPC). */
+export const tmpfsSizeMb = (size: SandboxSize = DEFAULT_SANDBOX_SIZE): number => Math.max(512, Math.min(2048, Math.round((size.memoryGb * 1024) / 4)));
 export const sandboxLimits = (size: SandboxSize = DEFAULT_SANDBOX_SIZE): string[] => ["--memory", `${size.memoryGb}g`, "--cpus", `${size.cpu}`, "--pids-limit", `${size.pids ?? 1024}`, ...(size.seccomp ? ["--security-opt", `seccomp=${size.seccomp}`] : []), ...(size.runtime ? ["--runtime", size.runtime] : [])];
 /** What the services beside a container take from its size: the same limits, capped where `serviceArgs` caps them. */
 export const serviceHardeningOf = (size: SandboxSize | undefined): ServiceHardening => ({ ...(size ? { cpu: size.cpu, memoryGb: size.memoryGb } : {}), ...(size?.pids ? { pids: size.pids } : {}), ...(size?.seccomp ? { seccomp: size.seccomp } : {}), ...(size?.runtime ? { runtime: size.runtime } : {}) });
@@ -284,7 +287,7 @@ export function sandboxArgs(run: SandboxRun, inDir: string, outDir: string): str
   // but nothing it does needs write access outside its mounted worktree, /in, /out or /tmp.
   // The tmpfs is `exec`: Docker's default is noexec, and `go test` runs the test binary it
   // builds under TMPDIR. The worktree bind mount is executable anyway, so this hides nothing.
-  args.push(...INIT_ARGS, "--read-only", "--tmpfs", "/tmp:rw,exec,size=512m", "--security-opt", "no-new-privileges", ...HARDEN_ARGS, ...sandboxLimits(run.limits));
+  args.push(...INIT_ARGS, "--read-only", "--tmpfs", `/tmp:rw,exec,size=${tmpfsSizeMb(run.limits)}m`, "--security-opt", "no-new-privileges", ...HARDEN_ARGS, ...sandboxLimits(run.limits));
   const user = run.user === undefined ? hostUser() : run.user;
   if (user) args.push("--user", user);
   args.push(
@@ -505,7 +508,7 @@ const identityEnv = (identity: { name: string; email: string } | null | undefine
 export function sandboxExecArgs(run: SandboxExec): string[] {
   const [command, ...rest] = run.argv;
   const args = ["run", "--rm", "--name", run.name, "--label", `${CONTAINER_LABEL}=1`];
-  args.push(...INIT_ARGS, "--read-only", "--tmpfs", "/tmp:rw,exec,size=512m", "--security-opt", "no-new-privileges", ...HARDEN_ARGS, ...sandboxLimits(run.limits));
+  args.push(...INIT_ARGS, "--read-only", "--tmpfs", `/tmp:rw,exec,size=${tmpfsSizeMb(run.limits)}m`, "--security-opt", "no-new-privileges", ...HARDEN_ARGS, ...sandboxLimits(run.limits));
   const user = run.user === undefined ? hostUser() : run.user;
   if (user) args.push("--user", user);
   args.push("-e", "HOME=/tmp", "-e", "TMPDIR=/tmp", ...COREPACK_ENV.flatMap((env) => ["-e", env]), ...blankedEnv(), ...GIT_CONFIG_ENV.flatMap((env) => ["-e", env]), ...identityEnv(run.gitIdentity));
