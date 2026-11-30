@@ -14,7 +14,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 
-import type { Emit } from "./events.ts";
+import { type Emit, stamped } from "./events.ts";
 import { runInfo } from "./fingerprint.ts";
 import { lunaHandlers } from "./luna-tools.ts";
 import { EMPTY_RUN, type RunOutcome, finish, settle } from "./output.ts";
@@ -212,8 +212,9 @@ async function runChild(o: DelegationOptions, helper: Helper, message: string, n
   const events: RunEvent[] = [];
   const print = o.print ? transcript((line) => o.print!(`  ↳ ${line}`)) : () => {};
   const emit: Emit = (event) => {
-    events.push(event);
-    print(event);
+    const at = stamped(event);
+    events.push(at);
+    print(at);
   };
   const luna = lunaHandlers({ ledgerPath: join(out, "ledger.json"), decisions: o.input.decisions, emit });
   const refused = (error: string): RunOutcome => ({ ...EMPTY_RUN, error });

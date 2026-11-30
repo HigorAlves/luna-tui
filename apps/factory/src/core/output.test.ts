@@ -80,7 +80,7 @@ describe("finish", () => {
     expect(StageOutput.safeParse(result).error).toBeUndefined();
     expect(read(dir, "result.json")).toMatchObject({ schema: 3, ok: true, outcome: "pass", summary: "did it", commit: "abc", slices: { done: 1, total: 2 }, usage: { turns: 7, costUsd: 0.5, durationMs: 1235, model: "sonnet" }, ledger, sessionId: "sess-1" });
     const events = readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    expect(events).toEqual([{ kind: "step", payload: { label: "x", n: 0, of: 0 } }, { kind: "note", payload: { phase: "stage_end", outcome: "pass", pack: "implementing" } }]);
+    expect(events).toEqual([{ kind: "step", payload: { label: "x", n: 0, of: 0 } }, { kind: "note", at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), payload: { phase: "stage_end", outcome: "pass", pack: "implementing" } }]);
   });
 
   it("carries questions, requested actions and findings out of the answer", () => {

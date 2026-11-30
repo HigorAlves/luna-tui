@@ -7,6 +7,9 @@ import { callTarget } from "./render.ts";
 
 export type Emit = (event: RunEvent) => void;
 
+/** The event with the time it happened (`at`, ISO), unless it already has one: the stream had no clock, so the time inside a run could not be read. */
+export const stamped = (event: RunEvent, now: () => Date = () => new Date()): RunEvent => (event.at ? event : { ...event, at: now().toISOString() });
+
 interface Call {
   tool: string;
   input: Record<string, unknown>;
