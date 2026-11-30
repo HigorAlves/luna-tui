@@ -74,6 +74,14 @@ export class NoPullError extends Error {
   }
 }
 
+/** Close asked for someone else's PR. */
+export class NotYoursError extends Error {
+  constructor(repo: string, number: number) {
+    super(`${repo}#${number}: closing is for your own PRs`);
+    this.name = "NotYoursError";
+  }
+}
+
 /** Clone asked for a destination the machine will not write to. */
 export class CloneError extends Error {
   constructor(message: string) {
@@ -349,6 +357,7 @@ export class GitHubPulls implements PullsPort {
   async close(repo: string, number: number): Promise<void> {
     const pr = this.find(repo, number);
     if (!pr) throw new NoPullError(repo, number);
+    if (!pr.mine) throw new NotYoursError(repo, number);
     // A card only watching the PR (`pr_watch`) runs nothing: it hears the close and ends, as the menu says.
     if (pr.task && pr.task.state !== "pr_watch") throw new PrBusyError(repo, number, pr.task.id);
     await this.options.github.closePr(repo, number);

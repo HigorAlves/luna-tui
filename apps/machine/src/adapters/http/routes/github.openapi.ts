@@ -152,7 +152,7 @@ export const closePrRoute = createRoute({
   path: "/github/prs/{owner}/{name}/{number}/close",
   tags: TAGS,
   summary: "Close a PR without merging",
-  description: "Closes the PR; its branch stays. 409 `pr_busy` while a PR task runs for it, 404 `no_pull` for a PR not in the inbox.",
+  description: "Closes the PR; its branch stays. 409 `not_yours` for someone else's PR, 409 `pr_busy` while a PR task runs for it, 404 `no_pull` for a PR not in the inbox.",
   request: { params: PrParams },
   responses: { 200: jsonContent(z.object({ closed: z.literal(true) }), "Closed"), ...errorResponses(400, 404, 409, 429, 502) },
 });

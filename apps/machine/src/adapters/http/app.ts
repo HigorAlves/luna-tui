@@ -29,7 +29,7 @@ import type { Watcher } from "../../application/ports.ts";
 import { ApproverRequiredError, ConfigRebuildError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, MergeError, DedupAnswerError, UnknownRepositoryError, NoCasesToEditError, NoContextGateError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, type Pipeline, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SplitAutoApprovalError, SplitChangedError, SplitNotValidError, SameApproverError, SourceImmutableError, StageStartedError, TaskBusyError, TaskNotFoundError, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../../application/pipeline.ts";
 import { NoFileError, NoWorktreeError } from "../git/diff.ts";
 import { ForkError, NoCheckoutError, OwnPrError, PrBusyError } from "../../application/pr-tasks.ts";
-import { CloneError, NoPullError, NotReadyError, type PullsPort } from "../../application/pulls.ts";
+import { CloneError, NoPullError, NotReadyError, type PullsPort, NotYoursError } from "../../application/pulls.ts";
 import { type McpApi, mcpCallbackRouter, mcpRoutes } from "./mcp.ts";
 import { designRoutes } from "./design.ts";
 import type { PolicyStore } from "../../application/policy.ts";
@@ -199,6 +199,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof NoFileError) return fail(c, 404, "no_file", error.message);
     if (error instanceof NotReadyError) return fail(c, 409, "not_ready", error.message);
     if (error instanceof NoPullError) return fail(c, 404, "no_pull", error.message);
+    if (error instanceof NotYoursError) return fail(c, 409, "not_yours", error.message);
     if (error instanceof PrBusyError) return fail(c, 409, "pr_busy", error.message);
     if (error instanceof NoCheckoutError) return fail(c, 409, "no_checkout", error.message);
     if (error instanceof ForkError) return fail(c, 409, "fork", error.message);

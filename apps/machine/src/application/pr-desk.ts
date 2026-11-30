@@ -57,6 +57,9 @@ const within = (root: string, path: string): boolean => {
 };
 
 export class PrDesk implements PrDeskPort {
+  /** The opens in flight, by repository and branch: a second ask for one shares its answer instead of racing it to GitHub. */
+  private readonly opening = new Map<string, Promise<PrLink>>();
+
   constructor(private readonly options: PrDeskOptions) {}
 
   async detail(repo: string, number: number): Promise<PrDetail> {
@@ -109,6 +112,16 @@ export class PrDesk implements PrDeskPort {
     const slug = await originOf(cwd);
     if (!slug) throw new PushFailedError(`"${input.path}" has no GitHub origin to push to`);
     await this.refuseProtected(slug, input.branch, input.base);
+    const key = `${slug.toLowerCase()}#${input.branch}`;
+    let running = this.opening.get(key);
+    if (!running) {
+      running = this.pushAndOpen(slug, cwd, input, push).finally(() => this.opening.delete(key));
+      this.opening.set(key, running);
+    }
+    return running;
+  }
+
+  private async pushAndOpen(slug: string, cwd: string, input: OpenPrInput, push: NonNullable<PrDeskOptions["push"]>): Promise<PrLink> {
     const failed = await push(input.branch, cwd);
     if (failed) throw new PushFailedError(failed);
     const open = await this.options.github.findPr(slug, input.branch);

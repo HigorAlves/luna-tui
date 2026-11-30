@@ -212,3 +212,28 @@ describe("PrDesk.cloneDest: where a clone may be made", () => {
     }
   });
 });
+
+describe("PrDesk.openPr: two asks for one branch", () => {
+  it("shares the one in flight, and asks again once it has ended", async () => {
+    const { reposDir, inside } = repos();
+    let open: { url: string; number: number; isDraft: boolean } | null = null;
+    let creates = 0;
+    const pushed: string[] = [];
+    const github = fakeGitHub({
+      defaultBranch: async () => "main",
+      findPr: async () => open,
+      openPr: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        if (open) throw new Error("422 a pull request already exists");
+        creates++;
+        return (open = { url: "u", number: 5, isDraft: false });
+      },
+    });
+    const desk = new PrDesk({ github, reposDir, originOf: async () => "o/a", push: async (branch) => (pushed.push(branch), null) });
+    const input = { path: inside, branch: "feat/x", title: "t", body: "", draft: false };
+    const [a, b] = await Promise.all([desk.openPr(input), desk.openPr(input)]);
+    expect([a.number, b.number, creates, pushed.length]).toEqual([5, 5, 1, 1]);
+    expect((await desk.openPr(input)).number).toBe(5);
+    expect(pushed).toHaveLength(2);
+  });
+});

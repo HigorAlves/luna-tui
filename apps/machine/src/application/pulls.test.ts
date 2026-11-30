@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { fakeGitHub } from "../test/github.ts";
 import { PrBusyError } from "./pr-tasks.ts";
-import { CloneError, GitHubPulls, NoPullError, NotReadyError } from "./pulls.ts";
+import { CloneError, GitHubPulls, NoPullError, NotReadyError, NotYoursError } from "./pulls.ts";
 
 /** A PR node as PR_QUERY answers it, approved and green unless overridden. */
 function node(number: number, over: Record<string, unknown> = {}) {
@@ -235,7 +235,9 @@ describe("GitHubPulls.pollAllOnce", () => {
   });
 
   it("merges and closes a PR that only the all-list shows, as the All repos tab offers", async () => {
-    const { pulls, calls } = setup(world());
+    const w = world();
+    w.nodes[5] = node(5, { headRepository: { nameWithOwner: "o/b" } });
+    const { pulls, calls } = setup(w);
     await pulls.pollAllOnce();
     expect(pulls.snapshot.prs).toEqual([]);
     expect(pulls.find("o/b", 5)?.number).toBe(5);
@@ -613,5 +615,16 @@ describe("GitHubPulls.clone: two at once", () => {
     expect(got.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
     expect(ran.filter((c) => c.includes("clone"))).toHaveLength(1);
     expect(pulls.snapshot.clones).toMatchObject([{ dest, state: "done" }]);
+  });
+});
+
+describe("GitHubPulls.close: only your own", () => {
+  it("refuses someone else's PR, as its menu does", async () => {
+    const { pulls, calls } = setup({ hits: [hit(1)], nodes: { 1: node(1, { author: { login: "them" } }) } });
+    const snapshot = await pulls.pollOnce();
+    expect(snapshot.prs[0]!.actions.find((a) => a.action === "close")!.reason).toBe("closing is for your own PRs");
+    await expect(pulls.close("o/a", 1)).rejects.toThrow(NotYoursError);
+    await expect(pulls.close("o/a", 1)).rejects.toThrow(/closing is for your own PRs/);
+    expect(calls.filter((c) => c[0] === "close")).toEqual([]);
   });
 });
