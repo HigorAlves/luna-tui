@@ -111,6 +111,13 @@ describe("a PR review's draft sent back", () => {
     }
   });
 
+  it("stops the card for you, with the reason, when the draft cannot be written again", async () => {
+    const { id } = await atVerdict();
+    stubs.reset();
+    stubs.plan("reviewing", { outcome: "escalated", detail: { reason: "the card could not be moved to the PR's current head" } });
+    expect(await decide(id, { decision: "sent_back", reason: "again" })).toMatchObject({ status: 200, body: { state: "escalated", reason: "the card could not be moved to the PR's current head" } });
+  });
+
   it("with none, drops the draft and keeps watching the PR", async () => {
     for (const body of [{}, { reason: null }, { reason: "   " }, { comment: "" }]) {
       const { id, handed } = await atVerdict();

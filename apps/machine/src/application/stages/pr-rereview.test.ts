@@ -388,3 +388,42 @@ describe("a re-review after the draft was sent back with a note", () => {
     expect(seen.packs).toBe(0);
   });
 });
+
+describe("a draft sent back after the author pushed", () => {
+  const sentBack = { ...context, approvals: [{ kind: "awaiting_ship", decision: "sent_back", reason: "say more", requested: {} }] } as unknown as StageContext;
+  /** A card whose folder is at `head` until it is moved to the PR's, which the author pushed to since the draft. */
+  function card(fails?: string) {
+    let head = "old";
+    const synced: string[][] = [];
+    const seen: string[] = [];
+    const run = prReviewRunner({
+      github: fakeGitHub({ viewer: async () => ({ login: "Luna", teams: [] }), prFacts: async () => node as never, prComments: async () => [], prReviews: async () => [], prThreads: async () => [] }),
+      localDiff: async () => `diff --git a/a.ts b/a.ts\n+read at ${head}\n`,
+      syncHead: async (repoPath, headRef, path) => {
+        synced.push([repoPath, headRef, path]);
+        if (fails) throw new Error(fails);
+        head = "new";
+      },
+      runPack: async (_c, review) => (seen.push(review.diff), { outcome: "pass", detail: { answer: clean } }),
+    });
+    return { run, synced, seen };
+  }
+
+  it("moves the card to the PR's head before the draft is written again", async () => {
+    const { run, synced, seen } = card();
+    await run(context);
+    // The first draft reads the folder as the task or the watch left it.
+    expect(synced).toEqual([]);
+    await run(sentBack);
+    expect(synced).toEqual([["/r/a", "feat/export", "/wt"]]);
+    expect(seen.map((d) => d.includes("read at new"))).toEqual([false, true]);
+  });
+
+  it("escalates with the reason when the card cannot be moved, and reviews nothing", async () => {
+    const { run, seen } = card("the workspace has 1 commit(s) not pushed");
+    const result = await run(sentBack);
+    expect(result).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("not pushed") } });
+    expect(result.requested).toBeUndefined();
+    expect(seen).toEqual([]);
+  });
+});

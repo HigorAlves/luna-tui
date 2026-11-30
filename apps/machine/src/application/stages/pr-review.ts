@@ -33,6 +33,8 @@ export interface PrReviewDeps {
   runPack: (context: StageContext, review: ReviewContext, workspace?: PassWorkspace) => Promise<StageResult>;
   /** What a review may read in one reviewer's prompt (luna.yaml `review.shard_lines`, `review.max_shards`), per repo; absent, 4000 lines and 25 shards. */
   limits?: (repoPath: string | null) => Promise<{ shardLines: number; maxShards: number }>;
+  /** Moves the card's folder to the PR's head as it is now; throws when it cannot. Run before a draft you sent back is written again, as the watch does before it loops a card back. */
+  syncHead?: (repoPath: string, headRef: string, worktree: string) => Promise<void>;
   /** The big PR's diff as files for the passes and the compliance lead (a folder the machine owns, mounted read-only); absent, a sharded PR's passes are skipped with a note. */
   diffFiles?: { write: (runId: string, files: readonly DiffFile[], whole: string) => Promise<{ host: string }>; remove: (host: string) => void | Promise<void> };
   /** The security, migration, infrastructure and second-opinion passes, run on every PR after the main review; absent runs none. `decide` (read at call time) asks finding_confirm about what only a pass found; null keeps those findings unchecked. */
@@ -283,6 +285,17 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
   async function reviewPr(context: StageContext, cleanups: Array<() => void | Promise<void>>): Promise<StageResult> {
     const pr = prOf(context);
     if (!pr) return { outcome: "fail", detail: { error: "not a PR task" } };
+    // The author may have pushed since the draft you sent back, and the new one is posted on the head as GitHub has it: read that head,
+    // or commits nobody read would stand reviewed. A folder that cannot be moved there stops the card for you.
+    const { repoPath: cardRepo, worktreePath: folder, source } = context.task;
+    if (sentBackNote(context.approvals) && deps.syncHead && cardRepo && folder && source?.kind === "github_pr") {
+      try {
+        await deps.syncHead(cardRepo, source.headRef, folder);
+      } catch (error) {
+        const reason = `the draft was not written again: the card could not be moved to the PR's current head (${messageOf(error)})`;
+        return { outcome: "escalated", detail: { reason, error: reason } };
+      }
+    }
     let review: ReviewContext;
     let links: PrLinks;
     let diffSource: "local" | "github" = "github";
