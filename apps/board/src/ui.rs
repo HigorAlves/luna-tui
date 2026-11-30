@@ -1440,13 +1440,14 @@ fn board_card_lines(
     spend_p90: Option<f64>,
     width: usize,
 ) -> Vec<Line<'static>> {
-    card_lines(
+    card_lines_noted(
         task,
         spend_p90,
         app.marked.contains(&task.id),
         app.is_new(task),
         app.density,
         width,
+        app.stop_note(task).as_deref(),
     )
 }
 
@@ -1666,6 +1667,19 @@ fn card_lines(
     density: Density,
     width: usize,
 ) -> Vec<Line<'static>> {
+    card_lines_noted(task, spend_p90, marked, is_new, density, width, None)
+}
+
+/// `card_lines`, with a stopped card's note (`acts in 3:12`, `waiting for you`) after its status.
+fn card_lines_noted(
+    task: &Task,
+    spend_p90: Option<f64>,
+    marked: bool,
+    is_new: bool,
+    density: Density,
+    width: usize,
+    note: Option<&str>,
+) -> Vec<Line<'static>> {
     let look = task.look();
     let age = age(&task.updated_at, now_secs());
     // Red once a clock is past; yellow while the running stage is past 80% of its target.
@@ -1780,6 +1794,18 @@ fn card_lines(
         }
     }
     lines.push(fit_spans(meta, width));
+    // A stopped card says on its own line when the machine acts on it, or that it waits for a person.
+    if let Some(note) = note {
+        let style = if note.starts_with("acts") {
+            theme::working()
+        } else {
+            theme::needs_you()
+        };
+        lines.push(Line::from(Span::styled(
+            text::ellipsis(&format!("  {note}"), width),
+            style,
+        )));
+    }
     if density == Density::Comfortable {
         lines.push(task.triad().map_or_else(Line::default, |t| {
             Line::from(Span::from(text::ellipsis(&format!("  {t}"), width)).fg(c(SUBTEXT0)))

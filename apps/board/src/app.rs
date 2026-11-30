@@ -721,6 +721,12 @@ pub struct Toast {
     at: Instant,
 }
 
+/// What the list knows of a stopped card's gate: the card's `updatedAt` it was read at, and what the gate says.
+pub struct Stop {
+    pub updated_at: String,
+    pub view: crate::gate::GateView,
+}
+
 pub struct App {
     pub(crate) machine: Machine,
     stream: Receiver<Incoming>,
@@ -728,6 +734,11 @@ pub struct App {
     tx: Sender<Incoming>,
     /// The ticket whose detail is being fetched right now, if any.
     pub detail_pending: Option<String>,
+    /// What each stopped card's gate says about the machine's automatic answer, for the list rows: learned from a detail that
+    /// landed, else read in the background (`ensure_stops`), once per change of the card.
+    pub stops: std::collections::HashMap<String, Stop>,
+    /// The stopped card being read for `stops` right now, if any.
+    stops_pending: Option<String>,
     /// When the last detail fetch started: a burst of events coalesces into one refetch.
     detail_fetched_at: Option<Instant>,
     /// `indices()` per column for the current tasks, filter and order; see `order_key`.
@@ -903,6 +914,8 @@ impl App {
             stream: rx,
             tx,
             detail_pending: None,
+            stops: std::collections::HashMap::new(),
+            stops_pending: None,
             detail_fetched_at: None,
             order_cache: RefCell::new(None),
             tasks: Vec::new(),
@@ -1103,6 +1116,25 @@ impl App {
                 Incoming::Detail { id, detail } => {
                     if self.detail_pending.as_deref() == Some(id.as_str()) {
                         self.detail_pending = None;
+                    }
+                    if self.stops_pending.as_deref() == Some(id.as_str()) {
+                        self.stops_pending = None;
+                    }
+                    match &detail {
+                        Some(d) => self.note_stop(d),
+                        // Unreadable: remember the card as it is, so it is not asked again every frame.
+                        None => {
+                            if let Some(t) = self.task(&id) {
+                                let updated_at = t.updated_at.clone();
+                                self.stops.insert(
+                                    id.clone(),
+                                    Stop {
+                                        updated_at,
+                                        view: crate::gate::GateView::default(),
+                                    },
+                                );
+                            }
+                        }
                     }
                     let wanted = match &self.mode {
                         Mode::Detail(open) => open == &id,
@@ -1802,6 +1834,72 @@ impl App {
         self.detail_pending = Some(id);
         self.detail_fetched_at = Some(Instant::now());
         self.detail_stale = false;
+    }
+
+    /// Learns what a stopped card's open gate says about the automatic answer from a detail that landed; a card that is not
+    /// stopped is forgotten.
+    pub(crate) fn note_stop(&mut self, detail: &TaskDetail) {
+        let id = &detail.task.id;
+        let gate = detail
+            .approvals
+            .iter()
+            .rev()
+            .find(|a| a.kind_or_guess() == "escalated" && a.decision.is_none());
+        if detail.task.state != "escalated" {
+            self.stops.remove(id);
+            return;
+        }
+        // A stopped card with no open gate (just answered) is remembered empty, so it is not read again until it changes.
+        self.stops.insert(
+            id.clone(),
+            Stop {
+                updated_at: detail.task.updated_at.clone(),
+                view: gate
+                    .map(|g| crate::gate::GateView::from_requested(&g.requested))
+                    .unwrap_or_default(),
+            },
+        );
+    }
+
+    /// Reads, off the UI thread and one at a time, the gate of a stopped card the list has not learned yet (or learned before
+    /// it last changed), so its row can say when the machine acts.
+    pub fn ensure_stops(&mut self) {
+        if !self.online || self.stops_pending.is_some() {
+            return;
+        }
+        let Some(id) = self
+            .tasks
+            .iter()
+            .find(|t| {
+                t.state == "escalated"
+                    && self
+                        .stops
+                        .get(&t.id)
+                        .is_none_or(|s| s.updated_at != t.updated_at)
+            })
+            .map(|t| t.id.clone())
+        else {
+            return;
+        };
+        let machine = self.machine.clone();
+        let tx = self.tx.clone();
+        let fetching = id.clone();
+        thread::spawn(move || {
+            let detail = machine.detail(&fetching).ok();
+            let _ = tx.send(Incoming::Detail {
+                id: fetching,
+                detail,
+            });
+        });
+        self.stops_pending = Some(id);
+    }
+
+    /// The list row's note for a stopped card: when the machine acts, or that it waits for a person.
+    pub(crate) fn stop_note(&self, task: &Task) -> Option<String> {
+        if task.state != "escalated" {
+            return None;
+        }
+        crate::gate::row_note(&self.stops.get(&task.id)?.view, now_secs())
     }
 
     /// Fetches the open ticket's diff while its Diff section shows: the file list first, then
@@ -6821,6 +6919,7 @@ impl App {
         match self.machine.hold_gate(&task.id, hold) {
             Ok(()) => {
                 self.detail_stale = true;
+                self.stops.remove(&task.id);
                 self.notify(
                     if hold {
                         "on hold: Luna waits for you"
@@ -17193,6 +17292,125 @@ mod gate_key_tests {
         }
         let screen = crate::testkit::render(&mut app, 160, 50);
         assert!(!screen.contains("enter alone"), "{screen}");
+    }
+
+    /// The board's text with the stopped card's row, for `app` after its stops were learned.
+    fn board_text(app: &mut App) -> String {
+        app.toast = None;
+        app.mode = Mode::Normal;
+        app.detail = None;
+        crate::testkit::render(app, 200, 30)
+    }
+
+    fn learn(app: &mut App, fields: serde_json::Value) {
+        let gate = app
+            .detail
+            .as_mut()
+            .unwrap()
+            .approvals
+            .iter_mut()
+            .find(|a| a.kind.as_deref() == Some("escalated"))
+            .unwrap();
+        for (key, value) in fields.as_object().unwrap() {
+            gate.requested[key] = value.clone();
+        }
+        let detail = app.detail.clone().unwrap();
+        app.note_stop(&detail);
+    }
+
+    #[test]
+    fn a_stopped_card_s_row_counts_down_to_the_machine_acting() {
+        let (mut app, _seen, _id) = stopped(json!({}));
+        let at = crate::model::iso_of(crate::model::now_secs() + 195);
+        learn(
+            &mut app,
+            json!({"options": ["go on"], "auto": {"at": at, "action": "suggestion", "attempt": 1, "of": 3}}),
+        );
+        let text = board_text(&mut app);
+        assert!(text.contains("acts in 3:"), "{text}");
+    }
+
+    #[test]
+    fn a_stopped_card_the_machine_will_not_answer_says_it_waits_for_you() {
+        let (mut app, _seen, _id) = stopped(json!({}));
+        learn(&mut app, json!({"auto": null, "autoOff": "a person decides"}));
+        let text = board_text(&mut app);
+        assert!(text.contains("waiting for you"), "{text}");
+        assert!(!text.contains("acts in"), "{text}");
+    }
+
+    #[test]
+    fn an_old_gate_with_none_of_the_fields_leaves_the_row_as_it_was() {
+        let (mut app, _seen, _id) = stopped(json!({}));
+        learn(&mut app, json!({}));
+        let text = board_text(&mut app);
+        assert!(!text.contains("acts in") && !text.contains("waiting for you"), "{text}");
+    }
+
+    #[test]
+    fn a_held_stop_is_waiting_for_you_on_the_row() {
+        let (mut app, _seen, _id) = stopped(json!({}));
+        let at = crate::model::iso_of(crate::model::now_secs() + 195);
+        learn(
+            &mut app,
+            json!({"auto": {"at": at, "action": "suggestion", "attempt": 1, "of": 3, "held": true}}),
+        );
+        assert!(board_text(&mut app).contains("waiting for you"));
+    }
+
+    #[test]
+    fn a_stopped_card_nobody_has_opened_is_read_in_the_background_and_lands_on_its_row() {
+        let at = crate::model::iso_of(crate::model::now_secs() + 195);
+        let mut app = escalated_app();
+        let id = app.tasks[0].id.clone();
+        let detail = json!({"task": crate::testkit::task_json(&id, "t", "escalated", "Build", json!({})),
+            "stageRuns": [], "events": [], "artifacts": [],
+            "approvals": [{"id": "e1", "kind": "escalated", "decision": null, "requested": {"options": ["go on"], "auto": {"at": at, "action": "suggestion", "attempt": 1, "of": 3}}}]});
+        app.machine = super::confirm_tests::machine_answering(detail);
+        app.online = true;
+        app.detail = None;
+        app.mode = Mode::Normal;
+        app.ensure_stops();
+        assert_eq!(app.stops_pending.as_deref(), Some(id.as_str()));
+        loop {
+            let incoming = app
+                .stream
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("the background read answers");
+            let is_detail = matches!(&incoming, Incoming::Detail { .. });
+            app.take_incoming(incoming);
+            if is_detail {
+                break;
+            }
+        }
+        assert!(app.stops_pending.is_none());
+        assert!(board_text(&mut app).contains("acts in 3:"));
+        // Learned once: the same card is not read again until it changes.
+        app.ensure_stops();
+        assert!(app.stops_pending.is_none());
+    }
+
+    #[test]
+    fn a_stop_that_cannot_be_read_is_not_asked_again_every_frame() {
+        let mut app = escalated_app();
+        app.machine = crate::testkit::dead_machine();
+        app.online = true;
+        app.detail = None;
+        app.mode = Mode::Normal;
+        app.ensure_stops();
+        loop {
+            let incoming = app
+                .stream
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("the background read answers");
+            let is_detail = matches!(&incoming, Incoming::Detail { .. });
+            app.take_incoming(incoming);
+            if is_detail {
+                break;
+            }
+        }
+        app.ensure_stops();
+        assert!(app.stops_pending.is_none());
     }
 
     #[test]

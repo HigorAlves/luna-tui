@@ -61,6 +61,7 @@ fn run(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<()> {
         app.pump();
         tell(app, quiet, &mut badge);
         app.ensure_detail();
+        app.ensure_stops();
         app.ensure_diff();
         app.ensure_jira_search();
         app.tick();
