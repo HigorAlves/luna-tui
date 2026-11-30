@@ -638,3 +638,101 @@ describe("GitHubPulls.pollAllOnce: your PR with more threads than the bulk read 
     expect(factsCalls(calls)).toEqual(["o/a#1"]);
   });
 });
+
+describe("GitHubPulls: what the inbox says out loud", () => {
+  const rollup = (state: "SUCCESS" | "FAILURE" | "PENDING") => ({
+    nodes: [{ commit: { oid: "h1", statusCheckRollup: { state, contexts: { nodes: [{ __typename: "CheckRun", name: "lint", status: state === "PENDING" ? "IN_PROGRESS" : "COMPLETED", conclusion: state === "PENDING" ? null : state, detailsUrl: null }] } } } }],
+  });
+  const theirs = { author: { login: "them" }, reviewRequests: { nodes: [{ requestedReviewer: { login: "me" } }] } };
+  /** An inbox whose clock moves, with what it said, poll by poll. */
+  function listening(world: World) {
+    const said: string[] = [];
+    let at = Date.parse("2026-11-27T10:00:00Z");
+    let moved = 0;
+    const got = setup(world, { publishActivity: (a) => void said.push(...a.map((x) => `${x.kind} ${x.number}`)), now: () => new Date((at += 60_000)) });
+    /** Polls with every PR's `updatedAt` moved on, so its facts are read again. */
+    const poll = () => {
+      world.hits = world.hits.map((h) => ({ ...h, updatedAt: new Date(Date.parse("2026-11-27T09:00:00Z") + ++moved * 1000).toISOString() }));
+      return got.pulls.pollOnce();
+    };
+    return { ...got, said, poll };
+  }
+
+  it("announces nothing when the first poll after a restart failed", async () => {
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, theirs) }, searchError: "boom (500)" };
+    const { said, poll } = listening(world);
+    await poll();
+    world.searchError = undefined;
+    await poll();
+    expect(said).toEqual([]);
+  });
+
+  it("compares with the last poll that succeeded, not with a failed one", async () => {
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, theirs) } };
+    const { said, poll } = listening(world);
+    await poll();
+    world.searchError = "boom (500)";
+    await poll();
+    world.searchError = undefined;
+    world.hits = [hit(1), hit(2)];
+    world.nodes[2] = node(2, theirs);
+    await poll();
+    expect(said).toEqual(["review_requested 2"]);
+  });
+
+  it("keeps a PR whose read fails, and does not announce it again when it reads", async () => {
+    const world: World = { hits: [hit(1), hit(2)], nodes: { 1: node(1, theirs), 2: node(2, theirs) } };
+    const { said, poll } = listening(world);
+    await poll();
+    world.factsErrors = { 2: "boom (502)" };
+    const failed = await poll();
+    expect(failed.prs.map((p) => p.number)).toEqual([1, 2]);
+    expect(failed.error).toBeNull();
+    world.factsErrors = {};
+    await poll();
+    expect(said).toEqual([]);
+  });
+
+  it("does not announce a PR that could not be read on the first poll as news", async () => {
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, theirs) }, factsErrors: { 1: "boom (502)" } };
+    const { said, poll } = listening(world);
+    expect((await poll()).prs).toEqual([]);
+    await poll();
+    world.factsErrors = {};
+    expect((await poll()).prs.map((p) => p.number)).toEqual([1]);
+    expect(said).toEqual([]);
+  });
+
+  it("keeps a PR ready to merge while GitHub works out mergeability on the same head", async () => {
+    const ready = { mergeStateStatus: "CLEAN", commits: rollup("SUCCESS") };
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, { ...ready, mergeStateStatus: "BLOCKED", mergeable: "MERGEABLE" }) } };
+    const { said, poll } = listening(world);
+    await poll();
+    world.nodes[1] = node(1, ready);
+    await poll();
+    world.nodes[1] = node(1, { ...ready, mergeStateStatus: "UNKNOWN", mergeable: "UNKNOWN" });
+    for (let i = 0; i < 2; i++) {
+      const unsure = await poll();
+      expect(unsure.prs[0]!.split).toBe("ready_to_merge");
+      expect(unsure.digest).toBe("1 is ready to merge");
+    }
+    world.nodes[1] = node(1, ready);
+    await poll();
+    expect(said).toEqual(["ready_to_merge 1"]);
+    // A new head is a new question: nothing is carried over to it.
+    world.nodes[1] = node(1, { mergeStateStatus: "UNKNOWN", mergeable: "UNKNOWN", commits: { nodes: [{ commit: { oid: "h2", statusCheckRollup: null } }] } });
+    expect((await poll()).prs[0]!.split).toBe("mine");
+  });
+
+  it("says checks passed after failure then pending then success, and failed only once across a retry", async () => {
+    const at = (state: "SUCCESS" | "FAILURE" | "PENDING") => node(1, { reviewDecision: "REVIEW_REQUIRED", commits: rollup(state) });
+    const world: World = { hits: [hit(1)], nodes: { 1: at("SUCCESS") } };
+    const { said, poll } = listening(world);
+    await poll();
+    for (const state of ["FAILURE", "PENDING", "FAILURE", "PENDING", "SUCCESS", "SUCCESS", "PENDING", "SUCCESS"] as const) {
+      world.nodes[1] = at(state);
+      await poll();
+    }
+    expect(said).toEqual(["checks_failed 1", "checks_passed 1"]);
+  });
+});

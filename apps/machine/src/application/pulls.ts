@@ -9,9 +9,9 @@ import type { CloneStatus, PrAction, PrActivity, PrSnapshot, PullRequest } from 
 
 import { HOST_GIT } from "../adapters/git/worktree.ts";
 import { type ExecResult, exec as realExec } from "../adapters/process/exec.ts";
-import { activityOf, digestOf } from "../domain/pr-activity.ts";
-import { type PrNode, actionsOf, fromGraphQl, splitOf, summarizeChecks } from "../domain/pull-request.ts";
-import { type GitHub, type PrSearchHit, messageOf } from "./github.ts";
+import { activityOf, digestOf, redAfter } from "../domain/pr-activity.ts";
+import { type PrNode, actionsOf, carriedSplit, fromGraphQl, splitOf, summarizeChecks } from "../domain/pull-request.ts";
+import { type GitHub, GitHubError, type PrSearchHit, messageOf } from "./github.ts";
 import { PrBusyError } from "./pr-tasks.ts";
 
 /** What the HTTP routes need from the poller; the real class and a test fake both fit. */
@@ -135,6 +135,10 @@ export class GitHubPulls implements PullsPort {
   /** The clones asked for, by destination: running ones, and finished ones for ten minutes. */
   private readonly clones = new Map<string, CloneStatus>();
   private readonly now: () => Date;
+  /** The inbox's PRs that could not be read and had nothing kept to show, as the latest poll found them. */
+  private unread: ReadonlySet<string> = new Set();
+  /** What activity is told against: the last poll that succeeded (never a failed one), what it could not read, and the PRs red since. */
+  private told: { snapshot: PrSnapshot; unread: ReadonlySet<string>; red: ReadonlySet<string> } | null = null;
 
   constructor(private readonly options: GitHubPullsOptions) {
     this.now = options.now ?? (() => new Date());
@@ -254,25 +258,33 @@ export class GitHubPulls implements PullsPort {
   private replace(feed: Feed, given: PrSnapshot): PrSnapshot {
     const before = this.listOf(feed);
     const clones = this.cloneList();
-    const next: PrSnapshot = {
-      ...given,
-      ...(feed === "inbox" ? { digest: digestOf(given) } : {}),
-      // What can be done follows the checkout and the task, so it is worked out again whenever either may have moved.
-      prs: given.prs.map((pr) => withActions(pr.localPath !== null && this.isCloning(pr.localPath) ? { ...pr, localPath: null } : pr)),
-      clones,
-    };
+    const was = new Map(before.prs.map((pr) => [key(pr.repo, pr.number), pr]));
+    // What can be done follows the checkout and the task, so it is worked out again whenever either may have moved.
+    const prs = given.prs.map((pr) => {
+      const split = carriedSplit(pr, was.get(key(pr.repo, pr.number)));
+      return withActions({ ...pr, split, ...(pr.localPath !== null && this.isCloning(pr.localPath) ? { localPath: null } : {}) });
+    });
+    const next: PrSnapshot = { ...given, prs, ...(feed === "inbox" ? { digest: digestOf({ ...given, prs }) } : {}), clones };
     const changed =
       JSON.stringify(next.prs) !== JSON.stringify(before.prs) || next.error !== before.error || JSON.stringify(clones) !== JSON.stringify(before.clones ?? []);
     if (feed === "inbox") this.snapshot = next;
     else this.all = next;
     if (changed) (feed === "inbox" ? this.options.publish : this.options.publishAll)(next);
-    // Only a fresh poll is compared: a republish for a clone carries the same PRs and says nothing.
-    if (feed === "inbox" && given.polledAt !== before.polledAt && next.polledAt !== null) {
-      const activity = activityOf(before, next, next.polledAt);
-      if (activity.length > 0) this.options.publishActivity?.(activity);
-    }
+    // Only a fresh poll that succeeded is told: a republish for a clone carries the same PRs, and a failed poll knows nothing new.
+    if (feed === "inbox" && given.polledAt !== before.polledAt && next.polledAt !== null && next.error === null) this.tell(next, next.polledAt);
     return next;
   }
+
+  /** Says what changed since the last poll that succeeded, and keeps this one as the next to compare with. */
+  private tell(next: PrSnapshot, at: string): void {
+    const told = this.told;
+    if (told) {
+      const activity = activityOf(told.snapshot, next, at, told.red, told.unread);
+      if (activity.length > 0) this.options.publishActivity?.(activity);
+    }
+    this.told = { snapshot: next, unread: this.unread, red: redAfter(told?.red ?? new Set(), next.prs) };
+  }
+
 
 
   /** The PR's node: the cached one while `updatedAt` stands, else read from GitHub (and kept when it has settled). */
@@ -301,6 +313,15 @@ export class GitHubPulls implements PullsPort {
     return withActions({ ...facts, split: splitOf(facts), localPath, task });
   }
 
+  /** A PR as it was read, with its checkout and task looked up again. */
+  private async relinked(pr: PullRequest): Promise<PullRequest> {
+    const [localPath, task] = await Promise.all([
+      this.options.resolveRepo(pr.repo).catch(() => null),
+      this.options.findTask(pr.repo, pr.number).catch(() => pr.task),
+    ]);
+    return { ...pr, localPath, task };
+  }
+
   /** The all-list: every open PR in the repos you reach, read in bulk (a call covers many PRs), so no PR costs a call of its own. */
   private async fetchEvery(): Promise<PullRequest[]> {
     const me = await this.whoAmI();
@@ -325,6 +346,8 @@ export class GitHubPulls implements PullsPort {
     const hits = await this.options.github.searchMyPrs();
     // One GraphQL call per PR, a few at a time: a long list otherwise takes half a minute.
     let limited: string | null = null;
+    const kept = new Map(this.snapshot.prs.map((pr) => [key(pr.repo, pr.number), pr]));
+    const unread = new Set<string>();
     const found = await mapLimit(hits, FETCH_AT_ONCE, async (hit): Promise<PullRequest | null> => {
       let node;
       try {
@@ -332,8 +355,16 @@ export class GitHubPulls implements PullsPort {
       } catch (error) {
         const said = messageOf(error);
         // A spent GraphQL budget fails every PR alike: that is the poll failing (below), not forty PRs gone.
-        if (RATE_LIMITED.test(said)) limited ??= said;
-        else console.warn(`github prs: ${hit.repo}#${hit.number}: ${said}`);
+        if (RATE_LIMITED.test(said)) {
+          limited ??= said;
+          return null;
+        }
+        console.warn(`github prs: ${hit.repo}#${hit.number}: ${said}`);
+        // GitHub saying it is not there is an answer; anything else is a read that failed, and the PR stays as it was last read.
+        if (error instanceof GitHubError && error.graphqlType === "NOT_FOUND") return null;
+        const previous = kept.get(key(hit.repo, hit.number));
+        if (previous) return this.relinked(previous);
+        unread.add(key(hit.repo, hit.number));
         return null;
       }
       return node ? this.build(node, hit.repo, me) : null;
@@ -342,6 +373,7 @@ export class GitHubPulls implements PullsPort {
     // The poll fails as a whole: the last list stays, the snapshot says why, and the next poll waits (`poll`), so the budget gets the quiet it needs.
     // Search and GraphQL have separate budgets, so the search can succeed while every PR's facts are refused.
     if (limited) throw new Error(limited);
+    this.unread = unread;
     return found.filter((pr): pr is PullRequest => pr !== null);
   }
 

@@ -192,6 +192,16 @@ export function splitOf(pr: PrFacts): PrSplit {
   return "mine";
 }
 
+/**
+ * GitHub answers `UNKNOWN` while it works mergeability out again, which it does whenever the base moves: a PR that was ready stays
+ * ready through that while its head, draft state and review decision are the same and nothing else moved it to another split.
+ */
+export function carriedSplit(pr: Omit<PullRequest, "actions">, before: PullRequest | undefined): PrSplit {
+  if (before?.split !== "ready_to_merge" || pr.split !== "mine") return pr.split;
+  const working = pr.mergeState === "UNKNOWN" && pr.mergeable !== "CONFLICTING";
+  return working && !pr.isDraft && pr.headSha === before.headSha && pr.reviewDecision === before.reviewDecision ? "ready_to_merge" : pr.split;
+}
+
 /** The splits that count on the board's badge and raise a notice. */
 export const needsMe = (split: PrSplit): boolean => split !== "mine" && split !== "ci_running";
 
