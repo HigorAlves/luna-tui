@@ -21,14 +21,15 @@ describe("failingTestFiles", () => {
     expect(narrowedArgv(["sh", "-c", "yarn turbo run test:unit"], failingTestFiles(out))).toBeNull();
   });
 
-  it("narrows a turbo check to its one package's task and the failing files, keeping the environment it set (DISC-53: a whole-suite base run took an hour)", () => {
+  it("narrows a turbo check to its one package and the failing files, through turbo so dependencies build, keeping the environment it set (DISC-53: a whole-suite base run took an hour)", () => {
     const turbo = "NODE_OPTIONS=--max-old-space-size=4096 yarn turbo run test:unit --output-logs=errors-only --continue --concurrency=3 --filter='./apps/api...'";
     expect(narrowedArgv(["sh", "-c", turbo], ["@discover/api:src/modules/forms/__test__/forms.componentSignedUrls.test.ts"])).toEqual([
       "sh",
       "-c",
-      "NODE_OPTIONS=--max-old-space-size=4096 yarn workspace @discover/api run test:unit 'src/modules/forms/__test__/forms.componentSignedUrls.test.ts'",
+      "NODE_OPTIONS=--max-old-space-size=4096 yarn turbo run test:unit --output-logs=errors-only --filter='@discover/api' -- 'src/modules/forms/__test__/forms.componentSignedUrls.test.ts'",
     ]);
-    expect(narrowedArgv(["sh", "-c", "pnpm turbo run test --filter=web"], ["web:src/a.test.ts"])).toEqual(["sh", "-c", "pnpm --filter web run test 'src/a.test.ts'"]);
+    // Through turbo still, so the packages the task depends on are built first (a fresh clone has no dist/: DISC-53's narrowed run never started).
+    expect(narrowedArgv(["sh", "-c", "pnpm turbo run test --filter=web"], ["web:src/a.test.ts"])).toEqual(["sh", "-c", "pnpm turbo run test --output-logs=errors-only --filter='web' -- 'src/a.test.ts'"]);
     // A file with no package beside a turbo command, or a runner turbo is not run through, is not narrowed.
     expect(narrowedArgv(["sh", "-c", turbo], ["src/a.test.ts"])).toBeNull();
     expect(narrowedArgv(["sh", "-c", "npx turbo run test"], ["web:src/a.test.ts"])).toBeNull();

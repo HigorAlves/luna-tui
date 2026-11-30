@@ -38,8 +38,8 @@ const TURBO_LINE = /^((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)(yarn|pnpm)\s+turbo\s+r
 const QUALIFIED = /^(@?[\w.-]+(?:\/[\w.-]+)?):(.+)$/;
 
 /**
- * A turbo check narrowed to its one package's task and the failing files: `yarn workspace <pkg> run <task> <files>` (pnpm: `--filter <pkg>`),
- * with the variables the line set kept. Null when the files are of more than one package, carry no package, or the line is not turbo's.
+ * A turbo check narrowed to its one package and the failing files: `<pm> turbo run <task> --filter=<pkg> -- <files>`, with the variables the line
+ * set kept. Null when the files are of more than one package, carry no package, or the line is not turbo's.
  */
 function narrowedTurbo(line: string, files: string[]): string[] | null {
   const turbo = TURBO_LINE.exec(line);
@@ -52,8 +52,9 @@ function narrowedTurbo(line: string, files: string[]): string[] | null {
   const paths = parsed.map((m) => m![2]!);
   if (!paths.every((f) => SAFE_FILE.test(f) && !f.startsWith("-")) || !/^@?[\w.-]+(?:\/[\w.-]+)?$/.test(pkg!)) return null;
   const [, env = "", manager, task] = turbo;
-  const scope = manager === "pnpm" ? `pnpm --filter ${pkg}` : `yarn workspace ${pkg}`;
-  return ["sh", "-c", `${env}${scope} run ${task} ${paths.map(quote).join(" ")}`];
+  // Still through turbo, filtered to the one package, the files passed to its task after `--`: the packages the task depends on are built first,
+  // which a run of the package's own script would skip (DISC-53: in a fresh clone the narrowed run could not start, no dist/ for vitest-config).
+  return ["sh", "-c", `${env}${manager} turbo run ${task} --output-logs=errors-only --filter=${quote(pkg!)} -- ${paths.map(quote).join(" ")}`];
 }
 
 export function narrowedArgv(argv: string[], files: string[]): string[] | null {
