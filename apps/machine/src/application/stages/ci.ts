@@ -10,6 +10,7 @@ import { HOST_GIT, type GitExec, type RebaseResult, isBranchName, originSlugOf, 
 import { exec } from "../../adapters/process/exec.ts";
 import { FAILED_CHECK_STATES, PENDING_CHECK_STATES } from "../../domain/check-states.ts";
 import { redact, safe } from "../../domain/evidence-markdown.ts";
+import { reproduceOf } from "../../domain/command-check.ts";
 import { postable } from "../../domain/postable.ts";
 import { type Check, type GitHub, messageOf } from "../github.ts";
 import { alreadyMerged } from "./already-merged.ts";
@@ -51,6 +52,8 @@ export interface CiDeps {
   rebase?: (exec: GitExec, worktreePath: string, repoPath: string) => Promise<RebaseResult>;
   /** Resolves a conflict the rebase could not (`mergeRound`: the addressing pack resolves the files, the project's checks prove the result, the merge is pushed). Absent, a conflict asks a person. */
   resolveConflicts?: (context: StageContext, input: MergeInput) => Promise<MergeOutcome>;
+  /** The repository's own commands, read from the user's checkout (`readRepoCommands`): what a finding's `reproduce` is checked against. Absent, no command is stored. */
+  reproduceCommands?: (repoPath: string) => Promise<string[]>;
   /** Runs ci_failure_class on a failing job and its log tail; null (or absent) leaves the class to the investigator, as before. Read at call time. */
   decide?: Decide | null;
   /** Where a fact that settles the class is written (`ci_failure_class`'s truth); absent, nothing is learned. */
@@ -463,12 +466,27 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       const answer = asRecord(pack.detail?.answer);
       const verdict = String(answer?.verdict ?? "fixable");
       const summary = typeof answer?.summary === "string" ? answer.summary : String(pack.detail?.summary ?? "");
-      const findings = (Array.isArray(answer?.findings) ? answer.findings : pack.findings ?? []) as Finding[];
+      const proposed = (Array.isArray(answer?.findings) ? answer.findings : pack.findings ?? []) as Array<Finding & { reproduce?: { command?: unknown; cwd?: unknown } }>;
+      // A finding's `reproduce` is a command a model proposed: it is checked against the repository's own commands, and only the checked ones are kept (named
+      // for the failing job). Build is handed the findings without it; what is stored here is what a later step may run as one more check of the card.
+      const known = task.repoPath && deps.reproduceCommands ? await deps.reproduceCommands(task.repoPath).catch(() => null) : null;
+      const reproduce: Array<{ name: string; command: string; cwd: string }> = [];
+      const reproduceRejected: Array<{ command: string; why: string }> = [];
+      const jobName = `ci: ${String(failed[0]?.name ?? "job").replace(/\s+/g, " ").slice(0, 80)}`;
+      for (const f of proposed) {
+        if (!f.reproduce) continue;
+        const wanted = { command: String(f.reproduce.command ?? ""), cwd: String(f.reproduce.cwd ?? "") };
+        const checked = known ? reproduceOf(wanted, known) : null;
+        if (checked) {
+          if (!reproduce.some((r) => r.command === checked.command && r.cwd === checked.cwd)) reproduce.push({ name: jobName, ...checked });
+        } else if (known) reproduceRejected.push({ command: wanted.command.slice(0, 300), why: "not one of the repository's own commands, or it has shell syntax" });
+      }
+      const findings = proposed.map(({ reproduce: _unchecked, ...rest }) => rest) as Finding[];
       const base = { ...pack, run: pack.run };
       const fixable = (note?: string): StageResult => ({
         ...base,
         outcome: "fail",
-        detail: { step: "checks", verdict: "fixable", summary, findings, checks, ...(kind ? { class: kind } : {}), ...classFacts, ...(note ? { note } : {}) },
+        detail: { step: "checks", verdict: "fixable", summary, findings, checks, ...(kind ? { class: kind } : {}), ...classFacts, ...(note ? { note } : {}), ...(reproduce.length > 0 ? { reproduce } : {}), ...(reproduceRejected.length > 0 ? { reproduceRejected } : {}) },
         findings,
       });
 

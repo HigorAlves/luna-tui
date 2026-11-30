@@ -325,13 +325,18 @@ export const VideoQaAnswer = z.object({
 });
 export type VideoQaAnswer = z.infer<typeof VideoQaAnswer>;
 
+/** How to reproduce a CI failure on the machine, as the investigator read it from the failing job's own steps. The machine validates it before anything runs it. */
+export const CiReproduce = z.object({ command: z.string().min(1).max(300), cwd: z.string().max(200) });
+export type CiReproduce = z.infer<typeof CiReproduce>;
+const CiFinding = Finding.extend({ reproduce: CiReproduce.optional() });
+
 export const CiWatchAnswer = z.object({
   kind: z.enum(["done", "escalated"]).optional(),
   verdict: z.enum(["fixable", "flake", "infra", "needs_debug", "green", "conflict_unresolvable"]),
   classification: z.enum(["test", "lint", "build", "flake", "infra", "drift", "conflict", "none"]),
   summary: z.string(),
   runUrl: z.string().nullable().optional(),
-  findings: z.array(Finding),
+  findings: z.array(CiFinding),
   requested: z.array(Requested).optional(),
   /** Why it escalated, when `kind` is "escalated". */
   escalation: EscalationReason.optional(),

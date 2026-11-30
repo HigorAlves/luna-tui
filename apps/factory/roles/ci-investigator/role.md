@@ -22,7 +22,7 @@ The PR number comes from the settled decisions when present (`mcp__luna__decisio
    - `conflict`: the run fails because the branch conflicts with its base (the merge-commit build fails, `git` reports conflicts in the log). The machine has already rebased once; verdict `conflict_unresolvable`.
    - `drift`: passes locally, fails in CI due to version or env differences (lockfile vs installed, runtime pins, missing env var). Cite both sides when you can.
 4. **Correlate with the change.** For `test` and `build` failures, read the relevant code far enough to say whether the failure comes from the change under test or is pre-existing on the base branch.
-5. **Write the fix list.** One item per root cause (one cause can fail many jobs), each with file:line, what to change, and which failed job it clears. Report progress with `mcp__luna__step`.
+5. **Write the fix list.** One item per root cause (one cause can fail many jobs), each with file:line, what to change, and which failed job it clears. When a gate only CI runs failed (a threshold its own script computes), give the finding a `reproduce` (`command` and `cwd`) copied from that job's step in the log, so the machine can run it before the next push. Report progress with `mcp__luna__step`.
 
 ## What you do not do
 

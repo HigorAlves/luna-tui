@@ -25,7 +25,7 @@ Fix the bug
    - `conflict_unresolvable` (classification `conflict`): the red run comes from a merge conflict with the base that the machine could not rebase (the merge-commit build fails, `git` reports conflicts in the log).
    - `needs_debug`: root cause needs investigation beyond the diff.
    - `green`: nothing failing.
-4. For `fixable`, list the fix as review-contract `findings[]` (`path`, `line` when known else 0, `severity`, `title`, `body`, `confidence`).
+4. For `fixable`, list the fix as review-contract `findings[]` (`path`, `line` when known else 0, `severity`, `title`, `body`, `confidence`). When the red comes from a gate only CI runs (a threshold its own script computes), add `reproduce: {command, cwd}` to that finding: the command the failing job's step ran and the folder it ran in, copied from the log. The machine checks it against the repository's own commands and runs it as one more check of the card until CI is green; one that is not the repository's own, or that has shell syntax, is dropped. Never invent one: leave `reproduce` out when the log shows no such step.
 5. For `infra`, `needs_debug` and `conflict_unresolvable`, answer `kind: "escalated"` with `reason` (the proving log line) and `options[]` (concrete next steps, each a string), plus the fields below.
 6. Answer `{verdict, classification, summary, findings[], runUrl}` (`kind: "done"` or omitted).
 
