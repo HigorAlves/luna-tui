@@ -1204,7 +1204,7 @@ pub(crate) fn stopped_page(
         .filter(|t| !t.trim().is_empty());
     let mut groups = Vec::new();
     if let Some(tail) = tail {
-        let rows: Vec<String> = plain(&tail)
+        let rows: Vec<String> = plain(&crate::gate::tidy(&tail))
             .lines()
             .map(|l| ellipsis(l, width.saturating_sub(4)))
             .collect();
@@ -2847,7 +2847,7 @@ mod first_page_tests {
         let screen = render(&mut app, 180, 60);
         let main = main_pane(&screen);
         assert!(
-            main.contains("line 30") && main.contains("line 11 ") && !main.contains("line 10 "),
+            main.contains("line 30") && main.contains("line 11") && !main.contains("line 10"),
             "the last twenty lines\n{main}"
         );
         assert!(main.contains("▸ 10 more lines"), "{main}");
@@ -3873,6 +3873,17 @@ mod stop_gate_tests {
             crate::detail::gate_header("Plan", "triage", Some(&person), None, crate::model::unix_secs("2026-10-22T10:00:00Z").unwrap() + 7200)
                 .to_string();
         assert!(line.contains("approved 2h ago") && !line.contains("Luna"), "{line}");
+    }
+
+    #[test]
+    fn the_output_tail_shows_a_progress_line_as_its_last_state_only() {
+        let lines = page(
+            json!({"outputTail": "installing\n10%\r45%\r100% done\n\u{1b}[31mFAIL a.test.ts\u{1b}[0m"}),
+            100,
+        );
+        let text = lines.join("\n");
+        assert!(text.contains("100% done") && text.contains("FAIL a.test.ts"), "{text}");
+        assert!(!text.contains("45%") && !text.contains("[31m"), "{text}");
     }
 
     #[test]

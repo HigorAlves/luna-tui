@@ -134,11 +134,6 @@ impl GateView {
     pub(crate) fn suggestion(&self) -> Option<&str> {
         self.options.first().map(String::as_str)
     }
-
-    /// Nothing the new fields add is present.
-    pub(crate) fn is_empty(&self) -> bool {
-        *self == GateView::default()
-    }
 }
 
 /// Whose problem the stop is, in a few plain words.
@@ -231,20 +226,15 @@ pub(crate) fn row_note(view: &GateView, now: u64) -> Option<String> {
     }
 }
 
-/// Text from a tool or a model for a terminal: escape sequences gone, a progress line that rewrote itself with `\r` kept
-/// only as its last state, control characters spaces, trailing blanks cut, then wrapped to `width`.
-pub(crate) fn clean_lines(text: &str, width: usize) -> Vec<String> {
-    let text = strip_ansi(&unrewrite(text));
-    let mut out = Vec::new();
-    for line in text.split('\n') {
-        let line = crate::text::sanitize(line, false);
-        let line = line.trim_end();
-        if line.trim().is_empty() {
-            continue;
-        }
-        out.extend(crate::text::wrap(line, width, 0));
-    }
-    out
+/// Tool output for a terminal, line structure kept: escape sequences gone, a progress line that rewrote itself with `\r`
+/// kept only as its last state, blank lines and trailing blanks dropped. Control characters are left to `plain`.
+pub(crate) fn tidy(text: &str) -> String {
+    strip_ansi(&unrewrite(text))
+        .lines()
+        .map(str::trim_end)
+        .filter(|line| !line.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// `answered by Luna: <suggestion>` for an approval the machine decided itself; None for a person's.
@@ -344,13 +334,13 @@ mod tests {
             (auto.at, auto.retry, auto.attempt, auto.of, auto.held),
             (Some(NOW + 192), false, 2, 3, false)
         );
-        assert!(!v.is_empty());
+        assert_ne!(v, GateView::default());
     }
 
     #[test]
     fn a_gate_with_none_of_the_fields_is_empty_and_says_nothing() {
         let v = view(json!({"escalationDecision": {"reason": "too_complex"}, "summary": "s"}));
-        assert!(v.is_empty());
+        assert_eq!(v, GateView::default());
         assert_eq!(v.suggestion(), None);
         assert_eq!(auto_line(&v, NOW), None);
         assert_eq!(attempt_line(&v), None);
@@ -493,26 +483,12 @@ mod tests {
     fn progress_lines_collapse_to_their_last_state_and_escapes_go() {
         let raw =
             "step one\n10%\r50%\r100% done\r\n\u{1b}[31mred\u{1b}[0m text\u{1b}]0;title\u{7}\n\n";
-        assert_eq!(
-            clean_lines(raw, 80),
-            vec!["step one", "100% done", "red text"]
-        );
+        assert_eq!(tidy(raw), "step one\n100% done\nred text");
     }
 
     #[test]
     fn a_trailing_carriage_return_keeps_the_line_before_it() {
-        assert_eq!(
-            clean_lines("downloading 40%\r", 80),
-            vec!["downloading 40%"]
-        );
-    }
-
-    #[test]
-    fn long_lines_wrap_to_the_width() {
-        let lines = clean_lines("aaa bbb ccc ddd eee fff", 8);
-        assert!(lines.len() > 1, "{lines:?}");
-        assert!(lines.iter().all(|l| l.chars().count() <= 8), "{lines:?}");
-        assert_eq!(lines.join(" "), "aaa bbb ccc ddd eee fff");
+        assert_eq!(tidy("downloading 40%\r"), "downloading 40%");
     }
 
     fn approval(decision: Value, response: Value) -> Approval {

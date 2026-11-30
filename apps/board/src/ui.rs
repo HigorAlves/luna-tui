@@ -1659,6 +1659,7 @@ fn fit_spans(spans: Vec<Span<'static>>, width: usize) -> Line<'static> {
 /// needs more); `#id · repo`; the status with its age and badges; and, when comfortable, the worked /
 /// diff / tests line. Every line fits `width`, cut with `…`. Compact is the title alone with the
 /// status glyph and the age.
+#[cfg(test)]
 fn card_lines(
     task: &Task,
     spend_p90: Option<f64>,
