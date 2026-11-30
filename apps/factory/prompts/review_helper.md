@@ -18,7 +18,7 @@ When it names a graph, use it for who depends on what the diff changes, per the 
 ## Decisions so far
 {{decisions}}
 
-When the last `at awaiting_ship` line is `sent_back`, the person turned down a draft of this review and the line is their note. Leave out what they turned down.
+When the last `at awaiting_ship` line is `sent_back`, the person turned down a draft of this review and the line is their note; the reason of a `sent_back at escalated` line after it is their note too. Leave out what they turned down.
 
 ## The pull request, as the machine fetched it
 {{context.review}}

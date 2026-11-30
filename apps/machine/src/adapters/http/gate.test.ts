@@ -125,6 +125,34 @@ describe("a PR review's draft sent back", () => {
     expect(await decide(id, { decision: "approved", gate: await served(id) })).toMatchObject({ status: 200, body: { state: "pr_watch" } });
   });
 
+  /** A review whose approval was refused because the PR moved: escalated, from shipping. */
+  async function refused() {
+    const got = await atVerdict();
+    stubs.plan("shipping", { outcome: "escalated", detail: { escalation: "head_moved", reason: "the PR moved from abc1234 to def5678" } });
+    await decide(got.id, { decision: "approved" });
+    return got;
+  }
+  const view = async (id: string) => ((await (await app().request(`/tasks/${id}`)).json()) as Record<string, any>).task;
+
+  it("serves a moved head as the open gate's escalation, and an approval retries the post", async () => {
+    const { id } = await refused();
+    expect(await view(id)).toMatchObject({ state: "escalated", reason: "the PR moved from abc1234 to def5678", gate: { state: "escalated", requested: { escalation: "head_moved" } } });
+    stubs.plan("shipping", { outcome: "escalated", detail: { escalation: "head_moved", reason: "still moved" } });
+    expect(await decide(id, { decision: "approved", gate: await served(id) })).toMatchObject({ status: 200, body: { state: "escalated", reason: "still moved" } });
+  });
+
+  it("sent back there, with or without a comment, reviews again to a new draft and posts nothing", async () => {
+    for (const body of [{}, { comment: "check the new commit" }]) {
+      const { id, handed } = await refused();
+      const posts = (await pipeline.stageRuns(id)).filter((r) => r.stage === "shipping").length;
+      expect(await decide(id, { decision: "sent_back", gate: await served(id), ...body }), JSON.stringify(body)).toMatchObject({ status: 200, body: { state: "awaiting_ship" } });
+      expect(handed).toHaveLength(2);
+      expect(handed[1]!.at(-1)).toEqual({ decision: "sent_back", reason: body.comment ?? null });
+      expect((await pipeline.stageRuns(id)).filter((r) => r.stage === "shipping")).toHaveLength(posts);
+      expect((await view(id)).gate.state).toBe("awaiting_ship");
+    }
+  });
+
   it("with none, drops the draft and keeps watching the PR", async () => {
     for (const body of [{}, { reason: null }, { reason: "   " }, { comment: "" }]) {
       const { id, handed } = await atVerdict();

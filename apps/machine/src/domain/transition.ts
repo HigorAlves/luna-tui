@@ -260,6 +260,9 @@ function next(task: Snapshot, event: PipelineEvent): Move {
       if (state === "awaiting_setup" && task.route !== "config") return run("setup", retries);
       // A review draft sent back with a note is written again with it; with none it is dropped, and the card watches the PR.
       if (task.route === "review" && state === "awaiting_ship") return event.note ? run("reviewing", retries) : move("pr_watch", retries);
+      // A verdict that was not posted (the PR moved, GitHub refused it) is reviewed again on the PR as it is now; nothing is posted. The
+      // watch key stays, so what the watch already acted on does not fire again.
+      if (task.route === "review" && state === "escalated" && task.resumeTo === "shipping") return run("reviewing", { ...NO_RETRIES, ...(retries.watchKey ? { watchKey: retries.watchKey } : {}) });
       if (task.route !== "feature") break;
       // The ship gate is a preview: a note sends it back to Evidence, which makes the pack again.
       if (state === "awaiting_ship") return event.gate === "ship_approval" ? run("awaiting_ship", retries) : run("evidence", retries);

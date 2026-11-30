@@ -293,10 +293,11 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
   async function reviewPr(context: StageContext, cleanups: Array<() => void | Promise<void>>): Promise<StageResult> {
     const pr = prOf(context);
     if (!pr) return { outcome: "fail", detail: { error: "not a PR task" } };
+    const redraft = redraftAsked(context.approvals);
     // The author may have pushed since the draft you sent back, and the new one is posted on the head as GitHub has it: read that head,
     // or commits nobody read would stand reviewed. A folder that cannot be moved there stops the card for you.
     const { repoPath: cardRepo, worktreePath: folder, source } = context.task;
-    if (sentBackNote(context.approvals) && deps.syncHead && cardRepo && folder && source?.kind === "github_pr") {
+    if (redraft && deps.syncHead && cardRepo && folder && source?.kind === "github_pr") {
       try {
         await deps.syncHead(cardRepo, source.headRef, folder);
       } catch (error) {
@@ -356,9 +357,9 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
         return { outcome: "fail", detail: { error: `the commit under review could not be read: ${messageOf(error)}` } };
       }
     }
-    // You sent the draft back with a note, which the reviewer reads: it answers again, so nothing is skipped as unchanged and no thread is
-    // settled for it. With no new commit there is no delta to read, so the whole diff is.
-    if (plan && sentBackNote(context.approvals)) {
+    // You turned the draft down: the reviewer answers again, so nothing is skipped as unchanged and no thread is settled for it. With
+    // no new commit there is no delta to read, so the whole diff is.
+    if (plan && redraft) {
       const threads = plan.rereview.threads.map((t) => (t.settle === "fixed" || t.settle === "reply_holds" ? { ...t, settle: "unsettled" as const } : t));
       const again = plan.quiet ? { diff: review.diff, rereview: { ...plan.rereview, note: "You are writing the draft again, so the whole diff is below.", threads } } : { rereview: { ...plan.rereview, threads } };
       plan = { ...plan, ...again, quiet: false, noise: false };
@@ -689,6 +690,16 @@ async function learnFromPostedComments(truth: TruthSink | undefined, gate: Appro
   }
 }
 
+/**
+ * Whether this run writes again a draft you turned down: the newest verdict sent back with a note, or, when that verdict was not
+ * posted, the card it stopped sent back (with or without one). It stays so through the retries of a run that failed.
+ */
+const redraftAsked = (approvals: StageContext["approvals"]): boolean => {
+  const verdict = approvals.findLastIndex((a) => a.kind === "awaiting_ship");
+  if (verdict < 0) return false;
+  return sentBackNote(approvals) !== null || approvals.slice(verdict + 1).some((a) => a.kind === "escalated" && a.decision === "sent_back");
+};
+
 /** The review route's `shipping`: posts the review the gate carried (APPROVE, REQUEST_CHANGES or COMMENT) with its line comments. */
 export function postVerdictRunner(deps: { github: GitHub; truth?: TruthSink; /** Where the card keeps which threads it resolved or left as acknowledged, for the truth later facts give them. */ stateDir?: string }): StageRunner {
   return async (context) => {
@@ -707,12 +718,28 @@ export function postVerdictRunner(deps: { github: GitHub; truth?: TruthSink; /**
     const comments = Array.isArray(post.payload.comments) ? (post.payload.comments as Array<ReviewPost["comments"][number] & { unsure?: boolean }>).map(({ unsure: _unsure, ...c }) => c) : [];
     // A gate stored before drafts kept their commit has none, and posts on the PR's latest as it did.
     const commitId = typeof post.payload.headSha === "string" && post.payload.headSha !== "" ? post.payload.headSha : null;
+    // An approval stands for the PR, not only for the commit it names: it goes out only while the PR is still at that commit. Neither the
+    // review nor a thread reply is written otherwise.
+    if (event === "APPROVE" && commitId) {
+      const held = (reason: string, escalation?: "head_moved"): StageResult => ({ outcome: "escalated", detail: { ...(escalation ? { escalation } : {}), reason, error: reason } });
+      const unread = (why: string) => held(`the approval of ${commitId.slice(0, 7)} was not posted: the PR's current head could not be read (${why}). Approve to try again, or send it back to review it again.`);
+      let head: string | null;
+      try {
+        head = await deps.github.prHeadSha(pr.repo, pr.number);
+      } catch (error) {
+        return unread(messageOf(error));
+      }
+      if (!head) return unread("GitHub named none");
+      if (head.toLowerCase() !== commitId.toLowerCase()) {
+        return held(`the approval was not posted: the PR moved from ${commitId.slice(0, 7)} to ${head.slice(0, 7)} since the draft was read. Send it back to review the PR as it is now.`, "head_moved");
+      }
+    }
     try {
       await deps.github.postReview(pr.repo, pr.number, { event, body, comments, ...(commitId ? { commitId } : {}) });
     } catch (error) {
       if (!commitId) return { outcome: "fail", detail: { error: messageOf(error) } };
       // Never posted again without the commit: that would put this review on code it did not read.
-      const reason = `the review of ${commitId.slice(0, 7)} was not posted: ${messageOf(error)}. If the branch was rewritten, archive this card and run Review again.`;
+      const reason = `the review of ${commitId.slice(0, 7)} was not posted: ${messageOf(error)}. Approve to try again, or send it back to review the PR as it is now.`;
       return { outcome: "escalated", detail: { reason, error: messageOf(error) } };
     }
     await learnFromPostedComments(deps.truth, gate, comments, context.task.id);

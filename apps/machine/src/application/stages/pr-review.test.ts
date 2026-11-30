@@ -484,20 +484,57 @@ describe("the commit a review is posted on", () => {
     ({ id: "a1", taskId: "t1", kind: "awaiting_ship", requested: { actions: [{ kind: "pr_review_post", target: node.url, payload }] }, decision: "approved", reason: null, response: null, createdAt: new Date(), decidedAt: new Date() }) as ApprovalRow;
 
   it("posts the review on that commit, so a later push is not covered by it", async () => {
-    const github = fakeGitHub({ postReview: async () => {} });
+    const github = fakeGitHub({ postReview: async () => {}, prHeadSha: async () => "abc1234def" });
     const { context } = setup(null);
     await postVerdictRunner({ github })({ ...context, stage: "shipping", approvals: [approval({ event: "APPROVE", body: "LGTM", comments: [], headSha: "abc1234def" })] });
     expect(github.postReview).toHaveBeenCalledWith("o/a", 12, { event: "APPROVE", body: "LGTM", comments: [], commitId: "abc1234def" });
   });
 
   it("stops for you with GitHub's words when it refuses that commit, and never posts without it", async () => {
-    const github = fakeGitHub({ postReview: async () => { throw new Error("posting a review on o/a#12 failed (422): No commit found for SHA"); } });
+    const github = fakeGitHub({ prHeadSha: async () => "abc1234def", postReview: async () => { throw new Error("posting a review on o/a#12 failed (422): No commit found for SHA"); } });
     const { context } = setup(null);
     const threadReplies = [{ threadId: "T1", body: "a", resolve: true }];
     const result = await postVerdictRunner({ github })({ ...context, stage: "shipping", approvals: [approval({ event: "APPROVE", body: "s", comments: [], threadReplies, headSha: "abc1234def" })] });
     expect(result.outcome).toBe("escalated");
     expect(String(result.detail?.reason)).toMatch(/abc1234.*No commit found/);
     expect(github.postReview).toHaveBeenCalledTimes(1);
-    expect(github.calls.map((c) => c[0])).toEqual(["postReview"]);
+    expect(github.calls.map((c) => c[0])).toEqual(["prHeadSha", "postReview"]);
+  });
+});
+
+describe("an approval of a PR that moved since the draft was read", () => {
+  const approval = (payload: Record<string, unknown>): ApprovalRow =>
+    ({ id: "a1", taskId: "t1", kind: "awaiting_ship", requested: { actions: [{ kind: "pr_review_post", target: node.url, payload }] }, decision: "approved", reason: null, response: null, createdAt: new Date(), decidedAt: new Date() }) as ApprovalRow;
+  const threadReplies = [{ threadId: "T1", body: "a", resolve: true }];
+  const post = (github: ReturnType<typeof fakeGitHub>, payload: Record<string, unknown>) =>
+    postVerdictRunner({ github })({ ...setup(null).context, stage: "shipping", approvals: [approval({ body: "s", comments: [], ...payload })] });
+  /** A GitHub that takes anything it is asked to write, with the PR's head as `head` says. */
+  const hub = (head: () => Promise<string | null>) => fakeGitHub({ prHeadSha: head, postReview: async () => {}, threadResolved: async () => false, replyToThread: async () => {}, resolveThread: async () => {} });
+
+  it("posts nothing, replies to nothing, and stops the card as head_moved naming both commits", async () => {
+    const github = hub(async () => "def5678abc");
+    const result = await post(github, { event: "APPROVE", headSha: "abc1234def", threadReplies });
+    expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "head_moved" } });
+    expect(String(result.detail?.reason)).toMatch(/abc1234\b.*def5678\b/);
+    expect(github.calls.map((c) => c[0])).toEqual(["prHeadSha"]);
+  });
+
+  it("posts nothing when the head cannot be read, and says so without calling it moved", async () => {
+    for (const head of [async () => Promise.reject(new Error("502")), async () => null]) {
+      const github = hub(head);
+      const result = await post(github, { event: "APPROVE", headSha: "abc1234def", threadReplies });
+      expect(result.outcome).toBe("escalated");
+      expect(String(result.detail?.reason)).toMatch(/could not be read/);
+      expect(result.detail).not.toHaveProperty("escalation");
+      expect(github.calls.map((c) => c[0])).toEqual(["prHeadSha"]);
+    }
+  });
+
+  it("holds only an approval of a known commit: the other verdicts and older gates post as before", async () => {
+    for (const payload of [{ event: "REQUEST_CHANGES", headSha: "abc1234def" }, { event: "COMMENT", headSha: "abc1234def" }, { event: "APPROVE" }]) {
+      const github = hub(async () => "def5678abc");
+      expect((await post(github, payload)).outcome, payload.event).toBe("pass");
+      expect(github.calls.map((c) => c[0])).toEqual(["postReview"]);
+    }
   });
 });
