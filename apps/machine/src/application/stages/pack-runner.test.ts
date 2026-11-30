@@ -597,6 +597,17 @@ describe("agent stages through packs", () => {
     expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "board tests", run: "cargo test", cwd: "board" }]);
   });
 
+  it("lists a CI finding's reproduce check with the repo's own, for Build only", async () => {
+    writeFileSync(join(repo, "luna.yaml"), "checks:\n  - name: board tests\n    run: cargo test\n    cwd: board\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "config");
+    const reproduceChecks = [{ name: "ci: lint", run: "pnpm lint --max-warnings 0", cwd: "packages/api", minutes: 0.001 }];
+    await runAgent(deps(fakeSandbox(output())), context("implementing"), "implementing", { reproduceChecks });
+    expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "board tests", run: "cargo test", cwd: "board" }, { name: "ci: lint", run: "pnpm lint --max-warnings 0", cwd: "packages/api", minutes: 0.001 }]);
+    await runAgent(deps(fakeSandbox(output())), context("verifying"), "verifying", { reproduceChecks });
+    expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "board tests", run: "cargo test", cwd: "board" }]);
+  });
+
   it("hands the run what the economy gives it, and nothing when there is none", async () => {
     const guard = { mode: "record" as const, judge: true, envelope: null, judgeConfidence: 0.8, redirects: 1, backstopMult: 1.5 };
     const asked: unknown[][] = [];

@@ -3,7 +3,7 @@
 import { expireKept, keepFolder } from "./application/kept-sandboxes.ts";
 import { checkGit } from "./adapters/git/helper.ts";
 import { hostBaselineWorkspace, hostFreshWorkspace, readCopy, removeLeftovers, syncPrHead } from "./adapters/git/clone.ts";
-import { type BudgetAlert, type EvidenceContext, FACTORY_DEFAULTS, Ledger, PrAction, type PullRequest, RUN_OR_GATE, type TicketContext, WAITING_ON_USER, isTerminal } from "@hardness/contracts";
+import { type BudgetAlert, type CheckSpec, type EvidenceContext, FACTORY_DEFAULTS, Ledger, PrAction, type PullRequest, RUN_OR_GATE, type TicketContext, WAITING_ON_USER, isTerminal } from "@hardness/contracts";
 import { serve } from "@hono/node-server";
 
 import { createApp } from "./adapters/http/app.ts";
@@ -148,6 +148,8 @@ import { similarCards } from "./application/size-estimate.ts";
 import { shipRunner } from "./application/stages/ship.ts";
 import { StubStages } from "./application/stages/stubs.ts";
 import { verifyRunner } from "./application/stages/verify.ts";
+import type { StageRunner } from "./application/ports.ts";
+import { withReproduce } from "./application/reproduce-checks.ts";
 import { pgRepoSignals } from "./adapters/persistence/repo-signals.ts";
 
 const config = loadConfig();
@@ -340,7 +342,7 @@ const stackDeps = {
 const jiraApi = config.jira ? createJira(config.jira) : noTokenJira();
 /** Ship's review-loop decisions run through PackRuns as the `ship` client: bound once it exists. */
 const shipDecisions: { decide: ShipDecide | null } = { decide: null };
-const { stubReason, real, resolveConflicts, verifyPack, checksExec, proofRig, agentDeps, shipGateProbe, compliance: complianceReview, docsDrift: docsDriftReview } = await buildRealStages(
+const { stubReason, real, resolveConflicts, verifyPack, reproduceChecks, checksExec, proofRig, agentDeps, shipGateProbe, compliance: complianceReview, docsDrift: docsDriftReview } = await buildRealStages(
   config,
   watcher,
   (taskId) => pipeline.latestStageFinish(taskId, "e2e"),
@@ -415,7 +417,8 @@ if (agentDeps) {
  *  pack joins when agents are on. */
 /** The fresh clone Verify and fixes run on, with a kept folder registered so it ends after sandbox.keep_hours. */
 const keptFresh = { ...hostFreshWorkspace, keep: (path: string, taskId: string, runId: string) => keepFolder({ stateDir: config.stateDir, taskId, runId, path, keepHours: FACTORY_DEFAULTS.sandbox.keep_hours }) };
-const realVerifyRunner = verifyRunner({
+/** Verify's runner for one run, with the card's CI-reproduce checks added to the repository's list. They are read from the machine's stored ci_watch result, never from anything Build wrote. */
+const verifyWith = (reproduced: CheckSpec[]) => verifyRunner({
   exec: checksExec,
   runPack: verifyPack,
   // The compliance lead reads Verify's change too, when the repo declares regimes; its wiki is the repo's own, by its origin's slug.
@@ -443,9 +446,10 @@ const realVerifyRunner = verifyRunner({
   },
   policy: async (repoPath) => {
     const { checks, services, decisions, factory } = await policies.for(repoPath);
-    return { checks, services, decisions, verify: factory.verify, size: factory.size };
+    return { checks: withReproduce(checks, reproduced), services, decisions, verify: factory.verify, size: factory.size };
   },
 });
+const realVerifyRunner: StageRunner = async (context) => verifyWith(await reproduceChecks(context))(context);
 /** Delivering and shipping need only git and gh, not a Claude credential, so they always run for real. */
 const runnerFor = buildRunnerFor({
   real,
