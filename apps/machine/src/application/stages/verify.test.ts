@@ -1178,6 +1178,24 @@ describe("a failing check asked again on the base", () => {
     }
   });
 
+  it("runs a failing test file once more on the change before blaming it: one that passes the second time is a flake, noted and not sent to Build (DISC-53: a mock-order flake in a develop test sent a finished card back)", async () => {
+    let tries = 0;
+    const { runner, context, ran } = rig({
+      head: (script) => (script.includes("'src/clone.test.ts'") ? (tries++, { code: 0, stdout: "ok\n", stderr: "" }) : fail(RED)),
+      base: () => ok,
+    });
+    const result = await runner(context);
+    expect(result.outcome).not.toBe("fail");
+    expect(tries).toBe(1);
+    expect(result.detail).toMatchObject({ flaky: [{ name: "machine tests", tests: ["src/clone.test.ts"] }] });
+    expect(ran.filter((r) => r.where === "base")).toHaveLength(0);
+  });
+
+  it("still blames the change for a failing file that fails again on the second run", async () => {
+    const { runner, context } = rig({ head: () => fail(RED), base: () => ok });
+    expect((await runner(context)).outcome).toBe("fail");
+  });
+
   it("asks the base once per (base, image, check, files): a second card on the same base reuses the answer", async () => {
     const cache = new Map<string, never>();
     const first = rig({ head: () => fail(RED), base: () => fail(RED), cache });

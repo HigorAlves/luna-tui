@@ -17,8 +17,21 @@ describe("failingTestFiles", () => {
     const out = ["@discover/lambdas-evaluation:test:unit:  FAIL  src/app.test.ts > evaluation lambda OpenAPI document > S3", "@discover/lambdas-file:test:unit:  FAIL  src/app.test.ts > uploads"].join("\n");
     expect(failingTestFiles(out)).toEqual(["@discover/lambdas-evaluation:src/app.test.ts", "@discover/lambdas-file:src/app.test.ts"]);
     expect(failingTestFiles("@discover/lambdas-file:test:unit:  FAIL  src/app.test.ts > uploads")).not.toContain("@discover/lambdas-evaluation:src/app.test.ts");
-    // A package-qualified name is no file a runner takes: the whole check runs on the base.
+    // Files of two packages cannot be one narrowed command: the whole check runs.
     expect(narrowedArgv(["sh", "-c", "yarn turbo run test:unit"], failingTestFiles(out))).toBeNull();
+  });
+
+  it("narrows a turbo check to its one package's task and the failing files, keeping the environment it set (DISC-53: a whole-suite base run took an hour)", () => {
+    const turbo = "NODE_OPTIONS=--max-old-space-size=4096 yarn turbo run test:unit --output-logs=errors-only --continue --concurrency=3 --filter='./apps/api...'";
+    expect(narrowedArgv(["sh", "-c", turbo], ["@discover/api:src/modules/forms/__test__/forms.componentSignedUrls.test.ts"])).toEqual([
+      "sh",
+      "-c",
+      "NODE_OPTIONS=--max-old-space-size=4096 yarn workspace @discover/api run test:unit 'src/modules/forms/__test__/forms.componentSignedUrls.test.ts'",
+    ]);
+    expect(narrowedArgv(["sh", "-c", "pnpm turbo run test --filter=web"], ["web:src/a.test.ts"])).toEqual(["sh", "-c", "pnpm --filter web run test 'src/a.test.ts'"]);
+    // A file with no package beside a turbo command, or a runner turbo is not run through, is not narrowed.
+    expect(narrowedArgv(["sh", "-c", turbo], ["src/a.test.ts"])).toBeNull();
+    expect(narrowedArgv(["sh", "-c", "npx turbo run test"], ["web:src/a.test.ts"])).toBeNull();
   });
 
   it("is empty when the output names no test file, and when too many files failed to name them (an environment fault fails them all)", () => {

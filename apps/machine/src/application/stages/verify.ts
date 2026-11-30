@@ -143,6 +143,8 @@ const STEADY_TTL_MS = 6 * 60 * MINUTE;
 const STEADY_CHECK = /lint|type-?check|check-types|tsc|format|fmt|prettier|eslint|biome/i;
 /** How much of a failing base run is kept to compare against: the end of it, where runners print what failed. */
 const BASE_OUTPUT_CAP = 200_000;
+/** A test file without the turbo package `failingTestFiles` put before it. */
+const unqualified = (file: string): string => file.replace(/^@?[\w.-]+(?:\/[\w.-]+)?:/, "");
 const baseCache = new Map<string, BaseAnswer>();
 const remember = (cache: Map<string, BaseAnswer>, key: string, answer: BaseAnswer): void => {
   if (cache.size >= BASE_CACHE_CAP) cache.delete(cache.keys().next().value!);
@@ -449,6 +451,39 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     const baseLog: string[] = [];
     const baseline = deps.baseline;
     let baseSha: string | null = null;
+    // A failing check whose failing test files can be named and narrowed runs once more on the change, for those files alone: one that passes the
+    // second time is a flake, noted in `flaky` and never sent to Build (DISC-53: a mock-order flake in a develop test sent a finished card back).
+    const flaky: Array<{ name: string; tests: string[] }> = [];
+    for (const r of failed) {
+      const attempt = attempts.get(r.name ?? "");
+      if (!attempt || attempt.timedOut) continue;
+      const files = failingTestFiles(attempt.text);
+      const narrowed = narrowedArgv(attempt.argv, files);
+      if (!narrowed) continue;
+      let again: ExecResult;
+      try {
+        again = await checkExec(narrowed[0]!, narrowed.slice(1), {
+          cwd,
+          signal,
+          timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
+          env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+          services,
+          ...(task.repoPath ? { repoPath: task.repoPath } : {}),
+          trust: trustOf(task),
+          ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
+          ...(state.image ? { image: state.image } : {}),
+        });
+      } catch {
+        if (signal.aborted) return aborted();
+        continue;
+      }
+      if (signal.aborted) return aborted();
+      if (again.code === 0) {
+        flaky.push({ name: r.name ?? "", tests: files });
+        baseLog.push(`${r.name}: ${files.join(", ")} passed when run again on the change, so it is a flake, not the change's`);
+      } else baseLog.push(`${r.name}: ${files.join(", ")} failed again when run again on the change`);
+    }
+    failed = failed.filter((r) => !flaky.some((f) => f.name === r.name));
     if (failed.length > 0 && baseline && task.repoPath && task.branch) {
       const base = await (baseline.base ?? branchBase)(cwd, task.repoPath).catch(() => null);
       if (base && SHA.test(base)) {
@@ -520,9 +555,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                 }
                 seen.push(answer.output);
                 const together = seen.join("\n");
-                const named = failingTestFiles(together);
+                // A narrowed turbo run prints its files without the package the change's output named: compared by path, the package being the same one.
+                const named = failingTestFiles(together).map(unqualified);
                 const sameLines = files.length > 0 || alsoOnBase(attempt.text, together);
-                if (files.every((f) => named.includes(f)) && sameLines) {
+                if (files.every((f) => named.includes(unqualified(f))) && sameLines) {
                   baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} failed there too, the same way, so it is not the change's`);
                   redOnBase.push({ name: r.name ?? "", tests: files });
                   break;
@@ -535,12 +571,13 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           }
         }
         failed = failed.filter((r) => !redOnBase.some((red) => red.name === r.name));
-        if (baseLog.length > 0) await appendFile(transcriptPath, `\n--- asked again on the base ---\n${baseLog.join("\n")}\n`).catch(() => {});
+
       }
     }
     // What fails on the base the same way is the repository's own: Verify goes on to its review and says so (the user's call, DISC-53), as the
     // regression sweep does. Only a failure the change alone has goes back to Build.
-    const baseNote = redOnBase.length > 0 ? { redOnBase, base: baseSha } : {};
+    if (baseLog.length > 0) await appendFile(transcriptPath, `\n--- asked again (on the change, on the base) ---\n${baseLog.join("\n")}\n`).catch(() => {});
+    const baseNote = { ...(redOnBase.length > 0 ? { redOnBase, base: baseSha } : {}), ...(flaky.length > 0 ? { flaky } : {}) };
     // A check the budget ran out on says nothing about the change: it is not Build's to fix. When nothing else failed, a person decides
     // (more time, fewer checks); otherwise only the real failures go back, and these are noted.
     const notRun = failed.filter((r) => attempts.get(r.name ?? "")?.timedOut).map((r) => r.name ?? "");
