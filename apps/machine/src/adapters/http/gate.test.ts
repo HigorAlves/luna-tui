@@ -81,3 +81,41 @@ describe("POST /tasks/:id/decision with a gate", () => {
     expect(await decide(id, { decision: "approved" })).toMatchObject({ status: 200 });
   });
 });
+
+describe("a PR review's draft sent back", () => {
+  const verdict = { outcome: "pass" as const, detail: { reason: "verdict" } };
+  /** A review task at "post the verdict?", and what each run of the reviewer was handed. */
+  async function atVerdict() {
+    const handed: Array<Array<{ decision: string | null; reason: string | null }>> = [];
+    pipeline = new Pipeline(db, (stage) => async (context) => {
+      if (stage === "reviewing") handed.push(context.approvals.map((a) => ({ decision: a.decision, reason: a.reason })));
+      return stubs.runnerFor(stage)(context);
+    }, { inline: true, policies: previewOn, hasConfig: () => true });
+    stubs.plan("reviewing", verdict, verdict);
+    const task = await pipeline.createTask({ title: "PR #7", route: "review", source: { kind: "github_pr", repo: "o/a", number: 7, url: "https://github.com/o/a/pull/7", headRef: "feat/7", baseRef: "main" } });
+    await pipeline.start(task.id);
+    expect((await pipeline.get(task.id)).state).toBe("awaiting_ship");
+    return { id: task.id, handed };
+  }
+
+  it("with a note, goes back to reviewing, and the reviewer is given the note", async () => {
+    for (const body of [{ reason: "drop the nit" }, { comment: "drop the nit" }, { reason: "  ", comment: "drop the nit" }]) {
+      const { id, handed } = await atVerdict();
+      const gate = await served(id);
+      expect(await decide(id, { decision: "sent_back", ...body }), JSON.stringify(body)).toMatchObject({ status: 200 });
+      expect(handed).toHaveLength(2);
+      expect(handed[1]!.at(-1)).toEqual({ decision: "sent_back", reason: "drop the nit" });
+      // The new draft waits at a gate of its own, so the old one is stale.
+      expect((await pipeline.get(id)).state).toBe("awaiting_ship");
+      expect(await served(id)).not.toBe(gate);
+    }
+  });
+
+  it("with none, drops the draft and keeps watching the PR", async () => {
+    for (const body of [{}, { reason: null }, { reason: "   " }, { comment: "" }]) {
+      const { id, handed } = await atVerdict();
+      expect(await decide(id, { decision: "sent_back", ...body }), JSON.stringify(body)).toMatchObject({ status: 200, body: { state: "pr_watch" } });
+      expect(handed).toHaveLength(1);
+    }
+  });
+});

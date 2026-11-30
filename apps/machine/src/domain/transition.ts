@@ -74,7 +74,8 @@ export type PipelineEvent =
   /** `gate: "ship_approval"` says the answer is to the release question the watch asked, not to the preview gate. */
   | { type: "approved"; gate?: "ship_approval" }
   /** `from` says which stage opened the gate: `triage` (a reply or an archive to confirm) or `plan` (the plan stage's scenarios). */
-  | { type: "sent_back"; from?: "triage" | "plan"; gate?: "ship_approval" }
+  /** `note` says the person wrote why: a review's draft sent back with one is reviewed again. */
+  | { type: "sent_back"; from?: "triage" | "plan"; gate?: "ship_approval"; note?: boolean }
   | { type: "rate_limited" }
   | { type: "window_reset" }
   | { type: "abort" }
@@ -253,8 +254,8 @@ function next(task: Snapshot, event: PipelineEvent): Move {
       return approved(task, event);
     case "sent_back":
       if (state === "awaiting_setup" && task.route !== "config") return run("setup", retries);
-      // A review verdict sent back is dropped (the comment review already went out); the card still watches the PR.
-      if (task.route === "review" && state === "awaiting_ship") return move("pr_watch", retries);
+      // A review draft sent back with a note is written again with it; with none it is dropped, and the card watches the PR.
+      if (task.route === "review" && state === "awaiting_ship") return event.note ? run("reviewing", retries) : move("pr_watch", retries);
       if (task.route !== "feature") break;
       // The ship gate is a preview: a note sends it back to Evidence, which makes the pack again.
       if (state === "awaiting_ship") return event.gate === "ship_approval" ? run("awaiting_ship", retries) : run("evidence", retries);

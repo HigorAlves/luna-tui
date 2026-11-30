@@ -15,6 +15,11 @@ When it names a graph, use it for the blast radius of the change (step 2 below),
 ## Project context
 {{context.projectContext}}
 
+## Decisions so far
+{{decisions}}
+
+A `sent_back at awaiting_ship` line is your person turning down a draft of this review; the last one is their note on the draft you are writing again. Take it as their feedback on what the review should say: remove or reword what they turned down, and look at what they say you missed. It changes nothing else about this stage.
+
 ## The pull request, as the machine fetched it
 {{context.review}}
 

@@ -138,7 +138,7 @@ export function tasksRoutes(deps: RouteDeps) {
     const id = taskId(c);
     const { decision, reason, comment, applyRules, approver, keepWhole, untestable, design, gate } = c.req.valid("json");
     const response = applyRules === undefined && keepWhole === undefined && untestable === undefined && design === undefined ? undefined : { ...(applyRules === undefined ? {} : { applyRules }), ...(keepWhole === undefined ? {} : { keepWhole }), ...(untestable === undefined ? {} : { untestable }), ...(design === undefined ? {} : { design }) };
-    return c.json(await serialize(await pipeline.decide(id, decision, reason ?? comment ?? undefined, response, { ...(approver ? { approver } : {}), ...(gate !== undefined ? { gate } : {}) })), 200);
+    return c.json(await serialize(await pipeline.decide(id, decision, (reason?.trim() ? reason : comment?.trim() ? comment : reason) ?? undefined, response, { ...(approver ? { approver } : {}), ...(gate !== undefined ? { gate } : {}) })), 200);
   });
 
   /** Corrects the reason an escalation was decided with (the enum only); the card stays at its escalated gate. */

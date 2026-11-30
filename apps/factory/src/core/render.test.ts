@@ -1441,3 +1441,13 @@ describe("callTarget: a skill", () => {
     expect(callTarget("Skill", { skill: "luna-factory:tdd" })).toEqual({ target: "luna-factory:tdd" });
   });
 });
+
+describe("a review sent back", () => {
+  it("shows your note to the reviewer and to the passes beside it", () => {
+    for (const name of ["reviewing.md", "review_helper.md"]) {
+      const template = readFileSync(new URL(`../../prompts/${name}`, import.meta.url), "utf8");
+      const prompt = renderPrompt({ pack: PACKS.reviewing, input: { ...input, pack: "reviewing", stage: "reviewing", decisions: [{ at: "awaiting_ship", decision: "sent_back", reason: "drop the nit", answers: {} }] }, template });
+      expect(prompt, name).toContain("sent_back at awaiting_ship: drop the nit");
+    }
+  });
+});

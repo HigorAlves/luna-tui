@@ -365,3 +365,26 @@ describe("a re-review asks whether the activity since our review is worth it", (
     expect(seen.packs).toBe(1);
   });
 });
+
+describe("a re-review after the draft was sent back with a note", () => {
+  const sentBack = { ...context, approvals: [{ kind: "awaiting_ship", decision: "sent_back", reason: "you missed the off-by-one", requested: {} }] } as unknown as StageContext;
+  const atHead = { ...mine, commitId: HEAD, at: "2026-11-24T10:00:00Z" };
+
+  it("runs the reviewer over the whole diff, even with nothing new and every thread settled, and keeps what it finds", async () => {
+    const finding = { id: "f1", path: "a.ts", line: 1, severity: "bug", title: "off by one", body: "b", confidence: 0.9 };
+    const { run, seen } = setup({ reviews: [atHead], delta: "", threads: [thread("T1")], decide: async () => ({ addressed: yes, reply_holds: no }), mainAnswer: { verdict: "request_changes", summary: "One.", findings: [finding], comments: [{ path: "a.ts", line: 1, side: "RIGHT", body: "Off by one" }], threads: [{ threadId: "T1", decision: "open", severity: "bug", body: "Still open because it is." }] } });
+    const result = await run(sentBack);
+    expect(seen.packs).toBe(1);
+    expect(seen.review!.diff).toContain("whole pr");
+    expect(seen.review!.rereview!.threads.map((t) => t.settle)).toEqual(["unsettled"]);
+    expect(payload(result).comments).toHaveLength(1);
+    expect(payload(result).threadReplies).toEqual([expect.objectContaining({ threadId: "T1", resolve: false, by: "reviewer" })]);
+  });
+
+  it("leaves a later round alone once another verdict was answered", async () => {
+    const later = { ...context, approvals: [...sentBack.approvals, { kind: "awaiting_ship", decision: "approved", reason: null, requested: {} }] } as unknown as StageContext;
+    const { run, seen } = setup({ reviews: [atHead], delta: "", threads: [thread("T1")], decide: async () => ({ addressed: yes, reply_holds: no }) });
+    await run(later);
+    expect(seen.packs).toBe(0);
+  });
+});

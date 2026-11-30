@@ -322,6 +322,13 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
         console.warn(`review: could not prepare a re-review of ${pr.url} (${messageOf(error)}); reviewing the whole diff`);
       }
     }
+    // You sent the draft back with a note, which the reviewer reads: it answers again, so nothing is skipped as unchanged and no thread is
+    // settled for it. With no new commit there is no delta to read, so the whole diff is.
+    if (plan && sentBackNote(context.approvals)) {
+      const threads = plan.rereview.threads.map((t) => (t.settle === "fixed" || t.settle === "reply_holds" ? { ...t, settle: "unsettled" as const } : t));
+      const again = plan.quiet ? { diff: review.diff, rereview: { ...plan.rereview, note: "You are writing the draft again, so the whole diff is below.", threads } } : { rereview: { ...plan.rereview, threads } };
+      plan = { ...plan, ...again, quiet: false, noise: false };
+    }
     // The passes and the compliance lead read the diff only; the threads are the main reviewer's.
     if (plan) {
       // What the reviewers read is the delta, minus what nobody reviews there as well.
@@ -613,6 +620,12 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     return { ...base, detail, requested };
   }
 }
+
+/** What you wrote when you sent the last draft back: the newest verdict gate, when it was sent back with words; else null. */
+const sentBackNote = (approvals: StageContext["approvals"]): string | null => {
+  const gate = approvals.findLast((a) => a.kind === "awaiting_ship");
+  return gate?.decision === "sent_back" ? gate.reason?.trim() || null : null;
+};
 
 /** The review route's `shipping`: posts the review the gate carried (APPROVE, REQUEST_CHANGES or COMMENT) with its line comments. */
 export function postVerdictRunner(deps: { github: GitHub }): StageRunner {
