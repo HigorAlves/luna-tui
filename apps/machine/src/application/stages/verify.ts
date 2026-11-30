@@ -6,6 +6,7 @@ import { approvedPlan, sizeLinesOf } from "../../domain/stage-input.ts";
 import { appendFile, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { alsoOnBase } from "./sweep-baseline.ts";
+import { seconds } from "./sweep.ts";
 import { baseAnswerStore } from "../../adapters/fs/base-answer-store.ts";
 import { type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "../../domain/base-answers.ts";
 
@@ -123,6 +124,8 @@ interface CheckReport {
   cmd?: string;
   ok?: boolean;
   tail?: string;
+  /** Wall time of the check's command, in milliseconds. */
+  ms?: number;
   note?: string;
   /** A luna.yaml check the change did not call for. */
   skipped?: string;
@@ -470,9 +473,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         }
         const text = `${result.stdout}${result.stderr ? `\n${result.stderr}` : ""}`;
         const tail = tailOf(timedOut ? `${text}\ntimed out: the ${budgetSaid} checks budget ran out` : text);
-        log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n`);
-        reports.push({ name, cmd, ok: result.code === 0, tail });
-        attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut, ms: Date.now() - began });
+        const ms = Math.max(0, Date.now() - began);
+        log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n(took ${seconds(ms)})\n`);
+        reports.push({ name, cmd, ok: result.code === 0, tail, ms });
+        attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut, ms });
       }
     } finally {
       await pass.close();
@@ -791,7 +795,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     // A resumed run (the machine restarted, the stage's container still running) reuses the clone that container works in: making it again would
     // wipe the folder under it (DISC-53: a reattached review's /work was deleted mid-run).
+    const cloning = Date.now();
     const fresh = deps.fresh && task.worktreePath && task.branch ? await deps.fresh.make(task.worktreePath, task.branch, context.runId, context.resume ? { reuse: true } : undefined) : null;
+    const cloneMs = Math.max(0, Date.now() - cloning);
     // Whatever the stage reads and runs is the fresh clone's; the card's folder is only touched to take a fast-forward back.
     const inFresh: StageContext = fresh ? { ...context, task: { ...task, worktreePath: fresh.path } } : context;
     // The environment Verify has, against the one Build recorded: a lockfile that differs at the same commit is a blocker. A different image is a note.
@@ -820,7 +826,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     if (fresh) {
       // The fresh folder is never the task's workspace.
       const { workspace: _fresh, ...rest } = result;
-      result = { ...rest, detail: { ...result.detail, freshClone: { commit: fresh.commit }, ...(envReproduction ? { envReproduction } : {}) } };
+      result = { ...rest, detail: { ...result.detail, freshClone: { commit: fresh.commit, ms: cloneMs }, ...(envReproduction ? { envReproduction } : {}) } };
       if (result.outcome === "pass") {
         const back = await deps.fresh!.bringBack(task.worktreePath!, fresh.path, task.branch!, fresh.commit);
         if (!back.ok) result = { ...result, outcome: "fail", detail: { ...result.detail, error: `what the verifying stage added could not be brought back: ${back.reason ?? "unknown"}` } };

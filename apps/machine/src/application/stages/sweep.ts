@@ -102,7 +102,12 @@ export interface CheckReport {
   cmd: string;
   ok: boolean;
   tail: string;
+  /** Wall time of the check's command, in milliseconds. Absent on a report from before it was timed. */
+  ms?: number;
 }
+
+/** "12.3 s": a check's wall time as the logs say it. */
+export const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
 export interface CheckRun {
   reports: CheckReport[];
@@ -112,7 +117,7 @@ export interface CheckRun {
   /** Exit 127: the runner image lacks the tool; no implementing attempt can fix that. */
   missingTool?: { cmd: string; tail: string };
   /** How each command that ran ended (by check name): its exit, whether it hit the budget's limit, and its whole output. Read to tell the environment's failure from the code's. */
-  ended?: Record<string, { code: number; timedOut: boolean; text: string }>;
+  ended?: Record<string, { code: number; timedOut: boolean; text: string; ms?: number }>;
 }
 
 /** Exit codes of a process the environment ended: hung up, killed, terminated. */
@@ -223,6 +228,7 @@ async function runCommands(opts: RunChecksOptions): Promise<CheckRun> {
     const remaining = deadline - Date.now();
     let result: ExecResult & { blocked?: BlockedRow[] };
     let timedOut = false;
+    const began = Date.now();
     if (remaining <= 0) {
       result = { code: 1, stdout: "", stderr: "skipped: the checks budget ran out" };
       timedOut = true;
@@ -230,20 +236,21 @@ async function runCommands(opts: RunChecksOptions): Promise<CheckRun> {
       result = await opts.exec(argv[0]!, argv.slice(1), { cwd: opts.cwd, ...(opts.signal ? { signal: opts.signal } : {}), timeoutMs: remaining, env: { ...opts.env, HARDNESS_STAGE: opts.stage }, ...(opts.services ? { services: opts.services } : {}), ...(opts.repoPath ? { repoPath: opts.repoPath } : {}), ...(opts.trust ? { trust: opts.trust } : {}), ...(secrets && secrets.length > 0 ? { secrets } : {}) });
       timedOut = result.code !== 0 && Date.now() >= deadline;
     }
+    const ms = Math.max(0, Date.now() - began);
     if (result.blocked?.length) opts.onBlocked?.(name, result.blocked);
     if (opts.signal?.aborted) return { reports, log, aborted: true };
     const text = [result.stdout, result.stderr].filter((part) => part !== "").join("\n");
-    ended[name] = { code: result.code, timedOut, text };
+    ended[name] = { code: result.code, timedOut, text, ms };
     if (result.code === 127) {
       missingTool = { cmd, tail: tailOf(result.stderr || result.stdout).trim() || "command not found" };
-      reports.push({ name, cmd, ok: false, tail: tailOf(text) });
-      log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n`);
+      reports.push({ name, cmd, ok: false, tail: tailOf(text), ms });
+      log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n(took ${seconds(ms)})\n`);
       return { reports, log, aborted: false, missingTool, ended };
     }
-    log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n`);
+    log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n(took ${seconds(ms)})\n`);
     // A check that failed having printed nothing still says how it ended (DISC-53: three unit-test checks failed with empty tails).
     const said = text || (result.code === 0 ? "" : `(the check printed nothing and exited ${result.code}${EXIT_MEANING[result.code] ? `: ${EXIT_MEANING[result.code]}` : ""})`);
-    reports.push({ name, cmd, ok: result.code === 0, tail: tailOf(timedOut ? `${said}\ntimed out: the checks budget ran out` : said) });
+    reports.push({ name, cmd, ok: result.code === 0, tail: tailOf(timedOut ? `${said}\ntimed out: the checks budget ran out` : said), ms });
   }
   return { reports, log, aborted: false, ended, ...(missingTool ? { missingTool } : {}) };
 }
@@ -274,6 +281,8 @@ export interface SweepOutcome {
   environmental?: Array<{ name: string; cmd: string; signature: string; tail: string; tries: number }>;
   /** The commit and the checks this sweep was for (`sweepKey`), so the caller can remember its outcome. */
   key?: string;
+  /** Each check's wall time in milliseconds, in the order they ran; absent on an outcome from before they were timed. */
+  timings?: Array<{ name: string; ms: number }>;
   /** The outcome is the one already found for this commit and these checks: nothing ran. */
   reused?: boolean;
 }
@@ -335,5 +344,5 @@ export async function runSweep(deps: SweepDeps, input: { worktree: string; repoP
   }
   const missingTool = again ? again.missingTool : run.missingTool;
   const log = [...run.log, ...(again?.log ?? [])];
-  return { status: failed.length > 0 || environmental.length > 0 ? "failed" : "passed", ran: reports.map((r) => r.name), failed, log, ...(environmental.length ? { environmental } : {}), ...(missingTool ? { missingTool } : {}), ...(run.aborted ? { aborted: true } : {}), ...(key ? { key } : {}) };
+  return { status: failed.length > 0 || environmental.length > 0 ? "failed" : "passed", ran: reports.map((r) => r.name), failed, log, timings: reports.flatMap((r) => (r.ms === undefined ? [] : [{ name: r.name, ms: r.ms }])), ...(environmental.length ? { environmental } : {}), ...(missingTool ? { missingTool } : {}), ...(run.aborted ? { aborted: true } : {}), ...(key ? { key } : {}) };
 }

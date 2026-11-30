@@ -324,6 +324,14 @@ describe("the regression sweep in Build", () => {
     return { rows, emit: async (kind: string, payload: Record<string, unknown>) => void rows.push([kind, payload]) };
   };
 
+  it("carries each check's wall time with the sweep's summary", async () => {
+    sweeps.length = 0;
+    sweeps.push({ status: "passed", ran: ["lint", "unit"], failed: [], timings: [{ name: "lint", ms: 1200 }, { name: "unit", ms: 54_000 }] });
+    const f = fakes([tagged("S1")]);
+    const result = await buildTestsStep(f.deps)(context([v2]));
+    expect(result.detail).toMatchObject({ sweep: { timings: [{ name: "lint", ms: 1200 }, { name: "unit", ms: 54_000 }] } });
+  });
+
   it("runs after the implementer's last slice is green, and its result rides on the stage", async () => {
     sweeps.length = 0;
     const f = fakes([tagged("S1")]);

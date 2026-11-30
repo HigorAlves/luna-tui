@@ -65,7 +65,7 @@ describe("runChecks", () => {
       stage: "implementing",
       timeoutMs: 60_000,
     });
-    expect(out.reports).toEqual([{ name: "a", cmd: "a", ok: true, tail: "fine" }, { name: "b", cmd: "b", ok: false, tail: "b: not found" }]);
+    expect(out.reports).toEqual([{ name: "a", cmd: "a", ok: true, tail: "fine", ms: expect.any(Number) }, { name: "b", cmd: "b", ok: false, tail: "b: not found", ms: expect.any(Number) }]);
     expect(out.missingTool).toMatchObject({ cmd: "b" });
     expect(out.aborted).toBe(false);
   });
@@ -81,6 +81,31 @@ describe("runChecks", () => {
     });
     expect(out.reports[0]!.tail).toMatch(/printed nothing and exited 137.*killed/);
     expect(out.reports[1]!.tail).toMatch(/printed nothing and exited 1\b/);
+  });
+
+  it("times each check: its wall time is in the report, in the check's end and in the log", async () => {
+    let clock = 1_000;
+    const real = Date.now;
+    Date.now = () => clock;
+    try {
+      const out = await runChecks({
+        commands: [{ name: "slow", cmd: "slow", argv: ["slow"] }, { name: "quick", cmd: "quick", argv: ["quick"] }],
+        exec: async (c) => {
+          clock += c === "slow" ? 12_340 : 250;
+          return ok;
+        },
+        cwd: "/w",
+        env: {},
+        stage: "implementing",
+        timeoutMs: 600_000,
+      });
+      expect(out.reports.map((r) => [r.name, r.ms])).toEqual([["slow", 12_340], ["quick", 250]]);
+      expect(out.ended).toMatchObject({ slow: { ms: 12_340 }, quick: { ms: 250 } });
+      expect(out.log[0]).toContain("(took 12.3 s)");
+      expect(out.log[1]).toContain("(took 0.3 s)");
+    } finally {
+      Date.now = real;
+    }
   });
 
   it("stops and says aborted when the stage's signal aborts", async () => {
@@ -113,6 +138,11 @@ describe("runSweep", () => {
     const exec = async (_c: string, args: string[]) => (args[1]!.includes("lint") ? { code: 1, stdout: "", stderr: "lint: unexpected var" } : ok);
     const out = await runSweep(base({ exec }), input);
     expect(out.log?.join("\n")).toMatch(/\(exit 1\)\nlint: unexpected var/);
+  });
+
+  it("reports each check's wall time in the outcome, so a stage's event can carry it", async () => {
+    const out = await runSweep(base(), input);
+    expect(out.timings).toEqual([{ name: "unit-web", ms: expect.any(Number) }, { name: "lint", ms: expect.any(Number) }]);
   });
 
   it("skips, and says so, for a repo with no checks", async () => {

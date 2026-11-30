@@ -315,6 +315,12 @@ describe("verifying stage", () => {
     expect(runPack).toHaveBeenCalledOnce();
   });
 
+  it("says how long each check took: a `ms` on its report, in the event that reports the checks", async () => {
+    const { run, context } = setup({ lunaChecks: [{ name: "board tests", run: "cargo test" }, { name: "lint", run: "pnpm lint" }] });
+    const result = await run(context);
+    expect(result.detail).toMatchObject({ checks: [{ name: "board tests", ms: expect.any(Number) }, { name: "lint", ms: expect.any(Number) }] });
+  });
+
   it("runs only the checks whose paths the branch touches, and says which were skipped", async () => {
     const { run, context, calls } = setup({
       lunaChecks: [
@@ -831,7 +837,7 @@ describe("verify on a fresh clone", () => {
     expect(seen.made).toEqual([["/card", "task/x", "run-1"]]);
     expect(seen.cwd).toEqual(["/card.verify"]);
     expect(seen.packPath).toBe("/card.verify");
-    expect(result.detail).toMatchObject({ freshClone: { commit: "a".repeat(40) } });
+    expect(result.detail).toMatchObject({ freshClone: { commit: "a".repeat(40), ms: expect.any(Number) } });
     // The fresh folder is never the task's workspace.
     expect(result.workspace).toBeUndefined();
   });

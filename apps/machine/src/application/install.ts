@@ -53,8 +53,15 @@ export interface InstallInput {
   signal?: AbortSignal;
 }
 
+/** How long one install or prepare step took (wall time, ms): what the retrospective could not read. */
+export interface StepTiming {
+  phase: "install" | "prepare";
+  step: string;
+  ms: number;
+}
+
 export type InstallOutcome =
-  | { ok: true; ran: string[]; notes: string[]; blocked: BlockedRow[] }
+  | { ok: true; ran: string[]; notes: string[]; blocked: BlockedRow[]; timings?: StepTiming[] }
   | { ok: false; detail: Record<string, unknown>; blocked: BlockedRow[] };
 
 /** The files a package manager reads for code or hooks. */
@@ -126,9 +133,11 @@ export async function ensureInstalled(deps: InstallDeps, input: InstallInput): P
   const spec = deps.egress ? await deps.egress.for({ repoPath: input.repoPath, kind: "install" }) : undefined;
   const blocked: BlockedRow[] = [];
   const ran: string[] = [];
+  const timings: StepTiming[] = [];
   const containerEnv = (await deps.containerEnvOf?.(input.repoPath)) ?? {};
   const limits = sandboxSizeOf(policy, input.trust);
   for (const step of steps) {
+    const began = Date.now();
     // No `secrets`, no credential, no /in, /out, /session or /graph: the spec has nothing of the run's.
     const result = await deps.exec(
       {
@@ -146,6 +155,7 @@ export async function ensureInstalled(deps: InstallDeps, input: InstallInput): P
       { ...(input.signal ? { signal: input.signal } : {}), timeoutMs: STEP_TIMEOUT_MS },
     );
     blocked.push(...(result.blocked ?? []));
+    timings.push({ phase: "install", step: `${step.dir ? `${step.dir}: ` : ""}${step.argv.join(" ")}`, ms: Math.max(0, Date.now() - began) });
     if (result.code !== 0) {
       const why = result.code === 127 ? `\`${step.tool}\` is not in the repository's image` : `\`${step.argv.join(" ")}\` failed (exit ${result.code})`;
       // A subfolder's install that fails is said, not a stop: the root's dependencies are in, and a check that needs the subfolder's shows it.
@@ -176,5 +186,5 @@ export async function ensureInstalled(deps: InstallDeps, input: InstallInput): P
   }
   await mkdir(join(stamp, ".."), { recursive: true });
   await writeFile(stamp, JSON.stringify({ key }));
-  return { ok: true, ran, notes, blocked };
+  return { ok: true, ran, notes, blocked, ...(timings.length > 0 ? { timings } : {}) };
 }

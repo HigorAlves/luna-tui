@@ -73,6 +73,27 @@ describe("ensureInstalled", () => {
     expect(asked).toContainEqual({ path: "/ws/repo/card-1", commit: input.commit });
   });
 
+  it("says how long each install step took, so a run's time can be told apart from its install's", async () => {
+    const { deps, input } = setup();
+    let clock = 5_000;
+    const real = Date.now;
+    Date.now = () => clock;
+    try {
+      const out = await ensureInstalled({ ...deps, exec: async () => ((clock += 91_000), { code: 0, stdout: "", stderr: "" }) }, input);
+      expect(out).toMatchObject({ ok: true, timings: [{ phase: "install", step: "pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile", ms: 91_000 }] });
+    } finally {
+      Date.now = real;
+    }
+  });
+
+  it("has no timings when the stamp says there was nothing to install", async () => {
+    const { deps, input } = setup();
+    await ensureInstalled(deps, input);
+    const again = await ensureInstalled(deps, input);
+    expect(again).toMatchObject({ ok: true, ran: [] });
+    expect((again as { timings?: unknown[] }).timings ?? []).toEqual([]);
+  });
+
   it("gives the install the repository's container env, under the step's own", async () => {
     const { deps, runs, input } = setup();
     await ensureInstalled({ ...deps, containerEnvOf: async (repo) => (repo === "/user/repo" ? { CI: "1", COREPACK_ENABLE_STRICT: "0" } : ({} as Record<string, string>)) }, input);

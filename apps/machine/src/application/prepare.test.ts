@@ -58,6 +58,19 @@ describe("ensurePrepared", () => {
     expect(asked).toContainEqual({ repoPath: "/user/repo", kind: "check" });
   });
 
+  it("says how long each command took", async () => {
+    const { deps, input } = setup({ prepare: ["pnpm build:libs"] });
+    let clock = 1_000;
+    const real = Date.now;
+    Date.now = () => clock;
+    try {
+      const out = await ensurePrepared({ ...deps, exec: async () => ((clock += 40_000), { code: 0, stdout: "", stderr: "" }) }, input);
+      expect(out).toMatchObject({ ok: true, timings: [{ phase: "prepare", step: "pnpm build:libs", ms: 40_000 }] });
+    } finally {
+      Date.now = real;
+    }
+  });
+
   it("runs once per clone: the stamp kept beside the install's says it was done, and a new install (which rewrites the stamp) makes it run again", async () => {
     const { deps, runs, input } = setup({ prepare: ["pnpm build:libs"] });
     const stamp = stampOf(deps.stateDir, input.taskId, input.workspace);
@@ -122,6 +135,15 @@ describe("withPrepare", () => {
     const input = { taskId: "t", repoPath: "/r", workspace: "/w", commit: "a".repeat(40) };
     expect(await both(input)).toEqual({ ok: true, ran: ["pnpm install", "pnpm build:libs"], notes: ["n1", "n2"], blocked: [] });
     expect(order).toEqual(["install", "prepare"]);
+  });
+
+  it("keeps each step's time, install first and prepare after", async () => {
+    const both = withPrepare(
+      async () => ({ ...installed, timings: [{ phase: "install" as const, step: "pnpm install", ms: 90_000 }] }),
+      async () => ({ ok: true, ran: ["pnpm build:libs"], notes: [], blocked: [], timings: [{ phase: "prepare" as const, step: "pnpm build:libs", ms: 40_000 }] }),
+    );
+    const out = await both({ taskId: "t", repoPath: "/r", workspace: "/w", commit: "a".repeat(40) });
+    expect(out).toMatchObject({ timings: [{ phase: "install", step: "pnpm install", ms: 90_000 }, { phase: "prepare", step: "pnpm build:libs", ms: 40_000 }] });
   });
 
   it("does not run it when the install failed, and returns the install's own stop", async () => {

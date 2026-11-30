@@ -17,7 +17,7 @@ import type { ExecResult } from "../adapters/process/exec.ts";
 import { safe } from "../domain/evidence-markdown.ts";
 import { sandboxSizeOf } from "../domain/sandbox-bounds.ts";
 import type { EgressPolicy } from "./egress-policy.ts";
-import type { InstallDeps, InstallInput, InstallOutcome } from "./install.ts";
+import type { InstallDeps, InstallInput, InstallOutcome, StepTiming } from "./install.ts";
 
 const STEP_TIMEOUT_MS = 30 * 60_000;
 const TAIL_LINES = 40;
@@ -57,12 +57,15 @@ export async function ensurePrepared(deps: PrepareDeps, input: InstallInput): Pr
   const limits = sandboxSizeOf(policy, input.trust);
   const blocked: BlockedRow[] = [];
   const ran: string[] = [];
+  const timings: StepTiming[] = [];
   for (const command of commands) {
+    const began = Date.now();
     const result: ExecResult & { blocked?: BlockedRow[] } = await deps.exec(
       { name: `hardness-prepare-${randomUUID().slice(0, 8)}`, image, worktree: input.workspace, limits, argv: ["sh", "-c", command], env: { ...containerEnv, HARDNESS_STAGE: "prepare" }, cacheVolume: cacheVolumeFor(input.repoPath, limits.cacheTrust), ...(spec ? { egress: spec } : {}) } satisfies SandboxExec,
       { ...(input.signal ? { signal: input.signal } : {}), timeoutMs: STEP_TIMEOUT_MS },
     );
     blocked.push(...(result.blocked ?? []));
+    timings.push({ phase: "prepare", step: command, ms: Math.max(0, Date.now() - began) });
     if (result.code !== 0) {
       const output = `${result.stdout}\n${result.stderr}`;
       const why = result.code === 127 ? `\`${command}\` cannot run: a tool it needs is not in the repository's image (exit 127)` : `the prepare command \`${command}\` failed (exit ${result.code}) after the install`;
@@ -95,7 +98,7 @@ export async function ensurePrepared(deps: PrepareDeps, input: InstallInput): Pr
   }
   await mkdir(join(stamp, ".."), { recursive: true });
   await writeFile(stamp, JSON.stringify({ ...stamped, prepared: key }));
-  return { ok: true, ran, notes, blocked };
+  return { ok: true, ran, notes, blocked, ...(timings.length > 0 ? { timings } : {}) };
 }
 
 /** An install that runs the prepare step after it: the install's own stop is returned as it is and nothing is prepared over a failed install. */
@@ -105,6 +108,7 @@ export function withPrepare(install: (input: InstallInput) => Promise<InstallOut
     if (!installed.ok) return installed;
     const prepared = await prepare(input);
     if (!prepared.ok) return { ok: false, detail: prepared.detail, blocked: [...installed.blocked, ...prepared.blocked] };
-    return { ok: true, ran: [...installed.ran, ...prepared.ran], notes: [...installed.notes, ...prepared.notes], blocked: [...installed.blocked, ...prepared.blocked] };
+    const timings = [...(installed.timings ?? []), ...(prepared.timings ?? [])];
+    return { ok: true, ran: [...installed.ran, ...prepared.ran], notes: [...installed.notes, ...prepared.notes], blocked: [...installed.blocked, ...prepared.blocked], ...(timings.length > 0 ? { timings } : {}) };
   };
 }

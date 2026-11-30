@@ -109,7 +109,7 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
         // A fix run that fails still returns what every run before it spent.
         if (result.outcome !== "pass") return { ...result, ...(usage ? { usage } : {}) };
         const sweep = await deps.sweep(context);
-        const summary = { status: sweep.status, ran: sweep.ran, ...(sweep.note ? { note: sweep.note } : {}), ...(sweep.failed.length ? { failed: sweep.failed.map((f) => f.name) } : {}), ...(sweep.environmental?.length ? { environmental: true, environmentalChecks: sweep.environmental.map((e) => e.name) } : {}), ...(sweep.reused ? { reused: true } : {}) };
+        const summary = { status: sweep.status, ran: sweep.ran, ...(sweep.note ? { note: sweep.note } : {}), ...(sweep.failed.length ? { failed: sweep.failed.map((f) => f.name) } : {}), ...(sweep.environmental?.length ? { environmental: true, environmentalChecks: sweep.environmental.map((e) => e.name) } : {}), ...(sweep.reused ? { reused: true } : {}), ...(sweep.timings?.length ? { timings: sweep.timings } : {}) };
         // A sweep already done for this commit and these checks is not run again; the row says it was answered from the earlier one.
         if (sweep.reused) await context.emit?.("build.sweep_reused", { status: sweep.status, checks: sweep.ran.map((n) => safe(n).slice(0, 60)) });
         const done = (outcome: StageResult): StageResult => ({ ...outcome, ...(usage ? { usage } : {}), detail: { ...outcome.detail, sweep: summary } });

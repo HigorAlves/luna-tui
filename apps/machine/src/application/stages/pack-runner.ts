@@ -863,6 +863,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       return { outcome: "escalated", detail: installed.detail };
     }
     for (const note of installed.notes) await context.note?.(note).catch(() => {});
+    // How long the install and the prepare steps took, one row: nothing timed them before.
+    if (installed.timings?.length) await Promise.resolve(context.emit?.("sandbox.installed", { ms: installed.timings.reduce((sum, t) => sum + t.ms, 0), steps: installed.timings })).catch(() => {});
   }
   // The one agent stage that holds a scoped secret: the browser run, the credential its QA target names (`credential: env:NAME`), by name in the
   // prompt and by value only in the container's environment. Implementing and the rest get none, whatever a check declares.

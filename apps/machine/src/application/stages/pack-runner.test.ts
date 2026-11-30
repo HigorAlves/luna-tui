@@ -1766,6 +1766,16 @@ describe("the machine's install before a writable stage", () => {
     expect(order).toEqual(["sandbox"]);
   });
 
+  it("reports how long the install and prepare steps took in one `sandbox.installed` row, and none when nothing ran", async () => {
+    const timed = { ...outcome, timings: [{ phase: "install" as const, step: "pnpm install", ms: 90_000 }, { phase: "prepare" as const, step: "pnpm build:libs", ms: 40_000 }] };
+    const emitted: Array<[string, Record<string, unknown>]> = [];
+    await runAgent({ ...deps(fakeSandbox(output())), install: async () => timed }, { ...context("implementing"), emit: async (k, p) => void emitted.push([k, p]) }, "implementing");
+    expect(emitted.find(([k]) => k === "sandbox.installed")?.[1]).toEqual({ ms: 130_000, steps: timed.timings });
+    const quiet: Array<[string, Record<string, unknown>]> = [];
+    await runAgent({ ...deps(fakeSandbox(output())), install: async () => outcome }, { ...context("implementing"), emit: async (k, p) => void quiet.push([k, p]) }, "implementing");
+    expect(quiet.some(([k]) => k === "sandbox.installed")).toBe(false);
+  });
+
   it("installs nothing for a run handed `install: false` (a merge round whose markers sit in a manifest)", async () => {
     const order: string[] = [];
     const inner = fakeSandbox(output());
