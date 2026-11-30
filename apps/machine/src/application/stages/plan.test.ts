@@ -1,6 +1,7 @@
 import { type PlanContext, planOf } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
+import { resumeLedger } from "../../domain/ledger-resume.ts";
 import type { TaskRow } from "../../domain/task.ts";
 import type { StageContext, StageResult } from "../ports.ts";
 import { councilDue, COVERAGE_ROUNDS, PLAN_ROUNDS, type PlanDeps, planStage } from "./plan.ts";
@@ -1399,6 +1400,14 @@ describe("a narrow test change", () => {
     expect(detail.decisions).toEqual({});
     expect(detail.risk).toEqual({ level: "low", machine: "low", scores: {} });
     expect(detail.approvalRule).toEqual({ needed: 1 });
+  });
+
+  it("leaves the slice ledger valid: the steps are as approved, so a finished slice is still finished after the resume", async () => {
+    const { run } = setup({ test_design: [answer(["S2"], changed)] });
+    const detail = (await run(context({ approvals: [gate], replan } as never))).detail as { slices: Array<{ title: string; est_loc: number }> };
+    const previous = { schema: 1 as const, slices: [{ id: 1, title: "guard j", status: "committed" as const, commit: "abc1234" }, { id: 2, title: "keep selection", status: "pending" as const, commit: null }] };
+    const ledger = resumeLedger({ planned: detail.slices, previous, reachable: () => true })!;
+    expect(ledger.slices.map((s) => [s.id, s.title, s.status, s.commit])).toEqual([[1, "guard j", "committed", "abc1234"], [2, "keep selection", "pending", null]]);
   });
 
   it("falls back to the full re-plan, saying why on the gate, when the answer is for a scenario that was not named", async () => {
