@@ -640,6 +640,58 @@ pub(crate) fn plan_material(
     (main, long)
 }
 
+/// What a narrow test change altered, for the plan gate it reopens: the implementer's reason, the tests named, each scenario before and after,
+/// and a line saying the rest is as approved. Nothing when the gate carries no `testChange` (every other plan gate).
+fn test_change_section(r: &serde_json::Value, width: usize) -> Vec<Line<'static>> {
+    let change = &r["testChange"];
+    let Some(scenarios) = change["scenarios"].as_array().filter(|s| !s.is_empty()) else {
+        return Vec::new();
+    };
+    let mut out = vec![title("What changed")];
+    if let Some(reason) = change["reason"].as_str().filter(|t| !t.trim().is_empty()) {
+        out.extend(hanging(
+            vec![Span::styled(format!("{:<8}", "Why"), theme::label())],
+            reason,
+            width,
+        ));
+    }
+    let tests = strings(&change["tests"]);
+    if !tests.is_empty() {
+        out.extend(hanging(
+            vec![Span::styled(format!("{:<8}", "Tests"), theme::label())],
+            &tests.join(", "),
+            width,
+        ));
+    }
+    for scenario in scenarios {
+        out.push(Line::default());
+        out.push(Line::from(Span::styled(
+            format!("  {}", plain(scenario["id"].as_str().unwrap_or("?"))),
+            theme::label(),
+        )));
+        out.extend(hanging(
+            vec![Span::raw("    "), Span::styled("was  ", theme::label())],
+            scenario["before"].as_str().unwrap_or(""),
+            width,
+        ));
+        for after in strings(&scenario["after"]) {
+            out.extend(hanging(
+                vec![Span::raw("    "), Span::styled("now  ", theme::label())],
+                &after,
+                width,
+            ));
+        }
+    }
+    if let Some(n) = change["unchanged"].as_u64() {
+        out.push(Line::default());
+        out.push(muted(format!(
+            "  {n} other {}, every step and every id are as approved",
+            if n == 1 { "scenario" } else { "scenarios" }
+        )));
+    }
+    out
+}
+
 /// The plan gate's page: what to look at first (flags), then the decision material (brief, criteria with their scenarios, steps, rollback),
 /// with the triage record, risk, checks, code map, assumptions and the card's facts as reference.
 pub(crate) fn review_page(
@@ -665,7 +717,13 @@ pub(crate) fn review_page(
     let r = &approval.requested;
     let rows = criteria(approval, task);
     let machine = machine_flags(approval, &rows);
-    let mut main = flag_block(&machine, width);
+    // A test change reopens the plan gate with only what changed up front; the plan below is as it was approved.
+    let mut main = test_change_section(r, width);
+    let flags = flag_block(&machine, width);
+    if !main.is_empty() && !flags.is_empty() {
+        main.push(Line::default());
+    }
+    main.extend(flags);
     let notes = planner_notes(approval, &machine);
     if !notes.is_empty() {
         if !main.is_empty() {
@@ -2696,6 +2754,65 @@ mod first_page_tests {
             release_question_app, render, running_build_app, ship_stage_app,
         },
     };
+
+    fn with_test_change(change: Option<serde_json::Value>) -> String {
+        let mut app = plan_gate_app();
+        app.detail_section = Section::Review;
+        let gate = app
+            .detail
+            .as_mut()
+            .unwrap()
+            .approvals
+            .iter_mut()
+            .find(|a| a.requested["lane"].is_string())
+            .unwrap();
+        if let Some(c) = change {
+            gate.requested["testChange"] = c;
+        }
+        render(&mut app, 180, 60)
+    }
+
+    #[test]
+    fn a_test_change_shows_the_reason_and_each_scenario_before_and_after_ahead_of_the_plan() {
+        let screen = with_test_change(Some(serde_json::json!({
+            "reason": "S2 asserts a removal the ticket retires",
+            "tests": ["web/remove.test.ts"],
+            "scenarios": [{"id": "S2", "before": "given a cart, when an item is removed, then the total shrinks", "after": ["given a cart, when an item is removed, then the row is gone"]}],
+            "unchanged": 5,
+        })));
+        let main = main_pane(&screen);
+        let at = |needle: &str| {
+            main.find(needle)
+                .unwrap_or_else(|| panic!("no {needle:?} in\n{main}"))
+        };
+        assert!(
+            at("What changed") < at("Brief"),
+            "the change comes before the plan\n{main}"
+        );
+        assert!(
+            main.contains("S2 asserts a removal the ticket retires"),
+            "{main}"
+        );
+        assert!(main.contains("web/remove.test.ts"), "{main}");
+        assert!(
+            main.contains("was  given a cart, when an item is removed, then the total shrinks"),
+            "{main}"
+        );
+        assert!(
+            main.contains("now  given a cart, when an item is removed, then the row is gone"),
+            "{main}"
+        );
+        assert!(
+            main.contains("5 other scenarios, every step and every id are as approved"),
+            "{main}"
+        );
+    }
+
+    #[test]
+    fn a_plan_gate_without_a_test_change_has_no_what_changed_section() {
+        let screen = with_test_change(None);
+        assert!(!main_pane(&screen).contains("What changed"), "{screen}");
+    }
 
     fn main_pane(screen: &str) -> String {
         screen
