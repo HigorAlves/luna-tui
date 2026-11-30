@@ -492,6 +492,13 @@ function replanText(replan: NonNullable<StageInput["context"]["plan"]>["replan"]
   return [
     `Raised by: ${replan.raised_by}`,
     `Reason: ${replan.reason}`,
+    ...(replan.only_tests
+      ? [
+          `Only these scenarios may change (the implementer's reason: ${replan.only_tests.reason}):\n${replan.only_tests.scenarios.map((s) => `- ${s.id} (criterion ${s.criterion_ref ?? "?"}, ${[s.type, s.layer].filter(Boolean).join(", ")}): given ${s.given ?? "?"}, when ${s.when ?? "?"}, then ${s.then ?? "?"}`).join("\n")}`,
+          `Tests in question: ${replan.only_tests.tests.join(", ")}`,
+          replan.only_tests.locked,
+        ]
+      : []),
     ...(replan.findings?.length ? [`Findings:\n${replan.findings.map((f) => `- ${f}`).join("\n")}`] : []),
     ...(replan.output ? [`Failing output (tail):\n${replan.output}`] : []),
     ...(replan.thread ? [`Reviewer's thread:\n${replan.thread}`] : []),

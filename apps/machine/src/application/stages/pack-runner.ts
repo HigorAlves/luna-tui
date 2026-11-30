@@ -1325,7 +1325,9 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     const parsed = z.array(AnswerScenario).safeParse(answer?.scenarios);
     const scenarios = parsed.success && parsed.data.length > 0 ? scenariosOfAnswer(parsed.data, criteriaOf(extra.plan?.criteria ?? task.criteria), extra.plan?.round ?? 1, approvedScenarios(context.approvals)) : null;
     const cases = scenarios ?? answer?.cases;
-    return merged({ ...mapped, detail: { ...mapped.detail, summary: output.summary, cases: Array.isArray(cases) ? cases : [] } });
+    // A narrow test change's answer says which locked scenario each one replaces (`replaces`, in the answer's order); the plan stage merges by it.
+    const replaces = scenarios && parsed.success ? parsed.data.map((a) => a.replaces ?? null) : undefined;
+    return merged({ ...mapped, detail: { ...mapped.detail, summary: output.summary, cases: Array.isArray(cases) ? cases : [], ...(replaces ? { replaces } : {}) } });
   }
   return merged(mapped);
 }

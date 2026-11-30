@@ -512,6 +512,16 @@ describe("agent stages through packs", () => {
     expect(old.detail?.cases).toEqual(v1);
   });
 
+  it("keeps, in a narrow test change, which locked scenario each answered scenario replaces, in the answer's order", async () => {
+    const plan = { record: null, brief: "", criteria: ["A coupon applies once"], assumptions: [], slices: [], round: 1 };
+    const scenarios = [
+      { criterion_ref: "C1", type: "happy", given: "a cart", when: "applied twice", then: "the discount counts once", layer: "unit", replaces: "S4" },
+      { criterion_ref: "C1", type: "edge", given: "a cart", when: "applied thrice", then: "the discount still counts once", layer: "unit" },
+    ];
+    const result = await runAgent(deps(fakeSandbox(output({ answer: { kind: "done", summary: "s", scenarios } }))), { ...context("test_design"), runId: "r1-tests-1" }, "test_design", { plan });
+    expect(result.detail?.replaces).toEqual(["S4", null]);
+  });
+
   it("flattens and caps what the planner says it changed before it is stored on the gate: one line, no markup, no mention, no issue reference", async () => {
     const answer = { kind: "done", summary: "s", brief: "b", criteria: ["c"], slices: [{ title: "s", est_loc: 1, touchpoints: ["a.ts"], acceptance: ["c"] }], changed: `dropped x\n<img src=x> @everyone closes #12 [t](https://evil.example) ${"w".repeat(2000)}` };
     const result = await runAgent(deps(fakeSandbox(output({ answer }))), { ...context("test_design"), runId: "r1-plan" }, "plan", {});

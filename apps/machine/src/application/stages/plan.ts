@@ -31,10 +31,13 @@ import {
   type PlanRisk,
   type PlanStep,
   Risk,
+  type Scenario,
   type TestCase,
   type Verdict,
   applyPolicy,
   type Coverage,
+  type OnlyTests,
+  Plan,
   coverageOf,
   isPlainRepoPath,
   planFacts,
@@ -56,6 +59,7 @@ import { type GraphReadiness, graphEscalation, graphSkipped } from "../graph-rea
 import { type OwnersState, approvalRule, ownersStateOf, ruleFiles, splitApprovalRule } from "../../domain/approvers.ts";
 import { controlPlaneFiles } from "../../domain/control-plane.ts";
 import { approvedScenarios } from "../../domain/stage-input.ts";
+import { mergeTestChange } from "../../domain/test-change.ts";
 import { triageVerdicts } from "../../domain/triage-policy.ts";
 import { recordIdOf } from "../decision-truth.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
@@ -206,6 +210,59 @@ export function planStage(deps: PlanDeps): StageRunner {
     const sub = (suffix: string): StageContext => ({ ...context, runId: `${context.runId}-${suffix}`, started: undefined, resume: undefined, engine: undefined });
     /** The stage ends as the sub-run did (needs_input, a failure, a usage limit), with what ran so far. */
     const ended = (result: StageResult): StageResult => ({ ...result, ...combine([...results, result]) });
+
+    /** The plan gate's own keys an approved plan carries over into a narrow test change; the gate's bookkeeping (approver names, the old reason, decision records) is not one. */
+    const CARRIED = ["brief", "criteria", "assumptions", "slices", "rollback", "plan", "planIssues", "riskRaised", "risk", "approvalRule", "ruleOwners", "verdicts", "size", "design", "council", "map", "mapNote", "lane", "laneNote", "settledByCouncil"] as const;
+    /** A narrow test change: Build named locked tests, and the designer is asked about their scenarios alone. The answer is merged into the approved scenarios; the plan, its
+     *  steps, every id and every other scenario stay as approved, so the slice ledger and the tests commit still match. `why` when it cannot be done safely: the full re-plan runs. */
+    const narrowChange = async (only: OnlyTests): Promise<{ result: StageResult } | { why: string }> => {
+      const gate = context.approvals.findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
+      const approved = gate && gate.requested.outcome === undefined && Plan.safeParse(gate.requested.plan).success ? approvedScenarios(context.approvals) : [];
+      if (!gate || approved.length === 0) return { why: "the approved plan has no plan document and scenarios to merge into" };
+      const requested = gate.requested;
+      const criteria = strings(requested.criteria);
+      const touchpoints = (Array.isArray(requested.slices) ? (requested.slices as Array<{ touchpoints?: unknown }>) : []).flatMap((sl) => (Array.isArray(sl.touchpoints) ? sl.touchpoints.map(String) : []));
+      testRuns += 1;
+      const designed = await deps.runPack("test_design", sub(`tests-${testRuns}`), { plan: { ...(isDocsOnly(touchpoints) ? { docsOnly: true } : {}), record: task.record ?? null, brief: "", criteria, assumptions: [], slices: [], cases: approved, round: 1, replan: context.replan! } });
+      if (designed.outcome !== "pass") return { result: ended(designed) };
+      results.push(designed);
+      const answered = ((designed.detail?.cases as Scenario[] | undefined) ?? []).filter((c) => c && typeof c === "object");
+      const names = Array.isArray(designed.detail?.replaces) ? designed.detail.replaces : [];
+      const merged = mergeTestChange({ approved, only, replacements: answered.map((scenario, at) => ({ replaces: typeof names[at] === "string" ? (names[at] as string) : null, scenario })) });
+      if (!merged.ok) return { why: merged.why };
+      const untestable = strings((requested.coverageReport as { untestable?: unknown } | undefined)?.untestable);
+      const report = coverageOf(criteriaOf(criteria), merged.cases, { untestable });
+      const bar = repoPlan?.coverage_score_min ?? FACTORY_DEFAULTS.plan.coverage_score_min;
+      const carried = Object.fromEntries(CARRIED.filter((key) => requested[key] !== undefined).map((key) => [key, requested[key]]));
+      const changedCount = merged.change.scenarios.length;
+      return {
+        result: {
+          outcome: "pass",
+          ...combine(results),
+          detail: {
+            ...carried,
+            summary: `test change: ${changedCount} ${changedCount === 1 ? "scenario" : "scenarios"} changed (${merged.change.scenarios.map((c) => c.id).join(", ")}); the plan, its steps and every other scenario are as approved`,
+            cases: merged.cases,
+            coverageReport: { score: report.score, bar, gaps: report.gaps, thin: report.thin, untestable: report.untestable, open: [], per: report.per.map((p) => ({ id: p.criterion.id, text: p.criterion.text, scenarios: p.scenarios, types: p.types })) },
+            // A re-plan keeps its evidence on the gate: it is why a clock never approves this plan.
+            replan: { raised_by: context.replan!.raised_by, reason: context.replan!.reason },
+            testChange: merged.change,
+            decisions: {},
+            flagged: [],
+            rounds: { tests: testRuns, plan: 0 },
+          },
+        },
+      };
+    };
+    let narrowRefused: string | undefined;
+    if (context.replan?.only_tests) {
+      const { only_tests: only, ...rest } = context.replan;
+      const narrow = await narrowChange(only);
+      if ("result" in narrow) return narrow.result;
+      narrowRefused = narrow.why;
+      log(`plan stage: narrow test change refused for task ${task.id}: ${narrow.why}`);
+      context = { ...context, replan: rest };
+    }
 
     const judge = async (pack: DecisionPackName, plan: PlanContext): Promise<Judged> => {
       if (!deps.decide) return { verdict: "skipped", problems: [], answer: null };
@@ -453,6 +510,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     let coverage: Judged = { verdict: "skipped", problems: [], answer: null };
     let planCheck: Judged = { verdict: "skipped", problems: [], answer: null };
     const flagged = new Set<string>();
+    if (narrowRefused) flagged.add(`replan: the narrow test change refused (${narrowRefused}); planned in full`);
 
     /** The plan a planner run wrote: what it changed, the v2.2 extras beside the slices, and the plan itself. A re-run for the council keeps the criteria it was given. */
     const adopt = (d: Record<string, unknown>, criteria?: string[]) => {

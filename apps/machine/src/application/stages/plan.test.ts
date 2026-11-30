@@ -1,4 +1,4 @@
-import type { PlanContext } from "@hardness/contracts";
+import { type PlanContext, planOf } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
 import type { TaskRow } from "../../domain/task.ts";
@@ -1338,5 +1338,90 @@ describe("a re-plan's test design keeps the approved scenarios", () => {
     const first = calls.find((c) => c.pack === "test_design")!;
     expect(first.plan?.replan).toBeUndefined();
     expect(first.plan?.cases).toBeUndefined();
+  });
+});
+
+describe("a narrow test change", () => {
+  const steps = [
+    { title: "guard j", est_loc: 12, touchpoints: ["board/src/keys.rs"], acceptance: ["no panic"] },
+    { title: "keep selection", est_loc: 8, touchpoints: ["board/src/app.rs"], acceptance: ["stays selected"] },
+  ];
+  const scene = (id: string, ref: string, then: string) => ({ id, title: then, criterion: ref === "C1" ? "no panic" : "stays selected", criterion_ref: ref, type: "happy", given: "a list", when: `${id} runs`, then, approach: `Given a list, when ${id} runs, then ${then} (unit)`, data_needs: [], layer: "unit", version: 1 });
+  const approvedCases = [scene("S1", "C1", "nothing panics"), scene("S2", "C1", "an empty list opens"), scene("S3", "C2", "the row stays selected")];
+  const approvedPlan = planOf({ brief: "Guard", criteria: ["no panic", "stays selected"], assumptions: [], slices: steps, rollback: "revert", outOfScope: [], version: 1 });
+  const gate = {
+    id: "a", taskId: "t", kind: "awaiting_approval", decision: "approved", reason: null, response: { approver: "ana" }, createdAt: new Date(0), decidedAt: new Date(0),
+    requested: {
+      summary: "planned", brief: "Guard", criteria: ["no panic", "stays selected"], assumptions: [], slices: steps, rollback: "revert", plan: approvedPlan, planIssues: [],
+      cases: approvedCases, risk: { level: "low", machine: "low", scores: {} }, approvalRule: { needed: 1 }, verdicts: { coverage: "proceed", plan: "proceed", risk: "proceed" },
+      size: { verdict: "ok" }, decisions: { plan_check: "rec-1" }, flagged: [], rounds: { tests: 1, plan: 1 }, lane: "full", map: null,
+      approvers: ["ana"], reason: "stale", autoAnswers: { x: 1 },
+    },
+  } as never;
+  const only = {
+    tests: ["board/src/keys.test.rs"],
+    scenarios: [{ id: "S2", criterion_ref: "C1", type: "happy", given: "a list", when: "S2 runs", then: "an empty list opens", layer: "unit" }],
+    reason: "S2 asserts an empty list opens; the ticket retires it",
+    locked: "Everything else is locked.",
+  };
+  const replan = { raised_by: "implementing (a test change)", reason: "The implementer asks to change a locked test: S2 asserts a retired behaviour", only_tests: only };
+  const answer = (replaces: Array<string | null>, ...cases: Array<ReturnType<typeof scene>>): StageResult => ({ outcome: "pass", detail: { summary: "designed", cases, replaces }, events: [{ at: "t", kind: "stage.note", payload: { from: "tests" } }], usage: { turns: 2, costUsd: 0.25 } });
+  const changed = scene("S1", "C1", "an empty list says it is empty");
+
+  it("asks the designer alone, with every approved scenario and the named ones, and keeps the plan, the steps and every id as approved", async () => {
+    const { run, calls, decided } = setup({ test_design: [answer(["S2"], changed)] });
+    const result = await run(context({ approvals: [gate], replan } as never));
+    expect(calls.map((c) => c.pack)).toEqual(["test_design"]);
+    expect(calls[0]!.plan?.cases).toEqual(approvedCases);
+    expect(calls[0]!.plan?.replan?.only_tests).toEqual(only);
+    expect(decided).toEqual([]);
+    expect(result.outcome).toBe("pass");
+    const detail = result.detail as Record<string, unknown> & { cases: Array<{ id: string; then: string }> };
+    expect(detail.slices).toEqual(steps);
+    expect(detail.plan).toEqual(approvedPlan);
+    expect(detail.cases.map((c) => [c.id, c.then])).toEqual([["S1", "nothing panics"], ["S2", "an empty list says it is empty"], ["S3", "the row stays selected"]]);
+    expect(detail.cases[0]).toEqual(approvedCases[0]);
+    expect(detail.cases[2]).toEqual(approvedCases[2]);
+  });
+
+  it("puts what changed on the gate: the scenario before and after, the tests and the reason; and keeps the replan, so a clock never approves it", async () => {
+    const { run } = setup({ test_design: [answer(["S2"], changed)] });
+    const detail = (await run(context({ approvals: [gate], replan } as never))).detail as Record<string, unknown>;
+    expect(detail.testChange).toEqual({ reason: only.reason, tests: only.tests, scenarios: [{ id: "S2", before: "given a list, when S2 runs, then an empty list opens", after: ["given a list, when S1 runs, then an empty list says it is empty"] }], unchanged: 2 });
+    expect(detail.replan).toMatchObject({ reason: replan.reason });
+    expect(detail.flagged).toEqual([]);
+  });
+
+  it("carries nothing of the approved gate that belongs to that gate: no approver names, no old reason, no decision records", async () => {
+    const { run } = setup({ test_design: [answer(["S2"], changed)] });
+    const detail = (await run(context({ approvals: [gate], replan } as never))).detail as Record<string, unknown>;
+    for (const key of ["approvers", "reason", "autoAnswers"]) expect(detail, key).not.toHaveProperty(key);
+    expect(detail.decisions).toEqual({});
+    expect(detail.risk).toEqual({ level: "low", machine: "low", scores: {} });
+    expect(detail.approvalRule).toEqual({ needed: 1 });
+  });
+
+  it("falls back to the full re-plan, saying why on the gate, when the answer is for a scenario that was not named", async () => {
+    const { run, calls } = setup({ test_design: [answer(["S3"], scene("S3", "C2", "sneaky"))] });
+    const result = await run(context({ approvals: [gate], replan } as never));
+    expect(calls.map((c) => c.pack).slice(0, 3)).toEqual(["test_design", "plan", "test_design"]);
+    // The full run's designer is not told the narrow ask.
+    expect(calls[2]!.plan?.replan?.only_tests).toBeUndefined();
+    expect((result.detail as { flagged: string[] }).flagged).toContainEqual(expect.stringMatching(/narrow test change refused.*S3/));
+  });
+
+  it("falls back to the full re-plan when the approved gate has no plan to merge into", async () => {
+    const bare = { ...(gate as never as Record<string, unknown>), requested: { criteria: ["no panic"], cases: approvedCases } } as never;
+    const { run, calls } = setup();
+    await run(context({ approvals: [bare], replan } as never));
+    expect(calls.map((c) => c.pack)).toEqual(["plan", "test_design"]);
+  });
+
+  it("ends the stage as the designer did when it asks a question, and does not plan in full", async () => {
+    const asking: StageResult = { outcome: "needs_input", detail: { questions: [{ question: "which?", recommended: "a" }] } };
+    const { run, calls } = setup({ test_design: [asking] });
+    const result = await run(context({ approvals: [gate], replan } as never));
+    expect(result.outcome).toBe("needs_input");
+    expect(calls.map((c) => c.pack)).toEqual(["test_design"]);
   });
 });

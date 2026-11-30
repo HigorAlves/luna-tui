@@ -369,6 +369,27 @@ describe("renderPrompt", () => {
     expect(prompt).toMatch(/say what you changed/i);
   });
 
+  it("renders a narrow test change for the designer: the scenarios in question, the tests, the reason and that everything else is locked", () => {
+    const plan = { record: null, brief: "", criteria: [], assumptions: [], slices: [] };
+    const only_tests = {
+      tests: ["web/remove.test.ts"],
+      scenarios: [{ id: "S2", criterion_ref: "C1", type: "edge", given: "a cart", when: "an item is removed", then: "the total shrinks", layer: "unit" }],
+      reason: "S2 asserts a removal the ticket retires",
+      locked: "Everything else is locked and stays as it is.",
+    };
+    const replan = { raised_by: "implementing (a test change)", reason: "The implementer asks to change a locked test", only_tests };
+    const out = renderPrompt({ pack: PACKS.test_design, input: { ...input, context: { ...input.context, plan: { ...plan, replan } } } as never, template: "{{context.plan.replan}}" });
+    expect(out).toContain("Only these scenarios may change (the implementer's reason: S2 asserts a removal the ticket retires):");
+    expect(out).toContain("- S2 (criterion C1, edge, unit): given a cart, when an item is removed, then the total shrinks");
+    expect(out).toContain("Tests in question: web/remove.test.ts");
+    expect(out).toContain("Everything else is locked and stays as it is.");
+    const real = readFileSync(new URL("../../prompts/test_design.md", import.meta.url), "utf8");
+    const prompt = renderPrompt({ pack: PACKS.test_design, input: { ...input, context: { ...input.context, plan: { ...plan, replan } } } as never, template: real });
+    expect(prompt).not.toContain("{{");
+    expect(prompt).toMatch(/Only these scenarios may change/);
+    expect(prompt).toMatch(/`replaces`/);
+  });
+
   it("renders the designer's input: the goal and the criteria with their ids, and none of the plan's steps, brief or assumptions", () => {
     const record = { source: "manual", kind: "bug", goal: "Stop the panic", size: "S", urgency: "high", risk: "medium", signals: {}, qa: [], decision: "plan", reason: "r", at: "t", model: "m" };
     const designer = { ...input, stage: "test_design", pack: "test_design", task: { ...input.task, record }, plan: { brief: "THE BRIEF", criteria: ["no panic", "stays selected"], assumptions: ["AN ASSUMPTION"], slices: [{ title: "A STEP", est_loc: 5, touchpoints: ["a.rs"], acceptance: ["ok"] }] } };

@@ -24,6 +24,8 @@ If this lists criteria, an earlier round of scenarios missed them: write scenari
 
 When this gives a reason, the earlier scenarios above were approved and each has a written test the machine keeps. Keep every scenario the reason does not touch word for word, the same `when` and `then`: it keeps its id and its test. Change, drop or add only the scenarios the reason needs, and make them agree with each other: two scenarios must never ask for opposite results from the same request.
 
+When the re-plan above says "Only these scenarios may change", it is a narrow change: the implementer named locked tests that cannot pass as they stand, and every scenario but the listed ones stays exactly as approved. Answer only for the listed scenarios: `kind: "done"` and `scenarios[]` holding one entry for each listed scenario that must change (more than one when it splits), each with `replaces` set to the id of the listed scenario it takes the place of and the same `criterion_ref`. Leave out every scenario that stays, never answer for one that is not listed, and do not number anything: the machine keeps the ids. An answer that touches anything else is refused and the card gets the full re-plan.
+
 ## The design's frames
 {{context.plan.frames}}
 
