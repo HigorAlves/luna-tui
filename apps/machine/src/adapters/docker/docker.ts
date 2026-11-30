@@ -70,6 +70,10 @@ export const CACHE_ENV = [
 /** Corepack never prompts and never takes the latest version of a package manager, in any container, and keeps what it downloads on the container's own tmpfs: corepack checks a package manager's hash only when it downloads, so a copy on the shared cache volume could be replaced by one container and run by a later agent stage that holds a credential. */
 const COREPACK_ENV = ["COREPACK_ENABLE_DOWNLOAD_PROMPT=0", "COREPACK_DEFAULT_TO_LATEST=0", "COREPACK_HOME=/tmp/corepack"];
 
+/** The widely honoured opt-out of telemetry and the opt-outs of common build tools, as plain environment variables with no logic behind them: in the first ticket
+ *  341 of 516 blocked egress requests were tools phoning home. Every stage and check container gets them before the repository's own environment, so a `luna.yaml` value wins. Add a tool here. */
+export const TELEMETRY_OFF_ENV = ["DO_NOT_TRACK=1", "TURBO_TELEMETRY_DISABLED=1", "NEXT_TELEMETRY_DISABLED=1", "NUXT_TELEMETRY_DISABLED=1", "ASTRO_TELEMETRY_DISABLED=1", "GATSBY_TELEMETRY_DISABLED=1", "STORYBOOK_DISABLE_TELEMETRY=1", "npm_config_update_notifier=false", "npm_config_fund=false", "YARN_ENABLE_TELEMETRY=0", "HOMEBREW_NO_ANALYTICS=1", "DOTNET_CLI_TELEMETRY_OPTOUT=1", "SAM_CLI_TELEMETRY=0", "CHECKPOINT_DISABLE=1", "SCARF_ANALYTICS=false"];
+
 /** Variables a repository's image must not set for the process the machine starts in it (`ENV NODE_OPTIONS=--require=...` would run its code in the factory before the guards load): every container the machine starts passes them empty. */
 export const BLANKED_ENV = ["NODE_OPTIONS", "NODE_PATH", "LD_PRELOAD", "LD_AUDIT", "LD_LIBRARY_PATH", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE"];
 const blankedEnv = (): string[] => BLANKED_ENV.flatMap((name) => ["-e", `${name}=`]);
@@ -296,6 +300,7 @@ export function sandboxArgs(run: SandboxRun, inDir: string, outDir: string): str
     // throwaway place left: the tmpfs above.
     "-e", "HOME=/tmp",
     ...COREPACK_ENV.flatMap((env) => ["-e", env]),
+    ...TELEMETRY_OFF_ENV.flatMap((env) => ["-e", env]),
     ...blankedEnv(),
     // Temp files live on the tmpfs; the SDK's sessions too, unless a host dir is mounted below.
     "-e", "TMPDIR=/tmp",
@@ -511,7 +516,7 @@ export function sandboxExecArgs(run: SandboxExec): string[] {
   args.push(...INIT_ARGS, "--read-only", "--tmpfs", `/tmp:rw,exec,size=${tmpfsSizeMb(run.limits)}m`, "--security-opt", "no-new-privileges", ...HARDEN_ARGS, ...sandboxLimits(run.limits));
   const user = run.user === undefined ? hostUser() : run.user;
   if (user) args.push("--user", user);
-  args.push("-e", "HOME=/tmp", "-e", "TMPDIR=/tmp", ...COREPACK_ENV.flatMap((env) => ["-e", env]), ...blankedEnv(), ...GIT_CONFIG_ENV.flatMap((env) => ["-e", env]), ...identityEnv(run.gitIdentity));
+  args.push("-e", "HOME=/tmp", "-e", "TMPDIR=/tmp", ...COREPACK_ENV.flatMap((env) => ["-e", env]), ...TELEMETRY_OFF_ENV.flatMap((env) => ["-e", env]), ...blankedEnv(), ...GIT_CONFIG_ENV.flatMap((env) => ["-e", env]), ...identityEnv(run.gitIdentity));
   for (const [key, value] of Object.entries(run.env ?? {})) args.push("-e", `${key}=${value}`);
   const hasSecrets = Object.keys(run.secrets ?? {}).length > 0;
   if (hasSecrets && !run.secretsDir) throw new Error("sandboxExecArgs: secrets need a secretsDir, they are never passed as -e");
