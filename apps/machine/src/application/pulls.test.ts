@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { fakeGitHub } from "../test/github.ts";
 import { PrBusyError } from "./pr-tasks.ts";
-import { CloneError, GitHubPulls, NoPullError, NotReadyError, NotYoursError } from "./pulls.ts";
+import { CloneError, GitHubPulls, NoPullError, NotReadyError, NotYoursError, taskChangeOf } from "./pulls.ts";
 
 /** A PR node as PR_QUERY answers it, approved and green unless overridden. */
 function node(number: number, over: Record<string, unknown> = {}) {
@@ -734,5 +734,84 @@ describe("GitHubPulls: what the inbox says out loud", () => {
       await poll();
     }
     expect(said).toEqual(["checks_failed 1", "checks_passed 1"]);
+  });
+});
+
+describe("GitHubPulls.taskChanged: a PR's task moved", () => {
+  const world = (): World => ({ hits: [hit(1)], reachable: [hit(1), hit(4)], nodes: { 1: node(1), 4: node(4) } });
+  /** Tasks by PR number, changeable under the poller. */
+  function withTasks() {
+    const tasks = new Map<number, { id: string; state: string; route: "ci_fix" | "review" }>();
+    const got = setup(world(), { findTask: async (_repo, number) => tasks.get(number) ?? null });
+    return { ...got, tasks };
+  }
+  const github = (repo: string, number: number) => ({ repo, number });
+
+  it("republishes both lists with the PR's task and actions worked out again, asking GitHub nothing", async () => {
+    const { pulls, tasks, published, publishedAll, calls } = withTasks();
+    await pulls.pollOnce();
+    await pulls.pollAllOnce();
+    const asked = calls.length;
+    const polledAt = pulls.snapshot.polledAt;
+
+    tasks.set(1, { id: "t1", state: "reviewing", route: "review" });
+    await pulls.taskChanged({ id: "t1", pr: github("O/A", 1) });
+    for (const list of [published.at(-1)!, publishedAll.at(-1)!]) {
+      const pr = list.prs.find((p) => p.number === 1)!;
+      expect(pr.task).toEqual({ id: "t1", state: "reviewing", route: "review" });
+      expect(pr.actions.find((a) => a.action === "close")!.reason).toBe("a task is already running for it");
+    }
+    expect(pulls.snapshot.polledAt).toBe(polledAt);
+
+    // Deleted: only its id is left to know it by.
+    tasks.delete(1);
+    await pulls.taskChanged({ id: "t1" });
+    expect(published.at(-1)!.prs[0]!.task).toBeNull();
+    expect(publishedAll.at(-1)!.prs.find((p) => p.number === 1)!.task).toBeNull();
+    expect(calls).toHaveLength(asked);
+  });
+
+  it("publishes nothing for a task that changes nothing on a list", async () => {
+    const { pulls, published } = withTasks();
+    await pulls.pollOnce();
+    await pulls.taskChanged({ id: "other", pr: github("o/z", 9) });
+    await pulls.taskChanged({ id: "t1", pr: github("o/a", 1) });
+    expect(published).toHaveLength(1);
+  });
+
+  it("is not lost under a poll that had already looked the task up", async () => {
+    const tasks = new Map<number, { id: string; state: string; route: "review" }>();
+    let release = () => {};
+    let hold: Promise<void> | undefined;
+    const looked: number[] = [];
+    const { pulls } = setup(world(), {
+      findTask: async (_repo, number) => {
+        const found = tasks.get(number) ?? null;
+        looked.push(number);
+        if (hold && number === 1) await hold;
+        return found;
+      },
+    });
+    await pulls.pollOnce();
+    hold = new Promise<void>((resolve) => (release = resolve));
+    const polling = pulls.pollOnce();
+    while (looked.filter((n) => n === 1).length < 2) await new Promise((resolve) => setTimeout(resolve, 1));
+    hold = undefined;
+    tasks.set(1, { id: "t1", state: "reviewing", route: "review" });
+    const changed = pulls.taskChanged({ id: "t1", pr: github("o/a", 1) });
+    release();
+    await polling;
+    await changed;
+    expect(pulls.snapshot.prs[0]!.task).toMatchObject({ id: "t1" });
+  });
+});
+
+describe("taskChangeOf: the stream messages the inbox follows", () => {
+  it("names a PR task's PR, a deleted task's id, and nothing else", () => {
+    const task = { id: "t1", source: { kind: "github_pr", repo: "o/a", number: 4 } };
+    expect(taskChangeOf({ type: "task.updated", task, seq: 1 } as never)).toEqual({ id: "t1", pr: { repo: "o/a", number: 4 } });
+    expect(taskChangeOf({ type: "task.deleted", id: "t1", seq: 2 })).toEqual({ id: "t1" });
+    expect(taskChangeOf({ type: "task.updated", task: { id: "t2", source: null }, seq: 3 } as never)).toBeNull();
+    expect(taskChangeOf({ type: "github.activity", activity: [] })).toBeNull();
   });
 });

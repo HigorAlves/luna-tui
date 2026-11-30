@@ -5,7 +5,7 @@
 import { isAbsolute, dirname } from "node:path";
 import { realpath, stat } from "node:fs/promises";
 
-import type { CloneStatus, PrAction, PrActivity, PrSnapshot, PullRequest } from "@hardness/contracts";
+import type { CloneStatus, PrAction, PrActivity, PrSnapshot, PullRequest, StreamMessage } from "@hardness/contracts";
 
 import { HOST_GIT } from "../adapters/git/worktree.ts";
 import { type ExecResult, exec as realExec } from "../adapters/process/exec.ts";
@@ -34,6 +34,20 @@ export interface PrTaskRef {
   id: string;
   state: string;
   route: PrAction;
+}
+
+/** A task that was created, moved or deleted, as the inbox needs to hear of it: its PR when it is still there to say. */
+export interface TaskChange {
+  id: string;
+  pr?: { repo: string; number: number };
+}
+
+/** What a stream message says about a PR task: a deleted task has only its id left, any other task names its PR; null for the rest. */
+export function taskChangeOf(message: StreamMessage): TaskChange | null {
+  if (message.type === "task.deleted") return { id: message.id };
+  if (message.type !== "task.updated" || message.task.source?.kind !== "github_pr") return null;
+  const { repo, number } = message.task.source;
+  return { id: message.task.id, pr: { repo, number } };
 }
 
 export interface GitHubPullsOptions {
@@ -125,6 +139,8 @@ export class GitHubPulls implements PullsPort {
   private timer: NodeJS.Timeout | undefined;
   private allTimer: NodeJS.Timeout | undefined;
   private stopped = false;
+  /** The task lookups in line: each reads, then writes, before the next one reads. */
+  private relinking: Promise<void> = Promise.resolve();
   private polling: Promise<PrSnapshot> | null = null;
   private pollingAll: Promise<PrSnapshot> | null = null;
   private warnedAuth = false;
@@ -414,16 +430,47 @@ export class GitHubPulls implements PullsPort {
   }
 
   private async relinkAll(): Promise<void> {
-    const prs = await Promise.all(
-      this.all.prs.map(async (pr) => ({ ...pr, localPath: await this.options.resolveRepo(pr.repo).catch(() => null) })),
-    );
-    this.replace("all", { ...this.all, prs });
+    const paths = new Map(await Promise.all(this.all.prs.map(async (pr) => [pr.repo, await this.options.resolveRepo(pr.repo).catch(() => null)] as const)));
+    // Applied to the list as it is now, so a task heard of meanwhile is not put back.
+    this.replace("all", { ...this.all, prs: this.all.prs.map((pr) => (paths.has(pr.repo) ? { ...pr, localPath: paths.get(pr.repo)! } : pr)) });
   }
 
   /** Both lists as they are, republished with the clones as they stand now: a clone started, landed or failed. */
   private republish(): void {
     this.replace("inbox", this.snapshot);
     this.replace("all", this.all);
+  }
+
+  /**
+   * A PR's task was created, moved or deleted: both lists are republished with that PR's task and actions worked out again, with
+   * no call to GitHub. A poll in flight may have looked the task up before it moved, so it is looked up again once that ends.
+   */
+  async taskChanged(change: TaskChange): Promise<void> {
+    await this.relinkTask(change);
+    const inFlight = [this.polling, this.pollingAll].filter((poll) => poll !== null);
+    if (inFlight.length === 0) return;
+    await Promise.allSettled(inFlight);
+    await this.relinkTask(change);
+  }
+
+  private relinkTask(change: TaskChange): Promise<void> {
+    const named = change.pr ? key(change.pr.repo, change.pr.number) : null;
+    this.relinking = this.relinking
+      .then(async () => {
+        for (const feed of ["inbox", "all"] as const) {
+          const found = new Map<string, PrTaskRef | null>();
+          for (const pr of this.listOf(feed).prs) {
+            const k = key(pr.repo, pr.number);
+            if (k === named || pr.task?.id === change.id) found.set(k, await this.options.findTask(pr.repo, pr.number));
+          }
+          if (found.size === 0) continue;
+          // The list as it is now: a poll may have replaced it during the lookups.
+          const list = this.listOf(feed);
+          this.replace(feed, { ...list, prs: list.prs.map((pr) => (found.has(key(pr.repo, pr.number)) ? { ...pr, task: found.get(key(pr.repo, pr.number))! } : pr)) });
+        }
+      })
+      .catch((error: unknown) => console.warn(`github prs: could not follow task ${change.id}`, error));
+    return this.relinking;
   }
 
   /** Forgets facts older than they may be reused, so PRs that left both lists do not pile up. */

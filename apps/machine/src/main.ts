@@ -53,7 +53,7 @@ import type { TriageSignalDeps } from "./application/stages/triage-signals.ts";
 import { createIssueClassifier } from "./application/classify.ts";
 import { searchCards } from "./domain/card-search.ts";
 import { GitHubIntake } from "./application/intake.ts";
-import { GitHubPulls } from "./application/pulls.ts";
+import { GitHubPulls, taskChangeOf } from "./application/pulls.ts";
 import { SlackInbox } from "./application/slack-inbox.ts";
 import { noTokenSlack } from "./application/slack.ts";
 import { createSlackTriager } from "./application/stages/slack-triage-runner.ts";
@@ -631,6 +631,11 @@ const pulls = new GitHubPulls({
   publish: (snapshot) => bus.publish({ type: "github.prs", snapshot }),
   publishAll: (snapshot) => bus.publish({ type: "github.prs.all", snapshot }),
   publishActivity: (activity) => bus.publish({ type: "github.activity", activity }),
+});
+// A PR task that is created, moves or is deleted shows on its PR at once, not at the next poll.
+bus.subscribe((message) => {
+  const change = taskChangeOf(message);
+  if (change) void pulls.taskChanged(change);
 });
 /** One PR on demand for a client: its detail, Ready for review, a branch's PR, search, and a branch pushed with its PR opened. */
 const prDesk = new PrDesk({
