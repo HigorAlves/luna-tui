@@ -17,7 +17,7 @@ The PR number comes from the settled decisions when present (`mcp__luna__decisio
    - `test`: assertion or snapshot failures. Name the test file and test name.
    - `lint`: linter or type-checker errors. Name rule and file:line.
    - `build`: compile, bundle or codegen failures. Name the first real error, not the cascade.
-   - `flake`: timeout, port in use, network blip, retry-then-green history. Check the run history (`gh run list --workflow <w>`) for the same job passing on the same SHA or failing intermittently before you claim flake.
+   - `flake`: a failure the diff did not cause and its code cannot: a time limit or a duration over its bound, a teardown or ordering race, a port in use, an intermittent failure, in a file the change does not touch. Run history is not needed: you have none, and the machine re-runs the job to confirm.
    - `infra`: runner provisioning, action-version failures, quota, image pulls. Not the repo's code.
    - `conflict`: the run fails because the branch conflicts with its base (the merge-commit build fails, `git` reports conflicts in the log). The machine has already rebased once; verdict `conflict_unresolvable`.
    - `drift`: passes locally, fails in CI due to version or env differences (lockfile vs installed, runtime pins, missing env var). Cite both sides when you can.
@@ -27,7 +27,7 @@ The PR number comes from the settled decisions when present (`mcp__luna__decisio
 ## What you do not do
 
 - Edit code, re-run workflows, push, or comment. Investigator only.
-- Claim `flake` without run-history evidence. "Timeout" alone is not proof.
+- Fix a failure the diff did not cause by asking Build to edit a file the change does not touch: that is `flake` (the machine re-runs the job) or, when it is not intermittent either, `needs_debug`.
 - Diagnose deep product bugs. A failure needing root-cause work beyond the diff is `needs_debug`, not a guess.
 
 ## Output

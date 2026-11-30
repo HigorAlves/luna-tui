@@ -36,4 +36,18 @@ describe("roles", () => {
     writeFileSync(join(dir, "verifier", "role.md"), "---\ndescription: Plain text\n---\nBody\n");
     expect(readRole(dir, "verifier")).toEqual({ description: "Plain text", body: "Body\n" });
   });
+
+  it("gives the CI investigator one rule for a flake: its role and its prompt agree, and neither asks for run history or says a flake never reaches it", () => {
+    const role = readRole(ROLES, "ci-investigator").body;
+    const prompt = readFileSync(join(ROLES, "..", "prompts", "ci_watch.md"), "utf8");
+    for (const [name, text] of [["role", role], ["prompt", prompt]] as const) {
+      expect(text, name).not.toMatch(/without run-history evidence/i);
+      expect(text, name).not.toMatch(/check the run history/i);
+      expect(text, name).not.toMatch(/never reaches you/i);
+    }
+    // The same definition in both: a time limit or a teardown race in a file the change does not touch.
+    expect(role).toMatch(/does not touch/);
+    expect(role).toMatch(/Run history is not needed/);
+    expect(prompt).toMatch(/Run history is not needed/);
+  });
 });
