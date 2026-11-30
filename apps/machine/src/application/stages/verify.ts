@@ -20,7 +20,7 @@ import { InstallFailedError } from "../install.ts";
 import { SecretsMissingError } from "../../adapters/docker/docker.ts";
 import type { ExecResult } from "../../adapters/process/exec.ts";
 import { type GraphJson, blastRadius } from "../../domain/blast-radius.ts";
-import { failingTestFiles, narrowedArgv } from "../../domain/base-rerun.ts";
+import { failingTestFiles, narrowedArgv, touchesChange } from "../../domain/base-rerun.ts";
 import { checkCommand, selectChecks, skippedReason } from "../../domain/checks.ts";
 import { type Trust, trustOf } from "../../domain/trust.ts";
 import { addedLineNumbers, coverageFinding, mutationFinding, parseLcov, parseMutationScore, patchCoverage } from "../../domain/coverage.ts";
@@ -127,6 +127,8 @@ interface CheckReport {
 export type { BaseAnswer };
 const SHA = /^[0-9a-f]{40,64}$/;
 const BASE_CHECK_TIMEOUT_MS = 15 * MINUTE;
+/** How many times failing files the change does not touch run again, alone, before they are blamed on anyone. */
+const UNTOUCHED_RERUNS = 2;
 /** How much of a failing base run is kept to compare against: the end of it, where runners print what failed. */
 const BASE_OUTPUT_CAP = 200_000;
 /** A test file without the turbo package `failingTestFiles` put before it. */
@@ -250,8 +252,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     let selectedChecks: CheckSpec[] = [];
     let noTests: boolean;
     const skipped: CheckReport[] = [];
+    /** The files the change touched, repository-relative; null when unknown. */
+    let changedFiles: string[] | null = null;
     if (declared) {
-      const changedFiles = task.repoPath ? await changed(cwd, task.repoPath) : null;
+      changedFiles = task.repoPath ? await changed(cwd, task.repoPath) : null;
       state.radius = task.repoPath ? await radiusOf(task.repoPath, changedFiles) : [];
       const selected = selectChecks(declared, changedFiles ? [...changedFiles, ...state.radius] : null);
       selectedChecks = selected;
@@ -259,7 +263,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       for (const check of declared) if (!selected.includes(check)) skipped.push({ name: check.name, skipped: skippedReason(check) });
       noTests = declared.length === 0;
     } else {
-      if (task.repoPath) state.radius = await radiusOf(task.repoPath, await changed(cwd, task.repoPath));
+      if (task.repoPath) {
+        changedFiles = await changed(cwd, task.repoPath);
+        state.radius = await radiusOf(task.repoPath, changedFiles);
+      }
       const found = await detect(cwd);
       commands = CHECK_NAMES.flatMap((name) => (found[name] ? [{ name, cmd: found[name]!.join(" "), argv: found[name]! }] : []));
       noTests = !found.test;
@@ -432,35 +439,47 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     let baseSha: string | null = null;
     // A failing check whose failing test files can be named and narrowed runs once more on the change, for those files alone: one that passes the
     // second time is a flake, noted in `flaky` and never sent to Build (DISC-53: a mock-order flake in a develop test sent a finished card back).
-    const flaky: Array<{ name: string; tests: string[] }> = [];
+    // When every failing file is one the change does not touch (nor anything that depends on it), they run again up to twice, alone: the change cannot have
+    // caused a load-dependent failure there, and a rerun that passes is the answer. A file the change touches, or one that cannot be placed (the change's files
+    // unknown), runs again once, as the change may have broken it.
+    const flaky: Array<{ name: string; tests: string[]; reruns: number; outsideChange: boolean }> = [];
+    const reach = changedFiles ? [...changedFiles, ...state.radius] : null;
     for (const r of failed) {
       const attempt = attempts.get(r.name ?? "");
       if (!attempt || attempt.timedOut) continue;
       const files = failingTestFiles(attempt.text);
       const narrowed = narrowedArgv(attempt.argv, files);
       if (!narrowed) continue;
-      let again: ExecResult;
-      try {
-        again = await checkExec(narrowed[0]!, narrowed.slice(1), {
-          cwd,
-          signal,
-          timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
-          env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
-          services,
-          ...(task.repoPath ? { repoPath: task.repoPath } : {}),
-          trust: trustOf(task),
-          ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
-          ...(state.image ? { image: state.image } : {}),
-        });
-      } catch {
+      const folder = selectedChecks.find((c) => c.name === r.name)?.cwd;
+      const outsideChange = files.every((f) => !touchesChange(f, reach, folder));
+      const most = outsideChange ? UNTOUCHED_RERUNS : 1;
+      let passedOn = 0;
+      let ran = 0;
+      for (; ran < most && passedOn === 0; ran++) {
+        let again: ExecResult;
+        try {
+          again = await checkExec(narrowed[0]!, narrowed.slice(1), {
+            cwd,
+            signal,
+            timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
+            env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+            services,
+            ...(task.repoPath ? { repoPath: task.repoPath } : {}),
+            trust: trustOf(task),
+            ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
+            ...(state.image ? { image: state.image } : {}),
+          });
+        } catch {
+          if (signal.aborted) return aborted();
+          break;
+        }
         if (signal.aborted) return aborted();
-        continue;
+        if (again.code === 0) passedOn = ran + 1;
       }
-      if (signal.aborted) return aborted();
-      if (again.code === 0) {
-        flaky.push({ name: r.name ?? "", tests: files });
-        baseLog.push(`${r.name}: ${files.join(", ")} passed when run again on the change, so it is a flake, not the change's`);
-      } else baseLog.push(`${r.name}: ${files.join(", ")} failed again when run again on the change`);
+      if (passedOn > 0) {
+        flaky.push({ name: r.name ?? "", tests: files, reruns: passedOn, outsideChange });
+        baseLog.push(`${r.name}: ${files.join(", ")} passed on run ${passedOn} of ${most} when run again on the change${outsideChange ? " (files the change does not touch)" : ""}, so it is a flake, not the change's`);
+      } else if (ran > 0) baseLog.push(`${r.name}: ${files.join(", ")} failed again when run again on the change (${ran} run${ran === 1 ? "" : "s"})${outsideChange ? ", in files the change does not touch" : ""}`);
     }
     failed = failed.filter((r) => !flaky.some((f) => f.name === r.name));
     if (failed.length > 0 && baseline && task.repoPath && task.branch) {
