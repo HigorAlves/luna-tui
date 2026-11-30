@@ -5,7 +5,7 @@ import type { Check } from "../github.ts";
 import { fakeGitHub } from "../../test/github.ts";
 import { type Learned, type TruthSink, tagged } from "../decision-truth.ts";
 import type { Decide } from "./check-decide.ts";
-import { ciContextOf, ciWatchRunner } from "./ci.ts";
+import { ciContextOf, ciWatchRunner, eachJobShare } from "./ci.ts";
 import type { StageContext, StageResult } from "../ports.ts";
 
 const checks = (...states: Array<[string, string]>): Check[] =>
@@ -322,7 +322,7 @@ describe("ci_watch", () => {
         { name: "lint", state: "FAILURE", url: "https://github.com/a/b/actions/runs/111/job/1" },
         { name: "unit", state: "SUCCESS", url: "https://github.com/a/b/actions/runs/222/job/1" },
       ],
-      logs: "log of run 111\nFAIL src/a.test.ts > boom\n",
+      logs: "log of run 111\nFAIL src/a.test.ts > boom",
     });
   });
 
@@ -475,6 +475,23 @@ describe("ci_watch on a conflicting PR", () => {
     const { run, context, rebase } = setup({ polls: [green] });
     expect((await run(context)).outcome).toBe("pass");
     expect(rebase).not.toHaveBeenCalled();
+  });
+});
+
+describe("the failed jobs' logs the CI investigator is handed", () => {
+  it("keeps each job's failing lines, however long its log, not only the last job's tail (DISC-53: the unit shard's FAIL was cut and only the summary job's '[ERROR] Test Suite failed' reached it)", async () => {
+    const noise = Array.from({ length: 3000 }, (_, i) => `2026-11-30T14:01:${String(i % 60).padStart(2, "0")}.0000000Z  ✓ src/m${i}.test.ts (3 tests) 12ms`).join("\n");
+    const unit = [noise.slice(0, noise.length / 2), "2026-11-30T14:01:47.1764655Z  FAIL  src/Email/test/emailAddressFormat.test.ts > isWellFormedEmailAddress > rejects a 100k-char adversarial input in under 100 ms", "2026-11-30T14:01:47.1825250Z AssertionError: expected 133.23360000000002 to be less than 100", noise.slice(noise.length / 2)].join("\n");
+    const summary = Array.from({ length: 400 }, (_, i) => `2026-11-30T14:05:00Z summary line ${i}`).join("\n") + "\n2026-11-30T14:05:01Z [ERROR] Test Suite failed: Unit, integration, and E2E tests";
+    const github = fakeGitHub({ findPr: async () => ({ url: "u", number: 7, isDraft: true }), failedRunLog: async () => `== test-suite / Test (unit 4/4) ==\n${unit}\n== 📊 CI Summary ==\n${summary}`, listPrComments: async () => [] });
+    const failed = [{ name: "test-suite / Test (unit 4/4)", state: "FAILURE", link: "https://github.com/o/r/actions/runs/1/job/2" }];
+    const ci = await ciContextOf(github, "o/r", "b", failed, failed);
+    expect(ci.logs).toContain("rejects a 100k-char adversarial input in under 100 ms");
+    expect(ci.logs).toContain("expected 133.23360000000002 to be less than 100");
+    expect(ci.logs).toContain("[ERROR] Test Suite failed");
+    expect(ci.logs!.length).toBeLessThanOrEqual(20_000);
+    // What the flake-or-real decision reads, in its 4000 characters: each job's share, the unit shard's failure among them.
+    expect(eachJobShare(ci.logs!, 4000)).toContain("expected 133.23360000000002 to be less than 100");
   });
 });
 

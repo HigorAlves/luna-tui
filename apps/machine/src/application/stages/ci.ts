@@ -17,6 +17,7 @@ import { type CiFact, type TruthSink, ciClassTruth } from "../decision-truth.ts"
 import { type Decide, judgeCheck } from "./check-decide.ts";
 import { followUpAfterMerge, headSha, parentWinsFor, pushBranch, restoreHead } from "./deliver.ts";
 import type { MergeInput, MergeOutcome } from "./ship-merge.ts";
+import { tailOf } from "./sweep.ts";
 
 const MINUTE = 60_000;
 const RERUN_WAIT_MS = 15 * MINUTE;
@@ -79,7 +80,16 @@ export async function ciContextOf(github: GitHub, slug: string, branch: string, 
   for (const id of runIds) {
     logs.push(await github.failedRunLog(slug, id).catch((error: unknown) => `(the log of run ${id} could not be read: ${messageOf(error)})`));
   }
-  const joined = logs.join("\n");
+  // Each failed job's log keeps its failing lines from anywhere in it, in an equal share of the room: a long job's FAIL is never cut so that a
+  // later job's tail fits (DISC-53: the unit shard's failure was lost and only the summary job's "[ERROR] Test Suite failed" was handed on).
+  const jobs = logs.join("\n").split(/^(?===\s.+\s==$)/m).filter((part) => part.trim() !== "");
+  const share = Math.floor(LOG_TAIL_CHARS / 2 / Math.max(1, jobs.length));
+  const joined = jobs.map((job) => {
+    const [header = "", ...rest] = job.split("\n");
+    const body = rest.join("\n");
+    const kept = /^==\s.+\s==$/.test(header) ? `${header}\n${tailOf(body)}` : tailOf(job);
+    return kept.length > share ? kept.slice(-share) : kept;
+  }).join("\n");
   // What CI posted on the PR (a coverage table, a size report): a summary job's log often says only "see the PR comment" (DISC-53's
   // "Coverage thresholds not met"), and the investigator has no GitHub access to read it. Bots only, the newest few, newest last; a person's
   // comment is review, not CI.
@@ -98,6 +108,14 @@ export async function ciContextOf(github: GitHub, slug: string, branch: string, 
     checks: checks.map((c) => ({ name: c.name, state: c.state, url: c.link ?? null })),
     logs: text || null,
   };
+}
+
+/** The failed jobs' logs in `room` characters, each job its equal share from its end: one job's long tail never pushes out another's failure. */
+export function eachJobShare(text: string, room: number): string {
+  const jobs = text.split(/^(?===\s.+\s==$)/m).filter((part) => part.trim() !== "");
+  if (jobs.length <= 1) return text.slice(-room);
+  const share = Math.floor(room / jobs.length);
+  return jobs.map((job) => (job.length > share ? job.slice(-share) : job)).join("\n");
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -315,7 +333,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       const settings = deps.policy ? await deps.policy(task.repoPath ?? null) : { reruns: 1, autoRebase: 1 };
       const decide = deps.decide ?? null;
       const asked = decide
-        ? await judgeCheck(decide, "ci_failure_class", { kind: "ci", ci: { job: safe(failed[0]?.name ?? "").slice(0, 200), log: safe(ci.logs ?? "").slice(-4000) } }, task.repoPath ?? null, settings.decisions ?? {})
+        ? await judgeCheck(decide, "ci_failure_class", { kind: "ci", ci: { job: safe(failed[0]?.name ?? "").slice(0, 200), log: eachJobShare(safe(ci.logs ?? ""), 4000) } }, task.repoPath ?? null, settings.decisions ?? {})
         : null;
       const choice = (asked?.answer?.class as { choice?: unknown } | undefined)?.choice;
       const kind = asked && (asked.verdict === "proceed" || asked.verdict === "flag") && (choice === "real" || choice === "flake" || choice === "infra" || choice === "drift") ? choice : null;
