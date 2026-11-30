@@ -317,7 +317,13 @@ const LegacyTestCase = z.object({
 });
 
 /** One scenario verifying proved (or didn't), alongside its code review. */
-export const VerifyResult = TestCase.extend({ outcome: z.enum(["pass", "fail"]) });
+export const VerifyResult = TestCase.extend({
+  outcome: z.enum(["pass", "fail"]),
+  /** A criterion a whole-repository command satisfies is proved by the machine's own check of that kind, which runs after the review: the reviewer says so and names the check, and the machine ties the result to what that check did. */
+  proved_by: z.literal("machine_checks").optional(),
+  /** The name of the machine's check (as the repository's luna.yaml names it) that proves this result, with `proved_by`. */
+  check: z.string().optional(),
+});
 export type VerifyResult = z.infer<typeof VerifyResult>;
 
 /** The PR, its checks and the failed run's log tail, as ci_watch receives them. */

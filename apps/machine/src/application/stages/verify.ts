@@ -28,6 +28,7 @@ import { type EnvRecord, compareEnv } from "../../domain/env-hash.ts";
 import { type ComplianceDeps, runCompliance } from "./compliance-review.ts";
 import { type DocsDriftDeps, runDocsDrift } from "./docs-drift.ts";
 import { verifySteps } from "../../domain/verify-order.ts";
+import { type CheckStatus, tieToChecks } from "../../domain/machine-proof.ts";
 import { type DetectedChecks, detectChecks } from "../../domain/detect.ts";
 import { noIdentityDetail } from "../env-broken.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
@@ -607,6 +608,18 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       }
     }
     const notRunNote = notRun.length > 0 ? { notRun } : {};
+    // A criterion the reviewer left to the machine's checks is tied to what its check did: a failed check is a failed criterion.
+    const statusOf = (name: string): CheckStatus => {
+      const is = (other?: string) => (other ?? "").toLowerCase() === name.toLowerCase();
+      if (reports.some((r) => is(r.name) && r.skipped) || notRun.some(is)) return "not_run";
+      if (failed.some((r) => is(r.name))) return "failed";
+      if (flaky.some((f) => is(f.name))) return "flaky";
+      if (redOnBase.some((f) => is(f.name))) return "base";
+      return reports.some((r) => is(r.name) && r.ok === true) ? "passed" : "unknown";
+    };
+    const reviewResults = pack ? answerOf(pack.detail)?.results : undefined;
+    const tie = Array.isArray(reviewResults) ? tieToChecks(reviewResults, statusOf) : null;
+    const proofNote = tie && tie.proof.length > 0 ? { machineProof: tie.proof } : {};
     if (failed.length > 0) {
       const checkFindings: Finding[] = failed.map((r) => ({
         path: "",
@@ -619,7 +632,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         suggestion_code: null,
         confidence: 1,
       }));
-      const findings = [...reviewed, ...checkFindings];
+      const findings = [...reviewed, ...checkFindings, ...(tie?.findings ?? [])];
       const list = failed.map((r) => ({ name: r.name, cmd: r.cmd, tail: r.tail }));
       return {
         outcome: "fail",
@@ -632,6 +645,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           checks: reports,
           ...(redOnBase.length > 0 ? { redOnBase, base: baseSha } : {}),
           ...notRunNote,
+          ...(tie && tie.proof.length > 0 ? { results: tie.results } : {}),
+          ...proofNote,
         },
         findings,
         run: { transcriptPath },
@@ -691,7 +706,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     if (!pack) {
       return { outcome: "pass", detail: { step: "checks", note: "review: skipped (agents off)", checks: reports, ...coverageDetail, ...baseNote }, ...(coverageFindings.length > 0 ? { findings: coverageFindings } : {}), run: { transcriptPath } };
     }
-    return assemble(pack, [...reviewed, ...coverageFindings], { checks: reports, ...coverageDetail, ...classification, ...noTestsNote, ...baseNote });
+    // The review's results with the machine-proved ones tied to their checks: the verdict below reads these.
+    const tiedPack = tie && tie.proof.length > 0 ? { ...pack, detail: { ...pack.detail, answer: { ...answerOf(pack.detail), results: tie.results } } } : pack;
+    return assemble(tiedPack, [...reviewed, ...coverageFindings, ...(tie?.findings ?? [])], { checks: reports, ...coverageDetail, ...classification, ...noTestsNote, ...baseNote, ...proofNote });
   };
   /** One should_fix finding when the counted diff is over `size.hard_limit_loc`, unless an approved plan gate carries `keepWhole` (a person's recorded override). */
   const sizeFinding = async (context: StageContext, worktreePath: string | null | undefined, repoPath: string | null): Promise<Finding | null> => {
