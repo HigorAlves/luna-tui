@@ -2736,6 +2736,36 @@ describe("the token economy around a stage", () => {
     expect(asked[0]![1].escalation.facts).toContain("the loop guard stopped the run: the same test fails after each edit after 31 calls");
   });
 
+  describe("the repeat stop", () => {
+    const repeated = (tests: string[], over: Record<string, unknown> = {}) => ({
+      outcome: "fail" as const,
+      events: [{ at: new Date(0).toISOString(), kind: "economy.guard", payload: { action: "stop", calls: 40, cause: "repeat", failure: "aaaaaaaaaa", ...(tests.length ? { tests } : {}) } }],
+      detail: { error: `${LOOP_STUCK}: repeat, the same failure 5 times over 40 calls`, testsStep: { scenarioTests: [{ scenario: "S1", file: "web/cart.test.ts" }] }, ...over },
+    });
+
+    it("raises a test change, with no model asked and no retry, when the repeated failure is in locked tests", async () => {
+      const asked: unknown[] = [];
+      const ran: number[] = [];
+      const p = build(noEconomy(), async () => (ran.push(1), repeated(["web/cart.test.ts"])), async (...a: unknown[]) => (asked.push(a), { reason: { choice: "flaky_tests", confidence: 0.9 } }));
+      const id = await approvedCard(p);
+      expect(ran).toHaveLength(1);
+      expect(asked).toEqual([]);
+      const events = await p.events(id);
+      expect(events.some((e) => e.kind === "transition" && e.payload.to === "test_design" && e.payload.outcome === "test_change")).toBe(true);
+      expect(events.find((e) => e.kind === "build.test_change_request")?.payload).toMatchObject({ files: ["web/cart.test.ts"], request: expect.stringContaining("web/cart.test.ts") });
+    });
+
+    it("takes the too-complex path, as a fact with the evidence, when the repeated failure is not in locked tests", async () => {
+      const asked: unknown[] = [];
+      const p = build(noEconomy(), async () => repeated(["web/other.test.ts"]), async (...a: unknown[]) => (asked.push(a), { reason: { choice: "flaky_tests", confidence: 0.9 } }));
+      const id = await approvedCard(p);
+      expect(asked).toEqual([]);
+      expect((await p.get(id)).state).toBe("escalated");
+      const gate = (await p.approvals(id)).find((a) => a.kind === "escalated")!;
+      expect(gate.requested).toMatchObject({ escalation: "too_complex", escalationDecision: { reason: "too_complex", source: "fact" } });
+    });
+  });
+
   it("tells the economy each card that closes, with its repository's config and the proposer; with no proposer it tells nothing", async () => {
     const closed: unknown[][] = [];
     const economy: Economy = { ...noEconomy(), cardClosed: async (...a) => void closed.push(a) };

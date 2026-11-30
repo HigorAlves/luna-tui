@@ -112,6 +112,10 @@ export class LoopGuard {
     this.trackVerification(o);
     const s = this.segment;
 
+    // The repeat stop acts with no envelope and in record mode: the same failure again and again on one slice is a loop whatever a judge would say.
+    const repeated = this.repeatStop(o, call);
+    if (repeated) return repeated;
+
     const acting = this.input.mode === "on" && this.input.envelope !== null;
     const open = gateOpen(s);
     if (open && !this.gateSeen) {
@@ -168,6 +172,29 @@ export class LoopGuard {
     }
     this.emit({ kind: "economy.guard", payload: { action: "stop", ...payload } });
     this.stopped = { kind: "stop", reason: `${LOOP_STUCK}: ${cause}, the same failure ${this.run.repeatedFailures} times over ${this.run.turns} calls` };
+    return this.stopped;
+  }
+
+  /** How often each failure has shown since the slice last moved, and the test files the failing runs were given. */
+  private readonly sliceFailures = new Map<string, { n: number; tests: Set<string> }>();
+
+  /** Counts a failure on the current slice; the Nth time of the same one ends the run. A slice committed or turned green, or a test run that passes, starts the count again. */
+  private repeatStop(o: Observation, call: { tool: string; target: string }): GuardStep | null {
+    const limit = this.input.repeatStop ?? 0;
+    if (limit <= 0) return null;
+    if (/slice_set$/.test(call.tool) && /"status":"(?:committed|green)"/.test(call.target)) this.sliceFailures.clear();
+    if (o.failure === undefined) {
+      if ((o.testsRan === true || o.intent === "test") && o.errorClass === undefined) this.sliceFailures.clear();
+      return null;
+    }
+    const seen = this.sliceFailures.get(o.failure) ?? { n: 0, tests: new Set<string>() };
+    seen.n++;
+    for (const label of o.labels ?? []) if (seen.tests.size < 5) seen.tests.add(label);
+    this.sliceFailures.set(o.failure, seen);
+    if (seen.n < limit) return null;
+    const tests = [...seen.tests];
+    this.emit({ kind: "economy.guard", payload: { action: "stop", calls: this.run.turns, cause: "repeat", confidence: 1, failure: o.failure, ...(tests.length ? { tests } : {}) } });
+    this.stopped = { kind: "stop", reason: `${LOOP_STUCK}: repeat, the same failure ${seen.n} times over ${this.run.turns} calls` };
     return this.stopped;
   }
 

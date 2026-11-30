@@ -191,6 +191,7 @@ export function economy(store: EconomyStore, log: (line: string) => void = () =>
                     judgeConfidence: config.guard.judge_confidence,
                     redirects: config.guard.redirects,
                     backstopMult: config.guard.backstop_mult,
+                    repeatStop: config.guard.repeat_stop,
                   };
                 })()
               : undefined;

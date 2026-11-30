@@ -13,7 +13,7 @@ const config: EconomyConfig = {
   tool_prune: "propose",
   propose_every: 5,
   promote_cards: 5,
-  guard: { judge_confidence: 0.8, redirects: 1, backstop_mult: 1.5, envelope_min_samples: 5 },
+  guard: { judge_confidence: 0.8, redirects: 1, backstop_mult: 1.5, envelope_min_samples: 5, repeat_stop: 4 },
   prune: { runs: 10, min_cards: 2, cards: 5 },
 };
 
@@ -96,7 +96,12 @@ describe("economy.inputFor", () => {
 
   it("carries the config's settings", async () => {
     const guard = (await economy(fakeStore().store).inputFor("/r", "implementing", config, "t"))?.guard;
-    expect(guard).toMatchObject({ judgeConfidence: 0.8, redirects: 1, backstopMult: 1.5 });
+    expect(guard).toMatchObject({ judgeConfidence: 0.8, redirects: 1, backstopMult: 1.5, repeatStop: 4 });
+  });
+
+  it("sends the repeat stop with no envelope too: it acts without configuration", async () => {
+    const guard = (await economy(fakeStore().store).inputFor("/r", "implementing", config, "t"))?.guard;
+    expect(guard).toMatchObject({ mode: "record", envelope: null, repeatStop: 4 });
   });
 
   it("is undefined with the guard off and for a decision pack", async () => {

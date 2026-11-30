@@ -304,6 +304,7 @@ economy:
     redirects: 1
     backstop_mult: 2.5
     envelope_min_samples: 5
+    repeat_stop: 5
   prune:
     runs: 10
     min_cards: 2
@@ -320,7 +321,8 @@ economy:
 | `guard.judge_confidence` | 0.7 | 0 to 1 | The least confidence of a `loop_judge` verdict that the guard acts on. |
 | `guard.redirects` | 1 | whole number, 0 to 3 | The notes a run gets before the stop. `0` stops the run at the first stuck verdict. |
 | `guard.backstop_mult` | 2.5 | 1 to 10 | A stuck segment past the envelope times this number is stopped with no judge. |
-| `guard.envelope_min_samples` | 5 | whole number, 1 to 100 | The passing runs of a pack that the guard needs before it acts. Under it, the guard only records. |
+| `guard.envelope_min_samples` | 5 | whole number, 1 to 100 | The passing runs of a pack that the guard needs before it acts. Under it, the guard only records (the repeat stop below still acts). |
+| `guard.repeat_stop` | 5 | whole number, 0 to 50 | The same failure this many times on one slice ends the run, with or without an envelope. A slice committed or a passing test run starts the count again. If the failing tests are locked ones, Build asks to change them (a test change); otherwise the card stops as too complex with the evidence. `0` turns it off. |
 | `prune.runs` | 10 | whole number, 1 to 500 | The runs a tool must go unused over, across at least `prune.min_cards` cards, before the machine proposes it. |
 | `prune.min_cards` | 2 | whole number, 1 to 100 | The distinct cards that go with `prune.runs`. |
 | `prune.cards` | 5 | whole number, 1 to 100 | The machine also proposes a tool that went unused over this many distinct cards. |

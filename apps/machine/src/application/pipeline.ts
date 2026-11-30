@@ -3185,9 +3185,15 @@ export class Pipeline {
         const stopped = result.outcome === "fail" ? loopStop(result.detail?.error, result.events ?? []) : null;
         // A test_change sends the task back to test_design; verifying's tests, the ones
         // implementing says are wrong, must not stay locked in the branch meanwhile.
-        const revertFailed = stage === "implementing" && result.outcome === "test_change" ? await this.undoVerifyingTests(id) : null;
+        // The guard stopped the run on the same failure again and again, and the failing tests are locked ones: that is a request to change them, not a run that failed.
+        const lockedStop = stage === "implementing" && stopped?.cause === "repeat" && stopped.tests?.length ? await this.lockedTestsHit(id, stopped.tests) : [];
+        const lockedRequest = lockedStop.length > 0 ? `The loop guard saw the same failure ${stopped?.calls ? `over ${stopped.calls} calls ` : ""}in locked tests that cannot pass as they stand: ${lockedStop.join(", ")}. Only these tests need to change; every other test stays locked.` : "";
+        if (lockedStop.length > 0) await this.log(id, "build.test_change_request", { files: lockedStop, request: lockedRequest, by: "loop guard" }, null);
+        const revertFailed = stage === "implementing" && (result.outcome === "test_change" || lockedStop.length > 0) ? await this.undoVerifyingTests(id) : null;
         const planned: PipelineEvent = result.rateLimited
           ? { type: "rate_limited" }
+          : lockedStop.length > 0 && !revertFailed
+            ? { type: "stage_done", outcome: "test_change", reason: lockedRequest }
           : secondScopeRed
             ? { type: "stage_done", outcome: "escalated", reason: `the scope check failed twice on this card: ${typeof result.detail?.error === "string" ? result.detail.error.slice(0, 300) : "files or tests outside the plan"}`, escalation: "undeclared_scope" }
           : (stuck ?? stopped ?? revertFailed)
@@ -3823,6 +3829,17 @@ export class Pipeline {
     return [...paths];
   }
 
+  /** Of the test files the loop guard named, those that are locked (the tests commit's files) and not unlocked since: the ones a person would have to approve changing. */
+  private async lockedTestsHit(id: string, named: readonly string[]): Promise<string[]> {
+    const events = await this.events(id);
+    const locked = new Set(events.filter((e) => e.kind === "stage.finished" && e.payload.stage === "implementing").flatMap((row) => {
+      const testsStep = objectOf(objectOf(row.payload.detail)?.testsStep);
+      return Array.isArray(testsStep?.scenarioTests) ? testsStep.scenarioTests.map((t) => String(objectOf(t)?.file ?? "")) : [];
+    }).filter(Boolean));
+    const unlocked = new Set(await this.unlockedTestsOf(id));
+    return [...new Set(named)].filter((file) => locked.has(file) && !unlocked.has(file));
+  }
+
   private async unlockedTestsOf(id: string): Promise<string[]> {
     const events = await this.events(id);
     const isFinishedBuild = (e: EventRow) => e.kind === "stage.finished" && e.payload.stage === "implementing";
@@ -3839,8 +3856,10 @@ export class Pipeline {
       const approvedAfter = events.slice(at + 1).some((x) => x.kind === "transition" && x.payload.from === "awaiting_approval" && x.payload.event === "approved");
       if (!approvedAfter) return;
       // The request is on the Build finish row just before this move.
-      const finished = events.slice(0, at).findLast((x) => isFinishedBuild(x) && typeof objectOf(x.payload.detail)?.request === "string");
-      for (const path of testPathsIn(String(objectOf(finished?.payload.detail)?.request ?? ""), locked)) unlocked.add(path);
+      // A request the loop guard raised on locked tests is a row of its own, logged after the finish row.
+      const finished = events.slice(0, at).findLast((x) => (isFinishedBuild(x) && typeof objectOf(x.payload.detail)?.request === "string") || (x.kind === "build.test_change_request" && typeof x.payload.request === "string"));
+      const request = finished?.kind === "build.test_change_request" ? finished.payload.request : objectOf(finished?.payload.detail)?.request;
+      for (const path of testPathsIn(String(request ?? ""), locked)) unlocked.add(path);
     });
     const approved = (await this.store.listApprovals(id)).findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
     const plan = Plan.safeParse(approved?.requested.plan);
@@ -3946,7 +3965,8 @@ export class Pipeline {
     // A test change the implementer asked for is evidence too: the planner and the person at the plan gate read the request.
     if (entry && entry.payload.outcome === "test_change") {
       const finished = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing");
-      const request = objectOf(finished?.payload.detail)?.request;
+      const guardRequest = (await this.events(id)).findLast((e) => e.kind === "build.test_change_request")?.payload.request;
+      const request = objectOf(finished?.payload.detail)?.request ?? guardRequest;
       return replanOf({ raisedBy: "implementing (a test change)", reason: typeof request === "string" ? `The implementer asks to change a locked test: ${request}` : "the implementer asks to change a locked test", finished: null });
     }
     if (!entry || entry.payload.escalation !== "plan_wrong" || typeof entry.payload.from !== "string") return null;

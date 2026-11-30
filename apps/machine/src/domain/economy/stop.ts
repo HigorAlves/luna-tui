@@ -9,6 +9,8 @@ export interface LoopStop {
   cause: string;
   failure?: string;
   calls: number;
+  /** The test files the repeated failure was in, when the guard knew them. */
+  tests?: string[];
 }
 
 export function loopStop(error: unknown, events: { at?: string; kind: string; payload: Record<string, unknown> }[]): LoopStop | null {
@@ -17,7 +19,7 @@ export function loopStop(error: unknown, events: { at?: string; kind: string; pa
   for (const e of events) {
     if (!/^(stage\.)?economy\.guard$/.test(e.kind) || e.payload.action !== "stop") continue;
     const stop = EconomyGuardEvent.safeParse(e.payload);
-    if (stop.success && stop.data.cause !== undefined) return { cause: stop.data.cause, ...(stop.data.failure !== undefined ? { failure: stop.data.failure } : {}), calls: stop.data.calls };
+    if (stop.success && stop.data.cause !== undefined) return { cause: stop.data.cause, ...(stop.data.failure !== undefined ? { failure: stop.data.failure } : {}), calls: stop.data.calls, ...(stop.data.tests?.length ? { tests: stop.data.tests } : {}) };
   }
   const rest = error.slice(LOOP_STUCK.length).replace(/^:\s*/, "");
   const parsed = /^(.*?), the same failure \d+ times over (\d+) calls\s*$/s.exec(rest);
