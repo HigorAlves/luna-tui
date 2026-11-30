@@ -100,11 +100,29 @@ export class PrDesk implements PrDeskPort {
     if (!originOf || !push) throw new PushFailedError("this machine cannot push: no git is wired to the PR desk");
     const slug = await originOf(cwd);
     if (!slug) throw new PushFailedError(`"${input.path}" has no GitHub origin to push to`);
+    await this.refuseProtected(slug, input.branch, input.base);
     const failed = await push(input.branch, cwd);
     if (failed) throw new PushFailedError(failed);
     const open = await this.options.github.findPr(slug, input.branch);
     if (open) return open;
     return this.options.github.openPr(slug, { title: input.title, body: input.body, head: input.branch, draft: input.draft, ...(input.base ? { base: input.base } : {}) });
+  }
+
+  /** The pushes that would land on a branch nobody opens a PR from, refused before git runs: HEAD, the PR's own base and the
+   *  repository's default branch. A default branch that cannot be read refuses too, since this could be it. */
+  private async refuseProtected(slug: string, branch: string, base: string | undefined): Promise<void> {
+    const refuse = (why: string): never => {
+      throw new PushFailedError(`nothing was pushed: ${why}`);
+    };
+    // Compared without case: on a case-insensitive disk git finds `main` under `Main`.
+    const name = branch.toLowerCase();
+    if (name === "head") refuse(`"${branch}" is not a branch of yours; name the branch to push`);
+    // `refs/heads/main` and `heads/main` are main under another name.
+    if (/^(refs|heads)\//.test(name)) refuse(`name the branch without "${branch.split("/")[0]}/"`);
+    if (branch === base) refuse(`"${branch}" is the PR's own base`);
+    const fallback = await this.options.github.defaultBranch(slug);
+    if (fallback === null) refuse(`the default branch of ${slug} could not be read, so "${branch}" might be it`);
+    if (name === fallback!.toLowerCase()) refuse(`"${branch}" is the default branch of ${slug}; push a branch of its own`);
   }
 
   async inside(path: string): Promise<string> {

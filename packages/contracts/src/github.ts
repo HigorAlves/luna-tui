@@ -169,17 +169,20 @@ export interface IssueHit {
 export const IssueKind = z.enum(["pr", "issue"]);
 export type IssueKind = z.infer<typeof IssueKind>;
 
-/** A branch name git takes as a name and never as an option: letters, digits and `. _ / -`, never starting with `-`
- *  or `/`, no `..` or `//`, not ending in `/` or `.lock`. `--mirror` passed as a branch would make a push delete the
- *  remote's other branches. */
+/** A branch name git takes as a name and never as something else: never an option (a leading `-`; `--mirror` passed as a branch
+ *  would make a push delete the remote's other branches), never a forced push (a leading `+`) or HEAD's short name (`@`), no
+ *  whitespace or control characters, none of `~^:?*[\`, no `..`, `@{` or `//`, no leading `/`, no trailing `/`, `.` or `.lock`. */
 export function isSafeBranch(branch: string): boolean {
   return (
-    /^[\w./-]{1,255}$/.test(branch) &&
-    !branch.startsWith("-") &&
-    !branch.startsWith("/") &&
-    !branch.endsWith("/") &&
-    !branch.endsWith(".lock") &&
+    branch.length >= 1 &&
+    branch.length <= 255 &&
+    // eslint-disable-next-line no-control-regex
+    !/[\s\u0000-\u001f\u007f~^:?*[\\]/.test(branch) &&
+    branch !== "@" &&
+    !/^[-+/]/.test(branch) &&
+    !/(\/|\.|\.lock)$/.test(branch) &&
     !branch.includes("..") &&
+    !branch.includes("@{") &&
     !branch.includes("//")
   );
 }
@@ -187,7 +190,7 @@ export function isSafeBranch(branch: string): boolean {
 /** `POST /github/pr`: push a branch of a checkout under the machine's repositories folder and open its PR. */
 export const OpenPrInput = z.object({
   path: z.string().min(1),
-  branch: z.string().refine(isSafeBranch, "branch: letters, digits and . _ / -, never starting with - or /, no .., not ending in / or .lock"),
+  branch: z.string().refine(isSafeBranch, "branch: not a name git takes (no leading -, + or /, no spaces or ~^:?*[\\, no .., @{ or //, not ending in /, . or .lock)"),
   title: z.string().min(1).max(256),
   body: z.string().max(65_536).default(""),
   base: z.string().min(1).max(255).optional(),

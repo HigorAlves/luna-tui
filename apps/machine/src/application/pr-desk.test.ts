@@ -101,6 +101,7 @@ describe("PrDesk.openPr: push a local branch and open its PR", () => {
     const { reposDir, inside } = repos();
     const pushed: string[] = [];
     const github = fakeGitHub({
+      defaultBranch: async () => "main",
       findPr: async () => null,
       openPr: async (_slug, pr) => ({ url: "https://github.com/o/a/pull/5", number: 5, isDraft: pr.draft }),
     });
@@ -112,14 +113,14 @@ describe("PrDesk.openPr: push a local branch and open its PR", () => {
     expect(got).toEqual({ url: "https://github.com/o/a/pull/5", number: 5, isDraft: false });
     expect(pushed).toEqual([`feat/x@${inside}`]);
     expect(github.calls.find((c) => c[0] === "openPr")).toEqual(["openPr", "o/a", { title: "Feat", body: "Body", head: "feat/x", draft: false }]);
-    const existing = fakeGitHub({ findPr: async () => ({ url: "https://github.com/o/a/pull/2", number: 2, isDraft: false }) });
+    const existing = fakeGitHub({ defaultBranch: async () => "main", findPr: async () => ({ url: "https://github.com/o/a/pull/2", number: 2, isDraft: false }) });
     const again = new PrDesk({ github: existing, reposDir, originOf: async () => "o/a", push: async () => null });
     expect(await again.openPr({ path: inside, branch: "feat/x", title: "Feat", body: "Body", draft: false })).toMatchObject({ number: 2 });
   });
 
   it("refuses a folder outside the repositories the machine sees, a symlink out included, and says why a push failed", async () => {
     const { reposDir, inside, outside, root } = repos();
-    const github = fakeGitHub({ findPr: async () => null });
+    const github = fakeGitHub({ defaultBranch: async () => "main", findPr: async () => null });
     const desk = new PrDesk({ github, reposDir, originOf: async () => "o/a", push: async () => "git push failed: rejected" });
     await expect(desk.openPr({ path: outside, branch: "b", title: "t", body: "", draft: false })).rejects.toBeInstanceOf(OutsideReposError);
     const link = join(reposDir, "sneaky");
@@ -143,5 +144,38 @@ describe("PrDesk.openPr: push a local branch and open its PR", () => {
     const { reposDir, inside } = repos();
     const desk = new PrDesk({ github: fakeGitHub(), reposDir, originOf: async () => null, push: async () => null });
     await expect(desk.openPr({ path: inside, branch: "b", title: "t", body: "", draft: false })).rejects.toThrow(/no GitHub origin/);
+  });
+});
+
+describe("PrDesk.openPr: refused before anything is pushed", () => {
+  const input = { title: "Feat", body: "", draft: false };
+  const setup = (defaultBranch: () => Promise<string | null> = async () => "trunk") => {
+    const { reposDir, inside } = repos();
+    const pushed: string[] = [];
+    const github = fakeGitHub({ defaultBranch, findPr: async () => null, openPr: async () => ({ url: "u", number: 1, isDraft: false }) });
+    const desk = new PrDesk({ github, reposDir, originOf: async () => "o/a", push: async (branch) => (pushed.push(branch), null) });
+    return { desk, inside, pushed };
+  };
+
+  it("refuses the default branch, however it is spelled, and HEAD", async () => {
+    const { desk, inside, pushed } = setup();
+    for (const branch of ["trunk", "Trunk", "HEAD", "head", "@", "refs/heads/trunk", "heads/trunk", "+trunk"]) {
+      await expect(desk.openPr({ ...input, path: inside, branch }), branch).rejects.toBeInstanceOf(PushFailedError);
+    }
+    expect(pushed).toEqual([]);
+  });
+
+  it("refuses a branch that is its own base", async () => {
+    const { desk, inside, pushed } = setup();
+    await expect(desk.openPr({ ...input, path: inside, branch: "release", base: "release" })).rejects.toThrow(/base/);
+    expect(pushed).toEqual([]);
+  });
+
+  it("pushes nothing when the default branch cannot be read", async () => {
+    for (const unread of [async () => null, async () => Promise.reject(new Error("boom"))]) {
+      const { desk, inside, pushed } = setup(unread);
+      await expect(desk.openPr({ ...input, path: inside, branch: "feat/x" })).rejects.toThrow();
+      expect(pushed).toEqual([]);
+    }
   });
 });
