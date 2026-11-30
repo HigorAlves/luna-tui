@@ -1,13 +1,17 @@
 import type { IssueHit, OpenPrInput, PrDetail, PrLink } from "@hardness/contracts";
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { GitHubError } from "../../application/github.ts";
 import { Pipeline } from "../../application/pipeline.ts";
-import { OutsideReposError, type PrDeskPort, PushFailedError } from "../../application/pr-desk.ts";
-import { NoPullError } from "../../application/pulls.ts";
+import { OutsideReposError, PrDesk, type PrDeskPort, PushFailedError } from "../../application/pr-desk.ts";
+import { GitHubPulls, NoPullError } from "../../application/pulls.ts";
 import { StubStages } from "../../application/stages/stubs.ts";
 import { freshTestDatabase } from "../../test/database.ts";
+import { fakeGitHub } from "../../test/github.ts";
 import { createApp } from "./app.ts";
 import { Bus } from "./bus.ts";
 
@@ -86,6 +90,10 @@ function fakeDesk(): PrDeskPort & { did: string[] } {
       did.push(`open ${input.path} ${input.branch} draft=${input.draft}`);
       return { url: "https://github.com/o/a/pull/9", number: 9, isDraft: input.draft };
     },
+    async cloneDest(dest) {
+      if (!dest.startsWith("/repos/")) throw new OutsideReposError(dest, "/repos");
+      return dest;
+    },
     async inside(path) {
       if (!path.startsWith("/repos/")) throw new OutsideReposError(path, "/repos");
       return path;
@@ -158,12 +166,39 @@ describe("one PR on demand over HTTP", () => {
 
   it("refuses a clone into a folder outside the one the machine sees, a `..` name included", async () => {
     const pulls = { clone: async () => undefined } as never;
-    const app = createApp({ db, pipeline, bus: new Bus(), prDesk: fakeDesk(), pulls });
+    const app = createApp({ db, pipeline, bus: new Bus(), prDesk: new PrDesk({ github: fakeGitHub(), reposDir: "/repos" }), pulls });
     for (const dest of ["/elsewhere/b", "/repos/..", "/repos/a/.."]) {
       const got = await app.request("/github/clone", post({ repo: "o/b", dest }));
       expect(got.status, dest).toBe(400);
       expect(await got.json()).toMatchObject({ error: "outside_repos" });
     }
+  });
+
+  it("clones nothing through a symlink and `..`, and says a missing parent is missing", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "clone-")));
+    const reposDir = join(root, "repos");
+    mkdirSync(join(root, "out", "deep"), { recursive: true });
+    mkdirSync(reposDir);
+    symlinkSync(join(root, "out", "deep"), join(reposDir, "link"));
+    const ran: string[][] = [];
+    const pulls = new GitHubPulls({
+      github: fakeGitHub(),
+      intervalMs: 1,
+      allIntervalMs: 1,
+      resolveRepo: async () => null,
+      findTask: async () => null,
+      publish: () => {},
+      publishAll: () => {},
+      exec: async (_command, args) => (ran.push(args), { code: 0, stdout: "", stderr: "" }),
+    });
+    const app = createApp({ db, pipeline, bus: new Bus(), pulls, prDesk: new PrDesk({ github: fakeGitHub(), reposDir }) });
+    const escape = await app.request("/github/clone", post({ repo: "o/b", dest: `${reposDir}/link/../x` }));
+    expect(escape.status).toBe(400);
+    expect(await escape.json()).toMatchObject({ error: "outside_repos" });
+    const missing = await app.request("/github/clone", post({ repo: "o/b", dest: `${reposDir}/missing/x` }));
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toMatchObject({ error: "invalid_request", message: expect.stringContaining("parent") });
+    expect(ran).toEqual([]);
   });
 
   it("answers 404 for every desk route when the machine has none", async () => {

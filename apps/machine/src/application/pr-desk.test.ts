@@ -179,3 +179,36 @@ describe("PrDesk.openPr: refused before anything is pushed", () => {
     }
   });
 });
+
+describe("PrDesk.cloneDest: where a clone may be made", () => {
+  const setup = () => {
+    const { reposDir, root, inside, outside } = repos();
+    const desk = new PrDesk({ github: fakeGitHub(), reposDir });
+    return { desk, reposDir, root, inside, outside };
+  };
+
+  it("takes a plain folder under the repositories, one whose parent is missing included", async () => {
+    const { desk, reposDir } = setup();
+    expect(await desk.cloneDest(join(reposDir, "new"))).toBe(join(reposDir, "new"));
+    // A parent that is not there is the clone's to refuse, in its own words: it is not "outside".
+    expect(await desk.cloneDest(join(reposDir, "missing", "new"))).toBe(join(reposDir, "missing", "new"));
+  });
+
+  it("refuses a path git would walk differently than it reads: `..` after a symlink out", async () => {
+    const { desk, reposDir, outside } = setup();
+    mkdirSync(join(outside, "deep"));
+    symlinkSync(join(outside, "deep"), join(reposDir, "link"));
+    for (const dest of [`${reposDir}/link/../x`, `${reposDir}/a/./x`, `${reposDir}/x/`, `${reposDir}//x`, "relative/x"]) {
+      await expect(desk.cloneDest(dest), dest).rejects.toBeInstanceOf(OutsideReposError);
+    }
+  });
+
+  it("refuses a folder that resolves outside: through a symlinked parent, a symlink itself, or a missing parent out there", async () => {
+    const { desk, reposDir, outside, root } = setup();
+    symlinkSync(outside, join(reposDir, "out"));
+    symlinkSync(join(root, "nowhere"), join(reposDir, "dangling"));
+    for (const dest of [join(reposDir, "out", "x"), join(reposDir, "out"), join(reposDir, "dangling"), join(outside, "missing", "x"), join(root, "x"), reposDir]) {
+      await expect(desk.cloneDest(dest), dest).rejects.toBeInstanceOf(OutsideReposError);
+    }
+  });
+});

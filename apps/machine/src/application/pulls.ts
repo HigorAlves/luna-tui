@@ -405,6 +405,8 @@ export class GitHubPulls implements PullsPort {
       this.cloning = this.cloning.then(() => this.pollAfterClone());
       return;
     }
+    // Looked at again right before registering, with nothing awaited between: another request for this folder may have registered meanwhile.
+    if (this.isCloning(dest)) throw new CloneError(`already cloning into "${dest}"`);
     const started = this.now();
     this.clones.set(dest, { repo, dest, state: "cloning", startedAt: started.toISOString(), finishedAt: null, error: null });
     console.log(`clone: ${repo} into ${dest} started`);

@@ -2,8 +2,8 @@
 // tab, Ready for review, the open PR of a branch, a search for mentions, and a local branch pushed
 // with its PR opened. Every call is a person's click in the client; nothing here runs by itself.
 import { type IssueHit, type IssueKind, type OpenPrInput, type PrDetail, type PrLink, isSafeBranch } from "@hardness/contracts";
-import { realpath } from "node:fs/promises";
-import { isAbsolute, relative, sep } from "node:path";
+import { lstat, realpath } from "node:fs/promises";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { fromGraphQl } from "../domain/pull-request.ts";
 import type { GitHub } from "./github.ts";
@@ -11,8 +11,8 @@ import { NoPullError } from "./pulls.ts";
 
 /** A folder the machine cannot see: only checkouts under its repositories folder are mounted into it. */
 export class OutsideReposError extends Error {
-  constructor(path: string, reposDir: string) {
-    super(`"${path}" is not under ${reposDir}, the folder the machine can see`);
+  constructor(path: string, reposDir: string, why = `"${path}" is not under ${reposDir}, the folder the machine can see`) {
+    super(why);
     this.name = "OutsideReposError";
   }
 }
@@ -46,7 +46,15 @@ export interface PrDeskPort {
   openPr(input: OpenPrInput): Promise<PrLink>;
   /** Throws OutsideReposError unless `path` resolves to the repositories folder or inside it; answers the resolved path. */
   inside(path: string): Promise<string>;
+  /** Throws OutsideReposError unless a clone into `dest` stays inside the repositories folder; answers the path to clone into. A missing parent passes: the clone refuses it. */
+  cloneDest(dest: string): Promise<string>;
 }
+
+/** Whether `path` is `root` or inside it; both already resolved. */
+const within = (root: string, path: string): boolean => {
+  const rel = relative(root, path);
+  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+};
 
 export class PrDesk implements PrDeskPort {
   constructor(private readonly options: PrDeskOptions) {}
@@ -131,8 +139,23 @@ export class PrDesk implements PrDeskPort {
     // Both sides resolved, so a symlink under the folder that points out of it is out.
     const [real, root] = await Promise.all([realpath(path).catch(() => null), realpath(reposDir).catch(() => reposDir)]);
     if (real === null) throw new OutsideReposError(path, reposDir);
-    const rel = relative(root, real);
-    if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new OutsideReposError(path, reposDir);
+    if (!within(root, real)) throw new OutsideReposError(path, reposDir);
     return real;
+  }
+
+  async cloneDest(dest: string): Promise<string> {
+    const { reposDir } = this.options;
+    // git walks `link/..` through the link's target, not as the text reads: only a path with nothing to normalise is taken.
+    if (!isAbsolute(dest) || resolve(dest) !== dest) {
+      throw new OutsideReposError(dest, reposDir, `"${dest}" is not a plain absolute path: send it without "..", "." or a trailing "/"`);
+    }
+    const root = await realpath(reposDir).catch(() => reposDir);
+    // What is there already says where the clone would land: `dest` itself, else the nearest folder above it.
+    let at = dest;
+    while (at !== dirname(at) && !(await lstat(at).catch(() => null))) at = dirname(at);
+    // Null for a symlink that points nowhere: where it would lead cannot be told.
+    const real = await realpath(at).catch(() => null);
+    if (real === null || !within(root, real) || (at === dest && real === root)) throw new OutsideReposError(dest, reposDir);
+    return dest;
   }
 }

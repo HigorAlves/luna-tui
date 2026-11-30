@@ -598,3 +598,20 @@ describe("GitHubPulls clone progress", () => {
     expect(pulls.isCloning(dest)).toBe(false);
   });
 });
+
+describe("GitHubPulls.clone: two at once", () => {
+  it("takes one of two clones asked for the same folder at the same time", async () => {
+    let land = () => {};
+    const held = new Promise<void>((resolve) => (land = resolve));
+    const ran: string[][] = [];
+    // git takes a while, as it does: the first clone is still running when the second has looked.
+    const { pulls } = setup({ hits: [], nodes: {} }, { exec: async (_command, args) => (ran.push(args), await held, { code: 0, stdout: "", stderr: "" }) });
+    const dest = join(tmpdir(), `luna-race-${process.pid}-${Date.now()}`);
+    const got = await Promise.allSettled([pulls.clone("o/b", dest), pulls.clone("o/b", dest)]);
+    land();
+    await pulls.cloning;
+    expect(got.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(ran.filter((c) => c.includes("clone"))).toHaveLength(1);
+    expect(pulls.snapshot.clones).toMatchObject([{ dest, state: "done" }]);
+  });
+});
