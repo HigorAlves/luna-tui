@@ -1744,6 +1744,28 @@ describe("sandbox environment errors on the agent path", () => {
   });
 });
 
+describe("the sandbox size against the Docker host", () => {
+  const sized = (run: SandboxRun) => run.limits;
+
+  it("says in a `limits` event what the container asked for, what it was given and what the host has, when the host is smaller", async () => {
+    const host = { cpus: 2, memoryGb: 3 };
+    const seen: unknown[] = [];
+    const d: AgentDeps = { ...deps(async (run) => (seen.push(sized(run)), fakeSandbox(output())(run))), hostCapacity: () => host };
+    const result = await runAgent(d, context("triage"), "triage");
+    expect(seen[0]).toMatchObject({ cpu: 1, memoryGb: 2 });
+    const row = result.events?.find((e) => e.kind === "limits" && e.payload.sandbox)?.payload as { sandbox: { asked: unknown; given: unknown; host: unknown } } | undefined;
+    expect(row?.sandbox.host).toEqual(host);
+    expect(row?.sandbox.given).toEqual({ cpu: 1, memoryGb: 2 });
+    expect(row?.sandbox.asked).toMatchObject({ cpu: expect.any(Number), memoryGb: expect.any(Number) });
+  });
+
+  it("says nothing when the host was not read or can give what was asked", async () => {
+    const plain = await runAgent(deps(fakeSandbox(output())), context("triage"), "triage");
+    const roomy = await runAgent({ ...deps(fakeSandbox(output())), hostCapacity: () => ({ cpus: 64, memoryGb: 256 }) }, context("triage"), "triage");
+    for (const result of [plain, roomy]) expect(result.events?.some((e) => e.kind === "limits" && e.payload.sandbox)).toBe(false);
+  });
+});
+
 describe("the machine's install before a writable stage", () => {
   const outcome = { ok: true as const, ran: ["pnpm install --frozen-lockfile --ignore-scripts"], notes: ["restored tracked files the install changed (package.json)"], blocked: [{ host: "x.example.com", port: 443, via: "connect" as const, reason: "not_listed", count: 1 }] };
 

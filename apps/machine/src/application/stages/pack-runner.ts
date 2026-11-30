@@ -53,7 +53,7 @@ import { redactFiles } from "../../adapters/fs/redact-files.ts";
 import { saveKept } from "../kept-sandboxes.ts";
 import { LOCKFILES, envOf } from "../../domain/env-hash.ts";
 import { safe } from "../../domain/evidence-markdown.ts";
-import { sandboxSizeOf } from "../../domain/sandbox-bounds.ts";
+import { type HostCapacity, fitToHost, sandboxSizeOf } from "../../domain/sandbox-bounds.ts";
 import { trustOf, untrustedNote } from "../../domain/trust.ts";
 import { envBrokenDetail } from "../env-broken.ts";
 import { type DetectedChecks, detectChecks } from "../../domain/detect.ts";
@@ -123,6 +123,8 @@ export interface AgentDeps {
   detect?: (worktreePath: string) => Promise<DetectedChecks>;
   /** Each repo's luna.yaml; one store is shared so a bad edit warns once. */
   policies?: PolicyStore;
+  /** What the Docker host has (read once at boot); absent or null, no size is compared with it. */
+  hostCapacity?: () => HostCapacity | null;
   /** The task's record (last implementing ledger, every run): implementing resumes its ledger from it, the retro reads it. */
   history?: (taskId: string) => Promise<{ ledger: Ledger | null; runs: RunSummary[] }>;
   /** The machine's code graphs: a repo's current one is mounted read-only at /graph in every stage. */
@@ -397,7 +399,9 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   for (const line of policy.bounds?.notes ?? []) await context.note?.(line).catch(() => {});
   // A GitHub card from outside the repository's own people: its own cache volume and the policy's runtime for it. Said once on the task.
   const trust = trustOf(task);
-  const size = sandboxSizeOf(policy, trust);
+  const asked = sandboxSizeOf(policy, trust);
+  // What the Docker host can give: a size above it is held to it (docker.ts holds every container to it again), and the event below says so.
+  const { size, clamped } = fitToHost(asked, deps.hostCapacity?.() ?? null);
   if (trust === "untrusted" && !untrustedNoted.has(task.id)) {
     untrustedNoted.add(task.id);
     await context.note?.(untrustedNote(size)).catch(() => {});
@@ -598,6 +602,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // What the run's turns and time came to and why (the card's size, the repo's luna.yaml, or the pack's default), said as an event so the board can show it.
   const applied = limitsFor({ pack, ...((extra.plan?.slices ?? input.plan?.slices) ? { slices: (extra.plan?.slices ?? input.plan?.slices)! } : {}), approvals: context.approvals, ...(policy.limits ? { repo: policy.limits } : {}) });
   if (applied.by !== "default") engineEvents.push({ at: new Date().toISOString(), kind: "limits", payload: { pack, maxTurns: input.limits.maxTurns, timeoutMs: input.limits.timeoutMs, by: applied.by } });
+
+  if (clamped) engineEvents.push({ at: new Date().toISOString(), kind: "limits", payload: { pack, sandbox: clamped } });
 
   // The implementer's helper (RFC 0013, phase 5): whether it may hand a UI slice to the ui-designer, from the machine's own facts.
   const delegating = pack === "implementing" && !extra.checkout && writableHelper(PACKS.implementing) !== null;

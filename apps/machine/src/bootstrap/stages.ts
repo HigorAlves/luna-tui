@@ -66,7 +66,7 @@ import { type Trust, trustOf } from "../domain/trust.ts";
 import { runtimeChecker } from "../adapters/docker/runtimes.ts";
 import { seccompChecker } from "../adapters/docker/seccomp.ts";
 import { randomUUID } from "node:crypto";
-import { execInSandbox, imageExists, imageId, imageLabel, removeLeftoverContainers, runSandbox, sandboxExecutor, setSecretsRoot } from "../adapters/docker/docker.ts";
+import { execInSandbox, imageExists, imageId, imageLabel, readHostCapacity, hostCapacity, removeLeftoverContainers, runSandbox, sandboxExecutor, setHostCapacity, setSecretsRoot } from "../adapters/docker/docker.ts";
 import { removeLeftoverApps } from "../adapters/docker/app.ts";
 import { openCardNetwork, openPlainNetwork, removeLeftoverNetworks } from "../adapters/docker/egress.ts";
 import { startServices } from "../adapters/docker/services.ts";
@@ -259,6 +259,8 @@ export async function buildRealStages(
   const secrets = repoSecrets({ home: homedir() });
   // The secret files of a check, a seed, a deploy and the app live under the state dir (the host daemon mounts them, also when the machine is a container); a killed machine leaves none behind.
   setSecretsRoot(join(config.stateDir, "run-secrets"));
+  // What the Docker host has, read once: no container is asked for more than it can give (docker.ts `sandboxLimits`). Unread, every size stays as asked.
+  setHostCapacity(await readHostCapacity());
   rmSync(join(config.stateDir, "run-secrets"), { recursive: true, force: true });
   // ... the real token or a secret file a killed run left in its own folder goes too, but in recover(), which knows which runs still have a container.
   const sandboxChecks = sandboxExecutor({
@@ -360,6 +362,7 @@ export async function buildRealStages(
     image: config.runnerImage,
     ...(egress ? { egress } : {}),
     install,
+    hostCapacity,
     secrets,
     repoImages,
     imageId,
@@ -469,6 +472,7 @@ export async function buildRealStages(
         const swept = await runSweep(
           {
             exec: checksExec,
+            host: hostCapacity,
             gitIdentity,
             changedPaths: changedPaths,
             impact: async (repoPath, files) => {

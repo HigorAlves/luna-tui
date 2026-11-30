@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ExecResult } from "../process/exec.ts";
 import { RuntimeUnavailableError } from "./runtimes.ts";
-import { CACHE_ENV, SecretsMissingError, TELEMETRY_OFF_ENV, type RunDeps, cacheVolumeFor, hostUser, execInSandbox, runSandbox, sandboxArgs, sandboxExecArgs, sandboxExecutor, secretNameProblem, writeSecretFiles, type SandboxRun, tmpfsSizeMb } from "./docker.ts";
+import { CACHE_ENV, SecretsMissingError, TELEMETRY_OFF_ENV, readHostCapacity, setHostCapacity, type RunDeps, cacheVolumeFor, hostUser, execInSandbox, runSandbox, sandboxArgs, sandboxExecArgs, sandboxExecutor, secretNameProblem, writeSecretFiles, type SandboxRun, tmpfsSizeMb } from "./docker.ts";
 import { appArgs } from "./app.ts";
 import { EgressUnsupportedError } from "./egress.ts";
 
@@ -652,6 +652,35 @@ describe("telemetry off in every container", () => {
     expect(args.lastIndexOf("DO_NOT_TRACK=0")).toBeGreaterThan(args.lastIndexOf("DO_NOT_TRACK=1"));
     const stage = sandboxArgs(run({ extraEnv: { DO_NOT_TRACK: "0" } }), "/in", "/out");
     expect(stage.lastIndexOf("DO_NOT_TRACK=0")).toBeGreaterThan(stage.lastIndexOf("DO_NOT_TRACK=1"));
+  });
+});
+
+describe("the Docker host's capacity", () => {
+  afterEach(() => setHostCapacity(null));
+
+  it("is read from `docker info` once: CPUs and memory in gigabytes, and null when the daemon does not answer", async () => {
+    const ok = async () => ({ code: 0, stdout: '{"cpus":10,"memBytes":17179869184}', stderr: "" });
+    expect(await readHostCapacity(ok as never)).toEqual({ cpus: 10, memoryGb: 16 });
+    expect(await readHostCapacity((async () => ({ code: 1, stdout: "", stderr: "no" })) as never)).toBeNull();
+    expect(await readHostCapacity((async () => ({ code: 0, stdout: "not json", stderr: "" })) as never)).toBeNull();
+    expect(await readHostCapacity((async () => ({ code: 0, stdout: '{"cpus":0,"memBytes":0}', stderr: "" })) as never)).toBeNull();
+  });
+
+  it("clamps every container's --cpus and --memory to it, a stage and a check alike", () => {
+    setHostCapacity({ cpus: 10, memoryGb: 16 });
+    const big = { cpu: 16, memoryGb: 24 };
+    const stage = sandboxArgs(run({ limits: big }), "/in", "/out");
+    const check = sandboxExecArgs({ name: "c", image: "img", worktree: "/wt", argv: ["true"], limits: big } as never);
+    for (const args of [stage, check]) {
+      expect(args[args.indexOf("--memory") + 1]).toBe("14g");
+      expect(args[args.indexOf("--cpus") + 1]).toBe("9");
+    }
+  });
+
+  it("changes nothing when the host was not read", () => {
+    const args = sandboxArgs(run({ limits: { cpu: 16, memoryGb: 24 } }), "/in", "/out");
+    expect(args[args.indexOf("--memory") + 1]).toBe("24g");
+    expect(args[args.indexOf("--cpus") + 1]).toBe("16");
   });
 });
 

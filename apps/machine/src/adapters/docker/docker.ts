@@ -13,6 +13,7 @@ import type { ServiceSpec } from "@hardness/contracts";
 import type { CredentialMount, RunCredential } from "../credentials/index.ts";
 import { hostRedactor, secretRedactor } from "../../domain/redact-secrets.ts";
 import type { SecretStore } from "../../application/secrets.ts";
+import { type HostCapacity, fitToHost } from "../../domain/sandbox-bounds.ts";
 import { type BlockedRow, type CardNetwork, findCardNetwork, openCardNetwork } from "./egress.ts";
 import { runtimeChecker } from "./runtimes.ts";
 import { type ServiceHardening, type ServiceHost, hostArgs, serviceName, startServices } from "./services.ts";
@@ -43,9 +44,33 @@ export const INIT_ARGS = ["--init"];
 /** The container's /tmp: a quarter of its memory, 512 MB at least and 2 GB at most. It counts against the memory limit only as it fills, and
  *  a big monorepo's test runs need more than 512 MB of temp files (DISC-53: vitest filled a 12 GB container's 512 MB /tmp, ENOSPC). */
 export const tmpfsSizeMb = (size: SandboxSize = DEFAULT_SANDBOX_SIZE): number => Math.max(512, Math.min(2048, Math.round((size.memoryGb * 1024) / 4)));
-export const sandboxLimits = (size: SandboxSize = DEFAULT_SANDBOX_SIZE): string[] => ["--memory", `${size.memoryGb}g`, "--cpus", `${size.cpu}`, "--pids-limit", `${size.pids ?? 1024}`, ...(size.seccomp ? ["--security-opt", `seccomp=${size.seccomp}`] : []), ...(size.runtime ? ["--runtime", size.runtime] : [])];
+let host: HostCapacity | null = null;
+/** What the Docker host has, read once at boot; null (the default) leaves every size as the repository asked. */
+export function setHostCapacity(capacity: HostCapacity | null): void {
+  host = capacity;
+}
+export const hostCapacity = (): HostCapacity | null => host;
+/** The host's CPUs and memory from the daemon; null when it cannot be read, and then no size is clamped. */
+export async function readHostCapacity(run: typeof exec = exec): Promise<HostCapacity | null> {
+  try {
+    const info = await run("docker", ["info", "--format", '{"cpus":{{json .NCPU}},"memBytes":{{json .MemTotal}}}']);
+    if (info.code !== 0) return null;
+    const parsed = JSON.parse(info.stdout.trim()) as { cpus?: unknown; memBytes?: unknown };
+    if (typeof parsed.cpus !== "number" || typeof parsed.memBytes !== "number" || parsed.cpus < 1 || parsed.memBytes < 1) return null;
+    return { cpus: parsed.cpus, memoryGb: Math.floor(parsed.memBytes / 2 ** 30) };
+  } catch {
+    return null;
+  }
+}
+export const sandboxLimits = (asked: SandboxSize = DEFAULT_SANDBOX_SIZE): string[] => {
+  const size = fitToHost(asked, host).size;
+  return ["--memory", `${size.memoryGb}g`, "--cpus", `${size.cpu}`, "--pids-limit", `${size.pids ?? 1024}`, ...(size.seccomp ? ["--security-opt", `seccomp=${size.seccomp}`] : []), ...(size.runtime ? ["--runtime", size.runtime] : [])];
+};
 /** What the services beside a container take from its size: the same limits, capped where `serviceArgs` caps them. */
-export const serviceHardeningOf = (size: SandboxSize | undefined): ServiceHardening => ({ ...(size ? { cpu: size.cpu, memoryGb: size.memoryGb } : {}), ...(size?.pids ? { pids: size.pids } : {}), ...(size?.seccomp ? { seccomp: size.seccomp } : {}), ...(size?.runtime ? { runtime: size.runtime } : {}) });
+export const serviceHardeningOf = (asked: SandboxSize | undefined): ServiceHardening => {
+  const size = asked ? fitToHost(asked, host).size : asked;
+  return { ...(size ? { cpu: size.cpu, memoryGb: size.memoryGb } : {}), ...(size?.pids ? { pids: size.pids } : {}), ...(size?.seccomp ? { seccomp: size.seccomp } : {}), ...(size?.runtime ? { runtime: size.runtime } : {}) };
+};
 export const SANDBOX_LIMITS = sandboxLimits();
 /** `docker wait` gets this long past the stage's own timeout before the container is forced down. */
 const WAIT_GRACE_MS = 60_000;

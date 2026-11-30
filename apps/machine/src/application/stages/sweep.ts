@@ -203,9 +203,15 @@ export function sweepMemoryFor(): SweepMemory {
   };
 }
 
-type Exec = SessionExec<(command: string, args: string[], options: { cwd?: string; signal?: AbortSignal; timeoutMs?: number; env?: NodeJS.ProcessEnv; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; trust?: Trust }) => Promise<ExecResult & { blocked?: BlockedRow[] }>>;
+type Exec = SessionExec<(command: string, args: string[], options: { share?: { cpu: number; memory: number }; cwd?: string; signal?: AbortSignal; timeoutMs?: number; env?: NodeJS.ProcessEnv; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; trust?: Trust }) => Promise<ExecResult & { blocked?: BlockedRow[] }>>;
 
-type RunChecksOptions = { commands: readonly CheckCommand[]; exec: Exec; cwd: string; signal?: AbortSignal; env: NodeJS.ProcessEnv; services?: Record<string, ServiceSpec>; repoPath?: string; trust?: Trust; stage: string; timeoutMs: number; onBlocked?: (check: string, rows: BlockedRow[]) => void };
+/** How much more memory the one retry of a check that died of memory gets (the docker adapter holds it to what the host has). */
+export const MEMORY_RETRY_FACTOR = 2;
+const OUT_OF_MEMORY = /heap out of memory|JavaScript heap|Reached heap limit|Cannot allocate memory|OOMKilled|std::bad_alloc|out of memory/i;
+/** Whether a failed check died for lack of memory: killed (exit 137), or its output says it ran out. */
+export const diedOfMemory = (code: number, text: string): boolean => code !== 0 && (code === 137 || OUT_OF_MEMORY.test(text));
+
+type RunChecksOptions = { /** Names of checks that run with `MEMORY_RETRY_FACTOR` times the memory. */ moreMemory?: ReadonlySet<string>; commands: readonly CheckCommand[]; exec: Exec; cwd: string; signal?: AbortSignal; env: NodeJS.ProcessEnv; services?: Record<string, ServiceSpec>; repoPath?: string; trust?: Trust; stage: string; timeoutMs: number; onBlocked?: (check: string, rows: BlockedRow[]) => void };
 
 /** Runs the commands in order inside one budget of `timeoutMs`; a command that finds the budget spent is reported as failed and skipped.
  *  The repository's services start once for the whole pass (when the exec can open a session) and are removed when it ends, however it ends. */
@@ -233,7 +239,7 @@ async function runCommands(opts: RunChecksOptions): Promise<CheckRun> {
       result = { code: 1, stdout: "", stderr: "skipped: the checks budget ran out" };
       timedOut = true;
     } else {
-      result = await opts.exec(argv[0]!, argv.slice(1), { cwd: opts.cwd, ...(opts.signal ? { signal: opts.signal } : {}), timeoutMs: remaining, env: { ...opts.env, HARDNESS_STAGE: opts.stage }, ...(opts.services ? { services: opts.services } : {}), ...(opts.repoPath ? { repoPath: opts.repoPath } : {}), ...(opts.trust ? { trust: opts.trust } : {}), ...(secrets && secrets.length > 0 ? { secrets } : {}) });
+      result = await opts.exec(argv[0]!, argv.slice(1), { cwd: opts.cwd, ...(opts.signal ? { signal: opts.signal } : {}), timeoutMs: remaining, ...(opts.moreMemory?.has(name) ? { share: { cpu: 1, memory: MEMORY_RETRY_FACTOR } } : {}), env: { ...opts.env, HARDNESS_STAGE: opts.stage }, ...(opts.services ? { services: opts.services } : {}), ...(opts.repoPath ? { repoPath: opts.repoPath } : {}), ...(opts.trust ? { trust: opts.trust } : {}), ...(secrets && secrets.length > 0 ? { secrets } : {}) });
       timedOut = result.code !== 0 && Date.now() >= deadline;
     }
     const ms = Math.max(0, Date.now() - began);
@@ -264,6 +270,8 @@ export interface SweepDeps {
   /** The identity git resolves for the repository. A suite that commits needs one and the check container has no gitconfig: it gets this one, and with none the sweep escalates (as Verify does) rather than run as nobody. */
   gitIdentity?: (repoPath: string) => Promise<{ name: string; email: string } | null>;
   timeoutMs?: number;
+  /** What the Docker host has; a retry after a memory death gets more memory only when it is known. */
+  host?: () => { cpus: number; memoryGb: number } | null;
 }
 
 export interface SweepOutcome {
@@ -283,6 +291,8 @@ export interface SweepOutcome {
   key?: string;
   /** Each check's wall time in milliseconds, in the order they ran; absent on an outcome from before they were timed. */
   timings?: Array<{ name: string; ms: number }>;
+  /** Checks that died of memory and were run again with this many times the memory (held to the host's). */
+  memoryRetry?: Array<{ name: string; factor: number }>;
   /** The outcome is the one already found for this commit and these checks: nothing ran. */
   reused?: boolean;
 }
@@ -306,19 +316,23 @@ export async function runSweep(deps: SweepDeps, input: { worktree: string; repoP
   if (identity === null) return { status: "failed", ran: [], failed: [], escalated: noIdentityDetail(input.repoPath) };
   const env = identity ? { ...input.env, GIT_AUTHOR_NAME: identity.name, GIT_AUTHOR_EMAIL: identity.email, GIT_COMMITTER_NAME: identity.name, GIT_COMMITTER_EMAIL: identity.email } : input.env;
   const commands = selected.map(checkCommand);
-  const pass = (list: typeof commands) => runChecks({ commands: list, exec: deps.exec, cwd: input.worktree, ...(input.signal ? { signal: input.signal } : {}), env, services, repoPath: input.repoPath, ...(input.trust ? { trust: input.trust } : {}), stage: "implementing", timeoutMs: deps.timeoutMs ?? SWEEP_TIMEOUT_MS, ...(input.onBlocked ? { onBlocked: input.onBlocked } : {}) });
+  const pass = (list: typeof commands, moreMemory?: ReadonlySet<string>) => runChecks({ ...(moreMemory?.size ? { moreMemory } : {}), commands: list, exec: deps.exec, cwd: input.worktree, ...(input.signal ? { signal: input.signal } : {}), env, services, repoPath: input.repoPath, ...(input.trust ? { trust: input.trust } : {}), stage: "implementing", timeoutMs: deps.timeoutMs ?? SWEEP_TIMEOUT_MS, ...(input.onBlocked ? { onBlocked: input.onBlocked } : {}) });
   const signatureOf = (run: CheckRun, name: string): string | null => {
     const end = run.ended?.[name];
     return end ? environmentalSignature(end.code, end.text, end.timedOut) : null;
   };
   let run: CheckRun;
   let again: CheckRun | null = null;
+  let memoryRetry: NonNullable<SweepOutcome["memoryRetry"]> = [];
   try {
     run = await pass(commands);
     // A check the environment ended is run once more: a signal, a full disk or a busy daemon is often gone by then. Whatever it says the second time stands.
     const envNames = run.aborted ? [] : run.reports.filter((r) => !r.ok && signatureOf(run, r.name) !== null).map((r) => r.name);
     if (envNames.length > 0) {
-      again = await pass(commands.filter((c) => envNames.includes(c.name)));
+      // A check that died of memory gets more of it on this one retry, when the host is known; the docker adapter holds it to what the host has.
+      const oom = deps.host?.() ? new Set(envNames.filter((name) => diedOfMemory(run.ended?.[name]?.code ?? 0, run.ended?.[name]?.text ?? ""))) : new Set<string>();
+      memoryRetry = [...oom].map((name) => ({ name, factor: MEMORY_RETRY_FACTOR }));
+      again = await pass(commands.filter((c) => envNames.includes(c.name)), oom);
       // A missing tool stops a pass where it is: the checks after it never ran. When it is found the second time, the whole sweep runs once more.
       if (run.missingTool && !again.missingTool && !again.aborted) {
         run = await pass(commands);
@@ -344,5 +358,5 @@ export async function runSweep(deps: SweepDeps, input: { worktree: string; repoP
   }
   const missingTool = again ? again.missingTool : run.missingTool;
   const log = [...run.log, ...(again?.log ?? [])];
-  return { status: failed.length > 0 || environmental.length > 0 ? "failed" : "passed", ran: reports.map((r) => r.name), failed, log, timings: reports.flatMap((r) => (r.ms === undefined ? [] : [{ name: r.name, ms: r.ms }])), ...(environmental.length ? { environmental } : {}), ...(missingTool ? { missingTool } : {}), ...(run.aborted ? { aborted: true } : {}), ...(key ? { key } : {}) };
+  return { status: failed.length > 0 || environmental.length > 0 ? "failed" : "passed", ran: reports.map((r) => r.name), failed, log, timings: reports.flatMap((r) => (r.ms === undefined ? [] : [{ name: r.name, ms: r.ms }])), ...(memoryRetry.length ? { memoryRetry } : {}), ...(environmental.length ? { environmental } : {}), ...(missingTool ? { missingTool } : {}), ...(run.aborted ? { aborted: true } : {}), ...(key ? { key } : {}) };
 }
