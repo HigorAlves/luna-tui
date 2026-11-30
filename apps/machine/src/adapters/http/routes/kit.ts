@@ -59,8 +59,8 @@ export const fail = <S extends 400 | 404 | 409 | 422 | 429 | 500 | 502 | 503 | t
 
 /** GitHub refused (the error carries its status): a rate limit is 429 `github_rate_limited`, a refused token 502
  *  `github_unauthorized`, anything else 502 `github_failed`, each in GitHub's words. Never 500: the machine did not fail. */
-export function githubRefusal(c: Context, { status, message }: GitHubError) {
-  if (status === 429 || (status === 403 && /rate limit/i.test(message))) return fail(c, 429, "github_rate_limited", message);
+export function githubRefusal(c: Context, { status, message, graphqlType }: GitHubError) {
+  if (status === 429 || (status === 403 && /rate limit/i.test(message)) || graphqlType === "RATE_LIMITED" || graphqlType === "RATE_LIMIT") return fail(c, 429, "github_rate_limited", message);
   if (status === 401) return fail(c, 502, "github_unauthorized", message);
   return fail(c, 502, "github_failed", message);
 }

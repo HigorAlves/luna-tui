@@ -6,6 +6,7 @@ import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { GitHubError } from "../../application/github.ts";
+import { OctokitGitHub, type OctokitLike } from "../github/octokit.ts";
 import { Pipeline } from "../../application/pipeline.ts";
 import { OutsideReposError, PrDesk, type PrDeskPort, PushFailedError } from "../../application/pr-desk.ts";
 import { GitHubPulls, NoPullError } from "../../application/pulls.ts";
@@ -210,5 +211,34 @@ describe("one PR on demand over HTTP", () => {
   it("says on /health which folder the machine sees, for a client's clone and push", async () => {
     const app = createApp({ db, pipeline, bus: new Bus(), reposDir: "/Users/me/Developer" });
     expect(await (await app.request("/health")).json()).toMatchObject({ ok: true, reposDir: "/Users/me/Developer" });
+  });
+});
+
+describe("a GraphQL refusal, which carries no HTTP status", () => {
+  /** What Octokit throws for a GraphQL answer with errors. */
+  const refusing = (type: string | undefined, message: string) => {
+    const throws = async () => {
+      throw Object.assign(new Error(`Request failed due to following response errors:\n - ${message}`), { name: "GraphqlResponseError", errors: [{ type, message }] });
+    };
+    const github = new OctokitGitHub({ graphql: throws, rest: { users: { getAuthenticated: async () => ({ data: { login: "me" } }) }, teams: {} }, paginate: async () => [] } as unknown as OctokitLike);
+    return createApp({ db, pipeline, bus: new Bus(), prDesk: new PrDesk({ github, reposDir: "/r" }) });
+  };
+  const answer = async (type: string | undefined, message: string) => {
+    const got = await refusing(type, message).request("/github/prs/o/a/9");
+    return [got.status, ((await got.json()) as { error: string }).error];
+  };
+
+  it("404s a PR that is not there", async () => {
+    expect(await answer("NOT_FOUND", "Could not resolve to a PullRequest with the number of 9.")).toEqual([404, "no_pull"]);
+  });
+
+  it("429s a spent budget", async () => {
+    expect(await answer("RATE_LIMITED", "API rate limit exceeded")).toEqual([429, "github_rate_limited"]);
+    expect(await answer("RATE_LIMIT", "slow down")).toEqual([429, "github_rate_limited"]);
+  });
+
+  it("502s anything else as GitHub's refusal", async () => {
+    expect(await answer("FORBIDDEN", "Resource not accessible by personal access token")).toEqual([502, "github_failed"]);
+    expect(await answer(undefined, "Something went wrong")).toEqual([502, "github_failed"]);
   });
 });

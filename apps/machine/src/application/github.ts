@@ -10,10 +10,14 @@ import type { PrNode } from "../domain/pull-request.ts";
 export class GitHubError extends Error {
   /** GitHub's HTTP status when GitHub itself refused; absent for a failure the machine raised. */
   readonly status: number | undefined;
-  constructor(message: string, status?: number) {
+  /** The `type` of GitHub's first GraphQL error (`NOT_FOUND`, `RATE_LIMITED`, …), `UNKNOWN` when it names none: a GraphQL refusal
+   *  answers 200, so it has no HTTP status. Absent for anything else. */
+  readonly graphqlType: string | undefined;
+  constructor(message: string, status?: number, graphqlType?: string) {
     super(message);
     this.name = "GitHubError";
     this.status = status;
+    this.graphqlType = graphqlType;
   }
 }
 

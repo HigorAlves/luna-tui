@@ -108,7 +108,9 @@ async function call<T>(what: string, run: () => Promise<T>): Promise<T> {
     if (error instanceof GitHubError) throw error;
     const message = (error as { message?: string })?.message ?? String(error);
     const status = (error as { status?: number })?.status;
-    throw new GitHubError(`${what} failed${status ? ` (${status})` : ""}: ${message}`, status);
+    const errors = (error as { errors?: unknown })?.errors;
+    const graphql = (error as { name?: string })?.name === "GraphqlResponseError" && Array.isArray(errors) ? String((errors[0] as { type?: string } | undefined)?.type ?? "UNKNOWN") : undefined;
+    throw new GitHubError(`${what} failed${status ? ` (${status})` : ""}: ${message}`, status, graphql);
   }
 }
 

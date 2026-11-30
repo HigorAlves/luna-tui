@@ -6,7 +6,7 @@ import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { fromGraphQl } from "../domain/pull-request.ts";
-import type { GitHub } from "./github.ts";
+import { type GitHub, GitHubError } from "./github.ts";
 import { NoPullError } from "./pulls.ts";
 
 /** A folder the machine cannot see: only checkouts under its repositories folder are mounted into it. */
@@ -64,7 +64,12 @@ export class PrDesk implements PrDeskPort {
 
   async detail(repo: string, number: number): Promise<PrDetail> {
     const { github } = this.options;
-    const [node, me] = await Promise.all([github.prFacts(repo, number), github.viewer()]);
+    // GraphQL says a PR that is not there (or a repository the token cannot see) as an error, not as an empty answer.
+    const gone = (error: unknown): null => {
+      if (error instanceof GitHubError && error.graphqlType === "NOT_FOUND") return null;
+      throw error;
+    };
+    const [node, me] = await Promise.all([github.prFacts(repo, number).catch(gone), github.viewer()]);
     if (!node) throw new NoPullError(repo, number);
     const [merged, threads, reviews, files] = await Promise.all([
       github.prMerged(repo, number),
