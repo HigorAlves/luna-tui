@@ -93,6 +93,7 @@ describe("markdownToAdf", () => {
     expect(adfToMarkdown(markdownToAdf(md))).toBe("First line\n\n- one\n- two [https://x.y/z](https://x.y/z)\n\nLast");
     const rich = "## Criteria\n- [ ] a wrong password shows an error\n- [x] /login renders\n\n1. read **the spec**\n2. run `pnpm test`\n\nSee **the doc** at https://wiki/x";
     expect(adfToMarkdown(markdownToAdf(rich))).toBe("## Criteria\n\n- [ ] a wrong password shows an error\n- [x] /login renders\n\n1. read **the spec**\n2. run `pnpm test`\n\nSee **the doc** at [https://wiki/x](https://wiki/x)");
-    expect(markdownToAdf("").content).toEqual([paragraph(text(""))]);
+    // Jira refuses a text node with no text, so an empty document is an empty paragraph.
+    expect(markdownToAdf("").content).toEqual([paragraph()]);
   });
 });
