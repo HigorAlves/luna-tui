@@ -1162,6 +1162,8 @@ export const PlanContext = z.object({
       output: z.string().optional(),
       findings: z.array(z.string()).optional(),
       thread: z.string().optional(),
+      /** A whole review found the plan wrong: every request of it (the thread's words and the reader's summary), each flattened and capped by itself. */
+      requests: z.array(z.string()).optional(),
       /** A narrow test change: Build named locked tests, and the test designer answers only for these scenarios (`replaces` names the one each answer takes the place of). Everything else is locked. */
       only_tests: OnlyTests.optional(),
     })

@@ -26,6 +26,21 @@ describe("replanOf: the evidence a wrong plan goes back to the planner with", ()
     expect(kept).toContain("click (https\u200b://evil.example/x)");
   });
 
+  it("keeps every request of a review, each through postable() and capped by itself, so a long review loses none", () => {
+    const requests = Array.from({ length: 16 }, (_, i) => `src/f${i}.ts:${i + 1}: bo: request ${i} [x](https://evil.example/${i}) ${"word ".repeat(400)}`);
+    const { requests: kept } = replanOf({ raisedBy: "awaiting_ship", reason: "the review says the plan is wrong", finished: { detail: { thread: requests.join("\n\n"), requests } } });
+    expect(kept).toHaveLength(16);
+    expect(kept![15]).toContain("src/f15.ts:16: bo: request 15");
+    for (const one of kept!) {
+      expect(one.length).toBeLessThanOrEqual(REPLAN_THREAD_CAP);
+      expect(one).not.toMatch(/\]\(/);
+    }
+    // A ceiling on how many, and nothing that is not text.
+    const many = replanOf({ raisedBy: "awaiting_ship", reason: "r", finished: { detail: { requests: [...Array.from({ length: 80 }, (_, i) => `r${i}`), 7, "", null] } } });
+    expect(many.requests).toHaveLength(60);
+    expect(replanOf({ raisedBy: "awaiting_ship", reason: "r", finished: { detail: { thread: "one" } } }).requests).toBeUndefined();
+  });
+
   it("flattens and caps the reason and each finding, takes at most ten findings, and leaves out what is missing", () => {
     const many = Array.from({ length: 15 }, (_, i) => ({ title: `f${i} ${"y".repeat(400)}` }));
     const replan = replanOf({ raisedBy: "verifying", reason: `a\nb ${"z".repeat(900)}`, finished: { findings: many } });

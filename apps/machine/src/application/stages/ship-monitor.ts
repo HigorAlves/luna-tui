@@ -392,8 +392,13 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     const replan = (changes: Array<Pick<Change, "thread" | "quote"> & { asks?: string }>): StageResult => {
       const first = changes[0]!;
       const more = changes.length - 1;
-      const text = changes.map((c) => [...c.thread.comments.map((m) => `${plain(m.author, 80)}: ${plain(m.body, 4000)}`), ...(c.asks ? [`The reader's summary of what it asks: ${plain(c.asks, 300)}`] : [])].join("\n")).join("\n\n");
-      return escalated(`the review says the plan is wrong: ${first.quote}${more > 0 ? ` (and ${more} more request${more === 1 ? "" : "s"} of the same review go with it)` : ""}`, "plan_wrong", { thread: text.slice(0, 20_000) });
+      // One entry per request: where it is, what the reader says it asks (first, so a cap never cuts it), then the reviewer's own words.
+      const each = changes.map((c) => {
+        const where = c.thread.path ? `${c.thread.path}${c.thread.line ? `:${c.thread.line}` : ""}: ` : "";
+        const words = c.thread.comments.map((m) => `${plain(m.author, 80)}: ${plain(m.body, 4000)}`).join(" ");
+        return `${where}${c.asks ? `asks: ${plain(c.asks, 300)}. In the reviewer's words: ` : ""}${words}`;
+      });
+      return escalated(`the review says the plan is wrong: ${first.quote}${more > 0 ? ` (and ${more} more request${more === 1 ? "" : "s"} of the same review go with it)` : ""}`, "plan_wrong", { thread: each[0]!.slice(0, 20_000), requests: each });
     };
     /** A ceiling reached: the item stays unread, and the stop says how to raise it or what to do by hand. */
     const capped = (reason: string, key: "max_reads" | "max_replies" | "max_fix_rounds"): Outcome => ({

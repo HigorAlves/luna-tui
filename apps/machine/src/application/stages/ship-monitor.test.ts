@@ -827,7 +827,8 @@ describe("a review is one piece of work", () => {
     byBody(world, { "fix 1": { scope: "in_place" }, "fix 2": { scope: "re_plan" } });
     const { run } = review(world, { prThreads: async () => [threadFor(1), threadFor(2)] }, [inReview(1), inReview(2)]);
     const stopped = await run();
-    expect(stopped).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong", thread: expect.stringMatching(/fix 1[\s\S]*fix 2/) } });
+    // Every request goes to the planner as its own entry, so none is lost to a cap on the whole; the one thread is the first of them.
+    expect(stopped).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong", thread: expect.stringContaining("fix 1"), requests: [expect.stringContaining("fix 1"), expect.stringContaining("fix 2")] } });
     expect(String(stopped.detail?.reason)).toContain("1 more request");
     expect(world.runPack.mock.calls.map((c) => c[0])).not.toContain("addressing");
     expect((await cursorOf()).fixRounds).toBe(0);
