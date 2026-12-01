@@ -3,20 +3,18 @@ import { FACTORY_DEFAULTS, type TicketContext, isTerminal } from "@hardness/cont
 import { PgBacklogStore } from "../adapters/persistence/backlog-store.ts";
 import { PgTicketStore } from "../adapters/persistence/ticket-store.ts";
 import { GitHubTickets } from "../adapters/tickets/github-tickets.ts";
-import { JiraTickets } from "../adapters/tickets/jira-tickets.ts";
 import { Backlog } from "../application/backlog.ts";
 import { INTAKE_CLIENT } from "../application/classify.ts";
 import { tagged } from "../application/decision-truth.ts";
 import { ticketTruthWriter } from "../application/ground-truth.ts";
-import { JiraTasks } from "../application/jira-tasks.ts";
 import { ownCalls } from "../application/pack-runs.ts";
 import { TicketEvents } from "../application/ticket-events.ts";
 import { TicketMachine, cardOnce, ticketSource } from "../application/ticket-machine.ts";
 import type { Machine } from "./machine.ts";
 
 export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" | "ticketMachine" | "ticketEvents" | "knownRepos"> {
-  const { config, db, policies, decisionTruth, github, graph, jiraApi, repoMap, jiraExpiry, packRuns } = m;
-  const jiraTasks = new JiraTasks({ jira: jiraApi, get site() { return m.live.jiraSite(); }, pipeline: m.pipeline, expiry: jiraExpiry });
+  const { config, db, policies, decisionTruth, github, graph, repoMap, packRuns } = m;
+  const jiraTasks = m.jira.tasks;
   /** The shared backlog; the duplicate check reads and bumps it through the pipeline's `dedup` port. */
   const backlog = new Backlog({ store: new PgBacklogStore(db), pipeline: m.pipeline, staleDays: FACTORY_DEFAULTS.backlog.stale_days, onDecline: (row) => ticketMachine.declineFromBacklog(row.sources), stackOf: (sources) => ticketMachine.stackOfSources(sources) });
   /** The Ticket Machine: Jira and GitHub tickets in scope are read, checked, assessed and drafted, then held for a person's tap. Every model call is a pack through `packRuns`; the port's writes are reached only from the tap routes. */
@@ -27,7 +25,7 @@ export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" 
   };
   const ticketMachine = new TicketMachine({
     store: new PgTicketStore(db),
-    port: (tool) => (tool === "jira" ? new JiraTickets(jiraApi) : new GitHubTickets(github)),
+    port: (tool, site) => (tool === "jira" ? m.jira.ticketsPort(site) : new GitHubTickets(github)),
     intakeLabel: config.githubPoll.label,
     candidates: (ticket, repoPath) => m.pipeline.ticketCandidates(repoPath, ticketSource(ticket)),
     association: (slug, number) => github.issueAssociation(slug, number),

@@ -30,7 +30,7 @@ const fakeJira = (failOn: string | null = null) => {
 describe("jiraActionsWriter", () => {
   it("files one Task per item of the approved text, saying where it came from", async () => {
     const jira = fakeJira();
-    await jiraActionsWriter({ jira, stateDir: dir })(draft(TEXT), target);
+    await jiraActionsWriter({ jira: () => jira, stateDir: dir })(draft(TEXT), target);
     expect(jira.createIssue).toHaveBeenCalledTimes(2);
     expect(jira.createIssue.mock.calls[0]!.slice(0, 3)).toEqual(["OPS", "Task", "Add a check"]);
     const description = jira.createIssue.mock.calls[0]![3];
@@ -41,13 +41,13 @@ describe("jiraActionsWriter", () => {
 
   it("files only what an edited page still lists", async () => {
     const jira = fakeJira();
-    await jiraActionsWriter({ jira, stateDir: dir })(draft("## Action items\n\n- [ ] Only this one\n"), target);
+    await jiraActionsWriter({ jira: () => jira, stateDir: dir })(draft("## Action items\n\n- [ ] Only this one\n"), target);
     expect(jira.createIssue.mock.calls.map((c) => c[2])).toEqual(["Only this one"]);
   });
 
   it("records each filed item by title, owner-only, and never files it twice on a retry", async () => {
     const jira = fakeJira();
-    const write = jiraActionsWriter({ jira, stateDir: dir });
+    const write = jiraActionsWriter({ jira: () => jira, stateDir: dir });
     await write(draft(TEXT), target);
     await write(draft(TEXT), target);
     expect(jira.createIssue).toHaveBeenCalledTimes(2);
@@ -60,16 +60,16 @@ describe("jiraActionsWriter", () => {
 
   it("keeps what it filed when a later item fails, and a retry files only the rest", async () => {
     const failing = fakeJira("Alert on public buckets");
-    const write = jiraActionsWriter({ jira: failing, stateDir: dir });
+    const write = jiraActionsWriter({ jira: () => failing, stateDir: dir });
     await expect(write(draft(TEXT), target)).rejects.toThrow("Jira refused the issue");
     const retry = fakeJira();
-    await jiraActionsWriter({ jira: retry, stateDir: dir })(draft(TEXT), target);
+    await jiraActionsWriter({ jira: () => retry, stateDir: dir })(draft(TEXT), target);
     expect(retry.createIssue.mock.calls.map((c) => c[2])).toEqual(["Alert on public buckets"]);
   });
 
   it("does nothing for a page with no items", async () => {
     const jira = fakeJira();
-    await jiraActionsWriter({ jira, stateDir: dir })(draft("## Action items\n\nNone.\n"), target);
+    await jiraActionsWriter({ jira: () => jira, stateDir: dir })(draft("## Action items\n\nNone.\n"), target);
     expect(jira.createIssue).not.toHaveBeenCalled();
   });
 });

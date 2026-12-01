@@ -43,9 +43,13 @@ export function noTokenTickets(): Tickets {
   return { listInScope: refuse, read: refuse, comment: refuse, transition: refuse, link: refuse, create: refuse };
 }
 
-/** The ticket object as stored: one per key. The tool owns `canonical`; the machine owns the rest. */
+/** The ticket object as stored: one per id (a Jira ticket's site and key, a GitHub one's key). The tool owns `canonical`; the machine owns the rest. */
 export interface TicketRow {
+  /** `acme.atlassian.net/PLAT-123`, or a GitHub ticket's `owner/repo#n`: what every call of the store takes. */
+  id: string;
   key: string;
+  /** The Jira site; null for a GitHub ticket. */
+  site: string | null;
   canonical: CanonicalTicket;
   /** What each assessment said, oldest first, sub-scores kept. */
   assessments: Record<string, unknown>[];
@@ -61,6 +65,7 @@ export interface TicketRow {
   updatedAt: Date;
 }
 
+/** Each call takes a ticket's id. A bare Jira key is taken while one site has it; with several it is refused (`SiteRequiredError`). */
 export interface TicketStore {
   /** Stores what the tool says: creates the object, or refreshes only what the tool owns. */
   read(ticket: CanonicalTicket): Promise<TicketRow>;

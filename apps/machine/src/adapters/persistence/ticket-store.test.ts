@@ -3,6 +3,7 @@ import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { freshTestDatabase } from "../../test/database.ts";
+import { AddTicketSite1795500000000 } from "./migrations/1795500000000-AddTicketSite.ts";
 import { PgTicketStore } from "./ticket-store.ts";
 
 let db: DataSource;
@@ -77,5 +78,64 @@ describe("the ticket store", () => {
     await store.read(ticket());
     await store.setClocks("PAY-12", { acknowledgeBy: "2026-11-06T00:00:00Z" });
     expect((await store.get("PAY-12"))?.clocks).toEqual({ acknowledgeBy: "2026-11-06T00:00:00Z" });
+  });
+});
+
+describe("the ticket store over two Jira sites", () => {
+  const on = (site: string, over: Partial<CanonicalTicket> = {}) => ticket({ permalink: `https://${site}/browse/PAY-12`, site, ...over });
+  const ACME = "acme.atlassian.net";
+  const BETA = "beta.atlassian.net";
+
+  it("keeps the same key on two sites as two tickets, and changes only the one an id names", async () => {
+    await store.read(on(ACME, { title: "acme" }));
+    await store.read(on(BETA, { title: "beta" }));
+    expect((await store.list()).map((r) => [r.id, r.key, r.site])).toEqual([[`${ACME}/PAY-12`, "PAY-12", ACME], [`${BETA}/PAY-12`, "PAY-12", BETA]]);
+    const id = `${BETA}/PAY-12`;
+    await store.setMachine(id, { status: "assessed", cardId: "c1" });
+    await store.appendAssessment(id, { outcome: "workable" });
+    await store.setDrafts(id, [{ id: "d" }]);
+    await store.updateDrafts(id, (d) => [...d, { id: "e" }]);
+    await store.setClocks(id, { seen: true });
+    expect(await store.get(id)).toMatchObject({ machineStatus: "assessed", cardId: "c1", assessments: [{ outcome: "workable" }], drafts: [{ id: "d" }, { id: "e" }], clocks: { seen: true } });
+    expect(await store.get(`${ACME}/PAY-12`)).toMatchObject({ machineStatus: null, cardId: null, assessments: [], drafts: [], clocks: {}, canonical: { title: "acme" } });
+    expect(await store.claimCard(id, new Date(), 1000)).toBe(false);
+    expect(await store.claimCard(`${ACME}/PAY-12`, new Date(), 1000)).toBe(true);
+    await store.releaseCard(`${ACME}/PAY-12`);
+    expect(await store.claimCard(`${ACME}/PAY-12`, new Date(), 1000)).toBe(true);
+  });
+
+  it("takes a bare key while one site has it, and refuses it with two", async () => {
+    await store.read(on(ACME));
+    expect((await store.get("PAY-12"))?.site).toBe(ACME);
+    await store.read(on(BETA));
+    await expect(store.get("PAY-12")).rejects.toThrow(/several Jira sites/);
+    await expect(store.setClocks("PAY-12", {})).rejects.toThrow(/several Jira sites/);
+    expect(await store.get("gone.atlassian.net/PAY-12")).toBeNull();
+  });
+
+  it("gives a row that named no site to the one that reads it", async () => {
+    await store.read(ticket({ permalink: "" }));
+    await store.setMachine("PAY-12", { status: "assessed" });
+    await store.read(on(ACME));
+    expect((await store.list()).map((r) => [r.site, r.machineStatus])).toEqual([[ACME, "assessed"]]);
+  });
+
+  it("goes up from rows keyed by key alone, and down again to one row per key", async () => {
+    const migration = new AddTicketSite1795500000000();
+    const runner = db.createQueryRunner();
+    try {
+      await store.read(on(ACME));
+      await store.read(ticket({ tool: "github", id: "o/a#3", key: "o/a#3", permalink: "https://github.com/o/a/issues/3" }));
+      await migration.down(runner);
+      expect(((await db.query("select key from tickets")) as Array<{ key: string }>).map((r) => r.key).sort()).toEqual(["PAY-12", "o/a#3"]);
+      await migration.up(runner);
+      expect((await store.list()).map((r) => r.site).sort()).toEqual([ACME, null]);
+      await store.read(on(BETA));
+      await migration.down(runner);
+      expect(await db.query("select count(*)::int as n from tickets where key = 'PAY-12'")).toEqual([{ n: 1 }]);
+      await migration.up(runner);
+    } finally {
+      await runner.release();
+    }
   });
 });

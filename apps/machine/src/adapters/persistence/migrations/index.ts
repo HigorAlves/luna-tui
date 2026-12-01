@@ -39,6 +39,7 @@ import { AddPlannerItems1795320000000 } from "./1795320000000-AddPlannerItems.ts
 import { AddBudgets1795330000000 } from "./1795330000000-AddBudgets.ts";
 import { EnsureIdempotencyKeys1795340000000 } from "./1795340000000-EnsureIdempotencyKeys.ts";
 import { AddGitHubPicks1795400000000 } from "./1795400000000-AddGitHubPicks.ts";
+import { AddTicketSite1795500000000 } from "./1795500000000-AddTicketSite.ts";
 
 export const MIGRATIONS: Function[] = [
   Init1792712166445,
@@ -81,4 +82,5 @@ export const MIGRATIONS: Function[] = [
   AddBudgets1795330000000,
   EnsureIdempotencyKeys1795340000000,
   AddGitHubPicks1795400000000,
+  AddTicketSite1795500000000,
 ];

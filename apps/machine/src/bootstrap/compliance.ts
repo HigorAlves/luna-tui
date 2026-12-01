@@ -24,7 +24,7 @@ import type { Incident } from "../domain/incident.ts";
 import type { Machine } from "./machine.ts";
 
 export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "changeEvidence" | "accessReview" | "incidentJob" | "questionnaires" | "vulns" | "statusReport" | "compliance"> {
-  const { config, db, github, engineBudgets, jiraApi, slackApi, slackSender, packRuns, backlog, knownRepos } = m;
+  const { config, db, github, engineBudgets, slackApi, slackSender, packRuns, backlog, knownRepos } = m;
   /** The manager's drafts (RFC 0008): pages wait for a tap, and an approve writes them to the repository's wiki. The evidence job's one model call is the `change_exceptions` pack through PackRuns. */
   const complianceDrafts = new ComplianceDrafts({ stateDir: config.stateDir });
   // An approve a crash cut short left its draft in `posting`, which nothing takes back: put it back to waiting, as a failed approve would.
@@ -68,7 +68,7 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
     sentry: config.sentry ? createSentry(config.sentry) : undefined,
     datadog: config.datadog.apiKey ? { port: createDatadog(config.datadog), scope: config.datadog.scope } : undefined,
     get jira() {
-      return m.live.has("jira") && m.settings.enabled("jira") ? { port: jiraApi, jql: config.incidents.jiraJql } : undefined;
+      return m.live.has("jira") && m.settings.enabled("jira") ? { port: m.jira.incidents, jql: config.incidents.jiraJql } : undefined;
     },
     get slack() {
       return config.incidents.slackChannel && m.live.has("slack") && m.settings.enabled("slack") ? { port: slackApi, channel: config.incidents.slackChannel } : undefined;
@@ -118,7 +118,7 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
   });
   const questionnaires = new Questionnaires({
     slack: slackApi,
-    jira: jiraApi,
+    jira: (site) => m.jira.client(site),
     wiki: wiki,
     drafts: complianceDrafts,
     run: async (questionnaire) => {
@@ -193,6 +193,6 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
         stateDir: config.stateDir,
       })
     : null;
-  const compliance = { questionnaires, drafts: complianceDrafts, publisher: compliancePublisher({ drafts: complianceDrafts, wiki, handlers: { access_slices: accessSlicesWriter({ wiki, stateDir: config.stateDir }), jira_actions: jiraActionsWriter({ jira: jiraApi, stateDir: config.stateDir }), github_release: githubReleaseWriter(github), ...questionnaireWriters({ wiki, sender: slackSender, jira: jiraApi, stateDir: config.stateDir }) } }), evidence: changeEvidence, access: accessReview, repos: complianceRepos, incidents: incidentJob, vulns, releaseNotes, ...(statusReport ? { status: statusReport } : {}) };
+  const compliance = { questionnaires, drafts: complianceDrafts, publisher: compliancePublisher({ drafts: complianceDrafts, wiki, handlers: { access_slices: accessSlicesWriter({ wiki, stateDir: config.stateDir }), jira_actions: jiraActionsWriter({ jira: (site) => m.jira.actionItems(site), stateDir: config.stateDir }), github_release: githubReleaseWriter(github), ...questionnaireWriters({ wiki, sender: slackSender, jira: (site) => m.jira.client(site), stateDir: config.stateDir }) } }), evidence: changeEvidence, access: accessReview, repos: complianceRepos, incidents: incidentJob, vulns, releaseNotes, ...(statusReport ? { status: statusReport } : {}) };
   return { incidentSources, changeEvidence, accessReview, incidentJob, questionnaires, vulns, statusReport, compliance };
 }

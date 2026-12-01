@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 
 import { DomainLoops } from "../application/domain-loops.ts";
-import { NoJiraTokenError } from "../application/jira.ts";
 import { GitHubPulls } from "../application/pulls.ts";
 import { ServiceCredentials } from "../application/service-credentials.ts";
 import { NoSlackTokenError } from "../application/slack.ts";
@@ -75,10 +74,9 @@ describe("livePorts", () => {
   it("sends each credential to its own host alone", async () => {
     const { calls, doFetch } = fake((call) => json(call.host === "slack.com" ? { ok: true, user_id: "U1", user: "ada" } : call.host === "acme.atlassian.net" ? { accountId: "a" } : { login: "ada" }));
     const live = livePorts(credentialsOf(ALL), { fetch: doFetch });
-    await live.jira.me();
     await live.slack.me();
     await live.github.viewer("o/a").catch(() => {});
-    expect(new Set(calls.map((c) => `${c.host} ${c.authorization.split(" ")[0]?.toLowerCase()}`))).toEqual(new Set(["acme.atlassian.net basic", "slack.com bearer", "api.github.com token"]));
+    expect(new Set(calls.map((c) => `${c.host} ${c.authorization.split(" ")[0]?.toLowerCase()}`))).toEqual(new Set(["slack.com bearer", "api.github.com token"]));
     expect(calls.filter((c) => c.host !== "api.github.com").some((c) => c.authorization.includes(A))).toBe(false);
   });
 
@@ -86,10 +84,8 @@ describe("livePorts", () => {
     const { doFetch } = fake(() => json({ ok: true, user_id: "U1", user: "ada", accountId: "a" }));
     const credentials = credentialsOf(NONE);
     const live = livePorts(credentials, { fetch: doFetch });
-    const { jira, slack } = live;
-    await expect(jira.me()).rejects.toBeInstanceOf(NoJiraTokenError);
+    const { slack } = live;
     await expect(slack.me()).rejects.toBeInstanceOf(NoSlackTokenError);
-    expect(live.jiraSite()).toBeNull();
     await credentials.create({ kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: "jira-0123456789abcdef", expiresAt: "2027-01-31" });
     await credentials.create({ kind: "slack", userToken: "xoxp-0123456789abcdef", appToken: "xapp-0123456789abcdef" });
     for (const kind of ["jira", "slack"] as const) {
@@ -97,26 +93,15 @@ describe("livePorts", () => {
       live.apply(kind);
       expect(live.stale(kind)).toBe(false);
     }
-    expect((await jira.me()).accountId).toBe("a");
     expect((await slack.me()).id).toBe("U1");
-    expect([live.jiraSite(), live.jiraExpiry.at, live.appToken(), live.botToken()]).toEqual(["https://acme.atlassian.net", "2027-01-31", "xapp-0123456789abcdef", null]);
+    expect([live.appToken(), live.botToken()]).toEqual(["xapp-0123456789abcdef", null]);
   });
 
-  it("knows a new expiry of the same Jira token, with no other client", async () => {
-    const credentials = credentialsOf(NONE);
-    const { id } = await credentials.create({ kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: "jira-0123456789abcdef", expiresAt: "2027-01-31" });
-    const live = livePorts(credentials, { fetch: fake().doFetch });
-    await credentials.replace(id, { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", expiresAt: "2027-06-30" });
-    expect(live.stale("jira")).toBe(false);
-    expect(live.jiraExpiry.at).toBe("2027-06-30");
-  });
-
-  it("does not follow a redirect with a token, and follows none at all for Jira and Slack", async () => {
+  it("does not follow a redirect with a token, and follows none at all for Slack", async () => {
     const { calls, doFetch } = fake(() => new Response(null, { status: 302, headers: { location: "https://evil.example.com/" } }));
     const live = livePorts(credentialsOf(ALL), { fetch: doFetch });
     await expect(live.slack.me()).rejects.toThrow();
-    await expect(live.jira.me()).rejects.toThrow();
-    expect(new Set(calls.map((c) => c.host))).toEqual(new Set(["slack.com", "acme.atlassian.net"]));
+    expect(new Set(calls.map((c) => c.host))).toEqual(new Set(["slack.com"]));
     await live.github.viewer("o/a").catch(() => {});
     expect(calls.some((c) => c.host === "api.github.com")).toBe(true);
     expect(calls.filter((c) => c.host === "evil.example.com" && c.authorization !== "")).toEqual([]);

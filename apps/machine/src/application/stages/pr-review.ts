@@ -55,6 +55,8 @@ export interface PrReviewDeps {
   compliance?: ComplianceDeps;
   /** The Jira port, only when Jira is configured: the tickets the PR names are read and the reviewer checks the diff against them. */
   jira?: Jira | null;
+  /** The Jira site of a checkout's repository, over `jira`; null when none is known, and then no ticket is read. */
+  jiraFor?: (repoPath: string | null) => Promise<{ site: string; jira: Jira } | null>;
   /** The Jira projects the machine knows for a repo checkout; absent, or none, accepts any project key. */
   projects?: (repoPath: string | null) => Promise<readonly string[]>;
   /** The board cards and tickets the PR is linked to (by fact, else by the `pr_link` decision); absent, only the keys the PR names are read. */
@@ -326,12 +328,14 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
       review = { pr: facts, diff, files, existingComments, ...(skipped.length > 0 ? { skipped } : {}) };
       const repoPath = context.task.repoPath ?? null;
       // What the PR is the work of: the keys it names, the cards that match by a recorded fact and, when nothing does, the decision's pick.
+      const on = deps.jiraFor ? await deps.jiraFor(repoPath).catch(() => null) : null;
+      const jira = deps.jiraFor ? (on?.jira ?? null) : (deps.jira ?? null);
       links = await linkReview(
-        { links: deps.links ?? { cards: async () => [], prUrls: async () => [] }, ...(deps.jira ? { jira: deps.jira } : {}), ...(deps.projects ? { projects: () => deps.projects!(repoPath) } : {}) },
+        { links: deps.links ?? { cards: async () => [], prUrls: async () => [] }, ...(jira ? { jira } : {}), ...(on ? { site: on.site } : {}), ...(deps.projects ? { projects: () => deps.projects!(repoPath) } : {}) },
         { pr: facts, files: files.map((f) => f.path), repoPath, selfId: context.task.id },
       );
       // A ticket that cannot be read is skipped inside readTickets: Jira never fails a review. A ticket a linked card carries is read like a named one.
-      if (deps.jira) review.tickets = await readTickets(deps.jira, links.jira.map((j) => j.key));
+      if (jira) review.tickets = await readTickets(jira, links.jira.map((j) => j.key));
       if (links.cards.length > 0) review.cards = links.cards.map((l) => cardOf(l.card));
     } catch (error) {
       return { outcome: "fail", detail: { error: messageOf(error) } };

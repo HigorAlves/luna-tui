@@ -3726,6 +3726,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "site": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4164,6 +4167,9 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "site": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -4550,6 +4556,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "site": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5200,6 +5209,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "site": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -8061,6 +8073,14 @@
               "string",
               "null"
             ]
+          },
+          "site": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "acme.atlassian.net",
+            "description": "The Jira site the issue is on"
           }
         },
         "required": [
@@ -13183,6 +13203,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "site": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -13899,6 +13922,10 @@
                     "key": {
                       "type": "string",
                       "pattern": "^[A-Z][A-Z0-9_]+-\\d+$"
+                    },
+                    "site": {
+                      "type": "string",
+                      "maxLength": 255
                     }
                   },
                   "required": [
@@ -13918,6 +13945,10 @@
                     "project": {
                       "type": "string",
                       "pattern": "^[A-Z][A-Z0-9_]+$"
+                    },
+                    "site": {
+                      "type": "string",
+                      "maxLength": 255
                     }
                   },
                   "required": [
@@ -14100,9 +14131,21 @@
       "TicketView": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "example": "acme.atlassian.net/PLAT-123",
+            "description": "What names the ticket on every route (url-encoded): a Jira ticket's site and key, a GitHub one's `owner/repo#n`"
+          },
           "key": {
             "type": "string",
             "example": "PLAT-123"
+          },
+          "site": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Jira site; null for a GitHub ticket"
           },
           "canonical": {
             "type": "object",
@@ -14308,6 +14351,10 @@
                 "type": "string",
                 "maxLength": 500
               },
+              "site": {
+                "type": "string",
+                "maxLength": 255
+              },
               "authorAssociation": {
                 "type": "string",
                 "maxLength": 40
@@ -14382,7 +14429,9 @@
           }
         },
         "required": [
+          "id",
           "key",
+          "site",
           "canonical",
           "status",
           "assessments",
@@ -15413,6 +15462,13 @@
               "string",
               "null"
             ]
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JiraSiteStatus"
+            },
+            "description": "Every configured site; the fields above are the first one's"
           }
         },
         "required": [
@@ -15420,6 +15476,107 @@
           "site",
           "tokenExpiresAt",
           "error"
+        ]
+      },
+      "JiraSiteStatus": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string",
+            "example": "acme.atlassian.net"
+          },
+          "url": {
+            "type": "string"
+          },
+          "credential": {
+            "type": "string"
+          },
+          "identity": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "accountId": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "timeZone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "accountId",
+              "displayName",
+              "timeZone"
+            ]
+          },
+          "tokenExpiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "polledAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "unauthorized",
+                  "expired",
+                  "missing_scope",
+                  "unreachable",
+                  "rate_limited",
+                  "identity_taken"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          },
+          "backoffUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "site",
+          "url",
+          "credential",
+          "identity",
+          "tokenExpiresAt",
+          "polledAt",
+          "error",
+          "problem",
+          "backoffUntil"
         ]
       },
       "JiraIssueHit": {
@@ -15445,6 +15602,9 @@
             ]
           },
           "url": {
+            "type": "string"
+          },
+          "site": {
             "type": "string"
           }
         },
@@ -16006,6 +16166,873 @@
           "previousPath",
           "patch",
           "truncated"
+        ]
+      },
+      "JiraIssuePage": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JiraIssueRow"
+            }
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JiraSiteRead"
+            }
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "issues",
+          "sites",
+          "cursor"
+        ]
+      },
+      "JiraIssueRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "acme.atlassian.net/PLAT-123"
+          },
+          "site": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "statusCategory": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`new`, `indeterminate` or `done`"
+          },
+          "issueType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assignee": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "reporter": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "taskId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The open ticket linked to it"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JiraItemAction"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "site",
+          "key",
+          "url",
+          "project",
+          "summary",
+          "status",
+          "statusCategory",
+          "issueType",
+          "priority",
+          "dueAt",
+          "labels",
+          "updated",
+          "assignee",
+          "reporter",
+          "taskId",
+          "actions"
+        ]
+      },
+      "JiraItemAction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "comment",
+              "transition",
+              "import"
+            ]
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirm": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "allowed",
+          "reason",
+          "confirm"
+        ]
+      },
+      "JiraSiteRead": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string",
+            "example": "acme.atlassian.net",
+            "description": "The site's address"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "unauthorized",
+                  "expired",
+                  "missing_scope",
+                  "unreachable",
+                  "rate_limited",
+                  "identity_taken"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When its rows were read; null when they never were"
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "The site failed: its rows are the ones last read"
+          }
+        },
+        "required": [
+          "site",
+          "error",
+          "problem",
+          "readAt",
+          "stale"
+        ]
+      },
+      "JiraIssueDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/JiraIssueRow"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string",
+                "description": "Markdown"
+              },
+              "components": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JiraComment"
+                }
+              }
+            },
+            "required": [
+              "description",
+              "components",
+              "comments"
+            ]
+          }
+        ]
+      },
+      "JiraComment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "author": {
+            "type": "string"
+          },
+          "authorId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "description": "Markdown"
+          },
+          "created": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "authorId",
+          "body",
+          "created"
+        ]
+      },
+      "JiraCommentPosted": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ]
+      },
+      "JiraTransitions": {
+        "type": "object",
+        "properties": {
+          "transitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JiraTransition"
+            }
+          }
+        },
+        "required": [
+          "transitions"
+        ]
+      },
+      "JiraTransition": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "category"
+            ]
+          },
+          "hasScreen": {
+            "type": "boolean"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JiraField"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "to",
+          "hasScreen",
+          "fields"
+        ]
+      },
+      "JiraField": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "hasDefault": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          },
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "custom": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowed": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "required",
+          "hasDefault",
+          "type",
+          "items",
+          "custom",
+          "allowed"
+        ]
+      },
+      "JiraImport": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "site": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "taskId": {
+                      "type": "string"
+                    },
+                    "created": {
+                      "type": "boolean"
+                    },
+                    "start": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "draft",
+                                "setup",
+                                "awaiting_setup",
+                                "triage",
+                                "awaiting_answers",
+                                "awaiting_approval",
+                                "test_design",
+                                "awaiting_test_check",
+                                "implementing",
+                                "escalated",
+                                "paused_rate_limit",
+                                "verifying",
+                                "e2e",
+                                "awaiting_design",
+                                "delivering",
+                                "ci_watch",
+                                "evidence",
+                                "awaiting_ship",
+                                "shipping",
+                                "reviewing_memory",
+                                "closed",
+                                "archived",
+                                "reviewing",
+                                "addressing",
+                                "pr_watch",
+                                "in_session"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "state"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ok": {
+                              "type": "boolean",
+                              "enum": [
+                                false
+                              ]
+                            },
+                            "error": {
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "ok",
+                            "error",
+                            "message"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "site",
+                    "key",
+                    "ok",
+                    "taskId",
+                    "created",
+                    "start"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "site": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "site",
+                    "key",
+                    "ok",
+                    "error",
+                    "message"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "JiraProjects": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "site": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "site",
+                "id",
+                "key",
+                "name"
+              ]
+            }
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JiraSiteRead"
+            }
+          }
+        },
+        "required": [
+          "projects",
+          "sites"
+        ]
+      },
+      "JiraStatuses": {
+        "type": "object",
+        "properties": {
+          "statuses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "category"
+              ]
+            }
+          }
+        },
+        "required": [
+          "statuses"
+        ]
+      },
+      "JiraIssueTypes": {
+        "type": "object",
+        "properties": {
+          "issueTypes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "subtask": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "subtask"
+              ]
+            }
+          }
+        },
+        "required": [
+          "issueTypes"
+        ]
+      },
+      "JiraCreateFields": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JiraField"
+            }
+          }
+        },
+        "required": [
+          "fields"
+        ]
+      },
+      "JiraFields": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JiraField"
+            }
+          }
+        },
+        "required": [
+          "fields"
+        ]
+      },
+      "JiraCount": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "JiraMapping": {
+        "type": "object",
+        "properties": {
+          "repos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JiraRepo"
+            }
+          }
+        },
+        "required": [
+          "repos"
+        ]
+      },
+      "JiraRepo": {
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string",
+            "example": "github.com/acme/app"
+          },
+          "site": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "no_site",
+              "site_required",
+              "unknown_site",
+              null
+            ]
+          },
+          "mapped": {
+            "type": "boolean",
+            "description": "Whether `settings/jira` maps it; else it is its luna.yaml's alone"
+          },
+          "project": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "intake": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "jql": {
+                "type": "string"
+              },
+              "everySecs": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "jql",
+              "everySecs"
+            ]
+          },
+          "on": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "comments": {
+            "type": "string",
+            "enum": [
+              "none",
+              "milestones",
+              "gates"
+            ]
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "branch": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "site",
+          "problem",
+          "mapped",
+          "project",
+          "intake",
+          "on",
+          "comments",
+          "fields",
+          "branch"
         ]
       },
       "PlannerItem": {
@@ -16581,7 +17608,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -16751,7 +17778,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -17797,7 +18824,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -18098,7 +19125,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -26003,6 +27030,9 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "site": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -27507,6 +28537,9 @@
                               "items": {
                                 "type": "string"
                               }
+                            },
+                            "site": {
+                              "type": "string"
                             }
                           },
                           "required": [
@@ -28141,6 +29174,9 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "site": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -33516,6 +34552,9 @@
                               "items": {
                                 "type": "string"
                               }
+                            },
+                            "site": {
+                              "type": "string"
                             }
                           },
                           "required": [
@@ -35490,10 +36529,10 @@
             "schema": {
               "type": "string",
               "example": "PLAT-123",
-              "description": "A Jira key or url-encoded `owner/repo#n`"
+              "description": "The ticket's url-encoded `id`, or a Jira key that one site has"
             },
             "required": true,
-            "description": "A Jira key or url-encoded `owner/repo#n`",
+            "description": "The ticket's url-encoded `id`, or a Jira key that one site has",
             "name": "key",
             "in": "path"
           }
@@ -35611,8 +36650,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -35637,10 +36696,10 @@
             "schema": {
               "type": "string",
               "example": "PLAT-123",
-              "description": "A Jira key or url-encoded `owner/repo#n`"
+              "description": "The ticket's url-encoded `id`, or a Jira key that one site has"
             },
             "required": true,
-            "description": "A Jira key or url-encoded `owner/repo#n`",
+            "description": "The ticket's url-encoded `id`, or a Jira key that one site has",
             "name": "key",
             "in": "path"
           }
@@ -35764,8 +36823,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -35789,10 +36868,10 @@
             "schema": {
               "type": "string",
               "example": "PLAT-123",
-              "description": "A Jira key or url-encoded `owner/repo#n`"
+              "description": "The ticket's url-encoded `id`, or a Jira key that one site has"
             },
             "required": true,
-            "description": "A Jira key or url-encoded `owner/repo#n`",
+            "description": "The ticket's url-encoded `id`, or a Jira key that one site has",
             "name": "key",
             "in": "path"
           }
@@ -35915,10 +36994,10 @@
             "schema": {
               "type": "string",
               "example": "PLAT-123",
-              "description": "A Jira key or url-encoded `owner/repo#n`"
+              "description": "The ticket's url-encoded `id`, or a Jira key that one site has"
             },
             "required": true,
-            "description": "A Jira key or url-encoded `owner/repo#n`",
+            "description": "The ticket's url-encoded `id`, or a Jira key that one site has",
             "name": "key",
             "in": "path"
           }
@@ -36010,10 +37089,10 @@
             "schema": {
               "type": "string",
               "example": "PLAT-123",
-              "description": "A Jira key or url-encoded `owner/repo#n`"
+              "description": "The ticket's url-encoded `id`, or a Jira key that one site has"
             },
             "required": true,
-            "description": "A Jira key or url-encoded `owner/repo#n`",
+            "description": "The ticket's url-encoded `id`, or a Jira key that one site has",
             "name": "key",
             "in": "path"
           }
@@ -36223,7 +37302,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -36512,7 +37591,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -36677,7 +37756,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -36874,7 +37953,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -37147,7 +38226,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -37295,7 +38374,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -37503,7 +38582,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -37657,7 +38736,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -37822,7 +38901,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -39343,6 +40422,17 @@
             "description": "A Jira key or free text",
             "name": "q",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "acme.atlassian.net",
+              "description": "One site; every site without it"
+            },
+            "required": false,
+            "description": "One site; every site without it",
+            "name": "site",
+            "in": "query"
           }
         ],
         "responses": {
@@ -39379,6 +40469,16 @@
               }
             }
           },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The card or item is not in a state that allows this",
             "content": {
@@ -39399,8 +40499,38 @@
               }
             }
           },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -39419,7 +40549,7 @@
           "Jira"
         ],
         "summary": "Link an existing issue to a task",
-        "description": "Checks the issue exists (404 `no_issue`). 409: `already_linked_elsewhere` (another open task holds it), `has_worktree` (the branch was named from the link), `notch_task`, `no_token`.",
+        "description": "Checks the issue exists (404 `no_issue`). 409: `already_linked_elsewhere` (another open task holds it), `has_worktree` (the branch was named from the link), `site_required` (several sites are configured and the body names none), `notch_task`, `no_token`. 404 `unknown_site`.",
         "parameters": [
           {
             "schema": {
@@ -39443,6 +40573,11 @@
                   "key": {
                     "type": "string",
                     "pattern": "^[A-Z][A-Z0-9_]+-\\d+$"
+                  },
+                  "site": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
                   }
                 },
                 "required": [
@@ -39523,8 +40658,38 @@
               }
             }
           },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -39636,7 +40801,7 @@
           "Jira"
         ],
         "summary": "Create an issue from a task",
-        "description": "Creates an issue in the repo's project (or `project`) and links it. 409: `already_linked`, `no_project`, `has_worktree`, `notch_task`, `no_token`.",
+        "description": "Creates an issue in the repo's project (or `project`) and links it. On `site`, else the site the repository is mapped to (`settings/jira`), else the only one. 409: `already_linked`, `no_project`, `site_required`, `notch_task`, `no_token`. 404 `unknown_site`.",
         "parameters": [
           {
             "schema": {
@@ -39664,6 +40829,11 @@
                   "issueType": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "site": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
                   }
                 }
               }
@@ -39741,8 +40911,38 @@
               }
             }
           },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -42274,7 +43474,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -42478,7 +43678,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -42675,7 +43875,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -42881,7 +44081,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -43046,7 +44246,2182 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/issues": {
+      "get": {
+        "operationId": "listJiraIssues",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "Issues of every site",
+        "description": "`view`: `mine` (assigned to you and open, the default), `done` (yours, done this week), `reported`, `watching`, `recent` (changed this week), `intake` (what the repositories' intakes match). Newest first. A site that fails keeps its rows as last read and says so in `sites`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "One site; every site without it"
+            },
+            "required": false,
+            "description": "One site; every site without it",
+            "name": "site",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine",
+                "done",
+                "reported",
+                "watching",
+                "recent",
+                "intake"
+              ]
+            },
+            "required": false,
+            "name": "view",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,40}$"
+            },
+            "required": false,
+            "name": "project",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "description": "Words to look for in the issues' text"
+            },
+            "required": false,
+            "description": "Words to look for in the issues' text",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The issues",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraIssuePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createJiraIssueAlone",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "Create an issue with no ticket",
+        "description": "`description` is markdown. An issue from a ticket is `POST /tasks/{id}/jira/create`. 409: `idempotency_conflict` (the key came with another request), `idempotency_pending` (the first one's outcome was never recorded: it may have been sent).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Required, 1 to 200 characters: the same key and request answers what the first one did. 428 without it"
+            },
+            "required": false,
+            "description": "Required, 1 to 200 characters: the same key and request answers what the first one did. 428 without it",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "site": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{0,40}$"
+                  },
+                  "issueType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "default": "Task"
+                  },
+                  "summary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 32767,
+                    "default": ""
+                  }
+                },
+                "required": [
+                  "site",
+                  "project",
+                  "summary"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The issue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraIssueRow"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/issues/{site}/{key}": {
+      "get": {
+        "operationId": "readJiraIssue",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "One issue with its comments",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "The site's address"
+            },
+            "required": true,
+            "description": "The site's address",
+            "name": "site",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,40}-\\d{1,9}$",
+              "example": "PLAT-123"
+            },
+            "required": true,
+            "name": "key",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The issue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraIssueDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/issues/{site}/{key}/comments": {
+      "post": {
+        "operationId": "commentJiraIssue",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "Comment on an issue",
+        "description": "`body` is markdown, 32767 characters at most; `[~accountid:…]` mentions. 409: `idempotency_conflict` (the key came with another request), `idempotency_pending` (the first one's outcome was never recorded: it may have been sent).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "The site's address"
+            },
+            "required": true,
+            "description": "The site's address",
+            "name": "site",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,40}-\\d{1,9}$",
+              "example": "PLAT-123"
+            },
+            "required": true,
+            "name": "key",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Required, 1 to 200 characters: the same key and request answers what the first one did. 428 without it"
+            },
+            "required": false,
+            "description": "Required, 1 to 200 characters: the same key and request answers what the first one did. 428 without it",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32767
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The comment's id, and its address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraCommentPosted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/issues/{site}/{key}/transitions": {
+      "get": {
+        "operationId": "listJiraTransitions",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "The transitions an issue can take now",
+        "description": "Each with its screen's fields: which are required, and what each may take.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "The site's address"
+            },
+            "required": true,
+            "description": "The site's address",
+            "name": "site",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,40}-\\d{1,9}$",
+              "example": "PLAT-123"
+            },
+            "required": true,
+            "name": "key",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transitions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraTransitions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "transitionJiraIssue",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "Move an issue",
+        "description": "By the transition's `id`, or by the status it leads `to`. `fields` by field id: an option by its name or id, a person by account id, a rich text as markdown. 422 `fields_required` (nothing was sent) or `jira_refused`, each with `fields`: the words of each. 409 `no_transition`. 409: `idempotency_conflict` (the key came with another request), `idempotency_pending` (the first one's outcome was never recorded: it may have been sent).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "The site's address"
+            },
+            "required": true,
+            "description": "The site's address",
+            "name": "site",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,40}-\\d{1,9}$",
+              "example": "PLAT-123"
+            },
+            "required": true,
+            "name": "key",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Required, 1 to 200 characters: the same key and request answers what the first one did. 428 without it"
+            },
+            "required": false,
+            "description": "Required, 1 to 200 characters: the same key and request answers what the first one did. 428 without it",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue after the move",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraIssueDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/import": {
+      "post": {
+        "operationId": "importJiraIssues",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "Make tickets from issues",
+        "description": "At most 50, each by itself: an issue with an open ticket answers it (`created: false`). Without `repo`, a ticket takes the one repository `settings/jira` maps to the issue's project. 409: `idempotency_conflict` (the key came with another request), `idempotency_pending` (the first one's outcome was never recorded: it may have been sent).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Required, 1 to 200 characters: the same key and request answers what the first one did. 428 without it"
+            },
+            "required": false,
+            "description": "Required, 1 to 200 characters: the same key and request answers what the first one did. 428 without it",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "site": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255
+                        },
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[A-Z][A-Z0-9_]+-\\d+$"
+                        }
+                      },
+                      "required": [
+                        "site",
+                        "key"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  },
+                  "repo": {
+                    "type": "string",
+                    "pattern": "^github\\.com\\/[\\w.-]+\\/[\\w.-]+$"
+                  },
+                  "projectId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "start": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "issues"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "One result per issue, in order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraImport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/projects": {
+      "get": {
+        "operationId": "listJiraProjects",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "The projects the tokens can see",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "One site; every site without it"
+            },
+            "required": false,
+            "description": "One site; every site without it",
+            "name": "site",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The projects, and how each site answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraProjects"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/sites/{site}/projects/{project}/statuses": {
+      "get": {
+        "operationId": "listJiraStatuses",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "The statuses a project's workflows use",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "The site's address"
+            },
+            "required": true,
+            "description": "The site's address",
+            "name": "site",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,40}$",
+              "example": "PLAT"
+            },
+            "required": true,
+            "name": "project",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The statuses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraStatuses"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/sites/{site}/projects/{project}/issue-types": {
+      "get": {
+        "operationId": "listJiraIssueTypes",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "The types a project's issues can be created as",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "The site's address"
+            },
+            "required": true,
+            "description": "The site's address",
+            "name": "site",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,40}$",
+              "example": "PLAT"
+            },
+            "required": true,
+            "name": "project",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The types",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraIssueTypes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/sites/{site}/projects/{project}/issue-types/{issueType}/fields": {
+      "get": {
+        "operationId": "listJiraCreateFields",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "The create form of one issue type",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "The site's address"
+            },
+            "required": true,
+            "description": "The site's address",
+            "name": "site",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,40}$",
+              "example": "PLAT"
+            },
+            "required": true,
+            "name": "project",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,20}$",
+              "example": "10001"
+            },
+            "required": true,
+            "name": "issueType",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraCreateFields"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/sites/{site}/fields": {
+      "get": {
+        "operationId": "listJiraFields",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "Every field of a site",
+        "description": "What a mapping's `fields` can name.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "The site's address"
+            },
+            "required": true,
+            "description": "The site's address",
+            "name": "site",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraFields"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/count": {
+      "get": {
+        "operationId": "countJiraIssues",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "About how many issues a JQL matches",
+        "description": "For an intake's JQL while it is typed. 409 `site_required` with several sites and none named; 422 `jira_refused` in Jira's words for a JQL it cannot read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "acme.atlassian.net",
+              "description": "One site; every site without it"
+            },
+            "required": false,
+            "description": "One site; every site without it",
+            "name": "site",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "required": true,
+            "name": "jql",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jira/mapping": {
+      "get": {
+        "operationId": "listJiraMappings",
+        "tags": [
+          "Jira"
+        ],
+        "summary": "Each repository's Jira as it is in force",
+        "description": "Its luna.yaml's `jira` block with `settings/jira` (`repos`) over it, field by field. The settings are changed with `PATCH /settings/jira`.",
+        "responses": {
+          "200": {
+            "description": "The repositories the machine knows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JiraMapping"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -45194,6 +48569,9 @@
                                   "items": {
                                     "type": "string"
                                   }
+                                },
+                                "site": {
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -46698,6 +50076,9 @@
                                     "items": {
                                       "type": "string"
                                     }
+                                  },
+                                  "site": {
+                                    "type": "string"
                                   }
                                 },
                                 "required": [

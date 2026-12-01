@@ -1,16 +1,10 @@
 // The GitHub, Jira and Slack loops: which there are, when each can run, and what a changed credential or setting does to them.
-import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
 import type { CredentialKind } from "@hardness/contracts";
 
-import { toTask } from "../adapters/http/serialize.ts";
 import { SocketMode } from "../adapters/slack/socket-mode.ts";
 import { type DomainLoop, DomainLoops } from "../application/domain-loops.ts";
 import type { Fence } from "../application/fence.ts";
 import { GitHubIntake } from "../application/intake.ts";
-import { JiraIntake, reposUnder } from "../application/jira-intake.ts";
-import { JiraWatch } from "../application/jira-watch.ts";
-import { createJiraTriager } from "../application/stages/jira-intake-runner.ts";
 import { MINUTE_MS } from "../application/ticker.ts";
 import { hotSwap } from "./hot-swap.ts";
 import type { Machine } from "./machine.ts";
@@ -89,44 +83,17 @@ function slackLoops(m: Machine): DomainLoop[] {
   ];
 }
 
+/** The linked issues' watch and each repository's intake, over every site; the sync goes by settings/tickets (`areas/index.ts`). */
+const JIRA_NAMES: Record<string, string> = { "jira watch": "issue watch", "jira intake": "intake" };
 function jiraLoops(m: Machine): DomainLoop[] {
-  const { config, bus, policies, jiraApi, jiraExpiry, agentDeps, classifier, ticketMachine, ticketEvents, questionnaires } = m;
-  const ready = () => config.jiraEnabled && m.live.has("jira");
-  // The linked issues, refreshed every five minutes.
-  const watch = new JiraWatch({
-    pipeline: m.pipeline,
-    jira: jiraApi,
-    tickets: ticketEvents,
-    intervalMs: 5 * MINUTE_MS,
-    expiry: jiraExpiry,
-    retryBlocked: (task) => m.jiraSync.retry(task),
-    publish: (task) =>
-      void Promise.all([m.slaClocks.for(task), m.pipeline.glance(task.id)]).then(([sla, glance]) => bus.publish({ type: "task.updated", task: toTask(task, null, sla, glance, m.pipeline.budgetOf(task)), seq: Number(task.seq) })),
-  });
-  // Each repo's intake JQL, polled at its own `every`.
-  const intake = new JiraIntake({
-    questionnaires,
-    pipeline: m.pipeline,
-    jira: jiraApi,
-    policies,
-    triager: agentDeps ? createJiraTriager(agentDeps) : null,
-    classifier,
-    tickets: ticketMachine,
-    // Every checkout the machine knows: the repo map, the repos dir, and the repos of existing tasks.
-    repos: async () => {
-      const known = [...Object.values(config.repoMap), ...(await reposUnder(config.reposDir, { readdir, exists: existsSync }))];
-      for (const task of await m.pipeline.list()) if (task.repoPath) known.push(task.repoPath);
-      return [...new Set(known)];
-    },
-  });
-  return [poller("issue watch", watch, ready), poller("intake", intake, ready)];
+  const ready = () => m.config.jiraEnabled && m.live.has("jira");
+  return m.jira.loops.filter((loop) => loop.gate === "jira").map((loop) => ({ ...loop, name: JIRA_NAMES[loop.name] ?? loop.name, ready }));
 }
 
 /** Built before the API serves, so a change that comes with its first request is not missed. */
 export function buildDomains(m: Machine): { start: () => Promise<void>; stop: () => Promise<void>; running: () => Record<CredentialKind, string[]> } {
   const of = (kind: CredentialKind, loops: DomainLoop[]) => new DomainLoops({ name: kind, enabled: () => m.settings.enabled(kind), loops });
   const loops = { github: of("github", githubLoops(m)), jira: of("jira", jiraLoops(m)), slack: of("slack", slackLoops(m)) };
-  let site = m.live.jiraSite();
   const apply = (kind: CredentialKind) => {
     m.live.apply(kind);
     if (kind === "github") {
@@ -134,10 +101,8 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
       m.githubFence.renew();
       m.replies.renew();
     }
-    if (kind !== "jira" || site === m.live.jiraSite()) return;
-    // Another site: a reaction that began on the last one, or waits its turn, must not reach an issue of the same key there.
-    site = m.live.jiraSite();
-    m.jiraSync.fence.renew();
+    // What went on with a secret that is not in use any more ends at once, on each site for itself.
+    if (kind === "jira") m.jira.credentialsChanged();
   };
   const again = new Map<CredentialKind, NodeJS.Timeout>();
   let stopped = false;
@@ -157,7 +122,10 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
   };
   const off = hotSwap({ settings: m.settings, credentials: m.serviceCredentials, live: { stale: m.live.stale, apply }, loops, publish: (message) => m.bus.publish(message), fill });
   const offTickets = m.settings.onChange(({ area }) => {
-    if (area === "tickets" && !m.settings.enabled("tickets")) m.replies.renew();
+    if (area !== "tickets" || m.settings.enabled("tickets")) return;
+    m.replies.renew();
+    // What the Ticket Machine reads now is not kept; what a person tapped is.
+    m.ticketMachine.stop();
   });
   const all = Object.entries(loops);
   return {

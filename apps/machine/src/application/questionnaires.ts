@@ -13,7 +13,8 @@ import { filledMarkdown } from "../domain/questionnaire.ts";
 import type { SlackItemRow } from "../domain/slack-item.ts";
 import { textFileRefusal } from "../domain/text-file.ts";
 import { COMPLIANCE_DIR, type ComplianceDrafts, DraftNotFoundError, DraftStatusError } from "./compliance-drafts.ts";
-import type { Jira, JiraIssue } from "./jira.ts";
+import { issueId, siteName } from "../domain/jira-site.ts";
+import { type Jira, JiraError, type JiraIssue, jiraWhy } from "./jira.ts";
 import type { Slack } from "./slack.ts";
 import type { Wiki } from "./wiki.ts";
 
@@ -32,7 +33,7 @@ const Source = z.object({
   source: z.enum(["slack", "jira"]),
   requester: z.string().nullable(),
   /** The target that takes the filled text back to where the questionnaire came from. */
-  reply: z.union([z.object({ kind: z.literal("slack_thread"), channel: z.string(), ts: z.string() }), z.object({ kind: z.literal("jira_comment"), key: z.string() })]),
+  reply: z.union([z.object({ kind: z.literal("slack_thread"), channel: z.string(), ts: z.string() }), z.object({ kind: z.literal("jira_comment"), key: z.string(), site: z.string().optional() })]),
   /** What names the repository: the item's own text and the file's name, never the file's body. */
   hint: z.string(),
 });
@@ -40,7 +41,8 @@ type Source = z.infer<typeof Source>;
 
 export interface QuestionnairesDeps {
   slack: Pick<Slack, "downloadFile">;
-  jira: Pick<Jira, "attachments" | "downloadAttachment">;
+  /** The client of an issue's site. */
+  jira: (site: string | null) => Pick<Jira, "attachments" | "downloadAttachment">;
   wiki: Pick<Wiki, "readPages">;
   drafts: Pick<ComplianceDrafts, "open" | "get">;
   /** One run of the `questionnaire` pack; its answer is validated here. */
@@ -133,25 +135,28 @@ export class Questionnaires {
   }
 
   /** An issue triage_signals called `compliance_request`: its first text attachment is the questionnaire. */
-  async fromJira(issue: JiraIssue): Promise<ComplianceDraft | null> {
-    const id = `questionnaire:jira:${issue.key}`;
+  async fromJira(issue: JiraIssue, on?: string): Promise<ComplianceDraft | null> {
+    const site = siteName(on) ?? siteName(issue.url);
+    const id = `questionnaire:jira:${site ? issueId(site, issue.key) : issue.key}`;
     try {
-      const held = await this.deps.drafts.get(id);
+      // A draft from before sites is named by the key alone; it is never made a second time.
+      const held = (await this.deps.drafts.get(id)) ?? (site ? await this.deps.drafts.get(`questionnaire:jira:${issue.key}`) : null);
       if (held) return held;
-      const attachment = (await this.deps.jira.attachments(issue.key)).find((a) => textFileRefusal(a.name, a.mimetype, a.size) === null);
+      const jira = this.deps.jira(site);
+      const attachment = (await jira.attachments(issue.key)).find((a) => textFileRefusal(a.name, a.mimetype, a.size) === null);
       if (!attachment) return null;
-      const file = await this.deps.jira.downloadAttachment(attachment.id);
+      const file = await jira.downloadAttachment(attachment.id);
       const source: Source = {
         name: file.name,
         markdown: file.text.slice(0, MARKDOWN_CAP),
         source: "jira",
         requester: issue.reporter?.name ?? null,
-        reply: { kind: "jira_comment", key: issue.key },
+        reply: { kind: "jira_comment", key: issue.key, ...(site ? { site } : {}) },
         hint: `${issue.summary}\n${issue.description}\n${file.name}`,
       };
       return await this.build(id, source, null);
     } catch (error) {
-      this.log(`questionnaires: ${id}: ${error instanceof Error ? error.message : String(error)}`);
+      this.log(`questionnaires: ${id}: ${error instanceof JiraError ? jiraWhy(error) : error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   }

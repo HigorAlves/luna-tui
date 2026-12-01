@@ -2,8 +2,8 @@ import type { Task, TaskSla } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { noTokenJira } from "../../application/jira.ts";
-import { JiraTasks, TokenExpiry } from "../../application/jira-tasks.ts";
+import { oneSite } from "../../application/jira-sites.ts";
+import { JiraTasks } from "../../application/jira-tasks.ts";
 import { Pipeline } from "../../application/pipeline.ts";
 import { StubStages } from "../../application/stages/stubs.ts";
 import { freshTestDatabase } from "../../test/database.ts";
@@ -37,7 +37,7 @@ const app = (over: { jira?: boolean; token?: boolean } = {}) =>
     db,
     pipeline,
     bus,
-    ...(over.jira === false ? {} : { jira: new JiraTasks({ jira: over.token === false ? noTokenJira() : jira, site: over.token === false ? SITE : SITE, pipeline, now: () => NOW }) }),
+    ...(over.jira === false ? {} : { jira: new JiraTasks({ sites: over.token === false ? oneSite(null, jira) : oneSite(SITE, jira), pipeline, now: () => NOW }) }),
     sla: async () => sla,
   });
 const json = async (response: Response) => (await response.json()) as Record<string, unknown>;
@@ -45,10 +45,10 @@ const post = (path: string, body?: unknown) => app().request(path, { method: "PO
 
 describe("the Jira routes", () => {
   it("reports status and answers a search: a key is that issue, text is your issues first then everyone's", async () => {
-    expect(await json(await app().request("/jira/status"))).toEqual({ configured: true, site: SITE, tokenExpiresAt: null, error: null });
-    const dated = createApp({ db, pipeline, bus, jira: new JiraTasks({ jira, site: SITE, pipeline, expiry: new TokenExpiry("2027-01-31") }) });
+    expect(await json(await app().request("/jira/status"))).toMatchObject({ configured: true, site: SITE, tokenExpiresAt: null, error: null });
+    const dated = createApp({ db, pipeline, bus, jira: new JiraTasks({ sites: oneSite(SITE, jira, "2027-01-31"), pipeline }) });
     expect(await json(await dated.request("/jira/status"))).toMatchObject({ tokenExpiresAt: "2027-01-31" });
-    expect(await json(await app().request("/jira/search?q=plat-123"))).toEqual([{ key: "PLAT-123", summary: "Login page", status: "In Progress", issueType: "Bug", url: `${SITE}/browse/PLAT-123` }]);
+    expect(await json(await app().request("/jira/search?q=plat-123"))).toEqual([{ key: "PLAT-123", summary: "Login page", status: "In Progress", issueType: "Bug", url: `${SITE}/browse/PLAT-123`, site: "acme.atlassian.net" }]);
     expect(await (await app().request("/jira/search?q=PLAT-999")).json()).toEqual([]);
     jira.searchHits = ["PLAT-7"];
     const hits = (await (await app().request("/jira/search?q=login")).json()) as Array<{ key: string }>;
@@ -62,10 +62,10 @@ describe("the Jira routes", () => {
     const seen: Task[] = [];
     bus.subscribe((m) => m.type === "task.updated" && seen.push(m.task));
     const linked = (await json(await post(`/tasks/${task.id}/jira`, { key: "PLAT-123" }))) as unknown as Task;
-    expect(linked.jira).toEqual({ key: "PLAT-123", url: `${SITE}/browse/PLAT-123`, issueType: "Bug", status: "In Progress", priority: "High", dueAt: "2026-10-31", syncedAt: NOW.toISOString(), blocked: null, linkedAt: NOW.toISOString(), timeZone: null });
+    expect(linked.jira).toEqual({ key: "PLAT-123", url: `${SITE}/browse/PLAT-123`, issueType: "Bug", status: "In Progress", priority: "High", dueAt: "2026-10-31", syncedAt: NOW.toISOString(), blocked: null, linkedAt: NOW.toISOString(), timeZone: null, site: "acme.atlassian.net" });
     expect(linked.sla).toEqual(sla);
     expect(seen).toHaveLength(1);
-    expect((await pipeline.events(task.id)).map((e) => [e.kind, e.payload])).toContainEqual(["jira.linked", { key: "PLAT-123", url: `${SITE}/browse/PLAT-123` }]);
+    expect((await pipeline.events(task.id)).map((e) => [e.kind, e.payload])).toContainEqual(["jira.linked", { key: "PLAT-123", url: `${SITE}/browse/PLAT-123`, site: "acme.atlassian.net" }]);
 
     const missing = await post(`/tasks/${task.id}/jira`, { key: "PLAT-999" });
     expect(missing.status).toBe(404);

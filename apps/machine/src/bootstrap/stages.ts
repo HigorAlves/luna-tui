@@ -201,8 +201,8 @@ export async function buildRealStages(
   stack?: { baseFor: NonNullable<AgentDeps["baseFor"]>; clearBase: NonNullable<AgentDeps["clearBase"]>; /** The checklist's and the merge rule's view of the parent. */ facts: NonNullable<ShipMonitorDeps["stack"]>["facts"]; defaultBranch: NonNullable<ShipMonitorDeps["stack"]>["defaultBranch"]; /** Whether another open card is stacked on a card (its branch is kept). */ hasChildren?: (id: string) => Promise<boolean> },
   /** The token economy: what each run starts with; absent, a run gets none. */
   economy?: AgentDeps["economy"],
-  /** The Jira port when Jira is configured (the review route reads the tickets a PR names); null or absent gives the reviewer none. */
-  jira?: Jira | null | (() => Jira | null),
+  /** The Jira site of a repository (the review route reads the tickets a PR names); null or absent gives the reviewer none. */
+  jira?: ((repoPath: string | null) => Promise<{ site: string; jira: Jira } | null>) | null,
   /** What the review route links a PR to (the board's cards, the Jev fallback, where the links are kept); absent, only the keys a PR names are read. */
   reviewLinks?: PrReviewDeps["links"],
   /** The designer agents' budget and a card's "design off" (RFC 0013), bound once the pipeline exists; absent, no budget applies and design stays on. */
@@ -810,15 +810,16 @@ export async function buildRealStages(
       },
       diffFiles: { write: (runId, files, whole) => writeDiffFiles(config.stateDir, runId, files, whole), remove: removeDiffFiles },
       ...(reviewLinks ? { links: reviewLinks } : {}),
-      // Asked at each review: a credential may be stored, or deleted, while the machine runs.
-      get jira() {
-        return typeof jira === "function" ? jira() : (jira ?? null);
-      },
-      // The repo's own luna.yaml names its Jira project; a PR's keys of other projects are not read.
-      projects: async (repoPath: string | null) => {
-        const project = repoPath ? (await policies.for(repoPath)).jira?.project : null;
-        return project ? [project] : [];
-      },
+      ...(jira
+        ? {
+            jiraFor: jira,
+            // The repo's own luna.yaml names its Jira project; a PR's keys of other projects are not read.
+            projects: async (repoPath: string | null) => {
+              const project = repoPath ? (await policies.for(repoPath)).jira?.project : null;
+              return project ? [project] : [];
+            },
+          }
+        : {}),
     }),
     addressing: prAddressRunner({ github, runPack: (context, threads) => runAgent(deps, context, "addressing", { threads }) }),
     // The watch: the PR is made ready with the pack on it, then watched until a merge is due or a person is needed.

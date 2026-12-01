@@ -19,7 +19,8 @@ export async function startMachine(m: Machine, domains: ReturnType<typeof buildD
   return {
     stop: async () => {
       loops.stop();
-      await Promise.all([domains.stop(), areaLoops.stop(), notes.stop()]);
+      m.ticketMachine.stop();
+      await Promise.all([domains.stop(), areaLoops.stop(), notes.stop(), m.ticketMachine.settled()]);
       m.pipeline.stopSupervisor();
       options.beforeClosing?.();
       await m.pipeline.shutdown();

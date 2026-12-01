@@ -25,9 +25,7 @@ import type { GitHub } from "../application/github.ts";
 import type { GraphWatch } from "../application/graph-watch.ts";
 import type { IdempotencyStore } from "../application/idempotency.ts";
 import type { IncidentJob, IncidentJobDeps } from "../application/incidents.ts";
-import type { JiraSync } from "../application/jira-sync.ts";
-import type { JiraTasks, TokenExpiry } from "../application/jira-tasks.ts";
-import type { Jira } from "../application/jira.ts";
+import type { JiraTasks } from "../application/jira-tasks.ts";
 import type { LearningPolicy, PackRuns } from "../application/pack-runs.ts";
 import type { Pipeline } from "../application/pipeline.ts";
 import type { PolicyStore } from "../application/policy.ts";
@@ -60,6 +58,7 @@ import type { PgSlackStore } from "../adapters/persistence/slack-store.ts";
 import type { TaskRow } from "../domain/task.ts";
 import type { Config } from "../config.ts";
 import type { BudgetAlert, EvidenceContext, Task, TaskState } from "@hardness/contracts";
+import type { JiraArea } from "./areas/jira.ts";
 import type { ticketStores } from "./areas/tickets.ts";
 import type { LivePorts } from "./live.ts";
 import type { mcpFactory } from "./mcp.ts";
@@ -103,7 +102,6 @@ export interface Machine {
 
   // services.ts
   github: GitHub;
-  jiraApi: Jira;
   slackApi: Slack;
   bus: Bus;
   stubs: StubStages;
@@ -142,13 +140,14 @@ export interface Machine {
   ticketStores: ReturnType<typeof ticketStores>;
   /** `host/owner/name` of a checkout; null when its origin is not on GitHub. */
   repoAddressOf: (repoPath: string) => Promise<string | null>;
+  /** The checkout of `host/owner/name`; null when the machine has none. */
+  checkoutOf: (repo: string) => Promise<string | null>;
   /** Every checkout the machine knows that has an address. */
   addressedRepos: () => Promise<Array<{ path: string; repo: string }>>;
   channelClaims: ChannelClaims;
   pipeline: Pipeline;
   replies: ThreadReplies;
-  jiraExpiry: TokenExpiry;
-  jiraSync: JiraSync;
+  jira: JiraArea;
   slaClocks: SlaClocks;
 
   /** A task as the API answers it, clocks and usage included. */

@@ -213,14 +213,17 @@ export class PgTaskStore implements TaskStore {
       .getMany();
   }
 
-  /** The latest task linked to the issue: by its `jira` column, as an intake import (`source.key`), or as a notch task's `jiraKey`. */
-  findTaskByJiraKey(key: string): Promise<TaskRow | null> {
+  /** The latest task linked to the issue: by its `jira` column, as an intake import (`source.key`), or as a notch task's `jiraKey`. With `site`, only one
+   *  whose link or source is on that site: its own `site`, else its url's host. One that says neither (a notch task's key, a row with no url) matches any
+   *  site, so an issue is never taken in twice. */
+  findTaskByJiraKey(key: string, site: string | null = null): Promise<TaskRow | null> {
+    const on = (column: string): string => `(cast(:site as text) is null or lower(coalesce(nullif(${column}->>'site', ''), split_part(coalesce(${column}->>'url', ''), '/', 3))) in (:site, ''))`;
     return this.db
       .getRepository(TaskEntity)
       .createQueryBuilder("task")
       .where(
-        "task.jira->>'key' = :key or (task.source->>'kind' = 'jira' and task.source->>'key' = :key) or (task.source->>'kind' = 'notch' and task.source->>'jiraKey' = :key)",
-        { key },
+        `(task.jira->>'key' = :key and ${on("task.jira")}) or (task.source->>'kind' = 'jira' and task.source->>'key' = :key and ${on("task.source")}) or (task.source->>'kind' = 'notch' and task.source->>'jiraKey' = :key)`,
+        { key, site },
       )
       .orderBy("task.created_at", "DESC")
       .getOne();

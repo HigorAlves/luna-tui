@@ -22,7 +22,8 @@ export const JIRA_CHUNK = 30_000;
 export interface QuestionnaireWriterDeps {
   wiki: Wiki;
   sender: SlackSender;
-  jira: Pick<Jira, "comment">;
+  /** The client of the site a target names; none named, the only one. */
+  jira: (site?: string) => Pick<Jira, "comment">;
   stateDir: string;
   now?: () => Date;
   slackLimit?: number;
@@ -74,7 +75,8 @@ export function questionnaireWriters(deps: QuestionnaireWriterDeps): Pick<Target
     },
 
     async jira_comment(draft, target) {
-      await sendOnce(["jira", draft.id, target.key], draft.text, deps.jiraLimit ?? JIRA_CHUNK, (chunk) => deps.jira.comment(target.key, chunk));
+      const jira = deps.jira(target.site);
+      await sendOnce(["jira", draft.id, target.key], draft.text, deps.jiraLimit ?? JIRA_CHUNK, async (chunk) => void (await jira.comment(target.key, chunk)));
     },
   };
 }

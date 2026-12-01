@@ -96,7 +96,7 @@ describe("the machine", () => {
     expect(m.serviceCredentials.list().map((c) => c.identity)).toMatchObject([{ login: "ada" }, { accountId: "a1" }, { teamId: "T1" }]);
     for (const [host, token] of [["api.github.com", OLD], ["slack.com", "xoxp-env-0123456789"]] as const) expect(calls.filter((c) => c.host === host).every((c) => c.authorization.includes(token))).toBe(true);
     expect(await call("GET", "/health")).toMatchObject({ body: { version: "v9", instanceId: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
-    expect((await call("GET", "/capabilities")).body).toMatchObject({ version: "v9", areas: expect.arrayContaining([{ id: "github", enabled: true, accounts: ["env-github"] }, { id: "jira", enabled: true, sites: ["https://acme.atlassian.net"] }, { id: "slack", enabled: true, workspaces: ["T1"] }]) as never });
+    expect((await call("GET", "/capabilities")).body).toMatchObject({ version: "v9", areas: expect.arrayContaining([{ id: "github", enabled: true, accounts: ["env-github"] }, { id: "jira", enabled: true, sites: ["acme.atlassian.net"] }, { id: "slack", enabled: true, workspaces: ["T1"] }]) as never });
     expect((await call("GET", "/jira/status")).body).toMatchObject({ configured: true, site: "https://acme.atlassian.net" });
     expect(outside).toEqual([]);
   });
@@ -151,14 +151,40 @@ describe("the machine", () => {
     expect([m.incidentSources.jira, m.incidentSources.slack]).toEqual([undefined, undefined]);
   });
 
-  it("another Jira site ends what was on its way to the last one, and the routes name the new one", async () => {
+  it("another Jira secret or site ends what was on its way with the last one, and the routes name the new one", async () => {
     const { m, call } = await machine(JIRA);
-    const renewed = vi.spyOn(m.jiraSync.fence, "renew");
+    const first = m.jira.sites.list()[0]!.pass();
     await call("PUT", "/settings/credentials/env-jira", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: "another-token-0123456789" });
-    expect(renewed).not.toHaveBeenCalled();
+    expect(first.ended).toBe(true);
+    const second = m.jira.sites.list()[0]!.pass();
+    expect(second.ended).toBe(false);
     await call("PUT", "/settings/credentials/env-jira", { kind: "jira", site: "other.atlassian.net", email: "me@acme.com", token: "third-token-0123456789" });
-    expect(renewed).toHaveBeenCalledTimes(1);
+    expect(second.ended).toBe(true);
     expect((await call("GET", "/jira/status")).body).toMatchObject({ configured: true, site: "https://other.atlassian.net" });
+  });
+
+  it("has every Jira site, each read with its own secret at its own host, and settings/jira says which repository is whose", async () => {
+    const { m, call, calls } = await machine(JIRA);
+    await call("PUT", "/settings/credentials/env-jira", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: "acme-token-0123456789" });
+    expect((await call("POST", "/settings/credentials", { kind: "jira", site: "beta.atlassian.net", email: "me@beta.com", token: "beta-token-0123456789" })).status).toBe(201);
+    expect(m.jira.siteNames()).toEqual(["acme.atlassian.net", "beta.atlassian.net"]);
+    expect((await call("GET", "/capabilities")).body).toMatchObject({ areas: expect.arrayContaining([expect.objectContaining({ id: "jira", enabled: true, sites: ["acme.atlassian.net", "beta.atlassian.net"] })]) as never });
+    await call("GET", "/jira/projects");
+    const basic = (email: string, token: string) => `Basic ${Buffer.from(`${email}:${token}`).toString("base64")}`;
+    for (const [host, secret] of [["acme.atlassian.net", basic("me@acme.com", "acme-token-0123456789")], ["beta.atlassian.net", basic("me@beta.com", "beta-token-0123456789")]] as const) {
+      const asked = calls.filter((c) => c.host === host && c.path.endsWith("/project/search"));
+      expect(asked.length, host).toBeGreaterThan(0);
+      expect(asked.every((c) => c.authorization === secret), host).toBe(true);
+    }
+    // Two sites and no mapping: not a guess, on the old routes and the new ones alike.
+    const task = await m.pipeline.createTask({ title: "PLAT-1 Login", repoPath: "/r/a" });
+    expect(task.jira).toBeNull();
+    expect(await call("POST", `/tasks/${task.id}/jira`, { key: "PLAT-1" })).toMatchObject({ status: 409, body: { error: "site_required" } });
+    const mapped = { values: { repos: { "github.com/acme/app": { site: "beta.atlassian.net", project: "OPS" } } } };
+    expect(await call("PATCH", "/settings/jira", mapped, { "if-match": String(m.settings.get("jira").rev) })).toMatchObject({ status: 200, body: mapped });
+    m.repoAddressOf = async () => "github.com/acme/app";
+    expect((await m.pipeline.policyFor("/r/a")).jira).toMatchObject({ project: "OPS" });
+    expect((await m.jira.forReview("/r/a"))?.site).toBe("beta.atlassian.net");
   });
 
   it("says in a note, and not as a problem, that git and the API hold different tokens", async () => {

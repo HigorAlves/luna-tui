@@ -4,6 +4,10 @@ import { homedir } from "node:os";
 import { repoSecrets } from "../../adapters/credentials/repo-secrets.ts";
 import type { Area } from "../../adapters/http/area.ts";
 import type { Machine } from "../machine.ts";
+import { jiraFailure } from "../../adapters/http/routes/jira.errors.ts";
+import { jiraIssuesRoutes } from "../../adapters/http/routes/jira-issues.routes.ts";
+import { BadCursorError } from "../../application/jira-issues.ts";
+import { keptSends } from "../../application/jira-sends-kept.ts";
 import { keptSendOnce } from "../../application/send-once-kept.ts";
 import { githubArea } from "./github.ts";
 import { sessionPrReader } from "../../application/session-prs.ts";
@@ -31,6 +35,15 @@ export const AREAS: readonly AreaFactory[] = [
       // Git is answered as the account of the repository it names. Started while the machine is built (`build.ts`): the pipeline goes on with its runs then.
       loops: [{ name: "git credentials", start: () => m.gitCredentials.start(), stop: () => m.gitCredentials.stop() }],
     }),
+  (m) => ({
+    id: "jira",
+    routes: jiraIssuesRoutes({ issues: m.jira.issues, sends: keptSends(m.idempotency) }),
+    // The watch and the intake run with their domain (`domains.ts`), which starts them again for another credential.
+    loops: m.jira.loops.filter((loop) => loop.gate === "tickets"),
+    capabilities: () => m.jira.capability(),
+    // Its own routers answer a cursor that does not fit; here it is nobody's.
+    onError: (error, c) => (error instanceof BadCursorError ? null : jiraFailure(c, error)),
+  }),
   // The planner's entities reach the stream through its change feed; a budget has no row there, and is said at once.
   (m) => ticketsArea({ stores: m.ticketStores, pipeline: m.pipeline, bus: m.bus, serialize: m.serialize, repoOf: m.repoAddressOf, repos: m.addressedRepos, enabled: () => m.settings.enabled("planner"), prReader: sessionPrReader(m.github), prReady: () => m.live.has("github"), send: (message) => void (message.type === "budgets.changed" && m.bus.publish(message)) }),
 ];

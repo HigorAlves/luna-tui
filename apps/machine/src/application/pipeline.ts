@@ -83,11 +83,11 @@ export { NoGateToHoldError };
 import { TRANSIENT_BACKOFF_MS, TRANSIENT_RETRIES, transientCause, transientError } from "../domain/transient.ts";
 import { wait } from "../domain/backoff.ts";
 import { type OwnersFound, type OwnersState, applyRiskOverride, approvalRule, outsideSatisfied, ownersStateOf, ruleFiles, sameName } from "../domain/approvers.ts";
-import { bareLink, sameLink } from "../domain/jira-link.ts";
+import { detectLink, jiraOf, sameLink } from "../domain/jira-link.ts";
+import { siteName } from "../domain/jira-site.ts";
 import { requireFresh } from "../domain/field-seq.ts";
 import { canonicalJson } from "../domain/canonical-json.ts";
 export { canonicalJson };
-import { findJiraKey, issueUrl } from "./jira.ts";
 
 export { ApproverRequiredError, CoverageGapsError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "../domain/task.ts";
 
@@ -272,8 +272,10 @@ export interface PipelineOptions {
   telemetry?: Telemetry;
   /** Called after each event is stored; the API streams these to the board. */
   onEvent?: (event: EventRow) => void;
-  /** The Jira site (`https://acme.atlassian.net`): with it, a `PLAT-123` in a new ticket's text links the issue. Null: no detection. */
-  jiraSite?: string | null | (() => string | null);
+  /** The Jira site (`https://acme.atlassian.net`), for a machine with one: with it, a `PLAT-123` in a new ticket's text links the issue. Null: no detection. */
+  jiraSite?: string | null;
+  /** The configured Jira sites, read for each new ticket; over `jiraSite`. With several, only a full address in the text links. */
+  jiraSites?: () => readonly string[];
   /** Writes what a person did after an escalation (the commits made on the branch since, names and counts) once they resume the card; answers the file's path. */
   escalationTruth?: (task: TaskRow, approval: ApprovalRow, commits: CommitFact[], corrected: string | null) => Promise<string>;
   /** The commits made on the branch after a time, with each file's name and line counts (no content). */
@@ -555,7 +557,7 @@ export class Pipeline {
   private readonly restartPolicy: RestartPolicy;
   private readonly policies: Pick<PolicyStore, "for">;
   private readonly onAlert: (alert: BudgetAlert) => void;
-  private readonly jiraSite: () => string | null;
+  private readonly jiraSites: () => readonly string[];
   private readonly splitTickets: PipelineOptions["splitTickets"] | null;
   /** The highest threshold already raised per scope key (`task:<id>`, `repo:<path>:<month>`, `day:<date>`). */
   private readonly alerted = new Map<string, number>();
@@ -626,8 +628,8 @@ export class Pipeline {
     this.restartPolicy = options.restartPolicy ?? "requeue";
     this.policies = options.policies ?? new PolicyStore();
     this.onAlert = options.onAlert ?? (() => {});
-    const site = options.jiraSite ?? null;
-    this.jiraSite = typeof site === "function" ? site : () => site;
+    const oneSite = siteName(options.jiraSite);
+    this.jiraSites = options.jiraSites ?? (() => (oneSite ? [oneSite] : []));
     this.splitTickets = options.splitTickets ?? null;
     this.credentials = options.credentials ?? { check: () => Promise.resolve({ available: true }) };
     this.engineBudgets = options.engineBudgets ?? null;
@@ -774,14 +776,11 @@ export class Pipeline {
     };
   }
 
-  /** The link a new ticket starts with: its intake source's issue, else the first key in its text when Jira is set up. A notch ticket gets none. */
+  /** The link a new ticket starts with: its intake source's issue, else what its text names (`detectLink`). A notch ticket gets none. */
   private detectJira(title: string, description: string, source: TaskSource | null, detect = true): JiraLink | null {
-    if (source?.kind === "jira") return bareLink(source.key, source.url, source.issueType);
-    if (!detect) return null;
-    const site = this.jiraSite();
-    if (!site || source?.kind === "notch") return null;
-    const key = findJiraKey(title) ?? findJiraKey(description);
-    return key ? bareLink(key, issueUrl(site, key)) : null;
+    if (source?.kind === "jira") return jiraOf({ jira: null, source });
+    if (!detect || source?.kind === "notch") return null;
+    return detectLink([title, description], this.jiraSites());
   }
 
   /** The decision's ground truth for a merge or its undo, when the card was judged by `intake_dedup`. Never throws. */
@@ -900,9 +899,9 @@ export class Pipeline {
     return null;
   }
 
-  /** The latest task linked to a Jira issue, by its link or its intake source, if any. */
-  findByJiraKey(key: string): Promise<TaskRow | null> {
-    return this.store.findTaskByJiraKey(key);
+  /** The latest task linked to a Jira issue, by its link or its intake source, if any; on `site` alone when it is given. */
+  findByJiraKey(key: string, site: string | null = null): Promise<TaskRow | null> {
+    return this.store.findTaskByJiraKey(key, site);
   }
 
   /** Replaces the task's Jira link (null unlinks). The caller logs why. A link that differs only in when it was read is not written: the row keeps its place in the sequence. */

@@ -25,7 +25,7 @@ import type { Machine } from "./machine.ts";
 export const githubWatchOf = (m: Pick<Machine, "githubFence">) => ({ fence: m.githubFence });
 
 export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReason" | "real" | "checksExec" | "proofRig" | "agentDeps" | "shipGateProbe" | "runnerFor" | "retroFactsFor">> {
-  const { config, policies, decisionTruth, github, stubs, watcher, economy, graph, engineSpend, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps, jiraApi } = m;
+  const { config, policies, decisionTruth, github, stubs, watcher, economy, graph, engineSpend, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps } = m;
   const { stubReason, real, resolveConflicts, verifyPack, reproduceChecks, checksExec, proofRig, agentDeps, shipGateProbe, compliance: complianceReview, docsDrift: docsDriftReview } = await buildRealStages(
     config,
     watcher,
@@ -69,7 +69,7 @@ export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReaso
     stackDeps,
     economy,
     // The review route reads the Jira tickets a PR names, only when Jira is configured.
-    () => (m.live.has("jira") ? jiraApi : null),
+    (repoPath) => m.jira.forReview(repoPath),
     // The review route links a PR to the cards and tickets it is the work of: by fact from the board, else by the `pr_link` decision (Jev only), and keeps the links.
     {
       cards: () => m.pipeline.list(),

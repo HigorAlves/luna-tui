@@ -3,6 +3,7 @@
 import { type BacklogAddInput, type BacklogEntry, type BacklogScores, type BacklogSize, type CardSource, FACTORY_DEFAULTS, type TaskSource } from "@hardness/contracts";
 
 import { rankBacklog } from "../domain/backlog.ts";
+import { siteName, siteOfSource } from "../domain/jira-site.ts";
 import type { NewTask } from "./pipeline.ts";
 import type { TaskRow } from "../domain/task.ts";
 
@@ -181,7 +182,11 @@ export class Backlog {
 /** The same ticket: a Jira key, a GitHub repository and number, or a Slack thread (channel and root ts). */
 export function sameSource(a: unknown, b: TaskSource): boolean {
   const x = a as Record<string, unknown>;
-  if (b.kind === "jira") return x.kind === "jira" && x.key === b.key;
+  // One key on two sites is two tickets; a source that names no site is of the one that was configured, and matches.
+  if (b.kind === "jira") {
+    const [mine, theirs] = [siteName(typeof x.site === "string" ? x.site : typeof x.url === "string" ? x.url : null), siteOfSource(b)];
+    return x.kind === "jira" && x.key === b.key && (mine === null || theirs === null || mine === theirs);
+  }
   if (b.kind === "github") return x.kind === "github" && x.repo === b.repo && x.number === b.number;
   if (b.kind === "slack") return x.kind === "slack" && x.channel === b.channel && x.ts === b.ts;
   return false;

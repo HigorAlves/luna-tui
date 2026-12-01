@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { createJira } from "../jira/rest.ts";
 import { RepositoryMovedError } from "../../application/github.ts";
 import { givenCredential } from "../../test/credentials.ts";
 import { ServiceCredentials } from "../../application/service-credentials.ts";
@@ -39,9 +40,10 @@ const local = ((input: string, init?: RequestInit) => {
 }) as typeof fetch;
 const live = () =>
   livePorts(
-    new ServiceCredentials({ store: memoryCredentials(), given: [givenCredential("jira", { token: JIRA }), givenCredential("github", { token: GITHUB })], identify: async () => Promise.reject(new Error("no")), mint: () => "c" }),
+    new ServiceCredentials({ store: memoryCredentials(), given: [givenCredential("github", { token: GITHUB })], identify: async () => Promise.reject(new Error("no")), mint: () => "c" }),
     { fetch: local },
   );
+const jira = () => createJira({ site: "https://acme.atlassian.net", email: "me@acme.com", token: JIRA, cloudId: null, fetch: local });
 const json = (response: ServerResponse, body: unknown, status = 200) => void response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
 const to = (response: ServerResponse, status: number, location: string) => void response.writeHead(status, { location }).end();
 
@@ -50,26 +52,26 @@ describe("a Jira attachment", () => {
 
   it("is asked for with no redirect, and read from the site", async () => {
     answer = (_, response, __, path) => (path.includes("/attachment/content/") ? response.end("a,b") : json(response, meta));
-    expect(await live().jira.downloadAttachment("1")).toEqual({ name: "a.csv", mimetype: "text/csv", text: "a,b" });
+    expect(await jira().downloadAttachment("1")).toEqual({ name: "a.csv", mimetype: "text/csv", text: "a,b" });
     expect(seen.at(-1)?.path).toBe("/rest/api/3/attachment/content/1?redirect=false");
   });
 
   it("that Jira sends to its media host is read there, without the token", async () => {
     answer = (_, response, host, path) => (host === "api.media.atlassian.com" ? response.end("a,b") : path.includes("/attachment/content/") ? to(response, 303, "https://api.media.atlassian.com/file/x/binary?token=signed") : json(response, meta));
-    expect((await live().jira.downloadAttachment("1")).text).toBe("a,b");
+    expect((await jira().downloadAttachment("1")).text).toBe("a,b");
     expect(seen.at(-1)).toEqual({ host: "api.media.atlassian.com", path: "/file/x/binary?token=signed", method: "GET", authorization: null });
     expect(seen.filter((s) => s.host === "acme.atlassian.net").every((s) => s.authorization?.startsWith("Basic "))).toBe(true);
   });
 
   it.each(["https://evil.example.com/x", "https://api.media.atlassian.com.evil.com/x", "http://api.media.atlassian.com/x", "https://acme.atlassian.net/elsewhere"])("is not read from %s", async (location) => {
     answer = (_, response, host, path) => (host !== "acme.atlassian.net" || path.startsWith("/elsewhere") ? response.end("stolen") : path.includes("/attachment/content/") ? to(response, 303, location) : json(response, meta));
-    await expect(live().jira.downloadAttachment("1")).rejects.toThrow();
+    await expect(jira().downloadAttachment("1")).rejects.toThrow();
     expect(seen.map((s) => s.host)).toEqual(["acme.atlassian.net", "acme.atlassian.net"]);
   });
 
   it("and a write that is redirected is not sent on", async () => {
     answer = (_, response) => to(response, 307, "https://api.media.atlassian.com/x");
-    await expect(live().jira.comment("PLAT-1", "hi")).rejects.toThrow();
+    await expect(jira().comment("PLAT-1", "hi")).rejects.toThrow();
     expect(seen).toHaveLength(1);
   });
 });

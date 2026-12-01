@@ -7,6 +7,7 @@ import { DomainLoops } from "./domain-loops.ts";
 import { Fence } from "./fence.ts";
 import { hotPort } from "./hot-port.ts";
 import { GitHubIntake } from "./intake.ts";
+import { JiraSites, oneSite } from "./jira-sites.ts";
 import { JiraIntake } from "./jira-intake.ts";
 import { JiraSync } from "./jira-sync.ts";
 import { JiraWatch } from "./jira-watch.ts";
@@ -15,6 +16,24 @@ import { GitHubPulls } from "./pulls.ts";
 import { SlackInbox } from "./slack-inbox.ts";
 
 const tick = (ms = 15) => new Promise((resolve) => setTimeout(resolve, ms));
+/** The Jira loops over one site, whose client a test gives. */
+// biome-ignore lint/suspicious/noExplicitAny: a test's fakes, as small as it needs them
+type Given = any;
+const siteAnd = (jira: Given) => oneSite("acme.atlassian.net", jira);
+const jiraIntakeOf = (given: Given) => {
+  const sites = siteAnd(given.jira);
+  return new JiraIntake(Object.assign(given, { sites, mapping: { for: given.policies.for, siteOf: async () => ({ site: sites.list()[0]! }) } }));
+};
+const jiraWatchOf = (given: Given) => new JiraWatch(Object.assign(given, { sites: siteAnd(given.jira) }));
+/** `enabled` and `configured` are read at each use. */
+const jiraSyncOf = (given: Given) => {
+  const on = Object.getOwnPropertyDescriptor(given, "enabled");
+  const options = { ...given, enabled: () => Boolean(on?.get ? on.get.call(given) : on?.value) };
+  const credential = { id: "c", site: "acme.atlassian.net", email: "", token: "t", cloudId: null, tokenExpiresAt: null };
+  options.sites = new JiraSites({ credentials: { list: () => (options.configured === false ? [] : [credential]) }, connect: () => given.jira });
+  return new JiraSync(options);
+};
+
 /** A call that hangs while held, and can be let go. */
 function gate() {
   let open!: () => void;
@@ -29,7 +48,7 @@ function jiraIntake(verdict: "ready" | "not_for_agent" = "ready") {
   const comments: string[] = [];
   let triaged = 0;
   const jira = { search: async () => ({ issues: [issue("PLAT-1")], nextPageToken: null }), comment: async (key: string) => void comments.push(key), me: async () => ({ accountId: "me" }) };
-  const intake = new JiraIntake({
+  const intake = jiraIntakeOf({
     pipeline: { findByJiraKey: async (key: string) => (made.includes(key) ? { id: "t" } : null), createTask: async (input: { source: { key: string } }) => (made.push(input.source.key), { id: "task0000" }), record: async () => {} },
     jira, policies: { for: async () => ({ jira: { intake: { jql: "x", everySecs: 0 }, comments: "milestones" }, decisions: {} }) },
     triager: { triage: async () => (triaged++, await slow.wait(), { verdict, reason: "r" }) }, repos: async () => ["/r"], tickMs: 20, log: () => {},
@@ -85,7 +104,7 @@ describe("JiraIntake", () => {
   it("goes on with the other repositories while one hangs, and takes that one up by itself once it ends", async () => {
     const slow = gate();
     const searched: string[] = [];
-    const intake = new JiraIntake({
+    const intake = jiraIntakeOf({
       pipeline: {}, policies: { for: async (repo: string) => ({ jira: { intake: { jql: repo, everySecs: 0 }, comments: "none" }, decisions: {} }) }, triager: null, repos: async () => ["/slow", "/fast"], tickMs: 20, log: () => {},
       jira: { search: async (jql: string) => (searched.push(jql), jql === "/slow" && (await slow.wait()), { issues: [], nextPageToken: null }), me: async () => ({ accountId: "me" }) },
     } as never);
@@ -197,8 +216,8 @@ describe("JiraWatch", () => {
     const slow = gate();
     const wrote: string[] = [];
     const task = { id: "t1", state: "implementing", jira: { key: "PLAT-1", url: "https://acme.atlassian.net/browse/PLAT-1", issueType: null, status: "To Do", priority: null, dueAt: null, syncedAt: null, blocked: { wanted: "Done", current: null, why: "x", at: "" } } };
-    const watch = new JiraWatch({
-      pipeline: { list: async () => [task], setJira: async () => (wrote.push("setJira"), task), record: async () => void wrote.push("record") },
+    const watch = jiraWatchOf({
+      pipeline: { get: async () => task, list: async () => [task], setJira: async () => (wrote.push("setJira"), task), record: async () => void wrote.push("record") },
       jira: { me: async () => ({ timeZone: null }), issue: async () => (await slow.wait(), { ...issue("PLAT-1"), status: "Done", statusCategory: "done" }) },
       intervalMs: 20, publish: () => void wrote.push("publish"), retryBlocked: async () => void wrote.push("retry"), tickets: { handle: async () => void wrote.push("tickets") }, warn: (line: string) => void wrote.push(line),
     } as never);
@@ -232,8 +251,8 @@ describe("what was done is recorded, though the loop was stopped meanwhile", () 
     const slow = gate();
     const wrote: string[] = [];
     const task = { id: "t1", state: "implementing", jira: { key: "PLAT-1", url: "https://acme.atlassian.net/browse/PLAT-1", issueType: null, status: "To Do", priority: null, dueAt: null, syncedAt: null, blocked: null } };
-    const watch = new JiraWatch({
-      pipeline: { list: async () => [task], setJira: async () => (slow.hold(), await slow.wait(), wrote.push("setJira"), task), record: async (_: string, kind: string) => void wrote.push(kind) },
+    const watch = jiraWatchOf({
+      pipeline: { get: async () => task, list: async () => [task], setJira: async () => (slow.hold(), await slow.wait(), wrote.push("setJira"), task), record: async (_: string, kind: string) => void wrote.push(kind) },
       jira: { me: async () => ({ timeZone: null }), issue: async () => ({ ...issue("PLAT-1"), status: "Done", statusCategory: "done" }) }, intervalMs: 60_000, publish: () => void wrote.push("publish"), warn: () => {},
     } as never);
     watch.start();
@@ -250,7 +269,7 @@ describe("what was done is recorded, though the loop was stopped meanwhile", () 
     const state = { enabled: true };
     const task = { id: "t1", state: "implementing", repoPath: "/r", source: null, jira: { key: "PLAT-1", url: "https://acme.atlassian.net/browse/PLAT-1", issueType: null, status: "To Do", priority: null, dueAt: null, syncedAt: null, blocked: null } };
     const send = (name: string) => async () => (slow.hold(), await slow.wait(), void wrote.push(name));
-    const sync = new JiraSync({
+    const sync = jiraSyncOf({
       pipeline: { get: async () => task, events: async () => [], stageRuns: async () => [], artifacts: async () => [], record: async (_: string, kind: string) => void wrote.push(kind), setJira: async () => (wrote.push("setJira"), task), policyFor: async () => ({ jira: { on: what === "transition" ? { implementing: "Doing" } : {}, comments: what === "comment" ? "milestones" : "none", fields: {} } }) },
       jira: { issue: async () => issue("PLAT-1"), transitions: async () => [{ id: "1", name: "x", to: { name: "Doing", categoryKey: null } }], transition: send("transition"), comment: send("comment") },
       get enabled() {
@@ -263,7 +282,7 @@ describe("what was done is recorded, though the loop was stopped meanwhile", () 
     state.enabled = false;
     slow.release();
     await reaction;
-    expect(wrote).toEqual(what === "comment" ? ["comment", "jira.commented"] : ["transition", "jira.transitioned", "setJira"]);
+    expect(wrote).toEqual(what === "comment" ? ["comment", "jira.commented"] : ["transition", "setJira", "jira.transitioned"]);
   });
 
   it("JiraIntake: the card's own record is kept, and the issue still hears nothing from a loop that is off", async () => {
@@ -317,7 +336,7 @@ describe("JiraSync", () => {
       transition: async () => void wrote.push("transition a"),
       comment: async () => void wrote.push("comment a"),
     });
-    const sync = new JiraSync({
+    const sync = jiraSyncOf({
       pipeline: { get: async () => task, events: async () => [], stageRuns: async () => [], artifacts: async () => [], record: async (_: string, kind: string) => void wrote.push(kind), setJira: async () => (wrote.push("setJira"), task), policyFor: async () => ({ jira: { on: { implementing: "Doing" }, comments: "none", fields: {} } }) },
       jira: jira.port,
       get enabled() {
