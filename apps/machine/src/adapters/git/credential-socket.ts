@@ -11,8 +11,9 @@ import type { GitHubAccount } from "../../application/github-accounts.ts";
 import { NoAccountError, messageOf } from "../../application/github.ts";
 import { GITHUB_HOST, parseRepo } from "../../domain/github-routing.ts";
 
-export const HELPER_PATH = fileURLToPath(new URL("./credential-helper.mjs", import.meta.url));
-const SOCKET_ENV = "LUNA_GIT_CREDENTIAL_SOCKET";
+export const HELPER_FILE = "credential-helper.mjs";
+export const HELPER_PATH = fileURLToPath(new URL(`./${HELPER_FILE}`, import.meta.url));
+export const SOCKET_ENV = "LUNA_GIT_CREDENTIAL_SOCKET";
 /** The environment's account: git on the host reaches GitHub with the person's own credentials while there is no other. */
 const ENV_ACCOUNT = "env-github";
 /** A request is a line of a few hundred bytes. */
@@ -132,7 +133,7 @@ export class GitCredentials {
     if (this.added) return;
     const from = Number(this.env.GIT_CONFIG_COUNT ?? "0") || 0;
     const values = Array.from({ length: from }, (_, i) => this.env[`GIT_CONFIG_VALUE_${i}`] ?? "");
-    if (values.some((v) => v.includes("credential-helper.mjs"))) return;
+    if (values.some((v) => v.includes(HELPER_FILE))) return;
     const settings: Array<[string, string]> = [
       // An empty helper forgets every one named before it: the person's keychain is not asked for github.com.
       [`credential.https://${GITHUB_HOST}.helper`, ""],

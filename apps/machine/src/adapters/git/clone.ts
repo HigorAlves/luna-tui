@@ -13,6 +13,9 @@ const CLONE_TIMEOUT_MS = 300_000;
 /** Set in the repository of a fresh workspace, which nothing else sets. */
 const FRESH_KEY = "luna.fresh";
 
+/** The `http.*` settings a push may need of a checkout: its proxy, its certificate authorities, its buffers. */
+const HTTP_COPIED = new Set(["proxy", "proxyauthmethod", "proxysslcainfo", "sslcainfo", "sslcapath", "sslbackend", "postbuffer", "version", "lowspeedlimit", "lowspeedtime"]);
+
 /** The settings of a repository's config a push needs, and nothing else.
  *  Git lower-cases a key's section and variable (never its subsection), so a key is matched by its parts. */
 function isCopied(key: string): boolean {
@@ -25,7 +28,9 @@ function isCopied(key: string): boolean {
   if (section === "remote") return subsection === "origin";
   if (section === "url") return subsection !== null && variable === "insteadof";
   // Never `credential.*`: a helper is a command that git hands the machine's token to.
-  if (section === "http" || section === "user") return true;
+  // Of `http.*` only how to reach the network: never a header, a cookie, a redirect or a certificate nobody checks.
+  if (section === "http") return HTTP_COPIED.has(variable);
+  if (section === "user") return true;
   return section === "core" && variable === "sshcommand";
 }
 

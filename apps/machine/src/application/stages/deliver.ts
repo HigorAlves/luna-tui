@@ -2,6 +2,7 @@
 // early. The push is git with your own credentials; the PR is the GitHub port.
 import { githubFailure } from "./github-stop.ts";
 import { at } from "../../adapters/git/machine-repo.ts";
+import { pushRemote } from "../../adapters/git/push-remote.ts";
 import { HOST_GIT, type RebaseResult, branchBase, defaultBranchFile, isBranchName, leaveStack, originSlugOf, rebaseOntoBase, replayAfter, stackOf, unstack as hostUnstack } from "../../adapters/git/worktree.ts";
 import { type ExecResult, exec as realExec } from "../../adapters/process/exec.ts";
 import { PR_TEMPLATE_PATHS, type PrExtra, buildPr, mergePrSection } from "../../domain/prbody.ts";
@@ -71,6 +72,8 @@ const REFUSED_SAID = "git was refused a GitHub credential";
 /** What git says of an answer it was not to follow: the repository was renamed or transferred. */
 const REDIRECTED = /returned error: 30[1278]\b|from redirection/i;
 const MOVED_SAID = "repository moved";
+/** The checkout's origin is nowhere a push may go as an account (push-remote.ts). */
+const PUSH_REFUSED = "the push was refused";
 
 /** What git failed with at `what` (a push, a fetch), as the card says it. */
 function gitError(result: ExecResult, what: string): string {
@@ -82,7 +85,7 @@ function gitError(result: ExecResult, what: string): string {
 }
 
 /** Whether a push (or a fetch) failed for a reason that is not the card's: no credential, no account chosen, a repository that moved. */
-export const notTheCards = (error: string): boolean => [NO_CREDENTIAL_SAID, REFUSED_SAID, MOVED_SAID].some((said) => error.startsWith(said));
+export const notTheCards = (error: string): boolean => [NO_CREDENTIAL_SAID, REFUSED_SAID, MOVED_SAID, PUSH_REFUSED].some((said) => error.startsWith(said));
 
 /** A push failure as the stage's result: a missing credential is the machine's problem (`env_broken`), not something wrong with the card. */
 export function pushFailure(error: string): StageResult {
@@ -95,7 +98,9 @@ export async function pushBranch(exec: ExecFn, branch: string, cwd: string, opti
   // With `lease` (a sha the machine read) the lease is pinned to it, so a concurrent fetch cannot move what it is compared with.
   if (options.lease !== undefined && !/^[0-9a-f]{40,64}$/.test(options.lease)) return "git push refused: the lease is not a commit sha";
   const force = options.force ? [options.lease ? `--force-with-lease=refs/heads/${branch}:${options.lease}` : "--force-with-lease"] : [];
-  const pushed = await exec("git", [...HOST_GIT, ...at(cwd), "push", ...force, "-u", "origin", branch]);
+  const to = await pushRemote(exec, cwd);
+  if ("refused" in to) return `${PUSH_REFUSED}: ${to.refused}`;
+  const pushed = await exec("git", [...HOST_GIT, ...to.args, ...at(cwd), "push", ...force, "-u", "origin", branch]);
   if (pushed.code !== 0) return gitError(pushed, "push");
   await recordPushed(exec, cwd, branch, `refs/heads/${branch}`);
   return null;
@@ -122,7 +127,9 @@ export const checkpointRef = (branch: string): string => `refs/luna/wip/${branch
 
 /** Pushes the worktree's HEAD to the branch's checkpoint ref (forced: the ref is the machine's own). Returns an error message on failure. */
 export async function pushCheckpoint(exec: ExecFn, branch: string, cwd: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<string | null> {
-  const pushed = await exec("git", [...HOST_GIT, ...at(cwd), "push", "--force", "origin", `HEAD:${checkpointRef(branch)}`], options);
+  const to = await pushRemote((command, args) => exec(command, args, options), cwd);
+  if ("refused" in to) return `${PUSH_REFUSED}: ${to.refused}`;
+  const pushed = await exec("git", [...HOST_GIT, ...to.args, ...at(cwd), "push", "--force", "origin", `HEAD:${checkpointRef(branch)}`], options);
   if (pushed.code !== 0) return gitError(pushed, "push");
   await recordPushed(exec, cwd, `wip/${branch}`, "HEAD");
   return null;
