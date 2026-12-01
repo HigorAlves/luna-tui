@@ -19,6 +19,8 @@ export interface JiraLink {
   linkedAt?: string | null;
   /** The Jira site's timezone (`/rest/api/3/myself` `timeZone`), read once by JiraWatch: the issue's due date ends at 23:59:59 there. Null until read (UTC is assumed). */
   timeZone?: string | null;
+  /** The Jira site the issue is on (`acme.atlassian.net`). Absent on a link from before sites: the host of `url` says it. */
+  site?: string | null;
 }
 
 /** One SLA clock: when it is due and whether it has passed. */
@@ -42,13 +44,19 @@ export interface TaskSla {
 }
 
 /** `POST /tasks/:id/jira`: link an existing issue. */
-export const JiraLinkInput = z.object({ key: z.string().regex(/^[A-Z][A-Z0-9_]+-\d+$/, "a Jira key like PLAT-123") });
+export const JiraLinkInput = z.object({
+  key: z.string().regex(/^[A-Z][A-Z0-9_]+-\d+$/, "a Jira key like PLAT-123"),
+  /** The site the issue is on; optional while one site is configured, else 409 `site_required`. */
+  site: z.string().min(1).max(255).optional(),
+});
 export type JiraLinkInput = z.infer<typeof JiraLinkInput>;
 
 /** `POST /tasks/:id/jira/create`: an issue from the ticket, in the repo's project (or `project`). */
 export const JiraCreateInput = z.object({
   project: z.string().min(1).optional(),
   issueType: z.string().min(1).optional(),
+  /** The site to create it on; the repository's own site (`settings/jira.repos`) or the only one without it. */
+  site: z.string().min(1).max(255).optional(),
 });
 export type JiraCreateInput = z.infer<typeof JiraCreateInput>;
 
@@ -59,6 +67,27 @@ export interface JiraIssueHit {
   status: string | null;
   issueType: string | null;
   url: string;
+  /** The site it is on. */
+  site?: string;
+}
+
+/** Why a site cannot be used, in the codes a credential's `problem` uses. */
+export const JiraProblemCode = z.enum(["unauthorized", "expired", "missing_scope", "unreachable", "rate_limited", "identity_taken"]);
+export type JiraProblemCode = z.infer<typeof JiraProblemCode>;
+
+/** One configured site, as it answered last. One that fails never blanks the others. */
+export interface JiraSiteStatus {
+  site: string;
+  url: string;
+  /** The credential's id. */
+  credential: string;
+  identity: { accountId: string; displayName: string; timeZone: string | null } | null;
+  tokenExpiresAt: string | null;
+  polledAt: string | null;
+  error: string | null;
+  problem: { code: JiraProblemCode; message: string } | null;
+  /** When the site is asked again after a rate limit or a refused token. */
+  backoffUntil: string | null;
 }
 
 /** `GET /jira/status`: whether Jira is configured and reachable. */
@@ -68,4 +97,6 @@ export interface JiraStatus {
   /** When the token expires: `MACHINE_JIRA_TOKEN_EXPIRES` as set, or the date a 401 named once it has gone; null when neither is known. The machine warns daily inside the last two weeks. */
   tokenExpiresAt: string | null;
   error: string | null;
+  /** Every configured site. `site`, `tokenExpiresAt` and `error` above are the first one's. */
+  sites?: JiraSiteStatus[];
 }
