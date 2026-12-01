@@ -142,13 +142,35 @@ describe("an intake pass", () => {
     await until(() => at.waiting.length === 1);
     intake.stop();
     intake.start();
-    await until(() => at.waiting.length === 2);
+    await rest();
+    // The issue is not taken up beside the pass that still has it.
+    expect(at.waiting).toHaveLength(1);
     at.open();
     await rest();
+    expect(w.rows.size).toBe(0);
+    // And it is read again at the next tick, not a whole `every` later.
+    const next = intake.tick();
+    await until(() => at.waiting.length === 1);
+    at.open();
+    await next;
     intake.stop();
     await intake.settled();
     expect(w.rows.size).toBe(1);
     expect(w.client(ACME, "old").comments["PLAT-1"]).toHaveLength(1);
+  });
+
+  it("that still waits for a questionnaire is not joined by another on the same issue", async () => {
+    const w = world([ACME]);
+    const at = gate();
+    const fromJira = vi.fn(async () => (await at.wait(), { id: "d" }));
+    const intake = new JiraIntake({ pipeline: w.pipeline, sites: w.sites, mapping: w.mapping, repos: async () => ["/r/acme"], triager: null, classifier: { classify: async () => ({ kind: "compliance_request" }) as never }, questionnaires: { fromJira }, log: () => {} });
+    const first = intake.tick();
+    await until(() => at.waiting.length === 1);
+    intake.stop();
+    await intake.tick();
+    expect(fromJira).toHaveBeenCalledTimes(1);
+    at.open();
+    await first;
   });
 
   it("is settled only when the pass under way has ended", async () => {
@@ -353,6 +375,17 @@ describe("a reaction of the sync", () => {
     expect(w.rows.get("a")!.jira!.blocked).toBeNull();
     expect(w.events).toEqual([]);
     void sync;
+  });
+
+  it("that a person tapped is sent though the tickets area is off, and is not ended by its stop; a machine's is", async () => {
+    const w = world([ACME]);
+    w.rows.set("a", { id: "a", title: "a", state: "archived", jira: bareLink("PLAT-1", `https://${ACME}/browse/PLAT-1`), source: { kind: "jira", key: "PLAT-1", url: `https://${ACME}/browse/PLAT-1`, issueType: null }, repoPath: "/r/acme", criteria: [], seq: 1 } as unknown as TaskRow);
+    const { sync } = syncOf(w, () => false);
+    const reply = (by: string) => sync.handle({ taskId: "a", kind: "task.reply", payload: { body: `from a ${by}`, by } } as unknown as EventRow);
+    const person = reply("person");
+    sync.stop();
+    await Promise.all([person, reply("machine")]);
+    expect(w.client(ACME, "old").comments["PLAT-1"]).toEqual(["from a person"]);
   });
 
   it("that waits in line when the loop is stopped and started does not run", async () => {

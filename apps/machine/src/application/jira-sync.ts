@@ -76,8 +76,10 @@ export class JiraSync {
 
   /** Reacts to one pipeline event. Never throws; failures are logged. Resolves once done. */
   handle(event: EventRow): Promise<void> {
-    if (!this.options.enabled()) return Promise.resolve();
-    const pass = this.pass();
+    // A person's tap does not ask for the area's switch, and its stop does not end it: it ends with its site's credential alone.
+    const tapped = (event.kind === "task.reply" || event.kind === "task.questions") && event.payload.by === "person";
+    if (!tapped && !this.options.enabled()) return Promise.resolve();
+    const pass = tapped ? joinedPass([]) : this.pass();
     return this.enqueue(event.taskId, () => this.react(event, pass));
   }
 

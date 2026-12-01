@@ -70,6 +70,8 @@ export interface ScopeRule {
 interface Run {
   site: JiraSite;
   pass: Pass;
+  /** Whether it left an issue to the pass that still has it. */
+  left: boolean;
   jira: Jira;
   pipeline: JiraIntakeOptions["pipeline"];
   classifier: IssueClassifier | null;
@@ -102,6 +104,8 @@ export class JiraIntake {
   /** The tick under way, with the pass it runs under; one that has ended is shared with nobody. */
   private ticking: { pass: Pass; done: Promise<void> } | null = null;
   private readonly running = new Set<Promise<void>>();
+  /** The issues a pass is on now, by their id: one that hangs past a stop is not taken up beside it by the next pass. */
+  private readonly taken = new Set<string>();
   /** Each repo's last poll by its site: when, and whether it ran to its end. One whose pass was stopped counts for nothing. */
   private readonly lastPoll = new Map<string, { at: number; pass: Pass; ran: boolean }>();
   /** Issues answered with a brief or a refusal, by their id (site and key), with the `updated` stamp they had; a changed issue is read again. */
@@ -124,6 +128,8 @@ export class JiraIntake {
   start(): void {
     if (this.timer) return;
     this.fence.renew();
+    // A repository that waits for its turn is asked at once.
+    this.lastPoll.clear();
     const tick = () => void this.tick().catch((error: unknown) => console.warn(`jira intake: poll failed: ${jiraWhy(error)}`));
     tick();
     this.timer = setInterval(tick, this.options.tickMs ?? DEFAULT_TICK_MS);
@@ -212,6 +218,8 @@ export class JiraIntake {
       try {
         await this.pollOn(run, repoPath, intake.jql, comments, scope, route);
         poll.ran = true;
+        // An issue that a stopped pass still has is looked at again at the next tick.
+        if (run.left && this.lastPoll.get(pollKey) === poll) this.lastPoll.delete(pollKey);
       } catch (error) {
         // Stopped: the pass after it reads the repository again at once, not a whole `every` later.
         if (isFenced(error)) continue;
@@ -238,6 +246,7 @@ export class JiraIntake {
     return {
       site,
       pass,
+      left: false,
       jira: pass.guard(site.jira),
       pipeline: pass.guard(pipeline),
       classifier: classifier ? pass.guard(classifier) : null,
@@ -258,9 +267,15 @@ export class JiraIntake {
       // The ticket machine's scope narrows the repo's JQL: an issue that is not assigned to me or my team is ignored, silently.
       if (scope && !inScope(canonicalTicketOf({ tool: "jira", issue }), scope.tickets)) continue;
       if (scope && !settled(issue.updated, scope.now, scope.tickets.debounce_seconds)) continue;
-      if (await run.pipeline.findByJiraKey(issue.key, site.site)) continue;
       if (this.answered.has(id) && this.answered.get(id) === issue.updated) continue;
+      if (this.taken.has(id)) {
+        run.left = true;
+        continue;
+      }
+      this.taken.add(id);
       try {
+        // Asked once the issue is taken: a card that another pass was making is there by now.
+        if (await run.pipeline.findByJiraKey(issue.key, site.site)) continue;
         if (await this.spokeLast(run, issue)) {
           pass.check();
           this.answered.set(id, issue.updated);
@@ -275,6 +290,8 @@ export class JiraIntake {
         if (isFenced(error) || error instanceof JiraAuthError || error instanceof JiraRateLimitError) throw error;
         pass.check();
         console.warn(`jira intake: ${issue.key} on ${site.site}: ${jiraWhy(error)}`);
+      } finally {
+        this.taken.delete(id);
       }
     }
   }
