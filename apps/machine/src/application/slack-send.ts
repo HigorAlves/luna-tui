@@ -4,6 +4,7 @@
 //  - a `Standing`, from `standingOf(...)`: only `conversation.auto: on` (a repository's luna.yaml) or the operator's own `MACHINE_SLACK_DIGEST_AT`.
 // A poll, a clock, an event handler and a retry hold none of these and cannot call a writing method. A text that carries a secret-shaped string is refused.
 import { carriesSecret } from "../domain/postable.ts";
+import type { Pass } from "./fence.ts";
 import { type Slack, SlackError, SlackUnknownError } from "./slack.ts";
 
 declare const authority: unique symbol;
@@ -64,11 +65,23 @@ export interface WriteRecord {
 
 export class SlackSender {
   /** What was written and under which authority, the last hundred (the tap test reads it). */
-  readonly writes: WriteRecord[] = [];
+  readonly writes: WriteRecord[];
 
-  constructor(private readonly port: Slack) {}
+  constructor(
+    private readonly port: Slack,
+    private readonly pass: Pass | null = null,
+    writes: WriteRecord[] = [],
+  ) {
+    this.writes = writes;
+  }
+
+  /** The same door for one pass: once it ended, nothing goes out through it, and nothing is recorded as written. */
+  during(pass: Pass): SlackSender {
+    return new SlackSender(pass.guard(this.port), pass, this.writes);
+  }
 
   private record(auth: Authority, method: WriteRecord["method"], channel: string): void {
+    this.pass?.check();
     this.writes.push({ method, channel, by: "route" in auth ? auth.route : auth.reason });
     if (this.writes.length > 100) this.writes.shift();
   }

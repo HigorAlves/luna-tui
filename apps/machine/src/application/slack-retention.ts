@@ -13,6 +13,7 @@ import { clearedText } from "../domain/slack-text.ts";
 import type { ComplianceDrafts } from "./compliance-drafts.ts";
 import type { DecisionLog } from "./decision-log.ts";
 import { writeTruthFile } from "./ground-truth.ts";
+import { Fence, type Pass, isFenced } from "./fence.ts";
 import type { IncidentJob } from "./incidents.ts";
 import { clearCardFiles, clearQuestionnaires } from "./slack-retention-files.ts";
 import { messageOf } from "./slack.ts";
@@ -90,30 +91,52 @@ const formsOf = (id: string): string[] => {
 };
 
 export class SlackRetention {
-  private readonly clock = new Ticker(() => void this.run().catch((error: unknown) => console.warn(`slack retention: ${messageOf(error)}`)), EVERY_MS);
+  private readonly clock = new Ticker(() => void this.run().catch((error: unknown) => isFenced(error) || console.warn(`slack retention: ${messageOf(error)}`)), EVERY_MS);
   private unreadableSaid = 0;
   private running: Promise<RetentionResult> | null = null;
+  private readonly fence = new Fence();
+  private readonly inFlight = new Set<Promise<unknown>>();
 
   constructor(private readonly options: SlackRetentionOptions) {}
 
   start(): void {
-    void this.run().catch((error: unknown) => console.warn(`slack retention: ${messageOf(error)}`));
+    this.renew();
+    void this.run().catch((error: unknown) => isFenced(error) || console.warn(`slack retention: ${messageOf(error)}`));
     this.clock.start();
   }
 
   stop(): void {
     this.clock.stop();
+    this.renew();
+  }
+
+  /** Ends the run under way: it clears nothing further, and the next one does not wait for it. */
+  private renew(): void {
+    this.fence.renew();
+    this.running = null;
+  }
+
+  /** Resolves once the runs under way have ended. */
+  async settled(): Promise<void> {
+    await Promise.allSettled([...this.inFlight]);
   }
 
   run(): Promise<RetentionResult> {
-    this.running ??= this.once().finally(() => {
-      this.running = null;
-    });
+    if (!this.running) {
+      const run: Promise<RetentionResult> = this.once(this.fence.pass()).finally(() => {
+        this.inFlight.delete(run);
+        if (this.running === run) this.running = null;
+      });
+      this.running = run;
+      this.inFlight.add(run);
+    }
     return this.running;
   }
 
-  private async once(): Promise<RetentionResult> {
-    const { store, stateDir } = this.options;
+  private async once(pass: Pass): Promise<RetentionResult> {
+    const { stateDir } = this.options;
+    const store = pass.guard(this.options.store);
+    const decisions = pass.guard(this.options.decisions);
     const now = this.options.now?.() ?? new Date();
     const cutoff = new Date(now.getTime() - KEEP_DONE_MS);
     const due = await store.due(cutoff);
@@ -121,9 +144,11 @@ export class SlackRetention {
     const ids = due.map((item) => item.id);
     let failed = false;
     const step = async (name: string, work: () => Promise<number>): Promise<number> => {
+      pass.check();
       try {
         return await work();
       } catch (error) {
+        pass.check();
         failed = true;
         console.warn(`slack retention: ${name}: ${messageOf(error)}`);
         return 0;
@@ -131,8 +156,8 @@ export class SlackRetention {
     };
     const drafts = await step("drafts", () => store.clearDrafts(ids, cutoff));
     const cards = await step("cards", () => store.clearCards(ids, cutoff));
-    const truthFiles = await step("truth files", () => this.clearTruth(due, kept, cutoff, now));
-    const records = await step("decision records", () => this.clearRecords(due, kept, cutoff));
+    const truthFiles = await step("truth files", () => this.clearTruth(due, kept, cutoff, now, pass));
+    const records = await step("decision records", () => this.clearRecords(due, kept, cutoff, decisions));
     const runs = await step("triage runs", () => sweepSlackTriageRuns(stateDir, KEEP_DAYS, now));
     const days = this.options.retentionDays ?? 0;
     if (days > 0) await step("triage run rows", () => store.pruneRuns(new Date(now.getTime() - days * 86_400_000)));
@@ -140,8 +165,9 @@ export class SlackRetention {
     const items = failed || ids.length === 0 ? 0 : await step("items", () => store.deleteItems(ids, cutoff));
     // These are found by their own card, draft or incident, not through an item, so one that fails holds no item back.
     const held = new Set(kept.flatMap((item) => formsOf(item.id)));
-    const endedCards = await step("cards", () => this.clearEnded(cutoff, now));
-    const { drafts: compliance, incidents: job } = this.options;
+    const endedCards = await step("cards", () => this.clearEnded(cutoff, now, pass, store, decisions));
+    const compliance = this.options.drafts ? pass.guard(this.options.drafts) : undefined;
+    const job = this.options.incidents ? pass.guard(this.options.incidents) : undefined;
     const questionnaires = compliance ? await step("questionnaires", () => clearQuestionnaires(stateDir, compliance, (thread) => formsOf(thread).some((form) => held.has(form)), cutoff)) : 0;
     const incidents = job ? await step("incidents", () => job.clearSlack(cutoff)) : 0;
     const unreadable = await step("decision records", () => this.countUnreadable());
@@ -151,8 +177,8 @@ export class SlackRetention {
     return result;
   }
 
-  private async clearEnded(cutoff: Date, now: Date): Promise<number> {
-    const { store, decisions, stateDir } = this.options;
+  private async clearEnded(cutoff: Date, now: Date, pass: Pass, store: SlackRetentionStore, decisions: SlackRetentionOptions["decisions"]): Promise<number> {
+    const { stateDir } = this.options;
     const cards = await store.endedCards(cutoff, CARDS_PER_RUN);
     if (cards.length === 0) return 0;
     // Each card's records, by the card they name and by the one its duplicate check left.
@@ -168,11 +194,13 @@ export class SlackRetention {
     for (const { taskId, runIds } of cards) {
       try {
         await store.clearCard(taskId, clearedText);
+        pass.check();
         await clearCardFiles(stateDir, taskId, runIds);
         for (const { pack, id } of byCard.get(taskId) ?? []) await decisions.clearAll(pack, id);
         await store.markCard(taskId, now);
         cleared++;
       } catch (error) {
+        pass.check();
         console.warn(`slack retention: card ${taskId}: ${messageOf(error)}`);
       }
     }
@@ -188,7 +216,7 @@ export class SlackRetention {
   }
 
   /** The truth files of due items, and those older than the cutoff whose item is not kept: the text out of them, the rest as it was. */
-  private async clearTruth(due: RetainedItem[], kept: RetainedItem[], cutoff: Date, now: Date): Promise<number> {
+  private async clearTruth(due: RetainedItem[], kept: RetainedItem[], cutoff: Date, now: Date, pass: Pass): Promise<number> {
     const held = new Set(kept.flatMap((item) => formsOf(item.id)));
     const going = new Set(due.flatMap((item) => formsOf(item.id)));
     const dir = join(this.options.stateDir, "ground-truth", "conversation");
@@ -203,6 +231,7 @@ export class SlackRetention {
       const old = typeof body.at !== "string" || !(new Date(body.at).getTime() >= cutoff.getTime());
       if (!going.has(thread) && (held.has(thread) || !old)) continue;
       const rest = Object.fromEntries(Object.entries(body).filter(([key]) => !(TEXT_KEYS as readonly string[]).includes(key)));
+      pass.check();
       await writeTruthFile(this.options.stateDir, "conversation", name, { ...rest, cleared: now.toISOString() });
       cleared++;
     }
@@ -210,14 +239,14 @@ export class SlackRetention {
   }
 
   /** The records of due items, and those older than the cutoff that no kept item names (a later assessment replaced them): their context masked. */
-  private async clearRecords(due: RetainedItem[], kept: RetainedItem[], cutoff: Date): Promise<number> {
+  private async clearRecords(due: RetainedItem[], kept: RetainedItem[], cutoff: Date, decisions: SlackRetentionOptions["decisions"]): Promise<number> {
     const held = new Set(kept.flatMap((item) => item.records));
     const going = new Set(due.flatMap((item) => item.records));
     let cleared = 0;
     for (const pack of CONVERSATION_PACKS) {
-      for (const record of await this.options.decisions.list(pack)) {
+      for (const record of await decisions.list(pack)) {
         if (!going.has(record.id) && (held.has(record.id) || new Date(record.at).getTime() >= cutoff.getTime())) continue;
-        if (await this.options.decisions.clearContext(pack, record.id)) cleared++;
+        if (await decisions.clearContext(pack, record.id)) cleared++;
       }
     }
     return cleared;

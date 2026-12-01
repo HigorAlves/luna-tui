@@ -11,6 +11,7 @@ import type { TaskRow } from "../domain/task.ts";
 import { type ChannelClaims, WorkspaceClaims } from "./channel-claims.ts";
 import { NoItemError, NoWatchError, SlackInbox, type SlackInboxOptions, type SlackInboxPort, slackMetrics } from "./slack-inbox.ts";
 import { SlackSender, type Tap } from "./slack-send.ts";
+import { type HotPort, hotPort } from "./hot-port.ts";
 import type { SlackSettingsReader } from "./slack-settings.ts";
 import type { SlackStore } from "./slack-store.ts";
 import type { SlackIdentity, SlackWorkspaceStore } from "./slack-workspaces.ts";
@@ -98,8 +99,8 @@ interface Runtime {
   id: string;
   name: string;
   credential: SlackCredentialRow | null;
-  /** The client the port below reads at each call, so a new token is used at once and the old one never again. */
-  client: Slack;
+  /** The client, behind a port that stays the same: a new token is used at once, and a pass that began stays on the one it began with. */
+  hot: HotPort<Slack>;
   /** Slack itself said who the token is for; false while only the stored identity says so. */
   confirmed: boolean;
   inbox: SlackInbox;
@@ -122,9 +123,6 @@ function problemOf(error: unknown): "unauthorized" | "missing_scope" | "unreacha
   if (/auth|token|401|revoked|inactive/i.test(text)) return "unauthorized";
   return "unreachable";
 }
-
-/** A port that asks `current` at each call. */
-const through = (current: () => Slack): Slack => new Proxy({} as Slack, { get: (_target, method) => (method === "then" ? undefined : (...args: unknown[]) => (current() as unknown as Record<string | symbol, (...a: unknown[]) => unknown>)[method]!(...args)) });
 
 const sameTokens = (a: SlackCredentialRow, b: SlackCredentialRow): boolean => a.userToken === b.userToken && a.appToken === b.appToken && a.botToken === b.botToken;
 
@@ -164,6 +162,11 @@ export class SlackHub implements SlackInboxPort {
     for (const off of this.unsubscribe.splice(0)) off();
     for (const runtime of this.runtimes.values()) this.halt(runtime);
     this.old.stop();
+  }
+
+  /** Resolves once the polls and triages under way have ended. */
+  async settled(): Promise<void> {
+    await Promise.allSettled([this.chain, ...[...this.runtimes.values()].map((r) => r.inbox.settled())]);
   }
 
   private serially<T>(work: () => Promise<T>): Promise<T> {
@@ -253,10 +256,12 @@ export class SlackHub implements SlackInboxPort {
       for (const runtime of [...this.runtimes.values()]) {
         if (taken.has(runtime.id)) continue;
         this.halt(runtime);
+        // Its credential is gone: a tap under way ends too.
+        runtime.inbox.renewed();
         if (unknown) {
           runtime.credential = null;
           runtime.confirmed = false;
-          runtime.client = noTokenSlack();
+          runtime.hot.swap(noTokenSlack());
         } else this.runtimes.delete(runtime.id);
       }
       for (const state of await this.options.states.all()) {
@@ -270,8 +275,9 @@ export class SlackHub implements SlackInboxPort {
   }
 
   private runtime(id: string, name: string, credential: SlackCredentialRow | null, client: Slack, confirmed: boolean): Runtime {
-    const runtime = { id, name, credential, client, confirmed, socket: null } as unknown as Runtime;
-    const port = through(() => runtime.client);
+    const hot = hotPort(client);
+    const runtime = { id, name, credential, hot, confirmed, socket: null } as unknown as Runtime;
+    const { port } = hot;
     runtime.claims = new WorkspaceClaims(this.options.claims, () => this.bareIdsMean(id));
     runtime.sender = new SlackSender(port);
     runtime.inbox = this.inboxOf(id, port, runtime.claims, runtime.sender);
@@ -284,8 +290,11 @@ export class SlackHub implements SlackInboxPort {
     const held = this.runtimes.get(identity.teamId);
     if (held) {
       // The same workspace with another token, or by another credential: its cursors and items stay, the old client is never asked again.
-      Object.assign(held, { credential: row, client: reads, confirmed, name: identity.teamName });
+      // Its passes end before the client changes; `apply` starts the loops again, which read at once.
+      held.inbox.stop();
       held.inbox.renewed();
+      held.hot.swap(reads);
+      Object.assign(held, { credential: row, confirmed, name: identity.teamName });
       return;
     }
     this.runtimes.set(identity.teamId, this.runtime(identity.teamId, identity.teamName, row, reads, confirmed));
@@ -332,7 +341,7 @@ export class SlackHub implements SlackInboxPort {
     const socket = this.options.socket({
       workspace: runtime.id,
       appToken,
-      openSocket: () => runtime.client.openSocket(appToken),
+      openSocket: () => runtime.hot.port.openSocket(appToken),
       onEvent: (event) => {
         if (runtime.socket === mine) runtime.inbox.handleSocketEvent(event);
       },
@@ -421,8 +430,7 @@ export class SlackHub implements SlackInboxPort {
 
   /** The reads of one workspace, or of the only one. */
   portOf(workspace: string | null): Slack {
-    const runtime = this.named(workspace);
-    return through(() => runtime.client);
+    return this.named(workspace).hot.port;
   }
 
   private named(workspace: string | null): Runtime {

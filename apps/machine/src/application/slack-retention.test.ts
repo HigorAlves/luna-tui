@@ -332,3 +332,26 @@ describe("a decision record that cannot be read", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("secret launch");
   });
 });
+
+describe("the retention, stopped", () => {
+  it("in the middle clears nothing further, deletes no item, and starts over when it is started again", async () => {
+    const w = world({ due: [{ id: "T1:C1:17.5", records: ["a1"] }] });
+    await w.log.append(record("a1", ago(40)));
+    let go!: () => void;
+    const held = new Promise<void>((resolve) => (go = resolve));
+    const real = w.store.clearDrafts;
+    w.store.clearDrafts = async (...args) => (await held, real(...args));
+    w.retention.start();
+    await vi.waitFor(() => expect(w.order.length).toBeGreaterThan(0));
+    w.retention.stop();
+    go();
+    await w.retention.settled();
+    expect(w.order.some((o) => /^(cards|items)/.test(o))).toBe(false);
+    expect((await w.log.read("conversation_assess", "a1"))?.private).toBeUndefined();
+    w.store.clearDrafts = real;
+    w.retention.start();
+    await w.retention.settled();
+    expect(w.order).toContain("items T1:C1:17.5");
+    w.retention.stop();
+  });
+});

@@ -4,6 +4,7 @@ import type { SlackItem, SlackThread } from "@hardness/contracts";
 
 import { Pipeline } from "../../application/pipeline.ts";
 import { UnknownWorkspaceError, WorkspaceMismatchError, WorkspaceRequiredError } from "../../application/slack-hub.ts";
+import { FencedError } from "../../application/fence.ts";
 import { NoCheckoutError } from "../../application/pr-tasks.ts";
 import { BadTaskRepoError, NothingToUndoError, SentNotRecordedError, type SlackInboxPort } from "../../application/slack-inbox.ts";
 import { SlackError, SlackUnknownError } from "../../application/slack.ts";
@@ -91,6 +92,7 @@ describe("a reply that fails, by what may have happened", () => {
     [new SlackError("Slack rate limit on chat.postMessage: retry after 60s"), 429, "slack_rate_limited"],
     [new SlackUnknownError("timed out"), 502, "slack_unknown"],
     [new SentNotRecordedError("db down"), 502, "sent_not_recorded"],
+    [new FencedError(), 409, "credential_changed"],
   ])("%s", async (error, status, word) => {
     const { send } = setup({ reply: async () => Promise.reject(error) });
     expect(await send("POST", `${ID}/reply`, { text: "hi" })).toMatchObject({ status, body: { error: word } });

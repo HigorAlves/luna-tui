@@ -36,6 +36,7 @@ import { designRoutes } from "./design.ts";
 import type { PolicyStore } from "../../application/policy.ts";
 import { AlreadyTaskError, BadRelationError, BuiltinWatchError, NoItemError, NoWatchError, BadTaskRepoError, NothingToUndoError, SentNotRecordedError, SlackRefusedError, type SlackInboxPort } from "../../application/slack-inbox.ts";
 import { UnknownWorkspaceError, WorkspaceMismatchError, WorkspaceRequiredError } from "../../application/slack-hub.ts";
+import { FencedError } from "../../application/fence.ts";
 import { NoSlackTokenError, SlackError, SlackUnknownError } from "../../application/slack.ts";
 import { NoJiraTokenError } from "../../application/jira.ts";
 import { AlreadyLinkedElsewhereError, AlreadyLinkedError, HasWorktreeError, type JiraTasksPort, NoIssueError, NoProjectError, NotchTaskError } from "../../application/jira-tasks.ts";
@@ -228,6 +229,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     // The status says what may have happened, and with it what an `Idempotency-Key` keeps: a 4xx did nothing, a 502 may have.
     if (error instanceof SentNotRecordedError) return fail(c, 502, "sent_not_recorded", error.message);
     if (error instanceof SlackUnknownError) return fail(c, 502, "slack_unknown", error.message);
+    if (error instanceof FencedError && c.req.path.startsWith("/slack/")) return fail(c, 409, "credential_changed", "the workspace's credential changed meanwhile, so nothing was sent; try again");
     if (error instanceof BadTaskRepoError) return fail(c, 400, "invalid_request", error.message);
     if (error instanceof SlackError && c.req.path.startsWith("/slack/")) return /rate ?limit/i.test(error.message) ? fail(c, 429, "slack_rate_limited", error.message) : fail(c, 409, "slack_failed", error.message);
     if (error instanceof AlreadyTaskError) return fail(c, 409, "already_task", error.message);

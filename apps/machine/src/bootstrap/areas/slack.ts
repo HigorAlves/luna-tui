@@ -93,6 +93,8 @@ export function slackArea(deps: SlackAreaDeps) {
         hub.stop();
         retention.stop();
       },
+      /** Resolves once the passes under way have ended; none of them writes after `stop`. */
+      settled: async (): Promise<void> => void (await Promise.allSettled([hub.settled(), retention.settled()])),
     },
   };
 }
