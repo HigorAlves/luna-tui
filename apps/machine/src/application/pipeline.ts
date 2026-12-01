@@ -2,6 +2,7 @@
 // transaction that locks the task row, so two requests cannot move one task at once, and
 // a rejected event leaves no trace. Stages run in a background loop per task, so requests
 // return as soon as the transition is stored.
+import { foldLanded, landedOutOfMap } from "../domain/writer-ledger.ts";
 import { looksLikeTestPath } from "../domain/locked-files.ts";
 import { trustOf } from "../domain/trust.ts";
 import { z } from "zod";
@@ -3646,9 +3647,14 @@ export class Pipeline {
     for (const event of await this.store.findFinishedEvents(id)) {
       if (event.payload.stage !== "implementing") continue;
       const ledger = Ledger.safeParse(objectOf(event.payload.detail)?.ledger);
-      if (ledger.success) return ledger.data;
+      if (ledger.success) return foldLanded(ledger.data, await this.landedRows(id, event.at));
     }
-    return null;
+    return foldLanded(null, await this.landedRows(id));
+  }
+
+  /** The machine's rows of what parallel writers landed on the card's branch (RFC 0014), oldest first; `since` keeps those after a run's finish row, whose ledger already holds the earlier ones. */
+  private async landedRows(id: string, since?: Date): Promise<Record<string, unknown>[]> {
+    return (await this.store.listEvents(id)).filter((e) => e.kind === "build.writer" && (since === undefined || e.at > since)).map((e) => e.payload);
   }
 
   /** The card's numbers: the branch's diff after a writable pass, tests passed/total after verifying. */
@@ -3889,6 +3895,8 @@ export class Pipeline {
         if (typeof path === "string" && path) paths.add(path);
       }
     }
+    // What a parallel writer declared, when its commits landed: no finish row of its own carries it.
+    for (const payload of await this.landedRows(id)) for (const path of landedOutOfMap(payload)) paths.add(path);
     return [...paths];
   }
 

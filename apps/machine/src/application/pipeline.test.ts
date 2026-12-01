@@ -2827,6 +2827,23 @@ describe("the token economy around a stage", () => {
     expect(await p.latestLedger((await p.createTask({ title: "Other" })).id)).toBeNull();
   });
 
+  it("folds what parallel writers landed into the ledger a run left before them, and keeps what they declared outside the plan", async () => {
+    const ledger = { schema: 1 as const, slices: [{ id: 1, title: "Add export", status: "committed" as const, commit: "a".repeat(40) }, { id: 2, title: "Wire it", status: "red" as const, commit: null }] };
+    const accepted: unknown[] = [];
+    let runs = 0;
+    const p = build(noEconomy(), async (ctx: StageContext) => {
+      accepted.push(ctx.acceptedOutOfMap);
+      runs += 1;
+      if (runs === 1) return { outcome: "fail" as const, detail: { error: "boom one", ledger } };
+      await ctx.emit?.("build.writer", { state: "dropped", steps: [1], rows: [{ id: 1, title: "Add export", commit: "c".repeat(40) }], outOfMap: ["no.ts"] });
+      await ctx.emit?.("build.writer", { state: "landed", steps: [2], rows: [{ id: 2, title: "Wire it", commit: "b".repeat(40), actualLoc: 4 }], outOfMap: ["src/extra.ts"] });
+      return { outcome: "escalated" as const, detail: { escalation: "other", reason: `stop ${runs}` } };
+    });
+    const id = await approvedCard(p);
+    expect((await p.latestLedger(id))?.slices.map((s) => [s.id, s.status, s.commit])).toEqual([[1, "committed", "a".repeat(40)], [2, "committed", "b".repeat(40)]]);
+    expect(await (p as unknown as { acceptedOutOfMapOf(id: string): Promise<string[]> }).acceptedOutOfMapOf(id)).toEqual(["src/extra.ts"]);
+  });
+
   describe("the repeat stop", () => {
     const repeated = (tests: string[], over: Record<string, unknown> = {}) => ({
       outcome: "fail" as const,

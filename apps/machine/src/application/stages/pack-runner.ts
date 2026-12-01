@@ -578,9 +578,9 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     : null;
   // What the economy hands this run; a run with no repository, or an economy that fails, starts without it.
   const economyInput = task.repoPath ? await deps.economy?.inputFor(task.repoPath, pack, policy.factory.economy, context.runId).catch(() => undefined) : undefined;
-  const history = extra.history ?? ((pack === "implementing" || pack === "reviewing_memory") && deps.history ? await deps.history(task.id) : null);
+  const history = extra.history ?? (((pack === "implementing" && !writerRun) || pack === "reviewing_memory") && deps.history ? await deps.history(task.id) : null);
   // Run slots (RFC 0014): the packs with a build watch ask the machine before a command that tests, builds or installs; the container starts at the writing size when the repository sets one.
-  const slotted = deps.runSlots !== undefined && ((pack === "implementing" && !writerRun) || pack === "build_tests") && !helperRun && !extra.checkout && limits.writable;
+  const slotted = deps.runSlots !== undefined && (pack === "implementing" || pack === "build_tests") && !helperRun && !extra.checkout && limits.writable;
   const writingSize = slotted ? writingSizeOf(size, policy.factory.sandbox.writing) : null;
   const input = buildStageInput({
     task: { ...task, branch: workspace.branch },
