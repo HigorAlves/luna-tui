@@ -5,6 +5,8 @@ import { type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PA
 import { constants, opendirSync } from "node:fs";
 import { copyFile, lstat, mkdir, open, opendir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
+import { type NoProgressStop, type ProgressFact, noProgressStop } from "../../domain/build-progress.ts";
+import { workingNow } from "../../domain/build-budget.ts";
 import { NOT_TAUTOLOGICAL_PROBLEM, RIGHT_REASON_PROBLEM } from "../../domain/red-review.ts";
 
 import { type TruthSink, redCheckTruth, scopeFactsTruth } from "../decision-truth.ts";
@@ -100,6 +102,8 @@ export interface BuildWatchOptions {
   onAlive?: () => void;
   /** Heartbeat spacing in ms; one minute by default. */
   aliveEvery?: number;
+  /** The no-progress stop (RFC 0014): once `minutes` of working time pass with nothing improved, `onStop` is called, once. 0 is off. `clock` is monotonic ms (`workingNow`, which does not run while the host sleeps). */
+  noProgress?: { minutes: number; onStop: (stop: NoProgressStop) => void; clock?: () => number };
 }
 
 /** What `slice_delegate` leaves for the machine. */
@@ -176,7 +180,13 @@ export interface BuildWatch {
   stop(): Promise<void>;
   /** The ids of the slices already handed to `onCommitted`. */
   seen: ReadonlySet<number>;
+  /** One line of the run's transcript: a call that fingerprints an edit or a write (`→ <Tool> <target> ·<fp>`) names a file touched. */
+  observe(line: string): void;
+  /** A fact about progress from another source (a failing count, a wait for a run slot); the watch stamps it with its clock. */
+  fact(fact: DistributiveOmit<ProgressFact, "at">): void;
 }
+
+type DistributiveOmit<T, K extends keyof never> = T extends unknown ? Omit<T, K> : never;
 
 /** Reds of one slice judged per run: the first attempt and one rewrite; the rest are the agent's to settle. */
 export const MAX_REDS_PER_SLICE = 2;
@@ -275,6 +285,40 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
   let loopCapLogged = false;
   let stopped = false;
   let tick: Promise<void> = Promise.resolve();
+  // What the no-progress stop reads (domain/build-progress.ts): the facts the watch saw, on one monotonic clock.
+  const clock = options.noProgress?.clock ?? workingNow;
+  const startedAt = clock();
+  const facts: ProgressFact[] = [];
+  const sliceStatus = new Map<number, string>();
+  const sliceCommit = new Map<number, string>();
+  let calls = 0;
+  let edits = 0;
+  let lastCall = "";
+  let lastFailing = "";
+  let stalled = false;
+  const fact = (f: DistributiveOmit<ProgressFact, "at">): void => void facts.push({ ...f, at: clock() } as ProgressFact);
+  const observe = (line: string): void => {
+    if (!line.startsWith("→ ")) return;
+    calls += 1;
+    lastCall = line.slice(0, 200).trim();
+    const edited = /^→ \S+ (.+?) ·[0-9a-f]+\s*$/i.exec(line);
+    if (edited) {
+      edits += 1;
+      fact({ kind: "files", files: [edited[1]!] });
+    }
+  };
+  const checkStalled = (): void => {
+    const limit = options.noProgress;
+    if (!limit || stalled || stopped) return;
+    const stop = noProgressStop({ since: startedAt, now: clock(), facts, limitMinutes: limit.minutes, doing: lastCall, failing: lastFailing, tried: calls > 0 ? [`${calls} tool calls and ${edits} edits, none of them new progress`] : [] });
+    if (!stop) return;
+    stalled = true;
+    try {
+      limit.onStop(stop);
+    } catch (error) {
+      options.log?.(`build watch: no-progress stop: ${(error as Error).message}`);
+    }
+  };
 
   const poll = async (): Promise<void> => {
     let ledger: Ledger;
@@ -285,12 +329,22 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     }
     for (const slice of ledger.slices) {
       if (stopped) return;
+      if (sliceStatus.get(slice.id) !== slice.status) {
+        sliceStatus.set(slice.id, slice.status);
+        fact({ kind: "slice", id: slice.id, status: slice.status });
+      }
+      if (slice.commit && sliceCommit.get(slice.id) !== slice.commit) {
+        sliceCommit.set(slice.id, slice.commit);
+        fact({ kind: "commit", sha: slice.commit });
+      }
+      if (slice.status === "red" && slice.note) lastFailing = slice.note.split(/\r?\n/, 1)[0]!.trim();
       if (slice.status !== "red") {
         for (const key of [...reds]) if (key.startsWith(`${slice.id}:`)) reds.delete(key);
       } else if (options.onRed && slice.note) {
         const key = `${slice.id}:${slice.note}`;
         if (!reds.has(key) && (redsPerSlice.get(slice.id) ?? 0) < MAX_REDS_PER_SLICE) {
           reds.add(key);
+          fact({ kind: "scenario_red", key: `slice ${slice.id}` });
           redsPerSlice.set(slice.id, (redsPerSlice.get(slice.id) ?? 0) + 1);
           try {
             await options.onRed(slice);
@@ -548,11 +602,14 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
         // a heartbeat that cannot be written never stops the watch
       }
     }
+    checkStalled();
     tick = tick.then(() => (stopped ? undefined : poll().then(requests).then(searches).then(loops).then(mcps).then(helpers).then(picks).then(acks)));
   }, options.every);
 
   return {
     seen,
+    observe,
+    fact,
     async stop() {
       clearInterval(timer);
       await tick;

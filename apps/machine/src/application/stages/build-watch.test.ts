@@ -53,6 +53,80 @@ describe("the watch's heartbeat", () => {
   });
 });
 
+describe("the watch's no-progress stop", () => {
+  const MINUTE = 60_000;
+  const clock = () => {
+    let now = 1_000_000;
+    return { now: () => now, advance: (minutes: number) => void (now += minutes * MINUTE) };
+  };
+
+  it("stops a run once, with what it was doing, when the limit passes with nothing improved", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-watch-"));
+    writeFileSync(join(out, "ledger.json"), redLedger("FAIL cart.test.ts: expected 2, got 3\nat line 4"));
+    const time = clock();
+    const stops: Array<{ reason: string; failing?: string; tried: string[]; options: string[] }> = [];
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, noProgress: { minutes: 45, clock: time.now, onStop: (stop) => void stops.push(stop) } });
+    watch.observe("→ Bash run the suite");
+    await settle(40);
+    time.advance(44);
+    await settle(30);
+    expect(stops).toEqual([]);
+    time.advance(2);
+    await settle(30);
+    await watch.stop();
+    expect(stops).toHaveLength(1);
+    expect(stops[0]!.reason).toContain("the run made no progress");
+    expect(stops[0]!.reason).toContain("→ Bash run the suite");
+    expect(stops[0]!.failing).toBe("FAIL cart.test.ts: expected 2, got 3");
+    expect(stops[0]!.options).toHaveLength(1);
+  });
+
+  it("does not stop a run that committed, touched a new file or lowered a failing count within the limit", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-watch-"));
+    writeFileSync(join(out, "ledger.json"), ledger([{ id: 1, status: "red" }]));
+    const time = clock();
+    const stops: unknown[] = [];
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, noProgress: { minutes: 45, clock: time.now, onStop: (stop) => void stops.push(stop) } });
+    await settle(30);
+    time.advance(40);
+    writeFileSync(join(out, "ledger.json"), ledger([{ id: 1, status: "committed", commit: "abc" }]));
+    await settle(40);
+    time.advance(40);
+    watch.observe("→ Edit src/new-file.ts ·a1b2c3");
+    await settle(30);
+    time.advance(40);
+    watch.fact({ kind: "failing", command: "suite", count: 5 });
+    watch.fact({ kind: "failing", command: "suite", count: 4 });
+    await settle(30);
+    time.advance(40);
+    await settle(30);
+    await watch.stop();
+    expect(stops).toEqual([]);
+  });
+
+  it("does not count the minutes of a run slot's wait, and is off at 0 minutes", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-watch-"));
+    const time = clock();
+    const stops: unknown[] = [];
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, noProgress: { minutes: 45, clock: time.now, onStop: (stop) => void stops.push(stop) } });
+    watch.fact({ kind: "slot_waiting" });
+    time.advance(120);
+    await settle(30);
+    expect(stops).toEqual([]);
+    watch.fact({ kind: "slot_granted" });
+    time.advance(44);
+    await settle(30);
+    expect(stops).toEqual([]);
+    await watch.stop();
+
+    const off = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, noProgress: { minutes: 0, clock: time.now, onStop: (stop) => void stops.push(stop) } });
+    time.advance(1000);
+    await settle(30);
+    await off.stop();
+    expect(stops).toEqual([]);
+  });
+});
+
 const redLedger = (note: string | null) => JSON.stringify({ schema: 1, slices: [{ id: 1, title: "Export", status: "red", commit: null, note }] });
 const yes = (p = 0.95) => ({ value: true, p });
 const no = (p = 0.05) => ({ value: false, p });

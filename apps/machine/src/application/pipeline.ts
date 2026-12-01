@@ -61,6 +61,7 @@ import { type BuildLimits, budgetRowsOf, buildBudget, rateLimitWaitMs, scaledBui
 import { type DesignBudget, designBudget } from "../domain/design-budget.ts";
 import { DECIDED_REASONS, type DecidedEscalation, decideEscalation } from "./stages/escalation.ts";
 import { type Economy, type Propose, noEconomy } from "./economy.ts";
+import { NO_PROGRESS } from "../domain/build-progress.ts";
 import { type LoopStop, loopStop } from "../domain/economy/stop.ts";
 import { type Decide } from "./stages/check-decide.ts";
 import { withTask } from "./task-scope.ts";
@@ -3193,7 +3194,9 @@ export class Pipeline {
         tried.clear();
         // A second scope red on the same card escalates with the reason the machine knows (undeclared_scope); the first got one fix pass.
         const secondScopeRed = stage === "implementing" && result.outcome === "fail" && result.detail?.scopeRed === true && (await this.scopeReds(id)) >= 2;
-        const stuck = result.outcome === "fail" && !secondScopeRed ? await this.stuckReason(id, stage) : null;
+        // The watch ended the run for want of progress (RFC 0014): like the loop guard's stop, a retry would be the same run again, so it goes to the gate now, with its own suggestion.
+        const stalled = result.outcome === "fail" && typeof result.detail?.error === "string" && result.detail.error.startsWith(NO_PROGRESS) ? result.detail.error : null;
+        const stuck = result.outcome === "fail" && !secondScopeRed && !stalled ? await this.stuckReason(id, stage) : null;
         // The loop guard ended the run: the same failure again would be the same loop, so it goes to a person (or the planner) now, not to a retry.
         const stopped = result.outcome === "fail" ? loopStop(result.detail?.error, result.events ?? []) : null;
         // A test_change sends the task back to test_design; verifying's tests, the ones
@@ -3209,8 +3212,8 @@ export class Pipeline {
             ? { type: "stage_done", outcome: "test_change", reason: lockedRequest }
           : secondScopeRed
             ? { type: "stage_done", outcome: "escalated", reason: `the scope check failed twice on this card: ${typeof result.detail?.error === "string" ? result.detail.error.slice(0, 300) : "files or tests outside the plan"}`, escalation: "undeclared_scope" }
-          : (stuck ?? stopped ?? revertFailed)
-            ? { type: "stage_done", outcome: "escalated", reason: stuck ?? (stopped ? String(result.detail!.error) : revertFailed)! }
+          : (stuck ?? stalled ?? stopped ?? revertFailed)
+            ? { type: "stage_done", outcome: "escalated", reason: stuck ?? stalled ?? (stopped ? String(result.detail!.error) : revertFailed)! }
             : {
                 type: "stage_done",
                 outcome: result.outcome,
@@ -3233,7 +3236,7 @@ export class Pipeline {
                 ...(stage === "evidence" ? { preview: (await this.policyFor((await this.get(id)).repoPath)).factory.ship.preview === "on" } : {}),
               };
         // An escalation from Build, the machine's own included, carries a decided reason: a fact where one decides, else the typed decision.
-        const decided = stage === "implementing" ? await this.decideBuildEscalation(id, result, planned, { secondScopeRed, stuck: stuck ?? null, loopGuard: stopped }) : null;
+        const decided = stage === "implementing" && !stalled ? await this.decideBuildEscalation(id, result, planned, { secondScopeRed, stuck: stuck ?? null, loopGuard: stopped }) : null;
         const headSha = decided && this.headOf ? await this.headOf((await this.get(id)).worktreePath ?? "").catch(() => null) : null;
         const chosen: PipelineEvent = decided ? { type: "stage_done", outcome: "escalated", reason: decided.reasonText, escalation: decided.decision.reason, ...(decided.budgetSpent ? { budgetSpent: true as const } : {}) } : planned;
         // A Build escalation says whether its run committed slices: a big plan that needs another run goes on (transition's CONTINUE_CAP).

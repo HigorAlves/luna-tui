@@ -12,6 +12,7 @@ import { removeNestedRepositories } from "../../adapters/git/machine-repo.ts";
 import { bundleImporter } from "../../adapters/git/bundles.ts";
 import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landInWorktree, pickBundle, pickOnto, takeHelperCommits } from "../../adapters/git/helper.ts";
 import { ALIVE_EVERY_MS } from "../../domain/build-budget.ts";
+import type { NoProgressStop } from "../../domain/build-progress.ts";
 import { resumeLedger } from "../../domain/ledger-resume.ts";
 import { cardOf } from "../../domain/card-fields.ts";
 import { isUiSlice } from "../../domain/delegation.ts";
@@ -154,6 +155,8 @@ export interface AgentDeps {
   truth?: TruthSink | null;
   /** How often the build watch looks at the run's ledger, in ms. */
   watchEvery?: number;
+  /** The monotonic clock (ms) the no-progress stop counts on; `workingNow` when absent (tests). */
+  progressClock?: () => number;
   /** Replaces the git reads the scope check makes (tests). */
   scopeGit?: { nameStatus(from: string, to: string): Promise<string>; diff(from: string, to: string): Promise<string> };
   /** Replaces the wait between checkpoint push tries (tests). */
@@ -797,14 +800,19 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       : null;
   // The run's bridged design tools (RFC 0013), set just before the container starts.
   let design: { mcp: Mcp; answer: ReturnType<typeof mcpAnswers>; log: Parameters<typeof mcpAnswers>[0]["log"] } | null = null;
+  // The no-progress stop (RFC 0014): Build's writers only. The watch decides; this ends the container through its own signal, and the result says why.
+  const noProgressMinutes = (pack === "implementing" && !helperRun) || pack === "build_tests" ? (policy.factory.build.no_progress_minutes ?? 0) : 0;
+  const stall = new AbortController();
+  let stalled: NoProgressStop | null = null;
   const startWatch = (): void => {
-    if ((!checks && !cardSearch && !loopJudge && !design) || watch) return;
+    if ((!checks && !cardSearch && !loopJudge && !design && noProgressMinutes <= 0) || watch) return;
     const hostExec = deps.hostExec;
     watch = buildWatch({
       outDir: join(runDir, "out"),
       every: deps.watchEvery ?? 2000,
       log: (line) => void context.note?.(line).catch(() => {}),
       // Build's minutes count working time: the heartbeat's gaps are where the host slept or the run waited (domain/build-budget.ts).
+      ...(noProgressMinutes > 0 ? { noProgress: { minutes: noProgressMinutes, ...(deps.progressClock ? { clock: deps.progressClock } : {}), onStop: (stop: NoProgressStop) => ((stalled = stop), stall.abort()) } } : {}),
       ...(pack === "implementing" && !helperRun ? { onAlive: () => void Promise.resolve(context.emit?.("build.alive", {})).catch(() => {}), aliveEvery: ALIVE_EVERY_MS } : {}),
       ...(checks ? { onRed: async (...a: Parameters<typeof checks.onRed>) => (await importer?.sync(), checks.onRed(...a)), onScopeRequest: async (...a: Parameters<typeof checks.onScopeRequest>) => (await importer?.sync(), checks.onScopeRequest(...a)) } : {}),
       ...(cardSearch ? { onCardSearch: cardSearch.onCardSearch } : {}),
@@ -956,13 +964,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     ],
     // The graph's path for the pack, and what the stage container needs to continue the machine's trace.
     extraEnv: { ...(graphContext && graphDir ? { LUNA_GRAPH: GRAPH_FILE } : {}), ...(context.traceEnv ?? {}), ...(qaCredentialNames.length > 0 ? { LUNA_QA_CREDENTIALS: qaCredentialNames.join(",") } : {}) },
-    signal: context.signal,
+    signal: noProgressMinutes > 0 ? AbortSignal.any([context.signal, stall.signal]) : context.signal,
     // The tab's label names the repo too: five repos' Build tabs read apart.
     onStarted: (name) => {
       startWatch();
       void deps.watcher.follow(task.id, `#${task.id.slice(0, 8)} ${basename(task.repoPath!)} · ${task.title}`, workspace.path, name);
     },
-    onLine: (line) => detector.feed(line),
+    onLine: (line) => ((watch as ReturnType<typeof buildWatch> | null)?.observe(line), detector.feed(line)),
   }).then(
     async (ended) => {
       // An abort, a timeout or a stuck stop ends the helper before the credential goes: nobody is left holding files for a run that is over.
@@ -1040,6 +1048,9 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     if (imported.kind === "head_moved") return { ...base, outcome: "escalated", detail: { escalation: "head_moved", reason: imported.reason, options: [] } };
     return failed(`the run's commits could not be taken in: ${imported.reason}`);
   }
+  // The watch ended this run for want of progress (its own abort, not a person's: `context.signal` is untouched): the commits are in, and the stop says what to do.
+  const noProgress = stalled as NoProgressStop | null;
+  if (noProgress && !context.signal.aborted) return failed(noProgress.reason, { noProgress: true, options: noProgress.options, fault: noProgress.fault, tried: noProgress.tried, ...(noProgress.failing ? { failing: noProgress.failing } : {}) });
   if (sandbox.aborted) return failed("aborted");
   if (sandbox.timedOut) return failed(`timed out after ${input.limits.timeoutMs / MINUTE} minutes`);
   if (sandbox.stuck) return failed(`stuck: ${sandbox.stuck}`);

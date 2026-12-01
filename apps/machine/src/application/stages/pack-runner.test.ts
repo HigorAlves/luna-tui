@@ -1615,6 +1615,46 @@ describe("the engine a stage runs on", () => {
     });
   });
 
+  describe("the no-progress stop (RFC 0014)", () => {
+    const withMinutes = (minutes: number, clock: { now: () => number }): AgentDeps => ({
+      ...deps(async () => ({ exitCode: 0, timedOut: false, aborted: false, transcriptPath: "t" })),
+      watchEvery: 5,
+      progressClock: clock.now,
+      policies: { for: async () => ({ ...DEFAULT_POLICY, factory: { ...FACTORY_DEFAULTS, build: { ...FACTORY_DEFAULTS.build, no_progress_minutes: minutes } } }) } as never,
+    });
+    const idle = (clock: { advance: (m: number) => void }, sawAbort: { value: boolean }) => async (run: SandboxRun): Promise<SandboxResult> => {
+      mkdirSync(join(run.runDir, "out"), { recursive: true });
+      run.onStarted?.("c1");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      clock.advance(50);
+      for (let i = 0; i < 40 && !run.signal?.aborted; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      sawAbort.value = run.signal?.aborted === true;
+      return { exitCode: 137, timedOut: false, aborted: sawAbort.value, transcriptPath: join(run.runDir, "t.log") };
+    };
+    const makeClock = () => {
+      let now = 5_000_000;
+      return { now: () => now, advance: (minutes: number) => void (now += minutes * 60_000) };
+    };
+
+    for (const pack of ["implementing", "build_tests"] as const) {
+      it(`ends a ${pack} run that went the limit without progress, as a stop of its own with the contract's fields`, async () => {
+        const clock = makeClock();
+        const saw = { value: false };
+        const result = await runAgent({ ...withMinutes(45, clock), sandbox: idle(clock, saw) }, context("implementing"), pack);
+        expect(saw.value).toBe(true);
+        expect(result.outcome).toBe("fail");
+        expect(result.detail).toMatchObject({ error: expect.stringMatching(/^the run made no progress/), noProgress: true, fault: "unknown", options: [expect.stringMatching(/run Build again/)], tried: expect.any(Array) });
+      });
+    }
+
+    it("leaves a run alone when the limit is 0", async () => {
+      const clock = makeClock();
+      const saw = { value: false };
+      await runAgent({ ...withMinutes(0, clock), sandbox: idle(clock, saw) }, context("implementing"), "implementing");
+      expect(saw.value).toBe(false);
+    });
+  });
+
   describe("build watch", () => {
     const ledgerJson = JSON.stringify({ schema: 1, slices: [{ id: 1, title: "one", status: "committed", commit: "abc" }] });
     const killed = (run: SandboxRun) => {

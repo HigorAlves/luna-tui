@@ -21,6 +21,7 @@ import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { ApprovalEntity } from "../adapters/persistence/schemas.ts";
 import { ApproverRequiredError, FindingNotFoundError, type BudgetAlert, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, Pipeline, PlanApprovedError, testPathsIn, RejectNotAllowedError, QuestionsCarrySecretError, RecordNotEditableError, SameApproverError, SourceImmutableError, TaskMovedError, TaskNotFoundError, NotWatchingError, WorktreeUnpushedError } from "./pipeline.ts";
+import { NO_PROGRESS } from "../domain/build-progress.ts";
 import { DEFAULT_POLICY } from "../domain/policy.ts";
 import { waiverHash } from "../domain/design-parity.ts";
 import { approvedPlan, buildStageInput } from "../domain/stage-input.ts";
@@ -2801,6 +2802,20 @@ describe("the token economy around a stage", () => {
     expect((await p.get(id)).reason).toContain(LOOP_STUCK);
     expect(asked[0]![0]).toBe("escalation_reason");
     expect(asked[0]![1].escalation.facts).toContain("the loop guard stopped the run: the same test fails after each edit after 31 calls");
+  });
+
+  it("escalates a run the watch ended for want of progress with no retry and no decision to ask, and the gate carries the contract's fields and the machine's suggestion", async () => {
+    const stalled = { outcome: "fail" as const, detail: { error: `${NO_PROGRESS}: nothing turned red, green or committed in 45 minutes of work`, noProgress: true, options: ["run Build again, and take another way to it"], fault: "unknown", failing: "FAIL cart.test.ts", tried: ["12 tool calls and 3 edits, none of them new progress"] } };
+    const asked: string[] = [];
+    const ran: number[] = [];
+    const p = build(noEconomy(), async () => (ran.push(1), stalled), async (pack: string) => (asked.push(pack), { reason: { choice: "too_complex", confidence: 0.9 } }));
+    const id = await approvedCard(p);
+    expect(ran).toHaveLength(1);
+    expect(asked).toEqual([]);
+    expect((await p.get(id)).state).toBe("escalated");
+    expect((await p.get(id)).reason).toContain(NO_PROGRESS);
+    const gate = (await p.approvals(id)).find((a) => a.kind === "escalated" && a.decision === null);
+    expect(gate?.requested).toMatchObject({ options: ["run Build again, and take another way to it"], fault: "unknown", failing: "FAIL cart.test.ts", tried: ["12 tool calls and 3 edits, none of them new progress"], auto: { action: "suggestion" } });
   });
 
   it("hands a resumed run the newest ledger any Build run left, when the newest run left none", async () => {
