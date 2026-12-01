@@ -1,7 +1,7 @@
 // Wires up which StageRunner serves which TaskState: the real agent packs (when a
 // credential and the runner image are available), the host-only runners that always run
 // for real, and the stub fallback.
-import { FACTORY_DEFAULTS, designSettings, parityBarOf } from "@hardness/contracts";
+import { FACTORY_DEFAULTS, PACKS, credentialOwner, designSettings, parityBarOf } from "@hardness/contracts";
 import { cardOf } from "../domain/card-fields.ts";
 import { designRefOf } from "../domain/design-ref.ts";
 import type { EvidencePack, QuestionsContext, ShipContext, TaskRoute, TaskState } from "@hardness/contracts";
@@ -54,7 +54,9 @@ import { homedir } from "node:os";
 import { repoSecrets } from "../adapters/credentials/repo-secrets.ts";
 import { PACKAGE_MANAGER_CONFIG, configFilesChanged } from "../application/install.ts";
 import { InstallFailedError, type InstallInput, type InstallOutcome, ensureInstalled } from "../application/install.ts";
-import { checkGit } from "../adapters/git/helper.ts";
+import { checkGit, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "../adapters/git/helper.ts";
+import { pickEngine } from "../application/engine.ts";
+import { type Grouping, withWriters, writerRoom } from "../application/stages/parallel-build.ts";
 import { removeNestedRepositories } from "../adapters/git/machine-repo.ts";
 import { removeDiffFiles, writeDiffFiles } from "../application/stages/review-diff-files.ts";
 import { ensureClone, inUseClones, isClone, localPrDiff, ownCommitsSince, removeClone, reviewClone, syncPrHead } from "../adapters/git/clone.ts";
@@ -455,6 +457,37 @@ export async function buildRealStages(
   };
   // The docs-drift note runs beside Verify's review, on every repo that has docs.
   const docsDrift: DocsDriftDeps = { run: (subContext, drift) => runAgent(deps, subContext, "docs_drift", { docsDrift: drift }) };
+  // How a plan's steps fall into groups (RFC 0014): `{ groupsOf, remaining, independent }` of domain/step-groups.ts. Null: no grouping is known and Build's parallel phase never runs.
+  const stepGrouping: Grouping | null = null;
+  // Build's parallel phase (parallel-build.ts) around the ordinary implementing run.
+  const buildWithWriters = (implement: Parameters<typeof withWriters>[0]) =>
+    withWriters(implement, {
+      settings: async (repoPath) => {
+        const { build } = (await policies.for(repoPath)).factory;
+        return { writers: build.writers, parallelMinSteps: build.parallel_min_steps };
+      },
+      grouping: stepGrouping,
+      room: async ({ task, engine }, writers) => {
+        if (await deps.gitProblem?.().catch(() => "unknown")) return { writers: 1, why: "git_too_old" };
+        const policy = await policies.for(task.repoPath);
+        const runs = engine ?? (await pickEngine(deps.credentials, PACKS.implementing, task.stages ?? null, policy.engines, task.repoPath)).engine;
+        const { writing } = policy.factory.sandbox;
+        // A Codex login is held by one run at a time: a second writer would wait for the first.
+        return writerRoom({ writers, size: sandboxSizeOf(policy, trustOf(task)), host: hostCapacity(), writing: writing.cpu !== null || writing.memory_gb !== null, exclusiveLogin: credentialOwner(runs) === "codex" });
+      },
+      ledger: async (taskId) => (await history?.(taskId))?.ledger ?? null,
+      identity: gitIdentity,
+      runWriter: (context, extra) => runAgent(deps, context, "implementing", extra),
+      workspaces: helperWorkspace,
+      git: { tip: headCommit, dirty: dirtyFiles, isAncestor, takeHelperCommits, pickOnto, landPicked, settleLanding, dropHelperRefs },
+      landed: async (context) => {
+        const { repoPath, worktreePath, branch } = context.task;
+        if (!repoPath || !worktreePath || !branch) return;
+        const shown = await publishBranch(repoPath, worktreePath, branch);
+        if (!shown.ok) await context.note?.(shown.note).catch(() => {});
+        await checkpointPush({ exec, branch, cwd: worktreePath, follows: "green", signal: context.signal, tip: () => headCommit(worktreePath), ...(context.emit ? { emit: context.emit } : {}), ...(context.note ? { note: context.note } : {}) });
+      },
+    });
   // What each card's sweeps found, by commit and check set: a round that ends on a commit already swept is answered from it.
   const sweepMemories = sweepMemoriesOf();
   const real: Partial<Record<TaskState, StageRunner>> = {
@@ -462,7 +495,7 @@ export async function buildRealStages(
     // Build: a tests step (one failing, tagged test per scenario, committed by the machine) runs before the implementer.
     implementing: buildTestsStep({
       // The command a CI finding of this card reproduced with is one more check of its Build: it failed in CI and must pass (listed in Build's input, run by the sweep).
-      implement: async (context, extra) => runAgent(deps, context, "implementing", { ...extra, ...(await reproduceFor(context).then((checks) => (checks.length > 0 ? { reproduceChecks: checks } : {}))) }),
+      implement: buildWithWriters(async (context, extra) => runAgent(deps, context, "implementing", { ...extra, ...(await reproduceFor(context).then((checks) => (checks.length > 0 ? { reproduceChecks: checks } : {}))) })),
       runWriter: (context, extra) => runAgent(deps, context, "build_tests", extra.plan ? { plan: extra.plan } : {}),
       judgeRed: async (check, repoPath, waive) => {
         const policy = repoPath ? await policies.for(repoPath) : null;

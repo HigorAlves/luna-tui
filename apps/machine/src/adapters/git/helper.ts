@@ -15,7 +15,8 @@ import { exec } from "../process/exec.ts";
 import { freshClone, inUseClones, removeClone } from "./clone.ts";
 import { machineGitDir } from "./machine-repo.ts";
 import { MANIFEST } from "../../domain/delegation.ts";
-import { HOST_GIT } from "./worktree.ts";
+import { advanceBranch } from "./bundles.ts";
+import { HOST_GIT, resetWorktree } from "./worktree.ts";
 
 export { advanceBranch } from "./bundles.ts";
 
@@ -250,4 +251,32 @@ export async function landInWorktree(cardPath: string, from: string, to: string)
   await git("read-tree", to);
   const files = [...new Set([...merged.stderr.matchAll(/(?:Entry|file) '([^']+)'/g)].map((m) => m[1]!))];
   return { ok: false, files };
+}
+
+/** Where a landing under way on the card's folder is recorded, in the card's repository: the tip before it. */
+const LANDING_REF = "refs/luna/landing";
+
+/**
+ * Puts a writer's picked commits on the card: the branch moves from `from` to `to` (`advanceBranch`, by compare-and-swap and only forward) and the folder `W`
+ * is brought along. For a folder no container is in and that holds no uncommitted work: one that could not be written (an ignored file now tracked) is reset to the
+ * tip. The landing is recorded first, so a machine that ends in between finishes it at its next start (`settleLanding`).
+ */
+export async function landPicked(cardPath: string, branch: string, from: string, to: string): Promise<{ ok: true } | { ok: false; reason: "moved" | "invalid" }> {
+  const git = (...args: string[]) => exec("git", [...HOST_GIT, "--git-dir=" + machineGitDir(cardPath), ...args]);
+  if (!SHA.test(from) || (await git("update-ref", LANDING_REF, from)).code !== 0) return { ok: false, reason: "invalid" };
+  const moved = await advanceBranch(cardPath, branch, from, to);
+  if (moved.ok) {
+    const written = await landInWorktree(cardPath, from, to);
+    if (!written.ok) await resetWorktree(cardPath);
+  }
+  await git("update-ref", "-d", LANDING_REF);
+  return moved;
+}
+
+/** Finishes a landing the machine's end cut in two: the folder is reset to the branch's tip. Nothing recorded: nothing is touched. */
+export async function settleLanding(cardPath: string): Promise<void> {
+  const git = (...args: string[]) => exec("git", [...HOST_GIT, "--git-dir=" + machineGitDir(cardPath), ...args]);
+  if ((await git("rev-parse", "--verify", "--quiet", LANDING_REF)).code !== 0) return;
+  await resetWorktree(cardPath);
+  await git("update-ref", "-d", LANDING_REF);
 }
