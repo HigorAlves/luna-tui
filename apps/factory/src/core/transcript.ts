@@ -20,10 +20,10 @@ export function transcriptLine(event: RunEvent): string | null {
     case "step":
       return `· ${event.payload.label}${event.payload.of ? ` (${event.payload.n}/${event.payload.of})` : ""}`;
     case "child": {
-      const { phase, role, engine, ok, error, costUsd } = event.payload;
+      const { phase, role, engine, ok, partial, error, costUsd } = event.payload;
       const who = `↳ ${role ?? "helper"} on ${engine}`;
       if (phase === "start") return who;
-      return ok ? `${who} answered${typeof costUsd === "number" ? ` · $${costUsd.toFixed(4)}` : ""}` : `${who} failed: ${error ?? "no answer"}`;
+      return ok ? `${who} answered${partial ? " in part" : ""}${typeof costUsd === "number" ? ` · $${costUsd.toFixed(4)}` : ""}` : `${who} failed: ${error ?? "no answer"}`;
     }
     default:
       return null;

@@ -520,12 +520,17 @@ export const QuestionCouncilAnswer = z.object({
 });
 export type QuestionCouncilAnswer = z.infer<typeof QuestionCouncilAnswer>;
 
-export const HelperAnswer = z.object({ answer: z.string(), findings: z.array(Finding).optional() });
+export const HelperAnswer = z.object({ answer: z.string(), findings: z.array(Finding).optional(), /** The files or areas of what it was asked that the helper did not read. */ notCovered: z.array(z.string()).optional() });
 export type HelperAnswer = z.infer<typeof HelperAnswer>;
 
 /** What a delegated helper's run as a whole may spend at most. A helper has its own turns (they are not taken from what the stage's own agent has left,
  *  which the agent has spent on reading by the time it asks), at most `maxCount` helpers start in one stage, and the stage's remaining time still caps each. */
-export const HELPER_LIMITS = { maxTurns: 25, timeoutMs: 10 * MINUTE, maxCount: 3 };
+export const HELPER_LIMITS = { maxTurns: 25, maxScaledTurns: 80, timeoutMs: 10 * MINUTE, maxCount: 3 };
+
+/** A helper's turns: its own, grown by as much as the stage's were grown over its pack's for the work (scenarios, files, size), at most `maxScaledTurns`. A
+ *  helper that reads the whole change runs out as the change grows, as the stage's own agent would. */
+export const helperTurns = (stageTurns: number, packTurns: number): number =>
+  Math.min(HELPER_LIMITS.maxScaledTurns, Math.round(HELPER_LIMITS.maxTurns * Math.max(1, packTurns > 0 ? stageTurns / packTurns : 1)));
 
 /** What every pack has, whatever runs it: the machine reads the limits, the runner the rest. */
 interface PackBase {

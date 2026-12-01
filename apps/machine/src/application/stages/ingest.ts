@@ -158,6 +158,7 @@ export function toStageResult({ output, events, artifacts }: Ingested): StageRes
       ...(output.resetsAt !== null ? { resetsAt: output.resetsAt } : {}),
       ...(output.ledger ? { ledger: output.ledger } : {}),
       ...(output.sessionId ? { sessionId: output.sessionId } : {}),
+      ...(output.helpers ? { helpers: output.helpers } : {}),
     },
     usage: { turns: output.usage.turns, costUsd: output.usage.costUsd, tokens: output.usage.tokens ?? null },
     needsInput: output.needsInput ?? undefined,

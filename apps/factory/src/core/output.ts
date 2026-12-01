@@ -1,7 +1,7 @@
 // What a stage leaves behind: /out/result.json (the StageOutput contract), /out/events.jsonl
 // and the artifact index over /out/files/**. One function, called however the run ended, so
 // the machine always finds a result.
-import { LOOP_STUCK, type Ledger, type Pack, type RunEvent, type RunInfo, type StageArtifact, type StageOutcome, type StageOutput } from "@hardness/contracts";
+import { type HelperRun, LOOP_STUCK, type Ledger, type Pack, type RunEvent, type RunInfo, type StageArtifact, type StageOutcome, type StageOutput } from "@hardness/contracts";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
@@ -32,6 +32,10 @@ export interface RunOutcome {
   rateLimited: boolean;
   resetsAt: number | null;
   sessionId: string | null;
+  /** The run reached its turn cap and answered from what it had read (`RunContext.closing`). */
+  partial?: boolean;
+  /** The helpers it asked through `delegate`. */
+  helpers?: HelperRun[];
 }
 
 export const EMPTY_RUN: RunOutcome = {
@@ -173,6 +177,7 @@ export function finish(outDir: string, pack: Pack, run: RunOutcome, state: RunRe
     ledger: state.ledger,
     sessionId: run.sessionId,
     run: state.run ?? null,
+    ...(run.helpers ? { helpers: run.helpers } : {}),
   };
   writeFileSync(join(outDir, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
   const lines: RunEvent[] = [...state.events, stamped({ kind: "note", payload: { phase: "stage_end", outcome, pack: pack.id } })];

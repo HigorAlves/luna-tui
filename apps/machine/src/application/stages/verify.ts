@@ -5,6 +5,7 @@ import { FACTORY_DEFAULTS, type CheckSpec, type FactoryConfig, type CoverageSumm
 import { approvedPlan, sizeLinesOf } from "../../domain/stage-input.ts";
 import { appendFile, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
+import { secondOpinionNote, secondOpinionOf } from "../../domain/second-opinion.ts";
 import { alsoOnBase, failingLinesOnlyIn } from "./sweep-baseline.ts";
 import { seconds } from "./sweep.ts";
 import { baseAnswerStore } from "../../adapters/fs/base-answer-store.ts";
@@ -318,6 +319,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     // Step A: the review, before anything of the suite runs (when agents are on).
     let pack: StageResult | null = null;
     let reviewed: Finding[] = [];
+    let opinionFinding: Finding[] = [];
     let classification: Record<string, unknown> = {};
     // The checks that read only the code (lint, types, format) start in a clean clone and a container of their own once the reviewer's container runs, and
     // their answers are used when the review ends with the clone's head where it was; the test checks stay after the review (verify-steady.ts).
@@ -365,6 +367,11 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     if (deps.runPack) {
       pack = await deps.runPack(reviewContext, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}) });
       if (signal.aborted) return aborted();
+      // Whether a second reviewer read the change, and how much of it: said on the report whichever way the stage ends.
+      const opinion = secondOpinionOf(pack.detail?.helpers);
+      if (opinion) classification = { secondOpinion: opinion };
+      const note = secondOpinionNote(opinion);
+      if (note) opinionFinding = [normaliseFinding({ path: "", line: 0, start_line: null, severity: "nit", category: "tests", title: note.title, body: note.body, suggestion_code: null, confidence: 1 })];
       // A deliberate escalation is the pack's own answer, verbatim: it has no findings to compute a verdict from.
       if (pack.outcome === "escalated") return { ...pack, detail: { ...pack.detail, step: "review" } };
       const answer = answerOf(pack.detail);
@@ -377,7 +384,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         if (compliance) {
           pack = { ...pack, usage: addUsage(pack.usage, compliance.usage) };
           reviewed = mergeDuplicateFindings([...reviewed, ...compliance.findings.map(normaliseFinding)]);
-          classification = { compliance: { regimesRun: compliance.regimesRun, summary: compliance.summary, findings: compliance.findings.length, notes: compliance.notes } };
+          classification = { ...classification, compliance: { regimesRun: compliance.regimesRun, summary: compliance.summary, findings: compliance.findings.length, notes: compliance.notes } };
         }
       }
       // A locked test the repo's formatter reflowed says what it said, and lint requires the reflow: the review is no place to ask for it back
@@ -748,6 +755,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           findings,
           checks: reports,
           ...baseNote,
+          ...(classification.secondOpinion ? { secondOpinion: classification.secondOpinion } : {}),
           ...notRunNote,
           ...(tie && tie.proof.length > 0 ? { results: tie.results } : {}),
           ...proofNote,
@@ -812,7 +820,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     // The review's results with the machine-proved ones tied to their checks: the verdict below reads these.
     const tiedPack = tie && tie.proof.length > 0 ? { ...pack, detail: { ...pack.detail, answer: { ...answerOf(pack.detail), results: tie.results } } } : pack;
-    return assemble(tiedPack, [...reviewed, ...reviewersFinding, ...coverageFindings, ...(tie?.findings ?? [])], { checks: reports, ...coverageDetail, ...classification, ...noTestsNote, ...baseNote, ...proofNote });
+    return assemble(tiedPack, [...reviewed, ...reviewersFinding, ...opinionFinding, ...coverageFindings, ...(tie?.findings ?? [])], { checks: reports, ...coverageDetail, ...classification, ...noTestsNote, ...baseNote, ...proofNote });
   };
   /** One should_fix finding when the counted diff is over `size.hard_limit_loc`, unless an approved plan gate carries `keepWhole` (a person's recorded override). */
   const sizeFinding = async (context: StageContext, worktreePath: string | null | undefined, repoPath: string | null): Promise<Finding | null> => {
