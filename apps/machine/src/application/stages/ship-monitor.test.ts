@@ -11,7 +11,7 @@ import { buildPr } from "../../domain/prbody.ts";
 import { DEFAULT_POLICY, type Policy } from "../../domain/policy.ts";
 import type { PrNode } from "../../domain/pull-request.ts";
 import { fakeGitHub } from "../../test/github.ts";
-import type { GitHub } from "../github.ts";
+import { GitHubError, type GitHub } from "../github.ts";
 import type { GitExec } from "../../adapters/git/worktree.ts";
 import type { StageContext } from "../ports.ts";
 import { emptyCursor, loadCursor, saveCursor } from "../ship-cursor.ts";
@@ -1208,6 +1208,30 @@ describe("the review loop: what the security pass found", () => {
     expect(result).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("a review event could not be handled") } });
     expect(String((result.detail as { reason: string }).reason)).not.toMatch(/<!channel>|ghp_/);
     expect((await loadCursor(stateDir, "t1"))!.seen).toEqual(["review_comment:1"]);
+  });
+
+  it("leaves the item unread when handling it threw a failure that is not about it (GitHub failed for a moment), and reads it when the card goes on", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request" } });
+    let threads = 0;
+    const { run } = review(world, {
+      prThreads: async () => {
+        if (++threads === 1) throw new GitHubError("listing the threads of o/a#3 failed (502): Bad Gateway");
+        return [threadOf()];
+      },
+    });
+    const stopped = await run();
+    expect(stopped).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", fault: "environment", options: [expect.stringContaining("run the watch again")], failing: expect.stringContaining("502") } });
+    expect((await loadCursor(stateDir, "t1"))?.seen ?? []).not.toContain("review_comment:1");
+    expect(await run()).toMatchObject({ outcome: "pass" });
+    expect(world.runPack.mock.calls.map((c) => c[0])).toContain("addressing");
+    expect((await loadCursor(stateDir, "t1"))!.seen).toContain("review_comment:1");
+  });
+
+  it.each(["read ECONNRESET", "request timed out: ETIMEDOUT", "API rate limit exceeded for user", "fetch failed"])("treats %s as a failure that is not about the item", async (message) => {
+    const world = loopWorld();
+    const { run } = review(world, { prThreads: async () => { throw new Error(message); } });
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken" } });
+    expect((await loadCursor(stateDir, "t1"))?.seen ?? []).not.toContain("review_comment:1");
   });
 
   it("does not post a drafted answer that carried a secret-shaped token: a person answers", async () => {

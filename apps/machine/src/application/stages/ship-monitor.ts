@@ -38,7 +38,7 @@ import { approvedPlan } from "../../domain/stage-input.ts";
 import { prExtraOf, prTemplateOf, pushBranch } from "./deliver.ts";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import { type TruthSink, commentIntentTruth, eventClassTruth, fixScopeTruth } from "../decision-truth.ts";
-import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, restampPack, subContext } from "./ship-fixes.ts";
+import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, restampPack, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
 
 /** Merge rounds (a conflict the addressing pack resolves) per watch, before a conflict is a person's. */
 export const MERGE_ROUNDS_MAX = 2;
@@ -862,8 +862,11 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
             const fresh = (await deps.github.prActivity(slug, number, cursor.since)).filter((a) => !cursor.seen.includes(a.id));
             handled = fresh.length > 0;
             for (const a of fresh) {
-              // A throw escalates once and the item is marked seen: it is not judged again every poll for two weeks.
-              const out = await handleActivity(a, pack).catch((error: unknown): Outcome => ({ result: escalated(`a review event could not be handled: ${postable(messageOf(error), 300)}`) }));
+              // A throw about the item escalates once and the item is marked seen: it is not judged again every poll for two weeks. A failure that is not about
+              // the item (GitHub or the network failed for a moment) leaves it unread and stops as the environment's: the watch reads it when the card goes on.
+              const out = await handleActivity(a, pack).catch(
+                (error: unknown): Outcome => (transientThrow(error) ? { result: transientStop(error, `${a.actor ?? "ghost"} ${a.kind}`), unread: true } : { result: escalated(`a review event could not be handled: ${postable(messageOf(error), 300)}`) }),
+              );
               // An item nothing was decided about (its pack did not run) stays unread: the card stops on the environment, and reads it when it goes on.
               if (!out.unread) {
                 cursor.seen = [...cursor.seen, a.id].slice(-SEEN_CAP);

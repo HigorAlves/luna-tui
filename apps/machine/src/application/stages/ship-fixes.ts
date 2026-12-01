@@ -26,6 +26,7 @@ import { refreshPackText } from "../../domain/evidence-refresh.ts";
 import { affectedScenarios } from "../../domain/affected-scenarios.ts";
 import { type FixGuardResult, fixGuard } from "../../domain/fix-guard.ts";
 import { carriesSecret, postable } from "../../domain/postable.ts";
+import { transientError } from "../../domain/transient.ts";
 import type { PublishEvidence } from "../evidence-publish.ts";
 import { type GitHub, messageOf } from "../github.ts";
 import type { StageContext, StageResult } from "../ports.ts";
@@ -134,6 +135,28 @@ export const escalated = (reason: string, escalation: EscalationReason = "other"
   outcome: "escalated",
   detail: { escalation, reason, options: [], ...extra },
 });
+
+/** A failure that says nothing about the item being handled: GitHub or the network failed for a moment (a 5xx, a rate limit, a closed connection, a timeout). */
+const NOT_ABOUT_THE_ITEM = /\((?:408|429|5\d\d)\)|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EPIPE|UND_ERR|socket hang up|fetch failed|rate limit|abuse detection|timed? ?out|network|Bad Gateway|Service Unavailable|Gateway Time-?out/i;
+
+/** Whether a thrown error is one a later poll may not meet again, with no word about the item: then the item is not consumed. */
+export function transientThrow(error: unknown): boolean {
+  const message = messageOf(error);
+  return NOT_ABOUT_THE_ITEM.test(message) || transientError(message) !== null;
+}
+
+/** The stop when a call about the PR failed for a moment: the environment's, the item left unread, run the watch again. */
+export function transientStop(error: unknown, about: string): StageResult {
+  const message = postable(messageOf(error), 300);
+  return escalated(`a call about the PR failed for a moment, so nothing was decided about it: ${message}`, "env_broken", {
+    envBroken: true,
+    fault: "environment",
+    step: "github",
+    about,
+    failing: message.slice(0, 200),
+    options: ["run the watch again: what was not read is read again"],
+  });
+}
 
 /** A sandbox image that is not on the Docker host: waiting does not bring it back. */
 const NO_IMAGE = /Unable to find image|No such image|pull access denied/i;
