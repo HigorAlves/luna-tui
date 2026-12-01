@@ -230,7 +230,7 @@ export function createJira(options: JiraRestOptions): Jira {
       const meta = await call("GET", `attachment/${encodeURIComponent(id)}`, Attachment);
       const refusal = textFileRefusal(meta.filename, meta.mimeType, meta.size);
       if (refusal) throw new JiraError(`attachment ${id}: ${refusal}`);
-      const text = (await call("GET", `attachment/content/${encodeURIComponent(id)}`, null, undefined, undefined, true)) as string;
+      const text = (await call("GET", `attachment/content/${encodeURIComponent(id)}`, null, undefined, { redirect: "false" }, true)) as string;
       if (Buffer.byteLength(text) > TEXT_FILE_LIMIT) throw new JiraError(`attachment ${id}: ${meta.filename} is over 1 MB`);
       return { name: meta.filename, mimetype: meta.mimeType, text };
     },

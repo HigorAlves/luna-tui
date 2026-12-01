@@ -3,12 +3,12 @@
 // around a swap.
 import { randomUUID } from "node:crypto";
 
-import { createGitHub } from "../adapters/github/octokit.ts";
+import { createGitHub, movedMessage } from "../adapters/github/octokit.ts";
 import { createJira } from "../adapters/jira/rest.ts";
 import { pgSettings } from "../adapters/persistence/settings-store.ts";
-import { boundFetch } from "../adapters/settings/bound-fetch.ts";
+import { type BoundFetchOptions, boundFetch } from "../adapters/settings/bound-fetch.ts";
 import { credentialFiles } from "../adapters/settings/credential-files.ts";
-import { hostsOf, identify } from "../adapters/settings/identify.ts";
+import { JIRA_MEDIA_HOSTS, hostsOf, identify } from "../adapters/settings/identify.ts";
 import { createSlack } from "../adapters/slack/web-api.ts";
 import { type GitHub, noTokenGitHub } from "../application/github.ts";
 import { hotPort } from "../application/hot-port.ts";
@@ -57,20 +57,19 @@ export interface LiveOptions {
 }
 
 export function livePorts(credentials: ServiceCredentials, options: LiveOptions = {}) {
-  // The Jira and Slack clients fail on any answer but a 2xx, so a redirect is one of those; Octokit would take it for a success, so it never sees one.
-  const bound = (credential: ServiceCredential, redirects: "answer" | "without-secret" = "answer") => boundFetch({ hosts: hostsOf(credential), redirects, ...(options.fetch ? { fetch: options.fetch } : {}) });
+  const bound = (credential: ServiceCredential, redirects: Pick<BoundFetchOptions, "redirects" | "followTo" | "moved">) => boundFetch({ hosts: hostsOf(credential), ...redirects, ...(options.fetch ? { fetch: options.fetch } : {}) });
   const github = (): GitHub => {
     const credential = credentials.primary("github");
     // GitHub's logs and release files are elsewhere, behind a redirect: read there without the token.
-    return credential ? createGitHub(mainSecret(credential)!, bound(credential, "without-secret")) : noTokenGitHub();
+    return credential ? createGitHub(mainSecret(credential)!, bound(credential, { redirects: "without-secret", moved: movedMessage })) : noTokenGitHub();
   };
   const jira = (): Jira => {
     const credential = credentials.primary("jira");
-    return credential?.site && credential.email ? createJira({ site: credential.site, email: credential.email, token: mainSecret(credential)!, cloudId: credential.cloudId, fetch: bound(credential) }) : noTokenJira();
+    return credential?.site && credential.email ? createJira({ site: credential.site, email: credential.email, token: mainSecret(credential)!, cloudId: credential.cloudId, fetch: bound(credential, { redirects: "without-secret", followTo: JIRA_MEDIA_HOSTS }) }) : noTokenJira();
   };
   const slack = (): Slack => {
     const credential = credentials.primary("slack");
-    return credential ? createSlack(mainSecret(credential)!, { fetch: bound(credential) }) : noTokenSlack();
+    return credential ? createSlack(mainSecret(credential)!, { fetch: bound(credential, { redirects: "answer" }) }) : noTokenSlack();
   };
   const hot = { github: hotPort(github()), jira: hotPort(jira()), slack: hotPort(slack()) };
   const built: Record<CredentialKind, string> = { github: clientOf(credentials.primary("github")), jira: clientOf(credentials.primary("jira")), slack: clientOf(credentials.primary("slack")) };

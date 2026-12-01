@@ -12,7 +12,7 @@ import {
   type CodeScanningAlert,
   type DependabotAlert,
   type GhIssue,
-  GitHubError,
+  GitHubError, RepositoryMovedError,
   type GitHub,
   type MergedPr,
   type NewPr,
@@ -1110,7 +1110,32 @@ function alertSeverity(level: string | null | undefined): AlertSeverity {
 }
 
 /** The real port, from a token. */
+const MOVED = "was renamed or transferred";
+
+/** What a redirect to GitHub's own API means (`boundFetch`'s `moved`). */
+export function movedMessage(url: URL): string {
+  const [, owner, name] = /^\/repos\/([^/]+)\/([^/]+)/.exec(url.pathname) ?? [];
+  return `${owner && name ? `${owner}/${name}` : "what was asked for"} ${MOVED} on GitHub: use its new name`;
+}
+
+/** Every method's failure, in its own words, as a `RepositoryMovedError` when that is what GitHub said. */
+function sayingMoved(github: GitHub): GitHub {
+  return new Proxy(github, {
+    get: (target, key) => {
+      const value = Reflect.get(target, key, target) as unknown;
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]) => {
+        const answer = Reflect.apply(value, target, args) as unknown;
+        if (!(answer instanceof Promise)) return answer;
+        return answer.catch((error: unknown) => {
+          throw error instanceof Error && error.message.includes(MOVED) && error.message.includes("on GitHub") ? new RepositoryMovedError(error.message) : error;
+        });
+      };
+    },
+  });
+}
+
 /** `doFetch` is the fetch every call goes through (bound to GitHub's hosts in the machine); absent, the platform's. */
 export function createGitHub(token: string, doFetch?: typeof fetch): GitHub {
-  return new OctokitGitHub(new Octokit({ auth: token, ...(doFetch ? { request: { fetch: doFetch } } : {}) }) as unknown as OctokitLike);
+  return sayingMoved(new OctokitGitHub(new Octokit({ auth: token, ...(doFetch ? { request: { fetch: doFetch } } : {}) }) as unknown as OctokitLike));
 }

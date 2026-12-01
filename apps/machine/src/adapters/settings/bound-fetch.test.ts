@@ -43,14 +43,14 @@ describe("boundFetch", () => {
   });
 
   it("follows a read without the secret when asked to, and never a write, plain http or a loop", async () => {
-    const { calls, doFetch } = fake({ "https://api.github.com/logs": redirect("https://blob.example.com/signed"), "https://api.github.com/plain": redirect("http://blob.example.com/"), "https://api.github.com/loop": redirect("https://api.github.com/loop") });
+    const { calls, doFetch } = fake({ "https://api.github.com/logs": redirect("https://blob.example.com/signed"), "https://api.github.com/plain": redirect("http://blob.example.com/"), "https://api.github.com/loop": redirect("https://blob.example.com/loop"), "https://blob.example.com/loop": redirect("https://blob.example.com/loop") });
     const bound = boundFetch({ hosts: ["api.github.com"], redirects: "without-secret", fetch: doFetch });
     expect((await bound("https://api.github.com/logs", { headers: { Authorization: SECRET } })).status).toBe(200);
     expect(calls[1]).toMatchObject({ url: "https://blob.example.com/signed", authorization: null });
-    expect((await bound("https://api.github.com/logs", { method: "POST", headers: { Authorization: SECRET }, body: "{}" })).status).toBe(422);
+    expect((await bound("https://api.github.com/logs", { method: "POST", headers: { Authorization: SECRET }, body: "{}" })).status).toBe(410);
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
-    expect((await bound("https://api.github.com/plain")).status).toBe(422);
-    expect((await bound("https://api.github.com/loop")).status).toBe(422);
+    expect((await bound("https://api.github.com/plain")).status).toBe(410);
+    expect((await bound("https://api.github.com/loop")).status).toBe(410);
     expect(calls.some((c) => c.url.startsWith("http:"))).toBe(false);
   });
 

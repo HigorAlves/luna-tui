@@ -13,6 +13,9 @@ export function hostsOf(credential: Pick<ServiceCredential, "kind" | "host" | "c
   return credential.cloudId ? [ATLASSIAN_API_HOST] : [credential.host];
 }
 
+/** Where Jira keeps an attachment's bytes: it redirects there with an address signed for one read. */
+export const JIRA_MEDIA_HOSTS = ["api.media.atlassian.com"] as const;
+
 const GitHubUser = z.object({ id: z.number().int(), login: z.string() });
 const JiraMyself = z.object({ accountId: z.string(), displayName: z.string().default(""), timeZone: z.string().nullish() });
 const SlackAuth = z.object({ ok: z.literal(true), team_id: z.string(), team: z.string().default(""), user_id: z.string(), user: z.string().default("") });
