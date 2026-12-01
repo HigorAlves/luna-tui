@@ -1,0 +1,91 @@
+// Packs on demand, and the decisions of the stages bound to them.
+import { randomUUID } from "node:crypto";
+import { homedir } from "node:os";
+import { repoSecrets } from "../adapters/credentials/repo-secrets.ts";
+import { imageExists } from "../adapters/docker/docker.ts";
+import { readCopy } from "../adapters/git/clone.ts";
+import { PgPackRunStore } from "../adapters/persistence/pack-run-store.ts";
+import { createIssueClassifier } from "../application/classify.ts";
+import { tagged } from "../application/decision-truth.ts";
+import { ownCalls } from "../application/pack-runs.ts";
+import { similarCards } from "../application/size-estimate.ts";
+import { splitDepth } from "../application/split-depth.ts";
+import { currentTask } from "../application/task-scope.ts";
+import { OVERHEAD_PACKS } from "../domain/economy/ledger.ts";
+import { machineSecrets } from "./machine-secrets.ts";
+import { mcpFactory } from "./mcp.ts";
+import { buildPackRuns } from "./stages.ts";
+import type { Machine } from "./machine.ts";
+
+export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" | "qaImageReady" | "mcpClients" | "classifier">> {
+  const { config, db, policies, telemetry, decisionLog, factProposer, economy, engineBudgets, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, agentDeps } = m;
+  /** Packs on demand (`POST /runs`): the stage image, each call with its own engine's credential;
+   *  off only with MACHINE_AGENTS=off. Their cost counts toward the day's ceiling, which they obey. */
+  /** The QA image: the design routes' audit runs in it; without it they answer 503 and the audit's runs fail. */
+  const qaImageReady = await imageExists(config.runnerQaImage);
+  const mcpClients = mcpFactory(config);
+  const packRuns = buildPackRuns(config, {
+    policies,
+    // The design routes (RFC 0013): bridged design tools through the machine's MCP servers, and the QA image with the target's own credential.
+    mcpFor: mcpClients.mcpFor,
+    mcpUntrusted: config.mcp.untrusted,
+    ...(qaImageReady ? { qaImage: config.runnerQaImage } : {}),
+    qaSecrets: repoSecrets({ home: homedir() }),
+    ...(config.egress.enabled && agentDeps?.egress ? { egress: agentDeps.egress } : {}),
+    credentials,
+    // A run that reads a repo (ticket_chat) gets a throwaway copy of its tracked files, never the checkout.
+    copyRepo: readCopy,
+    store: new PgPackRunStore(db),
+    budget: { dailyUsd: m.pipeline.budget.dailyUsd, spentTodayUsd: () => m.pipeline.spentTodayUsd() },
+    engineBudgets,
+    telemetry,
+    decisions: decisionLog,
+    // The machine's own credential values are redacted from a stored context, beside the token shapes.
+    secrets: () => machineSecrets(config, process.env),
+    // What the call's repository lets the machine keep: its `learning` section, by the card's repository (a call that names no card keeps the defaults).
+    learning: m.learningOf,
+    // A usage limit moves a call to a fallback engine, never to one whose window the pipeline holds.
+    latched: () => m.pipeline.slots.latched.map((latch) => latch.owner),
+  });
+  // The last red the card's CI stage called a real failure: its decision record and the failing job, read from the stage's own finish.
+  verifyDecisions.lastRed = async (taskId) => {
+    const detail = (await m.pipeline.latestStageFinish(taskId, "ci_watch"))?.detail;
+    return detail?.class === "real" && typeof detail.classRecord === "string" && typeof detail.classJob === "string" ? { recordId: detail.classRecord, job: detail.classJob } : null;
+  };
+  // A run folder a crash left holds a client's context: never kept.
+  await packRuns?.clearLeftovers();
+  /** Intake's first read of a new issue: triage_signals on Jev through the same PackRuns, recorded
+   *  as the `intake` client. Without a Jev credential it answers nothing and intake runs as before. */
+  const classifier = packRuns ? createIssueClassifier({ runs: ownCalls(packRuns) }) : null;
+  if (classifier) triageSignals.classify = (issue, _repoPath, options) => classifier.classify(issue, options);
+  if (packRuns) planDecisions.decide = async (pack, plan) => tagged(await ownCalls(packRuns).run({ pack, context: { plan }, stage: "plan" }, "plan"));
+  if (packRuns) planDecisions.size.decide = async (size) => tagged(await ownCalls(packRuns).run({ pack: "size_estimate", context: { size }, stage: "plan" }, "plan"));
+  // The split exit: the decomposer (an agent pack with no tools) and split_check run through PackRuns as the plan stage's own client; the card's depth is read off its chain of splits.
+  if (packRuns) planDecisions.split.decompose = async (split) => (await ownCalls(packRuns).run({ pack: "decompose", context: { split }, stage: "plan" }, "plan")).answer as Record<string, unknown>;
+  if (packRuns) planDecisions.split.check = async (split) => tagged(await ownCalls(packRuns).run({ pack: "split_check", context: { split }, stage: "plan" }, "plan"));
+  // The size prompt's similar cards: closed cards with a counted diff that the card's own audience may see, nearest first.
+  planDecisions.size.similar = async (task, card) => similarCards({ ...card, repo: task.repoPath }, await m.pipeline.closedSized(task), { now: new Date(), lookbackDays: (await policies.for(task.repoPath)).factory.dedup.lookback_days });
+  planDecisions.split.depthOf = (task) => splitDepth((id) => m.pipeline.get(id).catch(() => null), task, () => m.ticketMachine.originHops(task));
+  planDecisions.split.via = (task) => m.pipeline.splitVia(task);
+  if (packRuns) verifyDecisions.decide = async (pack, check) => tagged(await ownCalls(packRuns).run({ pack, context: { check }, stage: "verify" }, "verify"));
+  if (packRuns) evidenceDecisions.decide = async (evidence) => tagged(await ownCalls(packRuns).run({ pack: "evidence_format", context: { evidence }, stage: "evidence" }, "evidence"));
+  if (packRuns) shipDecisions.decide = async (pack, ship) => tagged(await ownCalls(packRuns).run({ pack, context: { ship }, stage: "ship" }, "ship"));
+  buildDecisions.budget = (taskId) => m.pipeline.buildBudgetState(taskId);
+  designDecisions.budget = (taskId) => m.pipeline.designBudgetState(taskId);
+  designDecisions.cardOff = (taskId) => m.pipeline.designCardOff(taskId);
+  designDecisions.waived = (taskId) => m.pipeline.designWaived(taskId);
+  designDecisions.picked = (taskId) => m.pipeline.helperPicked(taskId);
+  if (packRuns)
+    buildDecisions.decide = async (pack, check, repoPath) => {
+      const out = await ownCalls(packRuns).run({ pack, context: { check }, stage: "build" }, "build");
+      // The loop guard's judge and redirect writer are the economy's own cost: a ledger line beside the work's. A pack run's tokens are the runtime's own count; a run on a runtime that reports none keeps only its cost in dollars.
+      if (repoPath && OVERHEAD_PACKS.includes(pack)) void economy.recordOverhead({ repoPath, runId: out.recordId ?? randomUUID(), pack, cardId: currentTask() ?? "", tokens: out.usage.tokens ?? null, costUsd: out.usage.costUsd });
+      return tagged(out);
+    };
+  // The proposer runs as an on-demand pack with no tools; the economy records its cost as overhead and validates what it answers.
+  if (packRuns) factProposer.run = async (propose) => {
+    const out = await ownCalls(packRuns).run({ pack: "fact_propose", context: { propose } }, "economy");
+    return { answer: out.answer, runId: out.recordId ?? randomUUID(), costUsd: out.usage.costUsd, tokens: out.usage.tokens ?? null };
+  };
+  return { packRuns, qaImageReady, mcpClients, classifier };
+}

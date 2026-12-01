@@ -392,7 +392,7 @@ describe("the v2.2 diagram's sections", () => {
 
   it("are read by code for every triage, scoring, graph and fast-lane key marked wave 9; the plan's own wave 9 keys are 9b's", () => {
     const here = dirname(fileURLToPath(import.meta.url));
-    const sources = ["triage-policy.ts", "fast-lane.ts", "../application/stages/triage-signals.ts", "../application/sla.ts", "../main.ts"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+    const sources = ["triage-policy.ts", "fast-lane.ts", "../application/stages/triage-signals.ts", "../application/sla.ts", "../bootstrap/sla-tick.ts"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
     const read: Record<string, RegExp> = {
       "triage.confidence.kind": /config\.confidence\.kind/,
       "triage.confidence.size": /config\.confidence\.size/,
