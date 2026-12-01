@@ -76,22 +76,88 @@ const REQUEST_STEPS_MAX = 6;
 /** The packs whose work grows with the requests of a review: the fix round that answers them, and the planner and test designer of a re-plan that carries them. */
 const REQUEST_SCALED: ReadonlySet<PackId> = new Set<PackId>(["addressing", "plan", "test_design"]);
 
-/** `requests`: how many review requests the run answers (a fix round's threads, a re-plan's requests); only `REQUEST_SCALED` packs read it. */
-export function limitsFor(opts: { pack: PackId; slices?: readonly unknown[]; approvals: readonly ApprovalRow[]; repo?: Partial<Record<PackId, RepoLimit>>; requests?: number }): AppliedLimits {
+/** The counts of a run's work that its limits can grow with (RFC 0014): the machine reads each from the run's own input. */
+export interface Work {
+  /** The approved scenarios the run writes tests for, judges or drives in a browser. */
+  scenarios?: number;
+  /** The card's acceptance criteria. */
+  criteria?: number;
+  /** The failing checks of the card's pull request. */
+  checks?: number;
+  /** The files of the change under review. */
+  files?: number;
+  /** The captures a parity review compares. */
+  captures?: number;
+}
+
+/**
+ * The packs whose work grows, each with the count that measures it, how much of it one step covers and the most steps it earns (`per`, `max`). A step is
+ * one more of the pack's own turns and time. A pack not named here keeps its cap: its work is one thread, one slice, one film or one answer, and a
+ * run that needs more is a signal, not a size. Implementing is scaled by its plan's slices and the card's size above, and the fix round by its requests.
+ */
+export const WORK_SCALING: Partial<Record<PackId, { measure: keyof Work; per: number; max: number }>> = {
+  plan: { measure: "criteria", per: 8, max: 3 },
+  test_design: { measure: "criteria", per: 8, max: 4 },
+  build_tests: { measure: "scenarios", per: 8, max: 4 },
+  code_map: { measure: "criteria", per: 6, max: 3 },
+  verifying: { measure: "scenarios", per: 10, max: 4 },
+  e2e: { measure: "scenarios", per: 8, max: 4 },
+  a11y_audit: { measure: "scenarios", per: 8, max: 3 },
+  design_parity: { measure: "captures", per: 12, max: 3 },
+  ci_watch: { measure: "checks", per: 3, max: 4 },
+  evidence: { measure: "scenarios", per: 10, max: 3 },
+  reviewing: { measure: "files", per: 60, max: 4 },
+  review_security: { measure: "files", per: 60, max: 3 },
+  review_migration: { measure: "files", per: 60, max: 3 },
+  review_iac: { measure: "files", per: 60, max: 3 },
+  review_second: { measure: "files", per: 60, max: 3 },
+};
+
+/**
+ * `requests`: how many review requests the run answers (a fix round's threads, a re-plan's requests); only `REQUEST_SCALED` packs read it. `work`: the
+ * counts `WORK_SCALING` reads. The largest factor of the work, the requests, the plan's slices and the card's size wins, and `by` names it. `bump`: a retry
+ * of a run that ended on its turn cap gets that many steps more than it had, past the bound.
+ */
+export function limitsFor(opts: { pack: PackId; slices?: readonly unknown[]; approvals: readonly ApprovalRow[]; repo?: Partial<Record<PackId, RepoLimit>>; requests?: number; work?: Work; bump?: number }): AppliedLimits {
   const { pack } = opts;
   const base = PACK_LIMITS[pack];
+  const bump = Math.max(0, Math.floor(opts.bump ?? 0));
   const own = opts.repo?.[pack];
   if (own && (own.maxTurns !== undefined || own.minutes !== undefined)) {
-    return { maxTurns: own.maxTurns ?? base.maxTurns, timeoutMs: own.minutes !== undefined ? own.minutes * MINUTE : base.timeoutMs, by: "luna.yaml" };
+    const turns = own.maxTurns ?? base.maxTurns;
+    const time = own.minutes !== undefined ? own.minutes * MINUTE : base.timeoutMs;
+    return bump > 0 ? { maxTurns: turns * (1 + bump), timeoutMs: time * (1 + bump), by: `retry×${1 + bump}` } : { maxTurns: turns, timeoutMs: time, by: "luna.yaml" };
   }
-  const steps = REQUEST_SCALED.has(pack) ? Math.min(Math.max(Math.ceil((opts.requests ?? 1) / REQUESTS_PER_STEP), 1), REQUEST_STEPS_MAX) : 1;
-  if (steps > 1) return { maxTurns: base.maxTurns * steps, timeoutMs: base.timeoutMs * steps, by: `requests×${steps}` };
-  const sliceBudget = budgetFor(pack, opts.slices?.length ?? 0);
+  // Each way a pack's work can grow, as a factor on its own cap; the largest wins, the first named on a tie.
+  const candidates: Array<{ factor: number; by: string }> = [];
+  const requestSteps = REQUEST_SCALED.has(pack) ? Math.min(Math.max(Math.ceil((opts.requests ?? 1) / REQUESTS_PER_STEP), 1), REQUEST_STEPS_MAX) : 1;
+  if (requestSteps > 1) candidates.push({ factor: requestSteps, by: `requests×${requestSteps}` });
+  candidates.push({ factor: pack === "implementing" ? Math.min(BUDGET_SCALE_MAX, Math.max(1, opts.slices?.length ?? 0)) : 1, by: "default" });
   const sizeFactor = SIZE_SCALED_PACKS.has(pack) ? sizeScale(sizeLinesOf(opts.slices, opts.approvals)) : 1;
-  const sizeBudget = { maxTurns: base.maxTurns * sizeFactor, timeoutMs: base.timeoutMs * sizeFactor };
-  const bySize = sizeBudget.maxTurns > sliceBudget.maxTurns;
-  const chosen = bySize ? sizeBudget : sliceBudget;
-  return { ...chosen, by: bySize ? `size×${sizeFactor}` : "default" };
+  if (sizeFactor > 1) candidates.push({ factor: sizeFactor, by: `size×${sizeFactor}` });
+  const scaling = WORK_SCALING[pack];
+  const count = scaling ? opts.work?.[scaling.measure] : undefined;
+  if (scaling && typeof count === "number" && count > 0) {
+    const steps = Math.min(scaling.max, Math.max(1, Math.ceil(count / scaling.per)));
+    if (steps > 1) candidates.push({ factor: steps, by: `${scaling.measure}×${steps}` });
+  }
+  const chosen = candidates.reduce((best, c) => (c.factor > best.factor ? c : best));
+  const factor = chosen.factor + bump;
+  return { maxTurns: base.maxTurns * factor, timeoutMs: base.timeoutMs * factor, by: bump > 0 ? `retry×${factor}` : chosen.by };
+}
+
+/** The counts of the work a run is given, from what its input carries: the same facts whoever asks (the input's builder, the pack runner's `limits` event). */
+export function workOf(pack: PackId, facts: { approvals: readonly ApprovalRow[]; criteria: readonly unknown[]; ci?: CiContext | null | undefined; review?: ReviewContext | null | undefined; parity?: { captures: readonly unknown[] } | null | undefined; parityPlan?: CapturePlan | null | undefined }): Work {
+  const cases = approvedCases([...facts.approvals]);
+  const scenarios = pack === "e2e" || pack === "a11y_audit" ? browserCases(cases).length : pack === "verifying" ? withoutBrowserCases(cases).length : cases.length;
+  const failing = (facts.ci?.checks ?? []).filter((check) => /fail|error|cancel|timed|action_required/i.test(check.state)).length;
+  return {
+    scenarios,
+    criteria: facts.criteria.length,
+    checks: failing,
+    files: facts.review?.files.length ?? 0,
+    captures: facts.parity?.captures.length ?? facts.parityPlan?.targets.length ?? 0,
+  };
 }
 
 /** A failed sweep reaches the implementer as at most this many checks, each output cut to this many characters from the end. */
@@ -209,6 +275,8 @@ export function buildStageInput(opts: {
   holdoutCases?: boolean;
   /** For implementing: the checks Build's regression sweep saw fail, with the tail of each one's output. */
   sweepFailures?: { name: string; tail: string }[];
+  /** A retry of a run that ended on its turn cap: how many steps more of limits it gets (RFC 0014). */
+  limitsBump?: number;
   /** For implementing: the minutes Build's budget has left; the run's time limit is the smaller of its own and this. */
   budgetMinutes?: number;
   /** For implementing: the tests Build's tests step wrote, one entry per scenario. */
@@ -276,7 +344,7 @@ export function buildStageInput(opts: {
   const plan = approved && spec ? { ...approved, designSpec: spec } : approved;
   // The test designer is never shown the slices, but its budget still reads their size.
   const sized = opts.plan?.slices ?? plan?.slices;
-  const scaled = limitsFor({ pack, ...(sized ? { slices: sized } : {}), approvals, ...(opts.limitsConfig ? { repo: opts.limitsConfig } : {}), requests: Math.max(opts.threads?.threads.length ?? 0, opts.plan?.replan?.requests?.length ?? 0, 1) });
+  const scaled = limitsFor({ pack, ...(sized ? { slices: sized } : {}), approvals, ...(opts.limitsConfig ? { repo: opts.limitsConfig } : {}), requests: Math.max(opts.threads?.threads.length ?? 0, opts.plan?.replan?.requests?.length ?? 0, 1), work: workOf(pack, { approvals, criteria: task.criteria, ci: opts.ci, review: opts.review, parity: opts.parity, parityPlan: opts.parityPlan }), ...(opts.limitsBump ? { bump: opts.limitsBump } : {}) });
   const { maxTurns } = scaled;
   // Build's budget: a run never outlives the minutes the card has left.
   const timeoutMs = opts.budgetMinutes !== undefined && (pack === "implementing" || pack === "build_tests" || pack === "ui_design") ? Math.floor(Math.min(scaled.timeoutMs, Math.max(1, opts.budgetMinutes) * MINUTE)) : scaled.timeoutMs;

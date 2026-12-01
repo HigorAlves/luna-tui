@@ -75,7 +75,7 @@ import { type Decide, buildChecks, buildWatch, cardSearchAnswers, loopAnswers } 
 import { type CardHit, sourceKindOf } from "../../domain/card-search.ts";
 import { ingestStageOutput, toStageResult } from "./ingest.ts";
 import { prepareStageCredentials } from "./stage-credentials.ts";
-import { PACK_LIMITS, approvedScenarios, buildStageInput, limitsFor } from "../../domain/stage-input.ts";
+import { PACK_LIMITS, approvedScenarios, buildStageInput, limitsFor, workOf } from "../../domain/stage-input.ts";
 import { everApproved } from "../../domain/scenario-merge.ts";
 import { chooseEffort, reviewerEngine } from "../../domain/engine-choice.ts";
 import { pickEngine } from "../engine.ts";
@@ -190,6 +190,8 @@ const HELPER_BRANCH = /^luna-helper-\d{1,6}$/;
 const BROWSER_PACKS: ReadonlySet<PackId> = new Set<PackId>(["e2e", "a11y_audit"]);
 
 export interface AgentExtra {
+  /** A retry of a run that ended on its turn cap (RFC 0014): how many steps more of limits it gets. Set by `runAgent` itself. */
+  limitsBump?: number;
   /** ui_design (RFC 0013, phase 5): the helper's own workspace, made by the machine at the card's tip. Used instead of the task's; never persisted to it. A read-only pack (a review pass) may take one too; a writable pack other than ui_design is refused one. */
   workspace?: { path: string; branch: string };
   /** ui_design: the slice it builds, the implementer's message, the base it starts from and the files each side owns. */
@@ -302,7 +304,19 @@ const SCOPE_ADVICE: Partial<Record<ScopeIssue["kind"], string>> = {
 
 const OutOfMap = z.array(z.object({ path: z.string(), reason: z.string() }));
 
+/** The packs whose run, ended on its turn cap, is run once more with the next step of its limits before it fails: one under-estimate is not a gate. */
+const RETRY_ON_TURN_CAP: ReadonlySet<PackId> = new Set<PackId>(["plan", "verifying"]);
+const TURN_CAP = /maximum number of turns|max(?:imum)? turns/i;
+
 export async function runAgent(deps: AgentDeps, context: StageContext, pack: PackId, extra: AgentExtra = {}): Promise<StageResult> {
+  const first = await runAgentOnce(deps, context, pack, extra);
+  const why = typeof first.detail?.error === "string" ? first.detail.error : "";
+  if (!RETRY_ON_TURN_CAP.has(pack) || extra.limitsBump || first.outcome !== "fail" || !TURN_CAP.test(why) || context.signal.aborted) return first;
+  await context.note?.(`${pack} ended on its turn cap: running it once more with the next step of its limits`).catch(() => {});
+  return runAgentOnce(deps, context, pack, { ...extra, limitsBump: 1 });
+}
+
+async function runAgentOnce(deps: AgentDeps, context: StageContext, pack: PackId, extra: AgentExtra = {}): Promise<StageResult> {
   // The image the stage's sandbox runs in is chosen once, inside the run, and carried out here: the record of Build's environment names it, never a second resolution.
   const chosen: { image?: string } = {};
   const ran = { container: false };
@@ -584,6 +598,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     ...(extra.coverage ? { coverage: extra.coverage } : {}),
     holdoutCases: policy.holdoutCases,
     ...(context.budgetMinutes !== undefined ? { budgetMinutes: context.budgetMinutes } : {}),
+    ...(extra.limitsBump ? { limitsBump: extra.limitsBump } : {}),
     ...(extra.scenarioTests?.length ? { scenarioTests: extra.scenarioTests } : {}),
     ...(extra.sweepFailures?.length ? { sweepFailures: extra.sweepFailures } : {}),
     // The recorder drives the one target the film is recorded against; the e2e pack picks from the repo's list.
@@ -604,8 +619,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   }
 
   // What the run's turns and time came to and why (the card's size, the repo's luna.yaml, or the pack's default), said as an event so the board can show it.
-  const applied = limitsFor({ pack, ...((extra.plan?.slices ?? input.plan?.slices) ? { slices: (extra.plan?.slices ?? input.plan?.slices)! } : {}), approvals: context.approvals, ...(policy.limits ? { repo: policy.limits } : {}), requests: Math.max(extra.threads?.threads.length ?? 0, input.context.plan?.replan?.requests?.length ?? 0, 1) });
-  if (applied.by !== "default") engineEvents.push({ at: new Date().toISOString(), kind: "limits", payload: { pack, maxTurns: input.limits.maxTurns, timeoutMs: input.limits.timeoutMs, by: applied.by } });
+  const applied = limitsFor({ pack, ...((extra.plan?.slices ?? input.plan?.slices) ? { slices: (extra.plan?.slices ?? input.plan?.slices)! } : {}), approvals: context.approvals, ...(policy.limits ? { repo: policy.limits } : {}), requests: Math.max(extra.threads?.threads.length ?? 0, input.context.plan?.replan?.requests?.length ?? 0, 1), work: workOf(pack, { approvals: context.approvals, criteria: input.task.criteria, ci: input.context.ci, review: input.context.review, parity: input.context.parity, parityPlan: input.context.parityPlan }), ...(extra.limitsBump ? { bump: extra.limitsBump } : {}) });
+  if (applied.by !== "default") engineEvents.push({ at: new Date().toISOString(), kind: "limits", payload: { pack, maxTurns: input.limits.maxTurns, timeoutMs: input.limits.timeoutMs, by: applied.by, ...(extra.limitsBump ? { retried: true } : {}) } });
 
   if (clamped) engineEvents.push({ at: new Date().toISOString(), kind: "limits", payload: { pack, sandbox: clamped } });
 

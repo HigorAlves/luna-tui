@@ -1655,6 +1655,46 @@ describe("the engine a stage runs on", () => {
     });
   });
 
+  describe("a run that ends on its turn cap (RFC 0014, Caps)", () => {
+    const cap = output({ ok: false, outcome: "fail", error: "the engine returned an error result: Reached maximum number of turns (60)" } as never);
+    const twice = (second: StageOutput) => {
+      const caps: number[] = [];
+      let calls = 0;
+      const sandbox = async (run: SandboxRun): Promise<SandboxResult> => {
+        calls += 1;
+        caps.push((run.input as { limits: { maxTurns: number } }).limits.maxTurns);
+        return fakeSandbox(calls === 1 ? cap : second)(run);
+      };
+      return { sandbox, caps, calls: () => calls };
+    };
+
+    for (const pack of ["plan", "verifying"] as const) {
+      it(`runs a ${pack} run once more with the next step of its limits, and records the retry as an event`, async () => {
+        const t = twice(output());
+        const result = await runAgent(deps(t.sandbox), context(pack === "plan" ? "triage" : "verifying"), pack);
+        expect(t.calls()).toBe(2);
+        expect(t.caps).toEqual([PACKS[pack].maxTurns, PACKS[pack].maxTurns * 2]);
+        expect(result.outcome).toBe("pass");
+        expect(result.events).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "limits", payload: expect.objectContaining({ pack, retried: true, by: "retry×2", maxTurns: PACKS[pack].maxTurns * 2 }) })]));
+      });
+    }
+
+    it("retries once only: a second turn cap is the run's failure", async () => {
+      let calls = 0;
+      const result = await runAgent(deps(async (run) => (calls += 1, fakeSandbox(cap)(run))), context("verifying"), "verifying");
+      expect(calls).toBe(2);
+      expect(result.outcome).toBe("fail");
+    });
+
+    it("does not retry a failure that is not a turn cap, nor a pack outside planning and verifying", async () => {
+      let calls = 0;
+      await runAgent(deps(async (run) => (calls += 1, fakeSandbox(output({ ok: false, outcome: "fail", error: "boom" } as never))(run))), context("verifying"), "verifying");
+      expect(calls).toBe(1);
+      await runAgent(deps(async (run) => (calls += 1, fakeSandbox(cap)(run))), context("e2e"), "e2e");
+      expect(calls).toBe(2);
+    });
+  });
+
   describe("build watch", () => {
     const ledgerJson = JSON.stringify({ schema: 1, slices: [{ id: 1, title: "one", status: "committed", commit: "abc" }] });
     const killed = (run: SandboxRun) => {
