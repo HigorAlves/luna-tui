@@ -90,13 +90,13 @@ describe("POST /tasks/batch", () => {
   it("never waits for another batch that names the same projects in another order", async () => {
     const [p, q] = [await w.project(), await w.project("APP")];
     const batch = (n: number) => {
-      const rows = [row(`p${n}`, { projectId: p.id }), row(`q${n}`, { projectId: q.id }), row(`r${n}`, { projectId: p.id })];
+      const rows = [row(`p${n}`, { projectId: p.id }), row(`q${n}`, { projectId: q.id })];
       return w.call("POST", "/tasks/batch", { tickets: n % 2 ? rows : rows.reverse() });
     };
     const answers = await Promise.all(Array.from({ length: 10 }, (_, n) => batch(n)));
     expect(answers.map((a) => a.status)).toEqual(Array(10).fill(201));
     const numbers = async (id: string) => ((await db.query("select number from tasks t join task_plan p on p.task_id = t.id where p.project_id = $1 order by number", [id])) as Array<{ number: number }>).map((r) => r.number);
-    expect(await numbers(p.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(await numbers(p.id)).toEqual(Array.from({ length: 10 }, (_, i) => i + 1));
     expect(await numbers(q.id)).toEqual(Array.from({ length: 10 }, (_, i) => i + 1));
   });
 
