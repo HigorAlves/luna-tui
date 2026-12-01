@@ -1,6 +1,6 @@
-# RFC 0014 — the contract between the backend and Luna Notch
+# RFC 0015 — the contract between the backend and Luna Notch
 
-This is the contract of [RFC 0014](./0014-headless-backend-for-luna-notch.md). Both repositories build against it. An implementer does not change it alone.
+This is the contract of [RFC 0015](./0015-headless-backend-for-luna-notch.md). Both repositories build against it. An implementer does not change it alone.
 
 What is not decided here is in one list at the end, "Frozen later". Nothing on that list is frozen. `B1` to `B8` and `N1` to `N8` are the pull requests of the RFC's rollout.
 

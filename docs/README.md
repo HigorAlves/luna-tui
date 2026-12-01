@@ -28,9 +28,9 @@ Design proposals. The numbers follow the order in which the authors wrote them. 
 | [0001](./rfcs/0001-own-the-factory.md) | Run every stage through the Agent SDK from this repo, with no orc dependency |
 | [0002](./rfcs/0002-native-agent-runtimes.md) | Three native runtimes: Claude through its SDK, Codex through eve, Jev through TypeSafe's SDK |
 | [0003](./rfcs/0003-upgradable-harness.md) | Pinned models, conformance, replay evals and staged rollout, so upgrades are routine |
-| [0004](./rfcs/0004-harness-for-luna-notch.md) | luna-tui as the harness for Luna Notch: the notch owns the ticket, the machine owns the run (superseded by 0014) |
+| [0004](./rfcs/0004-harness-for-luna-notch.md) | luna-tui as the harness for Luna Notch: the notch owns the ticket, the machine owns the run (superseded by 0015) |
 | [0005](./rfcs/0005-software-factory-v1-5.md) | Software Factory v1.5: typed decisions at every gate, a Plan stage, a video Evidence Pack and a maintenance loop in Ship |
 | [0007](./rfcs/0007-token-economy.md) | Token economy: a loop guard, learned repo facts and tool pruning, ported from TokenEconomizer |
 | [0009](./rfcs/0009-sandbox-state-of-the-art.md) | Sandbox state of the art: dropped capabilities, secrets as files, a credential relay, a machine policy, trust and devcontainer images |
 | [0011](./rfcs/0011-small-agent-teams.md) | Small agent teams: effort per run, config proposals, a plan council, a question council and a foreman |
-| [0014](./rfcs/0014-headless-backend-for-luna-notch.md) | luna-tui as the headless backend for Luna Notch: the machine owns tickets, the planner, GitHub, Jira and Slack; the notch is its client ([contract](./rfcs/0014-contract.md)) |
+| [0015](./rfcs/0015-headless-backend-for-luna-notch.md) | luna-tui as the headless backend for Luna Notch: the machine owns tickets, the planner, GitHub, Jira and Slack; the notch is its client ([contract](./rfcs/0015-contract.md)) |

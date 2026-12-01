@@ -1,11 +1,11 @@
-# RFC 0014 — luna-tui as the headless backend for Luna Notch
+# RFC 0015 — luna-tui as the headless backend for Luna Notch
 
 - **Author:** Higor Alves
 - **Status:** Proposed (2026-12-01); set to Accepted when this PR is merged
 - **Created:** 2026-12-01
 - **Supersedes:** [RFC 0004](./0004-harness-for-luna-notch.md)
 - **Discussion:** to come (the PR that adds this file)
-- **Contract:** [0014-contract.md](./0014-contract.md), a part of this RFC
+- **Contract:** [0015-contract.md](./0015-contract.md), a part of this RFC
 - **Related:** [RFC 0005](./0005-software-factory-v1-5.md) (stages, gates, Evidence Pack), [RFC 0009](./0009-sandbox-state-of-the-art.md) (credentials, egress), [RFC 0011](./0011-small-agent-teams.md) (the foreman), [RFC 0013](./0013-designer-agents.md) (the MCP bridge, the token store)
 
 ## Summary
@@ -16,7 +16,7 @@ The backend owns tickets, the planner, GitHub with several accounts, Jira, Slack
 
 RFC 0004 said the opposite: the notch owned the ticket, Jira and Slack, and its step 7 retired the machine's loops. This RFC reverses that. The loops stay here, and the notch's own clients go.
 
-In this RFC, "the backend" is the machine (`apps/machine`). The [contract](./0014-contract.md) is what both repositories build against. An implementer does not change it alone. What it lists under "Frozen later" is not frozen.
+In this RFC, "the backend" is the machine (`apps/machine`). The [contract](./0015-contract.md) is what both repositories build against. An implementer does not change it alone. What it lists under "Frozen later" is not frozen.
 
 ## Context
 
@@ -80,7 +80,7 @@ Rules:
 
 ## The contract, in short
 
-The full text is [0014-contract.md](./0014-contract.md). These are its main rules.
+The full text is [0015-contract.md](./0015-contract.md). These are its main rules.
 
 - **Compatibility.** Until B8 every existing route keeps its request and response shape, so the TUI keeps working. New routes may require more.
 - **Ticket.** A ticket is a row of `tasks`. The planner's fields are in a 1:1 side table, so an edit of a label does not move `updated_at`. A new ticket has a new source kind, `luna`. Rows with the kind `notch` keep today's behaviour.
