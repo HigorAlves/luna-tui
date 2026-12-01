@@ -187,15 +187,22 @@ describe("the machine", () => {
     expect((await m.jira.forReview("/r/a"))?.site).toBe("beta.atlassian.net");
   });
 
-  it("says in a note, and not as a problem, that git and the API hold different tokens", async () => {
-    const { call } = await machine({ GITHUB_TOKEN: OLD });
-    expect((await call("GET", "/health")).text).not.toMatch(/git pushes with/);
-    await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: OLD });
-    expect((await call("GET", "/health")).text).not.toMatch(/git pushes with/);
-    await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW });
-    const { body } = await call("GET", "/health");
-    expect(body).toMatchObject({ notes: [expect.stringMatching(/git pushes with/)] });
-    expect(String((body as { problems?: string[] }).problems ?? "")).not.toMatch(/git pushes with/);
+  it("pushes with the account the API uses, stored under the environment's id or with none in the environment, and says nothing else of it", async () => {
+    const led = () => Object.values(process.env).some((value) => value?.includes("credential-helper.mjs"));
+    const first = await machine({ GITHUB_TOKEN: OLD });
+    // The environment's own account: on a host git keeps the person's credentials.
+    expect(led()).toBe(false);
+    await first.call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW });
+    expect(led()).toBe(true);
+    expect((await first.call("GET", "/health")).text).not.toMatch(/git pushes with/);
+    await first.stop();
+    expect(led()).toBe(false);
+    const { call, stop } = await machine();
+    expect((await call("GET", "/health")).text).toMatch(/no GitHub account/);
+    expect((await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token: NEW })).status).toBe(201);
+    expect((await call("GET", "/health")).text).not.toMatch(/GH_TOKEN is empty|no GitHub account|git can push no card/);
+    expect(led()).toBe(true);
+    await stop();
   });
 
   it("triages no Slack message while the area is off, though a person refreshes the list", async () => {

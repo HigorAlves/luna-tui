@@ -108,7 +108,11 @@ export async function buildLive(m: Machine): Promise<Pick<Machine, "settings" | 
   const settings = new Settings(pgSettings(db));
   await settings.open((area) => decided(serviceCredentials, area));
   const live = livePorts(serviceCredentials, { ...m.seams, picks: new PgGitHubPicks(db) });
-  const gitCredentials = new GitCredentials({ github: live.routed, accounts: () => live.accounts.list() });
+  const gitCredentials = new GitCredentials({
+    github: live.routed,
+    // One stored under the environment's own id is a stored one: git is led to it as to any other.
+    accounts: () => serviceCredentials.active("github").map((c) => ({ id: c.source === "env" ? c.id : `stored ${c.id}` })),
+  });
   serviceCredentials.onChange(({ kind }) => (kind === "github" ? gitCredentials.accountsChanged() : undefined));
   return { settings, serviceCredentials, live, idempotency: new PgIdempotencyStore(db), gitCredentials, githubFence: new Fence() };
 }
