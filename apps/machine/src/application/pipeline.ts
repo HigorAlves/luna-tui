@@ -1626,21 +1626,22 @@ export class Pipeline {
     const facts = await this.dependencyFacts(card.dependsOn ?? []);
     const verdict = schedulable({ id: task.id, repoPath: task.repoPath, dependsOn: card.dependsOn ?? [] }, facts, { maxDepth });
     const last = (await this.events(task.id)).findLast((e) => e.kind === "card.held" || e.kind === "card.released");
-    return this.store.withTaskLock(task.id, async (now, tx) => {
-      if (now.state !== "draft") return this.get(task.id);
+    const held = await this.store.withTaskLock(task.id, async (now, tx) => {
+      if (now.state !== "draft") return true;
       const current = cardOf(now);
       if (!verdict.ok) {
         if (current.startWhenReady !== true) await tx.updateTask(task.id, { card: { ...current, startWhenReady: true } });
         const text = holdText(verdict, facts);
         const same = last?.kind === "card.held" && last.payload.reason === verdict.reason && JSON.stringify(last.payload.waitingOn) === JSON.stringify(verdict.waitingOn) && last.payload.text === text;
         if (!same) await tx.recordEvent({ taskId: task.id, kind: "card.held", payload: { reason: verdict.reason, waitingOn: verdict.waitingOn, text }, stageRunId: null });
-        return this.get(task.id);
+        return true;
       }
       const { base: _gone, ...rest } = current;
       await tx.updateTask(task.id, { card: verdict.base ? { ...rest, base: verdict.base } : rest });
       await tx.recordEvent({ taskId: task.id, kind: "card.released", payload: { base: verdict.base }, stageRunId: null });
-      return null;
+      return false;
     });
+    return held ? this.get(task.id) : null;
   }
 
   /** A linked ticket\'s scope or priority changed: the card, before Build, keeps the field names and the time, and its open gate shows them ("the ticket changed since this was written"). The next gate it opens before Build carries them too. After Build a flag is the machine's business, not the gate\'s. */
@@ -3390,7 +3391,7 @@ export class Pipeline {
       if (extra.decision?.gate !== undefined && open?.id !== extra.decision.gate) throw new StaleGateError(id, open !== null);
       const step = transition(task, event);
       // An escalated gate says what it needs to be answered: the contract's fields, and whether and when the machine will answer it.
-      const opened = step.effect.kind === "wait" && step.effect.gate === "escalated" ? await this.openEscalatedGate(task, step, extra.detail ?? {}) : null;
+      const opened = step.effect.kind === "wait" && step.effect.gate === "escalated" ? await this.openEscalatedGate(task, step, extra.detail ?? {}, await tx.listApprovals(id)) : null;
       if (opened) step.reason = opened.reason;
       await extra.guard?.(open);
       // Approving the plan adopts triage's criteria: the ticket's, refined and added to.
@@ -3433,7 +3434,7 @@ export class Pipeline {
         });
       }
       // The ship gate lists what the machine answered by itself on this card, so the person who merges sees it.
-      const shipRecord = step.effect.kind === "wait" && step.effect.gate === "awaiting_ship" ? autoAnswerRecord(await this.store.listApprovals(id)) : null;
+      const shipRecord = step.effect.kind === "wait" && step.effect.gate === "awaiting_ship" ? autoAnswerRecord(await tx.listApprovals(id)) : null;
       if (step.effect.kind === "wait") {
         await tx.insertApproval({
           taskId: id,
@@ -3455,12 +3456,13 @@ export class Pipeline {
     return step;
   }
 
-  /** The fields an escalated gate opens with, beyond what the stage put in its detail: see `openGate`. */
-  private async openEscalatedGate(task: TaskRow, step: Step, detail: Record<string, unknown>): Promise<{ reason: string; fields: Record<string, unknown> }> {
+  /** The fields an escalated gate opens with, beyond what the stage put in its detail: see `openGate`. Runs under the task's lock, so `approvals` come
+   *  from its transaction: another connection of the pool may be waiting for that lock. */
+  private async openEscalatedGate(task: TaskRow, step: Step, detail: Record<string, unknown>, approvals: ApprovalRow[]): Promise<{ reason: string; fields: Record<string, unknown> }> {
     const config = (await this.policyFor(task.repoPath)).factory.gates.escalated;
     const requested = { ...detail, ...(step.failures ? { failures: step.failures } : {}) };
     const facts: StopFacts = { escalation: step.escalation ?? (typeof detail.escalation === "string" ? detail.escalation : undefined), reason: step.reason ?? (typeof detail.reason === "string" ? detail.reason : ""), resumeTo: step.resumeTo, route: task.route, requested, untrusted: gateUntrusted(task) };
-    const opened = openGate({ facts, config, approvals: await this.store.listApprovals(task.id), now: new Date() });
+    const opened = openGate({ facts, config, approvals, now: new Date() });
     const { reason, options, fault, failing, tried, auto, autoOff } = opened.requested;
     return { reason: opened.reason, fields: { reason, options, fault, ...(failing !== undefined ? { failing } : {}), ...(tried !== undefined ? { tried } : {}), auto, ...(autoOff !== undefined ? { autoOff } : {}) } };
   }
