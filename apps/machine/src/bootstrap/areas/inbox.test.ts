@@ -32,7 +32,7 @@ afterAll(async () => {
   await db.destroy();
 });
 beforeEach(async () => {
-  await db.query("truncate tasks, task_tombstones, inbox_marks, inbox_conditions, notices, digest_seen cascade");
+  await db.query("truncate tasks, task_tombstones, inbox_marks, inbox_conditions, notices, digest_seen, inbox_baseline cascade");
   bus = new Bus();
   pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true });
 });
@@ -164,9 +164,11 @@ describe("POST /inbox/approve-all", () => {
 
 describe("the digest and the notices", () => {
   it("say what changed, and what is worth saying, once and over a restart", async () => {
-    const { id, gate } = await atPlan();
     const first = area();
     await first.loops[0]!.start();
+    const { id, gate } = await atPlan();
+    bus.publish({ type: "task.deleted", id: "x", seq: 1 });
+    await vi.waitFor(async () => expect((await first.get("/notices")).body.notices).toHaveLength(1));
     expect((await first.get("/notices")).body.notices).toMatchObject([{ kind: "needs_you", ref: { entity: "task", id }, seenAt: null }]);
     await first.loops[0]!.stop();
 
@@ -175,6 +177,8 @@ describe("the digest and the notices", () => {
     expect((await second.get("/notices")).body.notices, "the restart said nothing").toHaveLength(1);
     const { notices } = (await second.get("/notices")).body;
     expect((await second.get(`/notices?since=${notices[0].at}`)).body.notices).toEqual([]);
+    expect((await second.get(`/notices?since=${notices[0].at}&after=${notices[0].id}`)).body.notices).toEqual([]);
+    for (const path of [`/notices?after=${notices[0].id}`, `/notices?since=${notices[0].at}&after=nope`]) expect((await second.get(path)).status, path).toBe(400);
     expect(await second.send("POST", "/notices/seen", { ids: [notices[0].id] })).toMatchObject({ status: 204 });
     expect((await second.get("/notices")).body.notices[0].seenAt).not.toBeNull();
 
@@ -193,6 +197,57 @@ describe("the digest and the notices", () => {
     expect((await second.get("/digest?since=2020-01-01T00:00:00Z")).body.groups).toHaveLength(1);
     for (const path of ["/digest?since=soon", "/notices?since=soon"]) expect((await second.get(path)).status, path).toBe(400);
   });
+});
+
+describe("the very first start, on a database with items that wait", () => {
+  it("says none of them, over a restart too, and says the next one", async () => {
+    const old = await atPlan("old");
+    await pipeline.record(old.id, "jira.moved", { key: "P-1", status: "Done" });
+    await db.query("update tasks set jira = $2 where id = $1", [old.id, JSON.stringify({ key: "P-1", url: "u" })]);
+    const first = area({ pulls: { snapshot: { prs: [pr("ci_failed")], polledAt: "t", error: null } } });
+    await first.loops[0]!.start();
+    expect((await first.get("/inbox")).body.items).toHaveLength(2);
+    expect((await first.get("/notices")).body.notices).toEqual([]);
+    await first.loops[0]!.stop();
+
+    const second = area({ pulls: { snapshot: { prs: [pr("ci_failed")], polledAt: "t", error: null } } });
+    await second.loops[0]!.start();
+    expect((await second.get("/notices")).body.notices).toEqual([]);
+    const next = await atPlan("next");
+    await pipeline.record(old.id, "jira.moved", { key: "P-1", status: "Blocked" });
+    bus.publish({ type: "task.event", event: { id: "1", taskId: old.id, kind: "jira.moved", payload: {}, at: new Date().toISOString() } });
+    await vi.waitFor(async () => expect((await second.get("/notices")).body.notices).toHaveLength(2));
+    expect((await second.get("/notices")).body.notices.map((n: { kind: string; ref: { id: string } }) => [n.kind, n.ref.id])).toEqual(expect.arrayContaining([["needs_you", next.id], ["jira_moved", old.id]]));
+    await second.loops[0]!.stop();
+  });
+});
+
+describe("a board of 2,000 tickets", () => {
+  it("a poke that changed no row reads no ticket, and one that did reads them once", async () => {
+    await db.query("insert into tasks (title, description, criteria, state, retries) select 't ' || i, '', '[]'::jsonb, (array['closed','draft','pr_watch','awaiting_approval'])[1 + i % 4], '{\"verify\":0,\"e2e\":0,\"ci\":0,\"total\":0}'::jsonb from generate_series(1, 2000) i");
+    await db.query("insert into approvals (task_id, kind, requested) select id, 'awaiting_approval', '{}'::jsonb from tasks where state = 'awaiting_approval'");
+    const list = vi.fn(() => pipeline.list());
+    const a = area({ pipeline: { list, glances: (ids) => pipeline.glances(ids), lastSeq: () => pipeline.lastSeq(), decide: (...args) => pipeline.decide(...args) } });
+    const began = Date.now();
+    await a.loops[0]!.start();
+    expect(list).toHaveBeenCalledTimes(1);
+    expect((await a.get("/inbox")).body.counts).toMatchObject({ approve: 500, all: 500 });
+    for (let i = 0; i < 50; i++) {
+      bus.publish({ type: "task.deleted", id: "x", seq: i });
+      await a.inbox.view("machine");
+    }
+    expect(list, "fifty pokes, nothing changed").toHaveBeenCalledTimes(1);
+    const [{ id }] = await db.query("select id from tasks where state = 'awaiting_approval' limit 1");
+    await db.query("update approvals set requested = '{\"auto\": null, \"autoOff\": \"held by a person\"}' where task_id = $1", [id]);
+    bus.publish({ type: "task.event", event: { id: "1", taskId: id, kind: "gate.held", payload: {}, at: new Date().toISOString() } });
+    expect((await a.inbox.view("approve")).items.find((i) => i.taskId === id)!.gate!.autoOff, "a gate that changed with no write to its ticket").toBe("held by a person");
+    await db.query("delete from tasks where id = $1", [id]);
+    bus.publish({ type: "task.deleted", id, seq: 1 });
+    expect((await a.inbox.view()).counts.approve).toBe(499);
+    expect(list).toHaveBeenCalledTimes(3);
+    await a.loops[0]!.stop();
+    expect(Date.now() - began, "a ceiling, not a benchmark").toBeLessThan(15_000);
+  }, 30_000);
 });
 
 describe("the direction", () => {

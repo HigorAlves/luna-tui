@@ -38,7 +38,7 @@ export interface InboxAreaDeps {
   news: InboxNews;
   settings?: () => Promise<InboxSettings>;
   store?: InboxStore;
-  facts?: Pick<PgTicketFacts, "lastEvents" | "holds" | "jiraMoves">;
+  facts?: Pick<PgTicketFacts, "lastEvents" | "holds" | "jiraMoves" | "signature">;
   now?: () => Date;
   pokeMs?: number;
 }
@@ -52,6 +52,7 @@ export function inboxReader(deps: InboxAreaDeps): InboxReader {
   const facts = deps.facts ?? new PgTicketFacts(deps.db);
   const now = deps.now ?? (() => new Date());
   return {
+    ticketsSignature: () => facts.signature(),
     async tickets() {
       const rows = (await deps.pipeline.list()).filter((row) => !isTerminal(row.state));
       const ids = rows.map((row) => row.id);
@@ -71,8 +72,9 @@ export function inboxReader(deps: InboxAreaDeps): InboxReader {
         }),
       };
     },
-    prs: async () => (!deps.pulls ? [] : deps.pulls.snapshot.polledAt === null ? null : deps.pulls.snapshot.prs),
-    slack: async () => (!deps.slack ? { items: [], quiet: false } : deps.slack.snapshot.polledAt === null ? null : { items: deps.slack.snapshot.items, quiet: deps.slack.snapshot.quiet }),
+    // Off and not polled yet are the same: not read, so the first poll is where it starts from.
+    prs: async () => (deps.pulls?.snapshot.polledAt ? deps.pulls.snapshot.prs : null),
+    slack: async () => (deps.slack?.snapshot.polledAt ? { items: deps.slack.snapshot.items, quiet: deps.slack.snapshot.quiet } : null),
     async drafts() {
       const [tickets, compliance] = await Promise.all([deps.tickets?.list() ?? [], deps.compliance?.list() ?? []]);
       return {
@@ -118,7 +120,7 @@ export function inboxArea(deps: InboxAreaDeps) {
     name: "inbox",
     gate: "inbox" as const,
     async start(): Promise<void> {
-      off ??= deps.bus.subscribe((message) => inbox.poke(message.type));
+      off ??= deps.bus.subscribe((message) => inbox.poke(message.type === "task.event" ? message : { type: message.type }));
       await inbox.start();
     },
     async stop(): Promise<void> {

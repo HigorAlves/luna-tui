@@ -31,7 +31,12 @@ export class AddInbox1795700000000 implements MigrationInterface {
             CONSTRAINT "PK_notices" PRIMARY KEY ("id"),
             CONSTRAINT "UQ_notices_episode" UNIQUE ("kind", "entity", "ref_id", "episode")
         )`);
-        await queryRunner.query(`CREATE INDEX "IDX_notices_at" ON "notices" ("at")`);
+        await queryRunner.query(`CREATE INDEX "IDX_notices_at" ON "notices" ("at", "id")`);
+        await queryRunner.query(`CREATE TABLE "inbox_baseline" (
+            "source" text NOT NULL,
+            "at" timestamptz NOT NULL,
+            CONSTRAINT "PK_inbox_baseline" PRIMARY KEY ("source")
+        )`);
         await queryRunner.query(`CREATE TABLE "digest_seen" (
             "one" boolean NOT NULL DEFAULT true,
             "at" timestamptz NOT NULL,
@@ -41,7 +46,7 @@ export class AddInbox1795700000000 implements MigrationInterface {
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        for (const table of ["digest_seen", "notices", "inbox_conditions", "inbox_marks"]) await queryRunner.query(`DROP TABLE "${table}"`);
+        for (const table of ["digest_seen", "inbox_baseline", "notices", "inbox_conditions", "inbox_marks"]) await queryRunner.query(`DROP TABLE "${table}"`);
     }
 
 }

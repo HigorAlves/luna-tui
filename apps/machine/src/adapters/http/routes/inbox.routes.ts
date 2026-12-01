@@ -34,7 +34,12 @@ export function inboxRoutes({ inbox }: { inbox: Inbox }) {
     await inbox.digestSeen(new Date(c.req.valid("json").at));
     return c.body(null, 204);
   });
-  app.openapi(noticesRoute, async (c) => c.json({ notices: await inbox.notices(sinceOf(c.req.valid("query").since), NOTICES_MAX) }, 200));
+  app.openapi(noticesRoute, async (c) => {
+    const { since, after } = c.req.valid("query");
+    const at = sinceOf(since);
+    if (at === null && after !== undefined) throw new BadRequest("after needs since: the last notice's `at` and its `id`");
+    return c.json({ notices: await inbox.notices(at && { at, id: after ?? null }, NOTICES_MAX) }, 200);
+  });
   app.openapi(noticesSeenRoute, async (c) => {
     await inbox.noticesSeen(c.req.valid("json").ids);
     return c.body(null, 204);

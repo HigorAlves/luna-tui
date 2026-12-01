@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { facts, pr, slackItem, ticket } from "../test/inbox-facts.ts";
 import type { InboxFacts } from "./inbox.ts";
-import { type Open, conditionsOf, settle } from "./inbox-notices.ts";
+import { type InboxSource, type Open, conditionsOf, settle } from "./inbox-notices.ts";
 
 const now = new Date("2026-10-28T10:30:00Z");
 const READY = { tickets: true, prs: true, slack: true, drafts: true, bases: true, mcp: true };
@@ -13,10 +13,10 @@ const READY = { tickets: true, prs: true, slack: true, drafts: true, bases: true
 function machine(options: { muted?: NoticeKind[] } = {}) {
   let open: Open = new Map();
   let clock = now.getTime();
-  return (f: Partial<InboxFacts>, more: { quiet?: boolean; ready?: Partial<typeof READY> } = {}) => {
+  return (f: Partial<InboxFacts>, more: { quiet?: boolean; ready?: Partial<typeof READY>; first?: InboxSource[]; moves?: Array<{ taskId: string; eventId: string }> } = {}) => {
     clock += 1000;
     const at = new Date(clock);
-    const settled = settle(open, conditionsOf(facts(f), { quiet: more.quiet ?? false, now: at }), { ready: { ...READY, ...more.ready }, now: at, muted: options.muted ?? [] });
+    const settled = settle(open, conditionsOf(facts(f), { quiet: more.quiet ?? false, now: at, moves: more.moves ?? [] }), { ready: { ...READY, ...more.ready }, now: at, muted: options.muted ?? [], silent: new Set(more.first ?? []) });
     open = new Map([...open].filter(([id]) => !settled.left.includes(id)).concat(settled.entered.map((e) => [e.id, e.at])));
     return settled.notices.map((n) => `${n.kind} ${n.ref.entity} ${n.ref.id}`);
   };
@@ -131,7 +131,7 @@ it("a muted kind is kept track of and not said", () => {
 });
 
 it("a notice carries its episode, so the same moment is the same notice after a restart that lost everything else", () => {
-  const read = (f: Partial<InboxFacts>) => settle(new Map(), conditionsOf(facts(f), { quiet: false, now }), { ready: READY, now, muted: [] }).notices.map((n) => n.episode);
+  const read = (f: Partial<InboxFacts>) => settle(new Map(), conditionsOf(facts(f), { quiet: false, now, moves: [] }), { ready: READY, now, muted: [], silent: new Set() }).notices.map((n) => n.episode);
   expect(read({ tickets: [ticket("a", "awaiting_approval", { waiting: true })] })).toEqual(["gate-a"]);
   expect(read({ tickets: [ticket("a", "paused_rate_limit")] })).toEqual(["2026-10-22T23:24:22.089Z"]);
   expect(read({ slack: [slackItem("a", "fyi", "P3", "t", { reopenedAt: "2026-10-28T10:00:00Z" })] })).toEqual(["reopened|2026-10-28T10:00:00Z"]);
@@ -139,7 +139,21 @@ it("a notice carries its episode, so the same moment is the same notice after a 
 });
 
 it("items with no time of their own are conditions too: kept, never said", () => {
-  const settled = settle(new Map(), conditionsOf(facts({ mcp: [{ server: "figma", loggedIn: false }] }), { quiet: false, now }), { ready: READY, now, muted: [] });
+  const settled = settle(new Map(), conditionsOf(facts({ mcp: [{ server: "figma", loggedIn: false }] }), { quiet: false, now, moves: [] }), { ready: READY, now, muted: [], silent: new Set() });
   expect(settled.notices).toEqual([]);
   expect(settled.entered).toEqual([{ id: "seen|mcp:figma|logged out", at: now }]);
+});
+
+it("a part read for the first time is entered and not said", () => {
+  const see = machine();
+  const both = { tickets: [ticket("a", "escalated")], prs: [pr("ci_failed")] };
+  expect(see(both, { first: ["tickets"] })).toEqual(["pr pr acme/app#12"]);
+  expect(see(both)).toEqual([]);
+});
+
+it("two Jira moves in one reading are two notices, each once", () => {
+  const see = machine();
+  const moves = [{ taskId: "a", eventId: "7" }, { taskId: "a", eventId: "8" }];
+  expect(see({}, { moves })).toEqual(["jira_moved task a", "jira_moved task a"]);
+  expect(see({}, { moves })).toEqual([]);
 });

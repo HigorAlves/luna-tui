@@ -2,8 +2,9 @@
 import type { Notice } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import { type InboxStore, MARK_DAYS, NOTICE_DAYS } from "../../application/inbox-store.ts";
+import { type InboxStore, MARK_DAYS, NOTICE_DAYS, type NoticeCursor } from "../../application/inbox-store.ts";
 import type { InboxMark } from "../../domain/inbox.ts";
+import type { InboxSource } from "../../domain/inbox-notices.ts";
 
 interface MarkRow {
   key: string;
@@ -49,22 +50,27 @@ export class PgInboxStore implements InboxStore {
     return new Map(((await this.db.query("select id, entered_at from inbox_conditions")) as Array<{ id: string; entered_at: Date }>).map((r) => [r.id, r.entered_at]));
   }
 
-  async settle({ entered, left, notices, at }: Parameters<InboxStore["settle"]>[0]): Promise<number> {
-    if (entered.length === 0 && left.length === 0 && notices.length === 0) return 0;
+  async baseline(): Promise<Set<InboxSource>> {
+    return new Set(((await this.db.query("select source from inbox_baseline")) as Array<{ source: InboxSource }>).map((r) => r.source));
+  }
+
+  async settle({ entered, left, notices, at, baseline = [] }: Parameters<InboxStore["settle"]>[0]): Promise<number> {
+    if (entered.length === 0 && left.length === 0 && notices.length === 0 && baseline.length === 0) return 0;
     return this.db.transaction(async (tx) => {
+      if (baseline.length > 0) await tx.query("insert into inbox_baseline (source, at) select s, $2 from unnest($1::text[]) as s on conflict (source) do nothing", [baseline, at]);
       if (left.length > 0) await tx.query("delete from inbox_conditions where id = any($1)", [left]);
       if (entered.length > 0) await tx.query("insert into inbox_conditions (id, entered_at) select * from unnest($1::text[], $2::timestamptz[]) on conflict (id) do nothing", [entered.map((e) => e.id), entered.map((e) => e.at)]);
       if (notices.length === 0) return 0;
       const made = (await tx.query(
-        `insert into notices (kind, entity, ref_id, episode, at) select k, e, r, p, $5 from unnest($1::text[], $2::text[], $3::text[], $4::text[]) as n(k, e, r, p) on conflict (kind, entity, ref_id, episode) do nothing returning id`,
+        `insert into notices (kind, entity, ref_id, episode, at) select k, e, r, p, (select greatest($5::timestamptz, max(at) + interval '1 millisecond') from notices) from unnest($1::text[], $2::text[], $3::text[], $4::text[]) as n(k, e, r, p) on conflict (kind, entity, ref_id, episode) do nothing returning id`,
         [notices.map((n) => n.kind), notices.map((n) => n.ref.entity), notices.map((n) => n.ref.id), notices.map((n) => n.episode), at],
       )) as unknown[];
       return made.length;
     });
   }
 
-  async notices(since: Date | null, limit: number): Promise<Notice[]> {
-    return ((await this.db.query("select id, kind, entity, ref_id, at, seen_at from notices where $1::timestamptz is null or at > $1 order by at, id limit $2", [since, limit])) as NoticeRow[]).map(noticeOf);
+  async notices(after: NoticeCursor | null, limit: number): Promise<Notice[]> {
+    return ((await this.db.query("select id, kind, entity, ref_id, at, seen_at from notices where $1::timestamptz is null or at > $1 or ($2::uuid is not null and at = $1 and id > $2) order by at, id limit $3", [after?.at ?? null, after?.id ?? null, limit])) as NoticeRow[]).map(noticeOf);
   }
 
   async noticesSeen(ids: readonly string[], at: Date): Promise<number> {
@@ -93,6 +99,15 @@ const CLOCK_SLACK = "5 seconds";
 /** What the rows of the tickets do not hold. Each is one query over the ids given. */
 export class PgTicketFacts {
   constructor(private readonly db: DataSource) {}
+
+  /** Changes when a ticket was made, changed or deleted, or a gate was opened, changed or closed: one cheap query in place of reading every ticket.
+   *  A gate's own row may change with no write to its ticket (a hold), so the open ones are in it by their row versions. */
+  async signature(): Promise<string> {
+    const [row] = (await this.db.query(
+      "select (select max(seq) from tasks) as seq, (select count(*) from tasks) as tasks, (select md5(string_agg(id::text || xmin::text, ',' order by id)) from approvals where decision is null) as gates",
+    )) as Array<{ seq: string | null; tasks: string; gates: string | null }>;
+    return `${row!.seq} ${row!.tasks} ${row!.gates}`;
+  }
 
   /** Each ticket's last event: what it was last heard from. */
   async lastEvents(ids: readonly string[]): Promise<Map<string, Date>> {

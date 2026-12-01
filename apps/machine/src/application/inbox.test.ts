@@ -14,7 +14,7 @@ const OTHER = "0d3b8a4e-6f61-4f0e-9d8d-0c9d1b3f0002";
 const gateTicket = (id = TASK, gate = "g1") => ticket(id, "awaiting_approval", { waiting: true, gate: { id: gate, state: "awaiting_approval", requested: {} } });
 
 function world(options: { store?: ReturnType<typeof memoryInboxStore>; settings?: InboxSettings; decide?: (id: string, gate: string) => Promise<void> } = {}) {
-  const facts: Partial<InboxFacts> & { quiet?: boolean; prsReady?: boolean; moves?: Array<{ taskId: string; eventId: string }> } = {};
+  const facts: Partial<InboxFacts> & { quiet?: boolean; prsReady?: boolean; moves?: Array<{ taskId: string; eventId: string }>; signature?: string } = {};
   const reads: string[] = [];
   const broken = new Set<string>();
   const clock = { at: T0.getTime() };
@@ -24,6 +24,8 @@ function world(options: { store?: ReturnType<typeof memoryInboxStore>; settings?
     return value;
   };
   const reader: InboxReader = {
+    // Every reading differs unless a test says what the rows are.
+    ticketsSignature: async () => broken.has("signature") ? Promise.reject(new Error("down")) : facts.signature ?? String(reads.length + Math.random()),
     tickets: () => read("tickets", { tickets: facts.tickets ?? [], moves: facts.moves ?? [] }),
     prs: () => read("prs", facts.prsReady === false ? null : (facts.prs ?? [])),
     slack: () => read("slack", { items: facts.slack ?? [], quiet: facts.quiet ?? false }),
@@ -50,8 +52,13 @@ function world(options: { store?: ReturnType<typeof memoryInboxStore>; settings?
     pokeMs: 50,
     warn: (line) => warned.push(line),
   });
-  const kinds = async () => (await store.notices(null, 100)).map((n: Notice) => `${n.kind} ${n.ref.id}`);
-  return { inbox, facts, reads, broken, clock, store, said, warned, decided, kinds };
+  /** A machine that has run before, with nothing waiting: what comes next is news. */
+  const started = async () => {
+    await inbox.start();
+    return inbox;
+  };
+  const kinds = async () => (await store.notices(null, 100)).map((n: Notice) => `${n.kind} ${n.ref.id}`).sort();
+  return { inbox, facts, reads, broken, clock, store, said, warned, decided, kinds, started };
 }
 
 beforeEach(() => void vi.useFakeTimers());
@@ -81,7 +88,7 @@ describe("GET /inbox", () => {
     w.reads.length = 0;
     await w.inbox.view();
     expect(w.reads).toEqual([]);
-    w.inbox.poke("task.updated");
+    w.inbox.poke({ type: "task.updated" });
     await w.inbox.view();
     expect(w.reads, "a poke that has not run yet is taken first").toEqual(["tickets"]);
     await w.inbox.stop();
@@ -121,14 +128,14 @@ describe("pokes and the minute", () => {
     w.said.length = 0;
     w.reads.length = 0;
     w.facts.tickets = [gateTicket()];
-    for (let i = 0; i < 5; i++) w.inbox.poke("task.updated");
-    w.inbox.poke("github.prs");
-    w.inbox.poke("ping");
-    w.inbox.poke("inbox.changed");
+    for (let i = 0; i < 5; i++) w.inbox.poke({ type: "task.updated" });
+    w.inbox.poke({ type: "github.prs" });
+    w.inbox.poke({ type: "ping" });
+    w.inbox.poke({ type: "inbox.changed" });
     await vi.advanceTimersByTimeAsync(60);
     expect(w.reads.sort()).toEqual(["prs", "tickets"]);
     expect(w.said).toEqual(["inbox", "notices"]);
-    w.inbox.poke("task.updated");
+    w.inbox.poke({ type: "task.updated" });
     await vi.advanceTimersByTimeAsync(60);
     expect(w.said, "nothing in it moved").toEqual(["inbox", "notices"]);
     await w.inbox.stop();
@@ -206,10 +213,12 @@ describe("notices", () => {
   it("are made once, and not again by a restart that finds things as they were", async () => {
     const w = world();
     const things = { tickets: [gateTicket()], prs: [pr("ci_failed")], slack: [slackItem("a", "needs_reply", "P0", "t")] };
+    await w.started();
     Object.assign(w.facts, things);
-    await w.inbox.start();
+    w.inbox.poke({ type: "settings.changed" });
+    await vi.advanceTimersByTimeAsync(60);
     expect(await w.kinds()).toEqual([`needs_you ${TASK}`, "pr acme/app#12", "slack a"]);
-    w.inbox.poke("task.updated");
+    w.inbox.poke({ type: "task.updated" });
     await vi.advanceTimersByTimeAsync(60);
     await w.inbox.stop();
 
@@ -219,18 +228,20 @@ describe("notices", () => {
     await next.inbox.start();
     expect(await next.kinds(), "the restart said nothing").toHaveLength(3);
     next.facts.tickets = [gateTicket(TASK, "g2")];
-    next.inbox.poke("task.updated");
+    next.inbox.poke({ type: "task.updated" });
     await vi.advanceTimersByTimeAsync(60);
-    expect(await next.kinds()).toEqual([`needs_you ${TASK}`, "pr acme/app#12", "slack a", `needs_you ${TASK}`]);
+    expect(await next.kinds()).toEqual([`needs_you ${TASK}`, `needs_you ${TASK}`, "pr acme/app#12", "slack a"]);
     await next.inbox.stop();
   });
 
   it("a machine whose open conditions were lost still says a ticket's moment once", async () => {
     const w = world();
+    await w.started();
     w.facts.tickets = [gateTicket()];
-    await w.inbox.start();
+    w.inbox.poke({ type: "task.updated" });
+    await vi.advanceTimersByTimeAsync(60);
     w.store.rows.conditions.clear();
-    w.inbox.poke("task.updated");
+    w.inbox.poke({ type: "task.updated" });
     await vi.advanceTimersByTimeAsync(60);
     expect(await w.kinds()).toEqual([`needs_you ${TASK}`]);
     await w.inbox.stop();
@@ -238,8 +249,10 @@ describe("notices", () => {
 
   it("before the first poll of the PRs after a restart none of them has gone", async () => {
     const w = world();
+    await w.started();
     w.facts.prs = [pr("ci_failed")];
-    await w.inbox.start();
+    w.inbox.poke({ type: "github.prs" });
+    await vi.advanceTimersByTimeAsync(60);
     await w.inbox.stop();
     const next = world({ store: w.store });
     next.facts.prsReady = false;
@@ -247,7 +260,7 @@ describe("notices", () => {
     await next.inbox.start();
     next.facts.prsReady = true;
     next.facts.prs = [pr("ci_failed")];
-    next.inbox.poke("github.prs");
+    next.inbox.poke({ type: "github.prs" });
     await vi.advanceTimersByTimeAsync(60);
     expect(await next.kinds()).toEqual(["pr acme/app#12"]);
     await next.inbox.stop();
@@ -256,17 +269,20 @@ describe("notices", () => {
   it("an issue moved in Jira is one notice for each move", async () => {
     const w = world();
     w.facts.tickets = [gateTicket()];
-    w.facts.moves = [{ taskId: TASK, eventId: "7" }];
-    await w.inbox.start();
+    await w.started();
     w.facts.moves = [{ taskId: TASK, eventId: "7" }, { taskId: TASK, eventId: "8" }];
-    w.inbox.poke("task.event");
-    await vi.advanceTimersByTimeAsync(60);
-    expect((await w.kinds()).filter((k) => k.startsWith("jira"))).toEqual([`jira_moved ${TASK}`, `jira_moved ${TASK}`]);
+    for (let i = 0; i < 2; i++) {
+      w.inbox.poke({ type: "task.event", event: { taskId: TASK, kind: "jira.moved" } });
+      await vi.advanceTimersByTimeAsync(60);
+    }
+    expect(await w.kinds()).toEqual([`jira_moved ${TASK}`, `jira_moved ${TASK}`]);
     await w.inbox.stop();
   });
 
   it("a reading nobody runs for (GET while the area is off) makes none, and spoils none for later", async () => {
     const w = world();
+    await w.started();
+    await w.inbox.stop();
     w.facts.tickets = [gateTicket()];
     await w.inbox.view();
     expect(await w.kinds()).toEqual([]);
@@ -277,17 +293,166 @@ describe("notices", () => {
 
   it("a muted kind is not made", async () => {
     const w = world({ settings: { muted: ["needs_you"] } });
+    await w.started();
     w.facts.tickets = [gateTicket(), ticket(OTHER, "escalated")];
-    await w.inbox.start();
+    w.inbox.poke({ type: "task.updated" });
+    await vi.advanceTimersByTimeAsync(60);
     expect(await w.kinds()).toEqual([`escalated ${OTHER}`]);
     await w.inbox.stop();
   });
 
   it("hold ids and a kind, never a title or a text", async () => {
     const w = world();
+    await w.started();
     w.facts.slack = [slackItem("a", "needs_reply", "P0", "t")];
-    await w.inbox.start();
+    w.inbox.poke({ type: "slack.items" });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(await w.kinds()).toHaveLength(1);
     expect(JSON.stringify(w.store.rows)).not.toMatch(/rollback|checkout|marta|payments/);
+    await w.inbox.stop();
+  });
+});
+
+describe("the very first start", () => {
+  const waiting = { tickets: [gateTicket(), ticket(OTHER, "escalated")], prs: [pr("ci_failed")], slack: [slackItem("a", "needs_reply", "P0", "t", { overdue: true })], moves: [{ taskId: TASK, eventId: "7" }] };
+  const poke = async (w: ReturnType<typeof world>, type: string) => {
+    w.inbox.poke({ type });
+    await vi.advanceTimersByTimeAsync(60);
+  };
+
+  it("takes what already waits as said, and what comes after as news", async () => {
+    const w = world();
+    Object.assign(w.facts, waiting);
+    await w.inbox.start();
+    expect(await w.kinds()).toEqual([]);
+    expect((await w.inbox.view()).items, "it waits in the list all the same").toHaveLength(4);
+    w.facts.tickets = [gateTicket(TASK, "g2"), ticket(OTHER, "escalated")];
+    w.facts.prs = [pr("ci_failed"), pr("review_requested", { number: 13 })];
+    w.facts.slack = [...waiting.slack, slackItem("b", "decide", "P1", "t")];
+    w.facts.moves = [...waiting.moves, { taskId: TASK, eventId: "8" }];
+    await poke(w, "settings.changed");
+    expect(await w.kinds()).toEqual([`jira_moved ${TASK}`, `needs_you ${TASK}`, "pr acme/app#13", "slack b"].sort());
+    await w.inbox.stop();
+  });
+
+  it("is each part's own: the PRs and Slack are first read after their first poll", async () => {
+    const w = world();
+    Object.assign(w.facts, waiting, { prsReady: false });
+    await w.inbox.start();
+    w.facts.prsReady = true;
+    await poke(w, "github.prs");
+    expect(await w.kinds(), "the first poll is the state it starts from").toEqual([]);
+    w.facts.prs = [pr("ci_failed"), pr("ready_to_merge", { number: 13 })];
+    await poke(w, "github.prs");
+    expect(await w.kinds()).toEqual(["pr acme/app#13"]);
+    await w.inbox.stop();
+  });
+
+  it("is once: a restart before any notice was made is not another", async () => {
+    const w = world();
+    await w.inbox.start();
+    await w.inbox.stop();
+    const next = world({ store: w.store });
+    Object.assign(next.facts, waiting);
+    await next.inbox.start();
+    expect(await next.kinds(), "they came while it was down").toHaveLength(5);
+    await next.inbox.stop();
+  });
+
+  it("a part that failed at first starts when it is first read", async () => {
+    const w = world();
+    Object.assign(w.facts, waiting);
+    w.broken.add("tickets");
+    await w.inbox.start();
+    w.broken.clear();
+    await poke(w, "settings.changed");
+    expect(await w.kinds()).toEqual([]);
+    await w.inbox.stop();
+  });
+});
+
+describe("what a poke costs", () => {
+  it("rows that did not change are not read again; the minute and a start always read", async () => {
+    const w = world();
+    w.facts.signature = "1";
+    await w.started();
+    w.reads.length = 0;
+    for (const type of ["task.updated", "task.updated"]) {
+      w.inbox.poke({ type });
+      await vi.advanceTimersByTimeAsync(60);
+    }
+    w.inbox.poke({ type: "task.event", event: { taskId: TASK, kind: "stage.note", at: T0.toISOString() } });
+    await vi.advanceTimersByTimeAsync(60);
+    await w.inbox.view();
+    expect(w.reads).toEqual([]);
+    w.facts.signature = "2";
+    w.facts.tickets = [gateTicket()];
+    w.inbox.poke({ type: "task.updated" });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(w.reads).toEqual(["tickets"]);
+    expect((await w.inbox.view()).items).toHaveLength(1);
+    w.reads.length = 0;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(w.reads).toContain("tickets");
+    await w.inbox.stop();
+  });
+
+  it("a Jira move and a budget's hold are events alone: they are read though no row changed", async () => {
+    const w = world();
+    w.facts.signature = "1";
+    await w.started();
+    for (const kind of ["jira.moved", "budget.held"]) {
+      w.reads.length = 0;
+      w.inbox.poke({ type: "task.event", event: { taskId: TASK, kind } });
+      await vi.advanceTimersByTimeAsync(60);
+      expect(w.reads, kind).toEqual(["tickets"]);
+    }
+    await w.inbox.stop();
+  });
+
+  it("an event says a ticket is alive with nothing read: it does not read as stale, and one that did comes back", async () => {
+    const w = world();
+    w.facts.signature = "1";
+    const silent = (id: string, minutes: number) => ticket(id, "implementing", { running: true, updated: new Date(T0.getTime() - minutes * 60_000).toISOString() });
+    w.facts.tickets = [silent(TASK, 19), silent(OTHER, 30)];
+    await w.started();
+    expect((await w.inbox.view()).items.map((i) => i.taskId)).toEqual([OTHER]);
+    w.reads.length = 0;
+    w.clock.at += 2 * 60_000;
+    const at = new Date(w.clock.at).toISOString();
+    for (const taskId of [TASK, OTHER]) w.inbox.poke({ type: "task.event", event: { taskId, kind: "stage.note", at } });
+    await vi.advanceTimersByTimeAsync(60);
+    expect((await w.inbox.view()).items).toEqual([]);
+    expect(w.reads, "not one ticket was read").toEqual([]);
+    await w.inbox.stop();
+  });
+
+  it("a signature that cannot be read spares nothing and stops nothing", async () => {
+    const w = world();
+    w.facts.signature = "1";
+    await w.started();
+    w.broken.add("signature");
+    w.reads.length = 0;
+    w.inbox.poke({ type: "task.updated" });
+    w.inbox.poke({ type: "github.prs" });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(w.reads.sort()).toEqual(["prs", "tickets"]);
+    await w.inbox.stop();
+  });
+
+  it("a reading that failed is tried again though the rows are the same", async () => {
+    const w = world();
+    w.facts.signature = "1";
+    await w.started();
+    w.facts.signature = "2";
+    w.broken.add("tickets");
+    w.inbox.poke({ type: "task.updated" });
+    await vi.advanceTimersByTimeAsync(60);
+    w.broken.clear();
+    w.facts.tickets = [gateTicket()];
+    w.inbox.poke({ type: "task.updated" });
+    await vi.advanceTimersByTimeAsync(60);
+    expect((await w.inbox.view()).items).toHaveLength(1);
     await w.inbox.stop();
   });
 });

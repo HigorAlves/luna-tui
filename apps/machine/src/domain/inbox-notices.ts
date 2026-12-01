@@ -58,9 +58,16 @@ function slackConditions(item: SlackItem, quiet: boolean): Condition[] {
   ];
 }
 
-export function conditionsOf(facts: InboxFacts, { quiet, now }: { quiet: boolean; now: Date }): Condition[] {
+/** An issue of a ticket that someone moved in Jira: the event it was logged by. */
+export interface JiraMove {
+  taskId: string;
+  eventId: string;
+}
+
+export function conditionsOf(facts: InboxFacts, { quiet, now, moves }: { quiet: boolean; now: Date; moves: readonly JiraMove[] }): Condition[] {
   return [
     ...facts.tickets.flatMap((t) => ticketConditions(t, now)),
+    ...moves.map(({ taskId, eventId }): Condition => ({ id: `jira_moved|${taskId}|${eventId}`, source: "tickets", notice: { kind: "jira_moved", ref: { entity: "task", id: taskId }, episode: eventId }, silent: false })),
     ...facts.prs.filter(prNeedsYou).map((pr): Condition => ({ id: `pr|${prKey(pr)}|${pr.split}`, source: "prs", notice: { kind: "pr", ref: { entity: "pr", id: prKey(pr) }, episode: null, prefix: pr.split }, silent: false })),
     ...facts.slack.flatMap((item) => slackConditions(item, quiet)),
     ...undated(facts).map(({ key, episode, source }): Condition => ({ id: `seen|${key}|${episode}`, source, notice: null, silent: true })),
@@ -76,18 +83,28 @@ const sourceOf = (id: string): InboxSource => {
   return id.startsWith("seen|") ? "drafts" : "tickets";
 };
 
-/** Settles a reading against the open conditions. A source that has not been read yet (`ready` false) enters and leaves nothing. */
-export function settle(open: Open, conditions: readonly Condition[], { ready, now, muted }: { ready: Readonly<Record<InboxSource, boolean>>; now: Date; muted: readonly NoticeKind[] }): Settled {
+export interface SettleOptions {
+  /** A source that has not been read yet (false) enters and leaves nothing. */
+  ready: Readonly<Record<InboxSource, boolean>>;
+  now: Date;
+  muted: readonly NoticeKind[];
+  /** The sources read for the first time ever: what they hold is taken as said. */
+  silent: ReadonlySet<InboxSource>;
+}
+
+/** Settles a reading against the open conditions. */
+export function settle(open: Open, conditions: readonly Condition[], { ready, now, muted, silent: first }: SettleOptions): Settled {
   const current = new Map(conditions.filter((c) => ready[c.source]).map((c) => [c.id, c]));
   const entered = [...current.values()].filter((c) => !open.has(c.id));
   const said = new Set<string>();
   const notices: NewNotice[] = [];
-  for (const { notice, silent } of entered) {
+  for (const { source, notice, silent } of entered) {
     if (!notice) continue;
-    const one = `${notice.kind}|${notice.ref.entity}|${notice.ref.id}`;
-    if (said.has(one)) continue;
-    said.add(one);
-    if (silent || muted.includes(notice.kind)) continue;
+    if (source === "slack") {
+      if (said.has(notice.ref.id)) continue;
+      said.add(notice.ref.id);
+    }
+    if (silent || first.has(source) || muted.includes(notice.kind)) continue;
     const moment = notice.episode ?? now.toISOString();
     notices.push({ kind: notice.kind, ref: notice.ref, episode: notice.prefix ? `${notice.prefix}|${moment}` : moment });
   }

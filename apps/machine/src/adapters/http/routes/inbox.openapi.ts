@@ -86,8 +86,8 @@ export const noticesRoute = createRoute({
   path: "/notices",
   tags: TAGS,
   summary: "What was worth saying out loud",
-  description: `Ids and a kind, oldest first, ${NOTICES_MAX} at most: ask again with the last one's \`at\`. Each was made once, for the moment its item entered the condition, and lives 30 days. The client builds the sentence from the item. \`notices.changed\` on the stream says there are new ones. Made only while \`settings/inbox\` is enabled.`,
-  request: { query: Since("the notices made") },
+  description: `Ids and a kind, oldest first, ${NOTICES_MAX} at most: ask again with the last one's \`at\` as \`since\` and its \`id\` as \`after\`. Each was made once, for the moment its item entered the condition, and lives 30 days. The client builds the sentence from the item. \`notices.changed\` on the stream says there are new ones. What already waited when a part was first read is not said. Made only while \`settings/inbox\` is enabled.`,
+  request: { query: Since("the notices made").extend({ after: z.uuid().optional().openapi({ description: "With `since`: the id of the last notice read, so several of one moment are never skipped" }) }) },
   responses: { 200: jsonContent(z.object({ notices: z.array(NoticeSchema) }), "The notices"), ...errorResponses(400) },
 });
 
