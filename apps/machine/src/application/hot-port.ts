@@ -5,11 +5,20 @@ export interface HotPort<T extends object> {
   swap(next: T): void;
 }
 
+const CAPTURE = Symbol("the delegate behind a hot port");
+
+/** What is behind a hot port now, for a pass that must not change client half-way; any other port is itself. */
+export function capture<T extends object>(port: T): T {
+  const current = (port as { [CAPTURE]?: () => T })[CAPTURE];
+  return typeof current === "function" ? current() : port;
+}
+
 export function hotPort<T extends object>(first: T): HotPort<T> {
   let current = first;
   const methods = new Map<PropertyKey, unknown>();
   const port = new Proxy({} as T, {
     get(_, key) {
+      if (key === CAPTURE) return () => current;
       const value = Reflect.get(current, key, current) as unknown;
       if (typeof value !== "function") return value;
       // One function per name, so a method taken off the port before a swap follows it too.
