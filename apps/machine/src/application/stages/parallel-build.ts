@@ -20,18 +20,32 @@ import { addUsage } from "./usage.ts";
 /** The most writers at once, whatever a repository asks for. */
 export const MAX_WRITERS = 8;
 
-/** A group of a plan's steps (1-based numbers) that nothing outside it needs (domain/step-groups.ts). */
+/** A group of a plan's steps (1-based numbers) that shares no file with another (domain/step-groups.ts). `needs` are the steps outside it that must be done before it starts. */
 export interface StepGroupLike {
   steps: number[];
   files: string[];
   estLoc: number;
+  needs: number[];
 }
 
 /** How a plan's steps fall into groups (domain/step-groups.ts). */
 export interface Grouping {
   groupsOf(slices: Slice[]): StepGroupLike[];
   remaining(groups: StepGroupLike[], doneSteps: ReadonlySet<number>): StepGroupLike[];
-  independent(groups: StepGroupLike[], n: number): StepGroupLike[];
+  /** The groups whose needs are all done, largest first, at most `n`. */
+  independent(groups: StepGroupLike[], n: number, doneSteps: ReadonlySet<number>): StepGroupLike[];
+}
+
+/** Whether two of the groups can be ready at the same time at some point: a pure chain of groups never can, and writers would only add to its cost. */
+export function everTwoReady(groups: readonly StepGroupLike[], doneSteps: ReadonlySet<number>): boolean {
+  const done = new Set(doneSteps);
+  let left = [...groups];
+  for (;;) {
+    const ready = left.filter((g) => g.needs.every((n) => done.has(n)));
+    if (ready.length !== 1) return ready.length > 1;
+    for (const step of ready[0]!.steps) done.add(step);
+    left = left.filter((g) => g !== ready[0]);
+  }
 }
 
 type Implement = BuildTestsDeps["implement"];
@@ -91,11 +105,13 @@ export function writerRoom(input: { writers: number; size: { cpu: number; memory
 
 /** Why a writer's work was dropped: an enum, for the `build.writer` row. */
 type Dropped = "workspace" | "failed" | "needs_input" | "escalated" | "test_change" | "rate_limited" | "aborted" | "no_commits" | "conflict" | "branch_moved" | "locked_file" | "refused";
-type Ended = "done" | "nothing_landed" | "rate_limited" | "test_change" | "branch_moved" | "budget" | "aborted";
+type Ended = "done" | "nothing_ready" | "nothing_landed" | "rate_limited" | "test_change" | "branch_moved" | "budget" | "aborted";
 
 /** What the phase came to, kept outside it so nothing is lost if it throws. */
 interface Phase {
   ran: boolean;
+  /** The card's tip when it began. */
+  base?: string;
   usage: StageResult["usage"];
   events: NonNullable<StageResult["events"]>;
   landed: number;
@@ -139,6 +155,8 @@ export function withWriters(implement: Implement, deps: ParallelBuildDeps): Impl
     if (context.signal.aborted) return withPhase({ outcome: "fail", detail: { error: "aborted" } });
     const left = context.budgetMinutes === undefined ? undefined : context.budgetMinutes - (now() - began) / 60_000;
     if (left !== undefined && left <= 0) return withPhase({ outcome: "escalated", detail: { escalation: "other", reason: "Build's budget is spent: the card has no minutes left for the next run; a person decides", budgetSpent: true } });
+    // A card with no tests commit is measured from where its first run began: that is before the writers, not the ordinary run's own start.
+    const scopeBase = extra.scopeBase ?? (context.firstInputCommit === undefined && context.attempt === 1 ? phase.base : undefined);
     return withPhase(
       await implement(
         {
@@ -146,17 +164,20 @@ export function withWriters(implement: Implement, deps: ParallelBuildDeps): Impl
           ...(left !== undefined ? { budgetMinutes: left } : {}),
           ...(phase.outOfMap.length ? { acceptedOutOfMap: [...new Set([...(context.acceptedOutOfMap ?? []), ...phase.outOfMap])] } : {}),
         },
-        extra,
+        scopeBase ? { ...extra, scopeBase } : extra,
       ),
     );
   };
 }
 
-async function emit(context: StageContext, kind: "build.phase" | "build.writer", payload: Record<string, unknown>): Promise<void> {
+/** Logs a row; false when it could not be. */
+async function emit(context: StageContext, kind: "build.phase" | "build.writer", payload: Record<string, unknown>): Promise<boolean> {
   try {
     await context.emit?.(kind, payload);
+    return true;
   } catch (error) {
     await context.note?.(`${kind} was not logged: ${line(message(error))}`).catch(() => {});
+    return false;
   }
 }
 
@@ -166,7 +187,7 @@ async function runPhase(context: StageContext, extra: ImplementExtra, deps: Para
   if (!task.repoPath || listed.length === 0) return;
   const settings = await deps.settings(task.repoPath);
   if (settings.writers <= 1 || listed.length < settings.parallelMinSteps) return;
-  const skip = (why: string, more: Record<string, unknown> = {}) => emit(context, "build.phase", { state: "skipped", why, ...more });
+  const skip = async (why: string, more: Record<string, unknown> = {}): Promise<void> => void (await emit(context, "build.phase", { state: "skipped", why, ...more }));
 
   const slices = listed.flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : []));
   // A step that is not one shifts every number after it: no group of such a plan can be trusted.
@@ -188,7 +209,7 @@ async function runPhase(context: StageContext, extra: ImplementExtra, deps: Para
   const all = grouping.groupsOf(slices);
   if (all.length === 0) return skip("no_groups");
   const open = grouping.remaining(all, done);
-  if (open.length < 2 || grouping.independent(open, 2).length < 2) return;
+  if (open.length < 2 || !everTwoReady(open, done)) return;
 
   const asked = Math.min(settings.writers, MAX_WRITERS);
   const room = (await deps.room?.(context, asked)) ?? { writers: asked };
@@ -199,6 +220,10 @@ async function runPhase(context: StageContext, extra: ImplementExtra, deps: Para
   const identity = (await deps.identity(card.repo).catch(() => null)) ?? { name: "Luna Machine", email: "luna@localhost" };
 
   phase.ran = true;
+  phase.base = start;
+  // The run's base commit on the machine's record is set by its first start (later ones leave it): without a tests commit no container of this run has set it,
+  // and after a landing it would be too late. The name is no container's, so a restart re-attaches to nothing.
+  if (!extra.scopeBase) await context.started?.({ container: `hardness-${task.id.slice(0, 8)}-implementing-${context.attempt}-writers`, inputCommit: start }).catch(() => {});
   await emit(context, "build.phase", { state: "start", groups: open.length, writers, steps: undone, ...(room.why ? { why: room.why } : {}) });
 
   /** One operation at a time on the card's repository: making a workspace from its tip, and landing on it. */
@@ -210,8 +235,8 @@ async function runPhase(context: StageContext, extra: ImplementExtra, deps: Para
   };
   let ended: Ended | null = null;
   let misses = 0;
-  const tried = new Set<StepGroupLike>();
-  const running = new Map<StepGroupLike, Promise<void>>();
+  const tried = new Set<number>();
+  const running = new Map<number, Promise<void>>();
   const minutesLeft = (): number | undefined => (context.budgetMinutes === undefined ? undefined : context.budgetMinutes - (now() - began) / 60_000);
 
   const drop = async (steps: number[], why: Dropped, reason: string, files?: string[]): Promise<void> => {
@@ -240,7 +265,6 @@ async function runPhase(context: StageContext, extra: ImplementExtra, deps: Para
     const outOfMap = declaredOf(result);
     phase.landed += 1;
     misses = 0;
-    phase.steps.push(...rows);
     phase.outOfMap.push(...outOfMap);
     const onBranch = (sha: unknown): string | undefined => (typeof sha === "string" && sha.length >= 7 ? picked.picked[taken.commits.findIndex((c) => c.startsWith(sha))] : undefined);
     phase.events.push(
@@ -250,7 +274,12 @@ async function runPhase(context: StageContext, extra: ImplementExtra, deps: Para
         return commit ? [{ ...e, payload: { ...e.payload, commit } }] : [];
       }),
     );
-    await emit(context, "build.writer", { state: "landed", steps, rows, commits: picked.picked, tip: picked.tip, ...(outOfMap.length ? { outOfMap } : {}) });
+    // A step is done once it is on the branch and in the card's ledger, which is this row: what needs it may start only then.
+    const recorded = await emit(context, "build.writer", { state: "landed", steps, rows, commits: picked.picked, tip: picked.tip, ...(outOfMap.length ? { outOfMap } : {}) });
+    if (recorded) {
+      phase.steps.push(...rows);
+      for (const row of rows) done.add(row.id);
+    }
     await deps.landed?.(context, picked.tip).catch((error) => context.note?.(`the branch moved but could not be shown: ${line(message(error))}`).catch(() => {}));
   };
 
@@ -320,16 +349,18 @@ async function runPhase(context: StageContext, extra: ImplementExtra, deps: Para
         ended = "budget";
         break;
       }
-      const busy = [...running.keys()];
-      const next = open.find((g) => !tried.has(g) && grouping.independent([...busy, g], busy.length + 1).length === busy.length + 1);
-      if (!next) break;
-      tried.add(next);
-      running.set(next, build(next).finally(() => running.delete(next)));
+      // The groups share no file, so any that is ready may run beside those that are running; one whose needs did not land is never ready.
+      const waiting = open.filter((g) => !tried.has(g.steps[0]!));
+      const next = waiting.length > 0 ? grouping.independent(waiting, 1, done)[0] : undefined;
+      if (!next || tried.has(next.steps[0]!)) break;
+      const key = next.steps[0]!;
+      tried.add(key);
+      running.set(key, build(next).finally(() => running.delete(key)));
     }
     if (running.size === 0) break;
     await Promise.race(running.values());
   }
-  await emit(context, "build.phase", { state: "end", why: context.signal.aborted ? "aborted" : (ended ?? "done"), groups: open.length, writers, landed: phase.landed, dropped: phase.dropped, steps: phase.steps.length });
+  await emit(context, "build.phase", { state: "end", why: context.signal.aborted ? "aborted" : (ended ?? (tried.size < open.length ? "nothing_ready" : "done")), groups: open.length, writers, landed: phase.landed, dropped: phase.dropped, steps: phase.steps.length });
 }
 
 /** Why a writer's run is not taken in, or null when it passed. */

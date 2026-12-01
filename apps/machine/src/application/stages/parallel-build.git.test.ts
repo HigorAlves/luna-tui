@@ -52,7 +52,7 @@ async function commitAsAgent(workspace: { path: string; branch: string }, out: s
 async function phase(c: Card, files: (step: number) => Record<string, string>, after: (workspace: { path: string }) => void = () => {}) {
   const events: Array<Record<string, any>> = [];
   const slices = [1, 2].map((n) => ({ title: `Step ${n}`, est_loc: 1, touchpoints: [`src/${n}.ts`], acceptance: ["ok"] }));
-  const groups = [1, 2].map((n) => ({ steps: [n], files: [`src/${n}.ts`], estLoc: 1 }));
+  const groups = [1, 2].map((n) => ({ steps: [n], files: [`src/${n}.ts`], estLoc: 1, needs: [] }));
   let ordinary = 0;
   const deps: ParallelBuildDeps = {
     settings: async () => ({ writers: 2, parallelMinSteps: 2 }),

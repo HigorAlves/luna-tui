@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { foldLanded, landedOutOfMap } from "../../domain/writer-ledger.ts";
 import { resumeLedger } from "../../domain/ledger-resume.ts";
 import type { StageContext, StageResult } from "../ports.ts";
-import { type ParallelBuildDeps, type StepGroupLike, MAX_WRITERS, withWriters, writerRoom } from "./parallel-build.ts";
+import { type ParallelBuildDeps, type StepGroupLike, MAX_WRITERS, everTwoReady, withWriters, writerRoom } from "./parallel-build.ts";
 
 const hex = (c: string) => c.repeat(40);
 const TIP = hex("0");
@@ -13,12 +13,12 @@ const CARD = "/cards/card";
 
 const slice = (n: number): Slice => ({ title: `Step ${n}`, est_loc: 10, touchpoints: [`src/${n}.ts`], acceptance: [`step ${n} works`] });
 /** A stub of the grouping (lane `groups` owns the real one): the groups a test names, by step. */
-const groupingOf = (groups: number[][]) => {
-  const all: StepGroupLike[] = groups.map((steps) => ({ steps, files: steps.map((n) => `src/${n}.ts`), estLoc: steps.length * 10 }));
+const groupingOf = (groups: number[][], needs: Record<number, number[]> = {}) => {
+  const all: StepGroupLike[] = groups.map((steps) => ({ steps, files: steps.map((n) => `src/${n}.ts`), estLoc: steps.length * 10, needs: needs[steps[0]!] ?? [] }));
   return {
     groupsOf: () => all,
     remaining: (gs: StepGroupLike[], done: ReadonlySet<number>) => gs.filter((g) => g.steps.some((s) => !done.has(s))),
-    independent: (gs: StepGroupLike[], n: number) => gs.slice(0, n),
+    independent: (gs: StepGroupLike[], n: number, done: ReadonlySet<number>) => gs.filter((g) => g.needs.every((s) => done.has(s))).slice(0, n),
   };
 };
 
@@ -36,6 +36,8 @@ const pickedOf = (sha: string) => hex(String(sha.charCodeAt(0) - 96));
 
 interface Setup {
   groups?: number[][];
+  /** What a group needs done first, by its first step. */
+  needs?: Record<number, number[]>;
   steps?: number;
   writers?: number;
   min?: number;
@@ -55,12 +57,13 @@ async function run(o: Setup = {}) {
   const log: string[] = [];
   const writers: Writer[] = [];
   const ordinary: StageContext[] = [];
+  const extras: unknown[] = [];
   let tip = TIP;
   let live = 0;
   let most = 0;
   const base: ParallelBuildDeps = {
     settings: async () => ({ writers: o.writers ?? 2, parallelMinSteps: o.min ?? 8 }),
-    grouping: groupingOf(groups),
+    grouping: groupingOf(groups, o.needs),
     ledger: async () => o.ledger ?? null,
     identity: async () => ({ name: "n", email: "e" }),
     runWriter: async (context, extra) => {
@@ -105,11 +108,11 @@ async function run(o: Setup = {}) {
     emit: async (kind: string, payload: Record<string, any>) => void events.push({ kind, payload }),
     ...o.context,
   } as unknown as StageContext;
-  const result = await withWriters(async (ctx) => (ordinary.push(ctx), (o.ordinary ?? (() => ({ outcome: "pass", usage: { turns: 3, costUsd: 2, tokens: { input: 1, output: 1 } }, detail: {} })))(ctx) as StageResult), deps)(context, o.extra ?? {});
+  const result = await withWriters(async (ctx, given) => (ordinary.push(ctx), extras.push(given), (o.ordinary ?? (() => ({ outcome: "pass", usage: { turns: 3, costUsd: 2, tokens: { input: 1, output: 1 } }, detail: {} })))(ctx) as StageResult), deps)(context, o.extra ?? {});
   const of = (state: string) => events.filter((e) => e.kind === "build.writer" && e.payload.state === state).map((e) => e.payload);
   const phase = events.filter((e) => e.kind === "build.phase").map((e) => e.payload);
   const resumed = resumeLedger({ planned: slices, previous: foldLanded(o.ledger ?? null, events.filter((e) => e.kind === "build.writer").map((e) => e.payload)), reachable: () => true });
-  return { result, events, log, writers, ordinary, of, phase, resumed, most, tip: () => tip };
+  return { result, events, log, writers, ordinary, extras, of, phase, resumed, most, tip: () => tip };
 }
 
 const removed = (log: string[]) => log.filter((l) => l.startsWith("remove"));
@@ -177,6 +180,19 @@ describe("the parallel phase: what it builds", () => {
     const r = await run({ answer: (w) => passed(w.steps, w.steps[0] === 1 ? { detail: { ...passed(w.steps).detail, answer: { outOfMap: [{ path: "src/extra.ts", reason: "needed" }] } } } : {}), context: { acceptedOutOfMap: ["old.ts"] } });
     expect(r.ordinary[0]!.acceptedOutOfMap).toEqual(["old.ts", "src/extra.ts"]);
     expect(r.of("landed").flatMap(landedOutOfMap)).toEqual(["src/extra.ts"]);
+  });
+
+  it("measures a card with no tests commit from before the writers, in this run and on the machine's record; a tests commit stands", async () => {
+    const started: unknown[] = [];
+    const r = await run({ context: { started: async (f) => void started.push(f) } });
+    expect(r.extras).toEqual([{ scopeBase: TIP }]);
+    expect(started).toEqual([expect.objectContaining({ inputCommit: TIP })]);
+    started.length = 0;
+    const tests = await run({ extra: { scopeBase: hex("9") }, context: { started: async (f) => void started.push(f) } });
+    expect(tests.extras).toEqual([{ scopeBase: hex("9") }]);
+    expect(started).toEqual([]);
+    expect((await run({ context: { firstInputCommit: hex("7") } })).extras).toEqual([{}]);
+    expect((await run({ context: { attempt: 2 } })).extras).toEqual([{}]);
   });
 
   it("shows the branch after each landing, and a failure to is only a note", async () => {
@@ -297,6 +313,7 @@ describe("the parallel phase: when there is none", () => {
     ["build.writers is 1", { writers: 1 }],
     ["fewer steps than build.parallel_min_steps are left", { min: 9 }],
     ["one group is left", { groups: [[1, 2, 3, 4, 5, 6, 7, 8]] }],
+    ["the groups are a chain", { groups: [[1, 2], [3, 4], [5, 6, 7, 8]], needs: { 3: [1], 5: [4] } }],
     ["the run answers a failed sweep", { extra: { sweepFailures: [{ name: "t", tail: "x" }] } }],
     ["a restart attached to the run", { context: { resume: { container: "c", inputCommit: null } } }],
     ["the card has no plan", { context: { approvals: [] } }],
@@ -373,6 +390,55 @@ describe("the parallel phase: what it costs", () => {
     expect(kinds).toContainEqual(["slice.red", 5, null]);
     expect(kinds.filter(([kind, id]) => kind === "slice.committed" && id === 5)).toEqual([]);
     expect(kinds.some(([kind]) => kind === "guard.stop")).toBe(false);
+  });
+});
+
+describe("the parallel phase: groups that need others", () => {
+  const foundation: Setup = { groups: [[1], [2, 3, 4], [5, 6, 7], [8]], needs: { 2: [1], 5: [1], 8: [4, 7] } };
+  const bases = (into: Record<number, string>): Setup["over"] => (d) => ({ workspaces: { ...d.workspaces, make: async (c, base, t, s, a) => ((into[s] = base[0]!), d.workspaces.make(c, base, t, s, a)) } });
+
+  it("runs a foundation alone, then what needed it at once from the new tip, then what needed those", async () => {
+    const from: Record<number, string> = {};
+    const r = await run({ ...foundation, over: bases(from), answer: async (w) => (await new Promise((d) => setTimeout(d, 5)), passed(w.steps)) });
+    expect(r.writers.map((w) => w.steps[0])).toEqual([1, 2, 5, 8]);
+    expect(from).toMatchObject({ 1: "0", 2: "1", 5: "1" });
+    expect(["4", "7"]).toContain(from[8]);
+    expect(r.most).toBe(2);
+    expect(committed(r.resumed)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(r.phase.at(-1)).toMatchObject({ why: "done", landed: 4 });
+  });
+
+  it("never starts a group whose needs did not land: it stays undone for the ordinary run", async () => {
+    const r = await run({ ...foundation, answer: (w) => (w.steps[0] === 1 ? { outcome: "escalated", detail: {} } : passed(w.steps)) });
+    expect(r.writers.map((w) => w.steps[0])).toEqual([1]);
+    expect(r.phase.at(-1)).toMatchObject({ state: "end", why: "nothing_ready", landed: 0 });
+    expect(r.ordinary).toHaveLength(1);
+  });
+
+  it("does not take a step for done because its writer finished: it must be committed in the ledger and on the branch", async () => {
+    const notCommitted = await run({ ...foundation, answer: (w) => passed(w.steps, {}, w.steps[0] === 1 ? [] : w.steps) });
+    expect(notCommitted.writers.map((w) => w.steps[0])).toEqual([1]);
+    const notLogged = await run({ ...foundation, context: { emit: async (_: string, p: Record<string, unknown>) => { if (p.state === "landed") throw new Error("db"); } } });
+    expect(notLogged.writers.map((w) => w.steps[0])).toEqual([1]);
+    expect(notLogged.ordinary).toHaveLength(1);
+  });
+
+  it("starts at once on what an earlier run already committed", async () => {
+    const ledger: Ledger = { schema: 1, slices: [{ id: 1, title: "Step 1", status: "committed", commit: hex("d") }] };
+    const r = await run({ ...foundation, ledger, min: 7, answer: async (w) => (await new Promise((d) => setTimeout(d, 5)), passed(w.steps)) });
+    expect(r.writers.map((w) => w.steps[0])).toEqual([2, 5, 8]);
+  });
+
+  it("everTwoReady: whether two groups are ever ready at once", () => {
+    const g = (steps: number[], needs: number[] = []): StepGroupLike => ({ steps, files: [], estLoc: 1, needs });
+    const none = new Set<number>();
+    expect(everTwoReady([g([1]), g([2])], none)).toBe(true);
+    expect(everTwoReady([g([1]), g([2], [1]), g([3], [1])], none)).toBe(true);
+    expect(everTwoReady([g([1]), g([2], [1]), g([3], [2])], none)).toBe(false);
+    expect(everTwoReady([g([2], [1]), g([3], [1])], new Set([1]))).toBe(true);
+    expect(everTwoReady([g([1], [2]), g([2], [1])], none)).toBe(false);
+    expect(everTwoReady([g([1])], none)).toBe(false);
+    expect(everTwoReady([], none)).toBe(false);
   });
 });
 
