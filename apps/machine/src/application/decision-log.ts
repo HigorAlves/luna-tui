@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { recordContext } from "../domain/record-context.ts";
 import { DecisionRecord, type DecisionTruth, type PackId, type TruthKind } from "@hardness/contracts";
 
 export const DECISIONS_DIR = "decisions";
@@ -96,6 +97,17 @@ export class DecisionLog implements DecisionAppender {
     if (!path || !record) return false;
     const merged = mergeTruth(record.truth, truth);
     if (merged !== record.truth) await this.write(path, { ...record, truth: merged });
+    return true;
+  }
+
+  /** Takes a conversation's text out of a record and marks it private, so no case is made of it; the answer and the truth stay. False when there is none, or it holds none already. */
+  async clearContext(pack: PackId, id: string): Promise<boolean> {
+    const path = await this.locate(pack, id);
+    const record = path ? await this.load(path) : null;
+    if (!path || !record) return false;
+    const { context } = recordContext(record.context, { secrets: {}, private: true });
+    if (record.private === true && JSON.stringify(context) === JSON.stringify(record.context)) return false;
+    await this.write(path, { ...record, context, private: true });
     return true;
   }
 

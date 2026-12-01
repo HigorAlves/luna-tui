@@ -54,7 +54,7 @@ import type { Mcp } from "./mcp.ts";
 import type { SecretStore } from "./secrets.ts";
 import { type McpCallRow, bridgeFor } from "./stages/design-bridge.ts";
 import { targetHosts } from "./stages/pack-runner.ts";
-import { outputError, runPackOnce, type OneRun } from "./stages/run-once.ts";
+import { messageRunError, outputError, runPackOnce, type OneRun } from "./stages/run-once.ts";
 import { currentTask } from "./task-scope.ts";
 import { type Telemetry, noTelemetry } from "./telemetry.ts";
 
@@ -396,10 +396,11 @@ export class PackRuns implements PackRunsPort {
       if (run.error !== null) failure = signal?.aborted ? new RunAbortedError("the client left: the run was stopped") : run.credentialBusy ? new RunCredentialBusyError(run.error) : new RunFailedError(run.error);
       else {
         const out = run.output;
+        const errorOf = "conversation" in context || "slack" in context || "chat" in context ? messageRunError : outputError;
         usage = { model: out.usage.model, engine, turns: out.usage.turns, durationMs: out.usage.durationMs, costUsd: out.usage.costUsd, ...(out.usage.tokens ? { tokens: { ...out.usage.tokens, cached: out.usage.tokens.cached ?? 0 } } : {}) };
         facts = runFacts(out.run);
         info = out.run ?? null;
-        if (!out.ok) failure = out.rateLimited ? new RunRateLimitedError(outputError(out), resetsIso(out.resetsAt)) : new RunFailedError(outputError(out));
+        if (!out.ok) failure = out.rateLimited ? new RunRateLimitedError(errorOf(out), resetsIso(out.resetsAt)) : new RunFailedError(errorOf(out));
         else {
           const parsed = PACKS[pack].answer.safeParse(out.answer);
           if (parsed.success) {

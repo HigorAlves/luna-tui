@@ -608,6 +608,13 @@ describe("decision records", () => {
       return { telemetry, ends };
     };
 
+    it("never logs, records or throws what a failed run said of a conversation", async () => {
+      const lines: string[] = [];
+      const failed = runs(fakeSandbox(output({ ok: false, answer: null, summary: "marta: fire Bob on friday" })), { log: (line) => void lines.push(line) });
+      await expect(failed.run({ pack: "conversation_relation", context: { conversation } }, "intake", undefined, { own: true })).rejects.toThrow("the run gave no answer");
+      expect(JSON.stringify([lines, records])).not.toContain("fire Bob");
+    });
+
     it("attaches no transcript for a private conversation's call, in host mode", async () => {
       const { telemetry, ends } = host();
       await runs(fakeSandbox(output({ answer: relation })), { telemetry }).run({ pack: "conversation_relation", context: { conversation } }, "intake", undefined, { own: true });
