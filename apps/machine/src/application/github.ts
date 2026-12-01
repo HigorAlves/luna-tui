@@ -21,6 +21,17 @@ export class GitHubError extends Error {
   }
 }
 
+/** No account is chosen for the repository a call names (or the machine has none at all): the call was not made, as any account. */
+export class NoAccountError extends GitHubError {
+  /** The machine has no account at all. */
+  readonly none: boolean;
+  constructor(message: string, { none = false } = {}) {
+    super(message);
+    this.name = "NoAccountError";
+    this.none = none;
+  }
+}
+
 /** `owner/name` split once, at the boundary. */
 export interface RepoRef {
   owner: string;
@@ -326,7 +337,12 @@ const NO_TOKEN = "no GitHub token: set GITHUB_TOKEN (or GH_TOKEN) for the machin
 
 /** The port with no token behind it: every call fails with the same clear reason. */
 export function noTokenGitHub(): GitHub {
-  const refuse = () => Promise.reject(new GitHubError(NO_TOKEN));
+  return { ...refusingGitHub(new NoAccountError(NO_TOKEN, { none: true })), defaultBranch: async () => null, repoPrivate: async () => null };
+}
+
+/** A port whose every call fails with `error`; nothing is asked of GitHub. */
+export function refusingGitHub(error: GitHubError): GitHub {
+  const refuse = () => Promise.reject(error);
   return {
     viewer: refuse,
     selfLogins: refuse,
@@ -355,8 +371,8 @@ export function noTokenGitHub(): GitHub {
     listReadyIssues: refuse,
     issueAssociation: refuse,
     commentOnIssue: refuse,
-    defaultBranch: async () => null,
-    repoPrivate: async () => null,
+    defaultBranch: refuse,
+    repoPrivate: refuse,
     createIssue: refuse,
     branchHead: refuse,
     prFilePatch: refuse,

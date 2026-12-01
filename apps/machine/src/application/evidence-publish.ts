@@ -19,7 +19,7 @@ import { emptyCursor, loadCursor, saveCursor } from "./ship-cursor.ts";
 import { isSelf, readSelf, selfOf } from "../domain/self.ts";
 import { packComplete, repairPack } from "../domain/evidence-pack.ts";
 import { MAX_MEDIA_BYTES } from "./evidence-store.ts";
-import { type GitHub, GitHubError } from "./github.ts";
+import { type GitHub, GitHubError, NoAccountError } from "./github.ts";
 
 export const EVIDENCE_TAG = TAG;
 
@@ -161,7 +161,7 @@ export const publishEvidence: PublishEvidence = async ({ github, slug, number, t
       }
     }
   } catch (error) {
-    if (error instanceof GitHubError && !started) return { pack, comment: "skipped", assets: 0, notes };
+    if (error instanceof GitHubError && !started && !(error instanceof NoAccountError && !error.none)) return { pack, comment: "skipped", assets: 0, notes };
     throw error;
   }
   const published: EvidencePack = { ...pack, media: pack.media.map((m, i) => (urls.has(i) ? { ...m, url: urls.get(i)! } : m)) };

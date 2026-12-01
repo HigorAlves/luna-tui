@@ -16,7 +16,7 @@ import type { Policy } from "../../domain/policy.ts";
 import { approvedCases, approvedPlan, approvedScenarios, browserCases } from "../../domain/stage-input.ts";
 import { EvidenceStore, MAX_MEDIA_BYTES, safeName } from "../evidence-store.ts";
 import { type PublishEvidence, publishAndReady } from "../evidence-publish.ts";
-import { type GitHub, GitHubError } from "../github.ts";
+import { type GitHub, GitHubError, NoAccountError } from "../github.ts";
 import { copyRegularFile, hashRegularFile, readRegularFile } from "../../adapters/fs/bounded.ts";
 import type { FindingKind } from "../../../runner-video/tools/lib/findings.ts";
 import { screenFindings } from "../../domain/screen-text.ts";
@@ -641,7 +641,7 @@ export function evidenceStage(deps: EvidenceStageDeps): StageRunner {
             }
           }
         } catch (error) {
-          shipped = { published: false, why: error instanceof GitHubError ? "GitHub is not reachable with a token" : `publishing failed: ${error instanceof Error ? error.message.slice(0, 120) : "unknown"}` };
+          shipped = { published: false, why: error instanceof NoAccountError && !error.none ? error.message : error instanceof GitHubError ? "GitHub is not reachable with a token" : `publishing failed: ${error instanceof Error ? error.message.slice(0, 120) : "unknown"}` };
         }
       }
     }
