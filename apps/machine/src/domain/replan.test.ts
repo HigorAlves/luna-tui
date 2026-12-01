@@ -41,6 +41,14 @@ describe("replanOf: the evidence a wrong plan goes back to the planner with", ()
     expect(replanOf({ raisedBy: "awaiting_ship", reason: "r", finished: { detail: { thread: "one" } } }).requests).toBeUndefined();
   });
 
+  it("reads the requests out of a thread an older run kept as blocks, so a card already in flight loses none either", () => {
+    const blocks = Array.from({ length: 5 }, (_, i) => `bo: request ${i} ${"word ".repeat(300)}\nThe reader's summary of what it asks: do ${i}`);
+    const { requests, thread } = replanOf({ raisedBy: "awaiting_ship", reason: "r", finished: { detail: { thread: blocks.join("\n\n") } } });
+    expect(requests).toHaveLength(5);
+    expect(requests![4]).toContain("bo: request 4");
+    expect(thread!.length).toBeLessThanOrEqual(REPLAN_THREAD_CAP);
+  });
+
   it("flattens and caps the reason and each finding, takes at most ten findings, and leaves out what is missing", () => {
     const many = Array.from({ length: 15 }, (_, i) => ({ title: `f${i} ${"y".repeat(400)}` }));
     const replan = replanOf({ raisedBy: "verifying", reason: `a\nb ${"z".repeat(900)}`, finished: { findings: many } });

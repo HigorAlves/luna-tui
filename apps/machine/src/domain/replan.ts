@@ -37,7 +37,9 @@ export function replanOf(input: { raisedBy: string; reason: string; finished: Fi
       return [safe(`${where}${title}`).slice(0, FINDING_CAP)];
     })
     .slice(0, MAX_FINDINGS);
-  const requests = (Array.isArray(detail.requests) ? detail.requests : []).flatMap((r) => (text(r) ? [postable(r as string, REPLAN_THREAD_CAP)] : [])).filter(Boolean).slice(0, MAX_REQUESTS);
+  // A run from before `requests` existed kept a whole review as one thread, a block per request with a blank line between: read them back out.
+  const blocks = !Array.isArray(detail.requests) && thread ? thread.split(/\n{2,}/).filter((b) => b.trim() !== "") : [];
+  const requests = (Array.isArray(detail.requests) ? detail.requests : blocks.length > 1 ? blocks : []).flatMap((r) => (text(r) ? [postable(r as string, REPLAN_THREAD_CAP)] : [])).filter(Boolean).slice(0, MAX_REQUESTS);
   return {
     raised_by: input.raisedBy,
     reason: safe(input.reason).slice(0, REASON_CAP),
