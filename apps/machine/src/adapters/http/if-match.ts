@@ -1,4 +1,4 @@
-// `If-Match` on an edit (RFC 0014): the sequence number it was made on, as a bare decimal, and the 409 a
+// `If-Match` on an edit (RFC 0015): the sequence number it was made on, as a bare decimal, and the 409 a
 // stale one gets, with the item as the server has it now.
 import type { Context } from "hono";
 

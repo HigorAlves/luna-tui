@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-/** RFC 0014's concurrency rules on a ticket: `field_seq` is the number each column last changed at (`If-Match` is
+/** RFC 0015's concurrency rules on a ticket: `field_seq` is the number each column last changed at (`If-Match` is
  *  per field); an update that changes nothing a client sees keeps the row's number; every other one announces itself
  *  (`luna_stream`), so the stream publishes it whoever wrote it. `task_touch` stamps a row with no change of its own
  *  (a side table changed), naming the fields that did: an open gate that changes is one. */

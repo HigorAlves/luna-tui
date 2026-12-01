@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-/** RFC 0014's stream: planner entities take their numbers from `task_seq` under the tasks' own advisory
+/** RFC 0015's stream: planner entities take their numbers from `task_seq` under the tasks' own advisory
  *  lock, so one cursor covers both and commit order holds. `changes` keeps one row per entity (its last
  *  change, or its deletion). `stream_state` (the migration before) keeps the highest number a prune removed.
  *  A planner table attaches `entity_seq_stamp('<entity>')` BEFORE INSERT OR UPDATE and AFTER DELETE: its row

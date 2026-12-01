@@ -452,7 +452,7 @@ export interface Artifact {
   id: string;
   stageRunId: string;
   kind: ArtifactKind;
-  /** Where the machine keeps it; until B8 (RFC 0014), for the board. A client reads `href`. */
+  /** Where the machine keeps it; until B8 (RFC 0015), for the board. A client reads `href`. */
   path: string;
   /** The file's name. */
   name: string;
@@ -608,7 +608,7 @@ export type StreamMessage =
   | { type: "github.activity"; activity: PrActivity[] }
   | { type: "slack.items"; snapshot: SlackSnapshot }
   | { type: "task.shipped"; shipped: TaskShipped }
-  // RFC 0014 (stream.ts): planner entities, `reset`, runs and invalidations.
+  // RFC 0015 (stream.ts): planner entities, `reset`, runs and invalidations.
   | EntityMessage
   | ResetMessage
   | RunMessage

@@ -1,5 +1,5 @@
 // An error that carries its own answer, so a route module can refuse with a code of its own without a line
-// in app.ts: `{ error, message }` and, for a conflict, `current` (RFC 0014, "Errors").
+// in app.ts: `{ error, message }` and, for a conflict, `current` (RFC 0015, "Errors").
 import type { ApiError } from "@hardness/contracts";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";

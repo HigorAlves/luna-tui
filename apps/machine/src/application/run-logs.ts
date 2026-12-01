@@ -1,4 +1,4 @@
-// Run logs over HTTP (RFC 0014): the log of a stage run and of each sub-run it started, live and finished,
+// Run logs over HTTP (RFC 0015): the log of a stage run and of each sub-run it started, live and finished,
 // as numbered lines. A run that ended is read from the file kept when its container went; one that runs
 // is followed from its container, only while someone reads. A line keeps its number from one to the other:
 // both are docker's own order, and a run whose container was found again after a restart is read from that

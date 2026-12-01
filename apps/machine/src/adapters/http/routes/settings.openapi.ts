@@ -1,4 +1,4 @@
-// OpenAPI route definitions of the settings, the credentials and the capabilities (RFC 0014). No response schema here can carry a secret.
+// OpenAPI route definitions of the settings, the credentials and the capabilities (RFC 0015). No response schema here can carry a secret.
 import { AreaSettings, Capabilities, CredentialIdentity, CredentialInput, CredentialReplace, CredentialTest, CredentialView } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 

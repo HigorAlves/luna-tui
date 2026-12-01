@@ -1,4 +1,4 @@
-// A ticket's numbers (RFC 0014): per column, kept still by a write nobody sees, stamped by a touch, and
+// A ticket's numbers (RFC 0015): per column, kept still by a write nobody sees, stamped by a touch, and
 // announced on commit, whoever wrote the row.
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

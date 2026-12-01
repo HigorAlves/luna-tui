@@ -1,4 +1,4 @@
-// The bytes a task's runs left (RFC 0014): an artifact by its row, an evidence file by its place in the
+// The bytes a task's runs left (RFC 0015): an artifact by its row, an evidence file by its place in the
 // machine's own pack. No path comes from a client: the row names the file, and it must be inside a folder
 // of the task's own runs, or of its evidence, once every link is resolved.
 import { basename, isAbsolute, join } from "node:path";

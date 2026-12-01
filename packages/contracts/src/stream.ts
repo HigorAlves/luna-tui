@@ -1,10 +1,10 @@
-// What RFC 0014 adds to `GET /events`: planner entities and their deletions (with a `seq`, replayed),
+// What RFC 0015 adds to `GET /events`: planner entities and their deletions (with a `seq`, replayed),
 // `reset` when a cursor cannot be replayed from, and the live-only messages (runs and invalidations).
 // The messages themselves are part of `StreamMessage` (api.ts).
 import type { EngineId } from "./engines.ts";
 import type { TaskState } from "./index.ts";
 
-/** A planner entity of the stream (RFC 0014, "Messages"). */
+/** A planner entity of the stream (RFC 0015, "Messages"). */
 export const ENTITY_NAMES = ["project", "label", "template", "recurrence", "view", "day", "focus", "recipe", "comment", "subtask"] as const;
 export type EntityName = (typeof ENTITY_NAMES)[number];
 

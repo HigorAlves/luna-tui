@@ -1,4 +1,4 @@
-// OpenAPI route definitions of a run's logs and of the bytes it left (RFC 0014, "Logs and artifacts").
+// OpenAPI route definitions of a run's logs and of the bytes it left (RFC 0015, "Logs and artifacts").
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { CONTENT_TYPES } from "../file-response.ts";

@@ -1,4 +1,4 @@
-// A file's bytes as an answer (RFC 0014, "Logs and artifacts"). The page of `/docs` keeps the token on this
+// A file's bytes as an answer (RFC 0015, "Logs and artifacts"). The page of `/docs` keeps the token on this
 // origin, so nothing sent from here may ever run on it: always a download, never sniffed, in a sandbox with
 // no source, and never under a type a browser would run.
 import { Readable } from "node:stream";

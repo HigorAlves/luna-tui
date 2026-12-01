@@ -1,4 +1,4 @@
-// The areas of RFC 0014, in the order their routes are mounted. An area is one factory in this folder; adding one is its import and one line in `AREAS`.
+// The areas of RFC 0015, in the order their routes are mounted. An area is one factory in this folder; adding one is its import and one line in `AREAS`.
 import { homedir } from "node:os";
 
 import { repoSecrets } from "../../adapters/credentials/repo-secrets.ts";

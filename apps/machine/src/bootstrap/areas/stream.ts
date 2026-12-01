@@ -1,4 +1,4 @@
-// The stream's area (RFC 0014): run logs and files over HTTP, the publication of committed changes, and the
+// The stream's area (RFC 0015): run logs and files over HTTP, the publication of committed changes, and the
 // nightly prune of idempotency keys.
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";

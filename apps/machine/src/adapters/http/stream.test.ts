@@ -1,4 +1,4 @@
-// `GET /events` with RFC 0014's additions over a real database: entities on the tasks' cursor, `reset`
+// `GET /events` with RFC 0015's additions over a real database: entities on the tasks' cursor, `reset`
 // before `ready`, the areas filter, and the cursor a full read starts from.
 import type { DataSource } from "typeorm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-// Settings and credentials of the headless backend (RFC 0014): `GET|PATCH /settings/{area}`, `/settings/credentials*` and `GET /capabilities`.
+// Settings and credentials of the headless backend (RFC 0015): `GET|PATCH /settings/{area}`, `/settings/credentials*` and `GET /capabilities`.
 // No shape here can hold a secret: a credential is answered by its last four characters at most.
 import { z } from "zod";
 

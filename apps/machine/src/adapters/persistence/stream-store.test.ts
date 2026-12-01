@@ -1,4 +1,4 @@
-// The stream's storage (RFC 0014): planner entities share the tasks' sequence and lock, the replay
+// The stream's storage (RFC 0015): planner entities share the tasks' sequence and lock, the replay
 // merges tasks, tombstones and entities in commit order from one snapshot, and what a prune removed
 // is remembered, so a cursor older than it is told to start over.
 import type { DataSource } from "typeorm";

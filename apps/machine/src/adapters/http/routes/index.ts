@@ -1,4 +1,4 @@
-// The routes of the machine as it was before the areas of RFC 0014, in the order they are mounted.
+// The routes of the machine as it was before the areas of RFC 0015, in the order they are mounted.
 import type { Hono } from "hono";
 
 import { designRoutes } from "../design.ts";

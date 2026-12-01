@@ -1,4 +1,4 @@
-// `Idempotency-Key` for every POST that creates or sends (RFC 0014): a key is taken before anything is
+// `Idempotency-Key` for every POST that creates or sends (RFC 0015): a key is taken before anything is
 // done, with a hash of the whole request, and the answer is recorded under it. A retry gets that answer;
 // another request under the key is a conflict; and one whose answer was never recorded is pending, so a
 // send that may have gone out is never made a second time by itself.

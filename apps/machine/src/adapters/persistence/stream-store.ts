@@ -1,4 +1,4 @@
-// The stream's own rows (RFC 0014): the planner entities' changes beside the tasks', where the sequence
+// The stream's own rows (RFC 0015): the planner entities' changes beside the tasks', where the sequence
 // stands. An area that owns an entity registers how its rows are read; the
 // replay reads them in the tasks' own snapshot.
 import type { EntityName } from "@hardness/contracts";

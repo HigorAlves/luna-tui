@@ -1,4 +1,4 @@
-// A run's log as lines (RFC 0014): what a container wrote, cut into lines whatever pieces it came in, with
+// A run's log as lines (RFC 0015): what a container wrote, cut into lines whatever pieces it came in, with
 // the time docker stamped apart from the text, redacted whole before anything is cut. Pure.
 // Not covered, as for every redaction here: a value printed reversed, split or compressed.
 import { redact as redactShapes } from "./evidence-markdown.ts";

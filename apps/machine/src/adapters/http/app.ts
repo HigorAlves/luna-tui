@@ -136,7 +136,7 @@ export interface AppDeps {
   notes?: () => string[];
   /** What `GET /health` says of this backend: the database's identity (left out while it cannot be read) and the version; absent, neither is shown. */
   about?: () => Promise<{ instanceId?: string; version: string }>;
-  /** The areas of RFC 0014 (`bootstrap/areas`), mounted after the core routes in this order; absent, none. */
+  /** The areas of RFC 0015 (`bootstrap/areas`), mounted after the core routes in this order; absent, none. */
   areas?: readonly Area[];
 }
 

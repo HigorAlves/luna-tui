@@ -11,7 +11,7 @@
 // never changes after it is made (PATCH refuses it), so what is kept stays true. Those messages
 // go out in the order they came, a lookup holding back the ones behind it. With `names`, a `task.event`
 // passes only when it carries one of those diagram names (`TaskEvent.names`, set where a row becomes a stream event).
-// Planner entities (RFC 0014) are on the same cursor: an entity message on the bus is a poke too, and passes whatever source the
+// Planner entities (RFC 0015) are on the same cursor: an entity message on the bus is a poke too, and passes whatever source the
 // stream keeps. A cursor the replay cannot start from (pruned past, or of another database) is answered `reset`, once, in place of
 // the replay; the stream then goes on from `reset.seq`. With `areas`, only the messages of those areas pass (`areaOf`).
 import { type CardEventName, type StreamArea, type StreamMessage, type Task, areaOf } from "@hardness/contracts";

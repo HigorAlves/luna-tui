@@ -79,7 +79,7 @@ export interface Machine {
   /** The clients behind the stable ports, and what they are built from. */
   live: LivePorts;
 
-  /** One table of keys for every route that makes or sends something (RFC 0014). */
+  /** One table of keys for every route that makes or sends something (RFC 0015). */
   idempotency: IdempotencyStore;
 
   // base.ts

@@ -1,4 +1,4 @@
-// `If-Match` per field (RFC 0014): a row keeps the sequence number each of its columns last changed at
+// `If-Match` per field (RFC 0015): a row keeps the sequence number each of its columns last changed at
 // (`field_seq`, filled by the triggers), and an edit is refused only when a field it names changed after
 // the number it was made on. Pure.
 

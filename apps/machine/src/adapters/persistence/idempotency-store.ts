@@ -1,4 +1,4 @@
-// `idempotency_keys` (RFC 0014). Two requests racing on one key: the primary key lets one in, and the other
+// `idempotency_keys` (RFC 0015). Two requests racing on one key: the primary key lets one in, and the other
 // reads what it holds.
 import type { DataSource, EntityManager } from "typeorm";
 

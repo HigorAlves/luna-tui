@@ -1,4 +1,4 @@
-// The live-only `*.changed` messages (RFC 0014): an area says that what a client listed changed, and the
+// The live-only `*.changed` messages (RFC 0015): an area says that what a client listed changed, and the
 // client reads the list again. One typed call each, so no area spells a message by hand.
 import type { Invalidation, StreamMessage } from "@hardness/contracts";
 

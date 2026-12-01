@@ -1,4 +1,4 @@
-// The publication of committed changes (RFC 0014): a change of a `tasks` row or a planner entity announces
+// The publication of committed changes (RFC 0015): a change of a `tasks` row or a planner entity announces
 // itself when its transaction commits (the triggers' `luna_stream`), and this reads it and puts it on the
 // bus, whoever wrote it. A stream with `since` reads for itself; this is its poke, and a plain stream's
 // message. What a route or the pipeline already published under the same number is not said twice, so the
