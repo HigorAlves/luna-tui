@@ -127,7 +127,7 @@ describe("the ticket store over two Jira sites", () => {
       await store.read(on(ACME));
       await store.read(ticket({ tool: "github", id: "o/a#3", key: "o/a#3", permalink: "https://github.com/o/a/issues/3" }));
       await migration.down(runner);
-      expect(await db.query("select key from tickets order by key")).toEqual([{ key: "PAY-12" }, { key: "o/a#3" }].sort((a, b) => (a.key < b.key ? -1 : 1)));
+      expect(((await db.query("select key from tickets")) as Array<{ key: string }>).map((r) => r.key).sort()).toEqual(["PAY-12", "o/a#3"]);
       await migration.up(runner);
       expect((await store.list()).map((r) => r.site).sort()).toEqual([ACME, null]);
       await store.read(on(BETA));
