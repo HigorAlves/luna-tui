@@ -6,7 +6,7 @@ import { In, IsNull, Not } from "typeorm";
 
 import type {
   ClaimOptions,
-  TaskChange,
+  StreamChange,
   TaskUsage,
   DecideApprovalInput,
   GlanceRows,
@@ -19,6 +19,7 @@ import type {
 } from "../../application/task-store.ts";
 import { type ApprovalRow, type ArtifactRow, type EventRow, type StageRunRow, type TaskRow, TaskNotFoundError } from "../../domain/task.ts";
 import { NO_RETRIES } from "../../domain/transition.ts";
+import { entityChangesSince, streamPosition } from "./stream-store.ts";
 import { ApprovalEntity, ArtifactEntity, EventEntity, StageRunEntity, TaskEntity } from "./schemas.ts";
 
 /** Per task: dollars spent and milliseconds the stage runs took (a running one counts to now). */
@@ -132,26 +133,26 @@ export class PgTaskStore implements TaskStore {
     return Number(row?.seq ?? 0);
   }
 
-  async changesSince(since: number, sourceKind: string | null = null): Promise<TaskChange[]> {
-    // One snapshot for both reads: a delete committed between them would otherwise jump the cursor past a change the first read missed.
-    const { tasks, tombstones } = await this.db.transaction("REPEATABLE READ", async (manager) => {
+  async changesSince(since: number, sourceKind: string | null = null): Promise<StreamChange[]> {
+    // One snapshot for every read: a delete committed between them would otherwise jump the cursor past a change the first read missed.
+    const { tasks, tombstones, entities } = await this.db.transaction("REPEATABLE READ", async (manager) => {
       const query = manager.getRepository(TaskEntity).createQueryBuilder("task").where("task.seq > :since", { since }).orderBy("task.seq", "ASC");
       if (sourceKind) query.andWhere("task.source->>'kind' = :kind", { kind: sourceKind });
       const tasks = await query.getMany();
       const kind = sourceKind ? "and source->>'kind' = $2" : "";
       const tombstones = (await manager.query(`select id, seq from task_tombstones where seq > $1 ${kind} order by seq`, sourceKind ? [since, sourceKind] : [since])) as { id: string; seq: string }[];
-      return { tasks, tombstones };
+      return { tasks, tombstones, entities: await entityChangesSince(this.db, manager, since) };
     });
-    const changes: TaskChange[] = [
+    const changes: StreamChange[] = [
       ...tasks.map((task) => ({ seq: Number(task.seq), task })),
       ...tombstones.map((t) => ({ seq: Number(t.seq), deleted: t.id })),
+      ...entities,
     ];
     return changes.sort((a, b) => a.seq - b.seq);
   }
 
   async lastSeq(): Promise<number> {
-    const [row] = (await this.db.query("select greatest((select max(seq) from tasks), (select max(seq) from task_tombstones)) as seq")) as { seq: string | null }[];
-    return Number(row?.seq ?? 0);
+    return (await streamPosition(this.db)).last;
   }
 
   findStuckTasks(running: ReadonlySet<TaskState>): Promise<TaskRow[]> {

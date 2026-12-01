@@ -16,6 +16,7 @@ import { EffortId, type ModelEntry, type RuntimeId } from "./models.ts";
 import { type CardFields, CardEntryFields } from "./card.ts";
 import type { CardEventName } from "./card-events.ts";
 import type { TaskReports } from "./reports.ts";
+import type { EntityMessage, Invalidation, ResetMessage, RunMessage } from "./stream.ts";
 import { type ArtifactKind, type Finding, PackId, StageEngines, StageOutcome, type TaskClassification, type TaskRoute, TaskSource, TestCase, ArchiveReason, type EvidencePack, type TriageRecord } from "./stage.ts";
 
 export const NewTaskInput = z.object({
@@ -572,6 +573,10 @@ export interface TaskDetail {
  * - `github.activity`: what changed in the inbox since the poll before, for a client to say.
  * - `slack.items`: the Slack inbox changed; carries the whole snapshot, watches included.
  * - `task.shipped`: the task's PR merged; what shipped, where, and how to check it.
+ * - `entity.updated`, `entity.deleted`: a planner entity changed or went; replayed with the tasks, on the same cursor.
+ * - `reset`: what `since` needs is gone, so nothing is replayed; read everything again and go on from its `seq`.
+ * - `run.started`, `run.ended`: a stage run, with no host path (beside `stage.started` and `task.closed`).
+ * - `*.changed`: an invalidation, live only: read the list again.
  */
 export type StreamMessage =
   | { type: "task.updated"; task: Task; seq: number }
@@ -587,7 +592,12 @@ export type StreamMessage =
   /** What changed in the inbox since the poll before, for a client to say out loud; never sent for the first poll. */
   | { type: "github.activity"; activity: PrActivity[] }
   | { type: "slack.items"; snapshot: SlackSnapshot }
-  | { type: "task.shipped"; shipped: TaskShipped };
+  | { type: "task.shipped"; shipped: TaskShipped }
+  // RFC 0014 (stream.ts): planner entities, `reset`, runs and invalidations.
+  | EntityMessage
+  | ResetMessage
+  | RunMessage
+  | Invalidation;
 
 /** What `task.shipped` carries: the merged PR and the evidence behind it (web urls only). */
 export interface TaskShipped {

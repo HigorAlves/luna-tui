@@ -54,9 +54,17 @@ export async function prunePackRuns(db: DataSource, days: number): Promise<numbe
 /** How long a deleted task's tombstone is kept for `GET /events?since=` to replay its deletion. */
 export const TOMBSTONE_RETENTION_DAYS = 30;
 
-/** Deletes the tombstones of tasks deleted more than `days` ago: a client that has been away
- *  longer re-reads `GET /tasks` instead of replaying. Returns how many went. */
+/** Deletes the tombstones of tasks and planner entities deleted more than `days` ago, and records the highest
+ *  number that went in the same transaction: a client whose cursor is below it is sent `reset` and reads
+ *  everything again. A live entity's row stays. Returns how many went. */
 export async function pruneTombstones(db: DataSource, days: number = TOMBSTONE_RETENTION_DAYS): Promise<number> {
-  const [, count] = (await db.query("delete from task_tombstones where deleted_at < now() - make_interval(days => $1) returning id", [days])) as [unknown[], number];
-  return count;
+  const [row] = (await db.query(
+    `with tombs as (delete from task_tombstones where deleted_at < now() - make_interval(days => $1) returning seq),
+          gone as (delete from changes where op = 'delete' and at < now() - make_interval(days => $1) returning seq),
+          removed as (select seq from tombs union all select seq from gone),
+          kept as (update stream_state set pruned_seq = greatest(pruned_seq, (select max(seq) from removed)) where exists (select from removed) returning pruned_seq)
+     select (select count(*)::int from removed) as n, (select pruned_seq from kept) as pruned`,
+    [days],
+  )) as Array<{ n: number }>;
+  return row?.n ?? 0;
 }

@@ -11,7 +11,7 @@ import type { DataSource } from "typeorm";
 
 import type { RestartPolicy } from "../config.ts";
 import type { ShipGateProbe } from "./ship-gate-probe.ts";
-import type { NewTaskRow, TaskChange, TaskStore } from "./task-store.ts";
+import type { NewTaskRow, StreamChange, TaskStore } from "./task-store.ts";
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
 import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
@@ -1414,8 +1414,8 @@ export class Pipeline {
     return this.store.deleteTask(id);
   }
 
-  /** Every task changed and every task deleted after the sequence number `since`, oldest first; `sourceKind` keeps one source's. */
-  changesSince(since: number, sourceKind: string | null = null): Promise<TaskChange[]> {
+  /** Every task and planner entity changed or deleted after the sequence number `since`, oldest first; `sourceKind` keeps one source's tasks. */
+  changesSince(since: number, sourceKind: string | null = null): Promise<StreamChange[]> {
     return this.store.changesSince(since, sourceKind);
   }
 

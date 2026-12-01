@@ -80,10 +80,10 @@ describe("the task sequence", () => {
     await store.updateTask(a.id, { title: "a2" });
     await store.deleteTask(c.id);
     const all = await store.changesSince(since);
-    expect(all.map((ch) => ("task" in ch ? ch.task.title : `deleted ${ch.deleted}`))).toEqual(["b", "a2", `deleted ${c.id}`]);
+    expect(all.map((ch) => ("task" in ch ? ch.task.title : `deleted ${"deleted" in ch ? ch.deleted : ch.id}`))).toEqual(["b", "a2", `deleted ${c.id}`]);
     expect(all.map((ch) => ch.seq)).toEqual([...all.map((ch) => ch.seq)].sort((x, y) => x - y));
     const mine = await store.changesSince(since, "notch");
-    expect(mine.map((ch) => ("task" in ch ? ch.task.id : ch.deleted))).toEqual([a.id, c.id]);
+    expect(mine.map((ch) => ("task" in ch ? ch.task.id : "deleted" in ch ? ch.deleted : ch.id))).toEqual([a.id, c.id]);
     expect(await store.lastSeq()).toBe(all.at(-1)!.seq);
   });
 });

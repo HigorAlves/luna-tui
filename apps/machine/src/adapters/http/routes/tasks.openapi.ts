@@ -153,8 +153,11 @@ export const listTasksRoute = createRoute({
   path: "/tasks",
   tags: TAGS,
   summary: "Every task",
-  description: "Every card, with its usage, clocks and glance.",
-  responses: { 200: jsonContent(z.array(TaskSchema), "The tasks"), ...errorResponses() },
+  description: "Every card, with its usage, clocks and glance. `X-Luna-Seq` is the sequence number to stream from after this read (`GET /events?since=`).",
+  responses: {
+    200: { ...jsonContent(z.array(TaskSchema), "The tasks"), headers: { "X-Luna-Seq": { description: "The last sequence number when the list was read", schema: { type: "integer" as const } } } },
+    ...errorResponses(),
+  },
 });
 
 export const createTaskRoute = createRoute({

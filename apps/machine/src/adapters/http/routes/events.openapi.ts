@@ -1,5 +1,5 @@
 // OpenAPI definition of the live stream: `GET /events` is Server-Sent Events, so its 200 is `text/event-stream`, not JSON.
-import type { BudgetAlert, StreamMessage, TaskShipped } from "@hardness/contracts";
+import { type BudgetAlert, ENTITY_NAMES, EngineId, STREAM_AREAS, type StreamMessage, type TaskShipped, TaskState } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { errorResponses, expectSame, type Same } from "../openapi/schemas.ts";
@@ -52,6 +52,18 @@ export const StreamMessageSchema = z
     z.object({ type: z.literal("github.activity"), activity: z.array(PrActivitySchema) }),
     z.object({ type: z.literal("slack.items"), snapshot: SlackSnapshotSchema }),
     z.object({ type: z.literal("task.shipped"), shipped: TaskShippedSchema }),
+    z.object({ type: z.literal("entity.updated"), entity: z.enum(ENTITY_NAMES), id: z.string(), seq: z.number().int(), value: z.record(z.string(), z.unknown()) }),
+    z.object({ type: z.literal("entity.deleted"), entity: z.enum(ENTITY_NAMES), id: z.string(), seq: z.number().int() }),
+    z.object({ type: z.literal("reset"), seq: z.number().int(), reason: z.enum(["pruned", "ahead"]) }),
+    z.object({ type: z.literal("run.started"), taskId: z.string(), runId: z.string(), stage: TaskState, attempt: z.number().int(), engine: EngineId.nullable(), startedAt: z.string() }),
+    z.object({ type: z.literal("run.ended"), taskId: z.string(), runId: z.string(), stage: TaskState, status: z.enum(["passed", "failed", "paused", "aborted"]), outcome: z.string().nullable(), endedAt: z.string() }),
+    z.object({ type: z.enum(["inbox.changed", "notices.changed", "floor.changed", "backlog.changed", "tickets.changed", "compliance.changed", "economy.changed", "repos.changed"]) }),
+    z.object({ type: z.literal("jira.changed"), site: z.string() }),
+    z.object({ type: z.literal("slack.changed"), workspace: z.string() }),
+    z.object({ type: z.literal("settings.changed"), area: z.string(), rev: z.number().int() }),
+    z.object({ type: z.literal("credentials.changed"), id: z.string() }),
+    z.object({ type: z.literal("budgets.changed"), scope: z.enum(["ticket", "project", "day", "repo"]), id: z.string() }),
+    z.object({ type: z.literal("job.changed"), id: z.string(), state: z.enum(["queued", "running", "done", "failed", "cancelled"]) }),
   ])
   .openapi("StreamMessage", { description: "One Server-Sent Event's `data:`, as JSON; the event's `event:` is its `type`. `ready` and `ping` events carry `{}` and are not StreamMessages." });
 expectSame<Same<z.infer<typeof StreamMessageSchema>, StreamMessage>>();
@@ -63,13 +75,15 @@ export const eventsRoute = createRoute({
   tags: ["Events"],
   summary: "Live updates over Server-Sent Events",
   description:
-    "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.closed`, `task.shipped`, `stage.started`, `budget.alert`, `github.prs`, `github.prs.all`, `slack.items`. " +
+    "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.closed`, `task.shipped`, `stage.started`, `budget.alert`, `github.prs`, `github.prs.all`, `slack.items`; `entity.updated` and `entity.deleted` (planner entities, on the tasks' cursor), `run.started`, `run.ended`, and the `*.changed` invalidations (live only). " +
+    "`reset` (seq, reason) comes before `ready` in place of the replay when `since` is older than what was pruned or ahead of the sequence: read everything again and go on from its `seq`. " +
     "`ready` (data `{}`) follows the replay, and `ping` (data `{}`) every 15 seconds keeps the connection alive. " +
-    "`since` replays the task changes past that sequence number first, `source` keeps one source's tasks, `names` keeps the cards' diagram events of those names.",
+    "`since` replays the task changes past that sequence number first, `source` keeps one source's tasks, `names` keeps the cards' diagram events of those names, `areas` keeps the messages of those areas.",
   request: {
     query: z.object({
       since: z.string().optional().openapi({ description: "A sequence number: replay the task changes after it first", example: "120" }),
       source: z.string().optional().openapi({ description: "Keep only the tasks of one source kind" }),
+      areas: z.string().optional().openapi({ description: `Comma-separated areas to keep, of ${STREAM_AREAS.join(", ")}; \`reset\`, \`ready\` and \`ping\` always pass`, example: "tasks,runs,planner" }),
       names: z.string().optional().openapi({ description: "Comma-separated diagram event names to keep" }),
     }),
   },

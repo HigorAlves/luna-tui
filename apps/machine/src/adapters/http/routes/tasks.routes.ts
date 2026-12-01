@@ -10,6 +10,8 @@ export function tasksRoutes(deps: RouteDeps) {
   const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, runs, serialize } = deps;
   const app = createOpenApiRouter();
   app.openapi(r.listTasksRoute, async (c) => {
+    // Read before the rows, so it is never past what the list shows: a client connects with `since` from here, and what changed meanwhile is replayed.
+    c.header("X-Luna-Seq", String(await pipeline.lastSeq()));
     const [rows, usage] = await Promise.all([pipeline.list(), pipeline.usageByTask()]);
     const glances = await pipeline.glances(rows.map((row) => row.id));
     const clocks = slaAll ? await slaAll(rows) : new Map(await Promise.all(rows.map(async (row) => [row.id, sla ? await sla(row) : null] as const)));

@@ -1,7 +1,7 @@
 // Everything Pipeline needs from storage. Every method here is plain CRUD except
 // `withTaskLock`, whose Postgres implementation takes a row lock inside a transaction —
 // the one seam where the transition engine's correctness depends on the storage layer.
-import type { CardFields, EngineId, JiraLink, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskState, EvidencePack, TriageRecord } from "@hardness/contracts";
+import type { CardFields, EngineId, EntityName, JiraLink, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskState, EvidencePack, TriageRecord } from "@hardness/contracts";
 
 import type { ApprovalRow, ArtifactRow, Decision, EventRow, StageRunRow, StageRunStatus, TaskRow } from "../domain/task.ts";
 
@@ -111,6 +111,17 @@ export interface GlanceRows {
 /** One change past a sequence number: a task as it is now, or a task deleted since. */
 export type TaskChange = { seq: number; task: TaskRow } | { seq: number; deleted: string };
 
+/** One planner entity changed (its value as it is now) or deleted (null). */
+export interface EntityChange {
+  seq: number;
+  entity: EntityName;
+  id: string;
+  value: Record<string, unknown> | null;
+}
+
+/** What a stream replays. */
+export type StreamChange = TaskChange | EntityChange;
+
 export interface TaskStore {
   createTask(input: NewTaskRow): Promise<TaskRow>;
   /** Makes the task unless one already holds `key`, which it then answers instead; two calls
@@ -129,8 +140,8 @@ export interface TaskStore {
   updateTask(id: string, patch: Partial<TaskRow>): Promise<void>;
   /** Deletes the task; its tombstone's sequence number comes back. */
   deleteTask(id: string): Promise<number>;
-  /** Every task changed and every task deleted after `since`, oldest first; `sourceKind` keeps one source's. */
-  changesSince(since: number, sourceKind?: string | null): Promise<TaskChange[]>;
+  /** Every task and planner entity changed or deleted after `since`, oldest first; `sourceKind` keeps one source's tasks (entities pass). */
+  changesSince(since: number, sourceKind?: string | null): Promise<StreamChange[]>;
   /** The highest sequence number any committed change holds; 0 before the first. */
   lastSeq(): Promise<number>;
   findStuckTasks(running: ReadonlySet<TaskState>): Promise<TaskRow[]>;
