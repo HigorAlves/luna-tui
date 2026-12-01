@@ -200,7 +200,7 @@ describe("createJira", () => {
     it("downloads a text attachment's content", async () => {
       const { jira, calls } = wire([{ json: meta }, { text: "1,Do you encrypt?" }]);
       expect(await jira.downloadAttachment("9001")).toEqual({ name: "q.csv", mimetype: "text/csv", text: "1,Do you encrypt?" });
-      expect(calls.map((c) => c.url)).toEqual(["https://acme.atlassian.net/rest/api/3/attachment/9001", "https://acme.atlassian.net/rest/api/3/attachment/content/9001"]);
+      expect(calls.map((c) => c.url)).toEqual(["https://acme.atlassian.net/rest/api/3/attachment/9001", "https://acme.atlassian.net/rest/api/3/attachment/content/9001?redirect=false"]);
     });
 
     it("refuses a binary attachment and one over 1 MB before reading its content", async () => {

@@ -34,6 +34,8 @@ export interface ThreadRepliesOptions {
   pipeline: Pick<Pipeline, "get" | "events" | "record">;
   /** `MACHINE_THREAD_REPLIES=off` turns every reply off. */
   enabled: boolean;
+  /** Whether the machine may write by itself on an issue (`settings/tickets`) or in Slack (`settings/slack`) now; a person's tap does not ask. Absent: yes. */
+  allowed?: (where: "issue" | "slack") => boolean;
   /** Posts the issue comments. */
   github: GitHub;
   slack?: SlackOptions;
@@ -136,6 +138,11 @@ export class ThreadReplies {
     return null;
   }
 
+  /** Whether the machine may still write there by itself: asked again right before each write, as an area may be turned off while a reaction reads. */
+  private may(where: "issue" | "slack"): boolean {
+    return this.options.allowed?.(where) ?? true;
+  }
+
   private sender(): SlackSender | null {
     if (this.options.sender) return this.options.sender;
     const port = this.options.slackPort?.();
@@ -156,6 +163,7 @@ export class ThreadReplies {
    * decided the answer is no, and the card's updates are drafts as with `auto` off.
    */
   private async auto(task: TaskRow): Promise<boolean> {
+    if (!this.may("slack")) return false;
     if (!((await this.options.autoOf?.(task)) ?? false)) return false;
     const source = task.source;
     if (source?.kind !== "slack") return true;
@@ -203,7 +211,7 @@ export class ThreadReplies {
       return;
     }
     const source = task.source;
-    if (source?.kind === "github") return this.comment(task, body);
+    if (source?.kind === "github") return this.comment(task, body, tapOfEvent(event) !== null);
     if (source?.kind !== "slack") return;
     // The machine's own notice carries its own board link, which is no foreign address; every other text answers to the address rule.
     if (!own && !(await this.addressOk(task, body))) return;
@@ -215,6 +223,7 @@ export class ThreadReplies {
     // The tap that posts the questions settles the waiting questions draft: claimed before Slack is called, so it is neither left to expire nor sent twice.
     const drafts = this.options.drafts;
     const waiting = event.kind === "task.questions" && drafts && item ? await drafts.waiting(item.id) : null;
+    if (tapOfEvent(event) === null && !this.may("slack")) return;
     const claimed = drafts && waiting?.kind === "questions" ? await drafts.claim(item!.id, waiting.text) : null;
     try {
       await sender.postMessage(auth, source.channel, body, item ? (item.id.split(":")[1] ?? source.ts) : source.ts);
@@ -253,6 +262,7 @@ export class ThreadReplies {
     const standing = standingOf({ auto: true });
     if (!sender || !standing) return;
     const item = this.options.store ? await this.options.store.itemByTask(task.id) : null;
+    if (!this.may("slack")) return;
     try {
       await sender.postMessage(standing, source.channel, text, item ? (item.id.split(":")[1] ?? source.ts) : source.ts);
     } catch (error) {
@@ -299,15 +309,16 @@ export class ThreadReplies {
     const standing = standingOf({ auto: await this.auto(task) });
     if (!slack || !standing) return;
     const ts = await this.threadOf(task.id);
-    if (!ts) return;
+    if (!ts || !this.may("slack")) return;
     const sender = this.sender() ?? new SlackSender({} as Slack);
     await sender.botPost(standing, slack, { channel: slack.channel, thread_ts: ts, text });
   }
 
   /** A comment on the originating GitHub issue, when the task came from one. */
-  private async comment(task: TaskRow, body: string): Promise<void> {
+  private async comment(task: TaskRow, body: string, tapped = false): Promise<void> {
     const source = task.source;
     if (!source || source.kind !== "github") return;
+    if (!tapped && !this.may("issue")) return;
     try {
       await this.options.github.commentOnIssue(source.repo, source.number, body);
     } catch (error) {

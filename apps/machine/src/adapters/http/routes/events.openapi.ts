@@ -52,6 +52,8 @@ export const StreamMessageSchema = z
     z.object({ type: z.literal("github.activity"), activity: z.array(PrActivitySchema) }),
     z.object({ type: z.literal("slack.items"), snapshot: SlackSnapshotSchema }),
     z.object({ type: z.literal("task.shipped"), shipped: TaskShippedSchema }),
+    z.object({ type: z.literal("settings.changed"), area: z.string(), rev: z.number().int() }),
+    z.object({ type: z.literal("credentials.changed"), id: z.string() }),
   ])
   .openapi("StreamMessage", { description: "One Server-Sent Event's `data:`, as JSON; the event's `event:` is its `type`. `ready` and `ping` events carry `{}` and are not StreamMessages." });
 expectSame<Same<z.infer<typeof StreamMessageSchema>, StreamMessage>>();

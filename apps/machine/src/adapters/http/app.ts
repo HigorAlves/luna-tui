@@ -32,7 +32,6 @@ import { NoFileError, NoWorktreeError } from "../git/diff.ts";
 import { ForkError, NoCheckoutError, OwnPrError, PrBusyError } from "../../application/pr-tasks.ts";
 import { CloneError, NoPullError, NotReadyError, type PullsPort, NotYoursError } from "../../application/pulls.ts";
 import { type McpApi, mcpCallbackRouter, mcpRoutes } from "./mcp.ts";
-import { designRoutes } from "./design.ts";
 import type { PolicyStore } from "../../application/policy.ts";
 import { AlreadyTaskError, BadRelationError, BuiltinWatchError, NoItemError, NoWatchError, SlackRefusedError, type SlackInboxPort } from "../../application/slack-inbox.ts";
 import { NoSlackTokenError } from "../../application/slack.ts";
@@ -40,6 +39,7 @@ import { NoJiraTokenError } from "../../application/jira.ts";
 import { AlreadyLinkedElsewhereError, AlreadyLinkedError, HasWorktreeError, type JiraTasksPort, NoIssueError, NoProjectError, NotchTaskError } from "../../application/jira-tasks.ts";
 import type { StubStages } from "../../application/stages/stubs.ts";
 import { type ApiAccess, guard } from "./access.ts";
+import type { Area } from "./area.ts";
 import { EngineNotAllowedError, NotOnDemandError, type PackRunsPort, QueueFullError, RunAbortedError, RunEngineBudgetError, RunEngineDisabledError, RunFailedError, RunNoCredentialError, RunOverBudgetError, RunRateLimitedError } from "../../application/pack-runs.ts";
 import type { Bus } from "./bus.ts";
 import { toTask } from "./serialize.ts";
@@ -48,19 +48,9 @@ import { HTTPException } from "hono/http-exception";
 import { conformanceOn, responseConformance, violations } from "./openapi/conformance.ts";
 import { createOpenApiRouter } from "./openapi/router.ts";
 import { BadRequest, CLIENT_CLOSED, body, fail, githubRefusal, type RouteDeps } from "./routes/kit.ts";
+import { CORE_ROUTES } from "./routes/index.ts";
 import { GitHubError } from "../../application/github.ts";
 import { OutsideReposError, type PrDeskPort, PushFailedError } from "../../application/pr-desk.ts";
-import { machineRoutes } from "./routes/machine.routes.ts";
-import { eventsRoutes } from "./routes/events.routes.ts";
-import { reposRoutes } from "./routes/repos.routes.ts";
-import { economyRoutes } from "./routes/economy.routes.ts";
-import { tasksRoutes } from "./routes/tasks.routes.ts";
-import { backlogRoutes } from "./routes/backlog.routes.ts";
-import { complianceRoutes } from "./routes/compliance.routes.ts";
-import { ticketsRoutes } from "./routes/tickets.routes.ts";
-import { githubRoutes } from "./routes/github.routes.ts";
-import { slackRoutes } from "./routes/slack.routes.ts";
-import { jiraRoutes } from "./routes/jira.routes.ts";
 
 export type { ApiAccess } from "./access.ts";
 
@@ -141,9 +131,15 @@ export interface AppDeps {
   sandboxPolicy?: MachinePolicy;
   /** Whether runs are being traced and why not, shown on `GET /health` (never a problem there); absent, not shown. */
   tracing?: () => TracingStatus;
+  /** What a person should know, shown on `GET /health`; it never changes its status. */
+  notes?: () => string[];
+  /** What `GET /health` says of this backend: the database's identity (left out while it cannot be read) and the version; absent, neither is shown. */
+  about?: () => Promise<{ instanceId?: string; version: string }>;
+  /** The areas of RFC 0014 (`bootstrap/areas`), mounted after the core routes in this order; absent, none. */
+  areas?: readonly Area[];
 }
 
-export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage = false }: AppDeps): Hono {
+export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage = false, areas = [], about, notes }: AppDeps): Hono {
   const app = createOpenApiRouter();
   // In the machine's tests every answer is held to the document (openapi/conformance.ts); first, so it sees the door's answers too.
   if (conformanceOn()) app.use(responseConformance(app, (violation) => violations.push(violation)));
@@ -157,6 +153,10 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     toTask(row, usage, sla ? await sla(row) : null, await pipeline.glance(row.id));
 
   app.onError((error, c) => {
+    for (const area of areas) {
+      const answer = area.onError?.(error, c);
+      if (answer) return answer;
+    }
     if (error instanceof TaskNotFoundError) return fail(c, 404, "not_found", error.message);
     if (error instanceof TransitionError) return fail(c, 409, "invalid_transition", error.message);
     if (error instanceof ConfigRebuildError) return fail(c, 409, "config_changed", error.message);
@@ -246,19 +246,9 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     return fail(c, 500, "internal", error.message);
   });
 
-  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage, serialize };
-  app.route("/", designRoutes({ runs, chatRepos, policies, qaImage }));
-  app.route("/", machineRoutes(deps));
-  app.route("/", eventsRoutes(deps));
-  app.route("/", reposRoutes(deps));
-  app.route("/", economyRoutes(deps));
-  app.route("/", tasksRoutes(deps));
-  app.route("/", backlogRoutes(deps));
-  app.route("/", complianceRoutes(deps));
-  app.route("/", ticketsRoutes(deps));
-  app.route("/", githubRoutes(deps));
-  app.route("/", slackRoutes(deps));
-  app.route("/", jiraRoutes(deps));
+  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage, about, notes, serialize };
+  for (const routes of CORE_ROUTES) app.route("/", routes(deps));
+  for (const area of areas) if (area.routes) app.route("/", area.routes);
 
   // The API's own description, as workbench serves it: the OpenAPI 3.1 document every route's schemas build, and Swagger UI on it.
   // Both are read without the token (access.ts); a call made from Swagger carries it (Authorize).

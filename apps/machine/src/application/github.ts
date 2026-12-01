@@ -21,6 +21,14 @@ export class GitHubError extends Error {
   }
 }
 
+/** The repository has another name or owner now, and GitHub answered with a redirect, which is not followed. Not a refusal, and not "not there". */
+export class RepositoryMovedError extends GitHubError {
+  constructor(message: string) {
+    super(message, 410);
+    this.name = "RepositoryMovedError";
+  }
+}
+
 /** `owner/name` split once, at the boundary. */
 export interface RepoRef {
   owner: string;

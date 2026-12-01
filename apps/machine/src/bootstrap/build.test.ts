@@ -1,0 +1,192 @@
+// The real machine, built from its config over the test database and started, with nothing listening and nothing outside reached: the three services are
+// a fake fetch, agents are off, and no program is on the path.
+import { mkdtempSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { type Config, loadConfig } from "../config.ts";
+import { TEST_DATABASE_URL, freshTestDatabase } from "../test/database.ts";
+import { buildApp } from "./api.ts";
+import { buildMachine } from "./build.ts";
+import { startMachine } from "./start.ts";
+
+const API = "machine-token-0123456789";
+const OLD = "ghp_old0123456789abcdef";
+const NEW = "ghp_new0123456789abcdef";
+const path = process.env.PATH;
+const home = process.env.HOME;
+const outside: string[] = [];
+
+beforeAll(() => {
+  // A program or an address that is reached all the same would fail here, and be seen.
+  process.env.PATH = mkdtempSync(join(tmpdir(), "no-programs-"));
+  process.env.HOME = mkdtempSync(join(tmpdir(), "build-home-"));
+  vi.stubGlobal("fetch", async (input: unknown) => {
+    outside.push(String(input));
+    throw new Error("nothing outside is reached");
+  });
+  for (const level of ["log", "warn"] as const) vi.spyOn(console, level).mockImplementation(() => {});
+});
+afterAll(() => {
+  process.env.PATH = path;
+  process.env.HOME = home;
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** GitHub, Jira and Slack, as far as their loops ask. */
+function world() {
+  const calls: Array<{ host: string; path: string; authorization: string }> = [];
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  const doFetch = (async (input: string, init: RequestInit = {}) => {
+    const url = new URL(input);
+    calls.push({ host: url.host, path: url.pathname, authorization: new Headers(init.headers).get("authorization") ?? "" });
+    if (url.host === "slack.com") return json({ ok: true, user_id: "U1", user: "ada", team_id: "T1", team: "Acme", channels: [], usergroups: [], messages: { matches: [] } });
+    if (url.host.endsWith("atlassian.net")) return json({ accountId: "a1", displayName: "Ada", timeZone: null, issues: [] });
+    if (url.pathname === "/graphql") return json({ data: { viewer: { login: "ada", organizations: { nodes: [] } }, search: { nodes: [], issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } });
+    return json(url.pathname === "/user" ? { id: 7, login: "ada" } : url.pathname.startsWith("/search") ? { total_count: 0, incomplete_results: false, items: [] } : []);
+  }) as unknown as typeof fetch;
+  return { calls, doFetch };
+}
+
+const stops: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  for (const stop of stops.splice(0).reverse()) await stop();
+});
+
+async function machine(env: Record<string, string> = {}, options: { keep?: string; fresh?: boolean } = {}) {
+  if (options.fresh !== false) await (await freshTestDatabase()).destroy();
+  const dir = options.keep ?? mkdtempSync(join(tmpdir(), "build-"));
+  const config: Config = loadConfig({
+    HOME: process.env.HOME!, DATABASE_URL: TEST_DATABASE_URL, MACHINE_STATE_DIR: join(dir, "state"), WORKTREES_DIR: join(dir, "worktrees"), MACHINE_REPOS_DIR: join(dir, "repos"), MACHINE_AGENTS: "off", MACHINE_API_TOKEN: API, MACHINE_GRAPH_INTERVAL: "off", ...env,
+  });
+  const { calls, doFetch } = world();
+  const { m, domains } = await buildMachine(config, { seams: { fetch: doFetch } });
+  const app = buildApp(m);
+  const running = await startMachine(m, domains);
+  let stopped: Promise<void> | undefined;
+  const stop = () => (stopped ??= running.stop());
+  stops.push(stop);
+  const call = async (method: string, at: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const response = await app.request(at, { method, headers: { host: "127.0.0.1:4317", authorization: `Bearer ${API}`, ...(body ? { "content-type": "application/json" } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const text = await response.text();
+    return { status: response.status, text, body: (text ? JSON.parse(text) : null) as Record<string, never> };
+  };
+  return { m, domains, call, calls, dir, stop };
+}
+const until = async (done: () => boolean) => {
+  for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(done()).toBe(true);
+};
+const JIRA = { MACHINE_JIRA_SITE: "https://acme.atlassian.net", MACHINE_JIRA_EMAIL: "me@acme.com", MACHINE_JIRA_TOKEN: "jira-env-token-0123456789" };
+
+describe("the machine", () => {
+  it("with the environment's credentials runs what ran before, reaches each service at its own host, and says who it is", async () => {
+    const { m, domains, call, calls } = await machine({ GITHUB_TOKEN: OLD, MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789", MACHINE_SLACK_SCOPE: "all", MACHINE_GITHUB_POLL: "o/a", LUNA_VERSION: "v9", ...JIRA });
+    expect(domains.running()).toEqual({ github: ["pull requests", "PR watch", "issue intake"], jira: ["issue watch", "intake"], slack: ["inbox"] });
+    await until(() => ["api.github.com", "slack.com", "acme.atlassian.net"].every((host) => calls.some((c) => c.host === host)));
+    await until(() => m.serviceCredentials.list().every((credential) => credential.identity !== null));
+    expect(m.serviceCredentials.list().map((c) => c.identity)).toMatchObject([{ login: "ada" }, { accountId: "a1" }, { teamId: "T1" }]);
+    for (const [host, token] of [["api.github.com", OLD], ["slack.com", "xoxp-env-0123456789"]] as const) expect(calls.filter((c) => c.host === host).every((c) => c.authorization.includes(token))).toBe(true);
+    expect(await call("GET", "/health")).toMatchObject({ body: { version: "v9", instanceId: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
+    expect((await call("GET", "/capabilities")).body).toMatchObject({ version: "v9", areas: expect.arrayContaining([{ id: "github", enabled: true, accounts: ["env-github"] }, { id: "jira", enabled: true, sites: ["https://acme.atlassian.net"] }, { id: "slack", enabled: true, workspaces: ["T1"] }]) as never });
+    expect((await call("GET", "/jira/status")).body).toMatchObject({ configured: true, site: "https://acme.atlassian.net" });
+    expect(outside).toEqual([]);
+  });
+
+  it("with none runs nothing, leaves the areas undecided and says so; a token at the next start decides GitHub", async () => {
+    const first = await machine();
+    expect(first.domains.running()).toEqual({ github: [], jira: [], slack: [] });
+    expect(first.m.settings.undecided()).toEqual(["github", "jira", "slack", "tickets"]);
+    const health = await first.call("GET", "/health");
+    expect(health).toMatchObject({ status: 503 });
+    expect(health.text).toMatch(/github settings area is undecided/);
+    expect((await first.call("GET", "/jira/status")).body).toMatchObject({ configured: false });
+    expect(first.calls).toEqual([]);
+    await first.stop();
+    const second = await machine({ GITHUB_TOKEN: OLD }, { keep: first.dir, fresh: false });
+    expect(second.domains.running().github).toContain("pull requests");
+    expect(second.m.settings.undecided()).toEqual(["jira", "slack"]);
+  });
+
+  it("takes a credential stored over the API once its area is turned on, swaps it in use, stops with the area, and shows no secret", async () => {
+    const { m, domains, call, calls, dir } = await machine();
+    const made = await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token: OLD });
+    expect(made.status).toBe(201);
+    expect(domains.running().github).toEqual([]);
+    expect(calls).toEqual([]);
+    expect(await call("PATCH", "/settings/github", { enabled: true }, { "if-match": "0" })).toMatchObject({ status: 200, body: { rev: 1, enabled: true } });
+    expect(domains.running().github).toEqual(["pull requests", "PR watch"]);
+    await until(() => calls.some((c) => c.authorization.includes(OLD)));
+    expect((await call("PUT", `/settings/credentials/${made.body.id}`, { kind: "github", host: "github.com", token: NEW })).status).toBe(200);
+    const swapped = calls.length;
+    await until(() => calls.slice(swapped).some((c) => c.authorization.includes(NEW)));
+    expect(calls.slice(swapped).some((c) => c.authorization.includes(OLD))).toBe(false);
+    expect(await call("PATCH", "/settings/github", { enabled: false }, { "if-match": "1" })).toMatchObject({ status: 200 });
+    expect(domains.running().github).toEqual([]);
+    expect(readdirSync(join(dir, "state", "credentials"))).toEqual([`${made.body.id}.github.json`]);
+    for (const at of ["/settings/credentials", "/settings/github", "/capabilities", "/health"]) expect((await call("GET", at)).text).not.toMatch(/ghp_(old|new)/);
+    expect(m.github).toBe(m.live.github);
+  });
+
+  it("with its credential deleted watches no PR, and lists them only to say why not", async () => {
+    const { domains, call } = await machine({ GITHUB_TOKEN: OLD });
+    expect(domains.running().github).toEqual(["pull requests", "PR watch"]);
+    expect((await call("DELETE", "/settings/credentials/env-github")).status).toBe(204);
+    expect(domains.running().github).toEqual(["pull requests"]);
+  });
+
+  it("reads no incident from a service whose area is off", async () => {
+    const { m } = await machine({ MACHINE_INCIDENT_SLACK_CHANNEL: "C0123", MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789", ...JIRA });
+    expect([m.incidentSources.jira !== undefined, m.incidentSources.slack !== undefined]).toEqual([true, true]);
+    await m.settings.patch("jira", 1, { enabled: false });
+    await m.settings.patch("slack", 1, { enabled: false });
+    expect([m.incidentSources.jira, m.incidentSources.slack]).toEqual([undefined, undefined]);
+  });
+
+  it("another Jira site ends what was on its way to the last one, and the routes name the new one", async () => {
+    const { m, call } = await machine(JIRA);
+    const renewed = vi.spyOn(m.jiraSync.fence, "renew");
+    await call("PUT", "/settings/credentials/env-jira", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: "another-token-0123456789" });
+    expect(renewed).not.toHaveBeenCalled();
+    await call("PUT", "/settings/credentials/env-jira", { kind: "jira", site: "other.atlassian.net", email: "me@acme.com", token: "third-token-0123456789" });
+    expect(renewed).toHaveBeenCalledTimes(1);
+    expect((await call("GET", "/jira/status")).body).toMatchObject({ configured: true, site: "https://other.atlassian.net" });
+  });
+
+  it("says in a note, and not as a problem, that git and the API hold different tokens", async () => {
+    const { call } = await machine({ GITHUB_TOKEN: OLD });
+    expect((await call("GET", "/health")).text).not.toMatch(/git pushes with/);
+    await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: OLD });
+    expect((await call("GET", "/health")).text).not.toMatch(/git pushes with/);
+    await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW });
+    const { body } = await call("GET", "/health");
+    expect(body).toMatchObject({ notes: [expect.stringMatching(/git pushes with/)] });
+    expect(String((body as { problems?: string[] }).problems ?? "")).not.toMatch(/git pushes with/);
+  });
+
+  it("triages no Slack message while the area is off, though a person refreshes the list", async () => {
+    const { m } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" });
+    await m.settings.patch("slack", 1, { enabled: false });
+    const off = await machine();
+    const queue = (off.m.slackInbox as unknown as { triageQueue: Map<string, unknown>; triaging: unknown });
+    queue.triageQueue.set("C1:1.1", { floor: null, failures: 0, notBefore: 0 });
+    await off.m.slackInbox.pollOnce(true);
+    expect([queue.triaging, queue.triageQueue.size]).toEqual([null, 1]);
+  });
+
+  it("mounts every area, stops though a pass is under way, and calls neither the database nor a service after that", async () => {
+    const { m, stop, calls } = await machine({ GITHUB_TOKEN: OLD, MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789", MACHINE_SLACK_SCOPE: "all", ...JIRA });
+    expect(m.areas.map((area) => area.id)).toContain("settings");
+    const query = vi.spyOn(m.db, "query");
+    const at = Date.now();
+    await stop();
+    expect(Date.now() - at).toBeLessThan(5_000);
+    const [asked, called] = [query.mock.calls.length, calls.length];
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect([query.mock.calls.length, calls.length]).toEqual([asked, called]);
+    expect(m.db.isInitialized).toBe(false);
+    expect(outside).toEqual([]);
+  });
+});

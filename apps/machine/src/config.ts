@@ -43,6 +43,10 @@ export interface Config {
   runnerVideoImage: string;
   /** Task worktrees go in `<worktreesDir>/<repo>/<branch>`, like `herdr worktree`. */
   worktreesDir: string;
+  /** Where the GitHub, Jira and Slack credentials stored through the API are kept (`MACHINE_CREDENTIALS_DIR`, a named volume under compose; else `<stateDir>/credentials`). */
+  credentialsDir: string;
+  /** What this build calls itself (`LUNA_VERSION`); `dev` when it was not said. */
+  version: string;
   /** Run inputs, outputs and transcripts. */
   stateDir: string;
   /** Poll GitHub issues carrying `label` in `repos` (`owner/name`) and create tasks. No repos: off. */
@@ -89,6 +93,8 @@ export interface Config {
   slackInbox: SlackInboxConfig;
   /** Jira Cloud: the site, your Atlassian email and API token. Null means Jira is off (unset, or `MACHINE_JIRA=off`). */
   jira: JiraConfig | null;
+  /** False with `MACHINE_JIRA=off`: no Jira loop runs, whatever credential is stored. */
+  jiraEnabled: boolean;
   /** Datadog, for incident detection: your API and application keys (both empty when unset), the site and a query appended to the monitor and Error Tracking searches. */
   datadog: DatadogConfig;
   /** Sentry, for incident detection: an auth token and organization, optional project slugs and the address. Null means Sentry is off. */
@@ -431,7 +437,9 @@ function checkSeccompProfile(profile: string, policyFile: string): void {
   }
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
+  // Compose passes a variable you did not set as an empty one: empty is unset, for every variable alike.
+  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined && value.trim() !== ""));
   const port = env.MACHINE_PORT === undefined ? DEFAULT_PORT : Number(env.MACHINE_PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error(`MACHINE_PORT must be a port number, got "${env.MACHINE_PORT}"`);
@@ -600,6 +608,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     runnerVideoImage: env.RUNNER_VIDEO_IMAGE ?? "hardness-runner-video:dev",
     worktreesDir: env.WORKTREES_DIR ?? join(home, "Developer", "worktrees"),
     stateDir,
+    credentialsDir: credentialsDirFrom(env, stateDir),
+    version: versionFrom(env),
     githubPoll: { repos, intervalMs: pollSeconds * 1000, label: env.MACHINE_GITHUB_LABEL ?? "ready-for-agent" },
     githubPrs: { enabled: env.MACHINE_GITHUB_PRS !== "off", intervalMs: prsSeconds * 1000, allIntervalMs: prsAllSeconds * 1000 },
     shipPoll: { intervalMs: shipSeconds === null ? null : shipSeconds * 1000 },
@@ -630,6 +640,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       scope: slackScope,
     },
     jira,
+    jiraEnabled: env.MACHINE_JIRA !== "off",
     sentry,
     datadog: { apiKey: ddApiKey, appKey: ddAppKey, site: normaliseSite(env.MACHINE_DATADOG_SITE ?? "datadoghq.com") || "datadoghq.com", scope: (env.MACHINE_DATADOG_SCOPE ?? "").trim() },
     sla,
@@ -646,6 +657,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     sandboxPolicy: sandboxPolicyFrom(env, home),
     mcp: mcpServersFrom(env, home),
   };
+}
+
+/** `MACHINE_CREDENTIALS_DIR`, an absolute path; else `credentials` in the state dir. */
+export function credentialsDirFrom(env: NodeJS.ProcessEnv, stateDir: string): string {
+  const dir = env.MACHINE_CREDENTIALS_DIR?.trim();
+  if (!dir) return join(stateDir, "credentials");
+  if (!isAbsolute(dir)) throw new Error(`MACHINE_CREDENTIALS_DIR must be an absolute path, got "${dir}"`);
+  return dir;
+}
+
+function versionFrom(env: NodeJS.ProcessEnv): string {
+  const version = env.LUNA_VERSION?.trim() ?? "";
+  return /^[\w.+-]{1,64}$/.test(version) ? version : "dev";
 }
 
 /** An http(s) URL with no whitespace, angle bracket or quote, without its trailing slash; null for anything else. */

@@ -100,6 +100,57 @@ services:
       LMNR_HTTP_PORT: ${LMNR_HTTP_PORT:-8000}
       LMNR_GRPC_PORT: ${LMNR_GRPC_PORT:-8001}
       MACHINE_TRACES: ${MACHINE_TRACES:-}
+      # The rest of what the machine reads (docs/configuration.md "Environment"): empty is unset, so each keeps its own default.
+      # Left out on purpose: the engines' keys (`~/.config/hardness` is mounted below, so a key exported in your shell for something else never
+      # becomes what Luna spends), GITHUB_TOKEN (GH_TOKEN above is the one git uses too), and MACHINE_SANDBOX_POLICY and MACHINE_MCP_SERVERS
+      # (host paths; their default files are in the mounted folder).
+      MACHINE_ACCESS_REVIEW: ${MACHINE_ACCESS_REVIEW:-}
+      MACHINE_COMPLIANCE_EVIDENCE: ${MACHINE_COMPLIANCE_EVIDENCE:-}
+      MACHINE_DATADOG_API_KEY: ${MACHINE_DATADOG_API_KEY:-}
+      MACHINE_DATADOG_APP_KEY: ${MACHINE_DATADOG_APP_KEY:-}
+      MACHINE_DATADOG_SCOPE: ${MACHINE_DATADOG_SCOPE:-}
+      MACHINE_DATADOG_SITE: ${MACHINE_DATADOG_SITE:-}
+      MACHINE_DECISIONS: ${MACHINE_DECISIONS:-}
+      MACHINE_DECISIONS_MAX_MB: ${MACHINE_DECISIONS_MAX_MB:-}
+      MACHINE_DECISIONS_RETENTION_DAYS: ${MACHINE_DECISIONS_RETENTION_DAYS:-}
+      MACHINE_ECONOMY: ${MACHINE_ECONOMY:-}
+      MACHINE_EGRESS: ${MACHINE_EGRESS:-}
+      MACHINE_EGRESS_ENGINE_HOSTS: ${MACHINE_EGRESS_ENGINE_HOSTS:-}
+      MACHINE_ENGINE_RELAY: ${MACHINE_ENGINE_RELAY:-}
+      MACHINE_GITHUB_POLL_INTERVAL: ${MACHINE_GITHUB_POLL_INTERVAL:-}
+      MACHINE_GITHUB_PRS: ${MACHINE_GITHUB_PRS:-}
+      MACHINE_GITHUB_PRS_ALL_INTERVAL: ${MACHINE_GITHUB_PRS_ALL_INTERVAL:-}
+      MACHINE_GITHUB_PRS_INTERVAL: ${MACHINE_GITHUB_PRS_INTERVAL:-}
+      MACHINE_GRAPH_INTERVAL: ${MACHINE_GRAPH_INTERVAL:-}
+      MACHINE_GROUND_TRUTH: ${MACHINE_GROUND_TRUTH:-}
+      MACHINE_INCIDENTS: ${MACHINE_INCIDENTS:-}
+      MACHINE_INCIDENT_JIRA_JQL: ${MACHINE_INCIDENT_JIRA_JQL:-}
+      MACHINE_INCIDENT_JIRA_PROJECT: ${MACHINE_INCIDENT_JIRA_PROJECT:-}
+      MACHINE_INCIDENT_SLACK_CHANNEL: ${MACHINE_INCIDENT_SLACK_CHANNEL:-}
+      MACHINE_MANAGER_WIKI_REPO: ${MACHINE_MANAGER_WIKI_REPO:-}
+      MACHINE_MAX_PER_STAGE: ${MACHINE_MAX_PER_STAGE:-}
+      MACHINE_PUBLIC_URL: ${MACHINE_PUBLIC_URL:-}
+      MACHINE_RETENTION_DAYS: ${MACHINE_RETENTION_DAYS:-}
+      MACHINE_SENTRY_ORG: ${MACHINE_SENTRY_ORG:-}
+      MACHINE_SENTRY_PROJECTS: ${MACHINE_SENTRY_PROJECTS:-}
+      MACHINE_SENTRY_TOKEN: ${MACHINE_SENTRY_TOKEN:-}
+      MACHINE_SENTRY_URL: ${MACHINE_SENTRY_URL:-}
+      MACHINE_SHIP_POLL_INTERVAL: ${MACHINE_SHIP_POLL_INTERVAL:-}
+      MACHINE_SLACK_CHANNEL: ${MACHINE_SLACK_CHANNEL:-}
+      MACHINE_SLACK_INBOX_INTERVAL: ${MACHINE_SLACK_INBOX_INTERVAL:-}
+      MACHINE_SLACK_SCOPE: ${MACHINE_SLACK_SCOPE:-}
+      MACHINE_SLACK_TOKEN: ${MACHINE_SLACK_TOKEN:-}
+      MACHINE_SLA_CYCLE: ${MACHINE_SLA_CYCLE:-}
+      MACHINE_SLA_GATE: ${MACHINE_SLA_GATE:-}
+      MACHINE_STATUS_REPORT: ${MACHINE_STATUS_REPORT:-}
+      MACHINE_STATUS_REPORT_DAY: ${MACHINE_STATUS_REPORT_DAY:-}
+      MACHINE_STATUS_SLACK_CHANNEL: ${MACHINE_STATUS_SLACK_CHANNEL:-}
+      MACHINE_THREAD_REPLIES: ${MACHINE_THREAD_REPLIES:-}
+      MACHINE_VULN_TRIAGE: ${MACHINE_VULN_TRIAGE:-}
+      # What this build calls itself on /health (`pnpm start` passes `git describe`).
+      LUNA_VERSION: ${LUNA_VERSION:-}
+      # Credentials entered over the API: the `credentials` volume, mounted into this container alone.
+      MACHINE_CREDENTIALS_DIR: /var/lib/luna/credentials
       RUNNER_IMAGE: ${RUNNER_IMAGE:-hardness-runner:dev}
       RUNNER_QA_IMAGE: ${RUNNER_QA_IMAGE:-hardness-runner-qa:dev}
       RUNNER_VIDEO_IMAGE: ${RUNNER_VIDEO_IMAGE:-hardness-runner-video:dev}
@@ -132,6 +183,8 @@ services:
       - ${HOME}/.config/hardness:/root/.config/hardness:ro
       # Read-write: a run that refreshed the Codex token writes it back (a temp file, then a rename).
       - ${CODEX_HOME:-${HOME}/.codex}:/root/.codex-host
+      # Never a folder of your home, so no session reads it as a file; `docker compose down` keeps it (docs/configuration.md "Credentials entered over the API").
+      - credentials:/var/lib/luna/credentials
 
   # Laminar (laminar.sh, Apache 2.0): traces of every stage and pack run, and the replay evals'
   # scorecards, in a UI at http://localhost:5667. `pnpm start` brings it up before the machine (and
@@ -307,6 +360,7 @@ configs:
 
 volumes:
   pgdata:
+  credentials:
   lmnr-pgdata:
   lmnr-clickhouse-data:
   lmnr-clickhouse-logs:

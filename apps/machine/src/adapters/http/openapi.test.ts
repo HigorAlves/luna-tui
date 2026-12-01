@@ -9,6 +9,7 @@ import { Pipeline } from "../../application/pipeline.ts";
 import { StubStages } from "../../application/stages/stubs.ts";
 import { freshTestDatabase } from "../../test/database.ts";
 import { type ApiAccess, createApp } from "./app.ts";
+import { buildAreas, unusedMachine } from "../../bootstrap/areas/index.ts";
 import { Bus } from "./bus.ts";
 
 let db: DataSource;
@@ -29,7 +30,7 @@ const everything = (access: ApiAccess = locked) =>
   createApp({
     db, pipeline, bus: new Bus(), access,
     repoHealth: async () => [], approveBase: async () => ({ ok: true }), economy: unused, backlog: unused, tickets: unused, compliance: unused,
-    stubs: new StubStages(), pulls: unused, prTasks: unused, taskDiff: unused, slack: unused, jira: unused, mcp: unused, runs: unused, configProofs: unused,
+    stubs: new StubStages(), pulls: unused, prDesk: unused, prTasks: unused, taskDiff: unused, slack: unused, jira: unused, mcp: unused, runs: unused, configProofs: unused, areas: buildAreas(unusedMachine()),
   });
 
 interface OpenApiDocument {

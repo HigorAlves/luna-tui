@@ -1,0 +1,58 @@
+// The machine's ground: the database migrated, every repository's policy, run traces, and what decisions leave behind.
+import { FACTORY_DEFAULTS } from "@hardness/contracts";
+import { homedir } from "node:os";
+import { basename, join } from "node:path";
+import { configureMachineRepos, configureWorkspacesDir } from "../adapters/git/machine-repo.ts";
+import { createDataSource, poolSizeFor } from "../adapters/persistence/data-source.ts";
+import { DecisionLog } from "../application/decision-log.ts";
+import { DecisionTruth } from "../application/decision-truth.ts";
+import { useTruthSecrets } from "../application/ground-truth.ts";
+import type { LearningPolicy } from "../application/pack-runs.ts";
+import { PolicyStore } from "../application/policy.ts";
+import { sandboxPolicyNotes } from "../config.ts";
+import { machineSecrets } from "./machine-secrets.ts";
+import { watchLaminar } from "./telemetry.ts";
+import type { Machine } from "./machine.ts";
+
+export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "policies" | "telemetry" | "decisionLog" | "decisionTruth" | "repoKeepsTruth" | "learningOf">> {
+  const { config } = m;
+  // Each card has a git directory of the machine's own here, never mounted into a container.
+  configureMachineRepos(join(config.stateDir, "repos"));
+  configureWorkspacesDir(config.worktreesDir);
+  const db = createDataSource(config.databaseUrl, poolSizeFor(config.maxConcurrentTasks));
+  await db.initialize();
+  const applied = await db.runMigrations();
+  if (applied.length > 0) {
+    console.log(`applied migrations: ${applied.map((m) => m.name).join(", ")}`);
+  }
+
+  /** Every repo's luna.yaml (or older PIPELINE.md), read on demand; shared so a bad edit warns once. */
+  for (const line of sandboxPolicyNotes(config.sandboxPolicy).warnings) console.warn(line);
+  const policies = new PolicyStore({ machinePolicy: config.sandboxPolicy });
+  /** Run traces: a local Laminar (`MACHINE_TRACES`, `LMNR_*`); the no-op without a key. Built before
+   *  the pipeline so the first stage run after boot is traced. */
+  const tracesOffWhy = process.env.MACHINE_TRACES?.trim() ? "MACHINE_TRACES=off" : "no trace key";
+  const telemetry = await watchLaminar(config.traces, { timer: true, reason: tracesOffWhy });
+  if (config.traces.mode === "off") console.log(`traces off: ${tracesOffWhy}; decision records and ground truth are still kept`);
+  /** What each decision pack call leaves (context, answer, verdicts), for evals; off with MACHINE_DECISIONS=off. */
+  const decisionLog = new DecisionLog({ stateDir: config.stateDir, enabled: config.decisions.enabled });
+  /** What later facts say a decision should have been, written onto its record; each is a `decision.truth` event on the task. */
+  // Every ground-truth file passes the machine's secret values and the token shapes before it is written.
+  useTruthSecrets(() => machineSecrets(config, process.env, homedir(), m.serviceCredentials.secrets()));
+  const decisionTruth = new DecisionTruth(decisionLog, {
+    // `learning.truth: false` in a card's repository: nothing is learned from that card.
+    allowed: async (fact) => (fact.taskId ? (await learningOf(fact.taskId)).learning.truth : fact.repoPath ? repoKeepsTruth(fact.repoPath) : true), told: async (e) => void (e.taskId && (await m.pipeline.logDecisionTruth(e.taskId, e))) });
+  // The machine looks for the collector again by itself and says each change; only the note on the default mode is said here.
+  if (config.traces.mode !== "off" && config.traces.note) console.log(config.traces.note);
+  /** False when a repository's `luna.yaml` says `learning.truth: false`; true when it says nothing or cannot be read. */
+  async function repoKeepsTruth(repoPath: string): Promise<boolean> {
+    return (await policies.for(repoPath).catch(() => null))?.factory.learning.truth ?? true;
+  }
+  /** A card's repository: its folder name and the `learning` section of its `luna.yaml`; the defaults for a call that names no card or a card with no repository. */
+  async function learningOf(taskId: string | undefined): Promise<{ repo: string | null; learning: LearningPolicy }> {
+    const repoPath = taskId ? (await m.pipeline.get(taskId).catch(() => null))?.repoPath ?? null : null;
+    if (!repoPath) return { repo: null, learning: FACTORY_DEFAULTS.learning };
+    return { repo: basename(repoPath), learning: (await policies.for(repoPath)).factory.learning };
+  }
+  return { db, policies, telemetry, decisionLog, decisionTruth, repoKeepsTruth, learningOf };
+}

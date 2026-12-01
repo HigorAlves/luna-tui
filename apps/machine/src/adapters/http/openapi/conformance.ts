@@ -41,7 +41,10 @@ export function responseConformance(app: OpenAPIHono, report: (violation: Violat
   };
   return async (c, next) => {
     await next();
-    const handler = matchedRoutes(c).filter((route) => route.method !== "ALL").at(-1);
+    // The handler that answered; when the door or a middleware did, the route it stood before. Two routes may match one path (`/settings/credentials` and `/settings/{area}`).
+    const matched = matchedRoutes(c);
+    const ran = matched[c.req.routeIndex];
+    const handler = ran && ran.method !== "ALL" ? ran : matched.filter((route) => route.method !== "ALL").at(-1);
     if (!handler || DOCS_PATHS.has(handler.path)) return;
     const route = `${handler.method} ${handler.path.replace(/:(\w+)/g, "{$1}")}`;
     const responses = routes().get(route);

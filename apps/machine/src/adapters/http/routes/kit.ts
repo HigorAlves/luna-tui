@@ -1,5 +1,5 @@
 // What the route modules share: the error helpers, the body parser, the id checks and the inputs only a route reads.
-import type { GitHubError } from "../../../application/github.ts";
+import { type GitHubError, RepositoryMovedError } from "../../../application/github.ts";
 import { type ApiError, EngineId, TaskSource } from "@hardness/contracts";
 import { TicketChatContext, ForemanContext } from "@hardness/contracts";
 import { realpath } from "node:fs/promises";
@@ -54,14 +54,16 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const CLIENT_CLOSED = 499;
 
 /** An error answer. The status stays its literal type, so an OpenAPI route's handler type-checks it against the statuses the route declares. */
-export const fail = <S extends 400 | 404 | 409 | 422 | 429 | 500 | 502 | 503 | typeof CLIENT_CLOSED>(c: Context, status: S, error: string, message: string, extra: Record<string, unknown> = {}) =>
+export const fail = <S extends 400 | 401 | 404 | 409 | 422 | 428 | 429 | 500 | 502 | 503 | typeof CLIENT_CLOSED>(c: Context, status: S, error: string, message: string, extra: Record<string, unknown> = {}) =>
   c.json<ApiError, S & ContentfulStatusCode>({ error, message, ...extra }, status as S & ContentfulStatusCode);
 
 /** GitHub refused (the error carries its status): a rate limit is 429 `github_rate_limited`, a refused token 502
  *  `github_unauthorized`, anything else 502 `github_failed`, each in GitHub's words. Never 500: the machine did not fail. */
-export function githubRefusal(c: Context, { status, message, graphqlType }: GitHubError) {
+export function githubRefusal(c: Context, error: GitHubError) {
+  const { status, message, graphqlType } = error;
   if (status === 429 || (status === 403 && /rate limit/i.test(message)) || graphqlType === "RATE_LIMITED" || graphqlType === "RATE_LIMIT") return fail(c, 429, "github_rate_limited", message);
   if (status === 401) return fail(c, 502, "github_unauthorized", message);
+  if (error instanceof RepositoryMovedError) return fail(c, 502, "repository_moved", message);
   return fail(c, 502, "github_failed", message);
 }
 
@@ -106,7 +108,7 @@ export function checkStages(stages: Parameters<typeof taskStagesProblem>[0]): vo
 export type Serialize = (row: TaskRow, usage?: { spentUsd: number; workedMs: number } | null) => Promise<Task>;
 
 /** What every route module gets: the app's dependencies with their defaults applied, and `serialize`. */
-export type RouteDeps = Omit<AppDeps, "credentials" | "engineBudgets" | "repoSignals" | "knownRepos" | "chatRepos" | "clock" | "problems" | "access"> & {
+export type RouteDeps = Omit<AppDeps, "credentials" | "engineBudgets" | "repoSignals" | "knownRepos" | "chatRepos" | "clock" | "problems" | "access" | "areas"> & {
   credentials: Pick<Credentials, "check">;
   engineBudgets: Pick<EngineBudgetWatch, "standings">;
   repoSignals: RepoSignals;

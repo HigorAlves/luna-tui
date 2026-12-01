@@ -5,6 +5,7 @@
 // classification kept on it.
 import { classificationLine } from "@hardness/contracts";
 
+import { Fence, type Pass, isFenced } from "./fence.ts";
 import { type IssueClassifier, confidentQuestion } from "./classify.ts";
 import type { GitHub } from "./github.ts";
 import { canonicalTicketOf } from "../domain/ticket.ts";
@@ -38,7 +39,17 @@ export function parseChecklist(body: string): string[] {
   return items;
 }
 
+type Issue = Awaited<ReturnType<GitHub["listReadyIssues"]>>[number];
+
+/** A pass's own ports: bound to one client, and shut once the pass is stopped. */
+type On = Pick<GitHubIntakeOptions, "pipeline" | "github" | "classifier" | "tickets"> & { pass: Pass };
+
 export class GitHubIntake {
+  readonly fence = new Fence();
+  private running: Promise<void> | null = null;
+  private readonly passes = new Set<Promise<void>>();
+  /** Issues a pass is on now: one that hangs past a stop is not taken up beside it by the next run. */
+  private readonly taken = new Set<string>();
   private timer: NodeJS.Timeout | undefined;
   private warnedAuth = false;
   /** Issues declined as questions, `owner/name#n`: not classified nor told again. */
@@ -48,7 +59,7 @@ export class GitHubIntake {
 
   constructor(private readonly options: GitHubIntakeOptions) {}
 
-  /** Polls now, then on every interval. Never throws. */
+  /** Polls now, then on every interval. Never throws. May be called again after `stop`; what was declined and held is still known. */
   start(): void {
     if (this.timer) return;
     const tick = () => void this.pollOnce().catch((error: unknown) => console.warn("github intake: poll failed", error));
@@ -60,23 +71,48 @@ export class GitHubIntake {
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
+    this.fence.renew();
+    this.running = null;
   }
 
-  async pollOnce(): Promise<void> {
+  /** Resolves once every pass under way has ended, those of a run before included. */
+  async settled(): Promise<void> {
+    while (this.passes.size > 0) await Promise.allSettled([...this.passes]);
+  }
+
+  /** One pass; a pass already running is shared. */
+  pollOnce(): Promise<void> {
+    if (!this.running) {
+      const { pipeline, github, classifier, tickets } = this.options;
+      const pass = this.fence.pass();
+      const on: On = { pass, pipeline: pass.guard(pipeline), github: pass.guard(github), classifier: classifier && pass.guard(classifier), tickets: tickets && pass.guard(tickets) };
+      const run: Promise<void> = this.pass(on).finally(() => {
+        this.passes.delete(run);
+        if (this.running === run) this.running = null;
+      });
+      this.running = run;
+      this.passes.add(run);
+    }
+    return this.running;
+  }
+
+  private async pass(on: On): Promise<void> {
     for (const repo of this.options.repos) {
       try {
-        await this.pollRepo(repo);
+        await this.pollRepo(repo, on);
       } catch (error) {
+        if (isFenced(error)) return;
         console.warn(`github intake: ${repo}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
   }
 
-  private async pollRepo(repo: string): Promise<void> {
-    let issues;
+  private async pollRepo(repo: string, on: On): Promise<void> {
+    let issues: Issue[];
     try {
-      issues = await this.options.github.listReadyIssues(repo, this.options.label);
+      issues = await on.github.listReadyIssues(repo, this.options.label);
     } catch (error) {
+      if (isFenced(error)) throw error;
       const message = error instanceof Error ? error.message : String(error);
       if (/auth|token|401|403/i.test(message)) {
         if (this.warnedAuth) return;
@@ -90,35 +126,48 @@ export class GitHubIntake {
     }
     for (const issue of issues) {
       const ref = `${repo}#${issue.number}`;
-      if (this.declined.has(ref) || (await this.options.pipeline.findBySource(repo, issue.number))) continue;
-      const body = issue.body ?? "";
-      if (this.options.tickets && !(await this.options.ticketsAuto?.(repoPath).catch(() => false))) {
-        if (this.held.has(ref)) continue;
-        const asked = (await this.options.classifier?.classify({ title: issue.title, description: body, labels: issue.labels ?? [], source: issue.url }).catch(() => null)) ?? null;
-        await this.options.tickets.ingest(canonicalTicketOf({ tool: "github", slug: repo, issue }), { repoPath, question: confidentQuestion(asked) });
-        this.held.add(ref);
-        continue;
+      if (this.taken.has(ref) || this.declined.has(ref)) continue;
+      this.taken.add(ref);
+      try {
+        // Asked once the issue is taken: a card that another pass was making is there by now.
+        if (await on.pipeline.findBySource(repo, issue.number)) continue;
+        await this.consider(repo, ref, issue, repoPath, on);
+      } finally {
+        this.taken.delete(ref);
       }
-      const classification = (await this.options.classifier?.classify({ title: issue.title, description: body, labels: issue.labels ?? [], source: issue.url })) ?? null;
-      if (confidentQuestion(classification)) {
-        this.declined.add(ref);
-        const line = classificationLine(classification);
-        await this.options.github.commentOnIssue(repo, issue.number, `Not for an agent: it reads as a question, not a change (${line}).`).catch((error: unknown) => {
-          console.warn(`github intake: comment on ${ref} failed: ${error instanceof Error ? error.message : String(error)}`);
-        });
-        console.log(`github intake: ${ref} not for an agent: classified as a question (${line})`);
-        continue;
-      }
-      const task = await this.options.pipeline.createTask({
-        title: issue.title,
-        description: body,
-        criteria: parseChecklist(body),
-        repoPath,
-        source: { kind: "github", repo, number: issue.number, url: issue.url, ...(issue.authorAssociation ? { authorAssociation: issue.authorAssociation } : {}), ...((issue.labels ?? []).length > 0 ? { labels: (issue.labels ?? []).slice(0, 50).map((l) => l.slice(0, 100)) } : {}) },
-        ...(issue.author ? { reporter: { id: issue.author, channel: "github" } } : {}),
-        // The card's classification is triage's: intake's reading only routed a report.
-      });
-      console.log(`github intake: ${repo}#${issue.number} -> task ${task.id}`);
     }
+  }
+
+  private async consider(repo: string, ref: string, issue: Issue, repoPath: string | null, on: On): Promise<void> {
+    const body = issue.body ?? "";
+    if (on.tickets && !(await this.options.ticketsAuto?.(repoPath).catch(() => false))) {
+      if (this.held.has(ref)) return;
+      const asked = (await on.classifier?.classify({ title: issue.title, description: body, labels: issue.labels ?? [], source: issue.url }).catch(() => null)) ?? null;
+      await on.tickets.ingest(canonicalTicketOf({ tool: "github", slug: repo, issue }), { repoPath, question: confidentQuestion(asked) });
+      on.pass.check();
+      this.held.add(ref);
+      return;
+    }
+    const classification = (await on.classifier?.classify({ title: issue.title, description: body, labels: issue.labels ?? [], source: issue.url })) ?? null;
+    if (confidentQuestion(classification)) {
+      on.pass.check();
+      this.declined.add(ref);
+      const line = classificationLine(classification);
+      await on.github.commentOnIssue(repo, issue.number, `Not for an agent: it reads as a question, not a change (${line}).`).catch((error: unknown) => {
+        console.warn(`github intake: comment on ${ref} failed: ${error instanceof Error ? error.message : String(error)}`);
+      });
+      console.log(`github intake: ${ref} not for an agent: classified as a question (${line})`);
+      return;
+    }
+    const task = await on.pipeline.createTask({
+      title: issue.title,
+      description: body,
+      criteria: parseChecklist(body),
+      repoPath,
+      source: { kind: "github", repo, number: issue.number, url: issue.url, ...(issue.authorAssociation ? { authorAssociation: issue.authorAssociation } : {}), ...((issue.labels ?? []).length > 0 ? { labels: (issue.labels ?? []).slice(0, 50).map((l) => l.slice(0, 100)) } : {}) },
+      ...(issue.author ? { reporter: { id: issue.author, channel: "github" } } : {}),
+      // The card's classification is triage's: intake's reading only routed a report.
+    });
+    console.log(`github intake: ${repo}#${issue.number} -> task ${task.id}`);
   }
 }
