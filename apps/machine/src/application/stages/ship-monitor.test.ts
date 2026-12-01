@@ -2143,6 +2143,20 @@ describe("who the machine is, when it cannot be read", () => {
     expect((await loadCursor(stateDir, "t1"))?.seen ?? []).toEqual([]);
   });
 
+  it("asks again at each poll: an account added during the watch is the machine's own from the next poll on", async () => {
+    let logins = ["me"];
+    let polls = 0;
+    const world = loopWorld({ choices: { event_class: "noise" } });
+    const act = (n: number, actor: string) => commentAct({ id: `review_comment:${n}`, actor, at: `2026-11-04T12:0${n}:00Z` });
+    const { run } = review(world, {
+      selfLogins: async () => logins,
+      prMerged: async () => (++polls < 4 ? open : merged),
+      prActivity: async () => (polls === 1 ? [act(1, "bo")] : ((logins = ["me", "me-at-work"]), [act(1, "bo"), act(2, "Me-At-Work")])),
+    });
+    await run();
+    expect(world.decide.mock.calls.filter((c) => c[0] === "event_class").map((c) => (c[1] as { event: { actor: string } }).event.actor)).toEqual(["bo"]);
+  });
+
   it("reads them once it is known again", async () => {
     let down = true;
     const first = review(loopWorld(), { selfLogins: async () => (down ? Promise.reject(new GitHubError("Bad credentials", 401)) : ["me"]) });

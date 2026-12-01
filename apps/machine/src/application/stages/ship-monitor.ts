@@ -303,9 +303,11 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     /** The poll under way: every call that leaves the machine goes through it, so one that was stopped reaches nothing more. Each poll begins its own. */
     let tracked = new TrackedPass(fence.pass());
     let gh: GitHub = deps.github;
+    let me: Self | null = null;
     let loop: ReviewLoop | undefined;
     const begin = () => {
       tracked = new TrackedPass(fence.pass());
+      me = null;
       gh = tracked.guard(onePassOf(deps.github, tracked.pass));
       const given = deps.loop;
       loop = given && {
@@ -378,7 +380,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       };
     };
     type Facts = ReturnType<typeof fromGraphQl>;
-    let me: Self | null = null;
+    /** Asked once a poll and never kept for the watch, which may last for days: an account added or removed meanwhile counts. */
     const self = async () => (me ??= selfOf(await gh.selfLogins()));
     const settle = () => settleDecisions({ ...deps, github: gh, ...(deps.truth ? { truth: tracked.guard(deps.truth) } : {}) }, task.id, cursor, slug, number);
     const fixDeps = (): FixDeps => ({ github: gh, loop: loop!, policies: deps.policies, evidence: deps.evidence, stateDir: deps.stateDir, ...(deps.buildTests ? { buildTests: deps.buildTests } : {}) });
