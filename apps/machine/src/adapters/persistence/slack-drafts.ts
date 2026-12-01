@@ -24,6 +24,10 @@ export class PgDraftStore implements DraftStore {
           const [r] = await m.query("select * from slack_drafts where thread = $1 and status = 'waiting' for update", [t]);
           return r ? rowOf(r) : null;
         },
+        get: async (id) => {
+          const [r] = await m.query("select * from slack_drafts where id = $1", [id]);
+          return r ? rowOf(r) : null;
+        },
         insert: async (d) => {
           await m.query(
             `insert into slack_drafts (id, thread, channel, thread_ts, kind, status, text, original, card_id, private, created_at, expires_at, decided_at, history, records) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,

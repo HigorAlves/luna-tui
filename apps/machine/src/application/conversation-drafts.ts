@@ -33,6 +33,8 @@ export const CLAIM_MS = 5 * 60_000;
 export interface DraftTx {
   /** The thread's waiting draft, locked for this transaction. */
   waiting(thread: string): Promise<DraftRow | null>;
+  /** Any draft, read on the transaction's own connection: the ones that wait for the thread's lock may hold every other. */
+  get(id: string): Promise<DraftRow | null>;
   insert(row: DraftRow): Promise<void>;
   update(id: string, patch: Partial<DraftRow>): Promise<void>;
 }
@@ -113,7 +115,7 @@ export class ConversationDrafts {
     for (const candidate of await this.store.allPosting()) {
       if (this.claimedAt(candidate) > now.getTime() - CLAIM_MS) continue;
       await this.store.transaction(candidate.thread, async (tx) => {
-        const current = await this.store.get(candidate.id);
+        const current = await tx.get(candidate.id);
         if (!current || current.status !== "posting") return;
         await tx.update(current.id, { status: "unknown", decidedAt: now, history: [...current.history, { at: now.toISOString(), did: "unknown" }] });
         done.push({ ...current, status: "unknown", decidedAt: now });
@@ -174,7 +176,7 @@ export class ConversationDrafts {
     const thread = (await this.store.get(id))?.thread;
     if (!thread) return null;
     return this.store.transaction(thread, async (tx) => {
-      const current = await this.store.get(id);
+      const current = await tx.get(id);
       if (!current || current.status !== "posting") return null;
       const same = text === current.text;
       const patch: Partial<DraftRow> = same
@@ -190,7 +192,7 @@ export class ConversationDrafts {
     const thread = (await this.store.get(id))?.thread;
     if (!thread) return;
     await this.store.transaction(thread, async (tx) => {
-      const current = await this.store.get(id);
+      const current = await tx.get(id);
       if (current?.status === "posting") await tx.update(id, { status: "waiting", history: [...current.history, { at: this.now().toISOString(), did: "released" }] });
     });
   }
@@ -235,6 +237,7 @@ export class MemoryDraftStore implements DraftStore {
     const run = previous.then(() =>
       fn({
         waiting: async (t) => this.rows.find((r) => r.thread === t && r.status === "waiting") ?? null,
+        get: (id) => this.get(id),
         insert: async (row) => void this.rows.push(row),
         update: async (id, patch) => {
           const row = this.rows.find((r) => r.id === id);
