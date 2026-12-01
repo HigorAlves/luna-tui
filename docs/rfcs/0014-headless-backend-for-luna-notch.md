@@ -71,7 +71,7 @@ In this RFC, "the backend" is the machine (`apps/machine`). The [contract](./001
 
 Rules:
 
-- The backend talks to GitHub, Jira and Slack for every ticket, whatever its source.
+- The backend talks to GitHub, Jira and Slack for every ticket, whatever its source, except old `notch` rows.
 - The backend runs on this Mac at `127.0.0.1`. The address is a setting.
 - The App Store build uses a pasted address and token (Keychain). It has no lifecycle controls.
 - The columns are the backend's eight, from the state. A drag becomes a legal action or says why not.
@@ -86,6 +86,7 @@ The full text is [0014-contract.md](./0014-contract.md). These are its main rule
 - **Ticket.** A ticket is a row of `tasks`. The planner's fields are in a 1:1 side table, so an edit of a label does not move `updated_at`. A new ticket has a new source kind, `luna`. Rows with the kind `notch` keep today's behaviour.
 - **Concurrency.** `If-Match` conflicts per field. A 409 carries the server's item, and the client never drops the user's text silently.
 - **Idempotency.** One table holds the keys of every POST that creates or sends. A send whose outcome is unknown is not sent again by itself.
+- **Clocks.** No clock answers the gates of a ticket that a session made. The user is asked to confirm this default.
 - **Sessions.** One session holds a ticket, in the new state `in_session`. The contract has its routes, its from and to table, and how each list treats it.
 - **The stream.** One cursor covers tickets and planner entities. `reset` and `instanceId` rest on rows in Postgres. Every existing message is listed as kept or replaced.
 - **Credentials.** The server mints each id. A response never contains a secret. A credential is bound to its host, and a deleted one is never replaced by the environment.
@@ -186,7 +187,7 @@ B1 fixes a gap first. `full-document.ts` and `openapi.test.ts` never pass `prDes
 |---|---|
 | B0 | This RFC, the RFC 0004 header, the "Keep the TUI's integrations" section of `CLAUDE.md` |
 | B1 Foundation | `main.ts` split into bootstrap modules, the settings and credential store (a `credentials` volume in `compose.yaml`, a backup and restore note in the docs, no migration, `make down` keeps it), hot-swappable ports, `/capabilities`, the idempotency table, the stream, logs and artifacts, `make update`. Fixes: environment passthrough in `compose.yaml`, the MCP redirect port, `prWatch` independent of `MACHINE_GITHUB_PRS` |
-| B2 GitHub | `RoutedGitHub`, the account picks, the slug on node-id calls, own comments by the set of logins, the git credential helper |
+| B2 GitHub | `RoutedGitHub`, the account picks, the slug on node-id calls, own comments by the set of logins, the git credential helper; PR comment, thread reply and resolve, check re-run, per-file patch |
 | B3 Tickets and planner | Budgets per ticket, project and day with raise; recipes; migrations, `domain/board-moves.ts`, `application/planner.ts`, session execution, batch, numbers, `task.repo`, the matrix of state and event |
 | B4 Inbox | `domain/inbox.ts` and `application/inbox.ts`, with the Rust tests ported as fixtures; notices deduplicated in Postgres |
 | B5 Jira | Several sites; issue detail, list, comment, transition, projects, statuses, import, mapping. The exclusions for `notch` rows stay |
@@ -217,7 +218,7 @@ B1 fixes a gap first. `full-document.ts` and `openapi.test.ts` never pass `prDes
 Rules for the pilot:
 
 - The step that turns a domain to the backend turns the notch's loops off and `settings/{area}.enabled` on, together. A failure of either leaves both off.
-- `JiraSync`, `GitHubBoardSync` and `AutoApproval` stop with the tickets flag. The Jira poller and import stop with the Jira flag.
+- In the notch, `JiraSync`, `GitHubBoardSync`, `AutoApproval` and the Jira import stop with the tickets flag. The Jira poller stops with the Jira flag.
 - The backend's `JiraSync` runs under the tickets area, and its Jira watch and intake under the Jira area. So wave 3 starts no loop that the notch still runs.
 - The notch retires its SwiftData board records and never deletes them.
 - The outbox holds only things that already happened, such as focus minutes and session reports.
@@ -261,7 +262,7 @@ Rules for the pilot:
 8. **Ids that collide.** A Jira key or a Slack channel id repeats across sites and workspaces. A query that forgets the site would act on another ticket. Migrations and tests cover each key in the contract's table.
 9. **One failing site blanks the rest.** Today one refused token ends a pass for all. A test fails one site and one workspace and checks the others.
 10. **A budget that cannot be raised.** An approval does not lift the ceiling today. Without Raise, a ticket loops through escalation.
-11. **A readable API token.** A session that runs commands as the user can read the API token and call the backend as the notch does. Luna never hands it over. That is not a boundary. This RFC leaves the token where it is. Moving it is open.
+11. **A readable API token.** A session that runs commands as the user can read the API token and call the backend as the notch does. Luna never hands it over. That is not a boundary. This RFC leaves the token where it is. Moving it is open, and it is in the contract's list "Frozen later".
 12. **Docker access reaches the store.** A process that can run Docker can read the credentials volume. Under `pnpm dev` the same user can read the files.
 13. **A lost volume.** `docker compose down -v` or a volume prune deletes the credentials, and the Keychain copy is gone by then. The docs say how to back them up and restore them. A backup holds the secrets in the clear.
 14. **A send with no known outcome.** A backend that stops between a send and its record answers `idempotency_pending`. A person decides, so a reply is never sent twice by itself.

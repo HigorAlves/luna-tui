@@ -30,6 +30,7 @@ The shape is `{ error, message }`, as today. A conflict adds `current`, the item
 
 | Status | `error` | When |
 |---|---|---|
+| 400 | `unknown_ref` | a batch row names a reference that is in neither the body nor an earlier key |
 | 400 | `unsupported_host` | a GitHub credential for a host other than github.com |
 | 401 | `token_required` | `/settings/credentials*` on a backend with no machine token |
 | 409 | `stale_seq` | a field that the PATCH names changed after `If-Match` |
@@ -44,6 +45,7 @@ The shape is `{ error, message }`, as today. A conflict adds `current`, the item
 | 409 | `id_taken` | the client id is in use, or was |
 | 409 | `site_required`, `workspace_required` | several are configured and the write names none |
 | 409 | `no_account` | no GitHub account is chosen for the repository |
+| 409 | `identity_taken`, `no_secret` | see Credentials |
 | 409 | `limit_too_low` | a raise that does not reach above the spend |
 | 428 | `precondition_required` | a new route misses `If-Match`, `gate` or a key |
 
@@ -53,7 +55,7 @@ A 401 for a wrong machine token stays `unauthorized`, as `apps/machine/src/adapt
 
 ### `If-Match` is per field
 
-- `If-Match` is the `seq` that the edit was made on.
+- `If-Match` is the `seq` that the edit was made on, as a bare decimal (`If-Match: 4182`), with no quotes.
 - The server refuses with 409 `stale_seq` only when a field that the PATCH names changed after that `seq`. Writes to other fields do not conflict.
 - The body is `{ error, message, current }`. `message` names the field.
 - The server keeps the `seq` at which each editable field last changed (`field_seq`, a jsonb column). A trigger fills it, so no writer is missed.
@@ -105,9 +107,15 @@ N1's `Mirror.conflicted` drops the edit today, so N1 changes it.
 | `day`, `dayOrder`, `startMinute` | `task_plan` | the day plan and the timebox; `day` is `yyyy-MM-dd` |
 | `order` | `task_plan` | a number, the place in a column |
 | `recurrenceId`, `eventRef`, `recipeId` | `task_plan` | |
-| `dependsOn` | `task_plan` | task ids |
+| `dependsOn` | the card, today | not a new field. It is the card's own, flat on the task (`task.schema.ts`), 20 at most. A batch sets it |
 | `hold` | computed | see Budgets |
 | `execution`, `session` | `tasks` | see Sessions |
+
+### `PATCH /tasks/{id}/plan-fields`
+
+- `If-Match` is required. The body has any of the `task_plan` fields, and null clears one. The answer is 200, the `Task`.
+- A `Task` carries the `task_plan` fields flat, beside the others.
+- `number`, `hold`, `dependsOn`, `execution` and `session` are not `task_plan` fields, and this route refuses them with 400.
 
 ### Numbers and projects
 
@@ -119,9 +127,11 @@ N1's `Mirror.conflicted` drops the edit today, so N1 changes it.
 ### Sources
 
 - A ticket that the notch or a session makes has the new source kind `luna`: `{ kind: "luna", by: "person" | "session" }`. It is trusted (`trustOf`).
-- It is an ordinary ticket. The machine's clocks and its Jira and Slack rules apply to it, as the settings of each domain say.
+- It is an ordinary ticket. The machine's Jira and Slack rules apply to it, as the settings of each domain say.
+- The clocks never answer a ticket with `by: "session"`. That covers `autoApprovePlans` and the automatic answers of #258. A person answers its gates. This is a default that the user is asked to confirm.
+- The clocks apply to a ticket with `by: "person"`, as the repository's `luna.yaml` says.
 - Rows with `source.kind: "notch"` keep today's behaviour. They gain no Jira or Slack write, and `jiraKey` still only names the branch.
-- The exclusions for `notch` rows stay: `fromNotch`, `NotchTaskError`, `detectJira`, the Stop at a gate (`abort`), `autoApprovePlans`, and the third one of #258 (`machineAnswers` skips a `notch` task).
+- The exclusions for `notch` rows stay: `fromNotch`, `NotchTaskError`, `detectJira`, the Stop at a gate (`abort`), `autoApprovePlans`, and the third one of #258 (`gateUntrusted` is true for a `notch` task).
 - They are removed with the TUI (B8), or later, when no open `notch` row is left. B5 and B6 keep them.
 - `JiraSync` applies to a ticket of any other source, `luna` included. It never applies to an old `notch` row.
 
@@ -135,6 +145,7 @@ N1's `Mirror.conflicted` drops the edit today, so N1 changes it.
 ### `POST /tasks/{id}/move`
 
 - The body is `{ to, gate?, confirm?, reason?, approver? }`. `to` is a column (`COLUMNS`), not a state. `If-Match` is required.
+- It answers 409 `stale_seq` only when the state, the open gate or the session changed after `If-Match`.
 - A move that is not legal answers 409 `illegal_move`, with the reason in `message`.
 - A move that decides a gate must carry `gate`. Without it the answer is 428.
 - A move that needs a note, such as a send back, must carry `reason`. Without it the answer is 400 `reason_required`.
@@ -160,12 +171,8 @@ N1's `Mirror.conflicted` drops the edit today, so N1 changes it.
 ## Idempotency and client ids
 
 - One table holds the keys: `idempotency_keys (key, route, request_hash, status, response, at)`. `(route, key)` is unique. A row lives 30 days.
-- Each POST that creates or sends takes `Idempotency-Key`. That covers:
-  - tickets, batch rows, comments, subtasks, planner entities, focus entries and jobs;
-  - Slack replies, Jira comments and issues;
-  - GitHub comments, thread replies and opened PRs.
+- The table below says which routes take `Idempotency-Key`, 1 to 200 characters.
 - Proposals and the notch's `Outbox` use the same keys. A session report carries its key as `reportKey`.
-- The key is required on a new route and optional on an existing one.
 - The same key and body answers what the first request answered. The same key with another body is 409 `idempotency_conflict`.
 - The hash covers every field sent. Today `orderHash` (`pipeline.ts`) hashes a fixed list, so a new field would not conflict. On `POST /tasks` alone, `start` stays out of the hash and defaults stay filled in, because existing retries rely on both.
 - A request that sends writes its row before it sends. If the backend stops between the two, a retry answers 409 `idempotency_pending`. It never sends a second time by itself. The client shows it, and a person decides.
@@ -173,18 +180,33 @@ N1's `Mirror.conflicted` drops the edit today, so N1 changes it.
 - A client `id` that is in `tasks` or in `task_tombstones` answers 409 `id_taken`. The key is looked at first, so a retry of the same request still answers the task.
 - `task_tombstones.id` is the primary key, so a reused id would make its second delete fail. A tombstone lives 30 days, as a key does.
 
+| Key | Routes |
+|---|---|
+| Required (new) | `POST /tasks/{id}/comments`, `POST /tasks/{id}/subtasks`, `POST /planner/{entity}`, `POST /jobs`, the GitHub PR comment, thread reply and check re-run, and each new Jira or Slack route that creates or sends (B5, B6) |
+| Optional (exist today) | `POST /tasks`, `POST /backlog`, `POST /slack/items/{id}/reply`, `POST /slack/items/{id}/task`, `POST /slack/watches`, `POST /tasks/{id}/jira/create`, `POST /tasks/{id}/questions/post`, `POST /tasks/{id}/findings`, `POST /tickets/{key}/card`, `POST /github/pr`, `POST /github/prs/{owner}/{name}/{number}/actions` |
+| In the body | `POST /tasks/batch` (`idempotencyKey` of a row), `PATCH /tasks/{id}/session` (`reportKey`) |
+| None | `POST /tasks/{id}/session` and `handoff` (`sessionId` decides), `POST /tasks/{id}/move` and `decision` (`gate` and `If-Match` decide), `POST /settings/credentials` (`identity_taken` decides, and the table keeps no hash of a secret) |
+
 ### `POST /tasks/batch`
 
 The body is `{ tickets: [{ ref, id, idempotencyKey, …, dependsOnRefs?, start? }] }`, with 50 rows at most. The answer is 201:
 
 ```json
-{ "tickets": [{ "ref": "a", "id": "…", "number": 14, "created": true, "start": { "ok": false, "error": "local_session", "message": "…" } }] }
+{ "tickets": [
+  { "ref": "a", "id": "…", "number": 14, "created": true, "start": { "ok": true, "state": "triage" } },
+  { "ref": "b", "id": "…", "number": 15, "created": true, "start": { "ok": false, "error": "no_checkout", "message": "…" } } ] }
 ```
 
+- The batch takes no `Idempotency-Key` header. Each row has its own `idempotencyKey`, in the scope of `POST /tasks`. So the same row alone on `POST /tasks` answers the same ticket.
+- `ref`, `start` and `dependsOnRefs` stay out of the hash.
 - The create is one transaction: all rows or none.
-- A row whose key and body already made a ticket answers it with `created: false`. A conflict in one row refuses the batch, and `message` names its `ref`.
+- A row whose key and body already made a ticket answers it with `created: false`. Its references are not resolved again. A conflict in one row refuses the batch, and `message` names its `ref`.
+- A reference names a `ref` of the body, else a ticket made before under that value as its key. A client that uses a row's key as its `ref` can drop a row that was created. Any other reference is 400 `unknown_ref`.
+- The references become the `dependsOn` of the new card.
 - A retry of the same batch is safe. A retry with fewer rows is safe as well.
-- Starts run after the commit, one for each row. `start` is null for a row that did not ask.
+- Starts run after the commit, one for each row. `start` is null for a row that did not ask. Else it is `{ ok: true, state }` or `{ ok: false, error, message }`.
+- A row that is past `draft` answers `ok: true`, with its state. A start that stops at a gate is `ok: true`. So is one that waits for a dependency: its state is `draft`, and it starts by itself later.
+- A row whose repository has no checkout answers `no_checkout`.
 
 ## Sessions
 
@@ -196,17 +218,17 @@ The body is `{ tickets: [{ ref, id, idempotencyKey, …, dependsOnRefs?, start? 
 ```
 
 - It never carries a path.
-- `agent` is `claude-code` or `codex`. `stage` is `Plan`, `Build`, `Verify`, `Evidence` or `Ship`. `status` is `working`, `waiting`, `done` or `failed`.
+- `agent` is `claude-code`, `codex` or `apple`. `stage` is `Plan`, `Build`, `Verify`, `Evidence` or `Ship`. `status` is `working`, `waiting`, `done` or `failed`.
 - `checks` is `{ state, passed, total }`. `costUsd` is the total so far, not a difference.
 
 ### Routes
 
 | Route | Body | Answers |
 |---|---|---|
-| `POST /tasks/{id}/session` | `{ sessionId, agent, client }` | 201. The same `sessionId` again: 200. Another session holds it: 409 `session_held`. Wrong state: 409 `invalid_transition` |
-| `PATCH /tasks/{id}/session` | `{ sessionId, stage?, status?, summary?, pr?, checks?, costUsd?, reportKey }` | 200. A wrong id, or no session: 409 `session_mismatch`. A `reportKey` seen before: 200 and no change |
+| `POST /tasks/{id}/session` | `{ sessionId, agent, client }` | 201, the `Task`. The same `sessionId` again: 200, the `Task`. Another session holds it: 409 `session_held`. Wrong state: 409 `invalid_transition` |
+| `PATCH /tasks/{id}/session` | `{ sessionId, stage?, status?, summary?, pr?, checks?, costUsd?, reportKey }` | 200, the `Task`. A wrong id, or no session: 409 `session_mismatch`. A `reportKey` seen before: 200 and no change |
 | `DELETE /tasks/{id}/session` | `{ sessionId }`, or `{ force: true }` from a person's click | 204. A wrong id: 409 `session_mismatch` |
-| `POST /tasks/{id}/handoff` | `{ sessionId }` or `{ force: true }`, and `branch?`, `note?` | 200, the task. A wrong id: 409 `session_mismatch` |
+| `POST /tasks/{id}/handoff` | `{ sessionId }` or `{ force: true }`, and `branch?`, `note?` | 200, the `Task`. A wrong id: 409 `session_mismatch` |
 
 - The notch sends its local session UUID as `sessionId`.
 - The server cannot see a click. The notch's executor sends `force` only from one, and no session holds the machine token.
@@ -278,9 +300,19 @@ The body is `{ tickets: [{ ref, id, idempotencyKey, …, dependsOnRefs?, start? 
 
 - `instanceId` is in Postgres, beside the sequence: `stream_state (instance_id, pruned_seq)`. A wiped database gives a new one. `/health` shows it.
 - The prune of tombstones and `changes` writes the highest `seq` it removed to `pruned_seq`, in the same transaction. Nothing records it today.
-- `reset` is sent when `since` is below `pruned_seq`, or above the last `seq`.
-- It comes before `ready`, in place of the replay. The client reads everything again and continues from `seq`.
-- A client that sees another `instanceId` drops its cursor before it connects.
+- The last `seq` is the greatest of `tasks`, `task_tombstones`, `changes` and `pruned_seq`. Today `lastSeq` reads the first two, so a prune of the newest tombstone would lower it.
+- `reset` is sent when `since` is below `pruned_seq`, or above the last `seq`. `reset.seq` is the last `seq`.
+- It comes before `ready`, in place of the replay. The client reads everything again and continues from `reset.seq`, so a second `reset` does not follow.
+- The client sends its own cursor. It never caps it by the newest `seq` of a list.
+- A client that sees another `instanceId` drops its cursor before it connects. That replaces the cap. `min` in N1b's `TaskBook.swift` changes in N1c.
+
+### A full read
+
+1. The client reads `GET /tasks` and `GET /planner/{entity}` for each entity of the stream.
+2. It connects with `/events?since=`, with the lowest `seq` that those answers returned. After a `reset` it uses `reset.seq`.
+
+- The `seq` of a list is the last `seq` in the snapshot that the list was read in, not the newest of its rows. `GET /tasks` keeps its array and returns it in the header `X-Luna-Seq`.
+- A list that returned the newest `seq` of its rows could be below `pruned_seq`, and the stream would reset again.
 
 ### Same-`seq` refreshes
 
@@ -332,6 +364,7 @@ A `*.changed` is an invalidation. The client reads the list again.
 
 - The areas are `github`, `jira`, `slack`, `tickets`, `planner`, `budgets` and `inbox`.
 - `GET /settings/{area}` answers `{ area, rev, enabled, values }`. `rev` is an integer.
+- B1 freezes this envelope only. The `values` of each area are under Frozen later.
 - `PATCH /settings/{area}` takes a part of `values`, or `enabled`, with `If-Match: <rev>`. A stale one answers 409 `stale_rev`, with `current`.
 - No area holds a host that a credential is sent to. So a PATCH cannot point a stored secret elsewhere.
 
@@ -339,29 +372,41 @@ A `*.changed` is an invalidation. The client reads the list again.
 
 - A domain's loops and automatic writes run only while `settings/{area}.enabled`. The notch turns it on in the step that turns its own loops off. A failure of either leaves both off.
 - On an install whose loops ran before B1 (a credential from the environment or a legacy file), the first boot sets `enabled: true`. The TUI keeps working. On any other install it is false.
-- `tickets` gates `JiraSync` and the GitHub writes about tickets. `jira` gates the Jira watch and the intake. `slack` gates the poller, the socket, the digest and the replies. `github` gates the PR loops.
-- In the notch, `JiraSync`, `GitHubBoardSync` and `AutoApproval` stop with the tickets flag. The Jira poller and import stop with the Jira flag.
+- `tickets` gates `JiraSync` and the GitHub writes about tickets, except old `notch` rows, which get no Jira write. `jira` gates the Jira watch and the intake. `slack` gates the poller, the socket, the digest and the replies. `github` gates the PR loops.
+- In the notch, `JiraSync`, `GitHubBoardSync`, `AutoApproval` and the Jira import stop with the tickets flag. The backend's intake is then the only one. The Jira poller stops with the Jira flag.
 - A write from a person's click does not need `enabled`. The notch sends none while its own client is on.
 
 ### Credentials
 
 | Route | Body and answer |
 |---|---|
-| `GET /settings/credentials` | `{ credentials: [{ id, kind, set, last4, source, host, identity, updatedAt, problem }] }` |
+| `GET /settings/credentials` | `{ credentials: [{ id, kind, set, last4, source, host, identity, scopes, updatedAt, problem }] }` |
 | `POST /settings/credentials` | a body of the kind below → 201, the same shape. The server mints `id` |
 | `PUT /settings/credentials/{id}` | the same body, to replace the secret |
 | `DELETE /settings/credentials/{id}` | 204 |
-| `POST /settings/credentials/{id}/test` | `{ ok, identity, scopes, expiresAt, error, message }` |
+| `POST /settings/credentials/{id}/test` | see the table of answers |
 
-| Kind | Body |
+| Kind | Body | `identity` |
+|---|---|---|
+| `github` | `{ kind, host, token }` | `{ id, login }` |
+| `jira` | `{ kind, site, email, token, expiresAt?, cloudId? }` | `{ site, accountId, displayName, timeZone }` |
+| `slack` | `{ kind, userToken, appToken?, botToken? }` | `{ teamId, teamName, userId, userName }` |
+
+| Answer of a test | When |
 |---|---|
-| `github` | `{ kind, host, token }` |
-| `jira` | `{ kind, site, email, token, expiresAt?, cloudId? }` |
-| `slack` | `{ kind, userToken, appToken?, botToken? }` |
+| 200 `{ ok: true, identity, scopes, expiresAt }` | the service took it |
+| 200 `{ ok: false, error, message }` | the service refused it or was not reached; `error` is a `problem` code |
+| 409 `identity_taken` | another credential of the kind has this identity. `message` names it, and `identity` stays null |
+| 409 `no_secret` | nothing is stored under the id |
+| 404 | no such id |
 
-- `id` is minted by the server and means nothing. `identity` is null until a test or a first call fills it: a GitHub login, a Jira account id, a Slack team id and name.
+- `id` is minted by the server and means nothing. `identity` is null until a test or a first call fills it.
 - A site is named by its address, and a workspace by its team id. Each comes from the credential's `identity`, not from the client.
-- `source` is `store`, `env` or `file`. A credential from the environment or a file is listed under a fixed id (`env-github`, and so on). A PUT on it stores it.
+- `source` is `store`, `env` or `file`. A credential from the environment has a fixed id: `env-github`, `env-jira` or `env-slack`. One from a file has `file-github`, `file-jira` or `file-slack`.
+- The config reads these three kinds from the environment alone today. So no `file` credential exists until one is added.
+- A PUT on a fixed id stores the credential and keeps that id. Its `source` becomes `store`.
+- `scopes` is a list of strings for GitHub and Slack. It is null for Jira and before a test.
+- `problem` is null or `{ code, message }`. `code` is `unauthorized`, `expired`, `missing_scope`, `unreachable`, `rate_limited` or `identity_taken`.
 - No response contains a secret. `last4` is null for a secret under 16 characters.
 - The precedence is the store, then the environment, then the legacy file.
 - A DELETE leaves a tombstone. The environment or a file never takes the place of a deleted credential.
@@ -451,7 +496,7 @@ After a restart `slack-inbox.ts` starts from `latestTs`. With one shared value, 
 
 | Entity | Fields, beside `id` and `seq` |
 |---|---|
-| `project` | `name`, `prefix`, `hue`, `repo`, `recipeId`, `archived`, `budgetUsd` (a calendar month) |
+| `project` | `name`, `prefix`, `hue`, `repo`, `recipeId`, `archived`, `budgetUsd` (a calendar month; read-only here) |
 | `label` | `name`, `hue`, `excludedFromCapacity` |
 | `template` | `title`, `brief`, `estimateMinutes`, `manualPriority`, `labels`, `subtasks`, `projectId` |
 | `recurrence` | `rule`, `startDay`, `atMinute`, `templateId`, `stoppedAfter` |
@@ -462,10 +507,12 @@ After a restart `slack-inbox.ts` starts from `latestTs`. With one shared value, 
 
 | Route | Does |
 |---|---|
-| `GET /planner/{entity}` | `{ items, seq }` |
-| `POST /planner/{entity}` | 201, the item. A client `id` is allowed, and `Idempotency-Key` is required |
-| `PATCH /planner/{entity}/{id}` | the fields given, with `If-Match` per field |
-| `DELETE /planner/{entity}/{id}` | 204, and `entity.deleted` |
+| `GET /planner/{entity}` | `{ items, seq }`. `comment` and `subtask` are entities here as well, and take `?taskId=` |
+| `POST /planner/{entity}` | 201, the item. A client `id` is allowed, and `Idempotency-Key` is required. Not for `comment` and `subtask` |
+| `PATCH /planner/{entity}/{id}` | the fields given, with `If-Match` per field. Not for `comment` and `subtask` |
+| `DELETE /planner/{entity}/{id}` | 204, and `entity.deleted`. Not for `comment` and `subtask` |
+
+- A comment or a subtask is written under its ticket. Only its read is here.
 
 - A timebox is `day`, `startMinute` and `estimateMinutes` of a ticket. It is not an entity.
 - Rituals are the `day` record and the hours in `settings/planner`.
@@ -477,7 +524,7 @@ After a restart `slack-inbox.ts` starts from `latestTs`. With one shared value, 
 ## Budgets
 
 - `GET /budgets` answers `{ budgets: [{ scope, id, limitUsd, spentUsd, window, rev }] }`. `scope` is `ticket`, `project`, `day` or `repo`. `id` is a task id, a project id, `today` or a repository.
-- `PUT /budgets/{scope}/{id}` takes `{ limitUsd: number | null }`, with `If-Match: <rev>`. `repo` is read-only: it comes from `luna.yaml`.
+- `PUT /budgets/{scope}/{id}` takes `{ limitUsd: number | null }`, with `If-Match: <rev>`. `repo` is read-only: it comes from `luna.yaml`. This route is the only writer of a project's budget, and a PATCH of `project` with `budgetUsd` answers 400.
 - `POST /budgets/{scope}/{id}/raise` takes `{ limitUsd, gate? }` and answers `{ budget, task }`. `limitUsd` must be above the spend, else 409 `limit_too_low`.
 - `task.hold` is `{ kind: "budget", scope, spentUsd, limitUsd }` or null. The client shows a ticket with it as paused for a budget.
 - There is no new state. A ticket over its own budget escalates (`over_budget`). A ticket held by a wider budget waits in the queue, as `heldForDay` and `heldForRepoMonth` do.
@@ -540,7 +587,6 @@ Not decided here. Each PR freezes its row before the notch PR named starts.
 | How a pasted-token account works in a local session | B2 | N2 |
 | The window of the day budget: the trailing 24 hours (backend) or the calendar day (notch) | B3 | N3 |
 | Whether `session.costUsd` counts toward the budgets | B3 | N3 |
-| What a dependency holds back, and the code for a start that waits on one | B3 | N3 |
 | Which recipe fields a pipeline run reads. `agent`, `needsPlugin` and `mode` belong to a CLI | B3 | N3 |
 | Project settings that change the pipeline (stages skipped, plan approval by a clock) | B3 | N3 |
 | The bodies of issue list, detail, comment, transition, import and mapping | B5 | N6 |
@@ -548,3 +594,10 @@ Not decided here. Each PR freezes its row before the notch PR named starts.
 | Whether the 30 days cover a ticket made from a Slack message | B6 | N7 |
 | Whether a removed workspace's text is cleared at once | B6 | N7 |
 | The body of `/floor` | B7 | N8 |
+| `values` of the `github` area | B2 | N2 |
+| `values` of the `tickets`, `planner` and `budgets` areas | B3 | N3 |
+| `values` of the `inbox` area | B4 | N5 |
+| `values` of the `jira` area, with the names under Jira sites as its start | B5 | N6 |
+| `values` of the `slack` area, with the names under Slack workspaces as its start | B6 | N7 |
+| Where the API token is kept. Until then it stays where it is | open | B1 merges |
+| That no clock answers a ticket with `by: "session"` (the default) | the user confirms | N3 |
