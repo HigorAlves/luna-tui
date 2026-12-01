@@ -9,9 +9,8 @@ import { PgSlackStore } from "../../adapters/persistence/slack-store.ts";
 import { PgSlackWorkspaces } from "../../adapters/persistence/slack-workspaces.ts";
 import type { RouteDeps } from "../../adapters/http/routes/kit.ts";
 import { type SlackIdempotency, slackRoutes } from "../../adapters/http/routes/slack.routes.ts";
-import type { DecisionLog } from "../../application/decision-log.ts";
 import { type SlackCredentialRow, type SlackCredentials, SlackHub, type SlackHubOptions } from "../../application/slack-hub.ts";
-import { SlackRetention, type SlackRetentionStore } from "../../application/slack-retention.ts";
+import { SlackRetention, type SlackRetentionOptions, type SlackRetentionStore } from "../../application/slack-retention.ts";
 import { type LegacySlackConfig, type SlackSettingsPort, SlackSettingsReader } from "../../application/slack-settings.ts";
 import type { SlackStore } from "../../application/slack-store.ts";
 import type { SlackWorkspaceStore } from "../../application/slack-workspaces.ts";
@@ -30,7 +29,10 @@ export const pgSlackStores = (db: DataSource): SlackStores => ({ all: new PgSlac
 export interface SlackAreaDeps extends Pick<SlackHubOptions, "claims" | "inbox" | "publish" | "changed"> {
   stores: SlackStores;
   stateDir: string;
-  decisions: Pick<DecisionLog, "list" | "clearContext">;
+  decisions: SlackRetentionOptions["decisions"];
+  /** The compliance area's drafts and incidents, whose Slack text the retention clears. */
+  complianceDrafts?: SlackRetentionOptions["drafts"];
+  incidents?: SlackRetentionOptions["incidents"];
   credentials: SlackCredentials;
   settings: SlackSettingsPort;
   /** What was configured before there were settings. */
@@ -72,7 +74,7 @@ export function slackArea(deps: SlackAreaDeps) {
     changed: deps.changed,
     ...(deps.now ? { now: deps.now } : {}),
   });
-  const retention = new SlackRetention({ store: stores.retention, decisions: deps.decisions, stateDir: deps.stateDir, ...(deps.retentionDays !== undefined ? { retentionDays: deps.retentionDays } : {}), ...(deps.now ? { now: deps.now } : {}) });
+  const retention = new SlackRetention({ store: stores.retention, decisions: deps.decisions, stateDir: deps.stateDir, ...(deps.complianceDrafts ? { drafts: deps.complianceDrafts } : {}), ...(deps.incidents ? { incidents: deps.incidents } : {}), ...(deps.retentionDays !== undefined ? { retentionDays: deps.retentionDays } : {}), ...(deps.now ? { now: deps.now } : {}) });
   return {
     hub,
     settings,

@@ -1,5 +1,5 @@
 // Slack text is cleared 30 days after an item is done (RFC 0014, Privacy), in each place that holds it: the item, its drafts, what Intake
-// copied onto a card, the truth files under `ground-truth/conversation/`, the decision records of the conversation packs and the folders of
+// copied onto a card, a card's gates, events, runs and session once it ended, questionnaires, incidents, the truth files under `ground-truth/conversation/`, the decision records of the conversation packs and the folders of
 // failed triage runs. An item that is never done keeps its text; a workspace whose credential was removed counts as done from then. What is
 // no text (ids, outcomes, answers, labels) stays. Nothing here is logged but counts. It runs whether the area is enabled or not.
 import { lstat, readFile, readdir } from "node:fs/promises";
@@ -9,8 +9,12 @@ import type { PackId } from "@hardness/contracts";
 
 import { KEEP_DONE_MS } from "../domain/slack-item.ts";
 import { slackItemId, slackRef } from "../domain/slack-ref.ts";
+import { clearedText } from "../domain/slack-text.ts";
+import type { ComplianceDrafts } from "./compliance-drafts.ts";
 import type { DecisionLog } from "./decision-log.ts";
 import { writeTruthFile } from "./ground-truth.ts";
+import type { IncidentJob } from "./incidents.ts";
+import { clearCardFiles, clearQuestionnaires } from "./slack-retention-files.ts";
 import { messageOf } from "./slack.ts";
 import { sweepSlackTriageRuns } from "./sweep.ts";
 import { Ticker } from "./ticker.ts";
@@ -32,14 +36,24 @@ export interface SlackRetentionStore {
   clearCards(ids: string[], cutoff: Date): Promise<number>;
   /** Deletes the items that are still due; answers how many. */
   deleteItems(ids: string[], cutoff: Date): Promise<number>;
+  /** The cards that came from Slack, ended before `cutoff` and were not cleared, whose thread is not kept; at most `limit`. */
+  endedCards(cutoff: Date, limit: number): Promise<Array<{ taskId: string; runIds: string[]; records: string[] }>>;
+  /** Clears the text of the card's gates and events with `clear`. Throws when the card has not ended any more. */
+  clearCard(taskId: string, clear: <T>(value: T) => T): Promise<void>;
+  /** The card is cleared: it is not looked at again. */
+  markCard(taskId: string, at: Date): Promise<void>;
   /** Deletes the rows of triage runs started before a time (what a run cost; no text). */
   pruneRuns(before: Date): Promise<number>;
 }
 
 export interface SlackRetentionOptions {
   store: SlackRetentionStore;
-  decisions: Pick<DecisionLog, "list" | "clearContext">;
+  decisions: Pick<DecisionLog, "list" | "clearContext" | "clearAll" | "packs" | "unreadable">;
   stateDir: string;
+  /** The compliance drafts, for the questionnaires from Slack; absent, none is cleared. */
+  drafts?: Pick<ComplianceDrafts, "list" | "clear">;
+  /** The incidents, for what a Slack message said; absent, none is cleared. */
+  incidents?: Pick<IncidentJob, "clearSlack">;
   /** `MACHINE_RETENTION_DAYS`: how long the cost rows of triage runs are kept; 0 or unset keeps them. */
   retentionDays?: number;
   now?: () => Date;
@@ -52,11 +66,19 @@ export interface RetentionResult {
   truthFiles: number;
   records: number;
   runs: number;
+  /** Cards that came from Slack, cleared of it 30 days after they ended. */
+  endedCards: number;
+  questionnaires: number;
+  incidents: number;
+  /** Records of the conversation packs that no one can read, so none clears them. */
+  unreadable: number;
 }
 
 /** The decision packs whose context is a Slack conversation. */
 const CONVERSATION_PACKS: PackId[] = ["conversation_assess", "conversation_relation"];
 const KEEP_DAYS = KEEP_DONE_MS / 86_400_000;
+/** Cards cleared in one run: the first run after an upgrade may find years of them. */
+const CARDS_PER_RUN = 50;
 const EVERY_MS = 6 * 3_600_000;
 /** The keys of a truth file that hold what was written. */
 const TEXT_KEYS = ["machine", "person"] as const;
@@ -69,6 +91,7 @@ const formsOf = (id: string): string[] => {
 
 export class SlackRetention {
   private readonly clock = new Ticker(() => void this.run().catch((error: unknown) => console.warn(`slack retention: ${messageOf(error)}`)), EVERY_MS);
+  private unreadableSaid = 0;
   private running: Promise<RetentionResult> | null = null;
 
   constructor(private readonly options: SlackRetentionOptions) {}
@@ -115,9 +138,53 @@ export class SlackRetention {
     if (days > 0) await step("triage run rows", () => store.pruneRuns(new Date(now.getTime() - days * 86_400_000)));
     // The item goes last: while one copy of its text could not be cleared, it stays, and the next run finds it again.
     const items = failed || ids.length === 0 ? 0 : await step("items", () => store.deleteItems(ids, cutoff));
-    const result = { items, drafts, cards, truthFiles, records, runs };
-    if (Object.values(result).some((n) => n > 0)) console.log(`slack retention: cleared ${items} item(s), ${drafts} draft(s), ${cards} card history(ies), ${truthFiles} truth file(s), ${records} decision record(s), ${runs} triage run(s)`);
+    // These are found by their own card, draft or incident, not through an item, so one that fails holds no item back.
+    const held = new Set(kept.flatMap((item) => formsOf(item.id)));
+    const endedCards = await step("cards", () => this.clearEnded(cutoff, now));
+    const { drafts: compliance, incidents: job } = this.options;
+    const questionnaires = compliance ? await step("questionnaires", () => clearQuestionnaires(stateDir, compliance, (thread) => formsOf(thread).some((form) => held.has(form)), cutoff)) : 0;
+    const incidents = job ? await step("incidents", () => job.clearSlack(cutoff)) : 0;
+    const unreadable = await step("decision records", () => this.countUnreadable());
+    const result = { items, drafts, cards, truthFiles, records, runs, endedCards, questionnaires, incidents, unreadable };
+    const { unreadable: _count, ...cleared } = result;
+    if (Object.values(cleared).some((n) => n > 0)) console.log(`slack retention: cleared ${Object.entries(cleared).filter(([, n]) => n > 0).map(([what, n]) => `${what} ${n}`).join(", ")}`);
     return result;
+  }
+
+  private async clearEnded(cutoff: Date, now: Date): Promise<number> {
+    const { store, decisions, stateDir } = this.options;
+    const cards = await store.endedCards(cutoff, CARDS_PER_RUN);
+    if (cards.length === 0) return 0;
+    // Each card's records, by the card they name and by the one its duplicate check left.
+    const byCard = new Map<string, Array<{ pack: PackId; id: string }>>();
+    const byRecord = new Map(cards.flatMap((card) => card.records.map((id) => [id, card.taskId] as const)));
+    for (const pack of await decisions.packs()) {
+      for (const record of await decisions.list(pack)) {
+        const task = record.taskId ?? byRecord.get(record.id);
+        if (task) byCard.set(task, [...(byCard.get(task) ?? []), { pack, id: record.id }]);
+      }
+    }
+    let cleared = 0;
+    for (const { taskId, runIds } of cards) {
+      try {
+        await store.clearCard(taskId, clearedText);
+        await clearCardFiles(stateDir, taskId, runIds);
+        for (const { pack, id } of byCard.get(taskId) ?? []) await decisions.clearAll(pack, id);
+        await store.markCard(taskId, now);
+        cleared++;
+      } catch (error) {
+        console.warn(`slack retention: card ${taskId}: ${messageOf(error)}`);
+      }
+    }
+    return cleared;
+  }
+
+  private async countUnreadable(): Promise<number> {
+    let count = 0;
+    for (const pack of CONVERSATION_PACKS) count += await this.options.decisions.unreadable(pack);
+    if (count > 0 && count !== this.unreadableSaid) console.warn(`slack retention: ${count} decision record(s) of the conversation packs cannot be read, so what they hold is not cleared: look under decisions/ in the state folder`);
+    this.unreadableSaid = count;
+    return count;
   }
 
   /** The truth files of due items, and those older than the cutoff whose item is not kept: the text out of them, the rest as it was. */

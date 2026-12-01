@@ -2,6 +2,7 @@ import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { SlackItemRow } from "../../domain/slack-item.ts";
+import { clearedText } from "../../domain/slack-text.ts";
 import { freshTestDatabase } from "../../test/database.ts";
 import { PgSlackRetention } from "./slack-retention.ts";
 import { PgSlackStore } from "./slack-store.ts";
@@ -15,7 +16,7 @@ afterAll(async () => {
   await db.destroy();
 });
 beforeEach(async () => {
-  await db.query("truncate tasks cascade; truncate slack_items, slack_drafts, slack_workspaces, slack_triage_runs");
+  await db.query("truncate tasks cascade; truncate slack_cleared_cards, slack_items, slack_drafts, slack_workspaces, slack_triage_runs");
 });
 
 const DAY = 86_400_000;
@@ -114,5 +115,68 @@ describe("triage runs", () => {
     await store.recordTriageRun({ ...run, startedAt: ago(1).toISOString() });
     expect(await new PgSlackRetention(db).pruneRuns(ago(90))).toBe(1);
     expect((await store.triageRuns(new Date(0))).length).toBe(1);
+  });
+});
+
+describe("the cards that came from Slack and ended", () => {
+  const ended = (cutoff = CUTOFF) => new PgSlackRetention(db).endedCards(cutoff, 50);
+  const run = async (taskId: string) => (await db.query(`insert into stage_runs (task_id, stage, attempt, status, transcript_path, started_at) values ($1,'triage',1,'passed','/x/transcript.log', now()) returning id`, [taskId]))[0].id as string;
+  const card = async (over: { source?: object; state?: string; since?: Date; card?: object } = {}): Promise<string> => {
+    const [t] = await db.query(`insert into tasks (title, state, retries, source, card, state_since) values ('t',$1,'{}',$2,$3,$4) returning id`, [over.state ?? "closed", JSON.stringify(over.source ?? { kind: "slack", channel: "C1", ts: "17.0", permalink: "" }), JSON.stringify(over.card ?? {}), over.since ?? ago(31)]);
+    return t.id;
+  };
+
+  it("are named with their runs and the record of their duplicate check", async () => {
+    const id = await card({ card: { dedup: { recordId: "dd1" } } });
+    const runId = await run(id);
+    expect(await ended()).toEqual([{ taskId: id, runIds: [runId], records: ["dd1"] }]);
+  });
+
+  it("are those of every shape a Slack card has, and no other", async () => {
+    const want = [
+      await card({ source: { kind: "github" }, card: { sources: [{ kind: "github" }, { kind: "slack" }] } }),
+      await card({ source: { kind: "manual" }, card: { audience: [{ kind: "slack" }] } }),
+      await card({ source: { kind: "luna", by: "person" }, card: { links: { "slack:T1:C1:1.0": "" } } }),
+      await card({ state: "archived" }),
+    ];
+    for (const other of [{ source: { kind: "github" }, card: { links: { "slack:T1:C1:1.0": "" } } }, { state: "awaiting_approval" }, { since: ago(29) }, { source: { kind: "notch", ref: "L-1", id: "x" } }]) await card(other);
+    expect((await ended()).map((c) => c.taskId).sort()).toEqual([...want].sort());
+  });
+
+  it("wait for their thread: an item that is kept keeps its card, one that is due does not", async () => {
+    const [open, due] = [await card(), await card()];
+    await new PgSlackStore(db, "T1").save([row("T1:C1:1.0", { linked: { pr: null, taskId: open } }), row("T1:C1:2.0", { doneAt: ago(31).toISOString(), linked: { pr: null, taskId: due } })]);
+    expect((await ended()).map((c) => c.taskId)).toEqual([due]);
+  });
+
+  it("lose the text of their gates and events and the path of a transcript that is gone; the times, the answers and the shape stay", async () => {
+    const id = await card();
+    await run(id);
+    await db.query(`insert into approvals (task_id, kind, requested, response) values ($1,'awaiting_answers',$2,$3)`, [id, JSON.stringify({ kind: "reply", reply: "secret", questions: [{ question: "secret", proposed: null }], n: 2 }), JSON.stringify({ note: "mine" })]);
+    await db.query(`insert into events (task_id, kind, payload) values ($1,'transition',$2)`, [id, JSON.stringify({ from: "triage", to: "escalated", reason: "secret words" })]);
+    const other = await card({ source: { kind: "github" } });
+    await db.query(`insert into events (task_id, kind, payload) values ($1,'task.created','{"title":"another"}')`, [other]);
+    const before = (await db.query(`select updated_at from tasks where id = $1`, [id]))[0].updated_at;
+    const retention = new PgSlackRetention(db);
+    await retention.clearCard(id, clearedText);
+    const [approval] = await db.query(`select * from approvals where task_id = $1`, [id]);
+    expect([approval.requested, approval.response]).toEqual([{ kind: "reply", reply: "[cleared]", questions: [{ question: "[cleared]", proposed: null }], n: 2 }, { note: "mine" }]);
+    expect((await db.query(`select payload from events where task_id = $1`, [id]))[0].payload).toEqual({ from: "triage", to: "escalated", reason: "[cleared]" });
+    expect((await db.query(`select payload from events where task_id = $1`, [other]))[0].payload).toEqual({ title: "another" });
+    expect((await db.query(`select transcript_path from stage_runs where task_id = $1`, [id]))[0].transcript_path).toBeNull();
+    expect((await db.query(`select updated_at from tasks where id = $1`, [id]))[0].updated_at).toEqual(before);
+  });
+
+  it("are cleared once, and a card that left its ended state in between is left alone", async () => {
+    const retention = new PgSlackRetention(db);
+    const id = await card();
+    await retention.markCard(id, NOW);
+    await retention.markCard(id, NOW);
+    expect(await ended()).toEqual([]);
+    const back = await card();
+    await db.query(`insert into events (task_id, kind, payload) values ($1,'task.created','{"title":"secret"}')`, [back]);
+    await db.query(`update tasks set state = 'draft' where id = $1`, [back]);
+    await expect(retention.clearCard(back, clearedText)).rejects.toThrow("not ended");
+    expect((await db.query(`select payload from events where task_id = $1`, [back]))[0].payload).toEqual({ title: "secret" });
   });
 });

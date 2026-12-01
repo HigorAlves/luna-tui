@@ -30,6 +30,7 @@ import { AddConversations1794700000000 } from "./1794700000000-AddConversations.
 import { AddSlackWorkspaces1795600000000 } from "./1795600000000-AddSlackWorkspaces.ts";
 import { AddSlackLearned1795610000000 } from "./1795610000000-AddSlackLearned.ts";
 import { AddSlackItemUndo1795620000000 } from "./1795620000000-AddSlackItemUndo.ts";
+import { AddSlackClearedCards1795630000000 } from "./1795630000000-AddSlackClearedCards.ts";
 
 export const MIGRATIONS: Function[] = [
   Init1792712166445,
@@ -63,4 +64,5 @@ export const MIGRATIONS: Function[] = [
   AddSlackWorkspaces1795600000000,
   AddSlackLearned1795610000000,
   AddSlackItemUndo1795620000000,
+  AddSlackClearedCards1795630000000,
 ];

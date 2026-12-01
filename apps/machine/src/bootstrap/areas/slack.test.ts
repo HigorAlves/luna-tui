@@ -20,7 +20,7 @@ async function area(over: { enabled?: boolean; userToken?: string | null; botTok
   const all = new MemorySlackStore();
   const slack = fakeSlack({ me: async () => ({ id: "U1", name: "higor", team: { id: "T1", name: "Acme", url: "https://acme.slack.com/" } }), conversations: async () => [], usergroups: async () => [], postMessage: async () => "1.0" });
   const tokens: string[] = [];
-  const retention = { due: vi.fn(async () => []), kept: async () => [], clearDrafts: async () => 0, clearCards: async () => 0, deleteItems: async () => 0, pruneRuns: async () => 0 };
+  const retention = { due: vi.fn(async () => []), kept: async () => [], clearDrafts: async () => 0, clearCards: async () => 0, deleteItems: async () => 0, pruneRuns: async () => 0, endedCards: async () => [], clearCard: async () => {}, markCard: async () => {} };
   const stateDir = await mkdtemp(join(tmpdir(), "slack-area-"));
   const built = slackArea({
     stores: { all, of: (w) => new MemorySlackStore(w, all), workspaces: new MemorySlackWorkspaces(), retention },

@@ -6,6 +6,7 @@ import type { SlackItemRow } from "../../domain/slack-item.ts";
 import { PgSlackStore } from "./slack-store.ts";
 import { PgDraftStore } from "./slack-drafts.ts";
 import { PgSlackWorkspaces } from "./slack-workspaces.ts";
+import { AddSlackClearedCards1795630000000 } from "./migrations/1795630000000-AddSlackClearedCards.ts";
 import { AddSlackItemUndo1795620000000 } from "./migrations/1795620000000-AddSlackItemUndo.ts";
 import { AddSlackLearned1795610000000 } from "./migrations/1795610000000-AddSlackLearned.ts";
 import { AddSlackWorkspaces1795600000000 } from "./migrations/1795600000000-AddSlackWorkspaces.ts";
@@ -160,7 +161,7 @@ describe("rows from before several workspaces", () => {
       await db.query(`insert into slack_drafts (workspace, thread, channel, thread_ts, kind, text, expires_at) values ($1, $1 || ':C1:17.5','C1','17.5','reply','draft', now())`, [team]);
     }
     const runner = db.createQueryRunner();
-    const migrations = [new AddSlackWorkspaces1795600000000(), new AddSlackLearned1795610000000(), new AddSlackItemUndo1795620000000()];
+    const migrations = [new AddSlackWorkspaces1795600000000(), new AddSlackLearned1795610000000(), new AddSlackItemUndo1795620000000(), new AddSlackClearedCards1795630000000()];
     try {
       for (const m of [...migrations].reverse()) await m.down(runner);
       expect((await db.query("select id from slack_items order by id")).map((r: { id: string }) => r.id)).toEqual(["C1:1.0", "C1:17.5", "C1:2.0", "C1:20.5"]);
