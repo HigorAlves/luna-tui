@@ -191,6 +191,23 @@ describe("the files the implementer declared to scope_check", () => {
   });
 });
 
+describe("files that are as a passed Build run left them", () => {
+  const git = (since: string) => ({ nameStatus: async (from: string) => (from === "passed" ? since : "M\tsrc/a.ts\nA\tsrc/extra.ts\nA\tsrc/old.json"), diff: async () => "" });
+
+  it("are not out of scope: a re-plan's steps name only what is left to do, and one changed since still is", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    expect((await checks(out, null, { planPresent: true, git: git("") }).finalFacts([])).undeclared).toEqual(["src/extra.ts", "src/old.json"]);
+    expect((await checks(out, null, { planPresent: true, passedAt: "passed", git: git("M\tsrc/a.ts\nM\tsrc/extra.ts") }).finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
+    expect((await checks(out, null, { planPresent: true, passedAt: "passed", git: git("R100\tsrc/b.ts\tsrc/extra.ts") }).finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
+  });
+
+  it("excuses nothing when the passed commit cannot be read", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const broken = { ...git(""), nameStatus: async (from: string) => { if (from === "passed") throw new Error("bad object"); return "A\tsrc/extra.ts"; } };
+    expect((await checks(out, null, { planPresent: true, passedAt: "passed", git: broken }).finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
+  });
+});
+
 describe("files earlier Build runs of the card declared", () => {
   it("stay declared: a later run measures the card's whole change, and need not declare them again (DISC-53: an accepted client types file read as undeclared)", async () => {
     const out = mkdtempSync(join(tmpdir(), "build-checks-"));

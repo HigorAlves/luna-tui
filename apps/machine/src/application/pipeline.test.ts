@@ -2827,6 +2827,16 @@ describe("the token economy around a stage", () => {
     expect(await p.latestLedger((await p.createTask({ title: "Other" })).id)).toBeNull();
   });
 
+  it("hands Build the commit its last passed run ended on, once there is one", async () => {
+    const seen: unknown[] = [];
+    const p = build(noEconomy(), async (ctx: StageContext) => (seen.push(ctx.passedBuildCommit), { outcome: "escalated" as const, detail: { escalation: "other", reason: "stop" } }));
+    const id = await approvedCard(p);
+    expect(seen).toEqual([undefined]);
+    await db.query("update stage_runs set outcome = 'pass', output_commit = $2 where task_id = $1 and stage = 'implementing'", [id, "d".repeat(40)]);
+    await p.decide(id, "approved");
+    expect(seen).toEqual([undefined, "d".repeat(40)]);
+  });
+
   it("folds what parallel writers landed into the ledger a run left before them, and keeps what they declared outside the plan", async () => {
     const ledger = { schema: 1 as const, slices: [{ id: 1, title: "Add export", status: "committed" as const, commit: "a".repeat(40) }, { id: 2, title: "Wire it", status: "red" as const, commit: null }] };
     const accepted: unknown[] = [];

@@ -214,12 +214,14 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
 
     const approved = context.approvals.findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
     const plan = Plan.safeParse(approved?.requested.plan);
-    const escalate = async (where: string, base: string, problems: string[], redChecks?: { scenario: string; verdict: string }[]): Promise<StageResult> => {
-      await deps.git.reset(where, base);
+    const escalate = async (where: string, base: string, problems: string[], redChecks?: { scenario: string; verdict: string }[], keep = false): Promise<StageResult> => {
+      // Tests that are only not finished stay in the folder: the next run's writer adds to them.
+      if (!keep) await deps.git.reset(where, base);
       return { outcome: "escalated", ...(writerUsage ? { usage: writerUsage } : {}), detail: { escalation: "other", reason: `the tests step could not make a tagged test that fails for the right reason for every scenario: ${problems.join("; ")}`, testsStep: { status: "failed", problems, ...(redChecks ? { redChecks } : {}) } } };
     };
-    // A missing tag is sent back once; a red that is missing or wrong, twice.
+    // A missing tag is sent back once, and again while fewer are missing; a red that is missing or wrong, twice.
     let tagMisses = 0;
+    let lastMissing = Number.POSITIVE_INFINITY;
     let redMisses = 0;
     /** Scenarios the last round flagged: a round that flags fewer earns another, up to RED_ROUNDS_MAX. */
     let lastFlagged = Number.POSITIVE_INFINITY;
@@ -258,7 +260,10 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       const facts = scenarioTags({ ...pending, scenarios: required });
       if (!facts.ok) {
         review = problemsOf(facts);
-        if (tagMisses >= 1) return escalate(where, base, review);
+        // Another round while each leaves fewer scenarios untested than the one before (a 50-scenario card adds some each round), once otherwise.
+        const fewer = facts.missing.length < lastMissing;
+        lastMissing = facts.missing.length;
+        if (tagMisses >= TAG_ROUNDS_MAX || (tagMisses >= 1 && !fewer)) return escalate(where, base, review, undefined, facts.nonTest.length === 0 && facts.removed.length === 0);
         tagMisses += 1;
         continue;
       }
@@ -318,6 +323,8 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
 const RED_JUDGES_AT_ONCE = 2;
 /** Writer rounds when every round flags fewer scenarios than the last; three when one does not. */
 const RED_ROUNDS_MAX = 5;
+/** Times a writer is sent back for scenarios with no test, while each time fewer are left. */
+const TAG_ROUNDS_MAX = 6;
 /** What a runner's failure prints, in any common runner: a summary the writer wrote has none of it. */
 const RUNNER_LINE = /error|fail|expected|assert|panic|traceback|exception|cannot|not found|no such|undefined|exit(?:ed)? (?:with )?(?:code|status)|✗|×|✕|thrown|timed? ?out|!==|===|!=|does not match|does not (?:equal|contain|include)|to (?:be|equal|match|contain|have)|received|actual|deepStrictEqual|not ok/i;
 

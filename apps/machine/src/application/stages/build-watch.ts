@@ -798,6 +798,8 @@ export interface BuildChecksDeps {
   /** The plan's slices (the planner's objects, as the approved plan carries them) and the files they and the code map name. */
   slices: unknown[];
   planned: string[];
+  /** The commit of the card's last Build run that passed: its scope check passed then, so a file outside the plan that is the same now as it was there is not out of scope (a re-plan's steps name only what is left to do). */
+  passedAt?: string;
   /** An approved plan exists (the feature route): an empty planned list does not switch the scope check off. */
   planPresent?: boolean;
   /** The tests the tests step committed, by scenario: the scope is measured from that commit, and any change to one of these files is a weakened test. */
@@ -912,7 +914,10 @@ export function buildChecks(deps: BuildChecksDeps) {
     const scenarioTests = (deps.scenarioTests ?? []).filter((t) => !isUnlocked(t.file) && !reformatted.has(t.file));
     const protectedPaths = (deps.protectedPaths ?? []).filter((p) => !isUnlocked(p) && !reformatted.has(p));
     const raw = sanitizeFacts(scopeFacts({ nameStatus, addedLines, removedLines, ...(sets.length > 0 ? { locks, picked: deps.picked?.() ?? new Set<string>() } : {}), planned: deps.planned, declared, planPresent: deps.planPresent === true, ...(scenarioTests.length ? { scenarioTests } : {}), ...(protectedPaths.length ? { protectedPaths } : {}), ...(deps.inlineTests?.length ? { inlineTests: deps.inlineTests } : {}) }));
-    const facts = unlocked.size ? { ...raw, removedTests: raw.removedTests.filter((p) => !isUnlocked(p)) } : raw;
+    // Read from the two trees, so it holds whatever merges lie between; a commit that cannot be read excuses nothing.
+    const changedSince = deps.passedAt && raw.undeclared.length ? await deps.git.nameStatus(deps.passedAt, "HEAD").then((text) => new Set(text.split("\n").flatMap((l) => l.split("\t").slice(1)).filter(Boolean)), () => null) : null;
+    const scoped = changedSince ? { ...raw, undeclared: raw.undeclared.filter((p) => changedSince.has(p)) } : raw;
+    const facts = unlocked.size ? { ...scoped, removedTests: scoped.removedTests.filter((p) => !isUnlocked(p)) } : scoped;
     if (harness.size === 0) return facts;
     return { ...facts, removedTests: facts.removedTests.filter((p) => !harness.has(p)), undeclared: facts.undeclared.filter((p) => !harness.has(p)) };
   };

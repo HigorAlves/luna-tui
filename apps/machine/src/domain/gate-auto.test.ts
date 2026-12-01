@@ -8,6 +8,13 @@ const CONFIG = { afterMinutes: 5, max: 2, cardMax: 10 };
 const OPENED = new Date("2026-12-01T10:00:00.000Z");
 const plan = (over: Partial<Parameters<typeof autoPlan>[0]> = {}) => autoPlan({ facts: facts({ escalation: "merge_conflict" }), openedAt: OPENED, config: CONFIG, sameStop: 0, onCard: 0, held: false, ...over });
 
+describe("files outside the plan", () => {
+  it("are never answered with an undo of what was on the branch before the run", () => {
+    expect(STOPS.undeclared_scope.suggest).toContain("never undo what was on the branch before this run");
+    expect(STOPS.undeclared_scope.suggest).not.toContain("back as it is on the base branch");
+  });
+});
+
 describe("a run the loop guard stopped", () => {
   const stopped = facts({ escalation: "too_complex", resumeTo: "implementing", reason: "the loop guard stopped the run: repeat, the same failure 5 times over 62 calls" });
 

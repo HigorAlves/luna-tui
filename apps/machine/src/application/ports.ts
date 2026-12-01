@@ -43,6 +43,8 @@ export interface StageContext {
   unlockedTests?: string[];
   /** For implementing: files outside the plan that earlier Build runs of the card declared, in runs whose scope did not fail: still declared now. */
   acceptedOutOfMap?: string[];
+  /** The commit the card's last passed Build run ended on: its scope check passed there. */
+  passedBuildCommit?: string;
   /** For implementing: the minutes Build's budget has left; a run's time limit is the smaller of its own and this. */
   budgetMinutes?: number;
   /** For delivering: what the draft PR's body is fed, from the rows of the stages before it (the open findings, the files outside the map, each scenario's test file). */

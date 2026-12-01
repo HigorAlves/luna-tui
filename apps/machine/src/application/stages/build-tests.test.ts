@@ -8,6 +8,7 @@ import type { SweepOutcome } from "./sweep.ts";
 
 const gate = (requested: Record<string, unknown>): ApprovalRow =>
   ({ id: "a", taskId: "t", kind: "awaiting_approval", requested, decision: "approved", reason: null, response: null, createdAt: new Date(0), decidedAt: new Date(0) }) as ApprovalRow;
+const plan4 = () => gate({ brief: "b", criteria: ["c1"], slices: [], cases: ["one", "two", "three", "four"].map((title) => ({ title, criterion: "c1", approach: "a" })) });
 const v1 = gate({ brief: "b", criteria: ["c1"], slices: [], cases: [{ title: "one", criterion: "c1", approach: "a" }, { title: "two", criterion: "c1", approach: "b" }] });
 const v2 = gate({
   plan: { goal: "g", steps: [], acceptance_criteria: [{ id: "C1", text: "c1" }], out_of_scope: [], assumptions: [], rollback: "r", version: 3 },
@@ -521,10 +522,22 @@ describe("Build's tests step", () => {
     expect(f.reviews[1]!.join(" ")).toMatch(/S2/);
   });
 
-  it("escalates on a second miss, discards the working tree and never runs the implementer", async () => {
+  it("goes on while each round leaves fewer scenarios untested, and stops when one leaves as many", async () => {
+    const plan = plan4();
+    const f = fakes([tagged("S1"), tagged("S1", "S2"), tagged("S1", "S2", "S3"), tagged("S1", "S2", "S3", "S4")], {}, [{ S1: "FAIL: a", S2: "FAIL: b", S3: "FAIL: c", S4: "FAIL: d" }]);
+    await buildTestsStep(f.deps)(context([plan]));
+    expect(f.calls.filter((c) => c === "writer")).toHaveLength(4);
+    expect(f.calls).toContain("commit");
+    const stuck = fakes([tagged("S1"), tagged("S1", "S2"), tagged("S1", "S2")]);
+    const result = await buildTestsStep(stuck.deps)(context([plan]));
+    expect(stuck.calls).toEqual(["writer", "writer", "writer"]);
+    expect(result).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringMatching(/S3, S4/) } });
+  });
+
+  it("escalates on a second miss that is no better, keeps the tests that were written and never runs the implementer", async () => {
     const f = fakes([tagged("S1")]);
     const result = await buildTestsStep(f.deps)(context([v1]));
-    expect(f.calls).toEqual(["writer", "writer", "discard"]);
+    expect(f.calls).toEqual(["writer", "writer"]);
     expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "other", reason: expect.stringMatching(/S2/) } });
   });
 

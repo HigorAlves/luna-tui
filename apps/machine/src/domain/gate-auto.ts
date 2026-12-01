@@ -50,7 +50,7 @@ export const STOPS: Record<StopKind, Stop> = {
   env_broken: { auto: "retry", suggest: "run the stage again: the network or the sandbox may be back", fault: "environment" },
   merge_conflict: { auto: "suggestion", suggest: "merge the base branch into the card again and resolve the conflicts file by file, keeping what both sides meant", fault: "base" },
   flaky_tests: { auto: "suggestion", suggest: "run the failing tests again; if they pass without a change, treat the failure as a flake and carry on", fault: "base" },
-  undeclared_scope: { auto: "suggestion", suggest: "put every file outside the plan back as it is on the base branch, and finish the work in the planned files only", fault: "change" },
+  undeclared_scope: { auto: "suggestion", suggest: "declare each file outside the plan that the change needs, with its reason (outOfMap), and put back only what this run itself changed and the change does not need; never undo what was on the branch before this run", fault: "change" },
   other: { auto: "retry", suggest: "run the stage again, taking the reason above into account", fault: "unknown" },
   stage_failed: { auto: "retry", suggest: "run the stage again", fault: "unknown" },
   crash: { auto: "retry", suggest: "run the stage again", fault: "harness" },

@@ -811,6 +811,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           ...(context.unlockedTests?.length ? { unlocked: context.unlockedTests } : {}),
           // What earlier runs of the card declared: this run's scope is the card's whole change, so their files stay declared.
           ...(context.acceptedOutOfMap?.length ? { accepted: context.acceptedOutOfMap } : {}),
+          ...(context.passedBuildCommit && !own ? { passedAt: context.passedBuildCommit } : {}),
           ...(extra.inlineTests?.length ? { inlineTests: extra.inlineTests } : {}),
           ...(task.repoPath ? { repoFiles: (paths: string[]) => onDefaultBranch(task.repoPath!, paths) } : {}),
           get decide() {
