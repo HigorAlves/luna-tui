@@ -59,6 +59,7 @@ import { backlogRoutes } from "./routes/backlog.routes.ts";
 import { complianceRoutes } from "./routes/compliance.routes.ts";
 import { ticketsRoutes } from "./routes/tickets.routes.ts";
 import { githubRoutes } from "./routes/github.routes.ts";
+import { githubErrors } from "./routes/github-area.routes.ts";
 import { slackRoutes } from "./routes/slack.routes.ts";
 import { jiraRoutes } from "./routes/jira.routes.ts";
 
@@ -157,6 +158,8 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     toTask(row, usage, sla ? await sla(row) : null, await pipeline.glance(row.id));
 
   app.onError((error, c) => {
+    const github = githubErrors(error, c);
+    if (github) return github;
     if (error instanceof TaskNotFoundError) return fail(c, 404, "not_found", error.message);
     if (error instanceof TransitionError) return fail(c, 409, "invalid_transition", error.message);
     if (error instanceof ConfigRebuildError) return fail(c, 409, "config_changed", error.message);

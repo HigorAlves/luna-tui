@@ -226,6 +226,17 @@ export const OpenPrInput = z.object({
 });
 export type OpenPrInput = z.infer<typeof OpenPrInput>;
 
+/** A repository on the wire: `host/owner/name`. */
+const WireRepo = z.string().regex(/^[\w.-]+\/[\w.-]+\/[\w.-]+$/, "repo must be host/owner/name");
+
+/** `POST /github/pr` without a path: open the PR of a branch that is already on the host. Nothing is pushed. */
+export const OpenBranchInput = OpenPrInput.omit({ path: true }).extend({ repo: WireRepo }).strict();
+export type OpenBranchInput = z.infer<typeof OpenBranchInput>;
+
+/** `POST /github/clone` without a folder: clone under the one the machine sees, by the repository's name. */
+export const CloneByNameInput = z.object({ repo: WireRepo }).strict();
+export type CloneByNameInput = z.infer<typeof CloneByNameInput>;
+
 export const PrActionInput = z.object({ action: PrAction });
 export type PrActionInput = z.infer<typeof PrActionInput>;
 

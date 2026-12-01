@@ -91,6 +91,12 @@ function fakeDesk(): PrDeskPort & { did: string[] } {
       did.push(`open ${input.path} ${input.branch} draft=${input.draft}`);
       return { url: "https://github.com/o/a/pull/9", number: 9, isDraft: input.draft };
     },
+    async openBranch(input) {
+      return { url: "https://github.com/o/a/pull/9", number: 9, isDraft: input.draft };
+    },
+    async cloneByName() {
+      return { slug: "o/b", dest: "/repos/b" };
+    },
     async cloneDest(dest) {
       if (!dest.startsWith("/repos/")) throw new OutsideReposError(dest, "/repos");
       return dest;

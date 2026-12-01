@@ -277,6 +277,10 @@ export class GitHubPulls implements PullsPort {
     await this.pollOnce();
   }
 
+  loginOf(id: string): string | null {
+    return this.viewers.get(id)?.me.login ?? null;
+  }
+
   private async accounts(): Promise<ConnectedAccount[]> {
     if (!this.options.accounts) return [{ id: ONLY_ACCOUNT, host: GITHUB_HOST, login: null, github: this.options.github }];
     const accounts = await this.options.accounts();

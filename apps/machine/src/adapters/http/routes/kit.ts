@@ -1,5 +1,7 @@
 // What the route modules share: the error helpers, the body parser, the id checks and the inputs only a route reads.
 import type { GitHubError } from "../../../application/github.ts";
+import { UnsupportedHostError } from "../../../application/pr-desk.ts";
+import { GITHUB_HOST } from "../../../domain/github-routing.ts";
 import { type ApiError, EngineId, TaskSource } from "@hardness/contracts";
 import { TicketChatContext, ForemanContext } from "@hardness/contracts";
 import { realpath } from "node:fs/promises";
@@ -85,8 +87,10 @@ export function taskId(c: Context): string {
   return id;
 }
 
-/** `owner`, `name` and a positive integer `number` from a `/github/prs/:owner/:name/:number/*` route. */
+/** `owner`, `name` and a positive integer `number` from a `/github/prs/:owner/:name/:number/*` route, whose `?host=` is github.com or left out. */
 export function prParams(c: Context): { owner: string; name: string; number: number } {
+  const host = c.req.query("host");
+  if (host !== undefined && host.toLowerCase() !== GITHUB_HOST) throw new UnsupportedHostError(host);
   const owner = c.req.param("owner") ?? "";
   const name = c.req.param("name") ?? "";
   const number = Number(c.req.param("number"));
