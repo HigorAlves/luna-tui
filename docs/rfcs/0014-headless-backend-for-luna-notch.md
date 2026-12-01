@@ -1,11 +1,11 @@
 # RFC 0014 — luna-tui as the headless backend for Luna Notch
 
 - **Author:** Higor Alves
-- **Status:** Accepted (2026-12-01)
+- **Status:** Proposed (2026-12-01)
 - **Created:** 2026-12-01
-- **Amended:** 2026-12-01 (budgets, recipes, several Jira sites and Slack workspaces, the look)
 - **Supersedes:** [RFC 0004](./0004-harness-for-luna-notch.md)
 - **Discussion:** to come (the PR that adds this file)
+- **Contract:** [0014-contract.md](./0014-contract.md), a part of this RFC
 - **Related:** [RFC 0005](./0005-software-factory-v1-5.md) (stages, gates, Evidence Pack), [RFC 0009](./0009-sandbox-state-of-the-art.md) (credentials, egress), [RFC 0011](./0011-small-agent-teams.md) (the foreman), [RFC 0013](./0013-designer-agents.md) (the MCP bridge, the token store)
 
 ## Summary
@@ -16,7 +16,7 @@ The backend owns tickets, the planner, GitHub with several accounts, Jira, Slack
 
 RFC 0004 said the opposite: the notch owned the ticket, Jira and Slack, and its step 7 retired the machine's loops. This RFC reverses that. The loops stay here, and the notch's own clients go.
 
-In this RFC, "the backend" is the machine (`apps/machine`). The contract freeze below is what both repositories build against. An implementer does not change it alone.
+In this RFC, "the backend" is the machine (`apps/machine`). The [contract](./0014-contract.md) is what both repositories build against. An implementer does not change it alone. What it lists under "Frozen later" is not frozen.
 
 ## Context
 
@@ -50,7 +50,7 @@ In this RFC, "the backend" is the machine (`apps/machine`). The contract freeze 
 - A queue of user actions while the notch is offline. The notch refuses the action and gives the reason.
 - A copy of the TUI's planning chat (`t`) and foreman (`m`). Their routes go with the TUI.
 - New features in `apps/board`.
-- Per-stage Start prompts and card limits. The backend does not carry them. The notch's local ones go when the tickets domain goes (N-del).
+- Per-stage Start prompts and card limits. The backend does not carry them. The notch's card limits go with the tickets domain (N-del). Whether its local Start prompts go is open (see User decisions).
 
 ## Who owns what
 
@@ -76,160 +76,21 @@ Rules:
 - The third stage is "Plan" (`COLUMNS` in `packages/contracts/src/index.ts`). The notch's header over its first group of columns is "Planning", so the two never share a name.
 - The look of the notch follows the Luna UI Study. Where the study and this RFC disagree on behaviour, this RFC wins.
 
-## Contract freeze
+## The contract, in short
 
-### Ticket
+The full text is [0014-contract.md](./0014-contract.md). These are its main rules.
 
-- A ticket is a row of `tasks`. There is no second ticket table.
-- The planner's fields of a ticket are in a 1:1 side table, `task_plan`. They include labels, due date and manual priority.
-- A planner edit must not move `tasks.updated_at`. These read it:
-  - a running card is stale after 20 minutes without a change (`look_at`, `STALE_SECS` in `apps/board/src/model.rs`);
-  - the inbox sorts by it (`apps/board/src/inbox.rs`);
-  - the digest counts a ticket as new by it (`is_new` in `apps/board/src/digest.rs`);
-  - the history of an ended task is pruned by it (`pruneOldRuns` in `prune.ts`).
-- `updated_at` is a TypeORM `updateDate` column (`apps/machine/src/adapters/persistence/schemas.ts`). Only a save through the ORM moves it.
-- A trigger on `task_plan` touches the `tasks` row in SQL and re-stamps `seq` only. The `tasks_seq` trigger gives the number in commit order.
-- A planner edit also publishes the task on the bus. The replay reads Postgres only when a task message reaches it (`apps/machine/src/adapters/http/replay.ts`).
-
-### Execution and `in_session`
-
-- `tasks.execution` is `pipeline` or `session`. `tasks.session` is a jsonb object that names the session.
-- There is one new state, `in_session`. It is in none of `RUNNING`, `RUN_OR_GATE`, `WAITING_ON_USER` and `TERMINAL` (`packages/contracts/src/index.ts`). `pr_watch` is the precedent.
-- A session ticket never uses `implementing`. `recover()` (`apps/machine/src/application/pipeline.ts`) accounts for every task in a running state after a restart. One with no live container and no place in the queue is aborted, and it escalates.
-- `RUNNING` also counts toward the caps per repository, the stage clock and the running figures. A session holds no container, so it takes no slot.
-- `RUN_OR_GATE` and `WAITING_ON_USER` would put the ticket in "needs you" and start the gate clock (`apps/machine/src/domain/sla.ts`).
-- The transition table covers each state and event. An event that does not apply to `in_session` is refused.
-
-### Budgets
-
-- A ticket, a project and a day each have a budget in USD.
-- **Today.** The ticket ceiling and the day ceiling come from the environment (`MACHINE_TASK_BUDGET_USD`, `MACHINE_DAILY_BUDGET_USD`). The ticket ceiling is one number for all tickets. A repository has a monthly ceiling in `luna.yaml` (`monthly_budget_usd`).
-- **New.** Each ticket can have its own budget, and each planner project has one. The repository's ceiling stays, beside the project's.
-- A budget stops a ticket between stages, never in the middle of one. `holdForBudget` (`apps/machine/src/application/pipeline.ts`) already works that way.
-- There is no new state for it. A ticket over its own budget escalates (`over_budget`). A ticket held by a wider budget waits in the queue with its state kept. The client shows both as paused for a budget.
-- **Raise** sets a higher budget for that ticket, project or day, and lets the paused ticket go on. Only a person's click raises it, and no session tool does.
-- An approval alone does not raise the budget. Today an approved ticket over its ceiling escalates again at its next stage, because the spend and the ceiling are the same.
-- Each budget raises `budget.alert` at 80, 90 and 100%. The project is a new `scope` of `BudgetAlert` (`packages/contracts/src/api.ts`).
-
-### Recipes
-
-- A recipe is stored on the backend. A pipeline run can name one, and so can a ticket.
-- A recipe for a local session stays usable in the notch. The notch fills it and starts the CLI, as it does today.
-- In a pipeline run a recipe starts no CLI and adds no runtime. `CLAUDE.md` holds: each model call goes through a pack, an engine and a native runtime.
-- The text of a recipe reaches a pack as `StageInput`. An engine that it names must be in the pack's `allowed` list.
-- A recipe is not a per-stage Start prompt. Those are not carried (see Non-goals).
-- This repository has no recipe code today. The format is `luna-harness.json`, which the notch's `docs/HARNESS.md` describes.
-
-### Session, hand-off, move, batch and plan fields
-
-| Route | Does |
-|---|---|
-| `POST /tasks/{id}/session` | A session takes the ticket. One session per ticket, and the server enforces it |
-| `PATCH /tasks/{id}/session` | The session reports |
-| `DELETE /tasks/{id}/session` | The session lets the ticket go |
-| `POST /tasks/{id}/handoff` | Hands a session's ticket to the pipeline |
-| `POST /tasks/{id}/move` | `{ to, gate?, confirm? }`: the legal action behind a drag to a column |
-| `PATCH /tasks/{id}/plan-fields` | The fields of `task_plan` |
-| `POST /tasks/batch` | Creates several tickets, all or nothing. `dependsOnRefs` names tickets of the same batch. Each ticket has its own start result |
-
-- `/tasks/{id}/start` answers 409 `local_session` while a session holds the ticket.
-- Comments and subtasks have their own routes under `/tasks/{id}`.
-- Every item carries `actions` or `moves`: `{ id, allowed, reason, confirm? }`. The client shows `reason` and never guesses it.
-
-### Numbers and client ids
-
-- `POST /tasks` takes a client `id` (a UUID) and an `Idempotency-Key`. It returns `number`.
-- `number` is per project, for example the 14 of LUNA-14. Only the backend gives numbers.
-- Today `Idempotency-Key` is optional and the database makes the `id` (`apps/machine/src/adapters/http/routes/tasks.routes.ts`, `schemas.ts`). B3 adds the client `id`.
-- The same key with another body stays 409 `idempotency_conflict`.
-
-### Concurrency: `If-Match`, `gate` and 409
-
-- A PATCH sends `If-Match: <seq>` of the item it edits.
-- A decision sends `gate`, the id of the open approval. `POST /tasks/{id}/decision` already takes it and answers 409 `stale_gate` (`DecisionInput` in `packages/contracts/src/api.ts`).
-- On a 409 the client adopts the server's version. It does not retry its own.
-- Two clients at one gate: the first answer wins.
-
-### Settings and credentials
-
-- `GET /settings/{area}` reads. `PATCH /settings/{area}` edits with `If-Match: <rev>`.
-- `PUT /settings/credentials/{id}` stores a credential. There is one id per GitHub account, Jira site and Slack workspace. `DELETE` removes it. `POST /settings/credentials/{id}/test` tries it.
-- No response contains a secret. A credential reads as `set`, `last4` and `source` only.
-- The store is `$MACHINE_STATE_DIR/credentials`, with files of mode 0600. Compose already mounts that folder read-write. `~/.config/hardness` stays read-only (`compose.yaml`).
-- The MCP token store is the pattern: a temporary file, mode 0600, then a rename (`fileTokenStore` in `apps/machine/src/adapters/mcp/tokens.ts`).
-- The precedence is the store, then the environment, then the legacy file in `~/.config/hardness`. `source` says which one applies.
-- A new value takes effect without a restart. The GitHub, Jira and Slack ports are hot-swappable.
-- The secret redactor learns each stored value. Today it reads the config (`apps/machine/src/bootstrap/machine-secrets.ts`), which a hot swap would leave behind.
-- The notch removes its Keychain copy after Test passes and the user confirms.
-
-### Jira sites and Slack workspaces
-
-These rules stand beside the GitHub accounts below.
-
-- Several Jira sites and several Slack workspaces are configured at once. Each has its own credential id, pollers, cursors, identity, backoff and error.
-- A Jira site is named by its address. A Slack workspace is named by its team id.
-- A ticket's Jira link names its site. A Slack item names its workspace. So does what comes from them: the task's source, a watch, a draft, an intake ticket.
-- An id includes the site or the workspace. `PLAT-123` can exist on two sites, and a channel id does not name a workspace.
-- A write goes to the named site or workspace. A write that names none is refused, even when one is configured as the first. There is no silent default.
-- A bare Jira key in a ticket's text does not name a site. With several sites it links nothing until a person or a full address names one.
-- One failing site or workspace does not blank the others. Its items stay as last read, and its error is its own.
-- Status and snapshots carry `error` and the time of the last poll per site and workspace.
-- `capabilities` and Test work per site and workspace.
-- Rows from before get the one site or workspace that was configured. A Jira link's `url` already holds its site.
-
-What holds one client or one identity today, and changes in B5 and B6:
-
-| Code | What it holds |
-|---|---|
-| `main.ts` | one `jiraApi`, one `slackApi`, one `SlackSender`, one `SocketMode`, one `JiraTasks`, `JiraSync`, `JiraWatch` and `JiraIntake` |
-| `adapters/jira/rest.ts`, `adapters/slack/web-api.ts` | one site or token per client, so a client per site or workspace fits; the user and channel caches live inside the client |
-| `application/pipeline.ts` | one `jiraSite`, which `detectJira` uses for a key in the text |
-| `application/jira-tasks.ts` | one `site`, one client, one `TokenExpiry`; `JiraStatus` has one `site` and one `error` |
-| `application/jira-watch.ts` | one time zone and one auth warning. A refused token or a rate limit ends the whole pass |
-| `application/jira-intake.ts` | one `me`; `answered` is keyed by issue key. A refused token ends the pass for every repository |
-| `application/jira-sync.ts`, `jira-actions.ts`, `incidents.ts`, and `JiraTickets` in `main.ts` | one client |
-| `findTaskByJiraKey` (`adapters/persistence/task-store.ts`) | matches a key alone, and `already_linked_elsewhere` rests on it |
-| `JiraLink`, the `jira` and `slack` sources (`packages/contracts`) | no site, no workspace |
-| `tickets` table | `key` is the primary key |
-| `application/slack-inbox.ts` | one `me`, `sinceTs`, backoff and error; `cursors`, `sweptAt` and `dirty` are keyed by channel id |
-| `SlackSnapshot` (`packages/contracts/src/slack.ts`) | one `me`, one `error`, one `socket` |
-| `slack-store.ts` | `slack_items.id` is `<channel>:<ts>`. `latestTs` is the newest of all items. `slack_watches` is unique by kind and value |
-| `application/slack-send.ts` | one port for each write |
-| `application/threads.ts`, `channel-claims.ts`, `status-report.ts` | channels by id alone; one bot token and channel |
-
-After a restart `slack-inbox.ts` starts from `latestTs`. With one shared value, a workspace that was failing would skip the messages it missed. So each workspace keeps its own cursor.
-
-### Capabilities and health
-
-- `GET /capabilities` says which areas this backend has on.
-- `GET /health` gains `instanceId` and the version. Today it answers `ok`, `problems`, `slots`, the policy and `reposDir` (`machine.routes.ts`).
-- `instanceId` names the install. A client that sees another one drops its cursors.
-
-### The stream
-
-- The planner sends `entity.updated` and `entity.deleted`, each with a `seq`. The `changes` table replays them.
-- The other areas send `*.changed`, live only. It is an invalidation: the client reads the list again.
-- `reset` is sent when `since` is older than the 30-day tombstones. The client reads everything again.
-- `run.started` and `run.ended` replace `stage.started` and `task.closed`. The first carries a host path (`cwd`) and a container name today (`StreamMessage` in `packages/contracts/src/api.ts`).
-- `task.updated` and `task.deleted` stay as they are, with their `seq`.
-- The TUI still reads `stage.started` and `task.closed` (`apps/board/src/model.rs`). The backend sends both forms until B8 removes the old ones.
-
-### Logs and artifacts
-
-- `GET /tasks/{id}/runs/{runId}/log` reads a log. `GET /tasks/{id}/runs/{runId}/log/stream` follows it.
-- `GET /tasks/{id}/artifacts/{id}` sends the bytes of an artifact, path-safe, with Range and `nosniff`.
-- On the wire, `artifacts.path` becomes `name` and `href`. The Rust `Artifact` requires `path` (`apps/board/src/model.rs`), so `path` stays beside them until B8.
-
-### No host paths, and https beyond loopback
-
-- A new contract carries no host path. A repository is `owner/name`.
-- `/github/pr` (`path`) and `/github/clone` (`dest`) gain forms without a path in B2. Older fields, such as `repoPath`, `worktreePath` and `localPath`, stay until their notch PR has moved off them.
-- An address beyond loopback must be https, and the client refuses plain http. The backend starts no TLS of its own, so a proxy in front of it ends the TLS.
-- Beyond loopback the backend already refuses to start without a token (`apps/machine/src/config.ts`).
-
-### Fixtures
-
-The Swift package's fixtures are captured from a running backend PR, before its notch PR starts.
+- **Compatibility.** Until B8 every existing route keeps its request and response shape, so the TUI keeps working. New routes may require more.
+- **Ticket.** A ticket is a row of `tasks`. The planner's fields are in a 1:1 side table, so an edit of a label does not move `updated_at`. A new ticket has a new source kind, `luna`. Rows with the kind `notch` keep today's behaviour.
+- **Concurrency.** `If-Match` conflicts per field. A 409 carries the server's item, and the client never drops the user's text silently.
+- **Idempotency.** One table holds the keys of every POST that creates or sends. A send whose outcome is unknown is not sent again by itself.
+- **Sessions.** One session holds a ticket, in the new state `in_session`. The contract has its routes, its from and to table, and how each list treats it.
+- **The stream.** One cursor covers tickets and planner entities. `reset` and `instanceId` rest on rows in Postgres. Every existing message is listed as kept or replaced.
+- **Credentials.** The server mints each id. A response never contains a secret. A credential is bound to its host, and a deleted one is never replaced by the environment.
+- **Several of each.** GitHub accounts, Jira sites and Slack workspaces each have their own error. A write names its target or is refused when several are configured.
+- **Never two writers.** A domain's loops and automatic writes run only while its area is enabled. The notch turns that on in the step that turns its own loops off.
+- **Budgets and recipes.** A budget stops a ticket between stages, with no new state. Raise is a person's click. A recipe in a pipeline run starts no CLI.
+- **No host paths.** A repository on the wire is `host/owner/name`. An address beyond loopback is https.
 
 ## Multi-account GitHub routing
 
@@ -239,7 +100,7 @@ The Swift package's fixtures are captured from a running backend PR, before its 
 2. the default account of the repository's owner;
 3. the only account, when there is one.
 
-Otherwise the call fails with `no_account`.
+Otherwise the call fails with 409 `no_account`.
 
 - A write never falls back silently to another account. A wrong-account comment or merge is worse than a refusal.
 - Every write names its repository. Today `replyToThread`, `resolveThread`, `threadResolved` and `enqueuePr` take only a node id. They gain a slug.
@@ -250,6 +111,7 @@ Otherwise the call fails with `no_account`.
 - A set that cannot be read counts no approval. The ship monitor already does this for an unknown login.
 - A git credential helper answers by `owner/name`. Today compose sets `!gh auth git-credential` for all of `https://github.com`, so git never names the repository. The helper needs `credential.useHttpPath`.
 - No session gets a GitHub token from the backend. In a session, a `gh` account keeps working from `gh`. A pasted-token account uses the folder's own sign-in.
+- One account that fails does not blank the others. The routes and fields are in the contract.
 
 ## Session consent
 
@@ -265,9 +127,10 @@ Sessions stay in the notch. Claude and Codex accept Luna's own tools without a p
 - The proposals are `ticket_propose`, `ticket_handoff`, `jira_propose`, `slack_propose` and `github_propose`.
 - A person can untick rows of a proposal. Each row is sent with its own idempotency key, so a retry makes nothing twice.
 - `ticket_start_work` binds without a card only when the user's latest message named that ticket.
-- The tool list is always the same. A session never learns the machine token.
+- The tool list is always the same. Luna never hands a session the machine token. That is not a boundary: see Privacy.
 - Text from Slack and Jira reaches a session as untrusted data.
-- Outside the app, the session socket gains mode 0600, a `getpeereid` check and a capability per session first.
+- Outside the app, Claude Code uses the mod. Codex in a terminal is served in part, by a shim from a clicked config edit.
+- For both, the session socket gains mode 0600, a `getpeereid` check and a capability per session first.
 
 ## Privacy
 
@@ -278,16 +141,22 @@ Sessions stay in the notch. Claude and Codex accept Luna's own tools without a p
   - `slack_drafts`, which has `text` and `original`;
   - the truth files under `ground-truth/conversation/`;
   - the decision records of the Slack packs. They are kept 365 days by default (`MACHINE_DECISIONS_RETENTION_DAYS`);
-  - the folders of failed triage runs. They are kept `MACHINE_RETENTION_DAYS`.
+  - the folders of failed triage runs. They are kept `MACHINE_RETENTION_DAYS`;
+  - the history that Intake keeps on a card (`CardFields.history` in `packages/contracts/src/card.ts`);
+  - `approvals.requested`, `events.payload` and the stage run folders, where they hold that text;
+  - the traces, if they hold it. B6 checks.
+- Notices and the digest store ids only, never text.
+- The text of an item that is never done is kept. Only done starts the 30 days.
+- A session that reads Slack or Jira sends that text to its model's provider. So does a pack.
+- Jira text now persists on the backend (`tickets.canonical`). The notch stored none.
 - A private thread's text is not kept in the truth files today (`conversation-truth.ts`). That stays.
 - Tokens are write-only over the API and are mode 0600 on disk.
+- **A session can read those files.** A session that runs commands as the user can read `~/.config/hardness/machine-api-token` and `$MACHINE_STATE_DIR/credentials`. Mode 0600 does not stop the same user. Compose mounts both from the host. Today the notch's secrets are in the Keychain. The privacy page says this.
 - The notch rewrites its rules and its privacy page in its Slack PR. The App Store build shows the same text.
 
 ## What is removed, and when
 
-**In the Jira PR (B5).** RFC 0004's exclusions from Jira. They are in `jiraOf` and `branchLinkOf` (`domain/jira-link.ts`) and in `detectJira` (`application/pipeline.ts`). `NotchTaskError` goes as well (`application/jira-tasks.ts`), with its 409 `notch_task` (`adapters/http/app.ts`, `routes/jira.openapi.ts`).
-
-**In the Slack PR (B6).** The four `fromNotch` returns in `application/threads.ts`. B5 and B6 run in parallel, so the last of the two removes the function itself. Docs that describe the exclusions, such as "Notch tasks" in `docs/architecture.md`, change with the code.
+**RFC 0004's exclusions.** They are in `jiraOf` and `branchLinkOf` (`domain/jira-link.ts`), `detectJira`, `abort` and `autoApprovePlans` (`application/pipeline.ts`), `NotchTaskError` (`application/jira-tasks.ts`) and the four returns in `application/threads.ts`. #258 adds one more, in its automatic answers. They stay for rows with `source.kind: "notch"`, which gain no Jira or Slack write. New tickets have the kind `luna`, so no exclusion meets them. B5 and B6 add no exclusion and remove none. The code goes with the TUI, or later, when no open `notch` row is left.
 
 **After the user confirms (B8, last).** These go together, and not before:
 
@@ -295,9 +164,9 @@ Sessions stay in the notch. Claude and Codex accept Luna's own tools without a p
 - the `/foreman` and `/ticket-chat` routes with the `foreman` and `ticket_chat` packs, roles and prompts;
 - the pinned tests (`packages/contracts/src/index.test.ts`, `readme.test.ts`, `apps/machine/src/domain/luna-ci-parity.test.ts`, `scripts/setup/lib.test.sh`, the site tests);
 - the CI `board` job, the board checks in `luna.yaml`, the Makefile and package scripts, the setup scripts, the docs and the site copy;
-- `stage.started`, `task.closed` and `artifacts.path`.
+- `stage.started`, `task.closed`, `artifacts.path`, `slack.items`, the old forms of the routes, and the synchronous routes that have a job.
 
-**In the notch (N-del).** The local clients, one PR per domain, after the user has proven that domain. The tickets PR also removes the per-stage Start prompts and the card limits.
+**In the notch (N-del).** The local clients, one PR per domain, after the user has proven that domain. The tickets PR also removes the card limits. The local Start prompts wait for the user's answer.
 
 The machine's Jira, Slack and PR loops, and the MCP bridge, are not removed. RFC 0004's step 7 is void.
 
@@ -310,13 +179,13 @@ B1 fixes a gap first. `full-document.ts` and `openapi.test.ts` never pass `prDes
 | PR | Scope |
 |---|---|
 | B0 | This RFC, the RFC 0004 header, the "Keep the TUI's integrations" section of `CLAUDE.md` |
-| B1 Foundation | `main.ts` split into bootstrap modules, the settings and credential store, hot-swappable ports, `/capabilities`, the stream, logs and artifacts, `make update`. Fixes: environment passthrough in `compose.yaml`, the MCP redirect port, `prWatch` independent of `MACHINE_GITHUB_PRS` |
+| B1 Foundation | `main.ts` split into bootstrap modules, the settings and credential store, hot-swappable ports, `/capabilities`, the idempotency table, the stream, logs and artifacts, `make update`. Fixes: environment passthrough in `compose.yaml`, the MCP redirect port, `prWatch` independent of `MACHINE_GITHUB_PRS` |
 | B2 GitHub | `RoutedGitHub`, the account picks, the slug on node-id calls, own comments by the set of logins, the git credential helper |
-| B3 Tickets and planner | Budgets per ticket, project and day with raise; recipes; migrations, `domain/board-moves.ts`, `application/planner.ts`, session execution, batch, numbers, the matrix of state and event |
+| B3 Tickets and planner | Budgets per ticket, project and day with raise; recipes; migrations, `domain/board-moves.ts`, `application/planner.ts`, session execution, batch, numbers, `task.repo`, the matrix of state and event |
 | B4 Inbox | `domain/inbox.ts` and `application/inbox.ts`, with the Rust tests ported as fixtures; notices deduplicated in Postgres |
-| B5 Jira | Several sites; issue detail, list, comment, transition, projects, statuses, import, mapping; RFC 0004's Jira exclusions go |
-| B6 Slack | Several workspaces; thread read, rules and VIPs as settings, retention; RFC 0004's Slack exclusions go |
-| B7 Ops areas | `/floor`, jobs as 202, repositories by `owner/name` |
+| B5 Jira | Several sites; issue detail, list, comment, transition, projects, statuses, import, mapping |
+| B6 Slack | Several workspaces; thread read, rules and VIPs as settings, retention |
+| B7 Ops areas | `/floor`, jobs as 202 beside the synchronous routes |
 | B8 Delete the TUI | Last, after the user confirms |
 
 | PR | Scope in luna-notch |
@@ -341,7 +210,9 @@ B1 fixes a gap first. `full-document.ts` and `openapi.test.ts` never pass `prDes
 
 Rules for the pilot:
 
-- The flag of a domain turns the notch's poller and `JiraSync`, `GitHubBoardSync` and `AutoApproval` off in the same change.
+- The step that turns a domain to the backend turns the notch's loops off and `settings/{area}.enabled` on, together. A failure of either leaves both off.
+- `JiraSync`, `GitHubBoardSync` and `AutoApproval` stop with the tickets flag. The Jira poller and import stop with the Jira flag.
+- The backend's `JiraSync` runs under the tickets area, and its Jira watch and intake under the Jira area. So wave 3 starts no loop that the notch still runs.
 - The notch retires its SwiftData board records and never deletes them.
 - The outbox holds only things that already happened, such as focus minutes and session reports.
 - The user merges. Nobody merges or deploys for the user.
@@ -379,29 +250,24 @@ Rules for the pilot:
 3. **A write from the wrong account, or to the wrong site or workspace.** A refusal replaces a fallback and a default.
 4. **Muscle memory.** The old `X` and `C` keys change meaning. `y` confirms both, and a one-time line says that keys changed.
 5. **One token controls every credential.** A caller with the machine token can replace them, though it cannot read them. Remote use needs TLS.
-6. **`seq` moves often.** A stage that moves a task also moves its `seq`, so an edit during a run can meet a 409. The client adopts the server's version.
+6. **An edit that meets a 409.** A run changes a ticket often. The conflict is per field, so only an edit of the same field meets one.
 7. **Text kept elsewhere.** A copy of Slack text outside `slack_items` outlives the 30 days until B6 covers it.
-8. **Ids that collide.** A Jira key or a Slack channel id repeats across sites and workspaces. A query that forgets the site would act on another ticket. Migrations and tests cover each key in the table above.
+8. **Ids that collide.** A Jira key or a Slack channel id repeats across sites and workspaces. A query that forgets the site would act on another ticket. Migrations and tests cover each key in the contract's table.
 9. **One failing site blanks the rest.** Today one refused token ends a pass for all. A test fails one site and one workspace and checks the others.
 10. **A budget that cannot be raised.** An approval does not lift the ceiling today. Without Raise, a ticket loops through escalation.
-11. **Unverified, checked in wave 1.** Docker uid mapping on 0600 files, the sandboxed App Store network to loopback, and the test time in CI.
+11. **Readable secrets.** A session that can run commands as the user can read the machine token and the credential files. Luna never hands them over. That is not a boundary. The user decides whether to accept it.
+12. **A send with no known outcome.** A backend that stops between a send and its record answers `idempotency_pending`. A person decides, so a reply is never sent twice by itself.
+13. **Unverified, checked in wave 1.** Docker uid mapping on 0600 files, the sandboxed App Store network to loopback, and the test time in CI.
 
-## Open questions
+## User decisions
 
-- **The column of `in_session`.** `COLUMN_OF` needs one entry for each state. B3 proposes Build and freezes it before fixtures are captured.
-- **The cycle clock.** `computeSla` excepts `pr_watch` from the cycle target (`apps/machine/src/domain/sla.ts`). B3 says whether `in_session` is excepted as well.
-- **Two exclusions that are neither Jira nor Slack.** One is the notch's Stop at a gate (`abort` in `pipeline.ts`). The other is the automatic plan approval, which skips a `notch` task (`autoApprovePlans`). B3 says what becomes of each. The notch's own `AutoApproval` is off by then.
-- **An Evidence comment by another account.** The machine finds its comment by its marker and author (`evidence-publish.ts`). B2 says what it does when the repository's account changed since.
-- **A ticket made from a Slack message.** Its description holds text from the thread (`toTask` in `slack-inbox.ts`). B6 says whether the 30 days apply to it.
-- **Pasted-token accounts in local sessions.** Today they use the folder's own sign-in. The user may ask for another way.
-- **The window of a day.** The backend counts the trailing 24 hours (`spentTodayUsd`). The notch counts the calendar day. B3 keeps one.
-- **The window of a project budget.** The notch counts a calendar month. B3 proposes the same.
-- **Session spend.** The spend of a ticket is the sum of its stage runs (`taskSpendUsd`). B3 says whether a session's reported cost counts toward the budgets.
-- **Recipe fields in a pipeline run.** `agent`, `needsPlugin` and `mode` belong to a CLI. B3 says which fields a pipeline run reads, and what it does with the rest.
-- **The site in `luna.yaml`.** A repository's `jira` block names a project and an intake query, and no site. B5 says where the site of each repository is set.
-- **Slack text a workspace loses.** When a person removes a workspace, B6 says whether its stored text is cleared at once.
+These three are open. The rest of what is open is the contract's list "Frozen later".
+
+1. **GitHub Enterprise.** The wire carries a host in every repository. Only github.com works until the user asks for more.
+2. **Local Start prompts.** The backend does not carry them. The notch's own drive "Start on this Mac". They stay until the user answers.
+3. **Readable secrets.** See Privacy and risk 11. The user accepts it, or asks for a stronger store.
 
 ## Verification
 
-- **Backend:** no secret in any response; a restart with an `in_session` ticket; a batch that fails as a whole; a hot swap under polling; one Jira site and one Slack workspace that fail while the others read; the same key on two sites; a raise that lets a paused ticket go on; a path traversal on artifacts; `openapi.json` against the mounted routes.
-- **End to end:** credentials entered in Settings, then a PR read as the right account. A ticket from New to Done with its gates from the notch. A session that proposes three tickets, with one accepted card. Jira and Slack replies from the notch, with no duplicate from the old loops. With the backend stopped, the notch says so and nothing falls back.
+- **Backend:** no secret in any response; a restart with an `in_session` ticket; a batch that fails as a whole; a hot swap under polling; one Jira site and one Slack workspace that fail while the others read; the same key on two sites; a raise that lets a paused ticket go on; a retry of a send after a stop; a PATCH of one field while another changes; a `reset` below the pruned `seq`; a redirect that gets no secret; a path traversal on artifacts; `openapi.json` against the mounted routes.
+- **End to end:** credentials entered in Settings, then a PR read as the right account. A ticket from New to Done with its gates from the notch. A session that proposes three tickets, with one accepted card. `@LUNA-14` and a start verb, the PR reported, then a hand-off. Jira and Slack replies from the notch, with no duplicate from the old loops. With the backend stopped, the notch says so and nothing falls back.
