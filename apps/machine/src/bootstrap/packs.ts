@@ -41,7 +41,7 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
     telemetry,
     decisions: decisionLog,
     // The machine's own credential values are redacted from a stored context, beside the token shapes.
-    secrets: () => machineSecrets(config, process.env),
+    secrets: () => machineSecrets(config, process.env, homedir(), m.serviceCredentials.secrets()),
     // What the call's repository lets the machine keep: its `learning` section, by the card's repository (a call that names no card keeps the defaults).
     learning: m.learningOf,
     // A usage limit moves a call to a fallback engine, never to one whose window the pipeline holds.

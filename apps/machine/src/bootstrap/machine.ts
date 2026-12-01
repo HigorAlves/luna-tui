@@ -56,6 +56,7 @@ import type { Vulns } from "../application/vulns.ts";
 import type { PgSlackStore } from "../adapters/persistence/slack-store.ts";
 import type { Config } from "../config.ts";
 import type { BudgetAlert, EvidenceContext, TaskState } from "@hardness/contracts";
+import type { LivePorts } from "./live.ts";
 import type { mcpFactory } from "./mcp.ts";
 import type { DesignDecisions, RealStagesResult } from "./stages.ts";
 import type { watchLaminar } from "./telemetry.ts";
@@ -63,11 +64,13 @@ import type { watchLaminar } from "./telemetry.ts";
 export interface Machine {
   config: Config;
 
-  // base.ts
-  /** What this build calls itself (`LUNA_VERSION`). */
-  version: string;
+  // live.ts
   settings: Settings;
   serviceCredentials: ServiceCredentials;
+  /** The clients behind the stable ports, and what they are built from. */
+  live: LivePorts;
+
+  // base.ts
   db: DataSource;
   policies: PolicyStore;
   telemetry: Awaited<ReturnType<typeof watchLaminar>>;
@@ -140,7 +143,7 @@ export interface Machine {
   classifier: ReturnType<typeof createIssueClassifier> | null;
 
   // tickets.ts
-  jiraTasks: JiraTasks | undefined;
+  jiraTasks: JiraTasks;
   backlog: Backlog;
   ticketMachine: TicketMachine;
   ticketEvents: TicketEvents;

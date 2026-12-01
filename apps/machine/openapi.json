@@ -3102,6 +3102,46 @@
               "type",
               "shipped"
             ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "settings.changed"
+                ]
+              },
+              "area": {
+                "type": "string"
+              },
+              "rev": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "type",
+              "area",
+              "rev"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "credentials.changed"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ]
           }
         ],
         "description": "One Server-Sent Event's `data:`, as JSON; the event's `event:` is its `type`. `ready` and `ping` events carry `{}` and are not StreamMessages."

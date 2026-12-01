@@ -255,7 +255,7 @@ export interface PipelineOptions {
   /** Called after each event is stored; the API streams these to the board. */
   onEvent?: (event: EventRow) => void;
   /** The Jira site (`https://acme.atlassian.net`): with it, a `PLAT-123` in a new ticket's text links the issue. Null: no detection. */
-  jiraSite?: string | null;
+  jiraSite?: string | null | (() => string | null);
   /** Writes what a person did after an escalation (the commits made on the branch since, names and counts) once they resume the card; answers the file's path. */
   escalationTruth?: (task: TaskRow, approval: ApprovalRow, commits: CommitFact[], corrected: string | null) => Promise<string>;
   /** The commits made on the branch after a time, with each file's name and line counts (no content). */
@@ -531,7 +531,7 @@ export class Pipeline {
   private readonly restartPolicy: RestartPolicy;
   private readonly policies: Pick<PolicyStore, "for">;
   private readonly onAlert: (alert: BudgetAlert) => void;
-  private readonly jiraSite: string | null;
+  private readonly jiraSite: () => string | null;
   private readonly splitTickets: PipelineOptions["splitTickets"] | null;
   /** The highest threshold already raised per scope key (`task:<id>`, `repo:<path>:<month>`, `day:<date>`). */
   private readonly alerted = new Map<string, number>();
@@ -598,7 +598,8 @@ export class Pipeline {
     this.restartPolicy = options.restartPolicy ?? "requeue";
     this.policies = options.policies ?? new PolicyStore();
     this.onAlert = options.onAlert ?? (() => {});
-    this.jiraSite = options.jiraSite ?? null;
+    const site = options.jiraSite ?? null;
+    this.jiraSite = typeof site === "function" ? site : () => site;
     this.splitTickets = options.splitTickets ?? null;
     this.credentials = options.credentials ?? { check: () => Promise.resolve({ available: true }) };
     this.engineBudgets = options.engineBudgets ?? null;
@@ -681,9 +682,10 @@ export class Pipeline {
   private detectJira(title: string, description: string, source: TaskSource | null, detect = true): JiraLink | null {
     if (source?.kind === "jira") return bareLink(source.key, source.url, source.issueType);
     if (!detect) return null;
-    if (!this.jiraSite || source?.kind === "notch") return null;
+    const site = this.jiraSite();
+    if (!site || source?.kind === "notch") return null;
     const key = findJiraKey(title) ?? findJiraKey(description);
-    return key ? bareLink(key, issueUrl(this.jiraSite, key)) : null;
+    return key ? bareLink(key, issueUrl(site, key)) : null;
   }
 
   /** The decision's ground truth for a merge or its undo, when the card was judged by `intake_dedup`. Never throws. */

@@ -1,5 +1,6 @@
 // The machine's ground: the database migrated, every repository's policy, run traces, and what decisions leave behind.
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
+import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { configureMachineRepos, configureWorkspacesDir } from "../adapters/git/machine-repo.ts";
 import { createDataSource, poolSizeFor } from "../adapters/persistence/data-source.ts";
@@ -37,7 +38,7 @@ export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "polic
   const decisionLog = new DecisionLog({ stateDir: config.stateDir, enabled: config.decisions.enabled });
   /** What later facts say a decision should have been, written onto its record; each is a `decision.truth` event on the task. */
   // Every ground-truth file passes the machine's secret values and the token shapes before it is written.
-  useTruthSecrets(() => machineSecrets(config, process.env));
+  useTruthSecrets(() => machineSecrets(config, process.env, homedir(), m.serviceCredentials.secrets()));
   const decisionTruth = new DecisionTruth(decisionLog, {
     // `learning.truth: false` in a card's repository: nothing is learned from that card.
     allowed: async (fact) => (fact.taskId ? (await learningOf(fact.taskId)).learning.truth : fact.repoPath ? repoKeepsTruth(fact.repoPath) : true), told: async (e) => void (e.taskId && (await m.pipeline.logDecisionTruth(e.taskId, e))) });

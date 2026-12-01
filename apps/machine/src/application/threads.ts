@@ -34,6 +34,8 @@ export interface ThreadRepliesOptions {
   pipeline: Pick<Pipeline, "get" | "events" | "record">;
   /** `MACHINE_THREAD_REPLIES=off` turns every reply off. */
   enabled: boolean;
+  /** Whether the machine may write by itself on an issue (`settings/tickets`) or in Slack (`settings/slack`) now; a person's tap does not ask. Absent: yes. */
+  allowed?: (where: "issue" | "slack") => boolean;
   /** Posts the issue comments. */
   github: GitHub;
   slack?: SlackOptions;
@@ -156,6 +158,7 @@ export class ThreadReplies {
    * decided the answer is no, and the card's updates are drafts as with `auto` off.
    */
   private async auto(task: TaskRow): Promise<boolean> {
+    if (this.options.allowed && !this.options.allowed("slack")) return false;
     if (!((await this.options.autoOf?.(task)) ?? false)) return false;
     const source = task.source;
     if (source?.kind !== "slack") return true;
@@ -203,7 +206,7 @@ export class ThreadReplies {
       return;
     }
     const source = task.source;
-    if (source?.kind === "github") return this.comment(task, body);
+    if (source?.kind === "github") return this.comment(task, body, tapOfEvent(event) !== null);
     if (source?.kind !== "slack") return;
     // The machine's own notice carries its own board link, which is no foreign address; every other text answers to the address rule.
     if (!own && !(await this.addressOk(task, body))) return;
@@ -305,9 +308,10 @@ export class ThreadReplies {
   }
 
   /** A comment on the originating GitHub issue, when the task came from one. */
-  private async comment(task: TaskRow, body: string): Promise<void> {
+  private async comment(task: TaskRow, body: string, tapped = false): Promise<void> {
     const source = task.source;
     if (!source || source.kind !== "github") return;
+    if (!tapped && this.options.allowed && !this.options.allowed("issue")) return;
     try {
       await this.options.github.commentOnIssue(source.repo, source.number, body);
     } catch (error) {

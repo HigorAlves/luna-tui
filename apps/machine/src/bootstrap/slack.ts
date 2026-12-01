@@ -15,6 +15,7 @@ import { SlackSender } from "../application/slack-send.ts";
 import { createSlackTriager } from "../application/stages/slack-triage-runner.ts";
 import { ThreadReplies } from "../application/threads.ts";
 import { evidenceView } from "../domain/conversation-evidence.ts";
+import { botThread, repliesAllowed } from "./replies.ts";
 import type { Machine } from "./machine.ts";
 
 export function buildSlack(m: Machine): Pick<Machine, "slackStore" | "slackSender" | "conversationDrafts" | "triager" | "slackInbox"> {
@@ -43,7 +44,9 @@ export function buildSlack(m: Machine): Pick<Machine, "slackStore" | "slackSende
     createTask: (input) => m.pipeline.createTask(input),
     markRead: config.slackInbox.markRead,
     rulesPath: config.slackInbox.rulesPath,
-    socketToken: config.slackInbox.appToken,
+    get socketToken() {
+      return m.live.appToken();
+    },
     retentionDays: config.retentionDays,
     scope: config.slackInbox.scope,
     claims: channelClaims,
@@ -96,9 +99,12 @@ export function buildSlack(m: Machine): Pick<Machine, "slackStore" | "slackSende
     pipeline: m.pipeline,
     github,
     enabled: config.threadReplies,
-    ...(config.slack ? { slack: config.slack } : {}),
+    allowed: repliesAllowed(m),
+    get slack() {
+      return botThread(m);
+    },
     sender: slackSender,
-    slackPort: () => (config.slackInbox.userToken ? slackApi : null),
+    slackPort: () => (m.live.has("slack") ? slackApi : null),
     drafts: conversationDrafts,
     store: slackStore,
     autoOf: async (task) => (task.repoPath ? (await policies.for(task.repoPath)).factory.conversation.auto === "on" : false),

@@ -66,7 +66,7 @@ export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReaso
     stackDeps,
     economy,
     // The review route reads the Jira tickets a PR names, only when Jira is configured.
-    config.jira ? jiraApi : null,
+    () => (m.live.has("jira") ? jiraApi : null),
     // The review route links a PR to the cards and tickets it is the work of: by fact from the board, else by the `pr_link` decision (Jev only), and keeps the links.
     {
       cards: () => m.pipeline.list(),

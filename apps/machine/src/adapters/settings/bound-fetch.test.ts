@@ -44,12 +44,20 @@ describe("boundFetch", () => {
 
   it("follows a read without the secret when asked to, and never a write, plain http or a loop", async () => {
     const { calls, doFetch } = fake({ "https://api.github.com/logs": redirect("https://blob.example.com/signed"), "https://api.github.com/plain": redirect("http://blob.example.com/"), "https://api.github.com/loop": redirect("https://api.github.com/loop") });
-    const bound = boundFetch({ hosts: ["api.github.com"], followWithoutSecret: true, fetch: doFetch });
+    const bound = boundFetch({ hosts: ["api.github.com"], redirects: "without-secret", fetch: doFetch });
     expect((await bound("https://api.github.com/logs", { headers: { Authorization: SECRET } })).status).toBe(200);
     expect(calls[1]).toMatchObject({ url: "https://blob.example.com/signed", authorization: null });
-    await expect(bound("https://api.github.com/logs", { method: "POST", headers: { Authorization: SECRET }, body: "{}" })).rejects.toBeInstanceOf(RedirectRefusedError);
-    await expect(bound("https://api.github.com/plain")).rejects.toBeInstanceOf(RedirectRefusedError);
-    await expect(bound("https://api.github.com/loop")).rejects.toBeInstanceOf(RedirectRefusedError);
+    expect((await bound("https://api.github.com/logs", { method: "POST", headers: { Authorization: SECRET }, body: "{}" })).status).toBe(422);
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    expect((await bound("https://api.github.com/plain")).status).toBe(422);
+    expect((await bound("https://api.github.com/loop")).status).toBe(422);
+    expect(calls.some((c) => c.url.startsWith("http:"))).toBe(false);
+  });
+
+  it("answers the redirect itself when asked to, with nothing sent on", async () => {
+    const { calls, doFetch } = fake({ "https://slack.com/api/x": redirect("https://evil.com/") });
+    expect((await boundFetch({ hosts: ["slack.com"], redirects: "answer", fetch: doFetch })("https://slack.com/api/x", { method: "POST", headers: { Authorization: SECRET } })).status).toBe(302);
+    expect(calls).toHaveLength(1);
   });
 
   it("says the host and nothing of the request", async () => {

@@ -4,10 +4,11 @@ export class HostNotAllowedError extends Error {}
 export class RedirectRefusedError extends Error {}
 
 export interface BoundFetchOptions {
-  /** Hosts by name; one that starts with a dot is every host under it. */
+  /** Hosts by name, with a port when it is not 443; one that starts with a dot is every host under it. */
   hosts: readonly string[];
-  /** Follow a GET's redirect without the credential headers. Default: refuse it. */
-  followWithoutSecret?: boolean;
+  /** What a redirect becomes. `refuse` (the default): an error. `answer`: the 3xx itself, for a client that takes any answer but a 2xx as a failure.
+   *  `without-secret`: a GET's is followed as a new request with no credential header, any other method's is answered as a 422. */
+  redirects?: "refuse" | "answer" | "without-secret";
   fetch?: typeof fetch;
 }
 
@@ -20,21 +21,27 @@ export function boundFetch(options: BoundFetchOptions): typeof fetch {
   const isRedirect = (response: Response) => response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400 && response.status !== 304);
 
   return async (input, init = {}) => {
-    const request = new Request(input as RequestInfo, { ...init, redirect: "manual", ...(init.body && typeof (init.body as { getReader?: unknown }).getReader === "function" ? { duplex: "half" as const } : {}) });
-    const url = new URL(request.url);
+    // A Request object carries its own method and headers; no client here sends one, so none is taken rather than half read.
+    if (input instanceof Request) throw new TypeError("a bound fetch takes a url");
+    const url = new URL(String(input));
+    const method = (init.method ?? "GET").toUpperCase();
     // The message names the host alone: a query may hold something private.
-    if (url.protocol !== "https:" || !allowed(url.hostname) || url.port !== "" || url.username !== "" || url.password !== "") throw new HostNotAllowedError(`refused to send a credential to ${url.hostname}`);
-    let response = await doFetch(url.toString(), { ...init, method: request.method, headers: Object.fromEntries(request.headers), redirect: "manual" });
-    if (!isRedirect(response)) return response;
-    if (!options.followWithoutSecret || request.method !== "GET") throw new RedirectRefusedError(`${url.hostname} answered a redirect, which is not followed with a credential`);
-    const headers = new Headers(request.headers);
+    if (url.protocol !== "https:" || !allowed(url.host) || url.username !== "" || url.password !== "") throw new HostNotAllowedError(`refused to send a credential to ${url.host}`);
+    let response = await doFetch(url.toString(), { ...init, method, redirect: "manual" });
+    if (!isRedirect(response) || options.redirects === "answer") return response;
+    const refused = `${url.host} answered a redirect, which is not followed with a credential`;
+    if (options.redirects !== "without-secret") throw new RedirectRefusedError(refused);
+    // Octokit tries a thrown error again and takes a 3xx for a success; a 422 it fails on at once.
+    const failed = (message: string) => new Response(JSON.stringify({ message }), { status: 422, headers: { "content-type": "application/json" } });
+    if (method !== "GET") return failed(refused);
+    const headers = new Headers(init.headers);
     for (const name of SECRET_HEADERS) headers.delete(name);
     let from = url;
     for (let hops = 0; isRedirect(response); hops++) {
       const location = response.headers.get("location");
-      if (!location || hops === MAX_REDIRECTS) throw new RedirectRefusedError(`${from.hostname} answered a redirect that could not be followed`);
+      if (!location || hops === MAX_REDIRECTS) return failed(`${from.host} answered a redirect that could not be followed`);
       from = new URL(location, from);
-      if (from.protocol !== "https:") throw new RedirectRefusedError(`${url.hostname} answered a redirect that is not https`);
+      if (from.protocol !== "https:") return failed(`${url.host} answered a redirect that is not https`);
       response = await doFetch(from.toString(), { method: "GET", headers: Object.fromEntries(headers), redirect: "manual", ...(init.signal ? { signal: init.signal } : {}) });
     }
     return response;

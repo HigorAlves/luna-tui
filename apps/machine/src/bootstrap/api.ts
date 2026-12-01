@@ -5,6 +5,7 @@ import { taskDiff } from "../adapters/git/diff.ts";
 import { gitIdentity } from "../adapters/git/worktree.ts";
 import { createApp } from "../adapters/http/app.ts";
 import { createMcpApi } from "../adapters/http/mcp.ts";
+import { instanceIdOf } from "../adapters/persistence/settings-store.ts";
 import { pgRepoSignals } from "../adapters/persistence/repo-signals.ts";
 import { exec } from "../adapters/process/exec.ts";
 import { approveRepoBase } from "../application/approve-base.ts";
@@ -29,6 +30,11 @@ export function serveApi(m: Machine, areas: readonly Area[]): ReturnType<typeof 
   const { store: mcpStore, redirect: mcpRedirect, mcpFor } = mcpClients;
   const app = createApp({
     areas,
+    // A database that cannot be read says so everywhere else: `/health` goes on without its identity.
+    about: async () => {
+      const instanceId = await instanceIdOf(db).catch(() => null);
+      return { ...(instanceId ? { instanceId } : {}), version: config.version };
+    },
     prDesk,
     reposDir: config.reposDir,
     policies,
@@ -37,10 +43,10 @@ export function serveApi(m: Machine, areas: readonly Area[]): ReturnType<typeof 
     knownRepos,
     // The ticket chat's planner reads only the repo map and the remembered repos: a task's repoPath is a client's word.
     chatRepos: () => repoMap.checkouts(),
-    // The identity is read on each call, so a machine fixed in place turns healthy without a restart; the token and the stub reason are fixed at boot.
+    // The identity is read on each call, so a machine fixed in place turns healthy without a restart; the stub reason is fixed at boot.
     sandboxPolicy: config.sandboxPolicy,
     tracing: () => tracingOf(telemetry),
-    problems: async () => readinessProblems({ githubToken: config.githubToken, identity: await gitIdentity(process.cwd()), stubReason }),
+    problems: async () => readinessProblems({ githubToken: m.serviceCredentials.primary("github")?.secrets.token ?? null, identity: await gitIdentity(process.cwd()), stubReason }),
     approveBase,
     ...(config.economy ? { economy: { port: economy, knownRepos, configOf: async (repo: string) => (await policies.for(repo)).factory.economy } } : {}),
     repoHealth: () =>
@@ -66,7 +72,7 @@ export function serveApi(m: Machine, areas: readonly Area[]): ReturnType<typeof 
     pulls,
     prTasks,
     slack: slackInbox,
-    ...(jiraTasks ? { jira: jiraTasks } : {}),
+    jira: jiraTasks,
     ...(packRuns ? { runs: packRuns } : {}),
     ...(checksExec && proofRig ? { configProofs: new ConfigProofs({ exec: checksExec, rig: proofRig, gitIdentity, machinePolicy: config.sandboxPolicy }) } : {}),
     // A repo's own runs and cost: its stage runs, the guard's stops and the ledger. Read-only, so it has its own view of the economy's files.

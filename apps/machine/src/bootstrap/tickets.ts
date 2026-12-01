@@ -16,7 +16,7 @@ import type { Machine } from "./machine.ts";
 
 export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" | "ticketMachine" | "ticketEvents" | "knownRepos"> {
   const { config, db, policies, decisionTruth, github, graph, jiraApi, repoMap, jiraExpiry, packRuns } = m;
-  const jiraTasks = config.jira ? new JiraTasks({ jira: jiraApi, site: config.jira.site, pipeline: m.pipeline, expiry: jiraExpiry }) : undefined;
+  const jiraTasks = new JiraTasks({ jira: jiraApi, get site() { return m.live.jiraSite(); }, pipeline: m.pipeline, expiry: jiraExpiry });
   /** The shared backlog; the duplicate check reads and bumps it through the pipeline's `dedup` port. */
   const backlog = new Backlog({ store: new PgBacklogStore(db), pipeline: m.pipeline, staleDays: FACTORY_DEFAULTS.backlog.stale_days, onDecline: (row) => ticketMachine.declineFromBacklog(row.sources), stackOf: (sources) => ticketMachine.stackOfSources(sources) });
   /** The Ticket Machine: Jira and GitHub tickets in scope are read, checked, assessed and drafted, then held for a person's tap. Every model call is a pack through `packRuns`; the port's writes are reached only from the tap routes. */

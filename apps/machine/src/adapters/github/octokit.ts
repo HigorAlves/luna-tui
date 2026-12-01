@@ -1110,6 +1110,7 @@ function alertSeverity(level: string | null | undefined): AlertSeverity {
 }
 
 /** The real port, from a token. */
-export function createGitHub(token: string): GitHub {
-  return new OctokitGitHub(new Octokit({ auth: token }) as unknown as OctokitLike);
+/** `doFetch` is the fetch every call goes through (bound to GitHub's hosts in the machine); absent, the platform's. */
+export function createGitHub(token: string, doFetch?: typeof fetch): GitHub {
+  return new OctokitGitHub(new Octokit({ auth: token, ...(doFetch ? { request: { fetch: doFetch } } : {}) }) as unknown as OctokitLike);
 }

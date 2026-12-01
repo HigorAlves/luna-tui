@@ -138,7 +138,9 @@ export class GitHubPulls implements PullsPort {
 
   private timer: NodeJS.Timeout | undefined;
   private allTimer: NodeJS.Timeout | undefined;
-  private stopped = false;
+  private started = false;
+  /** Goes up at each start and stop: a pass of an earlier run never schedules the next one. */
+  private run = 0;
   /** The task lookups in line: each reads, then writes, before the next one reads. */
   private relinking: Promise<void> = Promise.resolve();
   private polling: Promise<PrSnapshot> | null = null;
@@ -163,14 +165,20 @@ export class GitHubPulls implements PullsPort {
     this.allNextDelayMs = options.allIntervalMs;
   }
 
-  /** Polls now, then again after each poll's delay. Never throws. */
+  /** Polls now, then again after each poll's delay. Never throws. May be called again after `stop`. */
   start(): void {
-    if (this.timer || this.stopped) return;
+    if (this.started) return;
+    this.started = true;
+    const run = ++this.run;
+    // The account may be another one than at the last stop: nothing read as it is told or reused.
+    this.me = null;
+    this.told = null;
+    this.facts.clear();
     const tick = () => {
       void this.pollOnce()
         .catch((error: unknown) => console.warn("github prs: poll failed", error))
         .finally(() => {
-          if (this.stopped) return;
+          if (run !== this.run) return;
           this.timer = setTimeout(tick, this.nextDelayMs);
           this.timer.unref();
         });
@@ -181,7 +189,7 @@ export class GitHubPulls implements PullsPort {
       void this.pollAllOnce()
         .catch((error: unknown) => console.warn("github prs: poll of all failed", error))
         .finally(() => {
-          if (this.stopped) return;
+          if (run !== this.run) return;
           this.allTimer = setTimeout(tickAll, this.allNextDelayMs);
           this.allTimer.unref();
         });
@@ -190,11 +198,17 @@ export class GitHubPulls implements PullsPort {
   }
 
   stop(): void {
-    this.stopped = true;
+    this.started = false;
+    this.run++;
     if (this.timer) clearTimeout(this.timer);
     if (this.allTimer) clearTimeout(this.allTimer);
     this.timer = undefined;
     this.allTimer = undefined;
+  }
+
+  /** Resolves once the polls under way have ended. */
+  async settled(): Promise<void> {
+    await Promise.allSettled([this.polling, this.pollingAll]);
   }
 
   /** One poll; a poll already running is shared rather than doubled. */

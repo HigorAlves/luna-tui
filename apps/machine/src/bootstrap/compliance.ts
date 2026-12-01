@@ -67,8 +67,12 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
   const incidentSources = {
     sentry: config.sentry ? createSentry(config.sentry) : undefined,
     datadog: config.datadog.apiKey ? { port: createDatadog(config.datadog), scope: config.datadog.scope } : undefined,
-    jira: config.jira ? { port: jiraApi, jql: config.incidents.jiraJql } : undefined,
-    slack: config.incidents.slackChannel && config.slackInbox.userToken ? { port: slackApi, channel: config.incidents.slackChannel } : undefined,
+    get jira() {
+      return m.live.has("jira") ? { port: jiraApi, jql: config.incidents.jiraJql } : undefined;
+    },
+    get slack() {
+      return config.incidents.slackChannel && m.live.has("slack") ? { port: slackApi, channel: config.incidents.slackChannel } : undefined;
+    },
   };
   /** The breach assessment runs when an incident starts and again when it resolves, the answer may change; a failed one is kept on the incident as its error. */
   const assessBreach = breachAssessor({
@@ -92,12 +96,21 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
     },
     wikiRepo: config.managerWikiRepo,
     // With no Jira the writer holds the no-token port, and approve would fail on the action items after the wiki page: they stay on the page.
-    jiraProject: config.jira ? config.incidents.jiraProject : null,
+    get jiraProject() {
+      return m.live.has("jira") ? config.incidents.jiraProject : null;
+    },
   });
-  if (config.incidents.jiraProject && !config.jira) console.warn("incidents: MACHINE_INCIDENT_JIRA_PROJECT is set but Jira is not configured, so the postmortem action items stay on the page");
+  if (config.incidents.jiraProject && !m.live.has("jira")) console.warn("incidents: MACHINE_INCIDENT_JIRA_PROJECT is set but Jira is not configured, so the postmortem action items stay on the page");
   const incidentJob: IncidentJob = new IncidentJob({
     stateDir: config.stateDir,
-    ...incidentSources,
+    sentry: incidentSources.sentry,
+    datadog: incidentSources.datadog,
+    get jira() {
+      return incidentSources.jira;
+    },
+    get slack() {
+      return incidentSources.slack;
+    },
     onStarted: async (incident) => void (await reassess(incident)),
     onResolved: async (incident) => void (await reassess(incident)),
     // The job runs the postmortem (right after the resolve, then retried hourly, 3 tries) with the stored, reassessed incident.
@@ -173,7 +186,9 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
         repos: complianceRepos,
         wikiRepo: config.managerWikiRepo,
         // The post goes out as the person, with the Slack user token: with none, approve would fail on it, so the report is wiki only.
-        slackChannel: config.slackInbox.userToken ? config.statusReport.slackChannel : null,
+        get slackChannel() {
+          return m.live.has("slack") ? config.statusReport.slackChannel : null;
+        },
         day: config.statusReport.day,
         stateDir: config.stateDir,
       })

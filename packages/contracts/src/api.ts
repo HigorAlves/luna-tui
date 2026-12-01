@@ -587,7 +587,10 @@ export type StreamMessage =
   /** What changed in the inbox since the poll before, for a client to say out loud; never sent for the first poll. */
   | { type: "github.activity"; activity: PrActivity[] }
   | { type: "slack.items"; snapshot: SlackSnapshot }
-  | { type: "task.shipped"; shipped: TaskShipped };
+  | { type: "task.shipped"; shipped: TaskShipped }
+  /** A settings area or a credential changed (RFC 0014): live only, read it again. */
+  | { type: "settings.changed"; area: string; rev: number }
+  | { type: "credentials.changed"; id: string };
 
 /** What `task.shipped` carries: the merged PR and the evidence behind it (web urls only). */
 export interface TaskShipped {

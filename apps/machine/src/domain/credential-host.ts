@@ -25,4 +25,4 @@ export function jiraSite(site: string): string {
   return `https://${name}`;
 }
 
-export const hostOfSite = (site: string): string => new URL(site).hostname;
+export const hostOfSite = (site: string): string => new URL(site).host;

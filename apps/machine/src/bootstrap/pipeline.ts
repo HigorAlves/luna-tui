@@ -13,7 +13,6 @@ import { uniqueRepoForProject } from "../application/context-setup.ts";
 import { priorityTruth, escalationTruthWriter, evidenceFeedbackWriter, groundTruthWriter, writeTruthFile } from "../application/ground-truth.ts";
 import type { DedupAnswer } from "../application/intake-dedup.ts";
 import { JiraSync } from "../application/jira-sync.ts";
-import { TokenExpiry } from "../application/jira-tasks.ts";
 import { expireKept } from "../application/kept-sandboxes.ts";
 import { ownCalls } from "../application/pack-runs.ts";
 import { Pipeline } from "../application/pipeline.ts";
@@ -21,6 +20,7 @@ import { shippedStream } from "../application/ship-loop.ts";
 import { SlaClocks } from "../application/sla.ts";
 import { ThreadReplies } from "../application/threads.ts";
 import type { EventRow } from "../domain/task.ts";
+import { botThread, repliesAllowed } from "./replies.ts";
 import type { Machine } from "./machine.ts";
 
 /** Sets `pipeline`, `replies`, `jiraSync` and `slaClocks` on the machine as it goes: what it recovers is already streamed and answered by them. */
@@ -159,16 +159,16 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     policies,
     // The queue's usage windows go by the engine each stage really runs on, credential fallback included.
     ...(agentDeps ? { credentials: agentDeps.credentials } : {}),
-    jiraSite: config.jira?.site ?? null,
+    jiraSite: m.live.jiraSite,
     onAlert: raiseAlert,
     engineBudgets,
     telemetry,
   });
   /** Replies in the thread each task came from, on the moments that matter. */
-  m.replies = new ThreadReplies({ pipeline: m.pipeline, github, enabled: config.threadReplies, ...(config.slack ? { slack: config.slack } : {}), slackPort: () => (config.slackInbox.userToken ? slackApi : null) });
-  const jiraExpiry = new TokenExpiry(config.jira?.tokenExpiresAt ?? null);
+  m.replies = new ThreadReplies({ pipeline: m.pipeline, github, enabled: config.threadReplies, allowed: repliesAllowed(m), get slack() { return botThread(m); }, slackPort: () => (m.live.has("slack") ? slackApi : null) });
+  const { jiraExpiry } = m.live;
   /** Moves the linked Jira issue as the task moves, per the repo's luna.yaml. */
-  m.jiraSync = new JiraSync({ pipeline: m.pipeline, jira: jiraApi, enabled: config.jira !== null, boardUrl: `http://${config.host}:${config.port}` });
+  m.jiraSync = new JiraSync({ pipeline: m.pipeline, jira: jiraApi, get enabled() { return config.jiraEnabled && m.live.has("jira") && m.settings.enabled("tickets"); }, boardUrl: `http://${config.host}:${config.port}` });
   /** The ticket clocks, computed whenever a task is serialized. */
   m.slaClocks = new SlaClocks({ pipeline: m.pipeline, defaults: { gate: config.sla.gateSecs, cycle: config.sla.cycleSecs } });
   const recovered = await m.pipeline.recover();

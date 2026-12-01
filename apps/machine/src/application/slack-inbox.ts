@@ -248,6 +248,9 @@ export class SlackInbox implements SlackInboxPort {
   private readonly clock = new Ticker(() => this.tick(), TICK_MS);
   private soon: NodeJS.Timeout | undefined;
   private stopped = false;
+  private started = false;
+  /** Goes up at each start and stop: a poll of an earlier run never schedules the next one. */
+  private run = 0;
   private polling: Promise<SlackSnapshot> | null = null;
   private me: SlackMe | null = null;
   private sinceTs: string | null = null;
@@ -296,14 +299,29 @@ export class SlackInbox implements SlackInboxPort {
     this.snapshot.socket = options.socketToken ? "disconnected" : "off";
   }
 
-  /** Polls now, then again after each poll's delay; recomputes what is overdue every minute. Never throws. */
+  /** Resolves once the poll under way has ended. */
+  async settled(): Promise<void> {
+    await this.polling?.catch(() => {});
+  }
+
+  /** May be called again after `stop`. Polls now, then again after each poll's delay; recomputes what is overdue every minute. Never throws. */
   start(): void {
-    if (this.timer || this.stopped) return;
+    if (this.started) return;
+    this.started = true;
+    this.stopped = false;
+    const run = ++this.run;
+    // The workspace may be another one than at the last stop: who you are, its lists and how far each channel was read are asked again.
+    this.me = null;
+    this.sinceTs = null;
+    this.listings = {};
+    this.cursors.clear();
+    this.sweptAt.clear();
+    this.dirty.clear();
     const poll = () => {
       void this.pollOnce()
         .catch((error: unknown) => console.warn("slack inbox: poll failed", error))
         .finally(() => {
-          if (this.stopped) return;
+          if (run !== this.run) return;
           this.timer = setTimeout(poll, this.nextDelayMs);
           this.timer.unref();
         });
@@ -314,6 +332,8 @@ export class SlackInbox implements SlackInboxPort {
 
   stop(): void {
     this.stopped = true;
+    this.started = false;
+    this.run++;
     if (this.timer) clearTimeout(this.timer);
     this.clock.stop();
     if (this.soon) clearTimeout(this.soon);

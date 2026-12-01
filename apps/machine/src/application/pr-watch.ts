@@ -50,7 +50,9 @@ const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCas
 
 export class PrWatch {
   private timer: NodeJS.Timeout | undefined;
-  private stopped = false;
+  private started = false;
+  /** Goes up at each start and stop: a pass of an earlier run never schedules the next one. */
+  private generation = 0;
   private running: Promise<void> | null = null;
   private me: string | null = null;
   private readonly now: () => Date;
@@ -61,14 +63,18 @@ export class PrWatch {
     this.warn = options.warn ?? ((message, error) => console.warn(message, error));
   }
 
-  /** Ticks now, then after each interval. Never throws. */
+  /** Ticks now, then after each interval. Never throws. May be called again after `stop`. */
   start(): void {
-    if (this.timer || this.stopped) return;
+    if (this.started) return;
+    this.started = true;
+    const generation = ++this.generation;
+    // The account may be another one than at the last stop.
+    this.me = null;
     const run = () => {
       void this.tick()
         .catch((error: unknown) => this.warn("pr watch: tick failed", error))
         .finally(() => {
-          if (this.stopped) return;
+          if (generation !== this.generation) return;
           this.timer = setTimeout(run, this.options.intervalMs ?? 60_000);
           this.timer.unref();
         });
@@ -77,9 +83,15 @@ export class PrWatch {
   }
 
   stop(): void {
-    this.stopped = true;
+    this.started = false;
+    this.generation++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
+  }
+
+  /** Resolves once the pass under way has ended. */
+  async settled(): Promise<void> {
+    await this.running;
   }
 
   /** One pass over the watched cards; a pass already running is shared. A card whose read fails is skipped, the others go on. */

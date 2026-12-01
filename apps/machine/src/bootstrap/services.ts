@@ -6,20 +6,14 @@ import { machineCredentials } from "../adapters/credentials/index.ts";
 import { imageId, imageLabel, removeContainer, runSandbox } from "../adapters/docker/docker.ts";
 import { fileStore as economyStore } from "../adapters/economy/store.ts";
 import { defaultBranchFile } from "../adapters/git/worktree.ts";
-import { createGitHub } from "../adapters/github/octokit.ts";
 import { graphifyGraph } from "../adapters/graph/graphify.ts";
 import { Bus } from "../adapters/http/bus.ts";
 import { StreamWatcher } from "../adapters/http/watch.ts";
-import { createJira } from "../adapters/jira/rest.ts";
 import { finishedRunsOf } from "../adapters/persistence/finished-runs.ts";
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
-import { createSlack } from "../adapters/slack/web-api.ts";
 import { economy as economyOver, noEconomy, type Propose } from "../application/economy.ts";
 import { EngineBudgetWatch, engineBudgetGate, gatedCredentials, runtimeKillSwitch } from "../application/engine-gates.ts";
-import { noTokenGitHub } from "../application/github.ts";
-import { noTokenJira } from "../application/jira.ts";
 import { RepoMap } from "../application/repo-map.ts";
-import { noTokenSlack } from "../application/slack.ts";
 import { currentStackFacts } from "../application/stack.ts";
 import type { Decide } from "../application/stages/check-decide.ts";
 import { CONTEXT_FILE } from "../application/stages/memory.ts";
@@ -44,9 +38,9 @@ export interface StackDeps {
 
 export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stubs" | "watcher" | "factProposer" | "economy" | "graph" | "engineSpend" | "raiseAlert" | "engineBudgets" | "credentials" | "triageSignals" | "planDecisions" | "designDecisions" | "buildDecisions" | "verifyDecisions" | "evidenceDecisions" | "shipDecisions" | "stackDeps" | "jiraApi" | "slackApi" | "repoMap"> {
   const { config, db, policies } = m;
-  /** One GitHub client for every call the machine makes; without a token each call says so. */
-  const github = config.githubToken ? createGitHub(config.githubToken) : noTokenGitHub();
-  if (!config.githubToken) console.warn("no GITHUB_TOKEN (or GH_TOKEN): every GitHub call will fail with that reason until one is set");
+  /** One port per service for every call the machine makes; without a credential each call says so (`live.ts`). */
+  const { github, jira: jiraApi, slack: slackApi } = m.live;
+  if (!m.live.has("github")) console.warn("no GitHub credential (GITHUB_TOKEN, GH_TOKEN, or one stored through the API): every GitHub call will fail with that reason until one is set");
 
   const bus = new Bus();
   const stubs = new StubStages();
@@ -111,13 +105,8 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
       ),
     defaultBranch: githubDefaultBranch,
   };
-  /** One Jira client for every call; without the three variables each call says so and nothing syncs. */
-  const jiraApi = config.jira ? createJira(config.jira) : noTokenJira();
   /** Ship's review-loop decisions run through PackRuns as the `ship` client: bound once it exists. */
   const shipDecisions: { decide: ShipDecide | null } = { decide: null };
-  /** The Slack inbox: your user token reads and posts; the slack_triage pack triages in the stage
-   *  container with the same image and credential as the stages, so it is off when they are. */
-  const slackApi = config.slackInbox.userToken ? createSlack(config.slackInbox.userToken) : noTokenSlack();
   /** Where each `owner/name` lives on this machine, for GitHub intake and the PR inbox alike. */
   const repoMap = new RepoMap({ map: config.repoMap, reposDir: config.reposDir, file: join(config.stateDir, "repo-links.json") });
   return { github, bus, stubs, watcher, factProposer, economy, graph, engineSpend, raiseAlert, engineBudgets, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps, jiraApi, slackApi, repoMap };

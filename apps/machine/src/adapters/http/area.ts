@@ -1,16 +1,15 @@
 // One area of the API: what its factory in bootstrap/areas returns. The app mounts its routes after the core ones, in the array's order.
-import type { CapabilityArea } from "@hardness/contracts";
+import type { CapabilityArea, SettingsArea } from "@hardness/contracts";
 import type { Context, Hono } from "hono";
+
+import type { DomainLoop } from "../../application/domain-loops.ts";
 
 export type { CapabilityArea } from "@hardness/contracts";
 
-/** A loop a domain runs: a poller, a socket, a timer. */
-export interface AreaLoop {
-  /** Said in the log when it does not start or stop. */
-  name: string;
-  /** May be called again after `stop`. A failure is logged, and never stops the machine from serving. */
-  start(): void | Promise<void>;
-  stop(): void | Promise<void>;
+/** A loop a domain runs: a poller, a socket, a timer. `start` may be called again after `stop`; a failure is logged, and never stops the machine from serving. */
+export interface AreaLoop extends DomainLoop {
+  /** It runs only while `settings/{gate}.enabled`; absent, always. */
+  gate?: SettingsArea;
 }
 
 export interface Area {
