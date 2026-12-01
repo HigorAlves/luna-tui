@@ -38,7 +38,7 @@ import { approvedPlan } from "../../domain/stage-input.ts";
 import { prExtraOf, prTemplateOf, pushBranch } from "./deliver.ts";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import { type TruthSink, commentIntentTruth, eventClassTruth, fixScopeTruth } from "../decision-truth.ts";
-import { type EvidenceHandle, type FixDeps, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, postable, resetTo, restampPack, subContext } from "./ship-fixes.ts";
+import { type EvidenceHandle, type FixDeps, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, restampPack, subContext } from "./ship-fixes.ts";
 
 /** Merge rounds (a conflict the addressing pack resolves) per watch, before a conflict is a person's. */
 export const MERGE_ROUNDS_MAX = 2;
@@ -304,7 +304,11 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     await saveCursor(deps.stateDir, task.id, cursor);
 
     // ---- The review loop (only with `deps.loop`): activity judged and answered, fixes in place, CI red and conflicts. ----
-    type Outcome = { result?: StageResult; moved?: boolean };
+    /** `unread`: nothing was decided about the item (the pack that reads it did not run), so it is not marked seen and is read again when the card goes on. */
+    type Outcome = { result?: StageResult; moved?: boolean; unread?: boolean };
+    /** A decision that was not made. A pack that could not run stops the card as the environment's and leaves the item unread; one that ran and was not sure is a person's call. */
+    const undecided = (judged: { reason: string; broken?: true }, what: string, about: string): Outcome =>
+      judged.broken ? { result: packBroken(judged.reason, about), unread: true } : { result: escalated(`${what} needs a person (${judged.reason}): ${about}`) };
     type Facts = ReturnType<typeof fromGraphQl>;
     let me: string | null = null;
     const login = async () => (me ??= (await deps.github.viewer()).login.toLowerCase());
@@ -367,7 +371,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const named = read?.success ? (read.data.scenarios ?? []) : [];
       if (read?.success && (read.data.asks || read.data.proposedFix)) ship.comment!.reading = { asks: plain(read.data.asks ?? "", 300), proposedFix: plain(read.data.proposedFix ?? "", 600) };
       const intent = await judgeShip(fixDeps(), "comment_intent", ship, task.repoPath);
-      if (!intent.ok) return { result: escalated(`a review comment needs a person (${intent.reason}): ${quoted(thread)}`) };
+      if (!intent.ok) return undecided(intent, "a review comment", quoted(thread));
       if (intent.choice === "question") {
         const drafted = read;
         if (!drafted?.success) return { result: escalated(`a question needs a person: no usable answer was drafted: ${quoted(thread)}`) };
@@ -392,7 +396,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       if (intent.choice !== "change_request" && intent.choice !== "nit") return { result: escalated(`a review comment needs a person: ${quoted(thread)}`) };
       // A nit is sized like any other change request: it can still need a new plan.
       const sized = await judgeShip(fixDeps(), "fix_scope", ship, task.repoPath);
-      if (!sized.ok) return { result: escalated(`a change request needs a person (${sized.reason}): ${quoted(thread)}`) };
+      if (!sized.ok) return undecided(sized, "a change request", quoted(thread));
       if (sized.choice === "re_plan") return { result: replan(thread, ship.comment!.reading?.asks) };
       if (sized.choice !== "in_place" && sized.choice !== "re_verify_partial") return { result: escalated(`a change request needs a person: ${quoted(thread)}`) };
       const scope = sized.choice;
@@ -453,7 +457,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       // A person's word on the PR after an earlier event means that event drew activity.
       if (!a.isBot && TRUSTED.has(a.association ?? "")) for (const d of cursor.decisions ?? []) if (d.pack === "event_class") d.further = true;
       const cls = await judgeShip(fixDeps(), "event_class", event, task.repoPath);
-      if (!cls.ok) return { result: escalated(`a review event needs a person (${cls.reason}): ${label}`) };
+      if (!cls.ok) return undecided(cls, "a review event", label);
       // Only two answers are accepted for an activity item; a label read through `eventClassOf` (an old stored one included).
       let klass = eventClassOf(cls.choice);
       if (klass !== "review_comment" && klass !== "noise") return { result: escalated(`a review event needs a person: ${label}`) };
@@ -486,7 +490,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const detail = await ciContextOf(deps.github, slug, task.branch ?? "", checks, failed);
       const event: ShipContext = { kind: "event", event: { actor: "ci", isBot: true, isMe: false, kind: "ci", state: "failure", body: plain(failed.map((c) => c.name).join(", "), 500), url: null, job: plain(failed[0]!.name, 200), log: flat(detail.logs ?? "").slice(-4000) } };
       const cls = await judgeShip(fixDeps(), "event_class", event, task.repoPath);
-      if (!cls.ok) return { result: escalated(`a red CI needs a person (${cls.reason}): ${plain(failed[0]!.name, 120)}`) };
+      if (!cls.ok) return undecided(cls, "a red CI", plain(failed[0]!.name, 120));
       const klass = eventClassOf(cls.choice);
       if (cls.recordId) cursor.decisions = [...(cursor.decisions ?? []), { pack: "event_class", recordId: cls.recordId, choice: klass ?? cls.choice }];
       cursor.lastEvent = { class: klass ?? "noise", at: now().toISOString() };
@@ -517,7 +521,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       // A real failure is sized like any change.
       const ciShip: ShipContext = { kind: "comment", comment: { thread: { id: "ci", path: null, line: null, comments: [{ author: "ci", body: text.slice(0, 3000), at: now().toISOString() }] }, pack: { summary: pack?.summary ?? "", scenarios: (pack?.scenarios ?? []).map((s, i) => ({ id: `s${i + 1}`, text: s.text, result: s.result })), howToVerify: pack?.howToVerify ?? "" }, myReplies: 0 } };
       const sizedCi = await judgeShip(fixDeps(), "fix_scope", ciShip, task.repoPath);
-      if (!sizedCi.ok) return { result: escalated(`a red CI needs a person (${sizedCi.reason}): ${plain(summary, 200)}`) };
+      if (!sizedCi.ok) return undecided(sizedCi, "a red CI", plain(summary, 200));
       if (sizedCi.choice === "re_plan") return { result: replan(ciShip.comment!.thread) };
       if (sizedCi.choice !== "in_place" && sizedCi.choice !== "re_verify_partial") return { result: escalated(`a red CI needs a person: ${plain(summary, 200)}`) };
       return fix({ ...(sizedCi.recordId ? { scopeRecord: sizedCi.recordId } : {}), id: "ci", threads: [synthetic], scope: sizedCi.choice, summary: `CI: ${plain(summary || "a failing check", 120)}`, postReplies: false, quote: `CI: ${plain(summary, 200)}` }, pack);
@@ -797,9 +801,12 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
             for (const a of fresh) {
               // A throw escalates once and the item is marked seen: it is not judged again every poll for two weeks.
               const out = await handleActivity(a, pack).catch((error: unknown): Outcome => ({ result: escalated(`a review event could not be handled: ${postable(messageOf(error), 300)}`) }));
-              cursor.seen = [...cursor.seen, a.id].slice(-SEEN_CAP);
-              cursor.since = a.at || cursor.since;
-              await saveCursor(deps.stateDir, task.id, cursor);
+              // An item nothing was decided about (its pack did not run) stays unread: the card stops on the environment, and reads it when it goes on.
+              if (!out.unread) {
+                cursor.seen = [...cursor.seen, a.id].slice(-SEEN_CAP);
+                cursor.since = a.at || cursor.since;
+                await saveCursor(deps.stateDir, task.id, cursor);
+              }
               if (out.result) return out.result;
               if (out.moved) {
                 moved = true;

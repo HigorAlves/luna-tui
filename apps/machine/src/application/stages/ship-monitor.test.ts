@@ -660,6 +660,28 @@ describe("the review loop: events", () => {
     expect(await run()).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("no model is available") } });
   });
 
+  it("leaves a comment unread when its classifier could not run, and stops as the environment's with what to do", async () => {
+    const world = loopWorld();
+    world.decide.mockRejectedValueOnce(new Error("egress proxy p did not start: Unable to find image 'runner:dev' locally\ndocker: Error response from daemon: pull access denied"));
+    const { run } = review(world);
+    const stopped = await run();
+    expect(stopped).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, fault: "environment", step: "runtime", failing: expect.stringContaining("Unable to find image"), options: [expect.stringContaining("rebuild the stage images")] } });
+    expect(String(stopped.detail?.reason)).not.toContain("needs a person");
+    // Nothing was decided about the comment: it is not seen, so the card reads it when it goes on.
+    expect((await loadCursor(stateDir, "t1"))?.seen ?? []).not.toContain("review_comment:1");
+    await run();
+    expect(world.decide.mock.calls.filter((c) => c[0] === "event_class")).toHaveLength(2);
+    expect((await loadCursor(stateDir, "t1"))!.seen).toContain("review_comment:1");
+  });
+
+  it("lets the machine run the watch again when the classifier failed for another reason", async () => {
+    const world = loopWorld();
+    world.decide.mockRejectedValueOnce(new Error("the socket hung up"));
+    const { run } = review(world);
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", fault: "environment", step: "pack", options: [expect.stringContaining("run the watch again")] } });
+    expect((await loadCursor(stateDir, "t1"))?.seen ?? []).not.toContain("review_comment:1");
+  });
+
   it("answers a top-level conversation comment with a conversation comment, never a thread reply", async () => {
     const world = loopWorld();
     const { run, github } = review(world, { prThreads: async () => [] }, [commentAct({ id: "comment:9", kind: "comment", body: "Is this safe to roll back?" })]);

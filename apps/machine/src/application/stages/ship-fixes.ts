@@ -110,7 +110,7 @@ export async function judgeShip(
   pack: ShipDecisionPack,
   ship: ShipContext,
   repoPath: string | null,
-): Promise<{ ok: true; choice: string; recordId?: string } | { ok: false; reason: string }> {
+): Promise<{ ok: true; choice: string; recordId?: string } | { ok: false; reason: string; broken?: true }> {
   const decide = deps.loop.decide;
   if (!decide) return { ok: false, reason: `no model is available for ${pack}` };
   try {
@@ -122,7 +122,8 @@ export async function judgeShip(
     if ((overall === "proceed" || overall === "flag") && typeof choice === "string") return { ok: true, choice, ...(recordId ? { recordId } : {}) };
     return { ok: false, reason: `${pack} was not sure enough (${overall})` };
   } catch (error) {
-    return { ok: false, reason: `${pack} failed: ${messageOf(error)}` };
+    // The pack did not run (the sandbox, its image, the network): nothing was decided, which is not the same as a decision that was not sure.
+    return { ok: false, reason: `${pack} failed: ${messageOf(error)}`, broken: true };
   }
 }
 
@@ -130,6 +131,26 @@ export const escalated = (reason: string, escalation: EscalationReason = "other"
   outcome: "escalated",
   detail: { escalation, reason, options: [], ...extra },
 });
+
+/** A sandbox image that is not on the Docker host: waiting does not bring it back. */
+const NO_IMAGE = /Unable to find image|No such image|pull access denied/i;
+
+/**
+ * The stop when a decision pack could not run at all: the environment's, with what to do about it, never "this needs a person's judgment".
+ * `about` names what was being decided. A missing sandbox image is left to a person (step `runtime`); anything else may be run again.
+ */
+export function packBroken(reason: string, about: string): StageResult {
+  const noImage = NO_IMAGE.test(reason);
+  const failing = reason.split("\n").map((line) => line.trim()).find((line) => line !== "");
+  return escalated(`a decision about the PR could not be made because its pack did not run: ${postable(reason, 300)}`, "env_broken", {
+    envBroken: true,
+    fault: "environment",
+    step: noImage ? "runtime" : "pack",
+    about,
+    ...(failing ? { failing: failing.slice(0, 200) } : {}),
+    options: [noImage ? "rebuild the stage images (`make up`), then approve: what was not read is read again" : "run the watch again: what was not read is read again"],
+  });
+}
 
 /** A sub-run's context: a derived run id, nothing that ties it to the stage's own container or engine. */
 export const subContext = (context: StageContext, suffix: string): StageContext => ({ ...context, runId: `${context.runId}-${suffix}`, started: undefined, resume: undefined, engine: undefined });
