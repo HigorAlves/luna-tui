@@ -67,7 +67,8 @@ export class PrWrites {
   async rerun(repo: string, number: number, runIds?: readonly string[]): Promise<string[]> {
     const { github } = this.options;
     const head = await github.prHeadSha(repo, number);
-    if (!head) throw new NoPullError(repo, number);
+    // Nothing was sent: the same key may be used again.
+    if (!head) throw Object.assign(new NoPullError(repo, number), { refused: true });
     const checks = await github.prChecks(repo, head);
     const runOf = this.runOf(repo);
     const runs = (of: typeof checks) => [...new Set(of.map((c) => runOf(c.link)).filter((id): id is string => id !== null))];

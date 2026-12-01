@@ -39,7 +39,7 @@ describe("memorySendOnce", () => {
 
   it("lets a request that was refused before it was sent be tried again", async () => {
     const once = memorySendOnce();
-    for (const error of [new GitHubError("Validation Failed", 422), new GitHubError("rate limit", 429), new NoAccountError("none")]) {
+    for (const error of [new GitHubError("Validation Failed", 422), new GitHubError("rate limit", 429), new NoAccountError("none"), Object.assign(new Error("no such PR"), { refused: true })]) {
       await expect(once.run(input, async () => Promise.reject(error))).rejects.toBe(error);
     }
     expect(await once.run(input, async () => ({ status: 201, body: {} }))).toEqual({ status: 201, body: {} });
