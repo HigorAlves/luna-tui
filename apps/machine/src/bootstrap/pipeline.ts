@@ -168,7 +168,7 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   m.replies = new ThreadReplies({ pipeline: m.pipeline, github, enabled: config.threadReplies, allowed: repliesAllowed(m), get slack() { return botThread(m); }, slackPort: () => (m.live.has("slack") ? slackApi : null) });
   const { jiraExpiry } = m.live;
   /** Moves the linked Jira issue as the task moves, per the repo's luna.yaml. */
-  m.jiraSync = new JiraSync({ pipeline: m.pipeline, jira: jiraApi, get enabled() { return config.jiraEnabled && m.live.has("jira") && m.settings.enabled("tickets"); }, boardUrl: `http://${config.host}:${config.port}` });
+  m.jiraSync = new JiraSync({ pipeline: m.pipeline, jira: jiraApi, get enabled() { return config.jiraEnabled && m.live.has("jira") && m.settings.enabled("tickets"); }, get configured() { return m.live.has("jira"); }, boardUrl: `http://${config.host}:${config.port}` });
   /** The ticket clocks, computed whenever a task is serialized. */
   m.slaClocks = new SlaClocks({ pipeline: m.pipeline, defaults: { gate: config.sla.gateSecs, cycle: config.sla.cycleSecs } });
   const recovered = await m.pipeline.recover();

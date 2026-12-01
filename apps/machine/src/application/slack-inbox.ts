@@ -63,6 +63,7 @@ import { draftHash, type ConversationDrafts } from "./conversation-drafts.ts";
 import type { ConversationTruth } from "./conversation-truth.ts";
 import { settled as threadQuiet } from "../domain/ticket-scope.ts";
 import type { NewTask } from "./pipeline.ts";
+import { Fence, type Pass, isFenced } from "./fence.ts";
 import { type ChannelInfo, type Conversation, type RawMessage, type Slack, type SlackMe, type Usergroup, messageOf } from "./slack.ts";
 import type { SlackStore } from "./slack-store.ts";
 import { type TriageItem, TriageRunError, type Triager } from "./slack-triage.ts";
@@ -248,7 +249,9 @@ export class SlackInbox implements SlackInboxPort {
   private readonly clock = new Ticker(() => this.tick(), TICK_MS);
   private soon: NodeJS.Timeout | undefined;
   private stopped = false;
+  readonly fence = new Fence();
   private started = false;
+  private readonly passes = new Set<Promise<unknown>>();
   /** Goes up at each start and stop: a poll of an earlier run never schedules the next one. */
   private run = 0;
   private polling: Promise<SlackSnapshot> | null = null;
@@ -301,7 +304,7 @@ export class SlackInbox implements SlackInboxPort {
 
   /** Resolves once the poll under way has ended. */
   async settled(): Promise<void> {
-    await this.polling?.catch(() => {});
+    while (this.passes.size > 0) await Promise.allSettled([...this.passes]);
   }
 
   /** May be called again after `stop`. Polls now, then again after each poll's delay; recomputes what is overdue every minute. Never throws. */
@@ -314,6 +317,7 @@ export class SlackInbox implements SlackInboxPort {
     this.me = null;
     this.sinceTs = null;
     this.listings = {};
+    this.names.clear();
     this.cursors.clear();
     this.sweptAt.clear();
     this.dirty.clear();
@@ -334,9 +338,13 @@ export class SlackInbox implements SlackInboxPort {
     this.stopped = true;
     this.started = false;
     this.run++;
+    this.fence.renew();
+    this.polling = null;
     if (this.timer) clearTimeout(this.timer);
     this.clock.stop();
+    // Cleared, not only cancelled: a timer that is still set would keep the next run from asking for a poll soon.
     if (this.soon) clearTimeout(this.soon);
+    this.soon = undefined;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.timer = undefined;
     this.retryTimer = undefined;
@@ -363,8 +371,10 @@ export class SlackInbox implements SlackInboxPort {
 
   /** Marks the drafts past their expiry `expired` (kept, never posted) and clears their mirror in `triage.draft`. Run by the minute tick. */
   async expireDrafts(): Promise<void> {
-    const { drafts, truth, store } = this.options;
-    if (!drafts) return;
+    const { truth, store } = this.options;
+    if (!this.options.drafts) return;
+    const pass = this.fence.pass();
+    const drafts = pass.guard(this.options.drafts);
     await drafts.abandonStuck(this.now());
     const done = await drafts.expire(this.now());
     for (const d of done) {
@@ -384,9 +394,12 @@ export class SlackInbox implements SlackInboxPort {
   pollOnce(force = false): Promise<SlackSnapshot> {
     if (!force && !this.polling && this.now().getTime() < this.backoffUntil) return Promise.resolve(this.snapshot);
     if (!this.polling) {
-      this.polling = this.poll().finally(() => {
-        this.polling = null;
+      const run: Promise<SlackSnapshot> = this.poll(this.fence.pass()).finally(() => {
+        this.passes.delete(run);
+        if (this.polling === run) this.polling = null;
       });
+      this.polling = run;
+      this.passes.add(run);
     }
     return this.polling;
   }
@@ -434,15 +447,17 @@ export class SlackInbox implements SlackInboxPort {
     void this.refresh(this.snapshot.polledAt, this.snapshot.error).catch(() => {});
   }
 
-  private async whoAmI(): Promise<SlackMe> {
+  private async whoAmI(pass: Pass = this.fence.pass()): Promise<SlackMe> {
     if (!this.me) {
-      this.me = await this.options.slack.me();
+      const me = await pass.guard(this.options.slack).me();
+      pass.check();
+      this.me = me;
       this.names.set(this.me.id, this.me.name);
     }
     return this.me;
   }
 
-  private async poll(): Promise<SlackSnapshot> {
+  private async poll(pass: Pass): Promise<SlackSnapshot> {
     const polledAt = this.now().toISOString();
     let error: string | null = null;
     try {
@@ -450,10 +465,12 @@ export class SlackInbox implements SlackInboxPort {
         this.recovered = true;
         await this.requeueUntriaged();
       }
-      await this.gather();
-      await this.prune();
+      await this.gather(pass);
+      await this.prune(pass);
       this.nextDelayMs = this.options.intervalMs;
     } catch (thrown) {
+      // Stopped, or another workspace by now: what it read or failed on is not this run's.
+      if (pass.ended) return this.snapshot;
       error = messageOf(thrown);
       if (/rate ?limit/i.test(error)) {
         this.nextDelayMs = RATE_LIMIT_BACKOFF_MS;
@@ -466,6 +483,7 @@ export class SlackInbox implements SlackInboxPort {
         console.warn(`slack inbox: ${error}`);
       }
     }
+    if (pass.ended) return this.snapshot;
     const snapshot = await this.refresh(polledAt, error);
     // The pack runs after the poll has published: a container never holds the snapshot back.
     this.kickTriage();
@@ -485,10 +503,10 @@ export class SlackInbox implements SlackInboxPort {
   }
 
   /** Done items past the 30 days the snapshot shows go, and triage runs past the retention window. */
-  private async prune(): Promise<void> {
+  private async prune(pass: Pass): Promise<void> {
     const now = this.now().getTime();
     const days = this.options.retentionDays ?? 0;
-    const { items, runs } = await this.options.store.prune(new Date(now - KEEP_DONE_MS), days > 0 ? new Date(now - days * DAY_MS) : null);
+    const { items, runs } = await pass.guard(this.options.store).prune(new Date(now - KEEP_DONE_MS), days > 0 ? new Date(now - days * DAY_MS) : null);
     if (items > 0 || runs > 0) console.log(`slack inbox: pruned ${items} done item(s), ${runs} old triage run(s)`);
   }
 
@@ -557,17 +575,18 @@ export class SlackInbox implements SlackInboxPort {
   }
 
   /** The watches, with the three broadcasts seeded on the first run. */
-  private async ensureWatches(): Promise<SlackWatch[]> {
-    const have = await this.options.store.watches();
+  private async ensureWatches(store: SlackInboxOptions["store"] = this.options.store): Promise<SlackWatch[]> {
+    const have = await store.watches();
     const missing = BUILTIN_WATCHES.filter((b) => !have.some((w) => w.kind === "broadcast" && w.value === b.value));
-    for (const b of missing) await this.options.store.addWatch({ kind: "broadcast", value: b.value, label: b.label, channels: [], priority: null, builtin: true });
-    return missing.length > 0 ? this.options.store.watches() : have;
+    for (const b of missing) await store.addWatch({ kind: "broadcast", value: b.value, label: b.label, channels: [], priority: null, builtin: true });
+    return missing.length > 0 ? store.watches() : have;
   }
 
-  private async gather(): Promise<void> {
-    const { slack, store } = this.options;
-    const me = await this.whoAmI();
-    const watches = await this.ensureWatches();
+  private async gather(pass: Pass): Promise<void> {
+    const slack = pass.guard(this.options.slack);
+    const store = pass.guard(this.options.store);
+    const me = await this.whoAmI(pass);
+    const watches = await this.ensureWatches(store);
     await this.claims.refresh().catch(() => {});
     const { scope } = this;
     const opted = optedIn(watches, this.claims.claimed());
@@ -794,6 +813,7 @@ export class SlackInbox implements SlackInboxPort {
       rows.push({ ...merged, linked: { ...merged.linked, pr: this.options.linkPr(prUrlsIn(merged.text)) ?? merged.linked.pr } });
     }
     await store.save(rows);
+    pass.check();
     this.sinceTs = moved.sinceTs;
     for (const [id, ts] of moved.channels) this.cursors.set(id, ts);
     for (const id of flagged) this.dirty.delete(id);
@@ -881,7 +901,11 @@ export class SlackInbox implements SlackInboxPort {
     }
     for (const id of ready.keys()) this.triageQueue.delete(id);
     this.triaging = this.drainTriage(ready)
-      .catch((error: unknown) => console.warn(`slack inbox: triage failed: ${messageOf(error)}`))
+      .catch((error: unknown) => {
+        if (!isFenced(error)) return console.warn(`slack inbox: triage failed: ${messageOf(error)}`);
+        // Stopped: what the run had not stored is asked again by the next one.
+        for (const [id, entry] of ready) if (!this.triageQueue.has(id)) this.triageQueue.set(id, entry);
+      })
       .finally(() => {
         this.triaging = null;
         this.kickTriage();
@@ -890,7 +914,11 @@ export class SlackInbox implements SlackInboxPort {
 
   /** One pack run over the items given. A run that produced nothing re-queues them with backoff; past the last retry they stay untriaged. */
   private async drainTriage(queued: Map<string, { floor: SlackPriority | null; failures: number; notBefore: number }>): Promise<void> {
-    const { triager, store } = this.options;
+    const pass = this.fence.pass();
+    const store = pass.guard(this.options.store);
+    const triager = this.options.triager && pass.guard(this.options.triager);
+    const actions = this.options.actions && pass.guard(this.options.actions);
+    const drafts = this.options.drafts && pass.guard(this.options.drafts);
     if (queued.size === 0) return;
     const rows = new Map<string, SlackItemRow>();
     for (const id of queued.keys()) {
@@ -907,6 +935,7 @@ export class SlackInbox implements SlackInboxPort {
       try {
         out = await this.options.assessor!.assess(row);
       } catch (error) {
+        pass.check();
         console.warn(`slack inbox: conversation assess failed for ${id}: ${messageOf(error)}`);
         const delay = TRIAGE_RETRY_MS[entry.failures];
         if (delay !== undefined) this.triageQueue.set(id, { ...entry, failures: entry.failures + 1, notBefore: this.now().getTime() + delay });
@@ -923,13 +952,14 @@ export class SlackInbox implements SlackInboxPort {
       // The draft is asked before any action runs: a failed run retries the chain, and no action has run yet to run twice.
       let draftText: string | null = null;
       if (relation && relation.type !== "ask" && this.options.drafter) {
-        const me = await this.whoAmI().catch(() => null);
+        const me = await this.whoAmI(pass).catch(() => null);
         const quiet = me !== null && humansActive(conversation.history, me.id, this.now(), this.claims.configOf(fresh.channel.id).conversation.active_minutes);
         let refused: string | null = null;
         if (!quiet) {
           try {
             draftText = await this.options.drafter.draft({ ...fresh, triage, conversation: { ...conversation, classification: kept, relation, shortlist: out.shortlist } }, (why) => void (refused = why));
           } catch (error) {
+            pass.check();
             console.warn(`slack inbox: conversation draft failed for ${id}: ${messageOf(error)}`);
             const delay = TRIAGE_RETRY_MS[entry.failures];
             if (delay !== undefined) this.triageQueue.set(id, { ...entry, failures: entry.failures + 1, notBefore: this.now().getTime() + delay });
@@ -939,33 +969,36 @@ export class SlackInbox implements SlackInboxPort {
         if (draftText && triage) triage = { ...triage, draft: draftText };
         if (refused && triage) triage = { ...triage, why: `${triage.why}; ${refused}` };
       }
-      if (relation && relation.type !== "ask" && this.options.actions) {
+      if (relation && relation.type !== "ask" && actions) {
         if (previous?.applied && previous.type === relation.type && previous.target === relation.target) relation = { ...relation, applied: previous.applied };
         else if (!relation.applied) {
           try {
-            if (previous) await this.options.actions.undo(previous, relation);
+            if (previous) await actions.undo(previous, relation);
             // The action reads the classification it was assessed with (a backlog item is created from its scores), not the one the row held before this run.
-            const done = await this.options.actions.apply({ ...fresh, conversation: { ...conversation, classification: kept, relation, shortlist: out.shortlist } }, relation);
+            const done = await actions.apply({ ...fresh, conversation: { ...conversation, classification: kept, relation, shortlist: out.shortlist } }, relation);
             relation = done.relation;
             if (done.taskId) linked = { ...linked, taskId: done.taskId };
             if (done.priority && triage && !triage.overridden) triage = { ...triage, priority: done.priority };
           } catch (error) {
+            if (isFenced(error)) throw error;
             console.warn(`slack inbox: relation action failed for ${id}: ${messageOf(error)}`);
           }
         }
       }
       const stored: SlackItemRow = { ...fresh, linked, triage, conversation: { ...conversation, classification: kept, relation, shortlist: out.shortlist } };
       await store.save([stored]);
+      queued.delete(id);
+      pass.check();
       this.requested([stored]);
       // The thread was assessed again: its waiting draft is replaced by the new one, or dropped.
-      if (this.options.drafts) {
-        if (draftText) await this.options.drafts.open({ thread: id, channel: fresh.channel.id, threadTs: id.split(":")[1] ?? fresh.slackTs, kind: "reply", text: draftText, cardId: relation?.type === "related_to_in_progress" ? relation.target : null, private: conversation.private, records: kept.records });
-        else await this.options.drafts.supersede(id);
+      if (drafts) {
+        if (draftText) await drafts.open({ thread: id, channel: fresh.channel.id, threadTs: id.split(":")[1] ?? fresh.slackTs, kind: "reply", text: draftText, cardId: relation?.type === "related_to_in_progress" ? relation.target : null, private: conversation.private, records: kept.records });
+        else await drafts.supersede(id);
       }
       await this.refresh(this.snapshot.polledAt, this.snapshot.error);
     }
     if (!triager || rows.size === 0) return;
-    const [me, watches, rules] = await Promise.all([this.whoAmI(), store.watches(), this.rules()]);
+    const [me, watches, rules] = await Promise.all([this.whoAmI(pass), store.watches(), this.rules()]);
     const toModel: TriageItem[] = [...rows.values()].map((row) => ({
       id: row.id,
       channel: row.channel.kind === "dm" ? `dm with @${row.channel.name}` : `#${row.channel.name}`,
@@ -982,10 +1015,11 @@ export class SlackInbox implements SlackInboxPort {
       const learned = Object.entries(rules.learned).map(([k, v]) => `- ${v.label ?? k}: ${v.direction} (${v.n})`);
       answers = await triager.triage(toModel, { me: { id: me.id, name: me.name }, notes: rules.notes, learned, vips: rules.vips, watches });
     } catch (error) {
-      console.warn(`slack inbox: triage failed: ${messageOf(error)}`);
+      if (!pass.ended) console.warn(`slack inbox: triage failed: ${messageOf(error)}`);
       failed = true;
       if (error instanceof TriageRunError) answers = error.answers;
     }
+    pass.check();
     if (failed) {
       // The container did not run (or left nothing) for these: triage stays null and they wait for a retry.
       const now = this.now().getTime();
@@ -1024,6 +1058,7 @@ export class SlackInbox implements SlackInboxPort {
       saved.push({ ...row, triage: withFloor(this.keepOverride(row.triage, triage), queued.get(id)?.floor ?? null) });
     }
     await store.save(saved);
+    pass.check();
     this.requested(saved);
     await this.refresh(this.snapshot.polledAt, this.snapshot.error);
   }
@@ -1392,24 +1427,30 @@ export class SlackInbox implements SlackInboxPort {
     // The one clock that writes: only when the operator set `MACHINE_SLACK_DIGEST_AT`, and only to their own DM.
     const standing = standingOf({ digest: this.options.digest === true });
     if (!standing) return;
-    const me = await this.whoAmI();
+    const pass = this.fence.pass();
+    const me = await this.whoAmI(pass);
+    const text = escapeMrkdwn(await this.digest());
+    pass.check();
     const channel = await this.sender.openDm(standing, me.id);
-    await this.sender.postMessage(standing, channel, escapeMrkdwn(await this.digest()));
+    pass.check();
+    await this.sender.postMessage(standing, channel, text);
   }
 
   async usergroups(): Promise<Usergroup[]> {
     const cached = this.listings.usergroups;
     if (cached && this.now().getTime() - cached.at < LISTING_TTL_MS) return cached.value;
+    const pass = this.fence.pass();
     const value = await this.options.slack.usergroups();
-    this.listings.usergroups = { at: this.now().getTime(), value };
+    if (!pass.ended) this.listings.usergroups = { at: this.now().getTime(), value };
     return value;
   }
 
   async channels(): Promise<ChannelInfo[]> {
     const cached = this.listings.channels;
     if (cached && this.now().getTime() - cached.at < LISTING_TTL_MS) return cached.value;
+    const pass = this.fence.pass();
     const value = await this.options.slack.conversations(["public_channel", "private_channel"]);
-    this.listings.channels = { at: this.now().getTime(), value };
+    if (!pass.ended) this.listings.channels = { at: this.now().getTime(), value };
     return value;
   }
 }

@@ -335,6 +335,22 @@ describe("ThreadReplies: a domain that is off", () => {
     expect(comments).toHaveLength(1);
   });
 
+  it("posts nothing once it is turned off, though a reaction was reading when it was", async () => {
+    let on = true;
+    const slack = fakeSlack({ postMessage: async () => "2.2" });
+    const { pipeline, replies } = wire({ slackPort: slack, allowed: () => on });
+    const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a", source: { kind: "slack", channel: "C9", ts: "1.5", permalink: "https://x/p" } });
+    const { store } = (replies as unknown as { options: { store: { itemByTask: (id: string) => Promise<unknown> } } }).options;
+    const itemByTask = store.itemByTask;
+    let reads = 0;
+    // The first read decides that it may post; the area is turned off during the second, right before the post.
+    store.itemByTask = async (id) => (++reads > 1 && (on = false), itemByTask(id));
+    await pipeline.record(task.id, "task.shipped", { title: "Export CSV", prUrl: "https://github.com/o/a/pull/7", number: 7, mergedSha: "9c1f0e2a7b3d4e5f", by: "machine", format: "text", howToVerify: "Press Export.", media: [] });
+    await replies.idle();
+    expect(reads).toBeGreaterThan(1);
+    expect(slack.calls).toEqual([]);
+  });
+
   it("opens no Slack thread by itself while the slack area is off, though the repository allows it", async () => {
     const { pipeline, replies, posts, comments } = wire({ slack: true, allowed: (where) => where === "issue" });
     const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a", source });

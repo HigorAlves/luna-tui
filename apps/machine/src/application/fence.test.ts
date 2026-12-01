@@ -68,6 +68,15 @@ describe("Fence", () => {
     expect(wrote).toEqual([]);
   });
 
+  it("refuses while its switch is off, without a renewal", async () => {
+    let on = true;
+    const port = { write: async () => "done" };
+    const guarded = new Fence().pass(() => on).guard(port);
+    expect(await guarded.write()).toBe("done");
+    on = false;
+    await expect(guarded.write()).rejects.toBeInstanceOf(FencedError);
+  });
+
   it("guards a callback as it guards a port, calls a class instance with its own private state, and passes what is no method", async () => {
     class Service {
       #n = 0;

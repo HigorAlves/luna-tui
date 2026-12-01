@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DomainLoops, type DomainLoop } from "./domain-loops.ts";
+import { Fence } from "./fence.ts";
 
 function setup(over: Partial<DomainLoop> = {}) {
   const log: string[] = [];
@@ -43,8 +44,8 @@ describe("DomainLoops", () => {
     expect(log).toEqual(["start", "stop", "settled", "swap", "start"]);
   });
 
-  it("does not wait for ever for a pass that hangs", async () => {
-    const { log, state, loops } = setup({ settled: () => new Promise(() => {}) });
+  it("does not wait for ever for a fenced pass that hangs", async () => {
+    const { log, state, loops } = setup({ settled: () => new Promise(() => {}), fence: new Fence() });
     state.enabled = true;
     await loops.reconcile();
     await loops.swap(() => void log.push("swap"));

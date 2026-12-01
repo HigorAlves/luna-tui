@@ -36,10 +36,13 @@ export interface Pass {
 }
 
 class FencedPass implements Pass {
-  constructor(readonly signal: AbortSignal) {}
+  constructor(
+    readonly signal: AbortSignal,
+    private readonly wanted: () => boolean,
+  ) {}
 
   get ended(): boolean {
-    return this.signal.aborted;
+    return this.signal.aborted || !this.wanted();
   }
 
   check(): void {
@@ -73,9 +76,9 @@ function refused(): Promise<never> {
 export class Fence {
   private controller = new AbortController();
 
-  /** A pass that ends at the next `renew`. */
-  pass(): Pass {
-    return new FencedPass(this.controller.signal);
+  /** A pass that ends at the next `renew`, and while `wanted` says no (an area's switch): asked again before each call. */
+  pass(wanted: () => boolean = () => true): Pass {
+    return new FencedPass(this.controller.signal, wanted);
   }
 
   /** Ends every pass taken so far. */

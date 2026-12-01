@@ -6,6 +6,7 @@ import type { CredentialKind } from "@hardness/contracts";
 import { toTask } from "../adapters/http/serialize.ts";
 import { SocketMode } from "../adapters/slack/socket-mode.ts";
 import { type DomainLoop, DomainLoops } from "../application/domain-loops.ts";
+import type { Fence } from "../application/fence.ts";
 import { GitHubIntake } from "../application/intake.ts";
 import { JiraIntake, reposUnder } from "../application/jira-intake.ts";
 import { JiraWatch } from "../application/jira-watch.ts";
@@ -49,14 +50,26 @@ export function dailyAt({ hour, minute }: { hour: number; minute: number }, post
   return { start: schedule, stop: () => clearTimeout(timer) };
 }
 
+/** A poller that is built once and started and stopped as often as its domain is: what it remembers stays. */
+const poller = <T extends { start(): void; stop(): void; settled(): Promise<void>; fence: Fence }>(name: string, loop: T, ready?: () => boolean): DomainLoop => ({
+  name,
+  start: () => loop.start(),
+  stop: () => loop.stop(),
+  settled: () => loop.settled(),
+  fence: loop.fence,
+  ...(ready ? { ready } : {}),
+});
+
 function githubLoops(m: Machine): DomainLoop[] {
   const { config, pulls, prWatch, github, repoMap, classifier, ticketMachine, policies } = m;
   const { repos, intervalMs, label } = config.githubPoll;
+  const intake = new GitHubIntake({ pipeline: m.pipeline, github, repos, label, intervalMs, resolveRepo: (repo) => repoMap.resolve(repo), classifier, tickets: ticketMachine, ticketsAuto: async (repoPath) => (await policies.for(repoPath)).factory.tickets.auto === "on" });
   return [
-    { name: "pull requests", ready: () => config.githubPrs.enabled, start: () => pulls.start(), stop: () => pulls.stop(), settled: () => pulls.settled() },
+    // With no credential the list says so: it is polled all the same.
+    poller("pull requests", pulls, () => config.githubPrs.enabled),
     // A card that watches its PR needs no PR inbox: `MACHINE_GITHUB_PRS=off` leaves it on.
-    { name: "PR watch", start: () => prWatch.start(), stop: () => prWatch.stop(), settled: () => prWatch.settled() },
-    fresh("issue intake", () => new GitHubIntake({ pipeline: m.pipeline, github, repos, label, intervalMs, resolveRepo: (repo) => repoMap.resolve(repo), classifier, tickets: ticketMachine, ticketsAuto: async (repoPath) => (await policies.for(repoPath)).factory.tickets.auto === "on" }), { ready: () => repos.length > 0 }),
+    poller("PR watch", prWatch, () => m.live.has("github")),
+    poller("issue intake", intake, () => repos.length > 0 && m.live.has("github")),
   ];
 }
 
@@ -65,62 +78,59 @@ function slackLoops(m: Machine): DomainLoop[] {
   const { digestAt } = config.slackInbox;
   const ready = () => config.slackInbox.enabled && m.live.has("slack");
   return [
-    { name: "inbox", ready, start: () => slackInbox.start(), stop: () => slackInbox.stop(), settled: () => slackInbox.settled() },
+    poller("inbox", slackInbox, ready),
     fresh("socket", () => new SocketMode({ openSocket: () => slackApi.openSocket(m.live.appToken() ?? ""), onEvent: (event) => slackInbox.handleSocketEvent(event), onState: (state) => slackInbox.setSocketState(state) }), { ready: () => ready() && m.live.appToken() !== null }),
-    ...(digestAt ? [fresh("digest", () => dailyAt(digestAt, () => slackInbox.postDigest()), { ready })] : []),
+    // A digest under way is fenced with the inbox, which posts it.
+    ...(digestAt ? [fresh("digest", () => dailyAt(digestAt, () => slackInbox.postDigest()), { ready, fence: slackInbox.fence })] : []),
   ];
 }
 
 function jiraLoops(m: Machine): DomainLoop[] {
   const { config, bus, policies, jiraApi, jiraExpiry, agentDeps, classifier, ticketMachine, ticketEvents, questionnaires } = m;
   const ready = () => config.jiraEnabled && m.live.has("jira");
-  const triager = agentDeps ? createJiraTriager(agentDeps) : null;
-  return [
-    // The linked issues, refreshed every five minutes.
-    fresh(
-      "issue watch",
-      () =>
-        new JiraWatch({
-          pipeline: m.pipeline,
-          jira: jiraApi,
-          tickets: ticketEvents,
-          intervalMs: 5 * MINUTE_MS,
-          expiry: jiraExpiry,
-          retryBlocked: (task) => m.jiraSync.retry(task),
-          publish: (task) =>
-            void Promise.all([m.slaClocks.for(task), m.pipeline.glance(task.id)]).then(([sla, glance]) => bus.publish({ type: "task.updated", task: toTask(task, null, sla, glance), seq: Number(task.seq) })),
-        }),
-      { ready },
-    ),
-    // Each repo's intake JQL, polled at its own `every`.
-    fresh(
-      "intake",
-      () =>
-        new JiraIntake({
-          questionnaires,
-          pipeline: m.pipeline,
-          jira: jiraApi,
-          policies,
-          triager,
-          classifier,
-          tickets: ticketMachine,
-          // Every checkout the machine knows: the repo map, the repos dir, and the repos of existing tasks.
-          repos: async () => {
-            const known = [...Object.values(config.repoMap), ...(await reposUnder(config.reposDir, { readdir, exists: existsSync }))];
-            for (const task of await m.pipeline.list()) if (task.repoPath) known.push(task.repoPath);
-            return [...new Set(known)];
-          },
-        }),
-      { ready },
-    ),
-  ];
+  // The linked issues, refreshed every five minutes.
+  const watch = new JiraWatch({
+    pipeline: m.pipeline,
+    jira: jiraApi,
+    tickets: ticketEvents,
+    intervalMs: 5 * MINUTE_MS,
+    expiry: jiraExpiry,
+    retryBlocked: (task) => m.jiraSync.retry(task),
+    publish: (task) =>
+      void Promise.all([m.slaClocks.for(task), m.pipeline.glance(task.id)]).then(([sla, glance]) => bus.publish({ type: "task.updated", task: toTask(task, null, sla, glance), seq: Number(task.seq) })),
+  });
+  // Each repo's intake JQL, polled at its own `every`.
+  const intake = new JiraIntake({
+    questionnaires,
+    pipeline: m.pipeline,
+    jira: jiraApi,
+    policies,
+    triager: agentDeps ? createJiraTriager(agentDeps) : null,
+    classifier,
+    tickets: ticketMachine,
+    // Every checkout the machine knows: the repo map, the repos dir, and the repos of existing tasks.
+    repos: async () => {
+      const known = [...Object.values(config.repoMap), ...(await reposUnder(config.reposDir, { readdir, exists: existsSync }))];
+      for (const task of await m.pipeline.list()) if (task.repoPath) known.push(task.repoPath);
+      return [...new Set(known)];
+    },
+  });
+  return [poller("issue watch", watch, ready), poller("intake", intake, ready)];
 }
 
 /** Built before the API serves, so a change that comes with its first request is not missed. */
 export function buildDomains(m: Machine): { start: () => Promise<void>; stop: () => Promise<void> } {
   const of = (kind: CredentialKind, loops: DomainLoop[]) => new DomainLoops({ name: kind, enabled: () => m.settings.enabled(kind), loops });
   const loops = { github: of("github", githubLoops(m)), jira: of("jira", jiraLoops(m)), slack: of("slack", slackLoops(m)) };
-  const off = hotSwap({ settings: m.settings, credentials: m.serviceCredentials, live: m.live, loops, publish: (message) => m.bus.publish(message) });
+  let site = m.live.jiraSite();
+  const apply = (kind: CredentialKind) => {
+    m.live.apply(kind);
+    if (kind !== "jira" || site === m.live.jiraSite()) return;
+    // Another site: a reaction that began on the last one, or waits its turn, must not reach an issue of the same key there.
+    site = m.live.jiraSite();
+    m.jiraSync.fence.renew();
+  };
+  const off = hotSwap({ settings: m.settings, credentials: m.serviceCredentials, live: { stale: m.live.stale, apply }, loops, publish: (message) => m.bus.publish(message) });
   const all = Object.entries(loops);
   return {
     start: async () => {

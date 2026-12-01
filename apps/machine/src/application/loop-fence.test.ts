@@ -1,0 +1,410 @@
+// A loop that is stopped, disabled or given another credential while a pass is under way: the pass writes nothing more, the next run does its work once,
+// and what the loop remembers (issues it answered, issues it declined) is still known. Every fake hangs where a real call would be slow.
+import { describe, expect, it } from "vitest";
+
+import { fakeGitHub } from "../test/github.ts";
+import { DomainLoops } from "./domain-loops.ts";
+import { hotPort } from "./hot-port.ts";
+import { GitHubIntake } from "./intake.ts";
+import { JiraIntake } from "./jira-intake.ts";
+import { JiraSync } from "./jira-sync.ts";
+import { JiraWatch } from "./jira-watch.ts";
+import { PrWatch } from "./pr-watch.ts";
+import { GitHubPulls } from "./pulls.ts";
+import { SlackInbox } from "./slack-inbox.ts";
+
+const tick = (ms = 15) => new Promise((resolve) => setTimeout(resolve, ms));
+/** A call that hangs while held, and can be let go. */
+function gate() {
+  let open!: () => void;
+  let held = Promise.resolve();
+  return { hold: () => void (held = new Promise((resolve) => (open = resolve))), release: () => open(), wait: () => held };
+}
+const issue = (key: string) => ({ key, url: `https://acme.atlassian.net/browse/${key}`, summary: key, description: "", status: "To Do", statusCategory: "new", issueType: "Task", priority: null, dueAt: null, labels: [], updated: "2026-01-01T00:00:00Z", reporter: null, assignee: null, components: [], comments: [] });
+
+function jiraIntake(verdict: "ready" | "not_for_agent" = "ready") {
+  const slow = gate();
+  const made: string[] = [];
+  const comments: string[] = [];
+  let triaged = 0;
+  const jira = { search: async () => ({ issues: [issue("PLAT-1")], nextPageToken: null }), comment: async (key: string) => void comments.push(key), me: async () => ({ accountId: "me" }) };
+  const intake = new JiraIntake({
+    pipeline: { findByJiraKey: async (key: string) => (made.includes(key) ? { id: "t" } : null), createTask: async (input: { source: { key: string } }) => (made.push(input.source.key), { id: "task0000" }), record: async () => {} },
+    jira, policies: { for: async () => ({ jira: { intake: { jql: "x", everySecs: 0 }, comments: "milestones" }, decisions: {} }) },
+    triager: { triage: async () => (triaged++, await slow.wait(), { verdict, reason: "r" }) }, repos: async () => ["/r"], tickMs: 20, log: () => {},
+  } as never);
+  return { intake, slow, made, comments, triaged: () => triaged };
+}
+
+describe("JiraIntake", () => {
+  it("rotated while the pack reads an issue: one run of the pack, one card, one comment", async () => {
+    const { intake, slow, made, comments, triaged } = jiraIntake();
+    slow.hold();
+    intake.start();
+    await tick();
+    intake.stop();
+    intake.start();
+    await tick(60);
+    expect(triaged()).toBe(1);
+    slow.release();
+    await intake.settled();
+    await tick(80);
+    intake.stop();
+    expect([made, comments]).toEqual([["PLAT-1"], ["PLAT-1"]]);
+  });
+
+  it("disabled while the pack reads an issue: no card, no comment, and the issue is taken up once it is on again", async () => {
+    const { intake, slow, made, comments } = jiraIntake();
+    slow.hold();
+    intake.start();
+    await tick();
+    intake.stop();
+    slow.release();
+    await intake.settled();
+    expect([made, comments]).toEqual([[], []]);
+    intake.start();
+    await tick(40);
+    intake.stop();
+    expect([made, comments]).toEqual([["PLAT-1"], ["PLAT-1"]]);
+  });
+
+  it("declines an issue once, however often it is turned off and on", async () => {
+    const { intake, comments } = jiraIntake("not_for_agent");
+    for (let i = 0; i < 4; i++) {
+      intake.start();
+      await tick(30);
+      intake.stop();
+      await intake.settled();
+    }
+    expect(comments).toEqual(["PLAT-1"]);
+  });
+
+  it("starts with the account it is now: who the machine is and each repository's schedule are asked again", async () => {
+    const { intake, triaged } = jiraIntake("not_for_agent");
+    const asked: string[] = [];
+    (intake as unknown as { options: { repos: () => Promise<string[]> } }).options.repos = async () => (asked.push("x"), ["/r"]);
+    intake.start();
+    await tick();
+    intake.stop();
+    await intake.settled();
+    const before = asked.length;
+    intake.start();
+    await tick();
+    intake.stop();
+    expect(asked.length).toBeGreaterThan(before);
+    expect(triaged()).toBe(1);
+  });
+});
+
+describe("GitHubIntake", () => {
+  function github(kind: "question" | "feature") {
+    const slow = gate();
+    const made: number[] = [];
+    const comments: number[] = [];
+    let read = 0;
+    const intake = new GitHubIntake({
+      pipeline: { findBySource: async (_: string, n: number) => (made.includes(n) ? { id: "t" } : null), createTask: async (input: { source: { number: number } }) => (made.push(input.source.number), { id: "t" }) },
+      github: fakeGitHub({ listReadyIssues: async () => [{ number: 7, title: "q?", body: "", url: "u", labels: [] }] as never, commentOnIssue: async (_: string, n: number) => void comments.push(n) }),
+      repos: ["o/a"], label: "l", intervalMs: 20,
+      classifier: { classify: async () => (read++, await slow.wait(), { kind, area: "x", ready: false, size: 1, confidence: 0.99, at: "", model: "jev" }) },
+    } as never);
+    return { intake, slow, made, comments, read: () => read };
+  }
+
+  it("rotated while an issue is classified: one read, one card", async () => {
+    const { intake, slow, made, read } = github("feature");
+    slow.hold();
+    intake.start();
+    await tick();
+    intake.stop();
+    intake.start();
+    await tick(60);
+    expect(read()).toBe(1);
+    slow.release();
+    await tick(80);
+    intake.stop();
+    expect(made).toEqual([7]);
+  });
+
+  it("disabled while an issue is classified: no card and no comment", async () => {
+    for (const kind of ["feature", "question"] as const) {
+      const { intake, slow, made, comments } = github(kind);
+      slow.hold();
+      intake.start();
+      await tick();
+      intake.stop();
+      slow.release();
+      await intake.settled();
+      expect([made, comments], kind).toEqual([[], []]);
+    }
+  });
+
+  it("declines an issue once, however often it is turned off and on, and one poll is under way at a time", async () => {
+    const { intake, comments, slow, read } = github("question");
+    for (let i = 0; i < 4; i++) {
+      intake.start();
+      await tick(30);
+      intake.stop();
+      await intake.settled();
+    }
+    expect(comments).toEqual([7]);
+    const fresh = github("feature");
+    fresh.slow.hold();
+    fresh.intake.start();
+    await tick(90);
+    expect(fresh.read()).toBe(1);
+    fresh.slow.release();
+    fresh.intake.stop();
+    void slow;
+    void read;
+  });
+});
+
+describe("JiraWatch", () => {
+  it("stopped while an issue is read: nothing is written, published, recorded or retried, and it may start again", async () => {
+    const slow = gate();
+    const wrote: string[] = [];
+    const task = { id: "t1", state: "implementing", jira: { key: "PLAT-1", url: "https://acme.atlassian.net/browse/PLAT-1", issueType: null, status: "To Do", priority: null, dueAt: null, syncedAt: null, blocked: { wanted: "Done", current: null, why: "x", at: "" } } };
+    const watch = new JiraWatch({
+      pipeline: { list: async () => [task], setJira: async () => (wrote.push("setJira"), task), record: async () => void wrote.push("record") },
+      jira: { me: async () => ({ timeZone: null }), issue: async () => (await slow.wait(), { ...issue("PLAT-1"), status: "Done", statusCategory: "done" }) },
+      intervalMs: 20, publish: () => void wrote.push("publish"), retryBlocked: async () => void wrote.push("retry"), tickets: { handle: async () => void wrote.push("tickets") }, warn: (line: string) => void wrote.push(line),
+    } as never);
+    slow.hold();
+    watch.start();
+    await tick();
+    watch.stop();
+    slow.release();
+    await watch.settled();
+    expect(wrote).toEqual([]);
+    watch.start();
+    await tick(10);
+    watch.stop();
+    expect(wrote).toContain("setJira");
+  });
+});
+
+describe("JiraSync", () => {
+  function sync(slowAt: "issue" | "transitions") {
+    const slow = gate();
+    const wrote: string[] = [];
+    const state = { enabled: true };
+    const task = { id: "t1", state: "implementing", repoPath: "/r", source: null, jira: { key: "PLAT-1", url: "https://acme.atlassian.net/browse/PLAT-1", issueType: null, status: "To Do", priority: null, dueAt: null, syncedAt: null, blocked: null } };
+    const jira = hotPort({
+      issue: async () => (slowAt === "issue" && (await slow.wait()), issue("PLAT-1")),
+      transitions: async () => (slowAt === "transitions" && (await slow.wait()), [{ id: "1", name: "x", to: { name: "Doing", categoryKey: null } }]),
+      transition: async () => void wrote.push("transition a"),
+      comment: async () => void wrote.push("comment a"),
+    });
+    const sync = new JiraSync({
+      pipeline: { get: async () => task, events: async () => [], stageRuns: async () => [], artifacts: async () => [], record: async (_: string, kind: string) => void wrote.push(kind), setJira: async () => (wrote.push("setJira"), task), policyFor: async () => ({ jira: { on: { implementing: "Doing" }, comments: "none", fields: {} } }) },
+      jira: jira.port,
+      get enabled() {
+        return state.enabled;
+      },
+    } as never);
+    const event = { taskId: "t1", kind: "transition", payload: { from: "plan", to: "implementing" } } as never;
+    return { sync, slow, wrote, state, jira, event };
+  }
+
+  it.each(["issue", "transitions"] as const)("turned off while %s is read: the issue is not moved and the link is left as it is", async (at) => {
+    const { sync: subject, slow, wrote, state, event } = sync(at);
+    slow.hold();
+    const reaction = subject.handle(event);
+    await tick();
+    state.enabled = false;
+    slow.release();
+    await reaction;
+    expect(wrote).toEqual([]);
+  });
+
+  it("a reaction that waits its turn behind another is dropped when it was turned off meanwhile", async () => {
+    const { sync: subject, slow, wrote, state, event } = sync("issue");
+    slow.hold();
+    const both = Promise.all([subject.handle(event), subject.handle(event)]);
+    await tick();
+    state.enabled = false;
+    slow.release();
+    await both;
+    expect(wrote).toEqual([]);
+  });
+
+  it("writes with the client it read with, though the credential changed in between", async () => {
+    const { sync: subject, slow, wrote, jira, event } = sync("transitions");
+    slow.hold();
+    const reaction = subject.handle(event);
+    await tick();
+    jira.swap({ issue: async () => issue("PLAT-1"), transitions: async () => [], transition: async () => void wrote.push("transition b"), comment: async () => void wrote.push("comment b") } as never);
+    slow.release();
+    await reaction;
+    expect(wrote).toContain("transition a");
+    expect(wrote).not.toContain("transition b");
+  });
+});
+
+describe("PrWatch", () => {
+  it("stopped while a PR is read: no card is moved and no workspace is synced", async () => {
+    const slow = gate();
+    const sent: string[] = [];
+    const watch = new PrWatch({
+      github: fakeGitHub({ prMerged: async () => (await slow.wait(), { state: "closed", merged: true }) as never }), intervalMs: 20,
+      watching: async () => [{ id: "c1", route: "review", repoPath: null, source: { repo: "o/a", number: 1 }, since: new Date(0) }], sync: async () => void sent.push("sync"), send: async () => void sent.push("send"), onMerged: async () => void sent.push("merged"), policy: async () => ({}), warn: (line: string) => void sent.push(line),
+    } as never);
+    slow.hold();
+    watch.start();
+    await tick();
+    watch.stop();
+    slow.release();
+    await watch.settled();
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("GitHubPulls", () => {
+  it("stopped while the inbox is read: what it found is neither kept nor told, and the next run asks GitHub as who it is now", async () => {
+    const slow = gate();
+    const published: string[] = [];
+    const build = (login: string) => fakeGitHub({ viewer: async () => ({ login, teams: [] }), searchMyPrs: async () => (login === "old" && (await slow.wait()), [{ repo: "o/a", number: 1, updatedAt: login }]) as never, prFacts: async () => Promise.reject(new Error(`facts of ${login}`)) });
+    const hot = hotPort(build("old"));
+    const pulls = new GitHubPulls({ github: hot.port, intervalMs: 60_000, allIntervalMs: 60_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => void published.push("inbox"), publishAll: () => {} });
+    slow.hold();
+    pulls.start();
+    await tick();
+    pulls.stop();
+    hot.swap(build("new"));
+    slow.release();
+    await pulls.settled();
+    expect(published).toEqual([]);
+    expect(pulls.snapshot.polledAt).toBeNull();
+    pulls.start();
+    await tick();
+    pulls.stop();
+    expect((pulls as unknown as { me: unknown }).me).toMatchObject({ login: "new" });
+  });
+});
+
+describe("SlackInbox", () => {
+  function inbox(over: Record<string, unknown> = {}) {
+    const slow = gate();
+    const saved: unknown[] = [];
+    const store = { items: async () => [], watches: async () => [], latestTs: async () => "1.0", save: async (rows: unknown[]) => void saved.push(rows), item: async () => null, untriaged: async () => [], addWatch: async () => (saved.push("watch"), {}), prune: async () => (saved.push("prune"), { items: 0, runs: 0 }) };
+    const inbox = new SlackInbox({
+      slack: { me: async () => (await slow.wait(), { id: "U1", name: "ada" }), searchMentions: async () => ({ hits: [], nextCursor: null }), usergroups: async () => [], conversations: async () => [], history: async () => [] }, triager: null, store, intervalMs: 3_600_000, publish: () => {}, findTask: async () => null, linkPr: () => null,
+      createTask: async () => ({}), markRead: false, rulesPath: "/r", socketToken: "x", scope: "all", files: { read: async () => "", write: async () => {} }, ...over,
+    } as never);
+    return { inbox, slow, saved };
+  }
+
+  it("stopped while who you are is asked: nothing is stored, and nothing is pruned", async () => {
+    const { inbox: subject, slow, saved } = inbox();
+    slow.hold();
+    subject.start();
+    await tick();
+    subject.stop();
+    slow.release();
+    await subject.settled();
+    expect(saved).toEqual([]);
+  });
+
+  it("restarted with an event waiting: the next event still asks for a poll soon", async () => {
+    const { inbox: subject } = inbox();
+    subject.start();
+    await tick();
+    subject.handleSocketEvent({ type: "message", channel: "C1", ts: "1.1" } as never);
+    subject.stop();
+    subject.start();
+    await tick();
+    const armed = subject as unknown as { soon: unknown };
+    expect(armed.soon).toBeUndefined();
+    subject.handleSocketEvent({ type: "message", channel: "C1", ts: "1.2" } as never);
+    expect(armed.soon).toBeDefined();
+    subject.stop();
+    expect(armed.soon).toBeUndefined();
+  });
+
+  it("stopped while a triage run is under way: its answer is not stored, and no action runs", async () => {
+    const slow = gate();
+    const did: string[] = [];
+    const row = { id: "C1:1.1", triage: null, channel: { id: "C1", name: "c", kind: "channel" }, linked: {}, conversation: null, author: { id: "U2", name: "bo" }, text: "x" };
+    const { inbox: subject, saved } = inbox({
+      store: { items: async () => [], watches: async () => [], latestTs: async () => "1.0", save: async () => void did.push("save"), item: async () => row, untriaged: async () => [row], addWatch: async () => ({}), prune: async () => ({ items: 0, runs: 0 }) },
+      triager: { triage: async () => (await slow.wait(), []) }, onTriaged: () => void did.push("triaged"),
+    });
+    slow.hold();
+    subject.start();
+    (subject as unknown as { triageQueue: Map<string, unknown> }).triageQueue.set(row.id, { floor: null, failures: 0, notBefore: 0 });
+    subject.tick();
+    await tick();
+    subject.stop();
+    did.length = 0;
+    slow.release();
+    await tick();
+    expect([did, saved]).toEqual([[], []]);
+  });
+});
+
+describe("DomainLoops", () => {
+  it("does not start a loop whose last pass has not ended, unless it is fenced, and starts it once it has", async () => {
+    const slow = gate();
+    const log: string[] = [];
+    const loops = new DomainLoops({ name: "x", enabled: () => true, settleMs: 10, loops: [{ name: "poll", start: () => void log.push("start"), stop: () => void log.push("stop"), settled: () => slow.wait() }] });
+    await loops.reconcile();
+    slow.hold();
+    await loops.swap(() => void log.push("swap"));
+    expect(log).toEqual(["start", "stop", "swap"]);
+    slow.release();
+    await tick();
+    expect(log).toEqual(["start", "stop", "swap", "start"]);
+    await loops.close();
+  });
+
+  it("turned off, answers only once the pass under way has ended or was fenced", async () => {
+    const slow = gate();
+    let enabled = true;
+    let ended = false;
+    const loops = new DomainLoops({ name: "x", enabled: () => enabled, settleMs: 5_000, loops: [{ name: "poll", start: () => {}, stop: () => {}, settled: () => slow.wait().then(() => void (ended = true)) }] });
+    await loops.reconcile();
+    slow.hold();
+    enabled = false;
+    const off = loops.reconcile();
+    await tick();
+    slow.release();
+    await off;
+    expect(ended).toBe(true);
+  });
+
+  it("closing cuts the wait for a pass short", async () => {
+    const slow = gate();
+    const loops = new DomainLoops({ name: "x", enabled: () => true, settleMs: 60_000, loops: [{ name: "poll", start: () => {}, stop: () => {}, settled: () => slow.wait() }] });
+    await loops.reconcile();
+    slow.hold();
+    const swap = loops.swap(() => {}).catch(() => {});
+    await tick();
+    const at = Date.now();
+    await loops.close();
+    await swap;
+    expect(Date.now() - at).toBeLessThan(1_000);
+    slow.release();
+  });
+
+  it("toggled off and on many times while a pass hangs, runs one loop", async () => {
+    const slow = gate();
+    let enabled = true;
+    let running = 0;
+    let most = 0;
+    const loops = new DomainLoops({ name: "x", enabled: () => enabled, settleMs: 5, loops: [{ name: "poll", start: () => void (most = Math.max(most, ++running)), stop: () => {}, settled: () => slow.wait().then(() => void (running = 0)) }] });
+    await loops.reconcile();
+    slow.hold();
+    for (let i = 0; i < 5; i++) {
+      enabled = !enabled;
+      await loops.reconcile();
+    }
+    enabled = true;
+    slow.release();
+    await tick();
+    await loops.reconcile();
+    expect(most).toBe(1);
+    expect(loops.names).toEqual(["poll"]);
+    await loops.close();
+  });
+});
