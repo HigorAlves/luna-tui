@@ -54,7 +54,7 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const CLIENT_CLOSED = 499;
 
 /** An error answer. The status stays its literal type, so an OpenAPI route's handler type-checks it against the statuses the route declares. */
-export const fail = <S extends 400 | 404 | 409 | 422 | 429 | 500 | 502 | 503 | typeof CLIENT_CLOSED>(c: Context, status: S, error: string, message: string, extra: Record<string, unknown> = {}) =>
+export const fail = <S extends 400 | 401 | 404 | 409 | 422 | 428 | 429 | 500 | 502 | 503 | typeof CLIENT_CLOSED>(c: Context, status: S, error: string, message: string, extra: Record<string, unknown> = {}) =>
   c.json<ApiError, S & ContentfulStatusCode>({ error, message, ...extra }, status as S & ContentfulStatusCode);
 
 /** GitHub refused (the error carries its status): a rate limit is 429 `github_rate_limited`, a refused token 502

@@ -1,6 +1,7 @@
 // The areas of RFC 0014, in the order their routes are mounted. An area is one factory in this folder; adding one is its import and one line in `AREAS`.
 import type { Area } from "../../adapters/http/area.ts";
 import type { Machine } from "../machine.ts";
+import { settingsArea } from "./settings.ts";
 
 export type { Area, AreaLoop, CapabilityArea } from "../../adapters/http/area.ts";
 
@@ -8,7 +9,9 @@ export type { Area, AreaLoop, CapabilityArea } from "../../adapters/http/area.ts
 export type AreaDeps = Machine;
 export type AreaFactory = (deps: AreaDeps) => Area;
 
-export const AREAS: readonly AreaFactory[] = [];
+export const AREAS: readonly AreaFactory[] = [
+  settingsArea,
+];
 
 export const buildAreas = (deps: AreaDeps): Area[] => AREAS.map((area) => area(deps));
 

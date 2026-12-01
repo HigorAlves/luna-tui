@@ -4,6 +4,7 @@ import type { DataSource } from "typeorm";
 
 import type { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import type { Credentials } from "../adapters/credentials/index.ts";
+import type { Area } from "../adapters/http/area.ts";
 import type { Bus } from "../adapters/http/bus.ts";
 import type { AppDeps } from "../adapters/http/app.ts";
 import type { StreamWatcher } from "../adapters/http/watch.ts";
@@ -33,6 +34,8 @@ import type { PrWatch } from "../application/pr-watch.ts";
 import type { GitHubPulls } from "../application/pulls.ts";
 import type { Questionnaires } from "../application/questionnaires.ts";
 import type { RepoMap } from "../application/repo-map.ts";
+import type { ServiceCredentials } from "../application/service-credentials.ts";
+import type { Settings } from "../application/settings.ts";
 import type { SlaClocks } from "../application/sla.ts";
 import type { SlackInbox } from "../application/slack-inbox.ts";
 import type { SlackSender } from "../application/slack-send.ts";
@@ -61,6 +64,10 @@ export interface Machine {
   config: Config;
 
   // base.ts
+  /** What this build calls itself (`LUNA_VERSION`). */
+  version: string;
+  settings: Settings;
+  serviceCredentials: ServiceCredentials;
   db: DataSource;
   policies: PolicyStore;
   telemetry: Awaited<ReturnType<typeof watchLaminar>>;
@@ -151,6 +158,9 @@ export interface Machine {
   statusReport: StatusReport | null;
   compliance: NonNullable<AppDeps["compliance"]>;
 
+  // areas/index.ts
+  areas: readonly Area[];
+
   // loops.ts
   /** The graph watch, built with the loops; a stage with no graph asks it for a first build. */
   graphWatch: GraphWatch | null;
@@ -158,5 +168,5 @@ export interface Machine {
 
 /** A machine with nothing built but its config: the modules fill it in, in order. */
 export function newMachine(config: Config): Machine {
-  return { config, graphImage: async () => config.runnerImage, graphWatch: null, questionnaireJob: null } as Partial<Machine> as Machine;
+  return { config, graphImage: async () => config.runnerImage, areas: [], graphWatch: null, questionnaireJob: null } as Partial<Machine> as Machine;
 }
