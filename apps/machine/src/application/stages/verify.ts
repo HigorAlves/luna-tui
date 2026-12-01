@@ -26,6 +26,7 @@ import { failingTestFiles, narrowedArgv, touchesChange } from "../../domain/base
 import { checkCommand, reachOf, selectChecks, skippedReason } from "../../domain/checks.ts";
 import { type Trust, trustOf } from "../../domain/trust.ts";
 import { addedLineNumbers, coverageFinding, mutationFinding, parseLcov, parseMutationScore, patchCoverage } from "../../domain/coverage.ts";
+import { checkEnv } from "../../domain/check-env.ts";
 import { type EnvRecord, compareEnv } from "../../domain/env-hash.ts";
 import { type ComplianceDeps, runCompliance } from "./compliance-review.ts";
 import { type DocsDriftDeps, runDocsDrift } from "./docs-drift.ts";
@@ -339,7 +340,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         remove: fresh.remove,
         signal,
         budgetMs: (deps.checksBudgetMs ?? checksBudgetOf)(context.approvals),
-        env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+        env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }),
         trust: trustOf(task),
         ...(cacheFor("change").verifyCache ? { verifyCache: cacheFor("change").verifyCache! } : {}),
         ...(task.repoPath ? { repoPath: task.repoPath } : {}),
@@ -447,7 +448,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               cwd,
               signal,
               timeoutMs: remaining,
-              env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+              env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }),
               services,
               trust: trustOf(task),
               ...cacheFor("change"),
@@ -528,7 +529,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
             cwd,
             signal,
             timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
-            env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+            env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }),
             services,
             ...(task.repoPath ? { repoPath: task.repoPath } : {}),
             trust: trustOf(task),
@@ -596,7 +597,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                       cwd: clone.path,
                       signal,
                       timeoutMs: limit,
-                      env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+                      env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }),
                       services,
                       repoPath: task.repoPath,
                       trust: trustOf(task),
@@ -748,7 +749,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       let ran: ExecResult;
       try {
         // As every check: the card's repository names its image, its list and its install; nothing runs on the machine's bare defaults.
-        ran = await checkExec("sh", ["-c", mutationConfig.command], { cwd, signal, timeoutMs: Math.max(deadline - Date.now(), MINUTE), env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" }, services, trust: trustOf(task), ...(task.repoPath ? { repoPath: task.repoPath } : {}), ...(state.image ? { image: state.image } : {}) });
+        ran = await checkExec("sh", ["-c", mutationConfig.command], { cwd, signal, timeoutMs: Math.max(deadline - Date.now(), MINUTE), env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }), services, trust: trustOf(task), ...(task.repoPath ? { repoPath: task.repoPath } : {}), ...(state.image ? { image: state.image } : {}) });
       } catch (error) {
         const escalated = escalationOf(error);
         if (escalated) return escalated;

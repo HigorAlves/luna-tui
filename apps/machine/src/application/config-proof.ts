@@ -2,6 +2,7 @@
 // egress list on top of the machine's. The setup stage proves the setup pack's proposal with it; `POST /repos/config/prove` proves the file a
 // person (or the setup skill) wrote. What the egress proxy refused is collected by host, so the file can name the hosts a check needs.
 import type { ExecResult } from "../adapters/process/exec.ts";
+import { checkEnv } from "../domain/check-env.ts";
 import { checkCommand } from "../domain/checks.ts";
 import { type LunaConfig, policyOf } from "../domain/luna-config.ts";
 import type { Policy } from "../domain/policy.ts";
@@ -118,7 +119,7 @@ export async function proveConfig(
                 cwd,
                 signal: options.signal,
                 timeoutMs: remaining,
-                env: { ...process.env, ...options.env, HARDNESS_STAGE: options.stage },
+                env: checkEnv(process.env, { ...options.env, HARDNESS_STAGE: options.stage }),
                 services: config.services ?? {},
                 repoPath: options.repoPath,
                 ...(allow.length ? { egressAllow: allow } : {}),
