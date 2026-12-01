@@ -16,24 +16,29 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "class": "the change broke a test, a build or a lint rule; a fix in the code is needed"
+      "class": "a rule the repository sets for its code failed: a test assertion, a build, type or lint error, or a quality gate (a coverage threshold, a size limit, a lint limit: 'thresholds not met', 'below minimum'); a fix in the code or the tests clears it"
     },
     "why": "The log shows a failing assertion on the changed total (expected 108, received 100): the change broke a test.",
     "ruledOut": [
       {
         "question": "class",
         "label": "flake",
-        "why": "A plain assertion fails on the changed total. It is not: a flaky or timing-dependent failure, likely to pass on a re-run."
+        "why": "A plain assertion fails on the changed total. It is not: a time limit or a timing bound ('timed out in 5000ms', 'expected 126 to be less than 100'), a teardown or ordering race (an error after the test environment was torn down: 'window is not defined'), or an intermittent failure in a test the change does not touch; likely to pass on a re-run."
       },
       {
         "question": "class",
         "label": "infra",
-        "why": "A plain assertion fails on the changed total. It is not: the runner, a registry, the network, a quota or a service the job needs failed; nothing in the change can fix it."
+        "why": "A plain assertion fails on the changed total. It is not: the runner or the network failed, not the code: a dead or full runner (no disk, out of memory), a registry, DNS or 5xx error, a rate limit on the account, a missing secret, a cancelled workflow, a service the job needs that was down. A threshold or limit the repository itself defines is never infra."
       },
       {
         "question": "class",
         "label": "drift",
         "why": "A plain assertion fails on the changed total. It is not: the base branch moved: a conflict, a stale lockfile or a base commit the change no longer fits."
+      },
+      {
+        "question": "class",
+        "label": "unclear",
+        "why": "A plain assertion fails on the changed total. It is not: the log has no line that says why the job failed (only a summary job's 'failed'): the investigator reads the whole run."
       }
     ],
     "second": {

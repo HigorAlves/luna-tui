@@ -4,6 +4,7 @@
 // card has keeps the check the card's, so a lint error in the card's own file never hides behind a red base.
 import type { CheckSpec } from "@hardness/contracts";
 
+import { type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "../../domain/base-answers.ts";
 import { checkCommand } from "../../domain/checks.ts";
 import { FAILING_LINE, LOGGED_LINE, placeOf, type SweepOutcome } from "./sweep.ts";
 
@@ -49,7 +50,18 @@ export interface SweepBaselineDeps {
   run: (commands: ReturnType<typeof checkCommand>[], cwd: string) => Promise<{ reports: Array<{ name: string; ok: boolean; tail: string }> }>;
   /** The repository's checks, to find each failing one's command by name. */
   checks: readonly CheckSpec[];
+  /** What the base answered before, kept on the machine's disk and shared with Verify's comparison: a check answered there is not run again, and with every check answered no clone is made. */
+  answers?: {
+    cache: BaseAnswerCache;
+    /** The image the checks run in, part of the question. */
+    image?: string;
+    /** Each answer's source, for the stage's events: `hit` when it was kept, `miss` when the base was asked. */
+    onAnswer?: (answer: { check: string; base: string; result: "hit" | "miss"; red: boolean }) => void;
+  };
 }
+
+/** A check cut short by its budget says nothing about the base. */
+const CUT_SHORT = /the checks budget ran out/;
 
 /** The sweep's outcome once its failing checks were asked on the base: those failing there the same way are noted in `redOnBase` and leave
  *  `failed`. Anything that cannot be asked (no base, no clone, a run that throws) leaves the outcome as it was. */
@@ -61,8 +73,30 @@ export async function confirmOnBase(outcome: SweepOutcome, deps: SweepBaselineDe
   if (!base) return outcome;
   let clone: { path: string } | null = null;
   try {
-    clone = await deps.clone(base);
-    const ran = await deps.run(specs.map(checkCommand), clone.path);
+    const commands = specs.map(checkCommand);
+    const keyOf = (c: ReturnType<typeof checkCommand>) => baseAnswerKey({ commit: base, ...(deps.answers?.image ? { image: deps.answers.image } : {}), name: c.name, command: c.argv.join(" "), files: [] });
+    // What the base answered already, from the store: those checks are not run again.
+    const reports: Array<{ name: string; ok: boolean; tail: string }> = [];
+    const toRun: typeof commands = [];
+    for (const c of commands) {
+      const kept = deps.answers ? await deps.answers.cache.get(keyOf(c)) : undefined;
+      if (deps.answers && stillFresh(kept)) {
+        reports.push({ name: c.name, ok: !kept.red, tail: kept.output ?? "" });
+        deps.answers.onAnswer?.({ check: c.name, base, result: "hit", red: kept.red });
+      } else toRun.push(c);
+    }
+    if (toRun.length > 0) {
+      clone = await deps.clone(base);
+      const asked = await deps.run(toRun, clone.path);
+      for (const report of asked.reports) {
+        reports.push(report);
+        const c = toRun.find((x) => x.name === report.name);
+        if (!deps.answers || !c || CUT_SHORT.test(report.tail)) continue;
+        await deps.answers.cache.set(keyOf(c), { red: !report.ok, at: Date.now(), ...(isSteadyCheck(c.name, c.argv) ? { steady: true } : {}), ...(report.ok ? {} : { output: report.tail }) });
+        deps.answers.onAnswer?.({ check: c.name, base, result: "miss", red: !report.ok });
+      }
+    }
+    const ran = { reports };
     const red = outcome.failed.filter((f) => {
       const there = ran.reports.find((r) => r.name === f.name);
       return there !== undefined && !there.ok && alsoOnBase(f.tail, there.tail);

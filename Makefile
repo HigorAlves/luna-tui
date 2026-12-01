@@ -14,7 +14,7 @@ help: ## Show these targets
 setup: ## Everything, step by step: tools, credentials, integrations, the machine, the board, your repos
 	@bash $(SETUP)/setup.sh
 
-doctor: ## Check tools, credentials, integrations and the running machine
+doctor: ## Check tools, credentials, integrations, the running machine, Laminar and whether runs are traced
 	@bash $(SETUP)/doctor.sh
 
 tools: ## Install the tools Luna needs (Homebrew)
@@ -29,10 +29,10 @@ integrations: ## Jira, the Slack inbox and machine settings, into .env
 luna-yaml: ## Write or update a repo's luna.yaml (make luna-yaml REPO=~/Developer/app)
 	@bash $(SETUP)/luna-yaml.sh $(REPO)
 
-up: ## Build the stage images and start Postgres + the machine (pnpm start)
+up: ## Build the stage images, start Laminar (~2 GB of images and RAM, restarts with Docker, LUNA_OBSERVE=off skips it), Postgres and the machine (pnpm start)
 	@pnpm start
 
-down: ## Stop the machine and Postgres, keeping their data
+down: ## Stop the machine, Postgres and Laminar, keeping their data
 	@pnpm stop
 
 board: ## Build the board and link it into herdr

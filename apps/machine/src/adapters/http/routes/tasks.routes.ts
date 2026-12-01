@@ -136,9 +136,9 @@ export function tasksRoutes(deps: RouteDeps) {
   /** Approves or sends back whatever the task is waiting on, including an escalation. */
   app.openapi(r.decisionRoute, async (c) => {
     const id = taskId(c);
-    const { decision, reason, comment, applyRules, approver, keepWhole, untestable, design, gate } = c.req.valid("json");
+    const { decision, reason, comment, applyRules, approval, approver, keepWhole, untestable, design, gate } = c.req.valid("json");
     const response = applyRules === undefined && keepWhole === undefined && untestable === undefined && design === undefined ? undefined : { ...(applyRules === undefined ? {} : { applyRules }), ...(keepWhole === undefined ? {} : { keepWhole }), ...(untestable === undefined ? {} : { untestable }), ...(design === undefined ? {} : { design }) };
-    return c.json(await serialize(await pipeline.decide(id, decision, (reason?.trim() ? reason : comment?.trim() ? comment : reason) ?? undefined, response, { ...(approver ? { approver } : {}), ...(gate !== undefined ? { gate } : {}) })), 200);
+    return c.json(await serialize(await pipeline.decide(id, decision, (reason?.trim() ? reason : comment?.trim() ? comment : reason) ?? undefined, response, { ...(approver ? { approver } : {}), ...((gate ?? approval) !== undefined ? { gate: (gate ?? approval)! } : {}) })), 200);
   });
 
   /** Corrects the reason an escalation was decided with (the enum only); the card stays at its escalated gate. */
@@ -146,6 +146,13 @@ export function tasksRoutes(deps: RouteDeps) {
     const id = taskId(c);
     const { reason } = c.req.valid("json");
     return c.json(await serialize(await pipeline.correctEscalationReason(id, reason)), 200);
+  });
+
+  /** Holds the open escalated gate (the machine will not answer it) or lets it go back to the clock. */
+  app.openapi(r.gateHoldRoute, async (c) => {
+    const id = taskId(c);
+    const { hold } = c.req.valid("json");
+    return c.json(await serialize(await pipeline.holdGate(id, hold)), 200);
   });
 
   /** Ends the task as archived with a reason (duplicate, sla_expired, rejected, not_for_agent, pr_closed). */

@@ -1,0 +1,35 @@
+{
+  "schema": 3,
+  "stage": "ci_failure_class",
+  "pack": "ci_failure_class",
+  "attempt": 1,
+  "task": {
+    "id": "total-assertion-plain-log",
+    "title": "CI failure: unit (4/4)",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "ci",
+      "ci": {
+        "job": "unit (4/4)",
+        "log": "Run test --shard=4/4 --bail=1\n FAIL  src/text/validate.test.ts > rejects a 100k-character input in under 100 ms\n AssertionError: expected 126.55 to be less than 100\n Test Files  1 failed | 61 passed (62)\nProcess completed with exit code 1."
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

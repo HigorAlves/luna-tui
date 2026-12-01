@@ -1,7 +1,8 @@
 // apps/machine/src/bootstrap/telemetry.test.ts
 import { describe, expect, it } from "vitest";
 
-import { buildTelemetry, tracesFromEnv } from "./telemetry.ts";
+import type { LaminarSdk } from "../adapters/laminar/index.ts";
+import { buildTelemetry, tracesFromEnv, watchLaminar } from "./telemetry.ts";
 
 describe("buildTelemetry", () => {
   it("is the no-op when traces are off, without touching the SDK", async () => {
@@ -41,5 +42,50 @@ describe("buildTelemetry", () => {
   it("reads the evals runner's config from the environment", () => {
     expect(tracesFromEnv({ HOME: "/home/nobody" })).toEqual({ mode: "off" });
     expect(tracesFromEnv({ HOME: "/home/nobody", LMNR_PROJECT_API_KEY: "k" })).toMatchObject({ mode: "host" });
+  });
+});
+
+describe("watchLaminar", () => {
+  const traces = { mode: "host" as const, laminar: { projectApiKey: "k", baseUrl: "http://lmnr-app", stageBaseUrl: "http://host.docker.internal", httpPort: 8000, grpcPort: 8001 } };
+  const span = { setAttributes: () => span, addEvent: () => span, setStatus: () => span, end: () => {} };
+  const sdk = (initialized: unknown[]): LaminarSdk => ({
+    Laminar: {
+      initialize: (props) => void initialized.push(props),
+      startSpan: () => span,
+      withSpan: (_span, fn) => fn(),
+      setSpanOutput: () => {},
+      getLaminarSpanContext: () => ({ traceId: "trace-1", spanId: "s" }),
+      serializeLaminarSpanContext: () => "ctx",
+      flush: async () => {},
+    },
+    LaminarClient: class {} as never,
+  });
+  const run = { kind: "stage" as const, pack: "triage" as const, engine: null, taskId: "t1", stage: "triage" as const, attempt: 1 };
+
+  it("starts untraced when Laminar is down, finds it a minute later and traces the next run, loading the SDK once", async () => {
+    let up = false;
+    let now = 0;
+    const initialized: unknown[] = [];
+    const lines: string[] = [];
+    const telemetry = await watchLaminar(traces, {
+      load: async () => sdk(initialized),
+      log: (line) => lines.push(line),
+      now: () => now,
+      reachable: async () => (up ? { ok: true } : { ok: false, address: "lmnr-app:8000" }),
+    });
+    expect(telemetry.tracing()).toMatchObject({ on: false, mode: "host" });
+    expect(telemetry.run(run).traceId()).toBeNull();
+    up = true;
+    now = 60_000;
+    telemetry.run(run);
+    await telemetry.settled();
+    expect(telemetry.run(run).traceId()).toBe("trace-1");
+    expect(initialized).toHaveLength(1);
+    expect(lines).toEqual([expect.stringContaining("traces off: the collector at lmnr-app:8000 does not answer"), "traces on (host) · Laminar at http://lmnr-app:8000"]);
+  });
+
+  it("is the plain no-op, with the reason, when traces are not configured", async () => {
+    const telemetry = await watchLaminar({ mode: "off" }, { reason: "no trace key" });
+    expect(telemetry.tracing?.()).toMatchObject({ on: false, mode: "off", reason: "no trace key" });
   });
 });

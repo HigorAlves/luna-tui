@@ -1,7 +1,7 @@
 import { DEFAULT_MACHINE_POLICY, FACTORY_DEFAULTS, MachinePolicySchema } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { boundRepoHosts, boundSandbox, baseRefusal, sandboxSizeOf } from "./sandbox-bounds.ts";
+import { boundRepoHosts, boundSandbox, baseRefusal, fitToHost, sandboxSizeOf } from "./sandbox-bounds.ts";
 
 const sandbox = (over: Partial<(typeof FACTORY_DEFAULTS)["sandbox"]> = {}) => ({ ...structuredClone(FACTORY_DEFAULTS.sandbox), ...over });
 const policy = (input: unknown) => MachinePolicySchema.parse(input);
@@ -102,6 +102,25 @@ describe("sandboxSizeOf", () => {
   it("takes the process limit, the split and the runtimes from the machine policy", () => {
     const out = boundSandbox(sandbox(), policy({ limits: { max_pids: 200 }, cache: { split_by_trust: false }, runtime: { untrusted: "runsc" } })).bounds;
     expect(out).toMatchObject({ maxPids: 200, splitCache: false, runtime: { default: "runc", untrusted: "runsc" } });
+  });
+});
+
+describe("fitToHost", () => {
+  const host = { cpus: 10, memoryGb: 16 };
+
+  it("leaves a size the host can give as it is, and says nothing was clamped", () => {
+    expect(fitToHost({ cpu: 4, memoryGb: 8, pids: 1024 }, host)).toEqual({ size: { cpu: 4, memoryGb: 8, pids: 1024 }, clamped: null });
+  });
+
+  it("holds cpu and memory below the host's, with a reserve, and reports asked, given and the host", () => {
+    const fitted = fitToHost({ cpu: 12, memoryGb: 24, pids: 400 }, host);
+    expect(fitted.size).toEqual({ cpu: 9, memoryGb: 14, pids: 400 });
+    expect(fitted.clamped).toEqual({ asked: { cpu: 12, memoryGb: 24 }, given: { cpu: 9, memoryGb: 14 }, host });
+  });
+
+  it("never gives less than one CPU or one gigabyte, and does nothing when the host could not be read", () => {
+    expect(fitToHost({ cpu: 4, memoryGb: 4 }, { cpus: 1, memoryGb: 1 }).size).toEqual({ cpu: 1, memoryGb: 1 });
+    expect(fitToHost({ cpu: 128, memoryGb: 1024 }, null)).toEqual({ size: { cpu: 128, memoryGb: 1024 }, clamped: null });
   });
 });
 

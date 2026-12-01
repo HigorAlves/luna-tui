@@ -91,6 +91,26 @@ export function parseDependencies(body: string | null): number[] {
 
 const sha7 = (sha: string) => sha.slice(0, 7);
 
+/** The longest the blockers' text may be where a person reads it (the gate, the note, the cursor). */
+export const BLOCKERS_MAX = 600;
+
+/** The blockers as one line for a person, cut at `BLOCKERS_MAX` with how many were left out. */
+export function blockersText(blockers: readonly string[], max = BLOCKERS_MAX): string {
+  const all = blockers.join("; ");
+  if (all.length <= max) return all;
+  let text = "";
+  let shown = 0;
+  for (const b of blockers) {
+    const next = text === "" ? b : `${text}; ${b}`;
+    if (next.length > max - 30) break;
+    text = next;
+    shown++;
+  }
+  if (shown === 0) text = blockers[0]!.slice(0, max - 30);
+  const left = blockers.length - shown;
+  return `${text}${left > 0 ? ` (and ${left} more)` : "..."}`;
+}
+
 export function mergeReadiness(input: MergeReadinessInput): MergeReadiness {
   const { pr, packSha, policy, risk, now, dependencies, owners } = input;
   const blockers: string[] = [];
@@ -109,7 +129,13 @@ export function mergeReadiness(input: MergeReadinessInput): MergeReadiness {
   if (pr.reviewDecision === "CHANGES_REQUESTED") push("approvals", "changes requested");
   else if (pr.reviewDecision === "REVIEW_REQUIRED") push("approvals", "approval required");
   if (input.objection && pr.reviewDecision !== "CHANGES_REQUESTED") push("approvals", `changes requested by ${input.objection}`);
-  for (const m of owners?.missing ?? []) push("owners", `no owner of ${m.path} approved (${m.owners.join(", ")})`);
+  // One line per owner or team, not per file: a PR that touches hundreds of files names its owners once, with the first paths.
+  const byOwners = new Map<string, string[]>();
+  for (const m of owners?.missing ?? []) byOwners.set(m.owners.join(", "), [...(byOwners.get(m.owners.join(", ")) ?? []), m.path]);
+  for (const [who, paths] of byOwners) {
+    if (paths.length === 1) push("owners", `no owner of ${paths[0]} approved (${who})`);
+    else push("owners", `no owner approved ${paths.length} files of ${who}: ${paths.slice(0, 3).join(", ")}${paths.length > 3 ? ` and ${paths.length - 3} more` : ""}`);
+  }
   for (const o of owners?.unresolved ?? []) push("owners", `owner ${o} cannot be resolved`);
   if (input.fixApproval && !input.fixApproval.approved) push("fix_approval", `the fix at ${sha7(pr.headSha ?? "")} has no approval on it`);
   if (packSha && pr.headSha && packSha !== pr.headSha) push("evidence_head", `the pack shows ${sha7(packSha)}, the head is ${sha7(pr.headSha)}`);
@@ -151,7 +177,7 @@ export function mergeReadiness(input: MergeReadinessInput): MergeReadiness {
   const canAutoMerge = ready && (risk === "high" ? highOk : coversRisk && reviewOk && looked);
   const needsShipApproval = ready && viaPerson && !shipApproved && (risk === "high" || !approved);
   const reason = !ready
-    ? blockers.join("; ")
+    ? blockersText(blockers)
     : canAutoMerge
       ? "ready, and the policy lets the machine merge it"
       : mode === "off"
@@ -171,7 +197,7 @@ export function mergeReadiness(input: MergeReadinessInput): MergeReadiness {
                 : `ready; no approval on ${sha7(pr.headSha ?? "")}`;
   const checklist = CHECKLIST_IDS.map((id): ChecklistItem => {
     const why = found.get(id);
-    return { id, ok: !why, detail: why ? why.join("; ") : "ok" };
+    return { id, ok: !why, detail: why ? blockersText(why) : "ok" };
   });
   return { ready, blockers, canAutoMerge, reason, checklist, needsShipApproval };
 }

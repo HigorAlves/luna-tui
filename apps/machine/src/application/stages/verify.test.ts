@@ -315,6 +315,12 @@ describe("verifying stage", () => {
     expect(runPack).toHaveBeenCalledOnce();
   });
 
+  it("says how long each check took: a `ms` on its report, in the event that reports the checks", async () => {
+    const { run, context } = setup({ lunaChecks: [{ name: "board tests", run: "cargo test" }, { name: "lint", run: "pnpm lint" }] });
+    const result = await run(context);
+    expect(result.detail).toMatchObject({ checks: [{ name: "board tests", ms: expect.any(Number) }, { name: "lint", ms: expect.any(Number) }] });
+  });
+
   it("runs only the checks whose paths the branch touches, and says which were skipped", async () => {
     const { run, context, calls } = setup({
       lunaChecks: [
@@ -831,9 +837,38 @@ describe("verify on a fresh clone", () => {
     expect(seen.made).toEqual([["/card", "task/x", "run-1"]]);
     expect(seen.cwd).toEqual(["/card.verify"]);
     expect(seen.packPath).toBe("/card.verify");
-    expect(result.detail).toMatchObject({ freshClone: { commit: "a".repeat(40) } });
+    expect(result.detail).toMatchObject({ freshClone: { commit: "a".repeat(40), ms: expect.any(Number) } });
     // The fresh folder is never the task's workspace.
     expect(result.workspace).toBeUndefined();
+  });
+
+  it("asks Verify's own cache for its checks, named for the card and the change's role, only when luna.yaml lists the variables, and never for the review pack", async () => {
+    const run = async (cacheEnv: string[] | undefined) => {
+      const asked: Array<unknown> = [];
+      const packs: unknown[] = [];
+      const runner = verifyRunner({
+        exec: async (_c, _a, options) => (asked.push(options.verifyCache), { code: 0, stdout: "", stderr: "" }),
+        runPack: async (context, extra) => {
+          packs.push(extra);
+          return { outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [], summary: "ok" } }, workspace: { branch: "task/x", worktreePath: context.task.worktreePath! } } as StageResult;
+        },
+        stateDir: "/tmp/state",
+        detect: async () => ({ test: ["pnpm", "test"] }) as never,
+        gitIdentity: async () => ({ name: "a", email: "a@b" }),
+        changedPaths: async () => null,
+        policy: async () => ({ checks: null, services: {}, ...(cacheEnv ? { verify: { cache_env: cacheEnv } } : {}) }),
+        fresh: { make: async () => ({ path: "/card.verify", commit: "a".repeat(40) }), bringBack: async () => ({ ok: true }), remove: async () => {}, keep: async () => {} },
+      });
+      const context = { task: card, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], signal: new AbortController().signal } as unknown as StageContext;
+      await runner(context);
+      return { asked, packs };
+    };
+    const named = await run(["TURBO_CACHE_DIR"]);
+    expect(named.asked.length).toBeGreaterThan(0);
+    for (const cache of named.asked) expect(cache).toEqual({ names: ["TURBO_CACHE_DIR"], card: "/card", role: "change" });
+    expect(JSON.stringify(named.packs)).not.toContain("TURBO_CACHE_DIR");
+    for (const cache of (await run(undefined)).asked) expect(cache).toBeUndefined();
+    for (const cache of (await run([])).asked) expect(cache).toBeUndefined();
   });
 
   it("reuses the fresh clone when it resumes a running container, never making it again under that container (DISC-53: a reattached review's /work was wiped)", async () => {

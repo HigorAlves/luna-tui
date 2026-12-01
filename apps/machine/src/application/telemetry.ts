@@ -122,8 +122,20 @@ export interface LabelingQueue {
   push(name: string, items: QueueItem[]): Promise<{ pushed: number }>;
 }
 
+/** Whether runs are being traced right now, and why not when they are not: what `GET /health` shows. */
+export interface TracingStatus {
+  on: boolean;
+  /** What `MACHINE_TRACES` asks for; `off` when tracing is not configured at all. */
+  mode: TracesMode;
+  reason: string | null;
+  /** When the backend was last looked at (ISO time); null when it never was. */
+  checkedAt: string | null;
+}
+
 export interface Telemetry {
   readonly mode: TracesMode;
+  /** Absent on a telemetry that cannot go on or off by itself: read it with `tracingOf`. */
+  tracing?(): TracingStatus;
   readonly datasets: Datasets;
   readonly queue: LabelingQueue;
   run(start: RunStart): RunSpan;
@@ -136,13 +148,156 @@ const NO_SPAN: RunSpan = { event: () => {}, traceId: () => null, childEnv: () =>
 const NO_EVALUATION: Evaluation = { id: null, record: () => Promise.resolve(), finish: () => Promise.resolve() };
 
 /** The telemetry of a machine with no backend configured: every call answers, nothing is kept. */
-export function noTelemetry(): Telemetry {
+export function noTelemetry(reason = "no trace key"): Telemetry {
   return {
     mode: "off",
+    tracing: () => ({ on: false, mode: "off", reason, checkedAt: null }),
     datasets: { push: () => Promise.resolve({ pushed: 0 }), pull: () => Promise.resolve([]) },
     queue: { push: () => Promise.resolve({ pushed: 0 }) },
     run: () => NO_SPAN,
     evaluation: () => Promise.resolve(NO_EVALUATION),
     flush: () => Promise.resolve(),
+  };
+}
+
+/** What `telemetry` is doing, whichever kind it is. */
+export function tracingOf(telemetry: Telemetry): TracingStatus {
+  return telemetry.tracing?.() ?? { on: telemetry.mode !== "off", mode: telemetry.mode, reason: null, checkedAt: null };
+}
+
+/** The result of one look at the collector: it answers, or `address` (host:port) is the one that does not. */
+export type Reach = { ok: true } | { ok: false; address: string };
+
+export interface WatchOptions {
+  /** What `MACHINE_TRACES` asks for. */
+  mode: Exclude<TracesMode, "off">;
+  /** Where the collector is, as the machine reaches it: said when tracing turns on. */
+  address: string;
+  /** How a person starts the collector: said when tracing turns off because it does not answer. */
+  hint?: string;
+  /** The least time between two looks at the collector. */
+  intervalMs: number;
+  /** A look that takes longer than this counts as the collector not answering. */
+  probeTimeoutMs: number;
+  /** One look at the collector. */
+  reachable(): Promise<Reach>;
+  /** Makes the backend; called once it first answers, and again only after it failed to open. */
+  open(): Promise<Telemetry>;
+  now?: () => number;
+  /** One line per change of state; never one per run. */
+  log?: (line: string) => void;
+  /** Also look on a timer (unref'd), so the state is right when no run starts. The machine sets it; tests do not. */
+  timer?: boolean;
+}
+
+export interface WatchedTelemetry extends Telemetry {
+  tracing(): TracingStatus;
+  /** The first look, awaited: the state at boot is known when this resolves. */
+  start(): Promise<void>;
+  /** Resolves when the look in progress, if any, is over. For tests and shutdown. */
+  settled(): Promise<void>;
+}
+
+/**
+ * A Telemetry that finds its backend by itself. It looks at the collector at boot and then at most once per
+ * `intervalMs`, started by a run beginning (or the timer), never waited for: a run uses the answer of the last look,
+ * so a collector that is down, hangs or throws costs a run nothing, and tracing turns on from the run after
+ * the one that found the collector up. The backend is opened once and reused when the collector goes away and comes back.
+ */
+export function watchTelemetry(options: WatchOptions): WatchedTelemetry {
+  const now = options.now ?? Date.now;
+  const log = options.log ?? ((line: string) => console.log(line));
+  let backend: Telemetry | null = null;
+  let on = false;
+  let reason: string | null = null;
+  let announced: string | null = null;
+  let lastLook: number | null = null;
+  let inFlight: Promise<void> | null = null;
+
+  const set = (nowOn: boolean, why: string | null, line: string): void => {
+    on = nowOn;
+    reason = why;
+    if (announced !== line) log(line);
+    announced = line;
+  };
+
+  const withTimeout = async <T>(work: Promise<T>): Promise<T> => {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`the look took longer than ${options.probeTimeoutMs} ms`)), options.probeTimeoutMs);
+    });
+    try {
+      return await Promise.race([work, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const look = async (): Promise<void> => {
+    let reach: Reach;
+    try {
+      reach = await withTimeout(options.reachable());
+    } catch (error) {
+      const why = `the collector could not be reached: ${error instanceof Error ? error.message : String(error)}`;
+      return set(false, why, `traces off: ${why}`);
+    }
+    if (!reach.ok) {
+      const why = `the collector at ${reach.address} does not answer`;
+      return set(false, why, `traces off: ${why}${options.hint ? ` (${options.hint})` : ""}`);
+    }
+    if (!backend) {
+      try {
+        backend = await options.open();
+      } catch (error) {
+        const why = `the trace backend did not start: ${error instanceof Error ? error.message : String(error)}`;
+        return set(false, why, `traces off: ${why}`);
+      }
+    }
+    set(true, null, `traces on (${options.mode}) · Laminar at ${options.address}`);
+  };
+
+  const lookIfDue = (): void => {
+    if (inFlight || (lastLook !== null && now() - lastLook < options.intervalMs)) return;
+    lastLook = now();
+    inFlight = look()
+      .catch(() => {})
+      .finally(() => {
+        inFlight = null;
+      });
+  };
+
+  if (options.timer) setInterval(lookIfDue, options.intervalMs).unref();
+
+  const none = noTelemetry();
+  const active = (): Telemetry => (on && backend ? backend : none);
+  return {
+    get mode(): TracesMode {
+      return on && backend ? backend.mode : "off";
+    },
+    datasets: { push: (name, points) => active().datasets.push(name, points), pull: (name, o) => active().datasets.pull(name, o) },
+    queue: { push: (name, items) => active().queue.push(name, items) },
+    run(start) {
+      lookIfDue();
+      try {
+        return active().run(start);
+      } catch {
+        return none.run(start);
+      }
+    },
+    evaluation: (start) => active().evaluation(start),
+    flush: async () => {
+      await backend?.flush().catch(() => {});
+    },
+    tracing() {
+      lookIfDue();
+      return { on, mode: options.mode, reason, checkedAt: lastLook === null ? null : new Date(lastLook).toISOString() };
+    },
+    async start() {
+      lookIfDue();
+      await inFlight;
+    },
+    async settled() {
+      await inFlight;
+    },
   };
 }

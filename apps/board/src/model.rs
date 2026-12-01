@@ -1271,6 +1271,9 @@ pub fn plan_history(detail: &TaskDetail) -> Vec<String> {
         }
         if let (Some(decision), Some(at)) = (&approval.decision, approval.decided_at.as_deref()) {
             let what = match (decision.as_str(), &approval.reason) {
+                _ if crate::gate::machine_answer(approval).is_some() => {
+                    crate::gate::machine_answer(approval).unwrap_or_default()
+                }
                 ("sent_back", Some(reason)) => format!("sent back · {reason}"),
                 ("sent_back", None) => "sent back".to_string(),
                 ("rejected", Some(reason)) => format!("rejected · {reason}"),

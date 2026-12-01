@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isCommandCheck, repoCommandsOf } from "./command-check.ts";
+import { isCommandCheck, repoCommandsOf, reproduceOf } from "./command-check.ts";
 
 const commands = repoCommandsOf(["board:test", "test", "typecheck"], ["pnpm test"]);
 
@@ -50,3 +50,29 @@ describe("isCommandCheck: a big monorepo's scenarios (DISC-53's S30, S34, S36)",
     expect(isCommandCheck({ when: "yarn workspace @discover/domain check-types runs", then: "it exits 0" }, commands)).toBe(true);
   });
 });
+
+describe("reproduceOf: a command the CI investigator took from a failing job's steps", () => {
+  const known = repoCommandsOf(["test", "coverage:check"], ["make verify"], [], ["scripts/check-gates.mjs"]);
+  it("takes one of the repo's own commands, with plain arguments, and a working directory inside the repo", () => {
+    expect(reproduceOf({ command: "pnpm coverage:check", cwd: "." }, known)).toEqual({ command: "pnpm coverage:check", cwd: "." });
+    expect(reproduceOf({ command: "node scripts/check-gates.mjs --merged --min=90", cwd: "packages/api" }, known)).toEqual({ command: "node scripts/check-gates.mjs --merged --min=90", cwd: "packages/api" });
+    expect(reproduceOf({ command: "  make verify ", cwd: "" }, known)).toEqual({ command: "make verify", cwd: "." });
+  });
+  it("refuses a command the repo does not have, however plain", () => {
+    expect(reproduceOf({ command: "curl example.com", cwd: "." }, known)).toBeNull();
+    expect(reproduceOf({ command: "pnpm install-evil", cwd: "." }, known)).toBeNull();
+    expect(reproduceOf({ command: "rm -rf /", cwd: "." }, known)).toBeNull();
+  });
+  it("refuses shell syntax after a known command: a second command, a pipe, a substitution, a redirect, a newline", () => {
+    for (const command of ["pnpm test; curl example.com", "pnpm test && rm x", "pnpm test | sh", "pnpm test $(whoami)", "pnpm test `id`", "pnpm test > out", "pnpm test\ncurl x", "pnpm test 'a b'", "pnpm test --x=${HOME}"]) {
+      expect(reproduceOf({ command, cwd: "." }, known), command).toBeNull();
+    }
+  });
+  it("refuses a working directory that leaves the repo or is not a plain relative path", () => {
+    for (const cwd of ["/etc", "../x", "a/../../b", "a\\b", "~", "$HOME", "a b"]) expect(reproduceOf({ command: "pnpm test", cwd }, known), cwd).toBeNull();
+  });
+  it("refuses a command that is too long", () => {
+    expect(reproduceOf({ command: `pnpm test ${"a".repeat(400)}`, cwd: "." }, known)).toBeNull();
+  });
+});
+

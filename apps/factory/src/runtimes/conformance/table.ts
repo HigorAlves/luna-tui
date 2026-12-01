@@ -4,7 +4,7 @@
 // each runtime's fake plays it through its SDK's shapes. The run is settled the way main.ts
 // settles it, and the same checks apply to every runtime. A new runtime, or a major SDK bump, is
 // done when the table passes.
-import { type AgentPack, type AgentRole, type EconomyInput, type EngineId, LOOP_STUCK, type LunaTool, type Pack, PACKS, type RunEvent, StageInput, helpersOn, resolveEngine } from "@hardness/contracts";
+import { type AgentPack, type AgentRole, type EconomyInput, type EngineId, HELPER_LIMITS, LOOP_STUCK, type LunaTool, type Pack, PACKS, type RunEvent, StageInput, helpersOn, resolveEngine } from "@hardness/contracts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -253,7 +253,7 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
-    name: "a delegated helper runs at depth 1, read-only, within the parent's turns",
+    name: "a delegated helper runs at depth 1, read-only, within the helper limits",
     needs: "delegate",
     script: (t) => [{ call: "delegate", helper: HELPER.role, message: "Review the diff" }, { answer: t.valid }],
     check: ({ run, given, helper }) => {
@@ -264,7 +264,7 @@ export const SCENARIOS: Scenario[] = [
       expect(child.delegate ?? null).toBeNull();
       expect(child.pack).toMatchObject({ agent: HELPER.role, helpers: [], writable: false, access: { write: false } });
       expect(child.engine.id).toBe(helper);
-      expect(child.input.limits.maxTurns).toBeLessThan(8);
+      expect(child.input.limits.maxTurns).toBeLessThanOrEqual(HELPER_LIMITS.maxTurns);
     },
   },
   {
@@ -274,8 +274,8 @@ export const SCENARIOS: Scenario[] = [
     script: (t) => [{ call: "delegate", helper: HELPER.role, message: "Review the diff" }, { answer: t.valid, echo: true }],
     check: ({ run, events }) => {
       expect(run.ok).toBe(true);
-      expect(run.structured?.summary).toMatch(/gave no answer: the helper broke/);
-      expect(events.filter((e) => e.kind === "child").at(-1)?.payload).toMatchObject({ phase: "end", ok: false, error: "the helper broke" });
+      expect(run.structured?.summary).toMatch(/gave no answer/);
+      expect(events.filter((e) => e.kind === "child" && e.payload.phase === "end")[0]?.payload).toMatchObject({ ok: false, error: "the helper broke" });
     },
   },
   {

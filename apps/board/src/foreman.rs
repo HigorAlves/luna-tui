@@ -142,7 +142,7 @@ pub fn run(machine: &Machine, call: &Call) -> Result<Task, String> {
             id,
             approve,
             reason,
-        } => machine.decide(id, *approve, reason.as_deref()),
+        } => machine.decide(id, *approve, reason.as_deref(), None),
         Call::Resume(id) => machine.resume(id),
         Call::Abort(id) => machine.abort(id),
         Call::Archive(id, reason) => machine.archive(id, reason),

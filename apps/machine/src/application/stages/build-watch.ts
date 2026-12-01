@@ -96,6 +96,10 @@ export interface BuildWatchOptions {
   onPickRequest?: (request: PickRequest) => Promise<PickAnswer>;
   onPickAck?: (request: PickAck) => Promise<PickDone>;
   log?: (line: string) => void;
+  /** Called on the first tick and then at most once per `aliveEvery` ms while the watch runs: the run is working. The interval does not tick while the host sleeps, so the gap before the next call is the sleep (Build's minutes count working time). */
+  onAlive?: () => void;
+  /** Heartbeat spacing in ms; one minute by default. */
+  aliveEvery?: number;
 }
 
 /** What `slice_delegate` leaves for the machine. */
@@ -534,7 +538,16 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     capped: () => ({ ok: false, reason: "too many pick acknowledgements in this run" }),
   });
 
+  let lastAlive = Number.NEGATIVE_INFINITY;
   const timer = setInterval(() => {
+    if (options.onAlive && !stopped && Date.now() - lastAlive >= (options.aliveEvery ?? 60_000)) {
+      lastAlive = Date.now();
+      try {
+        options.onAlive();
+      } catch {
+        // a heartbeat that cannot be written never stops the watch
+      }
+    }
     tick = tick.then(() => (stopped ? undefined : poll().then(requests).then(searches).then(loops).then(mcps).then(helpers).then(picks).then(acks)));
   }, options.every);
 

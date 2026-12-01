@@ -93,6 +93,8 @@ export const FactoryConfigInput = {
     egress: section({ allow: z.array(HostPattern).max(50).optional(), registries: z.enum(["install", "always"]).optional() }).optional(),
     install: section({ run: z.enum(["on", "off"]).optional(), scripts: z.enum(["off", "on"]).optional() }).optional(),
     image: section({ base: z.string().max(1000).optional() }).optional(),
+    /** Command lines the machine runs once in the sandbox after an install, in every clone it makes for checks (the build a workspace's packages need before a check or a review can run). Each is a shell line like a check's `run`: stored, never run on the host. */
+    prepare: z.array(opaque.refine((line) => line.trim().length > 0, "a command line, not an empty one")).max(10).optional(),
   }).optional(),
   verify: section({
     coverage_drop_max: z.number().min(0).max(100).optional(),
@@ -103,6 +105,8 @@ export const FactoryConfigInput = {
     env_flake_retries: count(5).optional(),
     ci_flaky_reruns: count(5).optional(),
     auto_rebase: count(5).optional(),
+    /** Names of environment variables the repository's own tools read for a cache directory (a build tool's cache folder). The machine points each at its own folder in a volume that only Verify's check containers mount, one per card and role. Only a name: never a path or a value. */
+    cache_env: z.array(SecretNameSchema).max(8).optional(),
     e2e: section({
       deploy: section({ command: opaque.nullable().optional(), url_pattern: previewPattern.nullable().optional(), health_check: urlPath.optional(), timeout_minutes: minutes(120).optional(), secrets: secrets.optional() }).nullable().optional(),
       start: section({ command: opaque.nullable().optional(), port: z.number().int().min(1).max(65535).optional(), ready: urlPath.optional(), ready_timeout_s: z.number().int().min(1).max(900).optional(), secrets: secrets.optional() }).nullable().optional(),
@@ -118,9 +122,11 @@ export const FactoryConfigInput = {
     tool_prune: z.enum(["propose", "off"]).optional(),
     propose_every: z.number().int().min(1).max(100).optional(),
     promote_cards: z.number().int().min(1).max(100).optional(),
-    guard: section({ judge_confidence: unit.optional(), redirects: count(3).optional(), backstop_mult: z.number().min(1).max(10).optional(), envelope_min_samples: z.number().int().min(1).max(100).optional() }).optional(),
+    guard: section({ judge_confidence: unit.optional(), redirects: count(3).optional(), backstop_mult: z.number().min(1).max(10).optional(), envelope_min_samples: z.number().int().min(1).max(100).optional(), repeat_stop: z.number().int().min(0).max(50).optional() }).optional(),
     prune: section({ runs: z.number().int().min(1).max(500).optional(), min_cards: z.number().int().min(1).max(100).optional(), cards: z.number().int().min(1).max(100).optional() }).optional(),
   }).optional(),
+  /** The gates: how long an escalated card waits for a person before the machine answers with its own suggestion, how many automatic answers one stop and one card may have (0 turns the clock off). */
+  gates: section({ escalated: section({ auto_after_minutes: z.number().min(0).max(1440).optional(), auto_max: count(10).optional(), auto_card_max: count(50).optional() }).optional() }).optional(),
   ship: section({
     preview: z.enum(["off", "on"]).optional(),
     auto_merge: z.enum(["off", "low", "medium_when_review_required", "medium"]).optional(),
@@ -129,6 +135,10 @@ export const FactoryConfigInput = {
     stale_days: z.number().int().min(1).max(60).optional(),
     sla: Sla.optional(),
     poll_minutes: minutes(1440).optional(),
+    /** What the watch on the card's own PR does with a review: fix rounds per PR (one round answers a whole review), comments it reads, questions it answers. A bound reached asks a person. */
+    max_fix_rounds: z.number().int().min(1).max(20).optional(),
+    max_reads: z.number().int().min(1).max(500).optional(),
+    max_replies: z.number().int().min(1).max(200).optional(),
   }).optional(),
   /** The watch on a PR card (it waits in Ship until the PR is merged or closed): `auto_rereview` lets a review card loop back by itself, `quiet_minutes` is how long a PR stays quiet before any route loops back. A review reads at most `shard_lines` lines of diff per reviewer (a bigger PR is cut into shards by module) and at most `max_shards` shards; the rest is listed as not reviewed. */
   review: section({ auto_rereview: z.enum(["on", "off"]).optional(), quiet_minutes: minutes(1440).optional(), shard_lines: z.number().int().min(500).max(100_000).optional(), max_shards: z.number().int().min(1).max(200).optional() }).optional(),
@@ -176,12 +186,13 @@ export interface FactoryConfig {
   plan: { coverage_score_min: number; coverage_rounds: number; plan_check_retries: number; approvers: { low: number; medium: number; high: number; outside_owning_team: boolean }; sla: { reminder_days: number; escalate_days: number }; council: { enabled: boolean; rounds: 1 | 2; on_risk: "high"; on_size: Array<"XS" | "S" | "M" | "L" | "XL">; counts_as_pass: boolean } };
   size: { target_loc: [number, number]; hard_limit_loc: number; max_children: number; max_rounds: number; depth: number };
   build: { max_iterations: number; max_tokens: number; max_minutes: number; backoff_minutes: [number, number]; regression_full_suite_minutes: number };
-  sandbox: { cpu: number; memory_gb: number; keep_hours: number; egress: { allow: string[]; registries: "install" | "always" }; install: { run: "on" | "off"; scripts: "off" | "on" }; image: { base: string | null } };
-  verify: { coverage_drop_max: number; mutation: { command: string | null; min_score: number }; build_rounds: number; e2e_rounds: number; ci_rounds: number; env_flake_retries: number; ci_flaky_reruns: number; auto_rebase: number; e2e: { deploy: { command: string | null; url_pattern: string | null; health_check: string; timeout_minutes: number; secrets: string[] }; start: { command: string | null; port: number; ready: string; ready_timeout_s: number; secrets: string[] }; seed: { command: string | null; secrets: string[] } } };
+  sandbox: { cpu: number; memory_gb: number; keep_hours: number; egress: { allow: string[]; registries: "install" | "always" }; install: { run: "on" | "off"; scripts: "off" | "on" }; image: { base: string | null }; prepare: string[] };
+  verify: { coverage_drop_max: number; mutation: { command: string | null; min_score: number }; build_rounds: number; e2e_rounds: number; ci_rounds: number; env_flake_retries: number; ci_flaky_reruns: number; auto_rebase: number; cache_env: string[]; e2e: { deploy: { command: string | null; url_pattern: string | null; health_check: string; timeout_minutes: number; secrets: string[] }; start: { command: string | null; port: number; ready: string; ready_timeout_s: number; secrets: string[] }; seed: { command: string | null; secrets: string[] } } };
   evidence: { video_budget_s: number; regenerate: number; tts: { voice: string | null; language: string | null }; storage: "release_asset" | "local"; retention_days: number };
   economy: EconomyConfig;
-  ship: { preview: "off" | "on"; auto_merge: "off" | "low" | "medium_when_review_required" | "medium"; merge: { method: "squash" | "merge" | "rebase"; queue: boolean; delete_branch: boolean; commit_template: string | null }; release_owners: string[]; stale_days: number; sla: { reminder_days: number; escalate_days: number }; poll_minutes: number };
+  ship: { preview: "off" | "on"; auto_merge: "off" | "low" | "medium_when_review_required" | "medium"; merge: { method: "squash" | "merge" | "rebase"; queue: boolean; delete_branch: boolean; commit_template: string | null }; release_owners: string[]; stale_days: number; sla: { reminder_days: number; escalate_days: number }; poll_minutes: number; max_fix_rounds: number; max_reads: number; max_replies: number };
   review: { auto_rereview: "on" | "off"; quiet_minutes: number; shard_lines: number; max_shards: number };
+  gates: { escalated: { auto_after_minutes: number; auto_max: number; auto_card_max: number } };
 }
 
 /** The diagram's numbers. A `luna.yaml` section is merged over these. */
@@ -198,12 +209,13 @@ export const FACTORY_DEFAULTS: FactoryConfig = {
   plan: { coverage_score_min: 0.85, coverage_rounds: 3, plan_check_retries: 2, approvers: { low: 1, medium: 1, high: 1, outside_owning_team: true }, sla: { reminder_days: 2, escalate_days: 5 }, council: { enabled: true, rounds: 2, on_risk: "high", on_size: ["L", "XL"], counts_as_pass: true } },
   size: { target_loc: [1000, 2000], hard_limit_loc: 2500, max_children: 8, max_rounds: 3, depth: 2 },
   build: { max_iterations: 15, max_tokens: 2_000_000, max_minutes: 90, backoff_minutes: [1, 30], regression_full_suite_minutes: 10 },
-  sandbox: { cpu: 2, memory_gb: 4, keep_hours: 24, egress: { allow: [], registries: "always" }, install: { run: "on", scripts: "off" }, image: { base: null } },
-  verify: { coverage_drop_max: 0.5, mutation: { command: null, min_score: 0.6 }, build_rounds: 1, e2e_rounds: 3, ci_rounds: 3, env_flake_retries: 1, ci_flaky_reruns: 1, auto_rebase: 1, e2e: { deploy: { command: null, url_pattern: null, health_check: "/", timeout_minutes: 15, secrets: [] }, start: { command: null, port: 3000, ready: "/", ready_timeout_s: 120, secrets: [] }, seed: { command: null, secrets: [] } } },
+  sandbox: { cpu: 2, memory_gb: 4, keep_hours: 24, egress: { allow: [], registries: "always" }, install: { run: "on", scripts: "off" }, image: { base: null }, prepare: [] },
+  verify: { coverage_drop_max: 0.5, mutation: { command: null, min_score: 0.6 }, build_rounds: 1, e2e_rounds: 3, ci_rounds: 3, env_flake_retries: 1, ci_flaky_reruns: 2, auto_rebase: 1, cache_env: [], e2e: { deploy: { command: null, url_pattern: null, health_check: "/", timeout_minutes: 15, secrets: [] }, start: { command: null, port: 3000, ready: "/", ready_timeout_s: 120, secrets: [] }, seed: { command: null, secrets: [] } } },
   evidence: { video_budget_s: 240, regenerate: 1, tts: { voice: null, language: null }, storage: "release_asset", retention_days: 180 },
-  economy: { loop_guard: "on", facts: "on", tool_prune: "propose", propose_every: 3, promote_cards: 5, guard: { judge_confidence: 0.7, redirects: 1, backstop_mult: 2.5, envelope_min_samples: 5 }, prune: { runs: 10, min_cards: 2, cards: 5 } },
-  ship: { preview: "off", auto_merge: "medium_when_review_required", merge: { method: "squash", queue: true, delete_branch: true, commit_template: null }, release_owners: [], stale_days: 14, sla: { reminder_days: 2, escalate_days: 5 }, poll_minutes: 5 },
+  economy: { loop_guard: "on", facts: "on", tool_prune: "propose", propose_every: 3, promote_cards: 5, guard: { judge_confidence: 0.7, redirects: 1, backstop_mult: 2.5, envelope_min_samples: 5, repeat_stop: 5 }, prune: { runs: 10, min_cards: 2, cards: 5 } },
+  ship: { preview: "off", auto_merge: "medium_when_review_required", merge: { method: "squash", queue: true, delete_branch: true, commit_template: null }, release_owners: [], stale_days: 14, sla: { reminder_days: 2, escalate_days: 5 }, poll_minutes: 5, max_fix_rounds: 3, max_reads: 60, max_replies: 20 },
   review: { auto_rereview: "on", quiet_minutes: 15, shard_lines: 4000, max_shards: 25 },
+  gates: { escalated: { auto_after_minutes: 5, auto_max: 2, auto_card_max: 10 } },
 };
 
 /** Every key of the config, and the wave that reads it: `8` means code in this wave does. A key nothing reads is dead config. */
@@ -222,9 +234,9 @@ export const CONSUMED_FROM: Readonly<Record<string, number>> = {
   "plan.council.enabled": 19, "plan.council.rounds": 19, "plan.council.on_risk": 19, "plan.council.on_size": 19, "plan.council.counts_as_pass": 19,
   "size.target_loc": 15, "size.hard_limit_loc": 15, "size.max_children": 15, "size.max_rounds": 15, "size.depth": 15,
   "build.max_iterations": 10, "build.max_tokens": 10, "build.max_minutes": 10, "build.backoff_minutes": 10, "build.regression_full_suite_minutes": 10,
-  "sandbox.cpu": 11, "sandbox.memory_gb": 11, "sandbox.keep_hours": 11, "sandbox.egress.allow": 11, "sandbox.egress.registries": 11, "sandbox.install.run": 11, "sandbox.install.scripts": 11, "sandbox.image.base": 11,
+  "sandbox.cpu": 11, "sandbox.memory_gb": 11, "sandbox.keep_hours": 11, "sandbox.egress.allow": 11, "sandbox.egress.registries": 11, "sandbox.install.run": 11, "sandbox.install.scripts": 11, "sandbox.image.base": 11, "sandbox.prepare": 11,
   "verify.coverage_drop_max": 12, "verify.mutation.command": 12, "verify.mutation.min_score": 12, "verify.build_rounds": 12, "verify.e2e_rounds": 12, "verify.ci_rounds": 12,
-  "verify.env_flake_retries": 8, "verify.ci_flaky_reruns": 8, "verify.auto_rebase": 8,
+  "verify.env_flake_retries": 8, "verify.ci_flaky_reruns": 8, "verify.auto_rebase": 8, "verify.cache_env": 12,
   "verify.e2e.deploy.command": 11, "verify.e2e.deploy.url_pattern": 11, "verify.e2e.deploy.health_check": 11, "verify.e2e.deploy.timeout_minutes": 11, "verify.e2e.deploy.secrets": 11,
   "verify.e2e.start.command": 11, "verify.e2e.start.port": 11, "verify.e2e.start.ready": 11, "verify.e2e.start.ready_timeout_s": 11, "verify.e2e.start.secrets": 11,
   "verify.e2e.seed.command": 11, "verify.e2e.seed.secrets": 11,
@@ -232,10 +244,11 @@ export const CONSUMED_FROM: Readonly<Record<string, number>> = {
   "ship.preview": 12, "ship.auto_merge": 13, "ship.merge.method": 13, "ship.merge.queue": 13, "ship.merge.delete_branch": 13, "ship.merge.commit_template": 13,
   "learning.records": 18, "learning.context": 18, "learning.truth": 18, "learning.traces": 18,
   "economy.loop_guard": 19, "economy.facts": 19, "economy.tool_prune": 19, "economy.propose_every": 19, "economy.promote_cards": 19,
-  "economy.guard.judge_confidence": 19, "economy.guard.redirects": 19, "economy.guard.backstop_mult": 19, "economy.guard.envelope_min_samples": 19,
+  "economy.guard.judge_confidence": 19, "economy.guard.redirects": 19, "economy.guard.backstop_mult": 19, "economy.guard.envelope_min_samples": 19, "economy.guard.repeat_stop": 19,
   "economy.prune.runs": 19, "economy.prune.min_cards": 19, "economy.prune.cards": 19,
-  "ship.release_owners": 13, "ship.stale_days": 8, "ship.sla.reminder_days": 13, "ship.sla.escalate_days": 13, "ship.poll_minutes": 13,
+  "ship.release_owners": 13, "ship.stale_days": 8, "ship.sla.reminder_days": 13, "ship.sla.escalate_days": 13, "ship.poll_minutes": 13, "ship.max_fix_rounds": 13, "ship.max_reads": 13, "ship.max_replies": 13,
   "review.auto_rereview": 13, "review.quiet_minutes": 13, "review.shard_lines": 13, "review.max_shards": 13,
+  "gates.escalated.auto_after_minutes": 19, "gates.escalated.auto_max": 19, "gates.escalated.auto_card_max": 19,
 };
 
 /** The leaf keys of the defaults as dotted paths (arrays and the weights/bands maps count as one key). */

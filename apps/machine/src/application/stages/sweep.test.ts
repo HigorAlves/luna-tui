@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SecretsMissingError } from "../../adapters/docker/docker.ts";
 import { EgressUnsupportedError } from "../../adapters/docker/egress.ts";
 import { InstallFailedError } from "../install.ts";
-import { runChecks, runSweep, selectSweep, tailOf } from "./sweep.ts";
+import { MEMORY_RETRY_FACTOR, diedOfMemory, runChecks, runSweep, selectSweep, tailOf } from "./sweep.ts";
 
 const check = (name: string, over: Partial<CheckSpec> = {}): CheckSpec => ({ name, run: `run-${name}`, ...over });
 const names = (list: CheckSpec[]) => list.map((c) => c.name);
@@ -65,7 +65,7 @@ describe("runChecks", () => {
       stage: "implementing",
       timeoutMs: 60_000,
     });
-    expect(out.reports).toEqual([{ name: "a", cmd: "a", ok: true, tail: "fine" }, { name: "b", cmd: "b", ok: false, tail: "b: not found" }]);
+    expect(out.reports).toEqual([{ name: "a", cmd: "a", ok: true, tail: "fine", ms: expect.any(Number) }, { name: "b", cmd: "b", ok: false, tail: "b: not found", ms: expect.any(Number) }]);
     expect(out.missingTool).toMatchObject({ cmd: "b" });
     expect(out.aborted).toBe(false);
   });
@@ -81,6 +81,31 @@ describe("runChecks", () => {
     });
     expect(out.reports[0]!.tail).toMatch(/printed nothing and exited 137.*killed/);
     expect(out.reports[1]!.tail).toMatch(/printed nothing and exited 1\b/);
+  });
+
+  it("times each check: its wall time is in the report, in the check's end and in the log", async () => {
+    let clock = 1_000;
+    const real = Date.now;
+    Date.now = () => clock;
+    try {
+      const out = await runChecks({
+        commands: [{ name: "slow", cmd: "slow", argv: ["slow"] }, { name: "quick", cmd: "quick", argv: ["quick"] }],
+        exec: async (c) => {
+          clock += c === "slow" ? 12_340 : 250;
+          return ok;
+        },
+        cwd: "/w",
+        env: {},
+        stage: "implementing",
+        timeoutMs: 600_000,
+      });
+      expect(out.reports.map((r) => [r.name, r.ms])).toEqual([["slow", 12_340], ["quick", 250]]);
+      expect(out.ended).toMatchObject({ slow: { ms: 12_340 }, quick: { ms: 250 } });
+      expect(out.log[0]).toContain("(took 12.3 s)");
+      expect(out.log[1]).toContain("(took 0.3 s)");
+    } finally {
+      Date.now = real;
+    }
   });
 
   it("stops and says aborted when the stage's signal aborts", async () => {
@@ -115,6 +140,11 @@ describe("runSweep", () => {
     expect(out.log?.join("\n")).toMatch(/\(exit 1\)\nlint: unexpected var/);
   });
 
+  it("reports each check's wall time in the outcome, so a stage's event can carry it", async () => {
+    const out = await runSweep(base(), input);
+    expect(out.timings).toEqual([{ name: "unit-web", ms: expect.any(Number) }, { name: "lint", ms: expect.any(Number) }]);
+  });
+
   it("skips, and says so, for a repo with no checks", async () => {
     const out = await runSweep(base({ policy: async () => ({ checks: null, services: {}, wholeSuiteMinutes: 10 }) }), input);
     expect(out).toMatchObject({ status: "skipped", ran: [], note: expect.stringMatching(/no checks/) });
@@ -125,6 +155,54 @@ describe("runSweep", () => {
     await runSweep(base({ impact: async (_r: string, files: string[]) => (seen.push(files), []) }), input);
     expect(seen).toEqual([["web/a.ts"]]);
     expect(await runSweep(base({ impact: async () => { throw new Error("no graph"); } }), input)).toMatchObject({ status: "passed" });
+  });
+});
+
+describe("the one retry after a check died of memory", () => {
+  it("knows a memory death: exit 137, or the output that says so", () => {
+    expect(diedOfMemory(137, "")).toBe(true);
+    expect(diedOfMemory(134, "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory")).toBe(true);
+    expect(diedOfMemory(1, "expected 1 to be 2")).toBe(false);
+    expect(diedOfMemory(0, "heap out of memory")).toBe(false);
+  });
+
+  const base = (exec: (c: string, args: string[], o: { share?: { cpu: number; memory: number } }) => Promise<{ code: number; stdout: string; stderr: string }>, host: (() => { cpus: number; memoryGb: number } | null) | undefined) => ({
+    exec: exec as never,
+    changedPaths: async () => ["web/a.ts"],
+    impact: async () => [],
+    policy: async () => ({ checks: [check("unit", { paths: ["web/**"] }), check("lint")] as CheckSpec[], services: {}, wholeSuiteMinutes: 10 }),
+    ...(host ? { host } : {}),
+  });
+  const input = { worktree: "/w", repoPath: "/r", signal: new AbortController().signal, env: {} };
+
+  it("runs it with more memory, only for the check that died of memory, and says so in the outcome", async () => {
+    const seen: Array<[string, number | undefined]> = [];
+    let tries = 0;
+    const exec = async (_c: string, args: string[], o: { share?: { cpu: number; memory: number } }) => {
+      const name = args[1]!.includes("unit") ? "unit" : "lint";
+      seen.push([name, o.share?.memory]);
+      if (name === "unit" && ++tries === 1) return { code: 137, stdout: "", stderr: "" };
+      return ok;
+    };
+    const out = await runSweep(base(exec, () => ({ cpus: 10, memoryGb: 16 })), input);
+    expect(out.status).toBe("passed");
+    expect(seen).toEqual([["unit", undefined], ["lint", undefined], ["unit", MEMORY_RETRY_FACTOR]]);
+    expect(out.memoryRetry).toEqual([{ name: "unit", factor: MEMORY_RETRY_FACTOR }]);
+  });
+
+  it("runs it as before, with no more memory, when the host could not be read", async () => {
+    const seen: Array<number | undefined> = [];
+    let tries = 0;
+    const exec = async (_c: string, args: string[], o: { share?: { cpu: number; memory: number } }) => {
+      if (args[1]!.includes("unit")) {
+        seen.push(o.share?.memory);
+        if (++tries === 1) return { code: 137, stdout: "", stderr: "" };
+      }
+      return ok;
+    };
+    const out = await runSweep(base(exec, undefined), input);
+    expect(seen).toEqual([undefined, undefined]);
+    expect(out.memoryRetry).toBeUndefined();
   });
 });
 

@@ -173,6 +173,13 @@ describe("assembleEvidencePack with the Build Report and the layers", () => {
     expect(pack.results).toMatchObject({ unit: { passed: 1, total: 2 }, integration: { passed: 1, total: 1 }, e2e: { verdict: "pass", passed: 2, total: 3 } });
   });
 
+  it("counts a scenario Verify judged ok as passed, and says nothing (null, not 0/n) when no scenario of a layer has any proof the machine can count", () => {
+    const judged = layered.map((s) => ({ ...s, ...(s.layer === "e2e" ? {} : { provenBy: "verify" as const }) }));
+    expect(assembleEvidencePack({ ...full, scenarios: judged, verifyReport, buildReport: build({ tests: [] }) }).results).toMatchObject({ unit: { passed: 2, total: 2 }, integration: { passed: 1, total: 1 } });
+    const unjudged = layered.map((s) => ({ ...s, result: "not_run" as const }));
+    expect(assembleEvidencePack({ ...full, scenarios: unjudged, verifyReport, buildReport: build({ tests: [] }) }).results).toMatchObject({ unit: null, integration: null });
+  });
+
   it("keeps the checks total as unit when no scenario carries a layer", () => {
     const pack = assembleEvidencePack({ ...full, verifyReport, buildReport: build({ tests }) });
     expect(pack.results).toMatchObject({ unit: { passed: 9, total: 10 }, integration: null });

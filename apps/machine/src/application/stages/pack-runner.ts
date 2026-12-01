@@ -1,7 +1,7 @@
 // The stages that run as packs in a sandbox: the machine writes a StageInput, the container
 // runs the factory runner, and the machine ingests what the pack left in /out.
 import { createHash } from "node:crypto";
-import { designSettings, writableHelper, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer } from "@hardness/contracts";
+import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer } from "@hardness/contracts";
 import { existsSync, statSync } from "node:fs";
 import { z } from "zod";
 import { mkdir, readFile } from "node:fs/promises";
@@ -11,6 +11,8 @@ import { readRegularFile } from "../../adapters/fs/bounded.ts";
 import { removeNestedRepositories } from "../../adapters/git/machine-repo.ts";
 import { bundleImporter } from "../../adapters/git/bundles.ts";
 import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landInWorktree, pickBundle, pickOnto, takeHelperCommits } from "../../adapters/git/helper.ts";
+import { ALIVE_EVERY_MS } from "../../domain/build-budget.ts";
+import { resumeLedger } from "../../domain/ledger-resume.ts";
 import { cardOf } from "../../domain/card-fields.ts";
 import { isUiSlice } from "../../domain/delegation.ts";
 import type { DesignBudget } from "../../domain/design-budget.ts";
@@ -51,7 +53,7 @@ import { redactFiles } from "../../adapters/fs/redact-files.ts";
 import { saveKept } from "../kept-sandboxes.ts";
 import { LOCKFILES, envOf } from "../../domain/env-hash.ts";
 import { safe } from "../../domain/evidence-markdown.ts";
-import { sandboxSizeOf } from "../../domain/sandbox-bounds.ts";
+import { type HostCapacity, fitToHost, sandboxSizeOf } from "../../domain/sandbox-bounds.ts";
 import { trustOf, untrustedNote } from "../../domain/trust.ts";
 import { envBrokenDetail } from "../env-broken.ts";
 import { type DetectedChecks, detectChecks } from "../../domain/detect.ts";
@@ -73,11 +75,13 @@ import { type CardHit, sourceKindOf } from "../../domain/card-search.ts";
 import { ingestStageOutput, toStageResult } from "./ingest.ts";
 import { prepareStageCredentials } from "./stage-credentials.ts";
 import { PACK_LIMITS, approvedScenarios, buildStageInput, limitsFor } from "../../domain/stage-input.ts";
+import { everApproved } from "../../domain/scenario-merge.ts";
 import { chooseEffort, reviewerEngine } from "../../domain/engine-choice.ts";
 import { pickEngine } from "../engine.ts";
 import type { Economy } from "../economy.ts";
 import type { Graph } from "../graph.ts";
 import { PolicyStore } from "../policy.ts";
+import { withReproduce } from "../reproduce-checks.ts";
 import { RepoImageError } from "../repo-images.ts";
 import { type GraphReadiness, graphEscalation, graphSkipped } from "../graph-ready.ts";
 import type { StageContext, StageResult, StageRunner, Watcher } from "../ports.ts";
@@ -120,6 +124,8 @@ export interface AgentDeps {
   detect?: (worktreePath: string) => Promise<DetectedChecks>;
   /** Each repo's luna.yaml; one store is shared so a bad edit warns once. */
   policies?: PolicyStore;
+  /** What the Docker host has (read once at boot); absent or null, no size is compared with it. */
+  hostCapacity?: () => HostCapacity | null;
   /** The task's record (last implementing ledger, every run): implementing resumes its ledger from it, the retro reads it. */
   history?: (taskId: string) => Promise<{ ledger: Ledger | null; runs: RunSummary[] }>;
   /** The machine's code graphs: a repo's current one is mounted read-only at /graph in every stage. */
@@ -237,6 +243,8 @@ export interface AgentExtra {
   scenarioTests?: { scenario: string; file: string }[];
   /** implementing, after a failed regression sweep: the failing checks and their output tails. */
   sweepFailures?: { name: string; tail: string }[];
+  /** implementing: the checks of a CI finding's reproduce command (`reproduceChecksOf`), listed with the repository's own checks. */
+  reproduceChecks?: CheckSpec[];
   /** Extra mounts for the container, after the worktree's own (the critic's /evidence, read-only). */
   mounts?: CredentialMount[];
   /** e2e: the one target the browser run is given, chosen by the machine (the app it started, a preview); absent, the repository's first declared QA target, or none. Only its credential is loaded. */
@@ -392,7 +400,9 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   for (const line of policy.bounds?.notes ?? []) await context.note?.(line).catch(() => {});
   // A GitHub card from outside the repository's own people: its own cache volume and the policy's runtime for it. Said once on the task.
   const trust = trustOf(task);
-  const size = sandboxSizeOf(policy, trust);
+  const asked = sandboxSizeOf(policy, trust);
+  // What the Docker host can give: a size above it is held to it (docker.ts holds every container to it again), and the event below says so.
+  const { size, clamped } = fitToHost(asked, deps.hostCapacity?.() ?? null);
   if (trust === "untrusted" && !untrustedNoted.has(task.id)) {
     untrustedNoted.add(task.id);
     await context.note?.(untrustedNote(size)).catch(() => {});
@@ -539,6 +549,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     : null;
   // What the economy hands this run; a run with no repository, or an economy that fails, starts without it.
   const economyInput = task.repoPath ? await deps.economy?.inputFor(task.repoPath, pack, policy.factory.economy, context.runId).catch(() => undefined) : undefined;
+  const history = extra.history ?? ((pack === "implementing" || pack === "reviewing_memory") && deps.history ? await deps.history(task.id) : null);
   const input = buildStageInput({
     task: { ...task, branch: workspace.branch },
     stage: context.stage,
@@ -575,15 +586,25 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     // The recorder drives the one target the film is recorded against; the e2e pack picks from the repo's list.
     qaTargets: pack === "recording" ? (extra.video?.target ? [extra.video.target] : []) : BROWSER_PACKS.has(pack) ? (e2eTarget ? [e2eTarget] : []) : policy.qaTargets,
     ...(extra.video ? { video: extra.video } : {}),
-    checks: policy.checks,
+    checks: pack === "implementing" && extra.reproduceChecks?.length ? withReproduce(policy.checks, extra.reproduceChecks) : policy.checks,
     ...(economyInput ? { economy: economyInput } : {}),
     ...(extra.factCandidates?.length ? { factCandidates: extra.factCandidates } : {}),
-    history: extra.history ?? ((pack === "implementing" || pack === "reviewing_memory") && deps.history ? await deps.history(task.id) : null),
+    history,
   });
+  // A resumed Build run starts from a ledger the machine rebuilds from the plan and the card's earlier ledger (committed slices kept by title while their
+  // commit is on the branch, ids renumbered for the plan), so the agent never seeds it by hand from `git log` (a run found it empty or numbered for an older plan).
+  if (pack === "implementing" && !extra.checkout && history?.runs.some((r) => r.stage === "implementing") && (input.plan?.slices?.length ?? 0) > 0) {
+    const kept = new Set<string>();
+    for (const row of history.ledger?.slices ?? []) if (row.status === "committed" && row.commit && (await isAncestor(workspace.path, row.commit, inputCommit).catch(() => false))) kept.add(row.commit);
+    const rebuilt = resumeLedger({ planned: (input.plan?.slices ?? []).flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : [])), previous: history.ledger, reachable: (sha) => kept.has(sha) });
+    if (rebuilt) input.context.ledger = rebuilt;
+  }
 
   // What the run's turns and time came to and why (the card's size, the repo's luna.yaml, or the pack's default), said as an event so the board can show it.
-  const applied = limitsFor({ pack, ...((extra.plan?.slices ?? input.plan?.slices) ? { slices: (extra.plan?.slices ?? input.plan?.slices)! } : {}), approvals: context.approvals, ...(policy.limits ? { repo: policy.limits } : {}) });
+  const applied = limitsFor({ pack, ...((extra.plan?.slices ?? input.plan?.slices) ? { slices: (extra.plan?.slices ?? input.plan?.slices)! } : {}), approvals: context.approvals, ...(policy.limits ? { repo: policy.limits } : {}), requests: Math.max(extra.threads?.threads.length ?? 0, input.context.plan?.replan?.requests?.length ?? 0, 1) });
   if (applied.by !== "default") engineEvents.push({ at: new Date().toISOString(), kind: "limits", payload: { pack, maxTurns: input.limits.maxTurns, timeoutMs: input.limits.timeoutMs, by: applied.by } });
+
+  if (clamped) engineEvents.push({ at: new Date().toISOString(), kind: "limits", payload: { pack, sandbox: clamped } });
 
   // The implementer's helper (RFC 0013, phase 5): whether it may hand a UI slice to the ui-designer, from the machine's own facts.
   const delegating = pack === "implementing" && !extra.checkout && writableHelper(PACKS.implementing) !== null;
@@ -783,6 +804,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       outDir: join(runDir, "out"),
       every: deps.watchEvery ?? 2000,
       log: (line) => void context.note?.(line).catch(() => {}),
+      // Build's minutes count working time: the heartbeat's gaps are where the host slept or the run waited (domain/build-budget.ts).
+      ...(pack === "implementing" && !helperRun ? { onAlive: () => void Promise.resolve(context.emit?.("build.alive", {})).catch(() => {}), aliveEvery: ALIVE_EVERY_MS } : {}),
       ...(checks ? { onRed: async (...a: Parameters<typeof checks.onRed>) => (await importer?.sync(), checks.onRed(...a)), onScopeRequest: async (...a: Parameters<typeof checks.onScopeRequest>) => (await importer?.sync(), checks.onScopeRequest(...a)) } : {}),
       ...(cardSearch ? { onCardSearch: cardSearch.onCardSearch } : {}),
       ...(loopJudge ? { onLoopRequest: loopJudge.onLoopRequest } : {}),
@@ -847,6 +870,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       return { outcome: "escalated", detail: installed.detail };
     }
     for (const note of installed.notes) await context.note?.(note).catch(() => {});
+    // How long the install and the prepare steps took, one row: nothing timed them before.
+    if (installed.timings?.length) await Promise.resolve(context.emit?.("sandbox.installed", { ms: installed.timings.reduce((sum, t) => sum + t.ms, 0), steps: installed.timings })).catch(() => {});
   }
   // The one agent stage that holds a scoped secret: the browser run, the credential its QA target names (`credential: env:NAME`), by name in the
   // prompt and by value only in the container's environment. Implementing and the rest get none, whatever a check declares.
@@ -1310,9 +1335,11 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     const answer = answerOf(output.answer);
     // The v2.2 scenarios (given/when/then, each tied to its criterion by id) first; an answer with v1 cases keeps them.
     const parsed = z.array(AnswerScenario).safeParse(answer?.scenarios);
-    const scenarios = parsed.success && parsed.data.length > 0 ? scenariosOfAnswer(parsed.data, criteriaOf(extra.plan?.criteria ?? task.criteria), extra.plan?.round ?? 1, approvedScenarios(context.approvals)) : null;
+    const scenarios = parsed.success && parsed.data.length > 0 ? scenariosOfAnswer(parsed.data, criteriaOf(extra.plan?.criteria ?? task.criteria), extra.plan?.round ?? 1, [...everApproved(context.approvals), ...approvedScenarios(context.approvals), ...((extra.plan?.cases ?? []) as Scenario[])]) : null;
     const cases = scenarios ?? answer?.cases;
-    return merged({ ...mapped, detail: { ...mapped.detail, summary: output.summary, cases: Array.isArray(cases) ? cases : [] } });
+    // A narrow test change's answer says which locked scenario each one replaces (`replaces`, in the answer's order); the plan stage merges by it.
+    const replaces = scenarios && parsed.success ? parsed.data.map((a) => a.replaces ?? null) : undefined;
+    return merged({ ...mapped, detail: { ...mapped.detail, summary: output.summary, cases: Array.isArray(cases) ? cases : [], ...(replaces ? { replaces } : {}), ...(Array.isArray(answer?.drops) ? { drops: answer.drops } : {}) } });
   }
   return merged(mapped);
 }

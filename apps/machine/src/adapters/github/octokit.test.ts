@@ -385,11 +385,11 @@ describe("OctokitGitHub", () => {
 
   it("speaks gh pr checks' vocabulary for check runs and statuses", async () => {
     const { github } = stub({
-      "checks.listForRef": { check_runs: [{ name: "build", status: "completed", conclusion: "success", html_url: "u1" }, { name: "e2e", status: "in_progress", conclusion: null, html_url: null }] },
+      "checks.listForRef": { check_runs: [{ name: "build", status: "completed", conclusion: "success", html_url: "u1", started_at: "2026-01-01T10:00:00Z", completed_at: "2026-01-01T10:20:00Z" }, { name: "e2e", status: "in_progress", conclusion: null, html_url: null }] },
       "repos.getCombinedStatusForRef": { statuses: [{ context: "lint", state: "failure", target_url: null }] },
     });
     expect(await github.prChecks("o/a", "feat/x")).toEqual([
-      { name: "build", state: "SUCCESS", link: "u1" },
+      { name: "build", state: "SUCCESS", link: "u1", startedAt: "2026-01-01T10:00:00Z", completedAt: "2026-01-01T10:20:00Z" },
       { name: "e2e", state: "IN_PROGRESS", link: null },
       { name: "lint", state: "FAILURE", link: null },
     ]);
@@ -597,6 +597,20 @@ describe("OctokitGitHub: shipping", () => {
     expect(calls.filter((c) => String(c[0]).startsWith("paginate")).map((c) => (c[1] as { since?: string }).since)).toEqual(["2026-11-04T10:00:00Z", "2026-11-04T10:00:00Z", undefined]);
     const all = await stub({ "issues.listComments": [], "pulls.listReviewComments": [], "pulls.listReviews": [{ id: 5, user: user("old"), body: "ok", state: "COMMENTED", submitted_at: "2026-11-04T09:00:00Z", html_url: null }] }).github.prActivity("o/a", 7, null);
     expect(all).toHaveLength(1);
+  });
+
+  it("keeps a review given at the moment `since` names (its summary is read), and ties each review comment to its review", async () => {
+    const user = (login: string) => ({ login, type: "User" });
+    const { github } = stub({
+      "issues.listComments": [],
+      "pulls.listReviewComments": [{ id: 31, user: user("bo"), author_association: "MEMBER", body: "rename", created_at: "2026-11-04T10:03:00Z", html_url: "u", pull_request_review_id: 77 }],
+      "pulls.listReviews": [
+        { id: 77, user: user("bo"), author_association: "MEMBER", body: "I left some comments", state: "COMMENTED", submitted_at: "2026-11-04T10:03:00Z", html_url: "r" },
+        { id: 70, user: user("bo"), author_association: "MEMBER", body: "earlier", state: "COMMENTED", submitted_at: "2026-11-04T10:02:59Z", html_url: "r0" },
+      ],
+    });
+    const out = await github.prActivity("o/a", 7, "2026-11-04T10:03:00Z");
+    expect(out.map((a) => [a.id, a.reviewId]).sort()).toEqual([["review:77", "77"], ["review_comment:31", "77"]]);
   });
 
   it("reads each thread comment with its author's association", async () => {

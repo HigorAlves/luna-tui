@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { type TracesConfig, tracesConfig } from "../config.ts";
 import { COLLECTOR_HINT, type CollectorProbe, probeCollector } from "./collector.ts";
 import { type LaminarSdk, createLaminarTelemetry } from "../adapters/laminar/index.ts";
-import { type Telemetry, noTelemetry } from "../application/telemetry.ts";
+import { type Telemetry, type TracingStatus, noTelemetry, tracingOf, watchTelemetry } from "../application/telemetry.ts";
 
 export type { Telemetry, RunSpan, RunStart, RunEnd, Evaluation, EvaluationCase, Datapoint, QueueItem } from "../application/telemetry.ts";
 export type { TracesConfig } from "../config.ts";
@@ -40,6 +40,50 @@ export async function buildTelemetry(traces: TracesConfig, deps: BuildTelemetryD
     return noTelemetry();
   }
 }
+
+export interface WatchLaminarDeps {
+  load?: () => Promise<LaminarSdk>;
+  warn?: (line: string) => void;
+  /** One line each time tracing turns on or off. */
+  log?: (line: string) => void;
+  reachable?: (traces: TracesConfig) => Promise<CollectorProbe>;
+  now?: () => number;
+  /** The least time between two looks at the collector; a minute by default. */
+  intervalMs?: number;
+  /** Look on a timer too; the machine sets it. */
+  timer?: boolean;
+  /** Why there is no tracing when `traces` is off (no key, `MACHINE_TRACES=off`). */
+  reason?: string;
+}
+
+/**
+ * The machine's Telemetry: the Laminar adapter once the collector answers, found again by itself when it comes up
+ * after boot or goes away and comes back (`watchTelemetry`). Never throws and never makes a run wait. The first look
+ * is awaited, so the state at boot is known; with traces off it is the no-op.
+ */
+export async function watchLaminar(traces: TracesConfig, deps: WatchLaminarDeps = {}): Promise<SettledTelemetry> {
+  if (traces.mode === "off") {
+    const none = noTelemetry(deps.reason);
+    return { ...none, tracing: () => tracingOf(none), settled: async () => {} };
+  }
+  const warn = deps.warn ?? ((line: string) => console.warn(line));
+  const watched = watchTelemetry({
+    mode: traces.mode,
+    address: `${traces.laminar.baseUrl}:${traces.laminar.httpPort}`,
+    hint: COLLECTOR_HINT,
+    intervalMs: deps.intervalMs ?? 60_000,
+    probeTimeoutMs: 1500,
+    ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.log ? { log: deps.log } : {}),
+    ...(deps.timer ? { timer: true } : {}),
+    reachable: () => (deps.reachable ?? ((t) => probeCollector(t, { timeoutMs: 1500 })))(traces),
+    open: async () => createLaminarTelemetry({ ...traces.laminar, mode: traces.mode }, deps.load ? await deps.load() : undefined, warn),
+  });
+  await watched.start();
+  return watched;
+}
+/** A Telemetry that can say when the look in progress is over (tests, shutdown). */
+export type SettledTelemetry = Telemetry & { tracing(): TracingStatus; settled(): Promise<void> };
 
 /** `MACHINE_TRACES` and the `LMNR_*` variables as the evals runner reads them: the machine's rules, no machine config. */
 export function tracesFromEnv(env: NodeJS.ProcessEnv = process.env): TracesConfig {

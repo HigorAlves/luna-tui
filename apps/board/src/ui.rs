@@ -425,7 +425,9 @@ pub fn draw(frame: &mut Frame, app: &App) {
                 render_engine_picker(frame, pack, &catalog.choices(pack), *cursor);
             }
         }
-        Mode::Reason { id, approve, text } => {
+        Mode::Reason {
+            id, approve, text, ..
+        } => {
             let short = app
                 .task(id)
                 .map(|t| t.short_id().to_string())
@@ -440,10 +442,14 @@ pub fn draw(frame: &mut Frame, app: &App) {
             } else {
                 (format!("send back #{short} — why?"), ACCENT)
             };
-            let placeholder = if text.is_empty() && !*approve {
-                app.task(id).and_then(|t| reason_placeholder(&t.state))
-            } else {
+            let placeholder = if !text.is_empty() {
                 None
+            } else if *approve {
+                enter_alone(app, id)
+            } else {
+                app.task(id)
+                    .and_then(|t| reason_placeholder(&t.state))
+                    .map(str::to_string)
             };
             if app.over_task().is_some() {
                 render_prompt(
@@ -451,13 +457,13 @@ pub fn draw(frame: &mut Frame, app: &App) {
                     app,
                     &title,
                     text,
-                    placeholder.unwrap_or_default(),
+                    placeholder.as_deref().unwrap_or_default(),
                     "enter send · esc cancel",
                     border,
                 );
             }
         }
-        Mode::Reject { id, text } => {
+        Mode::Reject { id, text, .. } => {
             let short = app
                 .task(id)
                 .map(|t| t.short_id().to_string())
@@ -935,14 +941,19 @@ fn footer_line(app: &App, width: u16) -> Line<'static> {
         {
             hint(&[("enter", "send"), ("esc", "cancel")])
         }
-        Mode::Reason { id, approve, text } => {
-            let placeholder = if text.is_empty() && !*approve {
+        Mode::Reason {
+            id, approve, text, ..
+        } => {
+            let placeholder = if !text.is_empty() {
+                None
+            } else if *approve {
+                enter_alone(app, id)
+            } else {
                 app.tasks
                     .iter()
-                    .find(|t| matches!(&app.mode, Mode::Reason { id, .. } if *id == t.id))
+                    .find(|t| t.id == *id)
                     .and_then(|t| reason_placeholder(&t.state))
-            } else {
-                None
+                    .map(str::to_string)
             };
             let prompt = if *approve {
                 " guidance for the retry (optional): "
@@ -1437,13 +1448,14 @@ fn board_card_lines(
     spend_p90: Option<f64>,
     width: usize,
 ) -> Vec<Line<'static>> {
-    card_lines(
+    card_lines_noted(
         task,
         spend_p90,
         app.marked.contains(&task.id),
         app.is_new(task),
         app.density,
         width,
+        app.stop_note(task).as_deref(),
     )
 }
 
@@ -1655,6 +1667,7 @@ fn fit_spans(spans: Vec<Span<'static>>, width: usize) -> Line<'static> {
 /// needs more); `#id · repo`; the status with its age and badges; and, when comfortable, the worked /
 /// diff / tests line. Every line fits `width`, cut with `…`. Compact is the title alone with the
 /// status glyph and the age.
+#[cfg(test)]
 fn card_lines(
     task: &Task,
     spend_p90: Option<f64>,
@@ -1662,6 +1675,19 @@ fn card_lines(
     is_new: bool,
     density: Density,
     width: usize,
+) -> Vec<Line<'static>> {
+    card_lines_noted(task, spend_p90, marked, is_new, density, width, None)
+}
+
+/// `card_lines`, with a stopped card's note (`acts in 3:12`, `waiting for you`) after its status.
+fn card_lines_noted(
+    task: &Task,
+    spend_p90: Option<f64>,
+    marked: bool,
+    is_new: bool,
+    density: Density,
+    width: usize,
+    note: Option<&str>,
 ) -> Vec<Line<'static>> {
     let look = task.look();
     let age = age(&task.updated_at, now_secs());
@@ -1777,6 +1803,18 @@ fn card_lines(
         }
     }
     lines.push(fit_spans(meta, width));
+    // A stopped card says on its own line when the machine acts on it, or that it waits for a person.
+    if let Some(note) = note {
+        let style = if note.starts_with("acts") {
+            theme::working()
+        } else {
+            theme::needs_you()
+        };
+        lines.push(Line::from(Span::styled(
+            text::ellipsis(&format!("  {note}"), width),
+            style,
+        )));
+    }
     if density == Density::Comfortable {
         lines.push(task.triad().map_or_else(Line::default, |t| {
             Line::from(Span::from(text::ellipsis(&format!("  {t}"), width)).fg(c(SUBTEXT0)))
@@ -1802,6 +1840,12 @@ pub(crate) fn json_list(value: &Value) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The approve prompt's hint at a stop with a suggestion: what an empty answer does.
+fn enter_alone(app: &App, id: &str) -> Option<String> {
+    app.loaded_suggestion(id)
+        .map(|s| format!("enter alone: {}", text::ellipsis(&s, 60)))
 }
 
 /// The reason prompt's hint at a gate that takes a structured note, if it does.
@@ -2087,6 +2131,11 @@ pub(crate) fn describe(event: &TaskEvent) -> String {
             format!("■ {} #{} {}{error}", s("stage"), p["attempt"], s("status"))
         }
         "task.created" => "created".to_string(),
+        "gate.auto_answered" => crate::gate::event_answer(p),
+        "stage.retry" => match p["cause"].as_str() {
+            Some(cause) => format!("retry #{}: {}", p["attempt"], detail::plain(cause)),
+            None => format!("retry #{}", p["attempt"]),
+        },
         "task.edited" => "edited".to_string(),
         "stage.note" => format!("{}: {}", s("stage"), s("note")),
         "loop.crashed" => format!("stage loop stopped: {}", s("error")),
@@ -5271,7 +5320,7 @@ fn render_coverage_picker(frame: &mut Frame, task: &Task, choice: &crate::app::C
     let mut lines = vec![
         Line::from(
             Span::from(text::ellipsis(
-                "No scenario names these. Tick the ones to excuse as untestable.",
+                "No scenario names these. Tick only what no test can prove; else esc, r sends back.",
                 room + 8,
             ))
             .fg(c(SUBTEXT0)),
@@ -5949,6 +5998,38 @@ mod tests {
         assert_eq!(
             continues_line("paused_rate_limit", "verifying"),
             "Continues at: verifying"
+        );
+    }
+
+    #[test]
+    fn a_stop_the_machine_answered_and_a_retry_read_in_words_in_the_activity() {
+        let event = |kind: &str, payload: serde_json::Value| TaskEvent {
+            task_id: "t1".into(),
+            kind: kind.into(),
+            payload,
+            at: "2026-11-03T10:11:12.000Z".into(),
+            names: vec![],
+        };
+        assert_eq!(
+            describe(&event(
+                "gate.auto_answered",
+                serde_json::json!({"attempt": 2, "of": 3, "suggestion": "run it again\u{1b}[31m", "signature": "s"})
+            )),
+            "10:11:12  answered by Luna (2nd time): run it again"
+        );
+        assert_eq!(
+            describe(&event(
+                "gate.auto_answered",
+                serde_json::json!({"attempt": 1, "of": 3})
+            )),
+            "10:11:12  answered by Luna"
+        );
+        assert_eq!(
+            describe(&event(
+                "stage.retry",
+                serde_json::json!({"cause": "install failed", "attempt": 2})
+            )),
+            "10:11:12  retry #2: install failed"
         );
     }
 

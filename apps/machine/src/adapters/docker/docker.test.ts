@@ -6,7 +6,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ExecResult } from "../process/exec.ts";
 import { RuntimeUnavailableError } from "./runtimes.ts";
-import { CACHE_ENV, SecretsMissingError, type RunDeps, cacheVolumeFor, hostUser, execInSandbox, runSandbox, sandboxArgs, sandboxExecArgs, sandboxExecutor, secretNameProblem, writeSecretFiles, type SandboxRun, tmpfsSizeMb } from "./docker.ts";
+import { CACHE_ENV, SecretsMissingError, TELEMETRY_OFF_ENV, VCACHE_DIR, removeVerifyCacheVolumes, verifyCacheVolume, readHostCapacity, setHostCapacity, type RunDeps, cacheVolumeFor, hostUser, execInSandbox, runSandbox, sandboxArgs, sandboxExecArgs, sandboxExecutor, secretNameProblem, writeSecretFiles, type SandboxRun, tmpfsSizeMb } from "./docker.ts";
 import { appArgs } from "./app.ts";
 import { EgressUnsupportedError } from "./egress.ts";
 
@@ -263,6 +263,7 @@ describe("sandboxExecArgs", () => {
       "COREPACK_ENABLE_DOWNLOAD_PROMPT=0",
       "COREPACK_DEFAULT_TO_LATEST=0",
       "COREPACK_HOME=/tmp/corepack",
+      ...TELEMETRY_OFF_ENV,
       ...["NODE_OPTIONS", "NODE_PATH", "LD_PRELOAD", "LD_AUDIT", "LD_LIBRARY_PATH", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE"].map((n) => `${n}=`),
       "GIT_CONFIG_COUNT=2",
       "GIT_CONFIG_KEY_0=safe.directory",
@@ -634,6 +635,98 @@ describe("corepack in every container", () => {
       for (const env of ["COREPACK_HOME=/tmp/corepack", "COREPACK_ENABLE_DOWNLOAD_PROMPT=0", "COREPACK_DEFAULT_TO_LATEST=0"]) expect(args).toContain(env);
       expect(args.join(" ")).not.toContain("/cache/corepack");
     }
+  });
+});
+
+describe("telemetry off in every container", () => {
+  const exec = (env?: Record<string, string>) => sandboxExecArgs({ name: "c", image: "img", worktree: "/wt", argv: ["true"], ...(env ? { env } : {}) } as never);
+
+  it("sets DO_NOT_TRACK and the named opt-outs in a stage, a check and an install container: build tools phoning home are refused hosts that bury a real one", () => {
+    expect(TELEMETRY_OFF_ENV).toContain("DO_NOT_TRACK=1");
+    for (const args of [sandboxArgs(run(), "/in", "/out"), exec()]) for (const env of TELEMETRY_OFF_ENV) expect(args).toContain(env);
+    expect(TELEMETRY_OFF_ENV.every((env) => /^[A-Za-z_][A-Za-z0-9_]*=\S+$/.test(env))).toBe(true);
+  });
+
+  it("lets a repository's own environment win: its value comes after, and docker keeps the last", () => {
+    const args = exec({ DO_NOT_TRACK: "0" });
+    expect(args.lastIndexOf("DO_NOT_TRACK=0")).toBeGreaterThan(args.lastIndexOf("DO_NOT_TRACK=1"));
+    const stage = sandboxArgs(run({ extraEnv: { DO_NOT_TRACK: "0" } }), "/in", "/out");
+    expect(stage.lastIndexOf("DO_NOT_TRACK=0")).toBeGreaterThan(stage.lastIndexOf("DO_NOT_TRACK=1"));
+  });
+});
+
+describe("Verify's own check cache", () => {
+  const card = "/wt/shop/story-1";
+
+  it("is one volume per card and role, named safely and the same each time", () => {
+    const change = verifyCacheVolume(card, "change");
+    expect(change).toBe(verifyCacheVolume(card, "change"));
+    expect(change).toMatch(/^hardness-vcache-[a-z0-9.-]+-change$/);
+    expect(verifyCacheVolume(card, "base")).not.toBe(change);
+    expect(verifyCacheVolume("/wt/shop/story-2", "change")).not.toBe(change);
+    expect(verifyCacheVolume("/wt/other/story-1", "change")).not.toBe(change);
+    expect(verifyCacheVolume("/wt/a b/stor$y;1", "change")).toMatch(/^hardness-vcache-[a-z0-9.-]+-change$/);
+  });
+
+  const exec = (verifyCache?: { volume: string; env: Record<string, string> }) => sandboxExecArgs({ name: "c", image: "img", worktree: "/wt", argv: ["true"], cacheVolume: "repo-cache", ...(verifyCache ? { verifyCache } : {}) } as never);
+
+  it("is mounted in a check that carries it, with each name pointed at its own folder in it, after the repository's own env so the machine's path wins", () => {
+    const args = sandboxExecArgs({ name: "c", image: "img", worktree: "/wt", argv: ["true"], env: { TURBO_CACHE_DIR: "/elsewhere" }, verifyCache: { volume: "vol-x", env: { TURBO_CACHE_DIR: `${VCACHE_DIR}/TURBO_CACHE_DIR` } } } as never);
+    expect(args).toEqual(expect.arrayContaining(["-v", `vol-x:${VCACHE_DIR}`, "-e", `TURBO_CACHE_DIR=${VCACHE_DIR}/TURBO_CACHE_DIR`]));
+    expect(args.lastIndexOf(`TURBO_CACHE_DIR=${VCACHE_DIR}/TURBO_CACHE_DIR`)).toBeGreaterThan(args.lastIndexOf("TURBO_CACHE_DIR=/elsewhere"));
+    // Outside the clone: nothing is mounted under /work for it.
+    expect(args.join(" ")).not.toContain("/work/vcache");
+  });
+
+  it("is in no container that does not ask for it: a plain check, and every stage, the agent's included", () => {
+    expect(exec().join(" ")).not.toContain(VCACHE_DIR);
+    expect(sandboxArgs(run({ cacheVolume: "repo-cache" }), "/in", "/out").join(" ")).not.toContain(VCACHE_DIR);
+    expect(sandboxArgs(run({ writable: true, mounts: [{ host: "/g", container: "/graph", readOnly: true }] }), "/in", "/out").join(" ")).not.toContain("vcache");
+  });
+
+  it("is asked for by the executor only for a check that names it, with the names the repository gave and a volume for the card and role", async () => {
+    const seen: Array<{ verifyCache?: { volume: string; env: Record<string, string> } }> = [];
+    const fake = (async (r: never) => (seen.push(r), { code: 0, stdout: "", stderr: "" })) as never;
+    const ex = sandboxExecutor({ machine: "m", imageOf: async () => "img" }, fake, NO_DAEMON);
+    await ex("true", [], { cwd: "/wt/shop/story-1.verify-r1", repoPath: "/a/shop" });
+    await ex("true", [], { cwd: "/wt/shop/story-1.verify-r1", repoPath: "/a/shop", verifyCache: { names: ["TURBO_CACHE_DIR", "PATH", "A=b"], card, role: "base" } });
+    expect(seen[0]!.verifyCache).toBeUndefined();
+    expect(seen[1]!.verifyCache).toEqual({ volume: verifyCacheVolume(card, "base"), env: { TURBO_CACHE_DIR: `${VCACHE_DIR}/TURBO_CACHE_DIR` } });
+  });
+
+  it("is removed with the card: both roles' volumes, by name", async () => {
+    const calls: string[][] = [];
+    await removeVerifyCacheVolumes(card, (async (_c: string, args: string[]) => (calls.push(args), { code: 0, stdout: "", stderr: "" })) as never);
+    expect(calls).toEqual([["volume", "rm", "-f", verifyCacheVolume(card, "change"), verifyCacheVolume(card, "base")]]);
+  });
+});
+
+describe("the Docker host's capacity", () => {
+  afterEach(() => setHostCapacity(null));
+
+  it("is read from `docker info` once: CPUs and memory in gigabytes, and null when the daemon does not answer", async () => {
+    const ok = async () => ({ code: 0, stdout: '{"cpus":10,"memBytes":17179869184}', stderr: "" });
+    expect(await readHostCapacity(ok as never)).toEqual({ cpus: 10, memoryGb: 16 });
+    expect(await readHostCapacity((async () => ({ code: 1, stdout: "", stderr: "no" })) as never)).toBeNull();
+    expect(await readHostCapacity((async () => ({ code: 0, stdout: "not json", stderr: "" })) as never)).toBeNull();
+    expect(await readHostCapacity((async () => ({ code: 0, stdout: '{"cpus":0,"memBytes":0}', stderr: "" })) as never)).toBeNull();
+  });
+
+  it("clamps every container's --cpus and --memory to it, a stage and a check alike", () => {
+    setHostCapacity({ cpus: 10, memoryGb: 16 });
+    const big = { cpu: 16, memoryGb: 24 };
+    const stage = sandboxArgs(run({ limits: big }), "/in", "/out");
+    const check = sandboxExecArgs({ name: "c", image: "img", worktree: "/wt", argv: ["true"], limits: big } as never);
+    for (const args of [stage, check]) {
+      expect(args[args.indexOf("--memory") + 1]).toBe("14g");
+      expect(args[args.indexOf("--cpus") + 1]).toBe("9");
+    }
+  });
+
+  it("changes nothing when the host was not read", () => {
+    const args = sandboxArgs(run({ limits: { cpu: 16, memoryGb: 24 } }), "/in", "/out");
+    expect(args[args.indexOf("--memory") + 1]).toBe("24g");
+    expect(args[args.indexOf("--cpus") + 1]).toBe("16");
   });
 });
 

@@ -3,7 +3,7 @@
 import { expireKept, keepFolder } from "./application/kept-sandboxes.ts";
 import { checkGit } from "./adapters/git/helper.ts";
 import { hostBaselineWorkspace, hostFreshWorkspace, readCopy, removeLeftovers, syncPrHead } from "./adapters/git/clone.ts";
-import { type BudgetAlert, type EvidenceContext, FACTORY_DEFAULTS, Ledger, PrAction, type PullRequest, RUN_OR_GATE, type TicketContext, WAITING_ON_USER, isTerminal } from "@hardness/contracts";
+import { type BudgetAlert, type CheckSpec, type EvidenceContext, FACTORY_DEFAULTS, Ledger, PrAction, type PullRequest, RUN_OR_GATE, type TicketContext, WAITING_ON_USER, isTerminal } from "@hardness/contracts";
 import { serve } from "@hono/node-server";
 
 import { createApp } from "./adapters/http/app.ts";
@@ -15,7 +15,8 @@ import { toEvent, toTask } from "./adapters/http/serialize.ts";
 
 import { machineSecrets } from "./bootstrap/machine-secrets.ts";
 import { useTruthSecrets } from "./application/ground-truth.ts";
-import { buildTelemetry, probeCollector } from "./bootstrap/telemetry.ts";
+import { tracingOf } from "./application/telemetry.ts";
+import { watchLaminar } from "./bootstrap/telemetry.ts";
 import { type DesignDecisions, buildPackRuns, buildRealStages, buildRunnerFor } from "./bootstrap/stages.ts";
 import { loadConfig, sandboxPolicyNotes } from "./config.ts";
 import { createMcpApi } from "./adapters/http/mcp.ts";
@@ -149,6 +150,8 @@ import { similarCards } from "./application/size-estimate.ts";
 import { shipRunner } from "./application/stages/ship.ts";
 import { StubStages } from "./application/stages/stubs.ts";
 import { verifyRunner } from "./application/stages/verify.ts";
+import type { StageRunner } from "./application/ports.ts";
+import { withReproduce } from "./application/reproduce-checks.ts";
 import { pgRepoSignals } from "./adapters/persistence/repo-signals.ts";
 
 const config = loadConfig();
@@ -167,8 +170,9 @@ for (const line of sandboxPolicyNotes(config.sandboxPolicy).warnings) console.wa
 const policies = new PolicyStore({ machinePolicy: config.sandboxPolicy });
 /** Run traces: a local Laminar (`MACHINE_TRACES`, `LMNR_*`); the no-op without a key. Built before
  *  the pipeline so the first stage run after boot is traced. */
-const telemetry = await buildTelemetry(config.traces, { reachable: (traces) => probeCollector(traces, { timeoutMs: 1500 }) });
-if (config.traces.mode === "off") console.log(process.env.MACHINE_TRACES?.trim() ? "traces off: MACHINE_TRACES=off; decision records and ground truth are still kept" : "traces off: no trace key; decision records and ground truth are still kept");
+const tracesOffWhy = process.env.MACHINE_TRACES?.trim() ? "MACHINE_TRACES=off" : "no trace key";
+const telemetry = await watchLaminar(config.traces, { timer: true, reason: tracesOffWhy });
+if (config.traces.mode === "off") console.log(`traces off: ${tracesOffWhy}; decision records and ground truth are still kept`);
 /** What each decision pack call leaves (context, answer, verdicts), for evals; off with MACHINE_DECISIONS=off. */
 const decisionLog = new DecisionLog({ stateDir: config.stateDir, enabled: config.decisions.enabled });
 /** What later facts say a decision should have been, written onto its record; each is a `decision.truth` event on the task. */
@@ -177,10 +181,8 @@ useTruthSecrets(() => machineSecrets(config, process.env));
 const decisionTruth = new DecisionTruth(decisionLog, {
   // `learning.truth: false` in a card's repository: nothing is learned from that card.
   allowed: async (fact) => (fact.taskId ? (await learningOf(fact.taskId)).learning.truth : fact.repoPath ? repoKeepsTruth(fact.repoPath) : true), told: async (e) => void (e.taskId && (await pipeline.logDecisionTruth(e.taskId, e))) });
-if (config.traces.mode !== "off") {
-  console.log(`traces ${telemetry.mode === "off" ? "off (backend unavailable)" : telemetry.mode} · Laminar at ${config.traces.laminar.baseUrl}:${config.traces.laminar.httpPort}`);
-  if (config.traces.note) console.log(config.traces.note);
-}
+// The machine looks for the collector again by itself and says each change; only the note on the default mode is said here.
+if (config.traces.mode !== "off" && config.traces.note) console.log(config.traces.note);
 
 /** The nightly housekeeping: old history pruned, closed tasks' checkouts and merged branches
  *  removed, orphaned run folders and superseded runner images gone. Each step fails alone. */
@@ -341,14 +343,15 @@ const stackDeps = {
 const jiraApi = config.jira ? createJira(config.jira) : noTokenJira();
 /** Ship's review-loop decisions run through PackRuns as the `ship` client: bound once it exists. */
 const shipDecisions: { decide: ShipDecide | null } = { decide: null };
-const { stubReason, real, resolveConflicts, verifyPack, checksExec, proofRig, agentDeps, shipGateProbe, compliance: complianceReview, docsDrift: docsDriftReview } = await buildRealStages(
+const { stubReason, real, resolveConflicts, verifyPack, reproduceChecks, checksExec, proofRig, agentDeps, shipGateProbe, compliance: complianceReview, docsDrift: docsDriftReview } = await buildRealStages(
   config,
   watcher,
   (taskId) => pipeline.latestStageFinish(taskId, "e2e"),
   policies,
   // The retro reads the task's own record: the last implementing ledger and every run so far.
   async (taskId) => {
-    const ledger = Ledger.safeParse((await pipeline.latestStageFinish(taskId, "implementing"))?.detail?.ledger);
+    // The newest ledger any Build run left, not only the newest run's: a run that stopped before it had one must not make the next start empty.
+    const ledger = Ledger.safeParse((await pipeline.latestLedger(taskId)) ?? undefined);
     const runs = (await pipeline.stageRuns(taskId)).map((run) => ({
       stage: run.stage,
       attempt: run.attempt,
@@ -415,7 +418,8 @@ if (agentDeps) {
  *  pack joins when agents are on. */
 /** The fresh clone Verify and fixes run on, with a kept folder registered so it ends after sandbox.keep_hours. */
 const keptFresh = { ...hostFreshWorkspace, keep: (path: string, taskId: string, runId: string) => keepFolder({ stateDir: config.stateDir, taskId, runId, path, keepHours: FACTORY_DEFAULTS.sandbox.keep_hours }) };
-const realVerifyRunner = verifyRunner({
+/** Verify's runner for one run, with the card's CI-reproduce checks added to the repository's list. They are read from the machine's stored ci_watch result, never from anything Build wrote. */
+const verifyWith = (reproduced: CheckSpec[]) => verifyRunner({
   exec: checksExec,
   runPack: verifyPack,
   // The compliance lead reads Verify's change too, when the repo declares regimes; its wiki is the repo's own, by its origin's slug.
@@ -443,9 +447,10 @@ const realVerifyRunner = verifyRunner({
   },
   policy: async (repoPath) => {
     const { checks, services, decisions, factory } = await policies.for(repoPath);
-    return { checks, services, decisions, verify: factory.verify, size: factory.size };
+    return { checks: withReproduce(checks, reproduced), services, decisions, verify: factory.verify, size: factory.size };
   },
 });
+const realVerifyRunner: StageRunner = async (context) => verifyWith(await reproduceChecks(context))(context);
 /** Delivering and shipping need only git and gh, not a Claude credential, so they always run for real. */
 const runnerFor = buildRunnerFor({
   real,
@@ -1082,6 +1087,7 @@ const app = createApp({
   chatRepos: () => repoMap.checkouts(),
   // The identity is read on each call, so a machine fixed in place turns healthy without a restart; the token and the stub reason are fixed at boot.
   sandboxPolicy: config.sandboxPolicy,
+  tracing: () => tracingOf(telemetry),
   problems: async () => readinessProblems({ githubToken: config.githubToken, identity: await gitIdentity(process.cwd()), stubReason }),
   approveBase,
   ...(config.economy ? { economy: { port: economy, knownRepos, configOf: async (repo: string) => (await policies.for(repo)).factory.economy } } : {}),

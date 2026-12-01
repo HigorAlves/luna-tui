@@ -38,6 +38,21 @@ describe("buildWatch", () => {
   });
 });
 
+describe("the watch's heartbeat", () => {
+  it("calls onAlive on its first tick and then at most once per aliveEvery while it runs, and not after it stops", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-watch-"));
+    let beats = 0;
+    const watch = buildWatch({ outDir: out, every: 5, aliveEvery: 40, onAlive: () => void beats++, onCommitted: async () => {} });
+    await settle(130);
+    await watch.stop();
+    expect(beats).toBeGreaterThanOrEqual(2);
+    expect(beats).toBeLessThanOrEqual(5);
+    const after = beats;
+    await settle(60);
+    expect(beats).toBe(after);
+  });
+});
+
 const redLedger = (note: string | null) => JSON.stringify({ schema: 1, slices: [{ id: 1, title: "Export", status: "red", commit: null, note }] });
 const yes = (p = 0.95) => ({ value: true, p });
 const no = (p = 0.05) => ({ value: false, p });

@@ -790,6 +790,46 @@
           "draining"
         ]
       },
+      "Tracing": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "Whether runs are being traced right now"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "metadata",
+              "host",
+              "full"
+            ],
+            "description": "What MACHINE_TRACES asks for; off when tracing is not configured"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why nothing is traced, when it is not (no key, the collector does not answer)",
+            "example": "the collector at lmnr-app:8001 does not answer"
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the collector was last looked at; the machine looks again by itself, at most once a minute"
+          }
+        },
+        "required": [
+          "on",
+          "mode",
+          "reason",
+          "checkedAt"
+        ]
+      },
       "PackInfo": {
         "type": "object",
         "properties": {
@@ -9673,6 +9713,15 @@
                   "type": "string",
                   "pattern": "^[0-9a-f]{10}$"
                 },
+                "tests": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "pattern": "^[A-Za-z_][\\w.\\-/]*(?:::[\\w.\\-[\\]]+)*$"
+                  },
+                  "maxItems": 5
+                },
                 "at": {
                   "type": "string"
                 },
@@ -14548,7 +14597,7 @@
           "Machine"
         ],
         "summary": "Whether the machine can do its job",
-        "description": "200 when nothing keeps the machine from working; 503 with the problems (no GitHub token, no git identity, stub stages), so the compose healthcheck and `up --wait` fail visibly. The stage pool and the sandbox policy in force are in both.",
+        "description": "200 when nothing keeps the machine from working; 503 with the problems (no GitHub token, no git identity, stub stages), so the compose healthcheck and `up --wait` fail visibly. The stage pool, the sandbox policy in force and whether runs are traced (`tracing`; never a reason for a 503) are in both.",
         "responses": {
           "200": {
             "description": "The machine can work",
@@ -14727,6 +14776,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "tracing": {
+                      "$ref": "#/components/schemas/Tracing"
                     },
                     "reposDir": {
                       "type": "string",
@@ -14965,6 +15017,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "tracing": {
+                      "$ref": "#/components/schemas/Tracing"
                     },
                     "reposDir": {
                       "type": "string",
@@ -28647,6 +28702,11 @@
                       "off"
                     ]
                   },
+                  "approval": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
                   "approver": {
                     "type": "string",
                     "minLength": 1,
@@ -28794,6 +28854,129 @@
         "responses": {
           "200": {
             "description": "The task after the correction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/gate/hold": {
+      "post": {
+        "operationId": "holdGate",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Hold or release the escalated gate",
+        "description": "Asks the open escalated gate to wait (`hold: true`: the machine never answers it by itself) or to go back to the clock (`hold: false`: its wait counts afresh). It sets `auto.held` on the gate. 409 `no_escalation` when the card has no open escalated gate.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hold": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "hold"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task, its gate held or released",
             "content": {
               "application/json": {
                 "schema": {

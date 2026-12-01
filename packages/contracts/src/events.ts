@@ -8,7 +8,9 @@ import { Observation } from "./economy.ts";
 import { AgentRole } from "./packs.ts";
 import { PackId } from "./stage.ts";
 
-const event = <K extends string, P extends z.ZodRawShape>(kind: K, payload: P) => z.object({ kind: z.literal(kind), payload: z.object(payload) });
+/** When the event happened (ISO), as the factory stamps it when it emits it. Optional: rows from before it existed have none, and no reader may need it. */
+const at = z.string().optional();
+const event = <K extends string, P extends z.ZodRawShape>(kind: K, payload: P) => z.object({ kind: z.literal(kind), at, payload: z.object(payload) });
 
 const sliceEvent = <K extends string>(kind: K) => event(kind, { id: z.number().int(), title: z.string(), commit: z.string().nullable() });
 
@@ -51,7 +53,7 @@ export const RunEvent = z.discriminatedUnion("kind", [
   /** The run as its runtime started it: the session, the model, and the line the transcript shows. */
   event("session", { id: z.string().optional(), model: z.string().optional(), text: z.string() }),
   /** A fact about the stage the task's log keeps, such as `stage_end`. */
-  z.object({ kind: z.literal("note"), payload: z.looseObject({ phase: z.string() }) }),
+  z.object({ kind: z.literal("note"), at, payload: z.looseObject({ phase: z.string() }) }),
   /** The luna ledger tools. */
   event("ledger.init", { total: z.number().int() }),
   sliceEvent("slice.red"),

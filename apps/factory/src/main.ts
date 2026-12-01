@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { makeBundler } from "./core/bundles.ts";
 import { delegationFor, withChildren, withDelegate } from "./core/delegate.ts";
-import type { Emit } from "./core/events.ts";
+import { type Emit, stamped } from "./core/events.ts";
 import { runInfo } from "./core/fingerprint.ts";
 import { lunaHandlers } from "./core/luna-tools.ts";
 import { EMPTY_RUN, type RunOutcome, finish, settle } from "./core/output.ts";
@@ -49,8 +49,9 @@ const pack = PACKS[input.pack];
 const events: RunEvent[] = [];
 const print = transcript(out);
 const emit: Emit = (event) => {
-  events.push(event);
-  print(event);
+  const at = stamped(event);
+  events.push(at);
+  print(at);
 };
 
 // The luna tools' state lives here, whatever runtime serves them: the result reads it.

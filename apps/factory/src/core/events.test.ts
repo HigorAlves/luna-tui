@@ -1,7 +1,7 @@
 import type { RunEvent } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { CallJoin } from "./events.ts";
+import { CallJoin, stamped } from "./events.ts";
 
 const DENY = { allow: false as const, reason: "git push is not allowed" };
 const ALLOW = { allow: true as const };
@@ -126,5 +126,13 @@ describe("CallJoin observations", () => {
     calls.requested("1", "Mcp", {});
     calls.settled("1", true);
     expect(events.at(-1)).toEqual({ kind: "tool_result", payload: { id: "1", tool: "Mcp", ok: true } });
+  });
+});
+
+describe("stamped", () => {
+  it("adds the time the event happened, and keeps one it already has", () => {
+    const at = stamped({ kind: "step", payload: { label: "x", n: 1, of: 2 } }, () => new Date("2026-11-30T10:00:00.000Z")).at;
+    expect(at).toBe("2026-11-30T10:00:00.000Z");
+    expect(stamped({ kind: "step", at: "2026-01-01T00:00:00.000Z", payload: { label: "x", n: 1, of: 2 } }).at).toBe("2026-01-01T00:00:00.000Z");
   });
 });

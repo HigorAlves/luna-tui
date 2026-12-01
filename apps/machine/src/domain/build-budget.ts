@@ -22,9 +22,41 @@ export interface BuildBudget {
 }
 
 interface RunFacts {
+  /** The stage run's id: the events logged under it are the run's own. Absent, the run is read by its wall clock. */
+  id?: string;
   stage: string;
   startedAt: Date;
   endedAt: Date | null;
+}
+
+/** A gap between two of a run's events longer than this is the host asleep or the run parked, not work: it is not counted. The machine logs a
+ *  `build.alive` row every `ALIVE_EVERY_MS` while a Build container runs, well inside this. */
+export const IDLE_GAP_MINUTES = 5;
+/** How often the machine logs a `build.alive` row for a running Build container. */
+export const ALIVE_EVERY_MS = 60_000;
+/** A run with no events to go by is counted by its wall clock, up to this many minutes: no run is believed to have worked longer than that. */
+export const WALL_CLOCK_CAP_MINUTES = 240;
+
+/** A clock for the minutes a step has worked: monotonic, so it does not run while the host sleeps (`Date.now()` does, and a step's deadline counted the sleep). Milliseconds. */
+export const workingNow = (): number => performance.now();
+
+type BudgetEvent = { kind: string; payload: Record<string, unknown>; at?: Date; stageRunId?: string | null };
+
+/** The minutes a run worked: its events (and its start and end) in time order, each gap counted when it is no longer than `IDLE_GAP_MINUTES`.
+ *  A run with no events of its own to go by is counted by its wall clock, capped at `WALL_CLOCK_CAP_MINUTES`. */
+export function workingMinutes(run: RunFacts, events: readonly BudgetEvent[], now: Date = new Date()): number {
+  const end = (run.endedAt ?? now).getTime();
+  // `stage.started` is the run's own first row: a run with nothing else logged has no events to go by.
+  const own = run.id === undefined ? [] : events.filter((e) => e.stageRunId === run.id && e.at !== undefined && e.kind !== "stage.started");
+  if (own.length === 0) return Math.min(WALL_CLOCK_CAP_MINUTES, Math.max(0, (end - run.startedAt.getTime()) / 60_000));
+  const times = [run.startedAt.getTime(), ...own.map((e) => (e.at as Date).getTime()), end].sort((a, b) => a - b);
+  const idle = IDLE_GAP_MINUTES * 60_000;
+  let worked = 0;
+  for (let i = 1; i < times.length; i++) {
+    const gap = times[i]! - times[i - 1]!;
+    if (gap <= idle) worked += gap;
+  }
+  return worked / 60_000;
 }
 
 const objectOf = (value: unknown): Record<string, unknown> | undefined => (value && typeof value === "object" ? (value as Record<string, unknown>) : undefined);
@@ -44,9 +76,9 @@ export function scaledBuildLimits(limits: BuildLimits, slices: number): BuildLim
   };
 }
 
-export function buildBudget(runs: readonly RunFacts[], events: readonly { kind: string; payload: Record<string, unknown> }[], limits: BuildLimits, now: Date = new Date()): BuildBudget {
+export function buildBudget(runs: readonly RunFacts[], events: readonly BudgetEvent[], limits: BuildLimits, now: Date = new Date()): BuildBudget {
   const mine = runs.filter((r) => r.stage === "implementing");
-  const minutes = round1(mine.reduce((sum, r) => sum + ((r.endedAt ?? now).getTime() - r.startedAt.getTime()) / 60_000, 0));
+  const minutes = round1(mine.reduce((sum, r) => sum + workingMinutes(r, events, now), 0));
   let ledgerIterations = 0;
   let machineIterations = 0;
   let consecutiveReds = 0;

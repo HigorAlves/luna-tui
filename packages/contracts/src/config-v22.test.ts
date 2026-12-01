@@ -11,7 +11,7 @@ describe("the diagram's config defaults", () => {
     expect(FACTORY_DEFAULTS.plan).toMatchObject({ coverage_score_min: 0.85, coverage_rounds: 3, plan_check_retries: 2, approvers: { low: 1, medium: 1, high: 1, outside_owning_team: true } });
     expect(FACTORY_DEFAULTS.size).toEqual({ target_loc: [1000, 2000], hard_limit_loc: 2500, max_children: 8, max_rounds: 3, depth: 2 });
     expect(FACTORY_DEFAULTS.build).toEqual({ max_iterations: 15, max_tokens: 2_000_000, max_minutes: 90, backoff_minutes: [1, 30], regression_full_suite_minutes: 10 });
-    expect(FACTORY_DEFAULTS.verify).toMatchObject({ coverage_drop_max: 0.5, mutation: { command: null, min_score: 0.6 }, build_rounds: 1, env_flake_retries: 1, ci_flaky_reruns: 1, auto_rebase: 1 });
+    expect(FACTORY_DEFAULTS.verify).toMatchObject({ coverage_drop_max: 0.5, mutation: { command: null, min_score: 0.6 }, build_rounds: 1, env_flake_retries: 1, ci_flaky_reruns: 2, auto_rebase: 1 });
     expect(FACTORY_DEFAULTS.evidence).toMatchObject({ video_budget_s: 240, regenerate: 1, storage: "release_asset", retention_days: 180 });
     expect(FACTORY_DEFAULTS.ship).toMatchObject({ preview: "off", auto_merge: "medium_when_review_required", merge: { method: "squash", queue: true, delete_branch: true, commit_template: null }, stale_days: 14, poll_minutes: 5 });
   });
@@ -45,6 +45,14 @@ describe("the diagram's config defaults", () => {
     expect(keys.filter((k) => CONSUMED_FROM[k] === undefined)).toEqual([]);
     expect(Object.keys(CONSUMED_FROM).filter((k) => !keys.includes(k))).toEqual([]);
     expect(new Set(Object.values(CONSUMED_FROM))).toEqual(new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]));
+  });
+
+  it("takes `verify.cache_env` as environment variable names only, at most eight, and none by default", () => {
+    expect(FACTORY_DEFAULTS.verify.cache_env).toEqual([]);
+    expect(factoryConfigOf({ verify: { cache_env: ["TURBO_CACHE_DIR"] } }).verify.cache_env).toEqual(["TURBO_CACHE_DIR"]);
+    const accepts = (names: unknown) => LunaConfig.safeParse({ verify: { cache_env: names } }).success;
+    expect(accepts(["TURBO_CACHE_DIR", "YARN_CACHE_FOLDER"])).toBe(true);
+    for (const bad of [["/tmp/cache"], ["npm_config_cache"], ["A B"], ["1ABC"], ["A=b"], ["PATH"], ["HOME"], ["LD_PRELOAD"], ["HARDNESS_X"], Array.from({ length: 9 }, (_, i) => `CACHE_${i}`)]) expect(accepts(bad), JSON.stringify(bad)).toBe(false);
   });
 
   it("mark exactly the keys whose default already equals today's constant as wave 8", () => {
@@ -86,7 +94,7 @@ describe("the plan council section", () => {
 
 describe("the economy section", () => {
   it("defaults to the guard on, facts on and pruning proposed, read from wave 19", () => {
-    expect(FACTORY_DEFAULTS.economy).toEqual({ loop_guard: "on", facts: "on", tool_prune: "propose", propose_every: 3, promote_cards: 5, guard: { judge_confidence: 0.7, redirects: 1, backstop_mult: 2.5, envelope_min_samples: 5 }, prune: { runs: 10, min_cards: 2, cards: 5 } });
+    expect(FACTORY_DEFAULTS.economy).toEqual({ loop_guard: "on", facts: "on", tool_prune: "propose", propose_every: 3, promote_cards: 5, guard: { judge_confidence: 0.7, redirects: 1, backstop_mult: 2.5, envelope_min_samples: 5, repeat_stop: 5 }, prune: { runs: 10, min_cards: 2, cards: 5 } });
     for (const key of configKeys().filter((k) => k.startsWith("economy."))) expect(CONSUMED_FROM[key], key).toBe(19);
   });
 

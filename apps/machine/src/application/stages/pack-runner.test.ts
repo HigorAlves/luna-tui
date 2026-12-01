@@ -512,6 +512,16 @@ describe("agent stages through packs", () => {
     expect(old.detail?.cases).toEqual(v1);
   });
 
+  it("keeps, in a narrow test change, which locked scenario each answered scenario replaces, in the answer's order", async () => {
+    const plan = { record: null, brief: "", criteria: ["A coupon applies once"], assumptions: [], slices: [], round: 1 };
+    const scenarios = [
+      { criterion_ref: "C1", type: "happy", given: "a cart", when: "applied twice", then: "the discount counts once", layer: "unit", replaces: "S4" },
+      { criterion_ref: "C1", type: "edge", given: "a cart", when: "applied thrice", then: "the discount still counts once", layer: "unit" },
+    ];
+    const result = await runAgent(deps(fakeSandbox(output({ answer: { kind: "done", summary: "s", scenarios } }))), { ...context("test_design"), runId: "r1-tests-1" }, "test_design", { plan });
+    expect(result.detail?.replaces).toEqual(["S4", null]);
+  });
+
   it("flattens and caps what the planner says it changed before it is stored on the gate: one line, no markup, no mention, no issue reference", async () => {
     const answer = { kind: "done", summary: "s", brief: "b", criteria: ["c"], slices: [{ title: "s", est_loc: 1, touchpoints: ["a.ts"], acceptance: ["c"] }], changed: `dropped x\n<img src=x> @everyone closes #12 [t](https://evil.example) ${"w".repeat(2000)}` };
     const result = await runAgent(deps(fakeSandbox(output({ answer }))), { ...context("test_design"), runId: "r1-plan" }, "plan", {});
@@ -554,12 +564,47 @@ describe("agent stages through packs", () => {
     expect((seen!.input as unknown as StageInput).context.testCases).toEqual([]);
   });
 
+  describe("the slice ledger of a resumed Build run", () => {
+    const slice = (title: string) => ({ title, est_loc: 5, touchpoints: ["a.ts"], acceptance: ["ok"] });
+    const planned = (...titles: string[]) => ({ ...context("implementing"), approvals: [{ id: "ap1", kind: "awaiting_approval", decision: "approved", requested: { brief: "b", criteria: [], assumptions: [], slices: titles.map(slice) } } as unknown as StageContext["approvals"][number]] });
+    const earlier = { schema: 1 as const, slices: [{ id: 1, title: "old A", status: "committed" as const, commit: "a".repeat(40) }, { id: 2, title: "old B", status: "pending" as const, commit: null }] };
+    const withHistory = (ledger: typeof earlier | null, runs: Array<{ stage: string }>) => ({ ...deps(fakeSandbox(output())), history: async () => ({ ledger, runs: runs.map((r) => ({ stage: r.stage, attempt: 1, outcome: "pass", turns: 1, costUsd: 0, engine: null, durationMs: 1 })) }) }) as unknown as AgentDeps;
+
+    it("is rebuilt from the plan when the card has run Build before and its ledger is gone: every slice pending, numbered from 1", async () => {
+      await runAgent(withHistory(null, [{ stage: "implementing" }]), planned("Add export", "Wire the button"), "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger?.slices.map((s) => [s.id, s.title, s.status])).toEqual([[1, "Add export", "pending"], [2, "Wire the button", "pending"]]);
+    });
+
+    it("is renumbered for a re-planned card: a slice the plan still has by title keeps its commit while the commit is on the branch, the rest start over", async () => {
+      const reachable = { ...earlier, slices: [{ id: 5, title: "Add export", status: "committed" as const, commit: "a".repeat(40) }] };
+      await runAgent(withHistory(reachable, [{ stage: "implementing" }]), planned("Schema", "Add export"), "implementing");
+      // The commit is not in this test's repository, so it is not trusted: pending again, numbered for the new plan.
+      expect((seen!.input as unknown as StageInput).context.ledger?.slices.map((s) => [s.id, s.status, s.commit])).toEqual([[1, "pending", null], [2, "pending", null]]);
+    });
+
+    it("is left alone on the card's first Build run", async () => {
+      await runAgent(withHistory(null, []), planned("Add export"), "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger).toBeUndefined();
+    });
+  });
+
   it("hands implementing the repo's checks from its luna.yaml", async () => {
     writeFileSync(join(repo, "luna.yaml"), "checks:\n  - name: board tests\n    run: cargo test\n    cwd: board\n");
     git(repo, "add", "-A");
     git(repo, "commit", "-q", "-m", "config");
     const run = runners(fakeSandbox(output()));
     await run.implementing!(context("implementing"));
+    expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "board tests", run: "cargo test", cwd: "board" }]);
+  });
+
+  it("lists a CI finding's reproduce check with the repo's own, for Build only", async () => {
+    writeFileSync(join(repo, "luna.yaml"), "checks:\n  - name: board tests\n    run: cargo test\n    cwd: board\n");
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "config");
+    const reproduceChecks = [{ name: "ci: lint", run: "pnpm lint --max-warnings 0", cwd: "packages/api", minutes: 0.001 }];
+    await runAgent(deps(fakeSandbox(output())), context("implementing"), "implementing", { reproduceChecks });
+    expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "board tests", run: "cargo test", cwd: "board" }, { name: "ci: lint", run: "pnpm lint --max-warnings 0", cwd: "packages/api", minutes: 0.001 }]);
+    await runAgent(deps(fakeSandbox(output())), context("verifying"), "verifying", { reproduceChecks });
     expect((seen!.input as unknown as StageInput).context.checks).toEqual([{ name: "board tests", run: "cargo test", cwd: "board" }]);
   });
 
@@ -1699,6 +1744,28 @@ describe("sandbox environment errors on the agent path", () => {
   });
 });
 
+describe("the sandbox size against the Docker host", () => {
+  const sized = (run: SandboxRun) => run.limits;
+
+  it("says in a `limits` event what the container asked for, what it was given and what the host has, when the host is smaller", async () => {
+    const host = { cpus: 2, memoryGb: 3 };
+    const seen: unknown[] = [];
+    const d: AgentDeps = { ...deps(async (run) => (seen.push(sized(run)), fakeSandbox(output())(run))), hostCapacity: () => host };
+    const result = await runAgent(d, context("triage"), "triage");
+    expect(seen[0]).toMatchObject({ cpu: 1, memoryGb: 2 });
+    const row = result.events?.find((e) => e.kind === "limits" && e.payload.sandbox)?.payload as { sandbox: { asked: unknown; given: unknown; host: unknown } } | undefined;
+    expect(row?.sandbox.host).toEqual(host);
+    expect(row?.sandbox.given).toEqual({ cpu: 1, memoryGb: 2 });
+    expect(row?.sandbox.asked).toMatchObject({ cpu: expect.any(Number), memoryGb: expect.any(Number) });
+  });
+
+  it("says nothing when the host was not read or can give what was asked", async () => {
+    const plain = await runAgent(deps(fakeSandbox(output())), context("triage"), "triage");
+    const roomy = await runAgent({ ...deps(fakeSandbox(output())), hostCapacity: () => ({ cpus: 64, memoryGb: 256 }) }, context("triage"), "triage");
+    for (const result of [plain, roomy]) expect(result.events?.some((e) => e.kind === "limits" && e.payload.sandbox)).toBe(false);
+  });
+});
+
 describe("the machine's install before a writable stage", () => {
   const outcome = { ok: true as const, ran: ["pnpm install --frozen-lockfile --ignore-scripts"], notes: ["restored tracked files the install changed (package.json)"], blocked: [{ host: "x.example.com", port: 443, via: "connect" as const, reason: "not_listed", count: 1 }] };
 
@@ -1719,6 +1786,16 @@ describe("the machine's install before a writable stage", () => {
     order.length = 0;
     await runAgent(d, context("triage"), "triage");
     expect(order).toEqual(["sandbox"]);
+  });
+
+  it("reports how long the install and prepare steps took in one `sandbox.installed` row, and none when nothing ran", async () => {
+    const timed = { ...outcome, timings: [{ phase: "install" as const, step: "pnpm install", ms: 90_000 }, { phase: "prepare" as const, step: "pnpm build:libs", ms: 40_000 }] };
+    const emitted: Array<[string, Record<string, unknown>]> = [];
+    await runAgent({ ...deps(fakeSandbox(output())), install: async () => timed }, { ...context("implementing"), emit: async (k, p) => void emitted.push([k, p]) }, "implementing");
+    expect(emitted.find(([k]) => k === "sandbox.installed")?.[1]).toEqual({ ms: 130_000, steps: timed.timings });
+    const quiet: Array<[string, Record<string, unknown>]> = [];
+    await runAgent({ ...deps(fakeSandbox(output())), install: async () => outcome }, { ...context("implementing"), emit: async (k, p) => void quiet.push([k, p]) }, "implementing");
+    expect(quiet.some(([k]) => k === "sandbox.installed")).toBe(false);
   });
 
   it("installs nothing for a run handed `install: false` (a merge round whose markers sit in a manifest)", async () => {

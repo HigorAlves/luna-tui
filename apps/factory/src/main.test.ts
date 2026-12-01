@@ -533,7 +533,7 @@ describe("factory main (dry run)", () => {
       const { result, out } = run(stageInput("build_tests", { stage: "implementing", context: { projectContext: null, testCases: scenarios(600) } }));
       expect(result).toMatchObject({ ok: false, outcome: "fail", error: expect.stringMatching(/the stage's input was cut.*context\.testCases lost \d+ characters/) });
       const events = readFileSync(join(out, "events.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-      expect(events).toContainEqual({ kind: "note", payload: expect.objectContaining({ phase: "prompt_cut", pack: "build_tests", cuts: [expect.objectContaining({ name: "context.testCases", whole: true })] }) });
+      expect(events).toContainEqual({ kind: "note", at: expect.any(String), payload: expect.objectContaining({ phase: "prompt_cut", pack: "build_tests", cuts: [expect.objectContaining({ name: "context.testCases", whole: true })] }) });
     });
 
     it("runs on a 13-scenario plan, with no cut noted", () => {

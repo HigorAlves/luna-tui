@@ -469,7 +469,7 @@ pub fn render(frame: &mut Frame, area: Rect, view: &DetailView) {
             None,
         ),
         Section::Stopped => (
-            crate::pages::stopped_page(task, detail, view.can, width, ref_width),
+            crate::pages::stopped_page(task, detail, view.can, width, ref_width, now),
             None,
         ),
         Section::Result => (
@@ -1392,6 +1392,7 @@ pub(crate) fn escalation_words(reason: &str) -> String {
         "undeclared_scope" => "it changed files outside its scope".to_string(),
         "head_moved" => "the branch moved under it".to_string(),
         "design_budget" => "the design budget is spent".to_string(),
+        "budget" => "a Build limit was reached".to_string(),
         "merge_conflict" => {
             "the designer's work and the implementer's do not merge: merge them yourself, or send it back"
                 .to_string()
@@ -1879,6 +1880,17 @@ pub(crate) fn gate_header(
         (Some("sent_back"), None) => ("sent back".to_string(), PEACH),
         (Some("rejected"), Some(at)) => (format!("rejected {} ago", age(at, now)), RED),
         (Some("rejected"), None) => ("rejected".to_string(), RED),
+        // The machine's own answer reads as its, never as a person's approve.
+        (Some(_), at) if crate::gate::machine_answer(approval).is_some() => {
+            let said = crate::gate::machine_answer(approval).unwrap_or_default();
+            (
+                match at {
+                    Some(at) => format!("{said} {} ago", age(at, now)),
+                    None => said,
+                },
+                GREEN,
+            )
+        }
         (Some(decision), Some(at)) => (
             format!("{} {} ago", decision.replace('_', " "), age(at, now)),
             GREEN,
@@ -3950,7 +3962,7 @@ mod tests {
 
     /// The stopped page's text, its reference groups open under it.
     fn escalation_lines(detail: &TaskDetail) -> Vec<Line<'static>> {
-        let page = crate::pages::stopped_page(&detail.task, Some(detail), &[], 100, 30);
+        let page = crate::pages::stopped_page(&detail.task, Some(detail), &[], 100, 30, 0);
         let mut lines = page.main;
         for group in page.groups {
             lines.extend(group.lines);

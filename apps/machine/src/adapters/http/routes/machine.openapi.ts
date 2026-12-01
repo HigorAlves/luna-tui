@@ -23,9 +23,19 @@ export const SlotsSchema = z
   .openapi("Slots");
 expectSame<Same<z.infer<typeof SlotsSchema>, Slots>>();
 
+export const TracingSchema = z
+  .object({
+    on: z.boolean().openapi({ description: "Whether runs are being traced right now" }),
+    mode: z.enum(["off", "metadata", "host", "full"]).openapi({ description: "What MACHINE_TRACES asks for; off when tracing is not configured" }),
+    reason: z.string().nullable().openapi({ description: "Why nothing is traced, when it is not (no key, the collector does not answer)", example: "the collector at lmnr-app:8001 does not answer" }),
+    checkedAt: z.string().nullable().openapi({ description: "When the collector was last looked at; the machine looks again by itself, at most once a minute" }),
+  })
+  .openapi("Tracing");
+
 const policy = {
   sandboxPolicy: MachinePolicySchema.optional(),
   notInForce: z.array(z.string()).optional(),
+  tracing: TracingSchema.optional(),
   reposDir: z.string().optional().openapi({ example: "/Users/me/Developer", description: "The repositories folder the machine sees: a clone or a push outside it is refused (`outside_repos`)" }),
 };
 
@@ -35,7 +45,7 @@ export const healthRoute = createRoute({
   path: "/health",
   tags: TAGS,
   summary: "Whether the machine can do its job",
-  description: "200 when nothing keeps the machine from working; 503 with the problems (no GitHub token, no git identity, stub stages), so the compose healthcheck and `up --wait` fail visibly. The stage pool and the sandbox policy in force are in both.",
+  description: "200 when nothing keeps the machine from working; 503 with the problems (no GitHub token, no git identity, stub stages), so the compose healthcheck and `up --wait` fail visibly. The stage pool, the sandbox policy in force and whether runs are traced (`tracing`; never a reason for a 503) are in both.",
   responses: {
     200: jsonContent(z.object({ ok: z.literal(true), slots: SlotsSchema, ...policy }), "The machine can work"),
     503: jsonContent(z.object({ ok: z.literal(false), problems: z.array(z.string()), slots: SlotsSchema, ...policy }), "What keeps the machine from working"),

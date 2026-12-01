@@ -18,6 +18,12 @@ export async function worktreeKeepReason(repoPath: string, worktreePath: string,
   return null;
 }
 
+let removeCaches: (cardPath: string) => Promise<void> = async () => {};
+/** What removes a card's Verify check cache volumes when the card's workspace goes (the docker adapter's, set at boot; nothing in a test). */
+export function setCardCacheRemover(remove: (cardPath: string) => Promise<void>): void {
+  removeCaches = remove;
+}
+
 /** Removes the workspace unless a keep reason holds. Throws when the removal itself fails. */
 export async function releaseWorktree(repoPath: string, worktreePath: string, openHolder?: string | null): Promise<WorktreeRelease> {
   const reason = await worktreeKeepReason(repoPath, worktreePath, openHolder);
@@ -25,5 +31,7 @@ export async function releaseWorktree(repoPath: string, worktreePath: string, op
   await removeWorktree(repoPath, worktreePath);
   // What the machine kept beside it goes too: its base clones (one per base commit, kept across rounds) and Verify clones kept on an escalation.
   await removeCardSiblings(worktreePath);
+  // And the card's Verify check cache volumes: they belong to this card alone and end with it. A daemon that cannot remove them does not keep the workspace.
+  await removeCaches(worktreePath).catch((error) => console.warn(`could not remove the check cache volumes of ${worktreePath}`, error instanceof Error ? error.message : error));
   return { kind: "removed" };
 }

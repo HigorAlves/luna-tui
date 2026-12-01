@@ -4,7 +4,11 @@
 use std::{
     env,
     io::{BufRead, BufReader},
-    sync::{Arc, RwLock, mpsc::Sender},
+    sync::{
+        Arc, RwLock,
+        atomic::{AtomicBool, Ordering},
+        mpsc::Sender,
+    },
     thread,
     time::Duration,
 };
@@ -103,6 +107,8 @@ pub struct Machine {
     design: Agent,
     /// The machine's API token, sent on every call; see `api_token`.
     token: Option<String>,
+    /// Set when a decision was refused `stale_gate`; `take_stale` reads and clears it.
+    stale: Arc<AtomicBool>,
 }
 
 type Reply = Result<Response<Body>, ureq::Error>;
@@ -174,6 +180,7 @@ impl Machine {
             chat,
             design,
             token,
+            stale: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -454,48 +461,100 @@ impl Machine {
 
     /// Approves (or sends back) whatever the task waits on, with an optional reason, as
     /// `LUNA_APPROVER` when it is set: a plan of High risk needs two distinct names.
-    pub fn decide(&self, id: &str, approve: bool, reason: Option<&str>) -> Result<Task, String> {
-        self.post(
-            &format!("/tasks/{id}/decision"),
-            decision_body(approve, reason, approver().as_deref()),
+    /// `approval` is the id of the gate the person was looking at: a machine that finds it is not the open one refuses (see `take_stale`).
+    pub fn decide(
+        &self,
+        id: &str,
+        approve: bool,
+        reason: Option<&str>,
+        approval: Option<&str>,
+    ) -> Result<Task, String> {
+        self.decision(
+            id,
+            decision_body(approve, reason, approver().as_deref(), approval),
         )
+    }
+
+    /// Posts a decision. A `409 stale_gate` (the gate it names was answered meanwhile: the machine answers an escalated stop by itself
+    /// after a wait) comes back as the machine's own words and sets the flag `take_stale` reads, so the board can refresh the card.
+    fn decision(&self, id: &str, body: Value) -> Result<Task, String> {
+        let reply = self
+            .agent
+            .post(self.url(&format!("/tasks/{id}/decision")))
+            .send_json(body);
+        let body =
+            Self::coded(reply).map_err(|(code, message)| self.noting_stale(&code, message))?;
+        serde_json::from_value(body).map_err(|e| format!("unexpected reply: {e}"))
+    }
+
+    fn noting_stale(&self, code: &str, message: String) -> String {
+        if code == "stale_gate" {
+            self.stale.store(true, Ordering::SeqCst);
+        }
+        message
+    }
+
+    /// Whether a decision was refused because its gate had been answered since (once: reading it clears it).
+    pub fn take_stale(&self) -> bool {
+        self.stale.swap(false, Ordering::SeqCst)
     }
 
     /// Approves as `decide` does, excusing `untestable` criteria at a plan gate whose coverage report has gaps. A plan with a gap
     /// left answers `409 coverage_gaps`: that comes back as `Refused::CoverageGaps`, so the board can offer the picker.
-    pub fn approve_excusing(&self, id: &str, untestable: &[String]) -> Result<Task, Refused> {
+    pub fn approve_excusing(
+        &self,
+        id: &str,
+        untestable: &[String],
+        approval: Option<&str>,
+    ) -> Result<Task, Refused> {
         let reply = self
             .agent
             .post(self.url(&format!("/tasks/{id}/decision")))
-            .send_json(approval_body(untestable, approver().as_deref()));
-        let body = Self::coded_body(reply)
-            .map_err(|(code, message, body)| refusal_of(code, message, &body))?;
+            .send_json(approval_body(untestable, approver().as_deref(), approval));
+        let body = Self::coded_body(reply).map_err(|(code, message, body)| {
+            let message = self.noting_stale(&code, message);
+            refusal_of(code, message, &body)
+        })?;
         serde_json::from_value(body).map_err(|e| Refused::Other(format!("unexpected reply: {e}")))
     }
 
+    /// Holds (or releases) the machine's automatic answer to the stop `id` waits at: held, only a person answers it. A machine
+    /// older than the route answers 404, which comes back as a short plain error rather than its page.
+    pub fn hold_gate(&self, id: &str, hold: bool) -> Result<(), String> {
+        let reply = self
+            .agent
+            .post(self.url(&format!("/tasks/{id}/gate/hold")))
+            .send_json(json!({ "hold": hold }));
+        if reply
+            .as_ref()
+            .is_ok_and(|response| response.status().as_u16() == 404)
+        {
+            return Err("this machine does not know how to hold a stop yet".to_string());
+        }
+        Self::json(reply).map(|_| ())
+    }
+
     /// Keeps a split card as one card: the split gate approved with `keepWhole`, recorded with the approver's name. Only a split gate takes it.
-    pub fn keep_whole(&self, id: &str) -> Result<Task, String> {
+    pub fn keep_whole(&self, id: &str, approval: Option<&str>) -> Result<Task, String> {
         let mut body = json!({ "decision": "approved", "keepWhole": true });
         if let Some(name) = approver() {
             body["approver"] = json!(name);
         }
-        self.post(&format!("/tasks/{id}/decision"), body)
+        name_the_gate(&mut body, approval);
+        self.decision(id, body)
     }
 
     /// Rejects the plan the task waits on: the card ends archived as rejected and the comment is kept. Only the plan gate takes it.
-    pub fn reject(&self, id: &str, comment: &str) -> Result<Task, String> {
-        self.post(
-            &format!("/tasks/{id}/decision"),
-            reject_body(comment, approver().as_deref()),
-        )
+    pub fn reject(&self, id: &str, comment: &str, approval: Option<&str>) -> Result<Task, String> {
+        self.decision(id, reject_body(comment, approver().as_deref(), approval))
     }
 
     /// Approves the memory review without writing its proposed rules to project-context.md.
-    pub fn approve_skipping_rules(&self, id: &str) -> Result<Task, String> {
-        self.post(
-            &format!("/tasks/{id}/decision"),
-            json!({ "decision": "approved", "applyRules": false, "reason": "rules skipped" }),
-        )
+    pub fn approve_skipping_rules(&self, id: &str, approval: Option<&str>) -> Result<Task, String> {
+        let mut body =
+            json!({ "decision": "approved", "applyRules": false, "reason": "rules skipped" });
+        name_the_gate(&mut body, approval);
+        self.decision(id, body)
     }
 
     pub fn answer(&self, id: &str, answers: &[(String, String)]) -> Result<Task, String> {
@@ -577,10 +636,15 @@ impl Machine {
     }
 
     /// Approves an escalation with the design turned off for the card (`design: "off"`), after the question about the spent design budget.
-    pub fn decide_design_off(&self, id: &str, reason: Option<&str>) -> Result<Task, String> {
-        let mut body = decision_body(true, reason, approver().as_deref());
+    pub fn decide_design_off(
+        &self,
+        id: &str,
+        reason: Option<&str>,
+        approval: Option<&str>,
+    ) -> Result<Task, String> {
+        let mut body = decision_body(true, reason, approver().as_deref(), approval);
         body["design"] = json!("off");
-        self.post(&format!("/tasks/{id}/decision"), body)
+        self.decision(id, body)
     }
 
     /// Says whether the card's Evidence Pack was useful (`y` / `n`), with a short note for a no. The machine keeps it as ground truth; it labels no decision.
@@ -1212,18 +1276,31 @@ fn approver() -> Option<String> {
 }
 
 /// The body of `POST /tasks/:id/decision`; the approver rides along only when there is one.
-fn decision_body(approve: bool, reason: Option<&str>, approver: Option<&str>) -> Value {
+fn decision_body(
+    approve: bool,
+    reason: Option<&str>,
+    approver: Option<&str>,
+    approval: Option<&str>,
+) -> Value {
     let mut body =
         json!({ "decision": if approve { "approved" } else { "sent_back" }, "reason": reason });
     if let Some(name) = approver {
         body["approver"] = json!(name);
     }
+    name_the_gate(&mut body, approval);
     body
 }
 
+/// The gate the person was looking at rides along when the board knows it; a body without it is the one an older machine takes.
+fn name_the_gate(body: &mut Value, approval: Option<&str>) {
+    if let Some(id) = approval.filter(|id| !id.is_empty()) {
+        body["approval"] = json!(id);
+    }
+}
+
 /// The body of an approval that may excuse criteria as untestable (`untestable` rides along only when there are some).
-fn approval_body(untestable: &[String], approver: Option<&str>) -> Value {
-    let mut body = decision_body(true, None, approver);
+fn approval_body(untestable: &[String], approver: Option<&str>, approval: Option<&str>) -> Value {
+    let mut body = decision_body(true, None, approver, approval);
     if !untestable.is_empty() {
         body["untestable"] = json!(untestable);
     }
@@ -1281,11 +1358,12 @@ fn evidence_feedback_body(useful: bool, note: Option<&str>) -> Value {
 }
 
 /// The body of a rejection: `rejected` with its comment (the machine reads it as the reason), and the approver when there is one.
-fn reject_body(comment: &str, approver: Option<&str>) -> Value {
+fn reject_body(comment: &str, approver: Option<&str>, approval: Option<&str>) -> Value {
     let mut body = json!({ "decision": "rejected", "reason": comment });
     if let Some(name) = approver {
         body["approver"] = json!(name);
     }
+    name_the_gate(&mut body, approval);
     body
 }
 
@@ -1308,24 +1386,44 @@ mod tests {
     #[test]
     fn a_decision_names_its_approver_when_there_is_one_and_stays_as_it_was_when_not() {
         assert_eq!(
-            decision_body(true, None, None),
+            decision_body(true, None, None, None),
             json!({ "decision": "approved", "reason": null })
         );
         assert_eq!(
-            decision_body(false, Some("split it"), Some("ana")),
+            decision_body(false, Some("split it"), Some("ana"), None),
             json!({ "decision": "sent_back", "reason": "split it", "approver": "ana" })
         );
     }
 
     #[test]
+    fn a_decision_names_the_gate_it_answers_only_when_the_board_knows_it() {
+        assert_eq!(
+            decision_body(true, None, None, Some("g1")),
+            json!({ "decision": "approved", "reason": null, "approval": "g1" })
+        );
+        assert_eq!(
+            reject_body("no", Some("ana"), Some("g1")),
+            json!({ "decision": "rejected", "reason": "no", "approver": "ana", "approval": "g1" })
+        );
+        assert_eq!(
+            approval_body(&["C4".into()], None, Some("g1")),
+            json!({ "decision": "approved", "reason": null, "untestable": ["C4"], "approval": "g1" })
+        );
+        let mut body = json!({ "decision": "approved" });
+        name_the_gate(&mut body, None);
+        name_the_gate(&mut body, Some(""));
+        assert_eq!(body, json!({ "decision": "approved" }));
+    }
+
+    #[test]
     fn an_approval_excusing_criteria_carries_them_with_the_approver_and_none_when_there_are_none() {
         assert_eq!(
-            approval_body(&[], None),
+            approval_body(&[], None, None),
             json!({ "decision": "approved", "reason": null }),
             "a plain approval is the body it always was"
         );
         assert_eq!(
-            approval_body(&["C4".into(), "C5".into()], Some("ana")),
+            approval_body(&["C4".into(), "C5".into()], Some("ana"), None),
             json!({ "decision": "approved", "reason": null, "approver": "ana", "untestable": ["C4", "C5"] })
         );
     }
@@ -1383,11 +1481,11 @@ mod tests {
     #[test]
     fn a_rejection_is_the_rejected_decision_with_its_comment_and_the_approver_when_there_is_one() {
         assert_eq!(
-            reject_body("not now", None),
+            reject_body("not now", None, None),
             json!({ "decision": "rejected", "reason": "not now" })
         );
         assert_eq!(
-            reject_body("not now", Some("ana")),
+            reject_body("not now", Some("ana"), None),
             json!({ "decision": "rejected", "reason": "not now", "approver": "ana" })
         );
     }
@@ -1810,7 +1908,9 @@ mod coverage_refusal_tests {
     fn a_plain_approval_answered_409_coverage_gaps_comes_back_as_the_gaps() {
         let (machine, seen) = gap_machine();
         assert_eq!(
-            machine.approve_excusing("aaaaaaaa1111", &[]).unwrap_err(),
+            machine
+                .approve_excusing("aaaaaaaa1111", &[], None)
+                .unwrap_err(),
             Refused::CoverageGaps(vec!["C5".into()])
         );
         let (path, body) = seen.recv().unwrap();
@@ -1823,7 +1923,7 @@ mod coverage_refusal_tests {
     fn an_approval_excusing_the_gap_is_sent_with_untestable_and_goes_through() {
         let (machine, seen) = gap_machine();
         let task = machine
-            .approve_excusing("aaaaaaaa1111", &["C5".to_string()])
+            .approve_excusing("aaaaaaaa1111", &["C5".to_string()], None)
             .unwrap();
         assert_eq!(task.state, "implementing");
         assert_eq!(seen.recv().unwrap().1["untestable"], json!(["C5"]));
@@ -1872,6 +1972,36 @@ mod prs_all_tests {
             }
         });
         (Machine::at(&format!("http://{addr}")), rx)
+    }
+
+    #[test]
+    fn a_decision_refused_stale_gate_comes_back_as_the_machines_words_and_raises_the_flag_once() {
+        let (machine, _seen) = machine_saying(
+            "409 Conflict",
+            "application/json",
+            r#"{"error":"stale_gate","message":"this stop was already answered; the card has a new one"}"#,
+        );
+        assert!(!machine.take_stale());
+        assert_eq!(
+            machine.decide("aaaaaaaa1111", true, None, Some("g1")).unwrap_err(),
+            "this stop was already answered; the card has a new one"
+        );
+        assert!(machine.take_stale());
+        assert!(!machine.take_stale(), "reading it clears it");
+    }
+
+    #[test]
+    fn any_other_refusal_leaves_the_flag_down() {
+        let (machine, _seen) = machine_saying(
+            "409 Conflict",
+            "application/json",
+            r#"{"error":"same_approver","message":"ana already approved"}"#,
+        );
+        assert_eq!(
+            machine.decide("aaaaaaaa1111", true, None, Some("g1")).unwrap_err(),
+            "ana already approved"
+        );
+        assert!(!machine.take_stale());
     }
 
     #[test]
@@ -1994,5 +2124,91 @@ mod prs_all_tests {
             .unwrap_err();
         assert!(!error.not_found());
         assert!(error.to_string().contains("machine unreachable"), "{error}");
+    }
+}
+
+#[cfg(test)]
+mod hold_tests {
+    use std::{
+        io::{BufRead, BufReader, Read, Write},
+        net::TcpListener,
+        sync::mpsc,
+    };
+
+    use super::*;
+
+    /// A machine that answers every call with `status` and `answer`, and sends each request's path and body down the channel.
+    fn machine(
+        status: &'static str,
+        answer: &'static str,
+    ) -> (Machine, mpsc::Receiver<(String, Value)>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream);
+                let mut request = String::new();
+                let mut length = 0usize;
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                        break;
+                    }
+                    if let Some(value) = line.to_lowercase().strip_prefix("content-length:") {
+                        length = value.trim().parse().unwrap_or(0);
+                    }
+                    request.push_str(&line);
+                }
+                let mut raw = vec![0; length];
+                let _ = reader.read_exact(&mut raw);
+                let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+                let path = request.split_whitespace().nth(1).unwrap_or("").to_string();
+                let _ = tx.send((path, body));
+                let _ = reader.into_inner().write_all(
+                    format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{answer}",
+                        answer.len()
+                    )
+                    .as_bytes(),
+                );
+            }
+        });
+        (Machine::at(&format!("http://{addr}")), rx)
+    }
+
+    #[test]
+    fn holding_and_releasing_post_the_flag_to_the_gate_hold_route() {
+        let (machine, seen) = machine("200 OK", "{}");
+        machine.hold_gate("aaaaaaaa1111", true).unwrap();
+        assert_eq!(
+            seen.recv().unwrap(),
+            (
+                "/tasks/aaaaaaaa1111/gate/hold".to_string(),
+                json!({"hold": true})
+            )
+        );
+        machine.hold_gate("aaaaaaaa1111", false).unwrap();
+        assert_eq!(seen.recv().unwrap().1, json!({"hold": false}));
+    }
+
+    #[test]
+    fn a_machine_that_does_not_know_the_route_answers_a_short_plain_error() {
+        let (machine, _seen) = machine("404 Not Found", "<html>Cannot POST</html>");
+        let error = machine.hold_gate("aaaaaaaa1111", true).unwrap_err();
+        assert!(error.contains("does not know"), "{error}");
+        assert!(error.len() < 80, "{error}");
+    }
+
+    #[test]
+    fn a_refusal_carries_the_machines_own_message() {
+        let (machine, _seen) = machine(
+            "409 Conflict",
+            r#"{"error":"not_escalated","message":"the card is not at a stop"}"#,
+        );
+        assert_eq!(
+            machine.hold_gate("aaaaaaaa1111", true).unwrap_err(),
+            "the card is not at a stop"
+        );
     }
 }

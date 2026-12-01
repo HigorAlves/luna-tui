@@ -32,3 +32,25 @@ export function isCommandCheck(scenario: { when?: string | null; then?: string |
   if (!when || !PASSES.test(then)) return false;
   return commands.some((command) => new RegExp(`(^|[\\s\`'"(])${escape(command)}(?=$|[\\s\`'".,;:)])`).test(when));
 }
+
+const PLAIN_TOKEN = /^[A-Za-z0-9_@%+=:,./-]+$/;
+const PLAIN_PATH = /^[A-Za-z0-9_@+=:,./-]+$/;
+const REPRODUCE_MAX = 300;
+
+/**
+ * A command the CI investigator took from a failing job's steps, checked like a `luna.yaml` check command: it must be one of the repository's own
+ * commands (`repoCommandsOf`, read from the user's checkout, never from the card), followed only by plain arguments (no space inside one, no quote, `$`, `;`,
+ * `&`, `|`, `<`, `>`, backtick or newline), and run from a relative folder inside the repo. Null when it is none of that. Pure.
+ */
+export function reproduceOf(reproduce: { command: string; cwd: string }, commands: readonly string[]): { command: string; cwd: string } | null {
+  const command = reproduce.command.trim();
+  if (command === "" || command.length > REPRODUCE_MAX) return null;
+  const cwd = reproduce.cwd.trim() === "" ? "." : reproduce.cwd.trim();
+  if (cwd !== "." && (!PLAIN_PATH.test(cwd) || cwd.startsWith("/") || cwd.split("/").includes(".."))) return null;
+  // The longest known command the line starts with, at a word boundary; what follows is arguments.
+  const base = commands.filter((c) => command === c || command.startsWith(`${c} `)).sort((a, b) => b.length - a.length)[0];
+  if (!base) return null;
+  const args = command.slice(base.length).trim().split(/\s+/).filter(Boolean);
+  if (!args.every((a) => PLAIN_TOKEN.test(a))) return null;
+  return { command: [base, ...args].join(" "), cwd };
+}

@@ -14,7 +14,12 @@ export interface FixGuardInput {
   removed: number;
   /** The files numstat shows as binary (`-`): their lines cannot be counted, so they count as over the size cap. */
   binary?: string[];
+  /** How many requests the round answers (a whole review's comments): the size limits grow with them, at most `MAX_REQUESTS` times. Default 1. */
+  requests?: number;
 }
+
+/** A round that answers several requests of one review may change proportionally more, up to this many times the limits of one. */
+export const MAX_REQUESTS = 5;
 
 export type FixGuardResult = { ok: true } | { ok: false; reason: string; paths: string[] };
 
@@ -25,7 +30,9 @@ export function fixGuard(input: FixGuardInput): FixGuardResult {
   const own = new Set(input.prFiles);
   const outside = input.changed.filter((p) => !own.has(p) && !isTestFile(p));
   if (outside.length > 0) return { ok: false, paths: outside, reason: `the fix touches files the PR does not change: ${outside.slice(0, 5).join(", ")}` };
-  const limit = LIMITS[input.scope];
+  const factor = Math.min(Math.max(Math.floor(input.requests ?? 1), 1), MAX_REQUESTS);
+  const base = LIMITS[input.scope];
+  const limit = { files: base.files * factor, lines: base.lines * factor };
   if ((input.binary ?? []).length > 0) return { ok: false, paths: input.binary!.slice(0, 10), reason: `the fix changes a binary file, whose size cannot be counted (${input.binary!.slice(0, 5).join(", ")})` };
   if (input.changed.length > limit.files) return { ok: false, paths: input.changed.slice(0, 10), reason: `the fix changes ${input.changed.length} files (at most ${limit.files} for ${input.scope})` };
   const lines = input.added + input.removed;

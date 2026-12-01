@@ -91,6 +91,16 @@ describe("buildStageInput's pack and plan", () => {
     expect(buildStageInput({ task, stage: "test_design", attempt: 1, approvals: [], priorFindings: [] }).pack).toBe("test_design");
   });
 
+  it("gives the planner of a re-plan that carries a review the limits for its requests, in the stage input itself", () => {
+    const requests = Array.from({ length: 17 }, (_, i) => `a.ts:${i}: bo: request ${i}`);
+    const replanned = { record: null, brief: "", criteria: ["a"], assumptions: [], slices: [], replan: { raised_by: "awaiting_ship", reason: "the review says the plan is wrong", requests } };
+    const input = buildStageInput({ task, stage: "test_design", pack: "plan", attempt: 1, approvals: [], priorFindings: [], plan: replanned as never });
+    expect(input.limits).toEqual({ maxTurns: PACK_LIMITS.plan.maxTurns * 6, timeoutMs: PACK_LIMITS.plan.timeoutMs * 6 });
+    // The same when the caller also passes an empty set of threads.
+    const withThreads = buildStageInput({ task, stage: "test_design", pack: "plan", attempt: 1, approvals: [], priorFindings: [], plan: replanned as never, threads: { pr: {} as never, threads: [] } });
+    expect(withThreads.limits.maxTurns).toBe(PACK_LIMITS.plan.maxTurns * 6);
+  });
+
   it("hands a plan under review to the stage: context.plan as given, and the plan every stage reads rebuilt from it before any approval", () => {
     const input = buildStageInput({ task, stage: "test_design", pack: "plan", attempt: 1, approvals: [], priorFindings: [], plan: planContext });
     expect(input.context.plan).toEqual(planContext);
@@ -614,6 +624,20 @@ describe("limitsFor: a card's size grows its stages' turns and time", () => {
   it("never scales the fast lane, triage or the review packs", () => {
     expect(limitsFor({ pack: "plan_fast", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 15, by: "default" });
     expect(limitsFor({ pack: "triage", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 12, by: "default" });
+  });
+  it("gives a fix round that answers a whole review more turns and time, by how many requests it answers", () => {
+    expect(limitsFor({ pack: "addressing", approvals: [] })).toMatchObject({ maxTurns: 60, timeoutMs: 25 * 60_000, by: "default" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 3 })).toMatchObject({ maxTurns: 60, by: "default" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 4 })).toEqual({ maxTurns: 120, timeoutMs: 50 * 60_000, by: "requests×2" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 16 })).toEqual({ maxTurns: 360, timeoutMs: 150 * 60_000, by: "requests×6" });
+    // A cap, and only the pack that answers requests: nothing else reads the count.
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 200 })).toMatchObject({ maxTurns: 360, by: "requests×6" });
+    expect(limitsFor({ pack: "triage", approvals: [], requests: 16 })).toMatchObject({ maxTurns: 12, by: "default" });
+    // A re-plan that carries a whole review: the planner and the test designer get the same steps.
+    expect(limitsFor({ pack: "plan", approvals: [], requests: 17 })).toEqual({ maxTurns: 360, timeoutMs: 120 * 60_000, by: "requests×6" });
+    expect(limitsFor({ pack: "test_design", approvals: [], requests: 4 })).toMatchObject({ by: "requests×2" });
+    expect(limitsFor({ pack: "plan", approvals: [] })).toMatchObject({ maxTurns: 60, by: "default" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 16, repo: { addressing: { maxTurns: 80 } } })).toMatchObject({ maxTurns: 80, by: "luna.yaml" });
   });
   it("lets the repo's limits win over the scaling, per field", () => {
     expect(limitsFor({ pack: "implementing", slices: [slice(9000)], approvals: [], repo: { implementing: { maxTurns: 100, minutes: 90 } } })).toEqual({ maxTurns: 100, timeoutMs: 90 * 60_000, by: "luna.yaml" });

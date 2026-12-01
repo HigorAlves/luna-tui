@@ -3,6 +3,7 @@ import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { previewOn } from "../../test/policies.ts";
 
+import type { TracingStatus } from "../../application/telemetry.ts";
 import { Pipeline } from "../../application/pipeline.ts";
 import { StubStages } from "../../application/stages/stubs.ts";
 import { freshTestDatabase } from "../../test/database.ts";
@@ -17,9 +18,9 @@ afterAll(async () => {
   await db.destroy();
 });
 
-const health = async (problems?: () => Promise<string[]> | string[], sandboxPolicy?: MachinePolicy) => {
+const health = async (problems?: () => Promise<string[]> | string[], sandboxPolicy?: MachinePolicy, tracing?: () => TracingStatus) => {
   const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, maxConcurrentTasks: 2 });
-  const response = await createApp({ db, pipeline, bus: new Bus(), ...(problems ? { problems } : {}), ...(sandboxPolicy ? { sandboxPolicy } : {}) }).request("/health");
+  const response = await createApp({ db, pipeline, bus: new Bus(), ...(problems ? { problems } : {}), ...(sandboxPolicy ? { sandboxPolicy } : {}), ...(tracing ? { tracing } : {}) }).request("/health");
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 };
 
@@ -45,5 +46,13 @@ describe("GET /health", () => {
     const on = { ...DEFAULT_MACHINE_POLICY, bash_sandbox: "on" as const };
     expect(await health(undefined, on)).toMatchObject({ status: 200, body: { sandboxPolicy: { bash_sandbox: "on" }, notInForce: ["bash_sandbox"] } });
     expect((await health(undefined, DEFAULT_MACHINE_POLICY)).body).not.toHaveProperty("notInForce");
+  });
+
+  it("says whether runs are traced, and why not, on a 200 and on a 503, without making tracing a problem", async () => {
+    const off: TracingStatus = { on: false, mode: "host", reason: "the collector at lmnr-app:8001 does not answer", checkedAt: "2026-12-01T10:00:00.000Z" };
+    expect(await health(undefined, undefined, () => off)).toMatchObject({ status: 200, body: { ok: true, tracing: off } });
+    const on: TracingStatus = { on: true, mode: "metadata", reason: null, checkedAt: "2026-12-01T10:01:00.000Z" };
+    expect(await health(() => ["x"], undefined, () => on)).toMatchObject({ status: 503, body: { ok: false, tracing: on } });
+    expect((await health()).body).not.toHaveProperty("tracing");
   });
 });

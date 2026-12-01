@@ -324,6 +324,14 @@ describe("the regression sweep in Build", () => {
     return { rows, emit: async (kind: string, payload: Record<string, unknown>) => void rows.push([kind, payload]) };
   };
 
+  it("carries each check's wall time with the sweep's summary", async () => {
+    sweeps.length = 0;
+    sweeps.push({ status: "passed", ran: ["lint", "unit"], failed: [], timings: [{ name: "lint", ms: 1200 }, { name: "unit", ms: 54_000 }] });
+    const f = fakes([tagged("S1")]);
+    const result = await buildTestsStep(f.deps)(context([v2]));
+    expect(result.detail).toMatchObject({ sweep: { timings: [{ name: "lint", ms: 1200 }, { name: "unit", ms: 54_000 }] } });
+  });
+
   it("runs after the implementer's last slice is green, and its result rides on the stage", async () => {
     sweeps.length = 0;
     const f = fakes([tagged("S1")]);
@@ -386,6 +394,67 @@ describe("the regression sweep in Build", () => {
     const result = await buildTestsStep(f.deps)(context([v2]));
     expect(seenMinutes).toEqual([40, 25]);
     expect(result).toMatchObject({ outcome: "fail", detail: { error: expect.stringMatching(/sweep failed/) } });
+  });
+
+  const envFailure: SweepOutcome = { status: "failed", ran: ["unit"], failed: [], environmental: [{ name: "unit", cmd: "run unit", signature: "the process was killed (SIGKILL), most likely out of memory, exit 137", tail: "(the check printed nothing and exited 137)", tries: 2 }] };
+
+  it("stops with an environment escalation, and never sends the environment's failure to the implementer as a finding", async () => {
+    sweeps.length = 0;
+    sweeps.push(envFailure);
+    const f = fakes([tagged("S1")]);
+    const result = await buildTestsStep(f.deps)(context([v2]));
+    expect(f.calls.filter((c) => c === "implement")).toHaveLength(1);
+    expect(result.findings).toBeUndefined();
+    expect(result.outcome).toBe("escalated");
+    expect(result.detail).toMatchObject({
+      escalation: "env_broken",
+      envBroken: true,
+      fault: "environment",
+      reason: expect.stringMatching(/unit.*killed/s),
+      options: [expect.stringMatching(/sweep again/i)],
+      failing: expect.stringMatching(/137/),
+      tried: [expect.stringMatching(/unit.*twice/)],
+    });
+  });
+
+  it("sends the real failures to the implementer and keeps the environment's for the next sweep", async () => {
+    sweeps.length = 0;
+    sweeps.push({ ...envFailure, failed: [{ name: "lint", tail: "no-unused-vars at a.ts:3" }] });
+    const f = fakes([tagged("S1")]);
+    const result = await buildTestsStep(f.deps)(context([v2]));
+    expect(f.calls.filter((c) => c === "implement")).toHaveLength(2);
+    expect(f.implemented[1]).toMatchObject({ sweepFailures: [{ name: "lint", tail: "no-unused-vars at a.ts:3" }] });
+    expect(result.outcome).toBe("pass");
+  });
+
+  it("gives a missing tool the same contract: fault environment, a suggestion, what was tried", async () => {
+    sweeps.length = 0;
+    sweeps.push({ status: "failed", ran: ["unit"], failed: [], missingTool: { cmd: "turbo run test", tail: "turbo: not found" } });
+    const f = fakes([tagged("S1")]);
+    const result = await buildTestsStep(f.deps)(context([v2]));
+    expect(result).toMatchObject({ outcome: "escalated", detail: { envBroken: true, fault: "environment", options: [expect.any(String)], tried: [expect.stringMatching(/twice/)], failing: expect.stringMatching(/not found/) } });
+  });
+
+  it("does not run the implementer again for a sweep outcome that was reused: the same commit with the same failure means the fix round changed nothing, so it stops and says so", async () => {
+    sweeps.length = 0;
+    sweeps.push(failing, { ...failing, reused: true });
+    const f = fakes([tagged("S1")]);
+    const e = emitted();
+    const result = await buildTestsStep(f.deps)(context([v2], { emit: e.emit }));
+    expect(f.calls.filter((c) => c === "implement")).toHaveLength(2);
+    expect(result).toMatchObject({ outcome: "fail", detail: { error: expect.stringMatching(/regression sweep failed: lint/) } });
+    expect(e.rows).toContainEqual(["build.sweep_reused", expect.objectContaining({ status: "failed", checks: ["lint"] })]);
+    expect(result.findings).toEqual([expect.objectContaining({ title: "lint failed in the regression sweep" })]);
+  });
+
+  it("accepts a reused green sweep and says it was reused", async () => {
+    sweeps.length = 0;
+    sweeps.push({ status: "passed", ran: ["lint"], failed: [], reused: true });
+    const f = fakes([tagged("S1")]);
+    const e = emitted();
+    const result = await buildTestsStep(f.deps)(context([v2], { emit: e.emit }));
+    expect(result.outcome).toBe("pass");
+    expect(e.rows).toContainEqual(["build.sweep_reused", expect.objectContaining({ status: "passed", checks: ["lint"] })]);
   });
 
   it("says a repository with no checks was not swept, and leaves a PR route and a failing implementer unswept", async () => {

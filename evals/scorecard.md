@@ -249,7 +249,7 @@ An engine qualifies with coverage >= 0.6 and n >= 4. The default is the qualifyi
 | evidence_valid | codex:luna | codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one |
 | finding_classify | codex:luna | codex:luna: acted-on accuracy 0.86 at coverage 1.00 (n 8) |
 | finding_confirm | jev | jev: acted-on accuracy 1.00 at coverage 0.88 (n 8), a tie within 2 points that goes to Jev, the cheapest |
-| fix_scope | jev | jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.50, n 8) |
+| fix_scope | codex:luna | codex:luna: chosen by the owner on 2026-12-01, after Jev reached the bar on 5 of 28 live answers on one card (measured: acted-on accuracy 1.00 at coverage 1.00, n 8) |
 | frame_privacy | jev | jev: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one; so did others, and Jev is the cheapest |
 | intake_dedup | jev | jev: acted-on accuracy 1.00 at coverage 0.63 (n 8), a tie within 2 points that goes to Jev, the cheapest |
 | loop_judge | jev | unmeasured: 0 engines measured, two are needed |
