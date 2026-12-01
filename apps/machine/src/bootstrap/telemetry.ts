@@ -34,7 +34,7 @@ export async function buildTelemetry(traces: TracesConfig, deps: BuildTelemetryD
   }
   try {
     const sdk = deps.load ? await deps.load() : undefined;
-    return await createLaminarTelemetry({ ...traces.laminar, mode: traces.mode }, sdk, warn);
+    return await createLaminarTelemetry({ ...traces.laminar, mode: traces.mode, ...(traces.slackText ? { slackText: true } : {}) }, sdk, warn);
   } catch (error) {
     warn(`laminar: traces off: ${error instanceof Error ? error.message : String(error)}`);
     return noTelemetry();
@@ -77,7 +77,7 @@ export async function watchLaminar(traces: TracesConfig, deps: WatchLaminarDeps 
     ...(deps.log ? { log: deps.log } : {}),
     ...(deps.timer ? { timer: true } : {}),
     reachable: () => (deps.reachable ?? ((t) => probeCollector(t, { timeoutMs: 1500 })))(traces),
-    open: async () => createLaminarTelemetry({ ...traces.laminar, mode: traces.mode }, deps.load ? await deps.load() : undefined, warn),
+    open: async () => createLaminarTelemetry({ ...traces.laminar, mode: traces.mode, ...(traces.slackText ? { slackText: true } : {}) }, deps.load ? await deps.load() : undefined, warn),
   });
   await watched.start();
   return watched;

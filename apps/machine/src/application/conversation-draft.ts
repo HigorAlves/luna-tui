@@ -24,7 +24,7 @@ export interface DraftDeps {
   rank(id: string): Promise<string | null>;
   docs(repo: string, text: string): Promise<string[]>;
   /** The channel's notes for tone (the rules file's Notes), and later its past edits. */
-  tone(channel: string, isPrivate: boolean): Promise<Array<{ machine: string; person: string }>>;
+  tone(channel: string, isPrivate: boolean, workspace: string | null): Promise<Array<{ machine: string; person: string }>>;
   /** The one run of the `conversation_reply` pack. */
   run(context: ConversationContext): Promise<{ reply: string; confidence: number }>;
 }
@@ -60,7 +60,7 @@ export class ConversationDrafter {
       card = flat(`It is queued in the backlog${rank ? `; ${rank}` : ""}.`, 2000);
     }
     const docs = c.repo ? await this.deps.docs(c.repo, history.map((m) => m.text).join(" ")).catch(() => []) : [];
-    const tone = await this.deps.tone(row.channel.id, c.private).catch(() => []);
+    const tone = await this.deps.tone(row.channel.id, c.private, row.workspace ?? null).catch(() => []);
     const context: ConversationContext = {
       channel: flat(row.channel.name, 120),
       private: c.private,

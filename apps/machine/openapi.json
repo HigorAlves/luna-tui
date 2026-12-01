@@ -3691,6 +3691,9 @@
                     },
                     "permalink": {
                       "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4132,6 +4135,9 @@
                           },
                           "permalink": {
                             "type": "string"
+                          },
+                          "workspace": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -4520,6 +4526,9 @@
                       "type": "string"
                     },
                     "permalink": {
+                      "type": "string"
+                    },
+                    "workspace": {
                       "type": "string"
                     }
                   },
@@ -5173,6 +5182,9 @@
                     "type": "string"
                   },
                   "permalink": {
+                    "type": "string"
+                  },
+                  "workspace": {
                     "type": "string"
                   }
                 },
@@ -8975,6 +8987,12 @@
           },
           "optedIn": {
             "type": "number"
+          },
+          "workspaces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlackWorkspace"
+            }
           }
         },
         "required": [
@@ -8993,7 +9011,14 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "`<channel id>:<message ts>`; for a collapsed thread, the parent's"
+            "description": "`<team id>:<channel id>:<message ts>`; for a collapsed thread, the parent's"
+          },
+          "workspace": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The workspace (team id); null on a row from before several workspaces"
           },
           "kind": {
             "type": "string",
@@ -9170,6 +9195,17 @@
               "pr",
               "taskId"
             ]
+          },
+          "vip": {
+            "type": "boolean",
+            "description": "The author is one of the VIPs, of all workspaces or of this one"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlackAction"
+            },
+            "description": "What a person may do with the item now; `allowed` is true exactly when `reason` is null"
           },
           "draft": {
             "type": [
@@ -9353,6 +9389,48 @@
           "by",
           "triagedAt",
           "overridden"
+        ]
+      },
+      "SlackAction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "reply",
+              "nudge",
+              "done",
+              "reopen",
+              "snooze",
+              "unsnooze",
+              "undo",
+              "task",
+              "priority",
+              "kind",
+              "relation"
+            ]
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirm": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "allowed",
+          "reason",
+          "confirm"
         ]
       },
       "Conversation": {
@@ -9732,6 +9810,13 @@
           "id": {
             "type": "string"
           },
+          "workspace": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The workspace (team id); null on a row from before several workspaces"
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -9791,6 +9876,118 @@
           "builtin",
           "priority",
           "createdAt"
+        ]
+      },
+      "SlackWorkspace": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The team id; null while the credential has no identity yet"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credential": {
+            "type": "string",
+            "description": "The id of the credential that reads it"
+          },
+          "me": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SlackUser"
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            ]
+          },
+          "polledAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "This workspace's own error; the others go on"
+          },
+          "backoffUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "socket": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "disconnected",
+              "off"
+            ]
+          },
+          "quiet": {
+            "type": "boolean"
+          },
+          "sla": {
+            "type": "object",
+            "properties": {
+              "P0": {
+                "type": "number"
+              },
+              "P1": {
+                "type": "number"
+              },
+              "P2": {
+                "type": "number"
+              },
+              "P3": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "P0",
+              "P1",
+              "P2",
+              "P3"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "opted_in",
+              "all"
+            ]
+          },
+          "optedIn": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "credential",
+          "me",
+          "polledAt",
+          "error",
+          "backoffUntil",
+          "socket",
+          "quiet",
+          "sla",
+          "scope",
+          "optedIn"
         ]
       },
       "TaskShipped": {
@@ -13168,6 +13365,9 @@
                     },
                     "permalink": {
                       "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -13883,6 +14083,10 @@
                     "ts": {
                       "type": "string",
                       "pattern": "^\\d+\\.\\d+$"
+                    },
+                    "workspace": {
+                      "type": "string",
+                      "pattern": "^[TE][A-Z0-9]{2,}$"
                     }
                   },
                   "required": [
@@ -13903,6 +14107,10 @@
                     "channel": {
                       "type": "string",
                       "pattern": "^[CDG][A-Z0-9]{2,}$"
+                    },
+                    "workspace": {
+                      "type": "string",
+                      "pattern": "^[TE][A-Z0-9]{2,}$"
                     }
                   },
                   "required": [
@@ -15061,6 +15269,197 @@
           "body"
         ]
       },
+      "SlackWorkspaces": {
+        "type": "object",
+        "properties": {
+          "workspaces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlackWorkspace"
+            }
+          }
+        },
+        "required": [
+          "workspaces"
+        ]
+      },
+      "SlackThread": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspace": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "channel",
+                  "group",
+                  "dm",
+                  "mpim"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "kind"
+            ]
+          },
+          "threadTs": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ts": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "author": {
+                  "$ref": "#/components/schemas/SlackUser"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "runs": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SlackRun"
+                  },
+                  "description": "The same text with its formatting, in order; one plain run for a message that held a secret, or that is shown as it was stored"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "kind"
+                    ]
+                  }
+                },
+                "editedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mine": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "ts",
+                "at",
+                "author",
+                "text",
+                "runs",
+                "files",
+                "editedAt",
+                "mine"
+              ]
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "workspace",
+          "channel",
+          "threadTs",
+          "messages",
+          "truncated",
+          "error"
+        ]
+      },
+      "SlackRun": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "style": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "bold",
+                "italic",
+                "strike",
+                "code",
+                "pre",
+                "quote"
+              ]
+            }
+          },
+          "link": {
+            "type": "string",
+            "description": "http, https or mailto"
+          },
+          "user": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "usergroup": {
+            "type": "string"
+          },
+          "broadcast": {
+            "type": "string",
+            "enum": [
+              "here",
+              "channel",
+              "everyone"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
       "SlackMetrics": {
         "type": "object",
         "properties": {
@@ -15395,6 +15794,9 @@
       "Usergroup": {
         "type": "object",
         "properties": {
+          "workspace": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -15415,6 +15817,9 @@
       "SlackChannel": {
         "type": "object",
         "properties": {
+          "workspace": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -26995,6 +27400,9 @@
                           },
                           "permalink": {
                             "type": "string"
+                          },
+                          "workspace": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -28502,6 +28910,9 @@
                             },
                             "permalink": {
                               "type": "string"
+                            },
+                            "workspace": {
+                              "type": "string"
                             }
                           },
                           "required": [
@@ -29138,6 +29549,9 @@
                             "type": "string"
                           },
                           "permalink": {
+                            "type": "string"
+                          },
+                          "workspace": {
                             "type": "string"
                           }
                         },
@@ -34517,6 +34931,9 @@
                             },
                             "permalink": {
                               "type": "string"
+                            },
+                            "workspace": {
+                              "type": "string"
                             }
                           },
                           "required": [
@@ -38975,6 +39392,68 @@
         }
       }
     },
+    "/slack/workspaces": {
+      "get": {
+        "operationId": "listSlackWorkspaces",
+        "tags": [
+          "Slack"
+        ],
+        "summary": "The configured workspaces",
+        "description": "Each workspace with its own identity, error, backoff and socket. `id` is null while its credential has not said which workspace it is for.",
+        "responses": {
+          "200": {
+            "description": "The workspaces",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackWorkspaces"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/slack/refresh": {
       "post": {
         "operationId": "refreshSlack",
@@ -38982,6 +39461,20 @@
           "Slack"
         ],
         "summary": "Poll Slack now",
+        "description": "Every workspace, or the one named. One that fails says so in `workspaces` and keeps its items as last read. Polls nothing while `settings/slack` is off.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "T0123ABCD",
+              "description": "The workspace (team id); without it, every one"
+            },
+            "required": false,
+            "description": "The workspace (team id); without it, every one",
+            "name": "workspace",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The fresh snapshot",
@@ -39005,6 +39498,16 @@
           },
           "403": {
             "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
             "content": {
               "application/json": {
                 "schema": {
@@ -39053,16 +39556,16 @@
           "Slack"
         ],
         "summary": "Clear, reopen, snooze or re-prioritise an item",
-        "description": "`done: true` clears the item on our side (and in Slack when `MACHINE_SLACK_MARK_READ=on`), `false` reopens it; `snoozedUntil` is ISO or null; `priority` overrides triage and survives a re-triage; `kind` settles an `ask`.",
+        "description": "`done: true` clears the item on our side (and in Slack when the settings say `markRead`), `false` reopens it; `snoozedUntil` is ISO or null; `priority` overrides triage and survives a re-triage; `kind` settles an `ask`.",
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "example": "C0123ABCD:1731000000.000100",
-              "description": "The item's id, `<channel id>:<message ts>`"
+              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
+              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
             },
             "required": true,
-            "description": "The item's id, `<channel id>:<message ts>`",
+            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
             "name": "id",
             "in": "path"
           }
@@ -39074,6 +39577,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "workspace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
                   "done": {
                     "type": "boolean"
                   },
@@ -39203,6 +39711,244 @@
         }
       }
     },
+    "/slack/items/{id}/undo": {
+      "post": {
+        "operationId": "undoSlackItem",
+        "tags": [
+          "Slack"
+        ],
+        "summary": "Take back the last Done or snooze",
+        "description": "The item is where it was before, and what the Done taught is taken back. A reply is sent and is never taken back; a read mark in Slack and a draft that was dismissed stay. 409 `nothing_to_undo` when there is nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
+              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
+            },
+            "required": true,
+            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "workspace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/slack/items/{id}/thread": {
+      "get": {
+        "operationId": "readSlackThread",
+        "tags": [
+          "Slack"
+        ],
+        "summary": "Read the item's thread",
+        "description": "The thread as Slack has it now, its first message and at most the 199 latest, as plain text with secret-shaped strings cut; it is stored nowhere. `threadTs` is null for a top-level DM, whose thread is what was written around it. With `error` set, Slack did not answer and the messages are what the backend last stored.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
+              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
+            },
+            "required": true,
+            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "T0123ABCD",
+              "description": "The workspace (team id); without it, every one"
+            },
+            "required": false,
+            "description": "The workspace (team id); without it, every one",
+            "name": "workspace",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackThread"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/slack/items/{id}/relation": {
       "post": {
         "operationId": "relateSlackItem",
@@ -39215,11 +39961,11 @@
           {
             "schema": {
               "type": "string",
-              "example": "C0123ABCD:1731000000.000100",
-              "description": "The item's id, `<channel id>:<message ts>`"
+              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
+              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
             },
             "required": true,
-            "description": "The item's id, `<channel id>:<message ts>`",
+            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
             "name": "id",
             "in": "path"
           }
@@ -39231,6 +39977,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "workspace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
                   "relation": {
                     "type": "string",
                     "enum": [
@@ -39343,18 +40094,28 @@
           "Slack"
         ],
         "summary": "Reply in the item's thread as you",
-        "description": "Posts with your user token, clears the item and records the response time. 409 `no_token` without `MACHINE_SLACK_USER_TOKEN`; 409 `slack_refused` when the text carries something shaped like a secret or the draft is already being sent.",
+        "description": "Posts with your user token in the item's workspace, clears the item and records the response time. The workspace is the one in the id, else `workspace`, else the only one configured: 409 `workspace_required` with several, 404 `no_workspace` for one that is not configured, 400 `workspace_mismatch` when the two differ. 409 `no_token` without a user token; 409 `slack_refused` when the text carries something shaped like a secret or the draft is already being sent. When the post fails, the status says what happened, and with it what an `Idempotency-Key` records. 409 `slack_failed` and 429 `slack_rate_limited`: Slack refused it or was not reached, nothing was sent, and the key is free, so a retry with the same key sends it. 502 `slack_unknown` (a time-out, a broken connection, an error of Slack's own) and any other 5xx: it may have been sent, so the key stays pending. 502 `sent_not_recorded`: it was sent, and only its record failed; the key stays pending. A retry with a pending key is safe: it answers 409 `idempotency_pending` and sends nothing. A person reads the thread, and sends again under a new key if it is not there. A 200 is recorded, and a retry answers it again and sends nothing.",
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "example": "C0123ABCD:1731000000.000100",
-              "description": "The item's id, `<channel id>:<message ts>`"
+              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
+              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
             },
             "required": true,
-            "description": "The item's id, `<channel id>:<message ts>`",
+            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered"
+            },
+            "required": false,
+            "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered",
+            "name": "idempotency-key",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -39364,6 +40125,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "workspace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
                   "text": {
                     "type": "string",
                     "minLength": 1
@@ -39456,8 +40222,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -39476,18 +40262,28 @@
           "Slack"
         ],
         "summary": "Make a Backlog task from an item",
-        "description": "A Backlog task from the message and its thread, `source.kind = slack`. 409 `already_task` when the item already became one.",
+        "description": "A Backlog task from the message and its thread, `source.kind = slack`. The repository is `repo` (`owner/name`) or `repoPath`, not both; 409 `no_checkout` when `repo` has none here. 409 `already_task` when the item already became one.",
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "example": "C0123ABCD:1731000000.000100",
-              "description": "The item's id, `<channel id>:<message ts>`"
+              "example": "T0123ABCD:C0123ABCD:1731000000.000100",
+              "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured"
             },
             "required": true,
-            "description": "The item's id, `<channel id>:<message ts>`",
+            "description": "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered"
+            },
+            "required": false,
+            "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered",
+            "name": "idempotency-key",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -39497,6 +40293,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "workspace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
                   "title": {
                     "type": "string",
                     "minLength": 1
@@ -39506,6 +40307,10 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "repo": {
+                    "type": "string",
+                    "pattern": "^(?:github\\.com\\/)?[A-Za-z0-9][\\w-]*\\/[A-Za-z0-9_][\\w.-]*$"
                   }
                 }
               }
@@ -39604,6 +40409,19 @@
         ],
         "summary": "The watches",
         "description": "The handles, broadcasts, keywords and channels the inbox treats as addressed to you. `@here`, `@channel` and `@everyone` are built in.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "T0123ABCD",
+              "description": "The workspace (team id); without it, every one"
+            },
+            "required": false,
+            "description": "The workspace (team id); without it, every one",
+            "name": "workspace",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The watches",
@@ -39630,6 +40448,16 @@
           },
           "403": {
             "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
             "content": {
               "application/json": {
                 "schema": {
@@ -39677,6 +40505,18 @@
         ],
         "summary": "Add a watch",
         "description": "`value` is the usergroup id, the broadcast word, the keyword or the channel id; the label is resolved from Slack when absent.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered"
+            },
+            "required": false,
+            "description": "1 to 200 characters; a retry with the same key and body answers what the first request answered",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -39684,6 +40524,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "workspace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
                   "kind": {
                     "type": "string",
                     "enum": [
@@ -39764,6 +40609,16 @@
           },
           "403": {
             "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
             "content": {
               "application/json": {
                 "schema": {
@@ -40040,6 +40895,17 @@
             "description": "`7d` or `30d`",
             "name": "since",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "T0123ABCD",
+              "description": "The workspace (team id); without it, every one"
+            },
+            "required": false,
+            "description": "The workspace (team id); without it, every one",
+            "name": "workspace",
+            "in": "query"
           }
         ],
         "responses": {
@@ -40075,6 +40941,16 @@
           },
           "403": {
             "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
             "content": {
               "application/json": {
                 "schema": {
@@ -40199,6 +41075,19 @@
         ],
         "summary": "The workspace's usergroups",
         "description": "From `usergroups.list`, cached ten minutes, for the watch popup's autocomplete.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "T0123ABCD",
+              "description": "The workspace (team id); without it, every one"
+            },
+            "required": false,
+            "description": "The workspace (team id); without it, every one",
+            "name": "workspace",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The usergroups",
@@ -40233,6 +41122,16 @@
               }
             }
           },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The card or item is not in a state that allows this",
             "content": {
@@ -40245,6 +41144,16 @@
           },
           "415": {
             "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -40274,6 +41183,19 @@
         ],
         "summary": "The channels you are in",
         "description": "Cached ten minutes.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "T0123ABCD",
+              "description": "The workspace (team id); without it, every one"
+            },
+            "required": false,
+            "description": "The workspace (team id); without it, every one",
+            "name": "workspace",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The channels",
@@ -40308,6 +41230,16 @@
               }
             }
           },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The card or item is not in a state that allows this",
             "content": {
@@ -40320,6 +41252,16 @@
           },
           "415": {
             "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -48534,6 +49476,9 @@
                                 },
                                 "permalink": {
                                   "type": "string"
+                                },
+                                "workspace": {
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -50040,6 +50985,9 @@
                                     "type": "string"
                                   },
                                   "permalink": {
+                                    "type": "string"
+                                  },
+                                  "workspace": {
                                     "type": "string"
                                   }
                                 },

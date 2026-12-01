@@ -16,6 +16,7 @@ import type { Datadog } from "./datadog.ts";
 import { issueId, siteName } from "../domain/jira-site.ts";
 import { type Jira, JiraError, type JiraIssue, jiraWhy } from "./jira.ts";
 import type { Sentry } from "./sentry.ts";
+import { CLEARED } from "../domain/slack-text.ts";
 import type { RawMessage, Slack } from "./slack.ts";
 
 const INCIDENTS_DIR = "incidents";
@@ -118,6 +119,27 @@ export class IncidentJob {
     const next = { ...held, ...patch };
     await this.save(next);
     return next;
+  }
+
+  /** Takes the words Slack gave out of the incidents resolved before `before`: the Slack signals' title and summary, their timeline lines, and the title
+   *  when a Slack message started it. The times, the severity, the breach assessment and its clocks, and what other tools said stay: they are the
+   *  record of the incident. Answers how many changed. */
+  async clearSlack(before: Date): Promise<number> {
+    const clear = (text: string) => (text === "" ? text : CLEARED);
+    let changed = 0;
+    for (const incident of await this.list()) {
+      if (incident.status !== "resolved" || incident.resolvedAt === null || !(Date.parse(incident.resolvedAt) < before.getTime())) continue;
+      const next: Incident = {
+        ...incident,
+        title: incident.signals[0]?.source === "slack" ? clear(incident.title) : incident.title,
+        signals: incident.signals.map((s) => (s.source === "slack" ? { ...s, title: clear(s.title), summary: clear(s.summary) } : s)),
+        timeline: incident.timeline.map((t) => (t.source === "slack" ? { ...t, text: clear(t.text) } : t)),
+      };
+      if (JSON.stringify(next) === JSON.stringify(incident)) continue;
+      await this.save(next);
+      changed++;
+    }
+    return changed;
   }
 
   /** One pass; one already running is joined, not doubled. */

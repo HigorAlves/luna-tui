@@ -24,7 +24,7 @@ import type { Incident } from "../domain/incident.ts";
 import type { Machine } from "./machine.ts";
 
 export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "changeEvidence" | "accessReview" | "incidentJob" | "questionnaires" | "vulns" | "statusReport" | "compliance"> {
-  const { config, db, github, engineBudgets, slackApi, slackSender, packRuns, backlog, knownRepos } = m;
+  const { config, db, github, engineBudgets, packRuns, backlog, knownRepos } = m;
   /** The manager's drafts (RFC 0008): pages wait for a tap, and an approve writes them to the repository's wiki. The evidence job's one model call is the `change_exceptions` pack through PackRuns. */
   const complianceDrafts = new ComplianceDrafts({ stateDir: config.stateDir });
   // An approve a crash cut short left its draft in `posting`, which nothing takes back: put it back to waiting, as a failed approve would.
@@ -71,7 +71,7 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
       return m.live.has("jira") && m.settings.enabled("jira") ? { port: m.jira.incidents, jql: config.incidents.jiraJql } : undefined;
     },
     get slack() {
-      return config.incidents.slackChannel && m.live.has("slack") && m.settings.enabled("slack") ? { port: slackApi, channel: config.incidents.slackChannel } : undefined;
+      return m.slack.hub.enabled ? (m.slack.hub.incidentSource() ?? undefined) : undefined;
     },
   };
   /** The breach assessment runs when an incident starts and again when it resolves, the answer may change; a failed one is kept on the incident as its error. */
@@ -117,7 +117,7 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
     postmortem: { has: async (id) => (await complianceDrafts.get(`postmortem:${id}`)) !== null, run: async (incident) => (await writePostmortem(incident)) !== null },
   });
   const questionnaires = new Questionnaires({
-    slack: slackApi,
+    slack: (workspace) => m.slack.hub.portOf(workspace),
     jira: (site) => m.jira.client(site),
     wiki: wiki,
     drafts: complianceDrafts,
@@ -186,13 +186,11 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
         repos: complianceRepos,
         wikiRepo: config.managerWikiRepo,
         // The post goes out as the person, with the Slack user token: with none, approve would fail on it, so the report is wiki only.
-        get slackChannel() {
-          return m.live.has("slack") ? config.statusReport.slackChannel : null;
-        },
+        slackChannel: () => m.slack.hub.statusReport(),
         day: config.statusReport.day,
         stateDir: config.stateDir,
       })
     : null;
-  const compliance = { questionnaires, drafts: complianceDrafts, publisher: compliancePublisher({ drafts: complianceDrafts, wiki, handlers: { access_slices: accessSlicesWriter({ wiki, stateDir: config.stateDir }), jira_actions: jiraActionsWriter({ jira: (site) => m.jira.actionItems(site), stateDir: config.stateDir }), github_release: githubReleaseWriter(github), ...questionnaireWriters({ wiki, sender: slackSender, jira: (site) => m.jira.client(site), stateDir: config.stateDir }) } }), evidence: changeEvidence, access: accessReview, repos: complianceRepos, incidents: incidentJob, vulns, releaseNotes, ...(statusReport ? { status: statusReport } : {}) };
+  const compliance = { questionnaires, drafts: complianceDrafts, publisher: compliancePublisher({ drafts: complianceDrafts, wiki, handlers: { access_slices: accessSlicesWriter({ wiki, stateDir: config.stateDir }), jira_actions: jiraActionsWriter({ jira: (site) => m.jira.actionItems(site), stateDir: config.stateDir }), github_release: githubReleaseWriter(github), ...questionnaireWriters({ wiki, sender: (workspace) => m.slack.hub.doorOf(workspace), jira: (site) => m.jira.client(site), stateDir: config.stateDir }) } }), evidence: changeEvidence, access: accessReview, repos: complianceRepos, incidents: incidentJob, vulns, releaseNotes, ...(statusReport ? { status: statusReport } : {}) };
   return { incidentSources, changeEvidence, accessReview, incidentJob, questionnaires, vulns, statusReport, compliance };
 }

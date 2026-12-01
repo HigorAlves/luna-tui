@@ -12,22 +12,12 @@ import { createJiraTriager } from "../application/stages/jira-intake-runner.ts";
 import { JiraSettings } from "@hardness/contracts";
 import type { TaskRow } from "../domain/task.ts";
 import { type JiraArea, jiraArea } from "./areas/jira.ts";
+import { later } from "./later.ts";
 import type { Machine } from "./machine.ts";
 
 /** Every Jira credential there is, the environment's included. */
 export const jiraCredentials = (m: Pick<Machine, "serviceCredentials">): JiraCredential[] =>
   m.serviceCredentials.active("jira").flatMap((c) => (c.site && c.email ? [{ id: c.id, site: c.site, email: c.email, token: mainSecret(c)!, cloudId: c.cloudId, tokenExpiresAt: c.expiresAt }] : []));
-
-/** A part's methods, read from it at each call: it may be built later than this. */
-function later<T extends object>(part: () => T): T {
-  return new Proxy({} as T, {
-    get: (_, key) =>
-      (...args: unknown[]) => {
-        const target = part();
-        return Reflect.apply(Reflect.get(target, key, target) as (...given: unknown[]) => unknown, target, args);
-      },
-  });
-}
 
 export function buildJira(m: Machine): JiraArea {
   const { config, policies, repoMap, agentDeps, bus } = m;

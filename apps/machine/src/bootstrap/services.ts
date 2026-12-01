@@ -36,10 +36,10 @@ export interface StackDeps {
   defaultBranch: (repoPath: string, slug?: string) => Promise<string | null>;
 }
 
-export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stubs" | "watcher" | "factProposer" | "economy" | "graph" | "engineSpend" | "raiseAlert" | "engineBudgets" | "credentials" | "triageSignals" | "planDecisions" | "designDecisions" | "buildDecisions" | "verifyDecisions" | "evidenceDecisions" | "shipDecisions" | "stackDeps" | "slackApi" | "repoMap"> {
+export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stubs" | "watcher" | "factProposer" | "economy" | "graph" | "engineSpend" | "raiseAlert" | "engineBudgets" | "credentials" | "triageSignals" | "planDecisions" | "designDecisions" | "buildDecisions" | "verifyDecisions" | "evidenceDecisions" | "shipDecisions" | "stackDeps" | "repoMap"> {
   const { config, db, policies } = m;
   /** One port per service for every call the machine makes; without a credential each call says so (`live.ts`). */
-  const { github, slack: slackApi } = m.live;
+  const { github } = m.live;
   if (!m.live.has("github")) console.warn("no GitHub credential (GITHUB_TOKEN, GH_TOKEN, or one stored through the API): every GitHub call will fail with that reason until one is set");
 
   const bus = new Bus();
@@ -109,5 +109,5 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
   const shipDecisions: { decide: ShipDecide | null } = { decide: null };
   /** Where each `owner/name` lives on this machine, for GitHub intake and the PR inbox alike. */
   const repoMap = new RepoMap({ map: config.repoMap, reposDir: config.reposDir, file: join(config.stateDir, "repo-links.json") });
-  return { github, bus, stubs, watcher, factProposer, economy, graph, engineSpend, raiseAlert, engineBudgets, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps, slackApi, repoMap };
+  return { github, bus, stubs, watcher, factProposer, economy, graph, engineSpend, raiseAlert, engineBudgets, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps, repoMap };
 }

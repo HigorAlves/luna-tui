@@ -38,9 +38,6 @@ import type { RepoMap } from "../application/repo-map.ts";
 import type { ServiceCredentials } from "../application/service-credentials.ts";
 import type { Settings } from "../application/settings.ts";
 import type { SlaClocks } from "../application/sla.ts";
-import type { SlackInbox } from "../application/slack-inbox.ts";
-import type { SlackSender } from "../application/slack-send.ts";
-import type { Slack } from "../application/slack.ts";
 import type { StackDeps } from "./services.ts";
 import type { Decide } from "../application/stages/check-decide.ts";
 import type { RetroFacts } from "../application/stages/memory.ts";
@@ -54,11 +51,12 @@ import type { ThreadReplies } from "../application/threads.ts";
 import type { TicketEvents } from "../application/ticket-events.ts";
 import type { TicketMachine } from "../application/ticket-machine.ts";
 import type { Vulns } from "../application/vulns.ts";
-import type { PgSlackStore } from "../adapters/persistence/slack-store.ts";
 import type { TaskRow } from "../domain/task.ts";
 import type { Config } from "../config.ts";
 import type { BudgetAlert, EvidenceContext, Task, TaskState } from "@hardness/contracts";
+import type { SlackStore } from "../application/slack-store.ts";
 import type { JiraArea } from "./areas/jira.ts";
+import type { slackArea } from "./areas/slack.ts";
 import type { ticketStores } from "./areas/tickets.ts";
 import type { LivePorts } from "./live.ts";
 import type { mcpFactory } from "./mcp.ts";
@@ -102,7 +100,6 @@ export interface Machine {
 
   // services.ts
   github: GitHub;
-  slackApi: Slack;
   bus: Bus;
   stubs: StubStages;
   watcher: StreamWatcher;
@@ -160,11 +157,10 @@ export interface Machine {
   prTasks: NonNullable<AppDeps["prTasks"]>;
 
   // slack.ts
-  slackStore: PgSlackStore;
-  slackSender: SlackSender;
+  slack: ReturnType<typeof slackArea>;
+  slackStore: SlackStore;
   conversationDrafts: ConversationDrafts;
   triager: ReturnType<typeof createSlackTriager> | null;
-  slackInbox: SlackInbox;
 
   // packs.ts
   qaImageReady: boolean;

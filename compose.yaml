@@ -101,6 +101,7 @@ services:
       LMNR_HTTP_PORT: ${LMNR_HTTP_PORT:-8000}
       LMNR_GRPC_PORT: ${LMNR_GRPC_PORT:-8001}
       MACHINE_TRACES: ${MACHINE_TRACES:-}
+      MACHINE_TRACES_SLACK_TEXT: ${MACHINE_TRACES_SLACK_TEXT:-}
       # The rest of what the machine reads (docs/configuration.md "Environment"): empty is unset, so each keeps its own default.
       # Left out on purpose: the engines' keys (`~/.config/hardness` is mounted below, so a key exported in your shell for something else never
       # becomes what Luna spends), GITHUB_TOKEN (GH_TOKEN above is the one git uses too), and MACHINE_SANDBOX_POLICY and MACHINE_MCP_SERVERS

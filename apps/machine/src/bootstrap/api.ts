@@ -18,7 +18,7 @@ import { tracingOf } from "../application/telemetry.ts";
 import type { Machine } from "./machine.ts";
 
 export function buildApp(m: Machine): ReturnType<typeof createApp> {
-  const { config, db, policies, telemetry, bus, stubs, watcher, economy, graph, engineBudgets, credentials, repoMap, stubReason, checksExec, proofRig, agentDeps, pulls, prDesk, prTasks, slackInbox, packRuns, qaImageReady, mcpClients, jiraTasks, backlog, ticketMachine, knownRepos, compliance } = m;
+  const { config, db, policies, telemetry, bus, stubs, watcher, economy, graph, engineBudgets, credentials, repoMap, stubReason, checksExec, proofRig, agentDeps, pulls, prDesk, prTasks, packRuns, qaImageReady, mcpClients, jiraTasks, backlog, ticketMachine, knownRepos, compliance } = m;
   /** A person approves the exact base the repository's luna.yaml (on the user's checkout) names now, or the exact key of the Dockerfile its devcontainer builds now; any other is refused. */
   const approveBase = async (repo: string, base: string): Promise<{ ok: true } | { ok: false; reason: string }> => {
     if (!agentDeps) return { ok: false, reason: "repository images are off on this machine" };
@@ -71,7 +71,7 @@ export function buildApp(m: Machine): ReturnType<typeof createApp> {
     stubs,
     pulls,
     prTasks,
-    slack: slackInbox,
+    slack: m.slack.hub,
     jira: jiraTasks,
     ...(packRuns ? { runs: packRuns } : {}),
     ...(checksExec && proofRig ? { configProofs: new ConfigProofs({ exec: checksExec, rig: proofRig, gitIdentity, machinePolicy: config.sandboxPolicy }) } : {}),

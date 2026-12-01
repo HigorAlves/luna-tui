@@ -40,6 +40,10 @@ import { AddBudgets1795330000000 } from "./1795330000000-AddBudgets.ts";
 import { EnsureIdempotencyKeys1795340000000 } from "./1795340000000-EnsureIdempotencyKeys.ts";
 import { AddGitHubPicks1795400000000 } from "./1795400000000-AddGitHubPicks.ts";
 import { AddTicketSite1795500000000 } from "./1795500000000-AddTicketSite.ts";
+import { AddSlackWorkspaces1795600000000 } from "./1795600000000-AddSlackWorkspaces.ts";
+import { AddSlackLearned1795610000000 } from "./1795610000000-AddSlackLearned.ts";
+import { AddSlackItemUndo1795620000000 } from "./1795620000000-AddSlackItemUndo.ts";
+import { AddSlackClearedCards1795630000000 } from "./1795630000000-AddSlackClearedCards.ts";
 
 export const MIGRATIONS: Function[] = [
   Init1792712166445,
@@ -83,4 +87,8 @@ export const MIGRATIONS: Function[] = [
   EnsureIdempotencyKeys1795340000000,
   AddGitHubPicks1795400000000,
   AddTicketSite1795500000000,
+  AddSlackWorkspaces1795600000000,
+  AddSlackLearned1795610000000,
+  AddSlackItemUndo1795620000000,
+  AddSlackClearedCards1795630000000,
 ];

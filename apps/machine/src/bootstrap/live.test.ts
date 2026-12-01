@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { DomainLoops } from "../application/domain-loops.ts";
 import { GitHubPulls } from "../application/pulls.ts";
 import { ServiceCredentials } from "../application/service-credentials.ts";
-import { NoSlackTokenError } from "../application/slack.ts";
 import type { StreamMessage } from "@hardness/contracts";
 import type { Config } from "../config.ts";
 import { memoryCredentials } from "../test/credentials.ts";
@@ -74,34 +73,14 @@ describe("livePorts", () => {
   it("sends each credential to its own host alone", async () => {
     const { calls, doFetch } = fake((call) => json(call.host === "slack.com" ? { ok: true, user_id: "U1", user: "ada" } : call.host === "acme.atlassian.net" ? { accountId: "a" } : { login: "ada" }));
     const live = livePorts(credentialsOf(ALL), { fetch: doFetch });
-    await live.slack.me();
     await live.github.viewer("o/a").catch(() => {});
-    expect(new Set(calls.map((c) => `${c.host} ${c.authorization.split(" ")[0]?.toLowerCase()}`))).toEqual(new Set(["slack.com bearer", "api.github.com token"]));
+    expect(new Set(calls.map((c) => `${c.host} ${c.authorization.split(" ")[0]?.toLowerCase()}`))).toEqual(new Set(["api.github.com token"]));
     expect(calls.filter((c) => c.host !== "api.github.com").some((c) => c.authorization.includes(A))).toBe(false);
   });
 
-  it("says why when there is none, then works once one is stored, on the same port object", async () => {
-    const { doFetch } = fake(() => json({ ok: true, user_id: "U1", user: "ada", accountId: "a" }));
-    const credentials = credentialsOf(NONE);
-    const live = livePorts(credentials, { fetch: doFetch });
-    const { slack } = live;
-    await expect(slack.me()).rejects.toBeInstanceOf(NoSlackTokenError);
-    await credentials.create({ kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: "jira-0123456789abcdef", expiresAt: "2027-01-31" });
-    await credentials.create({ kind: "slack", userToken: "xoxp-0123456789abcdef", appToken: "xapp-0123456789abcdef" });
-    for (const kind of ["jira", "slack"] as const) {
-      expect(live.stale(kind)).toBe(true);
-      live.apply(kind);
-      expect(live.stale(kind)).toBe(false);
-    }
-    expect((await slack.me()).id).toBe("U1");
-    expect([live.appToken(), live.botToken()]).toEqual(["xapp-0123456789abcdef", null]);
-  });
-
-  it("does not follow a redirect with a token, and follows none at all for Slack", async () => {
+  it("does not follow a redirect with a token", async () => {
     const { calls, doFetch } = fake(() => new Response(null, { status: 302, headers: { location: "https://evil.example.com/" } }));
     const live = livePorts(credentialsOf(ALL), { fetch: doFetch });
-    await expect(live.slack.me()).rejects.toThrow();
-    expect(new Set(calls.map((c) => c.host))).toEqual(new Set(["slack.com"]));
     await live.github.viewer("o/a").catch(() => {});
     expect(calls.some((c) => c.host === "api.github.com")).toBe(true);
     expect(calls.filter((c) => c.host === "evil.example.com" && c.authorization !== "")).toEqual([]);

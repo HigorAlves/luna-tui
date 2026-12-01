@@ -54,6 +54,9 @@ export interface RunSpan {
   event(name: string, payload?: Record<string, unknown>): void;
   /** The backend's trace id for this run, once started; null when nothing is traced. */
   traceId(): string | null;
+  /** This run reads Slack text (a conversation's, or a card's that came from Slack): from here on the span carries ids and lengths, never text, and no
+   *  container is handed it, unless the person opted in (`MACHINE_TRACES_SLACK_TEXT=on`). Called before `childEnv` and `end`. */
+  holdsSlackText(): void;
   /** What a child process (the stage container) needs in its environment to continue this run's
    *  trace: the backend's address and key and the serialized parent span. Empty when nothing is traced. */
   childEnv(): Record<string, string>;
@@ -144,7 +147,7 @@ export interface Telemetry {
   flush(): Promise<void>;
 }
 
-const NO_SPAN: RunSpan = { event: () => {}, traceId: () => null, childEnv: () => ({}), end: () => Promise.resolve() };
+const NO_SPAN: RunSpan = { event: () => {}, holdsSlackText: () => {}, traceId: () => null, childEnv: () => ({}), end: () => Promise.resolve() };
 const NO_EVALUATION: Evaluation = { id: null, record: () => Promise.resolve(), finish: () => Promise.resolve() };
 
 /** The telemetry of a machine with no backend configured: every call answers, nothing is kept. */

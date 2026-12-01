@@ -8,7 +8,7 @@ import { ZodError } from "zod";
 
 import { type Credentials, CredentialWaitError, NoCredentialError } from "../adapters/credentials/index.ts";
 import type { SandboxResult, SandboxRun } from "../adapters/docker/docker.ts";
-import { withTask } from "./task-scope.ts";
+import { holdSlackText, withSlackText, withTask } from "./task-scope.ts";
 import { type RunEnd, type RunStart, type Telemetry, noTelemetry } from "./telemetry.ts";
 import { EngineNotAllowedError, LOGIN_BUSY_WAIT_MS, NotOnDemandError, PACK_RUNS_DIR, type PackRunRecord, PackRuns, QueueFullError, ownCalls, RunAbortedError, RunCredentialBusyError, RunFailedError, RunNoCredentialError, RunOverBudgetError, RunRateLimitedError } from "./pack-runs.ts";
 
@@ -62,7 +62,7 @@ function recordingTelemetry() {
     run: (start) => {
       const span = { start, events: [] as Array<{ name: string; payload?: Record<string, unknown> }>, end: null as RunEnd | null };
       spans.push(span);
-      return { event: (name, payload) => void span.events.push({ name, payload }), traceId: () => "t", childEnv: () => ({ LMNR_SPAN_CONTEXT: "ctx-1" }), end: async (end) => void (span.end = end) };
+      return { event: (name, payload) => void span.events.push({ name, payload }), traceId: () => "t", holdsSlackText: () => {}, childEnv: () => ({ LMNR_SPAN_CONTEXT: "ctx-1" }), end: async (end) => void (span.end = end) };
     },
   };
   return { telemetry, spans };
@@ -110,7 +110,7 @@ describe("PackRuns", () => {
     const telemetry: Telemetry = {
       ...noTelemetry(),
       mode: "host",
-      run: () => ({ event: () => {}, traceId: () => null, childEnv: () => ({}), end: async (end) => void seenAtEnd.push(existsSync(end.transcriptPath!.replace(/transcript\.log$/, ""))) }),
+      run: () => ({ event: () => {}, traceId: () => null, holdsSlackText: () => {}, childEnv: () => ({}), end: async (end) => void seenAtEnd.push(existsSync(end.transcriptPath!.replace(/transcript\.log$/, ""))) }),
     };
     await runs(fakeSandbox(output()), { telemetry }).run({ pack: "chat_triage", context: { chat } }, null, undefined, { own: true });
     expect(seenAtEnd).toEqual([true]);
@@ -604,9 +604,43 @@ describe("decision records", () => {
     const relation = { related: { choice: "none", confidence: 0.9 }, new_work: { value: true, p: 0.9 } };
     const host = (): { telemetry: Telemetry; ends: RunEnd[] } => {
       const ends: RunEnd[] = [];
-      const telemetry: Telemetry = { ...noTelemetry(), mode: "host", run: () => ({ event: () => {}, traceId: () => null, childEnv: () => ({}), end: async (end) => void ends.push(end) }) };
+      const telemetry: Telemetry = { ...noTelemetry(), mode: "host", run: () => ({ event: () => {}, traceId: () => null, holdsSlackText: () => {}, childEnv: () => ({}), end: async (end) => void ends.push(end) }) };
       return { telemetry, ends };
     };
+
+    it.each([
+      ["a conversation, private or not", { pack: "conversation_relation" as const, context: { conversation: { ...conversation, private: false } } }, relation],
+      ["a batch of messages", { pack: "chat_triage" as const, context: { chat } }, undefined],
+    ])("marks the span of %s before its container starts, whatever the mode", async (_what, request, answer) => {
+      for (const mode of ["host", "full"] as const) {
+        const order: string[] = [];
+        const telemetry: Telemetry = { ...noTelemetry(), mode, run: () => ({ event: () => {}, traceId: () => null, holdsSlackText: () => void order.push("marked"), childEnv: () => (order.push("env"), {}), end: async () => void order.push("end") }) };
+        await runs(fakeSandbox(output(answer ? { answer } : {})), { telemetry }).run(request as never, "intake", undefined, { own: true });
+        expect(order[0]).toBe("marked");
+      }
+    });
+
+    it("marks the span of any pack asked while a card from Slack is worked, and of no other", async () => {
+      const marked: string[] = [];
+      const telemetry: Telemetry = { ...noTelemetry(), mode: "host", run: (start) => ({ event: () => {}, traceId: () => null, holdsSlackText: () => void marked.push(start.pack!), childEnv: () => ({}), end: async () => {} }) };
+      const r = runs(fakeSandbox(output({ answer: { worth: { value: true, p: 0.9 } } })), { telemetry });
+      const ask = () => r.run({ pack: "worth_learning", engine: "claude:haiku", context: { ship: retro } }, "ship", undefined, { own: true });
+      await ask();
+      await withTask("t1", ask);
+      expect(marked).toEqual([]);
+      await withTask("t1", () => (holdSlackText(), ask()));
+      await withSlackText(ask);
+      expect(marked).toEqual(["worth_learning", "worth_learning"]);
+      await withTask("t2", ask);
+      expect(marked.length).toBe(2);
+    });
+
+    it("never logs, records or throws what a failed run said of a conversation", async () => {
+      const lines: string[] = [];
+      const failed = runs(fakeSandbox(output({ ok: false, answer: null, summary: "marta: fire Bob on friday" })), { log: (line) => void lines.push(line) });
+      await expect(failed.run({ pack: "conversation_relation", context: { conversation } }, "intake", undefined, { own: true })).rejects.toThrow("the run gave no answer");
+      expect(JSON.stringify([lines, records])).not.toContain("fire Bob");
+    });
 
     it("attaches no transcript for a private conversation's call, in host mode", async () => {
       const { telemetry, ends } = host();

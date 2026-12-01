@@ -1,48 +1,12 @@
 // The GitHub, Jira and Slack loops: which there are, when each can run, and what a changed credential or setting does to them.
 import type { CredentialKind } from "@hardness/contracts";
 
-import { SocketMode } from "../adapters/slack/socket-mode.ts";
 import { type DomainLoop, DomainLoops } from "../application/domain-loops.ts";
 import type { Fence } from "../application/fence.ts";
 import { GitHubIntake } from "../application/intake.ts";
 import { MINUTE_MS } from "../application/ticker.ts";
 import { hotSwap } from "./hot-swap.ts";
 import type { Machine } from "./machine.ts";
-
-/** A loop whose class runs once: each start builds another. */
-function fresh<T extends { start(): void | Promise<void>; stop(): void }>(name: string, build: () => T, over: Partial<DomainLoop> = {}): DomainLoop {
-  let running: T | undefined;
-  return {
-    name,
-    start: () => {
-      running = build();
-      // A socket's first connect is not waited for: it keeps trying by itself.
-      void running.start();
-    },
-    stop: () => {
-      running?.stop();
-      running = undefined;
-    },
-    ...over,
-  };
-}
-
-/** Runs `post` at `HH:MM` local time, every day. */
-export function dailyAt({ hour, minute }: { hour: number; minute: number }, post: () => Promise<unknown>): { start(): void; stop(): void } {
-  let timer: NodeJS.Timeout | undefined;
-  const schedule = () => {
-    const now = new Date();
-    const next = new Date(now);
-    next.setHours(hour, minute, 0, 0);
-    if (next <= now) next.setDate(next.getDate() + 1);
-    timer = setTimeout(() => {
-      post().catch((error: unknown) => console.warn("slack inbox: digest failed", error));
-      schedule();
-    }, next.getTime() - now.getTime());
-    timer.unref();
-  };
-  return { start: schedule, stop: () => clearTimeout(timer) };
-}
 
 /** How long until a service that could not be reached is asked again who a credential is. */
 const FILL_AGAIN_MS = MINUTE_MS;
@@ -71,18 +35,6 @@ function githubLoops(m: Machine): DomainLoop[] {
   ];
 }
 
-function slackLoops(m: Machine): DomainLoop[] {
-  const { config, slackApi, slackInbox } = m;
-  const { digestAt } = config.slackInbox;
-  const ready = () => config.slackInbox.enabled && m.live.has("slack");
-  return [
-    poller("inbox", slackInbox, ready),
-    fresh("socket", () => new SocketMode({ openSocket: () => slackApi.openSocket(m.live.appToken() ?? ""), onEvent: (event) => slackInbox.handleSocketEvent(event), onState: (state) => slackInbox.setSocketState(state) }), { ready: () => ready() && m.live.appToken() !== null }),
-    // A digest under way is fenced with the inbox, which posts it.
-    ...(digestAt ? [fresh("digest", () => dailyAt(digestAt, () => slackInbox.postDigest()), { ready, fence: slackInbox.fence })] : []),
-  ];
-}
-
 /** The linked issues' watch and each repository's intake, over every site; the sync goes by settings/tickets (`areas/index.ts`). */
 const JIRA_NAMES: Record<string, string> = { "jira watch": "issue watch", "jira intake": "intake" };
 function jiraLoops(m: Machine): DomainLoop[] {
@@ -93,7 +45,7 @@ function jiraLoops(m: Machine): DomainLoop[] {
 /** Built before the API serves, so a change that comes with its first request is not missed. */
 export function buildDomains(m: Machine): { start: () => Promise<void>; stop: () => Promise<void>; running: () => Record<CredentialKind, string[]> } {
   const of = (kind: CredentialKind, loops: DomainLoop[]) => new DomainLoops({ name: kind, enabled: () => m.settings.enabled(kind), loops });
-  const loops = { github: of("github", githubLoops(m)), jira: of("jira", jiraLoops(m)), slack: of("slack", slackLoops(m)) };
+  const loops = { github: of("github", githubLoops(m)), jira: of("jira", jiraLoops(m)), slack: of("slack", []) };
   const apply = (kind: CredentialKind) => {
     m.live.apply(kind);
     if (kind === "github") {
@@ -109,7 +61,8 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
   /** Who the credential is: asked again after a while when the service could not be reached, as long as the area is on. */
   const fill = (kind: CredentialKind): void => {
     clearTimeout(again.get(kind));
-    if (stopped || !m.settings.enabled(kind)) return;
+    // Slack's hub asks each workspace by itself.
+    if (stopped || kind === "slack" || !m.settings.enabled(kind)) return;
     void m.serviceCredentials.fill(kind).then(
       (asked) => {
         if (asked !== "again" || stopped) return;
@@ -131,6 +84,7 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
   return {
     start: async () => {
       for (const [kind, domain] of all) {
+        if (kind === "slack") continue;
         await domain.reconcile();
         fill(kind as CredentialKind);
         const why = m.settings.enabled(kind as CredentialKind) ? "no credential, or turned off in the environment" : m.settings.undecided().includes(kind as CredentialKind) ? `undecided until a credential is there, or PATCH /settings/${kind}` : `off in its settings (PATCH /settings/${kind})`;
@@ -138,7 +92,7 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
       }
       if (m.settings.enabled("github") && m.config.githubPrs.enabled) console.log(`github prs: polling every open PR involving you every ${m.config.githubPrs.intervalMs / 1000}s, every open PR in your repos every ${m.config.githubPrs.allIntervalMs / 1000}s`);
     },
-    running: () => ({ github: loops.github.names, jira: loops.jira.names, slack: loops.slack.names }),
+    running: () => ({ github: loops.github.names, jira: loops.jira.names, slack: m.slack.hub.running }),
     stop: async () => {
       stopped = true;
       for (const timer of again.values()) clearTimeout(timer);

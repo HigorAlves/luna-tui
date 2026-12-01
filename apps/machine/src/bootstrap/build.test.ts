@@ -46,7 +46,7 @@ function world() {
   const doFetch = (async (input: string, init: RequestInit = {}) => {
     const url = new URL(input);
     calls.push({ host: url.host, path: url.pathname, authorization: new Headers(init.headers).get("authorization") ?? "" });
-    if (url.host === "slack.com") return json({ ok: true, user_id: "U1", user: "ada", team_id: "T1", team: "Acme", channels: [], usergroups: [], messages: { matches: [] } });
+    if (url.host === "slack.com") return json({ ok: true, user_id: "U1", user: "ada", ...(new Headers(init.headers).get("authorization")?.includes("second") ? { team_id: "T2", team: "Beta" } : { team_id: "T1", team: "Acme" }), channels: [], usergroups: [], messages: { matches: [] } });
     if (url.host.endsWith("atlassian.net")) return json({ accountId: "a1", displayName: "Ada", timeZone: null, issues: [] });
     if (url.pathname === "/graphql") return json({ data: { viewer: { login: "ada", organizations: { nodes: [] } }, search: { nodes: [], issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } });
     if (/\/commits\/.*\/check-runs$/.test(url.pathname)) return json({ total_count: 1, check_runs: [{ name: "test", status: "completed", conclusion: "success", html_url: "https://github.com/acme/web/runs/1" }] });
@@ -90,7 +90,9 @@ const JIRA = { MACHINE_JIRA_SITE: "https://acme.atlassian.net", MACHINE_JIRA_EMA
 describe("the machine", () => {
   it("with the environment's credentials runs what ran before, reaches each service at its own host, and says who it is", async () => {
     const { m, domains, call, calls } = await machine({ GITHUB_TOKEN: OLD, MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789", MACHINE_SLACK_SCOPE: "all", MACHINE_GITHUB_POLL: "o/a", LUNA_VERSION: "v9", ...JIRA });
-    expect(domains.running()).toEqual({ github: ["pull requests", "PR watch", "issue intake"], jira: ["issue watch", "intake"], slack: ["inbox"] });
+    expect(domains.running()).toEqual({ github: ["pull requests", "PR watch", "issue intake"], jira: ["issue watch", "intake"], slack: [] });
+    // Its workspace is asked who it is first.
+    await vi.waitFor(() => expect(domains.running().slack).toEqual(["T1"]));
     await until(() => ["api.github.com", "slack.com", "acme.atlassian.net"].every((host) => calls.some((c) => c.host === host)));
     await until(() => m.serviceCredentials.list().every((credential) => credential.identity !== null));
     expect(m.serviceCredentials.list().map((c) => c.identity)).toMatchObject([{ login: "ada" }, { accountId: "a1" }, { teamId: "T1" }]);
@@ -145,9 +147,10 @@ describe("the machine", () => {
 
   it("reads no incident from a service whose area is off", async () => {
     const { m } = await machine({ MACHINE_INCIDENT_SLACK_CHANNEL: "C0123", MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789", ...JIRA });
-    expect([m.incidentSources.jira !== undefined, m.incidentSources.slack !== undefined]).toEqual([true, true]);
-    await m.settings.patch("jira", 1, { enabled: false });
-    await m.settings.patch("slack", 1, { enabled: false });
+    // The environment's channel is the workspace's own, once it said which it is.
+    await vi.waitFor(() => expect([m.incidentSources.jira !== undefined, m.incidentSources.slack !== undefined]).toEqual([true, true]));
+    for (const area of ["jira", "slack"] as const) await m.settings.patch(area, m.settings.get(area).rev, { enabled: false });
+    await vi.waitFor(() => expect(m.slack.hub.enabled).toBe(false));
     expect([m.incidentSources.jira, m.incidentSources.slack]).toEqual([undefined, undefined]);
   });
 
@@ -205,14 +208,35 @@ describe("the machine", () => {
     await stop();
   });
 
-  it("triages no Slack message while the area is off, though a person refreshes the list", async () => {
-    const { m } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" });
-    await m.settings.patch("slack", 1, { enabled: false });
-    const off = await machine();
-    const queue = (off.m.slackInbox as unknown as { triageQueue: Map<string, unknown>; triaging: unknown });
-    queue.triageQueue.set("C1:1.1", { floor: null, failures: 0, notBefore: 0 });
-    await off.m.slackInbox.pollOnce(true);
-    expect([queue.triaging, queue.triageQueue.size]).toEqual([null, 1]);
+  it("polls no workspace while the area is off, though a person refreshes the list, and polls it once it is on", async () => {
+    const { m, call, calls, domains } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" });
+    await vi.waitFor(() => expect(domains.running().slack).toEqual(["T1"]));
+    expect(await call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(m.settings.get("slack").rev) })).toMatchObject({ status: 200 });
+    await vi.waitFor(() => expect(domains.running().slack).toEqual([]));
+    await m.slack.hub.settled();
+    const before = calls.length;
+    expect((await call("POST", "/slack/refresh")).status).toBe(200);
+    expect(calls.slice(before)).toEqual([]);
+    expect(await call("PATCH", "/settings/slack", { enabled: true }, { "if-match": String(m.settings.get("slack").rev) })).toMatchObject({ status: 200 });
+    await vi.waitFor(() => expect(domains.running().slack).toEqual(["T1"]));
+  });
+
+  it("has every Slack workspace with its own token, refuses a write that names none, and a person's settings stay", async () => {
+    const { m, call, calls } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" });
+    await vi.waitFor(() => expect(m.slack.settings.current().imported?.workspace).toBe("T1"));
+    const { rev } = m.settings.get("slack");
+    expect(await call("PATCH", "/settings/slack", { values: { vips: ["ada"], workspaces: { T2: { vips: ["bo"] } } } }, { "if-match": String(rev) })).toMatchObject({ status: 200, body: { values: { vips: ["ada"], workspaces: { T2: { vips: ["bo"] } } } } });
+    await call("PUT", "/settings/credentials/env-slack", { kind: "slack", userToken: "xoxp-env-0123456789" });
+    expect((await call("POST", "/settings/credentials", { kind: "slack", userToken: "xoxp-second-0123456789" })).status).toBe(201);
+    await vi.waitFor(async () => expect(((await call("GET", "/slack/workspaces")).body as unknown as { workspaces: Array<{ id: string }> }).workspaces.map((w) => w.id).sort()).toEqual(["T1", "T2"]));
+    await vi.waitFor(() => expect(calls.filter((c) => c.host === "slack.com" && c.authorization.includes("second") && c.path.includes("conversations")).length).toBeGreaterThan(0));
+    expect(await call("POST", "/slack/watches", { kind: "keyword", value: "deploy" })).toMatchObject({ status: 409, body: { error: "workspace_required" } });
+    expect(await call("POST", "/slack/watches", { kind: "keyword", value: "deploy", workspace: "T2" })).toMatchObject({ status: 201, body: { workspace: "T2" } });
+    expect(m.slack.hub.senderFor(null)).toBeNull();
+    expect(m.slack.settings.current().vips).toEqual(["ada"]);
+    // Each credential knows whose it is, and no answer shows a secret.
+    expect(m.serviceCredentials.list().map((c) => (c.identity as { teamId?: string } | null)?.teamId).sort()).toEqual(["T1", "T2"]);
+    expect((await call("GET", "/slack/items")).text + (await call("GET", "/slack/workspaces")).text).not.toMatch(/xoxp-/);
   });
 
   it("mounts every area, stops though a pass is under way, and calls neither the database nor a service after that", async () => {

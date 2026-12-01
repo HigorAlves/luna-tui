@@ -20,10 +20,13 @@ export interface SlackMetricRow {
 /** One slack_triage run as recorded; the store assigns the id. */
 export type SlackTriageRunInput = Omit<SlackTriageRun, "id">;
 
+/** One workspace's rows, or every workspace's by id, as the store was made. */
 export interface SlackStore {
   /** Every open item, plus the ones done after `doneSince`. */
   items(doneSince: Date): Promise<SlackItemRow[]>;
   item(id: string): Promise<SlackItemRow | null>;
+  /** The thread at this root. With no workspace named (a card from before): the old-form row, or the one workspace's that has it; null when several do. */
+  thread(ref: { workspace: string | null; channel: string; root: string }): Promise<SlackItemRow | null>;
   /** Inserts or replaces by id. */
   save(rows: SlackItemRow[]): Promise<void>;
   /** The item whose `linked.taskId` is this card: the conversation a card came from. */

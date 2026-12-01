@@ -29,6 +29,7 @@ import { ensureClone } from "../adapters/git/clone.ts";
 import { commitAll, ensureWorktree, workspaceFor } from "../adapters/git/worktree.ts";
 import type { CloseReport } from "./close-task.ts";
 import { toStageRun } from "../adapters/http/serialize.ts";
+import { readsSlackText } from "./task-scope.ts";
 import { type RunEnd, type RunStart, type Telemetry, noTelemetry } from "./telemetry.ts";
 
 /** A telemetry that keeps what it was told. */
@@ -43,6 +44,7 @@ function recordingTelemetry() {
       return {
         event: (name, payload) => void span.events.push({ name, payload }),
         traceId: () => `trace-${spans.length}`,
+        holdsSlackText: () => {},
         childEnv: () => ({ LMNR_SPAN_CONTEXT: `ctx-${spans.length}` }),
         end: async (end) => void (span.end = end),
       };
@@ -1677,6 +1679,58 @@ describe("telemetry", () => {
     expect(typeof span.end!.durationMs).toBe("number");
     expect(traceEnvSeen).toEqual({ LMNR_SPAN_CONTEXT: "ctx-1" });
     await traced.shutdown();
+  });
+});
+
+describe("a card from Slack in a trace", () => {
+  const slack = { kind: "slack" as const, channel: "C1", ts: "17.5", permalink: "https://acme.slack.com/p1" };
+  /** Each span's calls in order, and whether the code inside the stage reads Slack text. */
+  function marking() {
+    const calls: Array<[string, string]> = [];
+    const telemetry: Telemetry = {
+      ...noTelemetry(),
+      mode: "full",
+      run: (start) => ({ event: (name) => void calls.push([start.stage!, name]), traceId: () => null, holdsSlackText: () => void calls.push([start.stage!, "marked"]), childEnv: () => (calls.push([start.stage!, "env"]), {}), end: async () => void calls.push([start.stage!, "end"]) }),
+    };
+    return { telemetry, calls };
+  }
+
+  it("is marked before a container could get the key, in every stage, and the packs asked inside know it", async () => {
+    const { telemetry, calls } = marking();
+    const inside: boolean[] = [];
+    const triage: StageRunner = async () => (inside.push(readsSlackText()), { outcome: "pass", detail: { summary: "x" } });
+    const traced = new Pipeline(db, (stage) => (stage === "triage" ? triage : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, telemetry });
+    const task = await traced.createTask({ title: "Login page", criteria: ["x"], source: slack });
+    await traced.start(task.id);
+    expect(calls.filter(([stage]) => stage === "triage").map(([, what]) => what).slice(0, 2)).toEqual(["marked", "env"]);
+    for (const stage of new Set(calls.map(([s]) => s))) expect(calls.filter(([s]) => s === stage)[0]![1], stage).toBe("marked");
+    expect(inside).toEqual([true]);
+    await traced.shutdown();
+  });
+
+  it("is not a card from anywhere else", async () => {
+    const { telemetry, calls } = marking();
+    const inside: boolean[] = [];
+    const triage: StageRunner = async () => (inside.push(readsSlackText()), { outcome: "pass", detail: { summary: "x" } });
+    const traced = new Pipeline(db, (stage) => (stage === "triage" ? triage : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, telemetry });
+    const task = await traced.createTask({ title: "Login page", criteria: ["x"], source: { kind: "github", repo: "o/a", number: 1, url: "https://github.com/o/a/issues/1" } });
+    await traced.start(task.id);
+    expect(calls.some(([, what]) => what === "marked")).toBe(false);
+    expect(inside).toEqual([false]);
+    await traced.shutdown();
+  });
+
+  it("is marked too when the duplicate check reads it, as the card or as a candidate", async () => {
+    const reads: boolean[] = [];
+    const decide = async () => (reads.push(readsSlackText()), { answer: {} as never });
+    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, dedup: { decide } });
+    const text = { title: "Checkout fails on the second attempt with a declined card", description: "Checkout fails on the second attempt with a declined card in production", criteria: ["x"], repoPath: "/r/a" };
+    const first = await p.createTask({ ...text, source: slack });
+    await p.start((await p.createTask(text)).id);
+    expect(reads).toEqual([true]);
+    await p.start(first.id);
+    expect(reads.slice(1)).not.toContain(false);
+    await p.shutdown();
   });
 });
 

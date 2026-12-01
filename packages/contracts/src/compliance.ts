@@ -25,6 +25,8 @@ const WikiPath = z
   .refine((path) => !path.split("/").includes(".."), "no .. segment");
 
 const SlackChannel = z.string().regex(/^[CDG][A-Z0-9]{2,}$/, "a Slack channel id");
+/** The team id of the workspace to post to; absent on a draft from before several workspaces, which needs the only one configured. */
+const SlackTeam = z.string().regex(/^[TE][A-Z0-9]{2,}$/, "a Slack team id").optional();
 const JiraProject = z.string().regex(/^[A-Z][A-Z0-9_]+$/, "a Jira project key");
 
 /** Where an approved draft goes. The publisher has one writer per kind:
@@ -37,8 +39,8 @@ const JiraProject = z.string().regex(/^[A-Z][A-Z0-9_]+$/, "a Jira project key");
  *  - `github_release`: the text as the body of a repo's release. */
 export const ComplianceTarget = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("wiki"), repo: Slug, path: WikiPath }),
-  z.object({ kind: z.literal("slack_thread"), channel: SlackChannel, ts: z.string().regex(/^\d+\.\d+$/, "a Slack message ts") }),
-  z.object({ kind: z.literal("slack_channel"), channel: SlackChannel }),
+  z.object({ kind: z.literal("slack_thread"), channel: SlackChannel, ts: z.string().regex(/^\d+\.\d+$/, "a Slack message ts"), workspace: SlackTeam }),
+  z.object({ kind: z.literal("slack_channel"), channel: SlackChannel, workspace: SlackTeam }),
   z.object({ kind: z.literal("jira_comment"), key: z.string().regex(/^[A-Z][A-Z0-9_]+-\d+$/, "a Jira issue key"), site: z.string().max(255).optional() }),
   z.object({ kind: z.literal("jira_actions"), project: JiraProject, site: z.string().max(255).optional() }),
   z.object({ kind: z.literal("answer_bank"), repo: Slug }),

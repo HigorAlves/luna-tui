@@ -19,15 +19,18 @@ import type { EventRow, TaskRow } from "../domain/task.ts";
 import type { Pipeline } from "./pipeline.ts";
 import { ShippedEvent, isShippedKind, shippedSummary } from "./ship-loop.ts";
 import type { Slack } from "./slack.ts";
-import { type Authority, SlackSender, standingOf, tapOfEvent } from "./slack-send.ts";
+import { type Authority, SlackSender, outcomeUnknown, standingOf, tapOfEvent } from "./slack-send.ts";
 import type { ConversationDrafts, DraftKind } from "./conversation-drafts.ts";
 import type { SlackStore } from "./slack-store.ts";
 import type { SlackItemRow } from "../domain/slack-item.ts";
+import { rootTsOf, slackRef } from "../domain/slack-ref.ts";
 import { cardOf } from "../domain/card-fields.ts";
 
 export interface SlackOptions {
   token: string;
   channel: string;
+  /** The workspace of the bot token; absent on an install from before several workspaces. */
+  workspace?: string;
   /** Tests pass a fake. */
   fetch?: typeof fetch;
 }
@@ -40,7 +43,12 @@ export interface ThreadRepliesOptions {
   allowed?: (where: "issue" | "slack") => boolean;
   /** Posts the issue comments. */
   github: GitHub;
-  slack?: SlackOptions;
+  /** The bot's token and channel; a function reads them at each use (the settings may name another, or none). */
+  slack?: SlackOptions | (() => SlackOptions | null);
+  /** The door of one workspace; null when it is not configured, and for no workspace named with several configured: nothing is posted then, anywhere. Takes the place of `sender` and `slackPort`. */
+  senderFor?: (workspace: string | null) => SlackSender | null;
+  /** `settings/slack.enabled`: off, the machine posts nothing by itself (a person's tap still does). Absent: on. */
+  slackOn?: () => boolean;
   /** Your Slack user token's port, read when a task ships (it is built after this class): the summary goes into the thread the task came from. Null or absent: nowhere to post. */
   slackPort?: () => Slack | null;
   /** The one door to Slack (tests share one to read what was written); built from the port when absent. */
@@ -48,11 +56,11 @@ export interface ThreadRepliesOptions {
   /** Where a card's outbound updates wait for a tap: drafts on the thread the card came from. */
   drafts?: ConversationDrafts;
   /** The conversation a card came from (`itemByTask`) and the threads attached to it (`item`). */
-  store?: Pick<SlackStore, "itemByTask" | "item" | "save">;
+  store?: Pick<SlackStore, "itemByTask" | "item" | "save"> & Partial<Pick<SlackStore, "thread">>;
   /** Whether the card's repository set `conversation.auto: on`: only then does the machine post by itself. Absent: off, failing closed. */
   autoOf?: (task: TaskRow) => boolean | Promise<boolean>;
   /** The repository that claims a channel (`ChannelClaims.repoOf`). A Slack-sourced card's unattended posts need the claimant to be the card's own repository; absent: none does, failing closed. */
-  claimedBy?: (channel: string) => string | null;
+  claimedBy?: (channel: string, workspace: string | null) => string | null;
 }
 
 /** What a gate asks of you, as the reply says it. */
@@ -72,7 +80,7 @@ export class ThreadReplies {
   private readonly pending = new Set<Promise<void>>();
   readonly fence = new Fence();
   /** Slack thread per task, once known; filled from `thread.opened` events after a restart. */
-  private readonly threads = new Map<string, string>();
+  private readonly threads = new Map<string, { ts: string; channel: string | null; workspace: string | null }>();
   /** PR urls already announced per task. */
   private readonly announced = new Map<string, Set<string>>();
 
@@ -155,10 +163,29 @@ export class ThreadReplies {
 
   /** Whether the machine may still write there by itself: asked again right before each write, as an area may be turned off while a reaction reads. */
   private may(where: "issue" | "slack"): boolean {
+    if (where === "slack" && !(this.options.slackOn?.() ?? true)) return false;
     return this.options.allowed?.(where) ?? true;
   }
 
-  private sender(): SlackSender | null {
+  private bot(): SlackOptions | null {
+    return (typeof this.options.slack === "function" ? this.options.slack() : this.options.slack) ?? null;
+  }
+
+  /** The Slack thread a card is told in: its own Slack source, or, for a ticket made from a Slack item by the new contract (source `luna`), that item's thread. The workspace is the item's, which Slack answered for. */
+  private async slackSource(task: TaskRow): Promise<{ channel: string; ts: string; workspace: string | null; item: SlackItemRow | null } | null> {
+    const source = task.source;
+    const item = async () => (this.options.store ? await this.options.store.itemByTask(task.id) : null);
+    if (source?.kind === "slack") {
+      const held = await item();
+      return { channel: source.channel, ts: source.ts, workspace: held?.workspace ?? source.workspace ?? null, item: held };
+    }
+    if (source?.kind !== "luna") return null;
+    const held = await item();
+    return held ? { channel: held.channel.id, ts: rootTsOf(held.id, held.slackTs), workspace: held.workspace ?? null, item: held } : null;
+  }
+
+  private sender(workspace: string | null = null): SlackSender | null {
+    if (this.options.senderFor) return this.options.senderFor(workspace);
     if (this.options.sender) return this.options.sender;
     const port = this.options.slackPort?.();
     return port ? new SlackSender(port) : null;
@@ -180,11 +207,11 @@ export class ThreadReplies {
   private async auto(task: TaskRow): Promise<boolean> {
     if (!this.may("slack")) return false;
     if (!((await this.options.autoOf?.(task)) ?? false)) return false;
-    const source = task.source;
-    if (source?.kind !== "slack") return true;
-    const claimant = this.options.claimedBy?.(source.channel) ?? null;
+    const source = await this.slackSource(task);
+    if (!source) return true;
+    const claimant = this.options.claimedBy?.(source.channel, source.workspace) ?? null;
     if (!claimant || claimant !== task.repoPath) return false;
-    const item = this.options.store ? await this.options.store.itemByTask(task.id) : null;
+    const { item } = source;
     if (!item) return false;
     return (item.conversation?.private ?? item.channel.kind !== "channel") === false;
   }
@@ -206,7 +233,7 @@ export class ThreadReplies {
     }
     const waiting = await drafts.waiting(item.id);
     if (kind === "status" && waiting && (waiting.kind === "questions" || waiting.kind === "shipped")) return;
-    await drafts.open({ thread: item.id, channel: item.channel.id, threadTs: item.id.split(":")[1] ?? item.slackTs, kind, text: body, cardId: task.id, private: item.conversation?.private ?? false, records: {} });
+    await drafts.open({ workspace: item.workspace, thread: item.id, channel: item.channel.id, threadTs: rootTsOf(item.id, item.slackTs), kind, text: body, cardId: task.id, private: item.conversation?.private ?? false, records: {} });
     // An outbound draft reopens an item a person had cleared: it now waits for them again.
     if (item.doneAt) await store!.save([{ ...item, doneAt: null, reopenedAt: new Date().toISOString() }]);
   }
@@ -227,23 +254,24 @@ export class ThreadReplies {
     }
     const source = task.source;
     if (source?.kind === "github") return this.comment(task, body, pass);
-    if (source?.kind !== "slack") return;
+    const slack = await this.slackSource(task);
+    if (!slack) return;
     // The machine's own notice carries its own board link, which is no foreign address; every other text answers to the address rule.
     if (!own && !(await this.addressOk(task, body))) return;
     const auth: Authority | null = tapOfEvent(event) ?? standingOf({ auto: await this.auto(task) });
     if (!auth) return this.outbound(task, "questions", body, false, undefined, own);
-    const sender = this.sender();
-    if (!sender) return;
-    const item = this.options.store ? await this.options.store.itemByTask(taskId) : null;
+    const sender = this.sender(slack.workspace);
+    if (!sender) return this.undeliverable(taskId, "questions");
+    const { item } = slack;
     // The tap that posts the questions settles the waiting questions draft: claimed before Slack is called, so it is neither left to expire nor sent twice.
     const drafts = this.options.drafts;
     const waiting = event.kind === "task.questions" && drafts && item ? await drafts.waiting(item.id) : null;
     if (tapOfEvent(event) === null && !this.may("slack")) return;
     const claimed = drafts && waiting?.kind === "questions" ? await drafts.claim(item!.id, waiting.text) : null;
     try {
-      await sender.postMessage(auth, source.channel, body, item ? (item.id.split(":")[1] ?? source.ts) : source.ts);
+      await sender.postMessage(auth, slack.channel, body, item ? rootTsOf(item.id, slack.ts) : slack.ts);
     } catch (error) {
-      if (claimed) await drafts!.release(claimed.id).catch(() => {});
+      if (claimed && !outcomeUnknown(error)) await drafts!.release(claimed.id).catch(() => {});
       console.warn(`slack post to the source thread failed for task ${taskId}: ${messageOf(error)}`);
       return;
     }
@@ -260,26 +288,27 @@ export class ThreadReplies {
     await this.comment(task, text, pass);
     const auto = await this.auto(task);
     if (auto) await this.machineThread(task, text);
-    const source = task.source;
+    const source = await this.slackSource(task);
     if (!auto) {
       // The thread the card came from (a Slack card's own), then each thread attached to the card, whatever the card's source: a GitHub or Jira card has its attached threads too.
-      if (source?.kind === "slack") await this.outbound(task, "shipped", text);
+      if (source) await this.outbound(task, "shipped", text);
       // Each thread attached to the card hears of it too, as its own draft (a thread not stored is skipped).
       for (const key of Object.keys(cardOf(task).links)) {
-        const match = /^slack:([^:]+):(.+)$/.exec(key);
-        const attached = match && this.options.store ? await this.options.store.item(`${match[1]}:${match[2]}`) : null;
+        const ref = key.startsWith("slack:") ? slackRef(key.slice("slack:".length)) : null;
+        const { store } = this.options;
+        const attached = ref && store ? ((await store.thread?.(ref)) ?? (await store.item(key.slice("slack:".length)))) : null;
         if (attached) await this.outbound(task, "shipped", text, false, attached);
       }
       return;
     }
-    if (source?.kind !== "slack") return;
-    const sender = this.sender();
+    if (!source) return;
+    const sender = this.sender(source.workspace);
     const standing = standingOf({ auto: true });
-    if (!sender || !standing) return;
-    const item = this.options.store ? await this.options.store.itemByTask(task.id) : null;
+    if (!sender || !standing) return sender ? undefined : this.undeliverable(task.id, "shipped");
+    const { item } = source;
     if (!this.may("slack")) return;
     try {
-      await sender.postMessage(standing, source.channel, text, item ? (item.id.split(":")[1] ?? source.ts) : source.ts);
+      await sender.postMessage(standing, source.channel, text, item ? rootTsOf(item.id, source.ts) : source.ts);
     } catch (error) {
       console.warn(`slack post of the shipped summary failed for task ${event.taskId}: ${messageOf(error)}`);
     }
@@ -292,18 +321,18 @@ export class ThreadReplies {
     const short = task.id.slice(0, 8);
     await this.comment(task, `Picked up by the pipeline as task #${short}: triage is planning it.`, pass);
     if (!(await this.auto(task))) {
-      if (task.source?.kind === "slack") await this.outbound(task, "status", `Picked up by the pipeline: triage is planning it.`);
+      if (await this.slackSource(task)) await this.outbound(task, "status", `Picked up by the pipeline: triage is planning it.`);
       return;
     }
-    const slack = this.options.slack;
-    const sender = this.sender() ?? new SlackSender({} as Slack);
+    const slack = this.bot();
+    const sender = this.botSender(slack);
     const standing = standingOf({ auto: true });
     if (!slack || !standing) return;
     const repo = task.repoPath ? ` · ${basename(task.repoPath)}` : "";
     const ts = await sender.botPost(standing, slack, { channel: slack.channel, text: `#${short} ${task.title}${repo}: triage is planning it.` });
     if (!ts) return;
-    this.threads.set(taskId, ts);
-    await this.options.pipeline.record(taskId, "thread.opened", { kind: "slack", channel: slack.channel, ts });
+    this.threads.set(taskId, { ts, channel: slack.channel, workspace: slack.workspace ?? null });
+    await this.options.pipeline.record(taskId, "thread.opened", { kind: "slack", channel: slack.channel, ts, ...(slack.workspace ? { workspace: slack.workspace } : {}) });
   }
 
   private async reply(taskId: string, text: string, status: boolean, pass: Pass): Promise<void> {
@@ -312,7 +341,7 @@ export class ThreadReplies {
     if (fromNotch(task)) return;
     await this.comment(task, text, pass);
     if (!(await this.auto(task))) {
-      if (task.source?.kind === "slack" && status) await this.outbound(task, "status", text);
+      if (status && (await this.slackSource(task))) await this.outbound(task, "status", text);
       return;
     }
     await this.machineThread(task, text);
@@ -320,12 +349,12 @@ export class ThreadReplies {
 
   /** A line in the machine-owned Slack thread of a card: only under `conversation.auto: on`. */
   private async machineThread(task: TaskRow, text: string): Promise<void> {
-    const slack = this.options.slack;
+    const slack = this.bot();
     const standing = standingOf({ auto: await this.auto(task) });
     if (!slack || !standing) return;
-    const ts = await this.threadOf(task.id);
+    const ts = await this.threadOf(task.id, slack);
     if (!ts || !this.may("slack")) return;
-    const sender = this.sender() ?? new SlackSender({} as Slack);
+    const sender = this.botSender(slack);
     await sender.botPost(standing, slack, { channel: slack.channel, thread_ts: ts, text });
   }
 
@@ -343,13 +372,26 @@ export class ThreadReplies {
     }
   }
 
-  /** The task's Slack thread, from memory or from the `thread.opened` event a previous machine logged. */
-  private async threadOf(taskId: string): Promise<string | null> {
-    const known = this.threads.get(taskId);
-    if (known) return known;
-    const opened = (await this.options.pipeline.events(taskId)).find((e) => e.kind === "thread.opened" && e.payload.kind === "slack");
-    const ts = typeof opened?.payload.ts === "string" ? opened.payload.ts : null;
-    if (ts) this.threads.set(taskId, ts);
-    return ts;
+  /** The bot's post goes out with the bot's own token, so it needs no workspace's door; the record of writes is kept where there is one. */
+  private botSender(bot: SlackOptions | null): SlackSender {
+    return this.sender(bot?.workspace ?? null) ?? new SlackSender({} as Slack);
+  }
+
+  private async undeliverable(taskId: string, kind: DraftKind): Promise<void> {
+    await this.options.pipeline.record(taskId, "conversation.undeliverable", { kind, reason: "workspace_required" });
+  }
+
+  /** The task's Slack thread, from memory or from the `thread.opened` event a previous machine logged; null when it was opened in another channel or workspace than the bot posts to now (its ts means nothing there). */
+  private async threadOf(taskId: string, bot: SlackOptions): Promise<string | null> {
+    let known = this.threads.get(taskId);
+    if (!known) {
+      const opened = (await this.options.pipeline.events(taskId)).find((e) => e.kind === "thread.opened" && e.payload.kind === "slack");
+      if (typeof opened?.payload.ts !== "string") return null;
+      known = { ts: opened.payload.ts, channel: typeof opened.payload.channel === "string" ? opened.payload.channel : null, workspace: typeof opened.payload.workspace === "string" ? opened.payload.workspace : null };
+      this.threads.set(taskId, known);
+    }
+    if (known.channel !== null && known.channel !== bot.channel) return null;
+    if (known.workspace !== null && known.workspace !== (bot.workspace ?? known.workspace)) return null;
+    return known.ts;
   }
 }

@@ -33,8 +33,10 @@ import { ForkError, NoCheckoutError, OwnPrError, PrBusyError } from "../../appli
 import { CloneError, NoPullError, NotReadyError, type PullsPort, NotYoursError } from "../../application/pulls.ts";
 import { type McpApi, mcpCallbackRouter, mcpRoutes } from "./mcp.ts";
 import type { PolicyStore } from "../../application/policy.ts";
-import { AlreadyTaskError, BadRelationError, BuiltinWatchError, NoItemError, NoWatchError, SlackRefusedError, type SlackInboxPort } from "../../application/slack-inbox.ts";
-import { NoSlackTokenError } from "../../application/slack.ts";
+import { AlreadyTaskError, BadRelationError, BuiltinWatchError, NoItemError, NoWatchError, BadTaskRepoError, NothingToUndoError, SentNotRecordedError, SlackRefusedError, type SlackInboxPort } from "../../application/slack-inbox.ts";
+import { UnknownWorkspaceError, WorkspaceMismatchError, WorkspaceRequiredError } from "../../application/slack-hub.ts";
+import { FencedError } from "../../application/fence.ts";
+import { NoSlackTokenError, SlackError, SlackUnknownError } from "../../application/slack.ts";
 import { NoJiraTokenError } from "../../application/jira.ts";
 import { AlreadyLinkedElsewhereError, AlreadyLinkedError, HasWorktreeError, type JiraTasksPort, NoIssueError, NoProjectError, NotchTaskError } from "../../application/jira-tasks.ts";
 import type { StubStages } from "../../application/stages/stubs.ts";
@@ -222,7 +224,17 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof BadRelationError) return fail(c, 400, "invalid_request", error.message);
     if (error instanceof NoItemError) return fail(c, 404, "no_item", error.message);
     if (error instanceof NoWatchError) return fail(c, 404, "no_watch", error.message);
+    if (error instanceof WorkspaceRequiredError) return fail(c, 409, "workspace_required", error.message);
+    if (error instanceof UnknownWorkspaceError) return fail(c, 404, "no_workspace", error.message);
+    if (error instanceof WorkspaceMismatchError) return fail(c, 400, "workspace_mismatch", error.message);
+    if (error instanceof NothingToUndoError) return fail(c, 409, "nothing_to_undo", error.message);
     if (error instanceof NoSlackTokenError) return fail(c, 409, "no_token", error.message);
+    // The status says what may have happened, and with it what an `Idempotency-Key` keeps: a 4xx did nothing, a 502 may have.
+    if (error instanceof SentNotRecordedError) return fail(c, 502, "sent_not_recorded", error.message);
+    if (error instanceof SlackUnknownError) return fail(c, 502, "slack_unknown", error.message);
+    if (error instanceof FencedError && c.req.path.startsWith("/slack/")) return fail(c, 409, "credential_changed", "the workspace's credential changed meanwhile, so nothing was sent; try again");
+    if (error instanceof BadTaskRepoError) return fail(c, 400, "invalid_request", error.message);
+    if (error instanceof SlackError && c.req.path.startsWith("/slack/")) return /rate ?limit/i.test(error.message) ? fail(c, 429, "slack_rate_limited", error.message) : fail(c, 409, "slack_failed", error.message);
     if (error instanceof AlreadyTaskError) return fail(c, 409, "already_task", error.message);
     if (error instanceof BuiltinWatchError) return fail(c, 409, "builtin", error.message);
     if (error instanceof NoJiraTokenError) return fail(c, 409, "no_token", error.message);

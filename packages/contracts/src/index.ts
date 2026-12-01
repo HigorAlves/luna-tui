@@ -45,6 +45,7 @@ export { DECISION_ALLOWED, DECISION_DEFAULTS, DecisionDefault, DecisionDefaults,
 export * from "./github.ts";
 export * from "./conversation.ts";
 export * from "./slack.ts";
+export * from "./slack-settings.ts";
 export * from "./jira.ts";
 export * from "./jira-settings.ts";
 export * from "./compliance.ts";
