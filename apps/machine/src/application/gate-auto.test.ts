@@ -265,7 +265,7 @@ describe("what the machine never grants", () => {
     const gate = await openGate(p, id);
     expect(gate.requested.escalation).toBe("undeclared_scope");
     expect(gate.requested.auto).toMatchObject({ action: "suggestion" });
-    expect((gate.requested.options as string[])[0]).toMatch(/put every file outside the plan back/);
+    expect((gate.requested.options as string[])[0]).toMatch(/never undo what was on the branch before this run/);
     expect(await p.answerEscalations(new Date(gate.createdAt.getTime() + 6 * MIN))).toBe(1);
     // A person's approve gave the next run a fix pass (two runs); the machine's gives it none (one run, and the gate again).
     expect(ran).toHaveLength(3);
