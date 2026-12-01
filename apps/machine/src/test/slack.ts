@@ -1,10 +1,11 @@
 // A fake Slack port and an in-memory SlackStore for tests: every Slack method rejects as
 // "unexpected" unless the test gives it an answer, and every call is recorded.
-import type { SlackTriageRun, SlackWatch, SlackWatchInput, SlackWatchPatch } from "@hardness/contracts";
+import { SlackSettings, type SlackTriageRun, type SlackWatch, type SlackWatchInput, type SlackWatchPatch, patchSlackSettings } from "@hardness/contracts";
 import { vi } from "vitest";
 
 import { type Slack, SlackError } from "../application/slack.ts";
 import type { SlackMetricRow, SlackStore, SlackTriageRunInput } from "../application/slack-store.ts";
+import type { SlackSettingsPort } from "../application/slack-settings.ts";
 import type { SlackCursors, SlackIdentity, SlackWorkspaceState, SlackWorkspaceStore } from "../application/slack-workspaces.ts";
 import type { SlackItemRow } from "../domain/slack-item.ts";
 import type { LearnedPrior } from "../domain/slack-rules.ts";
@@ -205,11 +206,51 @@ export class MemorySlackWorkspaces implements SlackWorkspaceStore {
     const n = held[key]?.direction === direction ? held[key].n + 1 : 1;
     this.priors.set(workspace, { ...held, [key]: { direction, n, ...(label ? { label } : {}) } });
   }
+  async importLearned(workspace: string, priors: Record<string, LearnedPrior>): Promise<void> {
+    this.priors.set(workspace, { ...structuredClone(priors), ...this.priors.get(workspace) });
+  }
   async unlearn(workspace: string, key: string, direction: LearnedPrior["direction"]): Promise<void> {
     const held = this.priors.get(workspace) ?? {};
     const prior = held[key];
     if (prior?.direction !== direction) return;
     if (prior.n > 1) held[key] = { ...prior, n: prior.n - 1 };
     else delete held[key];
+  }
+}
+
+/** The `slack` settings area in memory, with the rev rule of `PATCH /settings/{area}`. */
+export class MemorySlackSettings implements SlackSettingsPort {
+  rev = 1;
+  enabled = true;
+  values: unknown;
+  writes = 0;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(values: unknown = {}) {
+    this.values = values;
+  }
+  async read() {
+    return { rev: this.rev, enabled: this.enabled, values: structuredClone(this.values) };
+  }
+  async write(values: unknown, rev: number): Promise<boolean> {
+    if (rev !== this.rev) return false;
+    this.rev++;
+    this.writes++;
+    this.values = structuredClone(values);
+    for (const l of this.listeners) l();
+    return true;
+  }
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+  /** What a person's PATCH does. */
+  async patch(part: object): Promise<void> {
+    await this.write(patchSlackSettings(SlackSettings.parse(this.values), part), this.rev);
+  }
+  async enable(on: boolean): Promise<void> {
+    this.enabled = on;
+    this.rev++;
+    for (const l of this.listeners) l();
   }
 }

@@ -93,6 +93,10 @@ export class PgSlackWorkspaces implements SlackWorkspaceStore {
     );
   }
 
+  async importLearned(workspace: string, priors: Record<string, LearnedPrior>): Promise<void> {
+    for (const [key, p] of Object.entries(priors)) await this.db.query(`insert into slack_learned (workspace, key, label, direction, n) values ($1,$2,$3,$4,$5) on conflict do nothing`, [workspace, key, p.label ?? null, p.direction, p.n]);
+  }
+
   async unlearn(workspace: string, key: string, direction: LearnedPrior["direction"]): Promise<void> {
     await this.db.query(`update slack_learned set n = n - 1 where workspace = $1 and key = $2 and direction = $3`, [workspace, key, direction]);
     await this.db.query(`delete from slack_learned where workspace = $1 and key = $2 and n <= 0`, [workspace, key]);

@@ -62,7 +62,7 @@ export const SlackSettings = z
     /** The channel the bot opens a thread per ticket in (`conversation.auto: on`). */
     bot: z.object({ workspace: Team, channel: Channel }).strict().nullable().default(null),
     /** Set once the old rules file was read into this area; the file is never read again. Written by the machine alone. */
-    imported: z.object({ at: z.string(), found: z.boolean() }).strict().nullable().default(null),
+    imported: z.object({ at: z.string(), found: z.boolean(), /** The workspace that was configured then: it took the learned lines and the sends of the environment. Null until it answered who it is. */ workspace: Team.nullable().default(null) }).strict().nullable().default(null),
   })
   .strict();
 export type SlackSettings = z.infer<typeof SlackSettings>;

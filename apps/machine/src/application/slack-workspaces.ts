@@ -54,6 +54,8 @@ export interface SlackWorkspaceStore {
 
   learned(workspace: string): Promise<Record<string, LearnedPrior>>;
   learn(workspace: string, key: string, direction: LearnedPrior["direction"], label?: string): Promise<void>;
+  /** The lines of the old learned file; a key that is there already stays as it is. */
+  importLearned(workspace: string, priors: Record<string, LearnedPrior>): Promise<void>;
   /** Takes one back (an undone Done). */
   unlearn(workspace: string, key: string, direction: LearnedPrior["direction"]): Promise<void>;
 }
