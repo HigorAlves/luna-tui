@@ -34,7 +34,7 @@ import { CloneError, NoPullError, NotReadyError, type PullsPort, NotYoursError }
 import { type McpApi, mcpCallbackRouter, mcpRoutes } from "./mcp.ts";
 import type { PolicyStore } from "../../application/policy.ts";
 import { AlreadyTaskError, BadRelationError, BuiltinWatchError, NoItemError, NoWatchError, BadTaskRepoError, NothingToUndoError, SentNotRecordedError, SlackRefusedError, type SlackInboxPort } from "../../application/slack-inbox.ts";
-import { UnknownWorkspaceError, WorkspaceMismatchError, WorkspaceRequiredError } from "../../application/slack-hub.ts";
+import { UnknownWorkspaceError, WorkspaceUnknownError, WorkspaceMismatchError, WorkspaceRequiredError } from "../../application/slack-hub.ts";
 import { FencedError } from "../../application/fence.ts";
 import { NoSlackTokenError, SlackError, SlackUnknownError } from "../../application/slack.ts";
 import { NoJiraTokenError } from "../../application/jira.ts";
@@ -226,6 +226,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof BadRelationError) return fail(c, 400, "invalid_request", error.message);
     if (error instanceof NoItemError) return fail(c, 404, "no_item", error.message);
     if (error instanceof NoWatchError) return fail(c, 404, "no_watch", error.message);
+    if (error instanceof WorkspaceUnknownError) return fail(c, 409, "workspace_unknown", error.message);
     if (error instanceof WorkspaceRequiredError) return fail(c, 409, "workspace_required", error.message);
     if (error instanceof UnknownWorkspaceError) return fail(c, 404, "no_workspace", error.message);
     if (error instanceof WorkspaceMismatchError) return fail(c, 400, "workspace_mismatch", error.message);

@@ -47,6 +47,14 @@ export class WorkspaceRequiredError extends Error {
   }
 }
 
+/** A token whose workspace nobody has said yet, and Slack did not say when asked: 409 `workspace_unknown`. */
+export class WorkspaceUnknownError extends Error {
+  constructor(why: string) {
+    super(`Slack has not said which workspace the token is for: ${why}`);
+    this.name = "WorkspaceUnknownError";
+  }
+}
+
 /** The named workspace is not configured: 404 `no_workspace`. */
 export class UnknownWorkspaceError extends Error {
   constructor(id: string) {
@@ -110,6 +118,8 @@ interface Runtime {
 }
 
 const DAY_MS = 24 * 60 * 60_000;
+/** What a credential with no workspace waits for while the area is off: nothing is asked of a service that is off. */
+const NOT_ASKED = "not asked who it is while settings/slack is off";
 /** A digest is sent at its time or up to this long after (the machine slept), never hours late. */
 const DIGEST_LATE_MIN = 60;
 
@@ -143,7 +153,7 @@ export class SlackHub implements SlackInboxPort {
     this.now = options.now ?? (() => new Date());
     this.old = this.inboxOf("", noTokenSlack(), new WorkspaceClaims(options.claims, () => false));
     this.unsubscribe.push(options.credentials.onChange(() => void this.reconcile().catch((error: unknown) => console.warn(`slack: ${messageOf(error)}`))));
-    this.unsubscribe.push(options.settings.onChange(() => void this.serially(() => this.apply()).catch((error: unknown) => console.warn(`slack: ${messageOf(error)}`))));
+    this.unsubscribe.push(options.settings.onChange(() => void this.changed().catch((error: unknown) => console.warn(`slack: ${messageOf(error)}`))));
   }
 
   /** The area's switch: the loops and every send the machine makes by itself. */
@@ -203,8 +213,20 @@ export class SlackHub implements SlackInboxPort {
     });
   }
 
-  /** Brings the workspaces in line with the credentials: who each is for, what is new, what changed and what is gone. */
-  reconcile(): Promise<void> {
+  /** The switch or the values changed. On, who each credential is for is asked where nobody said. */
+  private async changed(): Promise<void> {
+    if (this.enabled && this.unsure) return this.reconcile();
+    await this.serially(() => this.apply());
+  }
+
+  /** Some credential has not said who it is, with the secret it has now. */
+  private get unsure(): boolean {
+    return this.pending.size > 0 || [...this.runtimes.values()].some((r) => !r.confirmed);
+  }
+
+  /** Brings the workspaces in line with the credentials: who each is for, what is new, what changed and what is gone. Slack is asked only while the area is
+   *  on, or for a person's click (`ask`): off, what the store knows of a secret is taken, and a credential nobody knows waits. */
+  reconcile(ask = this.enabled): Promise<void> {
     return this.serially(async () => {
       if (this.stopped) return;
       let rows: SlackCredentialRow[];
@@ -225,6 +247,7 @@ export class SlackHub implements SlackInboxPort {
           const token = row.userToken ?? row.botToken;
           if (token === null || settled(row)) return null;
           const client = this.options.client(token);
+          if (!ask) return { client, me: null, error: null };
           return { client, ...(await client.me().then((me) => ({ me, error: null }), (error: unknown) => ({ me: null, error }))) };
         }),
       );
@@ -244,7 +267,7 @@ export class SlackHub implements SlackInboxPort {
         if (same || !answer) continue;
         const { client } = answer;
         const identity = answer.me ? identityOf(answer.me) : null;
-        const problem = answer.me ? (identity ? null : "Slack did not say which workspace the token is for") : messageOf(answer.error);
+        const problem = answer.me ? (identity ? null : "Slack did not say which workspace the token is for") : answer.error === null ? NOT_ASKED : messageOf(answer.error);
         if (answer.error !== null) await this.options.credentials.report(row.id, { problem: problemOf(answer.error) }).catch(() => {});
         const known = identity ?? row.identity;
         if (!known) {
@@ -382,7 +405,7 @@ export class SlackHub implements SlackInboxPort {
 
   async tick(): Promise<void> {
     if (this.options.settings.importPending) await this.options.settings.importOnce().catch((error: unknown) => console.warn(`slack settings: the old rules were not read: ${messageOf(error)}`));
-    if (this.pending.size > 0 || [...this.runtimes.values()].some((r) => !r.confirmed)) await this.reconcile();
+    if (this.enabled && this.unsure) await this.reconcile();
     await this.digestTick();
   }
 
@@ -398,6 +421,16 @@ export class SlackHub implements SlackInboxPort {
     // Claimed before it is sent: a restart in between loses a digest, and never sends two.
     if (!(await this.options.states.claimDigest(runtime.id, day))) return;
     await runtime.inbox.postDigest(digest.channel).catch((error: unknown) => console.warn(`slack: ${runtime.id}: digest failed: ${messageOf(error)}`));
+  }
+
+  /** Before a person's click that needs a workspace, or a token of it: asks who the credentials are for where nobody said, whatever the switch says. */
+  private async knowing(workspace: string | null, token: boolean): Promise<void> {
+    if (this.enabled) return;
+    // From what the store knows now, which asks nobody: at the start, or just after a credential was entered, nothing is known yet.
+    await this.reconcile();
+    if (this.enabled || this.pending.size === 0) return;
+    const runtime = workspace === null ? undefined : this.runtimes.get(workspace);
+    if (!runtime || (token && !runtime.credential)) await this.reconcile(true);
   }
 
   // ── What the rest of the machine asks ──
@@ -451,7 +484,7 @@ export class SlackHub implements SlackInboxPort {
     }
     if (this.configured > 1) throw new WorkspaceRequiredError();
     const runtime = [...this.runtimes.values()][0];
-    if (!runtime) throw new NoSlackTokenError();
+    if (!runtime) throw this.pending.size > 0 ? new WorkspaceUnknownError([...this.pending.values()][0]!) : new NoSlackTokenError();
     return runtime;
   }
 
@@ -526,12 +559,13 @@ export class SlackHub implements SlackInboxPort {
   // ── The routes ──
 
   /** Where a request about an item goes: the workspace its id names, or the request names, or the only one. */
-  private async target(id: string, workspace?: string): Promise<{ inbox: SlackInbox; id: string }> {
+  private async target(id: string, workspace?: string, token = false): Promise<{ inbox: SlackInbox; id: string }> {
     const ref = slackRef(id);
     if (!ref) throw new NoItemError(id);
     if (ref.workspace && workspace && ref.workspace !== workspace) throw new WorkspaceMismatchError(id, workspace);
     const named = ref.workspace ?? workspace ?? null;
     const reaction = id.endsWith(":reaction") ? "reaction" : undefined;
+    await this.knowing(named, token);
     if (named === null && this.configured === 0) return { inbox: this.old, id };
     const runtime = this.named(named);
     const full = slackItemId(runtime.id, ref.channel, ref.root, reaction);
@@ -557,7 +591,7 @@ export class SlackHub implements SlackInboxPort {
   }
 
   async reply(id: string, text: string, tap: Tap, nudge = false, seen?: { id: string; hash: string }, workspace?: string): Promise<SlackItem> {
-    const to = await this.target(id, workspace);
+    const to = await this.target(id, workspace, true);
     return to.inbox.reply(to.id, text, tap, nudge, seen);
   }
 
@@ -572,7 +606,7 @@ export class SlackHub implements SlackInboxPort {
   }
 
   async thread(id: string, workspace?: string): Promise<SlackThread> {
-    const to = await this.target(id, workspace);
+    const to = await this.target(id, workspace, true);
     return to.inbox.thread(to.id);
   }
 
@@ -582,6 +616,7 @@ export class SlackHub implements SlackInboxPort {
   }
 
   async addWatch({ workspace, ...input }: SlackWatchInput): Promise<SlackWatch> {
+    await this.knowing(workspace ?? null, false);
     return this.named(workspace ?? null).inbox.addWatch(input);
   }
 
@@ -624,6 +659,7 @@ export class SlackHub implements SlackInboxPort {
 
   /** One workspace's listing, or every workspace's: there, one that fails leaves the rest. With none configured it says so. */
   private async listing<T extends object>(workspace: string | undefined, read: (inbox: SlackInbox) => Promise<T[]>): Promise<Array<T & { workspace: string }>> {
+    await this.knowing(workspace ?? null, true);
     if (workspace !== undefined || this.configured <= 1) {
       const runtime = this.named(workspace ?? null);
       return (await read(runtime.inbox)).map((entry) => ({ ...entry, workspace: runtime.id }));
