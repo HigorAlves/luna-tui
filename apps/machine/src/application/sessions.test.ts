@@ -46,6 +46,7 @@ beforeEach(() => {
       },
       requireCheckout: async () => {
         if (noCheckout) throw new Refusal(409, "no_checkout", "none");
+        return null;
       },
       startHandedOff: async () => {
         started++;
