@@ -337,6 +337,12 @@ describe("loadConfig", () => {
     expect(() => tracesConfig({ MACHINE_TRACES: "all" }, "/home/nobody")).toThrow("MACHINE_TRACES must be off, metadata, host or full");
   });
 
+  it("sends Slack text to a trace only for a person who says so in as many words", () => {
+    for (const env of [{}, { MACHINE_TRACES: "full" }, { MACHINE_TRACES_SLACK_TEXT: "" }, { MACHINE_TRACES_SLACK_TEXT: "off" }]) expect(tracesConfig({ LMNR_PROJECT_API_KEY: "k", ...env }, "/home/nobody")).not.toHaveProperty("slackText");
+    expect(tracesConfig({ LMNR_PROJECT_API_KEY: "k", MACHINE_TRACES_SLACK_TEXT: "on" }, "/home/nobody")).toMatchObject({ mode: "host", slackText: true });
+    expect(() => tracesConfig({ MACHINE_TRACES_SLACK_TEXT: "yes" }, "/home/nobody")).toThrow("MACHINE_TRACES_SLACK_TEXT must be off or on");
+  });
+
   it("turns traces off without a Laminar key, and on (host) with one", () => {
     expect(loadConfig({ HOME: "/home/me" }).traces).toEqual({ mode: "off" });
     expect(loadConfig({ HOME: "/home/me", LMNR_PROJECT_API_KEY: " key-1 " }).traces).toEqual({

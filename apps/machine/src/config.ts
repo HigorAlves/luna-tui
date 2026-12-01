@@ -188,6 +188,8 @@ export type TracesConfig =
         httpPort: number;
         grpcPort: number;
       };
+      /** `MACHINE_TRACES_SLACK_TEXT=on`: a run that reads Slack text is traced like any other. Absent: its trace holds ids and lengths only. */
+      slackText?: true;
       /** Said at boot: why the mode is not the default `host` (the collector is not on this computer). Absent otherwise. */
       note?: string;
     };
@@ -295,6 +297,8 @@ export function tracesConfig(env: NodeJS.ProcessEnv, home: string): TracesConfig
   const key = env.LMNR_PROJECT_API_KEY?.trim() || secretFileSync(join(home, ".config", "hardness", LMNR_KEY_FILE));
   const raw = env.MACHINE_TRACES?.trim();
   if (raw !== undefined && raw !== "" && !TRACES_MODES.includes(raw as TracesMode)) throw new Error(`MACHINE_TRACES must be off, metadata, host or full, got "${raw}"`);
+  const slackText = env.MACHINE_TRACES_SLACK_TEXT?.trim() || "off";
+  if (slackText !== "off" && slackText !== "on") throw new Error(`MACHINE_TRACES_SLACK_TEXT must be off or on, got "${slackText}"`);
   if (raw === "off") return { mode: "off" };
   // `host` keeps contexts, answers and transcripts: it is the default only where the collector is on this computer. A hosted one
   // gets `metadata` until the owner asks for more with MACHINE_TRACES.
@@ -313,6 +317,7 @@ export function tracesConfig(env: NodeJS.ProcessEnv, home: string): TracesConfig
       httpPort: portFrom(env, "LMNR_HTTP_PORT", 8000),
       grpcPort: portFrom(env, "LMNR_GRPC_PORT", 8001),
     },
+    ...(slackText === "on" ? { slackText: true as const } : {}),
     ...(note ? { note } : {}),
   };
 }

@@ -46,6 +46,7 @@ import { recordContext } from "../domain/record-context.ts";
 import { redact } from "../domain/evidence-markdown.ts";
 import { redactDeep, secretRedactor } from "../domain/redact-secrets.ts";
 import { maskPii } from "../domain/secrets-check.ts";
+import { contextHoldsSlack } from "../domain/slack-text.ts";
 import { buildContextPackInput } from "../domain/stage-input.ts";
 import { type RunFacts, runFacts } from "../domain/task.ts";
 import { applyPolicy } from "@hardness/contracts";
@@ -55,7 +56,7 @@ import type { SecretStore } from "./secrets.ts";
 import { type McpCallRow, bridgeFor } from "./stages/design-bridge.ts";
 import { targetHosts } from "./stages/pack-runner.ts";
 import { messageRunError, outputError, runPackOnce, type OneRun } from "./stages/run-once.ts";
-import { currentTask } from "./task-scope.ts";
+import { currentTask, readsSlackText } from "./task-scope.ts";
 import { type Telemetry, noTelemetry } from "./telemetry.ts";
 
 /** How many `POST /runs` calls run at once; the rest wait. */
@@ -370,6 +371,8 @@ export class PackRuns implements PackRunsPort {
     // a repository that says nothing leaves the machine's own mode (`full` included) alone.
     const mode = policy.learning.traces === "host" ? this.telemetry.mode : (["off", "metadata", "host", "full"] as const)[Math.min(MODE_RANK[this.telemetry.mode], MODE_RANK[policy.learning.traces])]!;
     const span = mode === "off" ? noTelemetry().run({ kind: "pack", pack, engine, client }) : this.telemetry.run({ kind: "pack", pack, engine, client });
+    // Slack text never reaches a trace by default, public or private: the span is told before a container starts.
+    if (contextHoldsSlack(context) || readsSlackText()) span.holdsSlackText();
     const keepsMore = mode === "host" || mode === "full";
     if (movedFrom) span.event("engine", { engine, reason: `fallback after ${movedFrom} rate limit` });
     const runDir = join(this.deps.stateDir, PACK_RUNS_DIR, `${pack}-${randomUUID()}`);

@@ -22,6 +22,7 @@ import type { Candidate } from "../domain/similarity.ts";
 import { type DepFact, holdText, schedulable } from "../domain/stack.ts";
 import { type CardFieldsInput, MAX_FOLLOWERS, MAX_LINKS, appendSource, cardFieldsOf, cardOf, channelOf, mergeFields, stackFieldsOf, unmergeFields, withDemand } from "../domain/card-fields.ts";
 import { splitFacts } from "../domain/split.ts";
+import { namesSlack } from "../domain/slack-text.ts";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "../domain/notices.ts";
 import { triageVerdicts } from "../domain/triage-policy.ts";
 import { packForState, packStates } from "../domain/packs.ts";
@@ -63,7 +64,7 @@ import { DECIDED_REASONS, type DecidedEscalation, decideEscalation } from "./sta
 import { type Economy, type Propose, noEconomy } from "./economy.ts";
 import { type LoopStop, loopStop } from "../domain/economy/stop.ts";
 import { type Decide } from "./stages/check-decide.ts";
-import { withTask } from "./task-scope.ts";
+import { holdSlackText, withSlackText, withTask } from "./task-scope.ts";
 import { buildEntryOf } from "../domain/build-entry.ts";
 import { replanOf } from "../domain/replan.ts";
 import { type LockedTest, onlyTestsOf } from "../domain/test-change.ts";
@@ -1679,12 +1680,14 @@ export class Pipeline {
       // A child of a split has no source of its own: it is the operator's only when its origin was.
       const operator = sources.length === 0 && !task.jira && (!cardOf(task).splitFrom || cardOf(task).audience !== undefined);
       const self = { repoPath: task.repoPath, sources };
-      return (await this.store.listTasks())
+      const rows = (await this.store.listTasks())
         .filter((r) => r.id !== task.id && r.repoPath === task.repoPath && r.state === "closed" && !cardOf(r).mergedInto && r.diffAdded !== null && r.diffRemoved !== null)
         .filter((r) => operator || canSeeKept(self, { repoPath: r.repoPath, sources: cardOf(r).sources }))
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-        .slice(0, 500)
-        .map((r) => ({ id: r.id, kind: "closed" as const, title: r.title, text: r.description, repo: r.repoPath, closedAt: r.stateSince ?? r.updatedAt, diffAdded: r.diffAdded, diffRemoved: r.diffRemoved }));
+        .slice(0, 500);
+      // The size prompt may show one of them: what is asked from here on reads Slack text.
+      if (rows.some(namesSlack)) holdSlackText();
+      return rows.map((r) => ({ id: r.id, kind: "closed" as const, title: r.title, text: r.description, repo: r.repoPath, closedAt: r.stateSince ?? r.updatedAt, diffAdded: r.diffAdded, diffRemoved: r.diffRemoved }));
     } catch {
       return [];
     }
@@ -1748,11 +1751,11 @@ export class Pipeline {
       .filter((r) => operator || canSeeKept(self, { repoPath: r.repoPath, sources: cardOf(r).sources }))
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, 500)
-      .map((r): Candidate => ({ id: r.id, kind: r.state === "closed" ? "closed" : "open", title: r.title, text: r.description, repo: r.repoPath, closedAt: r.state === "closed" ? (r.stateSince ?? r.updatedAt) : null }));
+      .map((r): Candidate => ({ id: r.id, kind: r.state === "closed" ? "closed" : "open", title: r.title, text: r.description, repo: r.repoPath, closedAt: r.state === "closed" ? (r.stateSince ?? r.updatedAt) : null, ...(namesSlack(r) ? { slack: true } : {}) }));
     const slugs = cardOfSources.flatMap((s) => ("kind" in s && (s.kind === "github" || s.kind === "github_pr") ? [s.repo] : []));
     const items = ((await this.dedupDeps?.backlog?.list().catch(() => [])) ?? []).filter((i) => i.repo !== null && (i.repo === task.repoPath || slugs.includes(i.repo)))
       .filter((i) => operator || canSeeKept(self, { repoPath: task.repoPath, sources: i.sources }));
-    return [...cards, ...items.map((i): Candidate => ({ id: i.id, kind: "backlog", title: i.title, text: i.text, repo: task.repoPath, closedAt: null }))];
+    return [...cards, ...items.map((i): Candidate => ({ id: i.id, kind: "backlog", title: i.title, text: i.text, repo: task.repoPath, closedAt: null, ...(i.sources.some((s) => (s as { kind?: unknown }).kind === "slack") ? { slack: true } : {}) }))];
   }
 
   /** Intake's duplicate check. A merged card, or one held at the dedup gate, is returned; null means the card goes on. */
@@ -1761,10 +1764,13 @@ export class Pipeline {
     const task = await this.get(id);
     const policy = (await this.policyFor(task.repoPath)).factory;
     let recordId: string | null = null;
+    const candidates = await this.dedupCandidates(task);
+    // The check reads Slack text when the card, or any card it may be compared with, came from Slack.
+    const slack = namesSlack(task) || candidates.some((c) => c.slack);
     const found = await checkDuplicates(
-      { decide: async (ctx) => { const r = await deps.decide(ctx); recordId = r.recordId ?? null; return r.answer; } },
+      { decide: async (ctx) => { const r = await (slack ? withSlackText(() => deps.decide(ctx)) : deps.decide(ctx)); recordId = r.recordId ?? null; return r.answer; } },
       { title: task.title, text: task.description, repo: task.repoPath },
-      await this.dedupCandidates(task),
+      candidates,
       { now: new Date(), dedup: policy.dedup },
     );
     const { outcome } = found;
@@ -3778,7 +3784,7 @@ export class Pipeline {
     const lastDetail = objectOf(last?.payload.detail);
     const agentReason = EscalationReason.safeParse(detail.escalation);
     const limits = await this.buildLimitsOf(id, task.repoPath);
-    const decision = await withTask(id, async () => decideEscalation({
+    const decision = await withTask(id, async () => (namesSlack(task) && holdSlackText(), decideEscalation({
       stage: "implementing",
       summary: text(detail.summary) || reasonText,
       agent: { ...(agentReason.success ? { reason: agentReason.data } : {}), text: text(detail.reason) },
@@ -3797,7 +3803,7 @@ export class Pipeline {
       decide: this.escalationDecide.decide,
       repoPath: task.repoPath,
       overrides: (await this.policyFor(task.repoPath)).decisions,
-    }));
+    })));
     // Build's own budget flag (the pipeline's `budget`, or the tests step's `budgetSpent`): the gate this ends at is labelled `budget`, not by the decision.
     return { decision, reasonText, budgetSpent: budget !== undefined || detail.budgetSpent === true };
   }
@@ -4044,6 +4050,11 @@ export class Pipeline {
         stage === "test_design" ? this.replanEvidence(id) : Promise.resolve(null),
       ]);
       repo = task.repoPath;
+      // A card that came from Slack: no trace of this stage, or of a pack it asks, carries its text by default.
+      if (namesSlack(task)) {
+        span.holdsSlackText();
+        holdSlackText();
+      }
       const budgetMinutes = stage === "implementing" && task.route === "feature" ? await this.buildMinutesLeft(id, task.repoPath) : undefined;
       const testsCommit = (stage === "implementing" || stage === "verifying") && task.route === "feature" ? await this.testsCommitOf(id) : undefined;
       const testsHoldsToday = testsCommit && stage === "implementing" ? await this.testsHoldsTodayOf(id) : [];
