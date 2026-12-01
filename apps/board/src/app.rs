@@ -6967,7 +6967,8 @@ impl App {
             KeyCode::Enter => {
                 let (id, approve, reason, approval) =
                     (id.clone(), *approve, text.trim().to_string(), approval.clone());
-                if !approve && reason.is_empty() {
+                let again = self.task(&id).is_some_and(crate::keys::unposted_review);
+                if !approve && reason.is_empty() && !again {
                     self.notify("say why it goes back; the stage reads your reason", true);
                     return Outcome::Continue;
                 }
@@ -7008,6 +7009,8 @@ impl App {
                 self.mode = Mode::Normal;
                 let done = if approve {
                     "continuing with your guidance"
+                } else if again {
+                    "reviewing the PR again"
                 } else {
                     "sent back"
                 };
@@ -11683,6 +11686,38 @@ mod workspace_key_tests {
             !matches!(review.mode, Mode::Reason { .. }),
             "a review verdict is not sent back"
         );
+    }
+
+    #[test]
+    fn r_on_a_review_whose_verdict_was_not_posted_reviews_it_again_with_a_note_or_without() {
+        let (machine, seen) = super::confirm_tests::recording_machine();
+        let stopped = || {
+            let mut app = open("escalated");
+            app.tasks[0].route = "review".to_string();
+            app.tasks[0].resume_to = Some("shipping".to_string());
+            app
+        };
+        let mut app = stopped();
+        app.machine = machine;
+        press(&mut app, KeyCode::Char('r'));
+        assert!(
+            matches!(&app.mode, Mode::Reason { approve: false, .. }),
+            "{:?}",
+            app.toast.as_ref().map(|t| t.text.clone())
+        );
+        let id = app.tasks[0].id.clone();
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(
+            super::confirm_tests::posts(&seen),
+            vec![format!("/tasks/{id}/decision")],
+            "no note is asked for"
+        );
+
+        // A review that stopped while reviewing has nothing to send back.
+        let mut other = stopped();
+        other.tasks[0].resume_to = Some("reviewing".to_string());
+        press(&mut other, KeyCode::Char('r'));
+        assert!(!matches!(other.mode, Mode::Reason { .. }));
     }
 
     #[test]

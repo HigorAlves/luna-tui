@@ -3,12 +3,12 @@ import { mkdtempSync, mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { PrSnapshot } from "@hardness/contracts";
+import type { PrActivity, PrSnapshot } from "@hardness/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import { fakeGitHub } from "../test/github.ts";
 import { PrBusyError } from "./pr-tasks.ts";
-import { CloneError, GitHubPulls, NoPullError, NotReadyError } from "./pulls.ts";
+import { CloneError, GitHubPulls, NoPullError, NotReadyError, NotYoursError, taskChangeOf } from "./pulls.ts";
 
 /** A PR node as PR_QUERY answers it, approved and green unless overridden. */
 function node(number: number, over: Record<string, unknown> = {}) {
@@ -129,6 +129,25 @@ describe("GitHubPulls.pollOnce", () => {
     expect(pulls.snapshot.prs).toHaveLength(3);
   });
 
+  it("says what changed since the poll before, never for the first poll, and sums the inbox up in one line", async () => {
+    const activity: PrActivity[][] = [];
+    let at = Date.parse("2026-11-27T10:00:00Z");
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, { reviewDecision: "REVIEW_REQUIRED" }) } };
+    const { pulls } = setup(world, { publishActivity: (a) => void activity.push(a), now: () => new Date((at += 60_000)) });
+    const first = await pulls.pollOnce();
+    expect(activity).toEqual([]);
+    expect(first.digest).toBeNull();
+    const red = { nodes: [{ commit: { statusCheckRollup: { state: "FAILURE", contexts: { nodes: [{ __typename: "CheckRun", name: "lint", status: "COMPLETED", conclusion: "FAILURE", detailsUrl: null }] } } } }] };
+    world.nodes[1] = node(1, { reviewDecision: "REVIEW_REQUIRED", commits: red });
+    world.hits = [{ ...hit(1), updatedAt: "2026-11-27T10:01:30Z" }];
+    const second = await pulls.pollOnce();
+    expect(activity).toEqual([[{ kind: "checks_failed", repo: "o/a", number: 1, title: expect.any(String), url: expect.any(String), at: second.polledAt }]]);
+    expect(second.digest).toBe("1 of your PRs has failing checks");
+    // A poll that changed nothing says nothing.
+    await pulls.pollOnce();
+    expect(activity).toHaveLength(1);
+  });
+
   it("fetches the PRs side by side, a few at a time, and keeps GitHub's order", async () => {
     const numbers = Array.from({ length: 14 }, (_, i) => i + 1);
     const world: World = { hits: numbers.map((n) => hit(n)), nodes: Object.fromEntries(numbers.map((n) => [n, node(n)])), flight: { now: 0, max: 0 } };
@@ -216,7 +235,9 @@ describe("GitHubPulls.pollAllOnce", () => {
   });
 
   it("merges and closes a PR that only the all-list shows, as the All repos tab offers", async () => {
-    const { pulls, calls } = setup(world());
+    const w = world();
+    w.nodes[5] = node(5, { headRepository: { nameWithOwner: "o/b" } });
+    const { pulls, calls } = setup(w);
     await pulls.pollAllOnce();
     expect(pulls.snapshot.prs).toEqual([]);
     expect(pulls.find("o/b", 5)?.number).toBe(5);
@@ -397,6 +418,15 @@ describe("GitHubPulls.close", () => {
     await expect(busy.pulls.close("o/a", 1)).rejects.toThrow(PrBusyError);
     expect(busy.calls.some((c) => c[0] === "close")).toBe(false);
   });
+
+  it("closes a PR whose card only watches it, as its menu offers", async () => {
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, { reviewDecision: "REVIEW_REQUIRED" }) } };
+    const watched = setup(world, { findTask: async () => ({ id: "t1234567", state: "pr_watch", route: "ci_fix" }) });
+    const snapshot = await watched.pulls.pollOnce();
+    expect(snapshot.prs[0]?.actions.find((a) => a.action === "close")?.allowed).toBe(true);
+    await watched.pulls.close("o/a", 1);
+    expect(watched.calls).toContainEqual(["close", "o/a", "1"]);
+  });
 });
 
 describe("GitHubPulls.clone", () => {
@@ -568,5 +598,235 @@ describe("GitHubPulls clone progress", () => {
     release();
     await pulls.cloning;
     expect(pulls.isCloning(dest)).toBe(false);
+  });
+});
+
+describe("GitHubPulls.clone: two at once", () => {
+  it("takes one of two clones asked for the same folder at the same time", async () => {
+    let land = () => {};
+    const held = new Promise<void>((resolve) => (land = resolve));
+    const ran: string[][] = [];
+    // git takes a while, as it does: the first clone is still running when the second has looked.
+    const { pulls } = setup({ hits: [], nodes: {} }, { exec: async (_command, args) => (ran.push(args), await held, { code: 0, stdout: "", stderr: "" }) });
+    const dest = join(tmpdir(), `luna-race-${process.pid}-${Date.now()}`);
+    const got = await Promise.allSettled([pulls.clone("o/b", dest), pulls.clone("o/b", dest)]);
+    land();
+    await pulls.cloning;
+    expect(got.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(ran.filter((c) => c.includes("clone"))).toHaveLength(1);
+    expect(pulls.snapshot.clones).toMatchObject([{ dest, state: "done" }]);
+  });
+});
+
+describe("GitHubPulls.close: only your own", () => {
+  it("refuses someone else's PR, as its menu does", async () => {
+    const { pulls, calls } = setup({ hits: [hit(1)], nodes: { 1: node(1, { author: { login: "them" } }) } });
+    const snapshot = await pulls.pollOnce();
+    expect(snapshot.prs[0]!.actions.find((a) => a.action === "close")!.reason).toBe("closing is for your own PRs");
+    await expect(pulls.close("o/a", 1)).rejects.toThrow(NotYoursError);
+    await expect(pulls.close("o/a", 1)).rejects.toThrow(/closing is for your own PRs/);
+    expect(calls.filter((c) => c[0] === "close")).toEqual([]);
+  });
+});
+
+describe("GitHubPulls.pollAllOnce: your PR with more threads than the bulk read lists", () => {
+  it("reads that one on its own, which pages them all, and no one else's", async () => {
+    const cut = { totalCount: 60, nodes: [{ isResolved: true }] };
+    const w: World = { hits: [], reachable: [hit(1), hit(4)], nodes: { 1: node(1, { reviewThreads: cut }), 4: node(4, { reviewThreads: cut, author: { login: "them" } }) } };
+    const { pulls, calls } = setup(w);
+    await pulls.pollAllOnce();
+    expect(factsCalls(calls)).toEqual(["o/a#1"]);
+  });
+});
+
+describe("GitHubPulls: what the inbox says out loud", () => {
+  const rollup = (state: "SUCCESS" | "FAILURE" | "PENDING") => ({
+    nodes: [{ commit: { oid: "h1", statusCheckRollup: { state, contexts: { nodes: [{ __typename: "CheckRun", name: "lint", status: state === "PENDING" ? "IN_PROGRESS" : "COMPLETED", conclusion: state === "PENDING" ? null : state, detailsUrl: null }] } } } }],
+  });
+  const theirs = { author: { login: "them" }, reviewRequests: { nodes: [{ requestedReviewer: { login: "me" } }] } };
+  /** An inbox whose clock moves, with what it said, poll by poll. */
+  function listening(world: World) {
+    const said: string[] = [];
+    let at = Date.parse("2026-11-27T10:00:00Z");
+    let moved = 0;
+    const got = setup(world, { publishActivity: (a) => void said.push(...a.map((x) => `${x.kind} ${x.number}`)), now: () => new Date((at += 60_000)) });
+    /** Polls with every PR's `updatedAt` moved on, so its facts are read again. */
+    const poll = () => {
+      world.hits = world.hits.map((h) => ({ ...h, updatedAt: new Date(Date.parse("2026-11-27T09:00:00Z") + ++moved * 1000).toISOString() }));
+      return got.pulls.pollOnce();
+    };
+    return { ...got, said, poll };
+  }
+
+  it("announces nothing when the first poll after a restart failed", async () => {
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, theirs) }, searchError: "boom (500)" };
+    const { said, poll } = listening(world);
+    await poll();
+    world.searchError = undefined;
+    await poll();
+    expect(said).toEqual([]);
+  });
+
+  it("compares with the last poll that succeeded, not with a failed one", async () => {
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, theirs) } };
+    const { said, poll } = listening(world);
+    await poll();
+    world.searchError = "boom (500)";
+    await poll();
+    world.searchError = undefined;
+    world.hits = [hit(1), hit(2)];
+    world.nodes[2] = node(2, theirs);
+    await poll();
+    expect(said).toEqual(["review_requested 2"]);
+  });
+
+  it("keeps a PR whose read fails, and does not announce it again when it reads", async () => {
+    const world: World = { hits: [hit(1), hit(2)], nodes: { 1: node(1, theirs), 2: node(2, theirs) } };
+    const { said, poll } = listening(world);
+    await poll();
+    world.factsErrors = { 2: "boom (502)" };
+    const failed = await poll();
+    expect(failed.prs.map((p) => p.number)).toEqual([1, 2]);
+    expect(failed.error).toBeNull();
+    world.factsErrors = {};
+    await poll();
+    expect(said).toEqual([]);
+  });
+
+  it("does not announce a PR that could not be read on the first poll as news", async () => {
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, theirs) }, factsErrors: { 1: "boom (502)" } };
+    const { said, poll } = listening(world);
+    expect((await poll()).prs).toEqual([]);
+    await poll();
+    world.factsErrors = {};
+    expect((await poll()).prs.map((p) => p.number)).toEqual([1]);
+    expect(said).toEqual([]);
+  });
+
+  it("announces a review newly asked of you once it reads, though its first read failed", async () => {
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, theirs), 2: node(2, theirs) } };
+    const { said, poll } = listening(world);
+    await poll();
+    world.hits = [hit(1), hit(2)];
+    world.factsErrors = { 2: "boom (502)" };
+    await poll();
+    await poll();
+    expect(said).toEqual([]);
+    world.factsErrors = {};
+    await poll();
+    await poll();
+    expect(said).toEqual(["review_requested 2"]);
+  });
+
+  it("keeps a PR ready to merge while GitHub works out mergeability on the same head", async () => {
+    const ready = { mergeStateStatus: "CLEAN", commits: rollup("SUCCESS") };
+    const world: World = { hits: [hit(1)], nodes: { 1: node(1, { ...ready, mergeStateStatus: "BLOCKED", mergeable: "MERGEABLE" }) } };
+    const { said, poll } = listening(world);
+    await poll();
+    world.nodes[1] = node(1, ready);
+    await poll();
+    world.nodes[1] = node(1, { ...ready, mergeStateStatus: "UNKNOWN", mergeable: "UNKNOWN" });
+    for (let i = 0; i < 2; i++) {
+      const unsure = await poll();
+      expect(unsure.prs[0]!.split).toBe("ready_to_merge");
+      expect(unsure.digest).toBe("1 is ready to merge");
+    }
+    world.nodes[1] = node(1, ready);
+    await poll();
+    expect(said).toEqual(["ready_to_merge 1"]);
+    // A new head is a new question: nothing is carried over to it.
+    world.nodes[1] = node(1, { mergeStateStatus: "UNKNOWN", mergeable: "UNKNOWN", commits: { nodes: [{ commit: { oid: "h2", statusCheckRollup: null } }] } });
+    expect((await poll()).prs[0]!.split).toBe("mine");
+  });
+
+  it("says checks passed after failure then pending then success, and failed only once across a retry", async () => {
+    const at = (state: "SUCCESS" | "FAILURE" | "PENDING") => node(1, { reviewDecision: "REVIEW_REQUIRED", commits: rollup(state) });
+    const world: World = { hits: [hit(1)], nodes: { 1: at("SUCCESS") } };
+    const { said, poll } = listening(world);
+    await poll();
+    for (const state of ["FAILURE", "PENDING", "FAILURE", "PENDING", "SUCCESS", "SUCCESS", "PENDING", "SUCCESS"] as const) {
+      world.nodes[1] = at(state);
+      await poll();
+    }
+    expect(said).toEqual(["checks_failed 1", "checks_passed 1"]);
+  });
+});
+
+describe("GitHubPulls.taskChanged: a PR's task moved", () => {
+  const world = (): World => ({ hits: [hit(1)], reachable: [hit(1), hit(4)], nodes: { 1: node(1), 4: node(4) } });
+  /** Tasks by PR number, changeable under the poller. */
+  function withTasks() {
+    const tasks = new Map<number, { id: string; state: string; route: "ci_fix" | "review" }>();
+    const got = setup(world(), { findTask: async (_repo, number) => tasks.get(number) ?? null });
+    return { ...got, tasks };
+  }
+  const github = (repo: string, number: number) => ({ repo, number });
+
+  it("republishes both lists with the PR's task and actions worked out again, asking GitHub nothing", async () => {
+    const { pulls, tasks, published, publishedAll, calls } = withTasks();
+    await pulls.pollOnce();
+    await pulls.pollAllOnce();
+    const asked = calls.length;
+    const polledAt = pulls.snapshot.polledAt;
+
+    tasks.set(1, { id: "t1", state: "reviewing", route: "review" });
+    await pulls.taskChanged({ id: "t1", pr: github("O/A", 1) });
+    for (const list of [published.at(-1)!, publishedAll.at(-1)!]) {
+      const pr = list.prs.find((p) => p.number === 1)!;
+      expect(pr.task).toEqual({ id: "t1", state: "reviewing", route: "review" });
+      expect(pr.actions.find((a) => a.action === "close")!.reason).toBe("a task is already running for it");
+    }
+    expect(pulls.snapshot.polledAt).toBe(polledAt);
+
+    // Deleted: only its id is left to know it by.
+    tasks.delete(1);
+    await pulls.taskChanged({ id: "t1" });
+    expect(published.at(-1)!.prs[0]!.task).toBeNull();
+    expect(publishedAll.at(-1)!.prs.find((p) => p.number === 1)!.task).toBeNull();
+    expect(calls).toHaveLength(asked);
+  });
+
+  it("publishes nothing for a task that changes nothing on a list", async () => {
+    const { pulls, published } = withTasks();
+    await pulls.pollOnce();
+    await pulls.taskChanged({ id: "other", pr: github("o/z", 9) });
+    await pulls.taskChanged({ id: "t1", pr: github("o/a", 1) });
+    expect(published).toHaveLength(1);
+  });
+
+  it("is not lost under a poll that had already looked the task up", async () => {
+    const tasks = new Map<number, { id: string; state: string; route: "review" }>();
+    let release = () => {};
+    let hold: Promise<void> | undefined;
+    const looked: number[] = [];
+    const { pulls } = setup(world(), {
+      findTask: async (_repo, number) => {
+        const found = tasks.get(number) ?? null;
+        looked.push(number);
+        if (hold && number === 1) await hold;
+        return found;
+      },
+    });
+    await pulls.pollOnce();
+    hold = new Promise<void>((resolve) => (release = resolve));
+    const polling = pulls.pollOnce();
+    while (looked.filter((n) => n === 1).length < 2) await new Promise((resolve) => setTimeout(resolve, 1));
+    hold = undefined;
+    tasks.set(1, { id: "t1", state: "reviewing", route: "review" });
+    const changed = pulls.taskChanged({ id: "t1", pr: github("o/a", 1) });
+    release();
+    await polling;
+    await changed;
+    expect(pulls.snapshot.prs[0]!.task).toMatchObject({ id: "t1" });
+  });
+});
+
+describe("taskChangeOf: the stream messages the inbox follows", () => {
+  it("names a PR task's PR, a deleted task's id, and nothing else", () => {
+    const task = { id: "t1", source: { kind: "github_pr", repo: "o/a", number: 4 } };
+    expect(taskChangeOf({ type: "task.updated", task, seq: 1 } as never)).toEqual({ id: "t1", pr: { repo: "o/a", number: 4 } });
+    expect(taskChangeOf({ type: "task.deleted", id: "t1", seq: 2 })).toEqual({ id: "t1" });
+    expect(taskChangeOf({ type: "task.updated", task: { id: "t2", source: null }, seq: 3 } as never)).toBeNull();
+    expect(taskChangeOf({ type: "github.activity", activity: [] })).toBeNull();
   });
 });

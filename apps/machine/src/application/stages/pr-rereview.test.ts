@@ -372,6 +372,68 @@ describe("a re-review asks whether the activity since our review is worth it", (
   });
 });
 
+describe("a re-review after the draft was sent back with a note", () => {
+  const sentBack = { ...context, approvals: [{ kind: "awaiting_ship", decision: "sent_back", reason: "you missed the off-by-one", requested: {} }] } as unknown as StageContext;
+  const atHead = { ...mine, commitId: HEAD, at: "2026-11-24T10:00:00Z" };
+
+  it("runs the reviewer over the whole diff, even with nothing new and every thread settled, and keeps what it finds", async () => {
+    const finding = { id: "f1", path: "a.ts", line: 1, severity: "bug", title: "off by one", body: "b", confidence: 0.9 };
+    const { run, seen } = setup({ reviews: [atHead], delta: "", threads: [thread("T1")], decide: async () => ({ addressed: yes, reply_holds: no }), mainAnswer: { verdict: "request_changes", summary: "One.", findings: [finding], comments: [{ path: "a.ts", line: 1, side: "RIGHT", body: "Off by one" }], threads: [{ threadId: "T1", decision: "open", severity: "bug", body: "Still open because it is." }] } });
+    const result = await run(sentBack);
+    expect(seen.packs).toBe(1);
+    expect(seen.review!.diff).toContain("whole pr");
+    expect(seen.review!.rereview!.threads.map((t) => t.settle)).toEqual(["unsettled"]);
+    expect(payload(result).comments).toHaveLength(1);
+    expect(payload(result).threadReplies).toEqual([expect.objectContaining({ threadId: "T1", resolve: false, by: "reviewer" })]);
+  });
+
+  it("leaves a later round alone once another verdict was answered", async () => {
+    const later = { ...context, approvals: [...sentBack.approvals, { kind: "awaiting_ship", decision: "approved", reason: null, requested: {} }] } as unknown as StageContext;
+    const { run, seen } = setup({ reviews: [atHead], delta: "", threads: [thread("T1")], decide: async () => ({ addressed: yes, reply_holds: no }) });
+    await run(later);
+    expect(seen.packs).toBe(0);
+  });
+});
+
+describe("a draft sent back after the author pushed", () => {
+  const sentBack = { ...context, approvals: [{ kind: "awaiting_ship", decision: "sent_back", reason: "say more", requested: {} }] } as unknown as StageContext;
+  /** A card whose folder is at `head` until it is moved to the PR's, which the author pushed to since the draft. */
+  function card(fails?: string) {
+    let head = "old";
+    const synced: string[][] = [];
+    const seen: string[] = [];
+    const run = prReviewRunner({
+      github: fakeGitHub({ viewer: async () => ({ login: "Luna", teams: [] }), prFacts: async () => node as never, prComments: async () => [], prReviews: async () => [], prThreads: async () => [] }),
+      localDiff: async () => `diff --git a/a.ts b/a.ts\n+read at ${head}\n`,
+      syncHead: async (repoPath, headRef, path) => {
+        synced.push([repoPath, headRef, path]);
+        if (fails) throw new Error(fails);
+        head = "new";
+      },
+      runPack: async (_c, review) => (seen.push(review.diff), { outcome: "pass", detail: { answer: clean } }),
+    });
+    return { run, synced, seen };
+  }
+
+  it("moves the card to the PR's head before the draft is written again", async () => {
+    const { run, synced, seen } = card();
+    await run(context);
+    // The first draft reads the folder as the task or the watch left it.
+    expect(synced).toEqual([]);
+    await run(sentBack);
+    expect(synced).toEqual([["/r/a", "feat/export", "/wt"]]);
+    expect(seen.map((d) => d.includes("read at new"))).toEqual([false, true]);
+  });
+
+  it("escalates with the reason when the card cannot be moved, and reviews nothing", async () => {
+    const { run, seen } = card("the workspace has 1 commit(s) not pushed");
+    const result = await run(sentBack);
+    expect(result).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("not pushed") } });
+    expect(result.requested).toBeUndefined();
+    expect(seen).toEqual([]);
+  });
+});
+
 describe("what a re-review keeps for the truth of its thread decisions", () => {
   const dir = () => mkdtemp(join(tmpdir(), "rereview-truth-"));
   const settling = (recordId: string): Decide => async () => tagged({ answer: { addressed: yes, reply_holds: no }, recordId });
@@ -405,5 +467,40 @@ describe("what a re-review keeps for the truth of its thread decisions", () => {
     const { run } = setup({ threads: [thread("T1")], truth, stateDir, decide: async () => ({ addressed: yes, reply_holds: no }) });
     await run(context);
     expect(truth.learned).toHaveBeenCalledWith(expect.objectContaining({ pack: "comment_intent", recordId: "rec-ack", label: { intent: { choice: "acknowledgement" } }, source: "thread_fixed_after_ack" }));
+  });
+});
+
+describe("a draft written again because its approval was not posted", () => {
+  const row = (kind: string, decision: string, reason: string | null = null) => ({ kind, decision, reason, requested: {} });
+  const atHead = { ...mine, commitId: HEAD, at: "2026-11-24T10:00:00Z" };
+  const approvals = [row("awaiting_ship", "approved"), row("escalated", "sent_back")];
+  const synced: string[] = [];
+  const run = (rows: unknown[], reviews: unknown[]) => {
+    synced.length = 0;
+    let packs = 0;
+    const runner = prReviewRunner({
+      github: fakeGitHub({ viewer: async () => ({ login: "Luna", teams: [] }), prFacts: async () => node as never, prDiff: async () => FULL, prComments: async () => [], prReviews: async () => reviews as never, prThreads: async () => [] }),
+      syncHead: async (_r, headRef) => void synced.push(headRef),
+      rereview: { git: { head: async () => HEAD, diffSince: async () => "", fileAt: async () => null }, decide: null, readNow: async () => "" },
+      runPack: async () => (packs++, { outcome: "pass", detail: { answer: clean } }),
+    });
+    return runner({ ...context, approvals: rows } as unknown as StageContext).then((result) => ({ result, packs }));
+  };
+
+  it("moves the card to the PR's head and makes a new draft, with no comment and nothing new since our last review", async () => {
+    const got = await run(approvals, [atHead]);
+    expect(synced).toEqual(["feat/export"]);
+    expect(got.packs).toBe(1);
+    expect(got.result.requested).toHaveLength(1);
+  });
+
+  it("still moves it when a retry follows a move that failed", async () => {
+    await run([...approvals, row("escalated", "approved")], []);
+    expect(synced).toEqual(["feat/export"]);
+  });
+
+  it("leaves the folder alone for a plain retry of a post", async () => {
+    await run([row("awaiting_ship", "approved"), row("escalated", "approved")], []);
+    expect(synced).toEqual([]);
   });
 });

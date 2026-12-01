@@ -157,7 +157,7 @@ describe("POST /tasks/:id/decision that names the gate it answers", () => {
     expect(now.id).not.toBe(seen.id);
     const state = (await pipeline.get(id)).state;
     const events = (await pipeline.events(id)).length;
-    expect(await decide(id, { decision: "approved", approval: seen.id })).toMatchObject({ status: 409, body: { error: "stale_gate", message: "this stop was already answered; the card has a new one" } });
+    expect(await decide(id, { decision: "approved", approval: seen.id })).toMatchObject({ status: 409, body: { error: "stale_gate", message: expect.stringContaining("the gate you answered has been replaced") } });
     expect(await decide(id, { decision: "sent_back", approval: seen.id })).toMatchObject({ status: 409, body: { error: "stale_gate" } });
     expect((await pipeline.get(id)).state).toBe(state);
     expect((await pipeline.events(id)).length).toBe(events);

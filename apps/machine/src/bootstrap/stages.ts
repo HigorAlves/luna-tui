@@ -57,7 +57,7 @@ import { InstallFailedError, type InstallInput, type InstallOutcome, ensureInsta
 import { checkGit } from "../adapters/git/helper.ts";
 import { removeNestedRepositories } from "../adapters/git/machine-repo.ts";
 import { removeDiffFiles, writeDiffFiles } from "../application/stages/review-diff-files.ts";
-import { ensureClone, inUseClones, isClone, localPrDiff, ownCommitsSince, removeClone, reviewClone } from "../adapters/git/clone.ts";
+import { ensureClone, inUseClones, isClone, localPrDiff, ownCommitsSince, removeClone, reviewClone, syncPrHead } from "../adapters/git/clone.ts";
 import { type ProofRig, proofAppDeps } from "../application/config-proof.ts";
 import type { DesignBudget } from "../domain/design-budget.ts";
 import type { Waiver } from "../domain/design-parity.ts";
@@ -700,6 +700,8 @@ export async function buildRealStages(
     reviewing: prReviewRunner({
       github,
       localDiff: ({ repoPath, baseRef, worktree }) => localPrDiff(repoPath, baseRef, worktree),
+      syncHead: syncPrHead,
+      headOf: headCommit,
       compliance,
       // The security, migration, infrastructure and second-opinion passes: sub-runs of their own packs, all at once beside the main review. Each reads a read-only clone of its own, cloned from the card's repository at the PR's head (what the main reviewer reads), so the card's folder is never touched; finding_confirm is bound late like Verify's decisions.
       helpers: {

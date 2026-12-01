@@ -54,7 +54,7 @@ import type { TriageSignalDeps } from "./application/stages/triage-signals.ts";
 import { createIssueClassifier } from "./application/classify.ts";
 import { searchCards } from "./domain/card-search.ts";
 import { GitHubIntake } from "./application/intake.ts";
-import { GitHubPulls } from "./application/pulls.ts";
+import { GitHubPulls, taskChangeOf } from "./application/pulls.ts";
 import { SlackInbox } from "./application/slack-inbox.ts";
 import { noTokenSlack } from "./application/slack.ts";
 import { createSlackTriager } from "./application/stages/slack-triage-runner.ts";
@@ -143,7 +143,8 @@ import { createGitHub } from "./adapters/github/octokit.ts";
 import { taskDiff } from "./adapters/git/diff.ts";
 import { noTokenGitHub } from "./application/github.ts";
 import { designPairsPublished } from "./application/design-publish.ts";
-import { realDeliverRunner } from "./application/stages/deliver.ts";
+import { pushBranch, realDeliverRunner } from "./application/stages/deliver.ts";
+import { PrDesk } from "./application/pr-desk.ts";
 import { currentStackFacts } from "./application/stack.ts";
 import { similarCards } from "./application/size-estimate.ts";
 import { shipRunner } from "./application/stages/ship.ts";
@@ -637,6 +638,20 @@ const pulls = new GitHubPulls({
   },
   publish: (snapshot) => bus.publish({ type: "github.prs", snapshot }),
   publishAll: (snapshot) => bus.publish({ type: "github.prs.all", snapshot }),
+  publishActivity: (activity) => bus.publish({ type: "github.activity", activity }),
+});
+// A PR task that is created, moves or is deleted shows on its PR at once, not at the next poll.
+bus.subscribe((message) => {
+  const change = taskChangeOf(message);
+  if (change) void pulls.taskChanged(change);
+});
+/** One PR on demand for a client: its detail, Ready for review, a branch's PR, search, and a branch pushed with its PR opened. */
+const prDesk = new PrDesk({
+  github,
+  reposDir: config.reposDir,
+  repoll: () => pulls.pollOnce(),
+  originOf: originSlugOf,
+  push: (branch, cwd) => pushBranch(exec, branch, cwd),
 });
 /** Cards at `pr_watch` wait for their PR's merge or close; this loop reads each PR on the poller's interval and moves the card. */
 const prWatch = new PrWatch({
@@ -1062,6 +1077,8 @@ const approveBase = async (repo: string, base: string): Promise<{ ok: true } | {
 /** The MCP servers (RFC 0013): tokens in the state dir, the OAuth redirect at the board's address (`MACHINE_PUBLIC_URL`, else this machine's own port). */
 const { store: mcpStore, redirect: mcpRedirect, mcpFor } = mcpClients;
 const app = createApp({
+  prDesk,
+  reposDir: config.reposDir,
   policies,
   qaImage: qaImageReady,
   mcp: createMcpApi({ mcp: mcpFor(), store: mcpStore, redirectUrl: mcpRedirect }),

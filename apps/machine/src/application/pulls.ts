@@ -5,12 +5,13 @@
 import { isAbsolute, dirname } from "node:path";
 import { realpath, stat } from "node:fs/promises";
 
-import type { CloneStatus, PrAction, PrSnapshot, PullRequest } from "@hardness/contracts";
+import type { CloneStatus, PrAction, PrActivity, PrSnapshot, PullRequest, StreamMessage } from "@hardness/contracts";
 
 import { HOST_GIT } from "../adapters/git/worktree.ts";
 import { type ExecResult, exec as realExec } from "../adapters/process/exec.ts";
-import { type PrNode, fromGraphQl, splitOf, summarizeChecks } from "../domain/pull-request.ts";
-import { type GitHub, type PrSearchHit, messageOf } from "./github.ts";
+import { activityOf, digestOf, redAfter } from "../domain/pr-activity.ts";
+import { type PrNode, actionsOf, carriedSplit, fromGraphQl, splitOf, summarizeChecks } from "../domain/pull-request.ts";
+import { type GitHub, GitHubError, type PrSearchHit, messageOf } from "./github.ts";
 import { PrBusyError } from "./pr-tasks.ts";
 
 /** What the HTTP routes need from the poller; the real class and a test fake both fit. */
@@ -35,6 +36,20 @@ export interface PrTaskRef {
   route: PrAction;
 }
 
+/** A task that was created, moved or deleted, as the inbox needs to hear of it: its PR when it is still there to say. */
+export interface TaskChange {
+  id: string;
+  pr?: { repo: string; number: number };
+}
+
+/** What a stream message says about a PR task: a deleted task has only its id left, any other task names its PR; null for the rest. */
+export function taskChangeOf(message: StreamMessage): TaskChange | null {
+  if (message.type === "task.deleted") return { id: message.id };
+  if (message.type !== "task.updated" || message.task.source?.kind !== "github_pr") return null;
+  const { repo, number } = message.task.source;
+  return { id: message.task.id, pr: { repo, number } };
+}
+
 export interface GitHubPullsOptions {
   intervalMs: number;
   /** How often the all-list polls: slower than the inbox, since it reads every repo you reach. */
@@ -49,6 +64,8 @@ export interface GitHubPullsOptions {
   publish: (snapshot: PrSnapshot) => void;
   /** The same for the all-list. */
   publishAll: (snapshot: PrSnapshot) => void;
+  /** What changed in the inbox since the poll before (never for the first poll), when anything did. */
+  publishActivity?: (activity: PrActivity[]) => void;
   github: GitHub;
   /** Runs git for the clone; tests inject a fake. */
   exec?: (command: string, args: string[]) => Promise<ExecResult>;
@@ -68,6 +85,14 @@ export class NoPullError extends Error {
   constructor(repo: string, number: number) {
     super(`${repo}#${number} is not an open PR of yours`);
     this.name = "NoPullError";
+  }
+}
+
+/** Close asked for someone else's PR. */
+export class NotYoursError extends Error {
+  constructor(repo: string, number: number) {
+    super(`${repo}#${number}: closing is for your own PRs`);
+    this.name = "NotYoursError";
   }
 }
 
@@ -114,6 +139,8 @@ export class GitHubPulls implements PullsPort {
   private timer: NodeJS.Timeout | undefined;
   private allTimer: NodeJS.Timeout | undefined;
   private stopped = false;
+  /** The task lookups in line: each reads, then writes, before the next one reads. */
+  private relinking: Promise<void> = Promise.resolve();
   private polling: Promise<PrSnapshot> | null = null;
   private pollingAll: Promise<PrSnapshot> | null = null;
   private warnedAuth = false;
@@ -124,6 +151,11 @@ export class GitHubPulls implements PullsPort {
   /** The clones asked for, by destination: running ones, and finished ones for ten minutes. */
   private readonly clones = new Map<string, CloneStatus>();
   private readonly now: () => Date;
+  /** The inbox's PRs that could not be read and had nothing kept to show, as the latest poll found them. */
+  private unread: ReadonlySet<string> = new Set();
+  /** What activity is told against: the last poll that succeeded (never a failed one), the PRs red since, and those unread ever since the
+   *  first such poll, which are no news when they turn up. */
+  private told: { snapshot: PrSnapshot; unread: ReadonlySet<string>; red: ReadonlySet<string> } | null = null;
 
   constructor(private readonly options: GitHubPullsOptions) {
     this.now = options.now ?? (() => new Date());
@@ -243,18 +275,35 @@ export class GitHubPulls implements PullsPort {
   private replace(feed: Feed, given: PrSnapshot): PrSnapshot {
     const before = this.listOf(feed);
     const clones = this.cloneList();
-    const next: PrSnapshot = {
-      ...given,
-      prs: given.prs.map((pr) => (pr.localPath !== null && this.isCloning(pr.localPath) ? { ...pr, localPath: null } : pr)),
-      clones,
-    };
+    const was = new Map(before.prs.map((pr) => [key(pr.repo, pr.number), pr]));
+    // What can be done follows the checkout and the task, so it is worked out again whenever either may have moved.
+    const prs = given.prs.map((pr) => {
+      const split = carriedSplit(pr, was.get(key(pr.repo, pr.number)));
+      return withActions({ ...pr, split, ...(pr.localPath !== null && this.isCloning(pr.localPath) ? { localPath: null } : {}) });
+    });
+    const next: PrSnapshot = { ...given, prs, ...(feed === "inbox" ? { digest: digestOf({ ...given, prs }) } : {}), clones };
     const changed =
       JSON.stringify(next.prs) !== JSON.stringify(before.prs) || next.error !== before.error || JSON.stringify(clones) !== JSON.stringify(before.clones ?? []);
     if (feed === "inbox") this.snapshot = next;
     else this.all = next;
     if (changed) (feed === "inbox" ? this.options.publish : this.options.publishAll)(next);
+    // Only a fresh poll that succeeded is told: a republish for a clone carries the same PRs, and a failed poll knows nothing new.
+    if (feed === "inbox" && given.polledAt !== before.polledAt && next.polledAt !== null && next.error === null) this.tell(next, next.polledAt);
     return next;
   }
+
+  /** Says what changed since the last poll that succeeded, and keeps this one as the next to compare with. */
+  private tell(next: PrSnapshot, at: string): void {
+    const told = this.told;
+    if (told) {
+      const activity = activityOf(told.snapshot, next, at, told.red, told.unread);
+      if (activity.length > 0) this.options.publishActivity?.(activity);
+    }
+    // Only what has never been read since the first poll stays quiet: a PR that turns up unread later is news once it reads.
+    const unread = told ? new Set([...told.unread].filter((k) => this.unread.has(k))) : this.unread;
+    this.told = { snapshot: next, unread, red: redAfter(told?.red ?? new Set(), next.prs) };
+  }
+
 
 
   /** The PR's node: the cached one while `updatedAt` stands, else read from GitHub (and kept when it has settled). */
@@ -280,7 +329,16 @@ export class GitHubPulls implements PullsPort {
       this.options.resolveRepo(repo).catch(() => null),
       this.options.findTask(repo, node.number).catch(() => null),
     ]);
-    return { ...facts, split: splitOf(facts), localPath, task };
+    return withActions({ ...facts, split: splitOf(facts), localPath, task });
+  }
+
+  /** A PR as it was read, with its checkout and task looked up again. */
+  private async relinked(pr: PullRequest): Promise<PullRequest> {
+    const [localPath, task] = await Promise.all([
+      this.options.resolveRepo(pr.repo).catch(() => null),
+      this.options.findTask(pr.repo, pr.number).catch(() => pr.task),
+    ]);
+    return { ...pr, localPath, task };
   }
 
   /** The all-list: every open PR in the repos you reach, read in bulk (a call covers many PRs), so no PR costs a call of its own. */
@@ -292,7 +350,13 @@ export class GitHubPulls implements PullsPort {
     if (note && note !== this.warnedCapped) console.warn(`github prs (all): ${note}`);
     this.warnedCapped = note;
     console.log(`github prs (all): ${prs.length} PRs in ${calls} GraphQL calls`);
-    return Promise.all(prs.map(({ repo, node }) => this.build(node, repo, me)));
+    return mapLimit(prs, FETCH_AT_ONCE, async ({ repo, node }) => {
+      const built = await this.build(node, repo, me);
+      // The bulk read lists fewer threads than a PR may have. Only your own PR's split and menu turn on them, so only that one is read again, alone, where they are all paged.
+      if (!built.mine || built.threadsComplete) return built;
+      const alone = await this.options.github.prFacts(repo, node.number).catch(() => null);
+      return alone ? this.build(alone, repo, me) : built;
+    });
   }
 
   private async fetchAll(feed: Feed): Promise<PullRequest[]> {
@@ -301,6 +365,8 @@ export class GitHubPulls implements PullsPort {
     const hits = await this.options.github.searchMyPrs();
     // One GraphQL call per PR, a few at a time: a long list otherwise takes half a minute.
     let limited: string | null = null;
+    const kept = new Map(this.snapshot.prs.map((pr) => [key(pr.repo, pr.number), pr]));
+    const unread = new Set<string>();
     const found = await mapLimit(hits, FETCH_AT_ONCE, async (hit): Promise<PullRequest | null> => {
       let node;
       try {
@@ -308,8 +374,16 @@ export class GitHubPulls implements PullsPort {
       } catch (error) {
         const said = messageOf(error);
         // A spent GraphQL budget fails every PR alike: that is the poll failing (below), not forty PRs gone.
-        if (RATE_LIMITED.test(said)) limited ??= said;
-        else console.warn(`github prs: ${hit.repo}#${hit.number}: ${said}`);
+        if (RATE_LIMITED.test(said)) {
+          limited ??= said;
+          return null;
+        }
+        console.warn(`github prs: ${hit.repo}#${hit.number}: ${said}`);
+        // GitHub saying it is not there is an answer; anything else is a read that failed, and the PR stays as it was last read.
+        if (error instanceof GitHubError && error.graphqlType === "NOT_FOUND") return null;
+        const previous = kept.get(key(hit.repo, hit.number));
+        if (previous) return this.relinked(previous);
+        unread.add(key(hit.repo, hit.number));
         return null;
       }
       return node ? this.build(node, hit.repo, me) : null;
@@ -318,6 +392,7 @@ export class GitHubPulls implements PullsPort {
     // The poll fails as a whole: the last list stays, the snapshot says why, and the next poll waits (`poll`), so the budget gets the quiet it needs.
     // Search and GraphQL have separate budgets, so the search can succeed while every PR's facts are refused.
     if (limited) throw new Error(limited);
+    this.unread = unread;
     return found.filter((pr): pr is PullRequest => pr !== null);
   }
 
@@ -339,7 +414,9 @@ export class GitHubPulls implements PullsPort {
   async close(repo: string, number: number): Promise<void> {
     const pr = this.find(repo, number);
     if (!pr) throw new NoPullError(repo, number);
-    if (pr.task) throw new PrBusyError(repo, number, pr.task.id);
+    if (!pr.mine) throw new NotYoursError(repo, number);
+    // A card only watching the PR (`pr_watch`) runs nothing: it hears the close and ends, as the menu says.
+    if (pr.task && pr.task.state !== "pr_watch") throw new PrBusyError(repo, number, pr.task.id);
     await this.options.github.closePr(repo, number);
     await this.pollAfterChange();
   }
@@ -356,16 +433,47 @@ export class GitHubPulls implements PullsPort {
   }
 
   private async relinkAll(): Promise<void> {
-    const prs = await Promise.all(
-      this.all.prs.map(async (pr) => ({ ...pr, localPath: await this.options.resolveRepo(pr.repo).catch(() => null) })),
-    );
-    this.replace("all", { ...this.all, prs });
+    const paths = new Map(await Promise.all(this.all.prs.map(async (pr) => [pr.repo, await this.options.resolveRepo(pr.repo).catch(() => null)] as const)));
+    // Applied to the list as it is now, so a task heard of meanwhile is not put back.
+    this.replace("all", { ...this.all, prs: this.all.prs.map((pr) => (paths.has(pr.repo) ? { ...pr, localPath: paths.get(pr.repo)! } : pr)) });
   }
 
   /** Both lists as they are, republished with the clones as they stand now: a clone started, landed or failed. */
   private republish(): void {
     this.replace("inbox", this.snapshot);
     this.replace("all", this.all);
+  }
+
+  /**
+   * A PR's task was created, moved or deleted: both lists are republished with that PR's task and actions worked out again, with
+   * no call to GitHub. A poll in flight may have looked the task up before it moved, so it is looked up again once that ends.
+   */
+  async taskChanged(change: TaskChange): Promise<void> {
+    await this.relinkTask(change);
+    const inFlight = [this.polling, this.pollingAll].filter((poll) => poll !== null);
+    if (inFlight.length === 0) return;
+    await Promise.allSettled(inFlight);
+    await this.relinkTask(change);
+  }
+
+  private relinkTask(change: TaskChange): Promise<void> {
+    const named = change.pr ? key(change.pr.repo, change.pr.number) : null;
+    this.relinking = this.relinking
+      .then(async () => {
+        for (const feed of ["inbox", "all"] as const) {
+          const found = new Map<string, PrTaskRef | null>();
+          for (const pr of this.listOf(feed).prs) {
+            const k = key(pr.repo, pr.number);
+            if (k === named || pr.task?.id === change.id) found.set(k, await this.options.findTask(pr.repo, pr.number));
+          }
+          if (found.size === 0) continue;
+          // The list as it is now: a poll may have replaced it during the lookups.
+          const list = this.listOf(feed);
+          this.replace(feed, { ...list, prs: list.prs.map((pr) => (found.has(key(pr.repo, pr.number)) ? { ...pr, task: found.get(key(pr.repo, pr.number))! } : pr)) });
+        }
+      })
+      .catch((error: unknown) => console.warn(`github prs: could not follow task ${change.id}`, error));
+    return this.relinking;
   }
 
   /** Forgets facts older than they may be reused, so PRs that left both lists do not pile up. */
@@ -394,6 +502,8 @@ export class GitHubPulls implements PullsPort {
       this.cloning = this.cloning.then(() => this.pollAfterClone());
       return;
     }
+    // Looked at again right before registering, with nothing awaited between: another request for this folder may have registered meanwhile.
+    if (this.isCloning(dest)) throw new CloneError(`already cloning into "${dest}"`);
     const started = this.now();
     this.clones.set(dest, { repo, dest, state: "cloning", startedAt: started.toISOString(), finishedAt: null, error: null });
     console.log(`clone: ${repo} into ${dest} started`);
@@ -424,6 +534,9 @@ export class GitHubPulls implements PullsPort {
     });
   }
 }
+
+/** The PR with its menu worked out from what it is now. */
+const withActions = (pr: Omit<PullRequest, "actions">): PullRequest => ({ ...pr, actions: actionsOf(pr) });
 
 /** True when `dir` is itself the top of a git working tree (not just a folder inside one). */
 async function isCheckoutRoot(exec: typeof realExec, dir: string): Promise<boolean> {

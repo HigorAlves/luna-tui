@@ -32,7 +32,12 @@ export const TracingSchema = z
   })
   .openapi("Tracing");
 
-const policy = { sandboxPolicy: MachinePolicySchema.optional(), notInForce: z.array(z.string()).optional(), tracing: TracingSchema.optional() };
+const policy = {
+  sandboxPolicy: MachinePolicySchema.optional(),
+  notInForce: z.array(z.string()).optional(),
+  tracing: TracingSchema.optional(),
+  reposDir: z.string().optional().openapi({ example: "/Users/me/Developer", description: "The repositories folder the machine sees: a clone or a push outside it is refused (`outside_repos`)" }),
+};
 
 export const healthRoute = createRoute({
   operationId: "getHealth",

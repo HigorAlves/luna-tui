@@ -2,14 +2,22 @@
 // implements it; tests pass a fake. Pushing and cloning stay git on the host (your own
 // credentials), so they are not here. Every method throws a `GitHubError` with GitHub's own
 // words when a call fails; callers that report instead of throwing catch it.
+import type { IssueHit, IssueKind } from "@hardness/contracts";
 import type { ReviewContext, ThreadsContext } from "@hardness/contracts";
 
 import type { PrNode } from "../domain/pull-request.ts";
 
 export class GitHubError extends Error {
-  constructor(message: string) {
+  /** GitHub's HTTP status when GitHub itself refused; absent for a failure the machine raised. */
+  readonly status: number | undefined;
+  /** The `type` of GitHub's first GraphQL error (`NOT_FOUND`, `RATE_LIMITED`, …), `UNKNOWN` when it names none: a GraphQL refusal
+   *  answers 200, so it has no HTTP status. Absent for anything else. */
+  readonly graphqlType: string | undefined;
+  constructor(message: string, status?: number, graphqlType?: string) {
     super(message);
     this.name = "GitHubError";
+    this.status = status;
+    this.graphqlType = graphqlType;
   }
 }
 
@@ -76,6 +84,8 @@ export interface ReviewPost {
   event: "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
   body: string;
   comments: Array<{ path: string; line: number; side: "RIGHT" | "LEFT"; body: string }>;
+  /** The commit the review was read from, which GitHub records it on; left out, GitHub takes the PR's latest. */
+  commitId?: string;
 }
 
 export interface NewPr {
@@ -245,6 +255,8 @@ export interface GitHub {
   createIssue(slug: string, issue: { title: string; body: string; labels?: string[] }): Promise<{ number: number; url: string }>;
   /** The open PR whose head is `branch`, or null. */
   findPr(slug: string, branch: string): Promise<PrRef | null>;
+  /** The repository's PRs or issues matching `query`, most recently updated first, twenty at most. */
+  searchIssues(slug: string, kind: IssueKind, query: string): Promise<IssueHit[]>;
   openPr(slug: string, pr: NewPr): Promise<PrRef>;
   /** Changes the branch an open PR targets (a stacked card's PR, once its parent merged). */
   retargetPr(slug: string, number: number, base: string): Promise<void>;
@@ -331,6 +343,7 @@ export function noTokenGitHub(): GitHub {
     repoPrivate: async () => null,
     createIssue: refuse,
     findPr: refuse,
+    searchIssues: refuse,
     openPr: refuse,
     retargetPr: refuse,
     markPrReady: refuse,

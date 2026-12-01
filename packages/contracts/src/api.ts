@@ -7,7 +7,7 @@ import type { DesignContext } from "./design.ts";
 import type { DesignSpec } from "./design-spec.ts";
 import type { Column, TaskState } from "./index.ts";
 import type { Tokens } from "./economy.ts";
-import type { PrSnapshot } from "./github.ts";
+import type { PrActivity, PrSnapshot } from "./github.ts";
 import type { SlackSnapshot } from "./slack.ts";
 import type { JiraLink, TaskSla } from "./jira.ts";
 import type { AgentPack, AgentRole, Pack } from "./packs.ts";
@@ -268,6 +268,8 @@ export const DecisionInput = z.object({
   reason: z.string().max(2000).nullable().optional(),
   /** The same thing under the diagram's word: a comment with the decision. `reason` wins when both are given. */
   comment: z.string().max(2000).nullable().optional(),
+  /** The id of the gate you are answering (`gate.id` as the task is served). Given and no longer the open gate: `409 stale_gate`, and nothing changes. Left out, the decision answers whatever is open. */
+  gate: z.string().max(100).optional(),
   /** At the memory review gate: false approves without writing the proposed rules. */
   applyRules: z.boolean().optional(),
   /** At a split gate: true keeps the card whole, which is a person's recorded answer (it lifts the size guard for this card). Dropped at any other gate. */
@@ -567,6 +569,7 @@ export interface TaskDetail {
  * - `task.closed`: the task is done or deleted; the board closes its watch tab.
  * - `budget.alert`: a spend crossed 80, 90 or 100% of a ceiling (a task's, a repo's month's, the day's).
  * - `github.prs`: the PR inbox changed; carries the whole snapshot.
+ * - `github.activity`: what changed in the inbox since the poll before, for a client to say.
  * - `slack.items`: the Slack inbox changed; carries the whole snapshot, watches included.
  * - `task.shipped`: the task's PR merged; what shipped, where, and how to check it.
  */
@@ -581,6 +584,8 @@ export type StreamMessage =
   | { type: "github.prs"; snapshot: PrSnapshot }
   /** Every open PR in the repos you can reach (`GET /github/prs/all`), polled beside the inbox. */
   | { type: "github.prs.all"; snapshot: PrSnapshot }
+  /** What changed in the inbox since the poll before, for a client to say out loud; never sent for the first poll. */
+  | { type: "github.activity"; activity: PrActivity[] }
   | { type: "slack.items"; snapshot: SlackSnapshot }
   | { type: "task.shipped"; shipped: TaskShipped };
 

@@ -3052,6 +3052,27 @@
               "type": {
                 "type": "string",
                 "enum": [
+                  "github.activity"
+                ]
+              },
+              "activity": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PrActivity"
+                }
+              }
+            },
+            "required": [
+              "type",
+              "activity"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
                   "slack.items"
                 ]
               },
@@ -7414,6 +7435,14 @@
             "items": {
               "$ref": "#/components/schemas/CloneStatus"
             }
+          },
+          "digest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2 PRs are waiting for your review · 1 is ready to merge",
+            "description": "One line of what waits on you; null when nothing does. The inbox only"
           }
         },
         "required": [
@@ -7595,6 +7624,28 @@
           "updatedAt": {
             "type": "string"
           },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was opened; its last update for a source that does not say"
+          },
+          "reviewRequestedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When your review (or a team's you are in) was last asked; null when it was not"
+          },
+          "threadsComplete": {
+            "type": "boolean",
+            "description": "Every review thread was read; false when GitHub counts more than the query listed"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrActionState"
+            },
+            "description": "Each menu action in its order (ci_fix, address, review, merge, close) and why it can't run"
+          },
           "headSha": {
             "type": [
               "string",
@@ -7641,6 +7692,10 @@
           "localPath",
           "task",
           "updatedAt",
+          "createdAt",
+          "reviewRequestedAt",
+          "threadsComplete",
+          "actions",
           "headSha",
           "headCommittedAt",
           "nodeId",
@@ -7667,6 +7722,43 @@
           "name",
           "state",
           "url"
+        ]
+      },
+      "PrActionState": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "ci_fix",
+              "address",
+              "review",
+              "merge",
+              "close"
+            ]
+          },
+          "allowed": {
+            "type": "boolean",
+            "description": "True exactly when `reason` is null"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "a check is red",
+            "description": "Why it can't run, in words for a person; null when it can"
+          },
+          "needsClone": {
+            "type": "boolean",
+            "description": "Off only for want of a checkout: a clone is all it needs"
+          }
+        },
+        "required": [
+          "action",
+          "allowed",
+          "reason",
+          "needsClone"
         ]
       },
       "CloneStatus": {
@@ -7709,6 +7801,47 @@
           "startedAt",
           "finishedAt",
           "error"
+        ]
+      },
+      "PrActivity": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "review_requested",
+              "checks_failed",
+              "checks_passed",
+              "ready_to_merge",
+              "changes_requested"
+            ]
+          },
+          "repo": {
+            "type": "string",
+            "example": "acme/web",
+            "description": "`owner/name`"
+          },
+          "number": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "description": "When the poll that saw it ended"
+          }
+        },
+        "required": [
+          "kind",
+          "repo",
+          "number",
+          "title",
+          "url",
+          "at"
         ]
       },
       "SlackSnapshot": {
@@ -14235,7 +14368,7 @@
             }
           },
           "429": {
-            "description": "Too many runs: the queue is full, a budget is spent, or the engine is rate limited",
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14265,7 +14398,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14405,7 +14538,7 @@
             }
           },
           "429": {
-            "description": "Too many runs: the queue is full, a budget is spent, or the engine is rate limited",
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14435,7 +14568,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
             "content": {
               "application/json": {
                 "schema": {
@@ -14646,6 +14779,11 @@
                     },
                     "tracing": {
                       "$ref": "#/components/schemas/Tracing"
+                    },
+                    "reposDir": {
+                      "type": "string",
+                      "example": "/Users/me/Developer",
+                      "description": "The repositories folder the machine sees: a clone or a push outside it is refused (`outside_repos`)"
                     }
                   },
                   "required": [
@@ -14882,6 +15020,11 @@
                     },
                     "tracing": {
                       "$ref": "#/components/schemas/Tracing"
+                    },
+                    "reposDir": {
+                      "type": "string",
+                      "example": "/Users/me/Developer",
+                      "description": "The repositories folder the machine sees: a clone or a push outside it is refused (`outside_repos`)"
                     }
                   },
                   "required": [
@@ -15243,7 +15386,7 @@
             }
           },
           "429": {
-            "description": "Too many runs: the queue is full, a budget is spent, or the engine is rate limited",
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15409,7 +15552,7 @@
             }
           },
           "429": {
-            "description": "Too many runs: the queue is full, a budget is spent, or the engine is rate limited",
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15439,7 +15582,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15710,7 +15853,7 @@
             }
           },
           "429": {
-            "description": "Too many runs: the queue is full, a budget is spent, or the engine is rate limited",
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15740,7 +15883,7 @@
             }
           },
           "502": {
-            "description": "The model gave no valid answer",
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
             "content": {
               "application/json": {
                 "schema": {
@@ -28491,7 +28634,7 @@
           "Tasks"
         ],
         "summary": "Decide the gate",
-        "description": "Approves or sends back whatever the task is waiting on, including an escalation.",
+        "description": "Approves or sends back whatever the task is waiting on, including an escalation. With `gate` (the task's `gate.id`), 409 `stale_gate` when that is no longer the open gate. A review task `escalated` because its verdict was not posted (`gate.requested.escalation` is `head_moved` when the PR moved) takes `sent_back`, comment optional: it reviews the PR's current head again and posts nothing.",
         "parameters": [
           {
             "schema": {
@@ -28534,6 +28677,10 @@
                       "null"
                     ],
                     "maxLength": 2000
+                  },
+                  "gate": {
+                    "type": "string",
+                    "maxLength": 100
                   },
                   "applyRules": {
                     "type": "boolean"
@@ -33461,8 +33608,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
             "content": {
               "application/json": {
                 "schema": {
@@ -33719,8 +33886,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
             "content": {
               "application/json": {
                 "schema": {
@@ -33739,7 +33926,7 @@
           "GitHub"
         ],
         "summary": "Close a PR without merging",
-        "description": "Closes the PR; its branch stays. 409 `pr_busy` while a PR task runs for it, 404 `no_pull` for a PR not in the inbox.",
+        "description": "Closes the PR; its branch stays. 409 `not_yours` for someone else's PR, 409 `pr_busy` while a PR task runs for it, 404 `no_pull` for a PR not in the inbox.",
         "parameters": [
           {
             "schema": {
@@ -33853,8 +34040,28 @@
               }
             }
           },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
             "content": {
               "application/json": {
                 "schema": {
@@ -34010,7 +34217,7 @@
             }
           },
           "429": {
-            "description": "Too many runs: the queue is full, a budget is spent, or the engine is rate limited",
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -34021,6 +34228,16 @@
           },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
             "content": {
               "application/json": {
                 "schema": {
@@ -34049,7 +34266,7 @@
           "GitHub"
         ],
         "summary": "Clone a repo the machine has no checkout of",
-        "description": "Clones in the background (202); the next `github.prs` and `github.prs.all` events show the checkout. 400 for a relative `dest`, a missing parent or an existing target.",
+        "description": "Clones in the background (202); the next `github.prs` and `github.prs.all` events show the checkout. 400 for a relative `dest`, a missing parent or an existing target; 400 `outside_repos` for a folder outside the one the machine sees (`reposDir` on `/health`).",
         "requestBody": {
           "required": true,
           "content": {

@@ -109,10 +109,10 @@ describe("answering an escalated gate by itself", () => {
     const next = await openGate(p, id);
     expect(next.id).not.toBe(seen.id);
     const runs = ran.length;
-    await expect(p.decide(id, "approved", "go on", undefined, { approval: seen.id })).rejects.toBeInstanceOf(StaleGateError);
+    await expect(p.decide(id, "approved", "go on", undefined, { gate: seen.id })).rejects.toBeInstanceOf(StaleGateError);
     expect((await openGate(p, id)).id).toBe(next.id);
     expect(ran.length).toBe(runs);
-    await p.decide(id, "approved", "go on", undefined, { approval: next.id });
+    await p.decide(id, "approved", "go on", undefined, { gate: next.id });
     expect(ran.length).toBe(runs + 1);
   });
 

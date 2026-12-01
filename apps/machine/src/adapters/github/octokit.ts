@@ -2,6 +2,7 @@
 // The client is injected so a test can hand in a stub shaped like Octokit; `createGitHub`
 // builds the real one from a token.
 import { isShipCommand, type ReviewRule } from "../../domain/review-rule.ts";
+import type { IssueHit, IssueKind } from "@hardness/contracts";
 import { Octokit } from "octokit";
 
 import { PR_QUERY, type PrNode, prFields } from "../../domain/pull-request.ts";
@@ -32,7 +33,11 @@ export interface OctokitLike {
   rest: {
     users: { getAuthenticated(): Promise<{ data: { login: string } }> };
     teams: { listForAuthenticatedUser: unknown; listMembersInOrg: unknown };
-    search: { issuesAndPullRequests(params: { q: string; per_page?: number; page?: number }): Promise<{ data: { items: Array<{ number: number; repository_url: string; updated_at: string }> } }> };
+    search: {
+      issuesAndPullRequests(params: { q: string; per_page?: number; page?: number; sort?: "updated"; order?: "asc" | "desc" }): Promise<{
+        data: { items: Array<{ number: number; repository_url: string; updated_at: string; title?: string; html_url?: string; state?: string; user?: { login: string } | null }> };
+      }>;
+    };
     pulls: {
       get(params: Record<string, unknown>): Promise<{ data: unknown }>;
       list(params: Record<string, unknown>): Promise<{ data: Array<{ html_url: string; number: number; draft?: boolean }> }>;
@@ -76,9 +81,14 @@ export interface OctokitLike {
   paginate<T = unknown>(method: unknown, params?: Record<string, unknown>): Promise<T[]>;
 }
 
-const THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!){
+/** How many pages of a hundred review threads a PR is read to; past it, its facts say the threads are not all read. */
+const THREAD_PAGES = 20;
+const MORE_THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){
   repository(owner:$owner,name:$name){ pullRequest(number:$number){
-    reviewThreads(first:100){nodes{ id isResolved isOutdated path line originalLine
+    reviewThreads(first:100, after:$after){pageInfo{hasNextPage endCursor} nodes{isResolved}} } } }`;
+const THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){
+  repository(owner:$owner,name:$name){ pullRequest(number:$number){
+    reviewThreads(first:100, after:$after){pageInfo{hasNextPage endCursor} nodes{ id isResolved isOutdated path line originalLine
       comments(first:50){nodes{databaseId author{login} authorAssociation body createdAt originalCommit{oid}}} }} } } }`;
 const REPLY_MUTATION = `mutation($threadId:ID!,$body:String!){
   addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id}} }`;
@@ -103,7 +113,9 @@ async function call<T>(what: string, run: () => Promise<T>): Promise<T> {
     if (error instanceof GitHubError) throw error;
     const message = (error as { message?: string })?.message ?? String(error);
     const status = (error as { status?: number })?.status;
-    throw new GitHubError(`${what} failed${status ? ` (${status})` : ""}: ${message}`);
+    const errors = (error as { errors?: unknown })?.errors;
+    const graphql = (error as { name?: string })?.name === "GraphqlResponseError" && Array.isArray(errors) ? String((errors[0] as { type?: string } | undefined)?.type ?? "UNKNOWN") : undefined;
+    throw new GitHubError(`${what} failed${status ? ` (${status})` : ""}: ${message}`, status, graphql);
   }
 }
 
@@ -230,6 +242,25 @@ export const checkRunState = (run: { status: string; conclusion: string | null }
 
 /** What `time_period: "month"` of the rule-suites API covers, counted back from the call. */
 const RULE_SUITE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** A page of a PR's review threads. */
+interface ThreadPage<T> {
+  pageInfo?: { hasNextPage: boolean; endCursor: string | null };
+  nodes: T[];
+}
+
+/** Every node of a connection, from its first page on: `next` reads the page after a cursor. */
+async function everyThread<T>(first: ThreadPage<T>, next: (after: string) => Promise<ThreadPage<T> | undefined>): Promise<T[]> {
+  const nodes = [...first.nodes];
+  let info = first.pageInfo;
+  for (let page = 1; page < THREAD_PAGES && info?.hasNextPage && info.endCursor !== null; page++) {
+    const more = await next(info.endCursor);
+    if (!more) break;
+    nodes.push(...more.nodes);
+    info = more.pageInfo;
+  }
+  return nodes;
+}
 
 export class OctokitGitHub implements GitHub {
   constructor(
@@ -375,7 +406,15 @@ export class OctokitGitHub implements GitHub {
     const data = await call(`reading ${slug}#${number}`, () =>
       this.octokit.graphql<{ repository: { pullRequest: PrNode | null } | null }>(PR_QUERY, { owner, name: repo, number }),
     );
-    return data.repository?.pullRequest ?? null;
+    const pr = data.repository?.pullRequest ?? null;
+    if (!pr?.reviewThreads.pageInfo?.hasNextPage) return pr;
+    const nodes = await everyThread(pr.reviewThreads, async (after) => {
+      const more = await call(`reading the threads of ${slug}#${number}`, () =>
+        this.octokit.graphql<{ repository: { pullRequest: Pick<PrNode, "reviewThreads"> | null } | null }>(MORE_THREADS_QUERY, { owner, name: repo, number, after }),
+      );
+      return more.repository?.pullRequest?.reviewThreads;
+    });
+    return { ...pr, reviewThreads: { ...pr.reviewThreads, nodes } };
   }
 
   async prDiff(slug: string, number: number): Promise<string> {
@@ -409,26 +448,23 @@ export class OctokitGitHub implements GitHub {
 
   async prThreads(slug: string, number: number, options: { includeResolved?: boolean } = {}) {
     const { owner, repo } = repoRef(slug);
-    const data = await call(`reading the threads of ${slug}#${number}`, () =>
-      this.octokit.graphql<{
-        repository: {
-          pullRequest: {
-            reviewThreads: {
-              nodes: Array<{
-                id: string;
-                isResolved: boolean;
-                isOutdated?: boolean;
-                path: string | null;
-                line: number | null;
-                originalLine?: number | null;
-                comments: { nodes: Array<{ databaseId?: number | null; author: { login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
-              }>;
-            };
-          } | null;
-        } | null;
-      }>(THREADS_QUERY, { owner, name: repo, number }),
-    );
-    const nodes = data.repository?.pullRequest?.reviewThreads.nodes ?? [];
+    interface ThreadNode {
+      id: string;
+      isResolved: boolean;
+      isOutdated?: boolean;
+      path: string | null;
+      line: number | null;
+      originalLine?: number | null;
+      comments: { nodes: Array<{ databaseId?: number | null; author: { login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
+    }
+    const read = async (after: string | null): Promise<ThreadPage<ThreadNode> | undefined> => {
+      const data = await call(`reading the threads of ${slug}#${number}`, () =>
+        this.octokit.graphql<{ repository: { pullRequest: { reviewThreads: ThreadPage<ThreadNode> } | null } | null }>(THREADS_QUERY, { owner, name: repo, number, after }),
+      );
+      return data.repository?.pullRequest?.reviewThreads;
+    };
+    const first = await read(null);
+    const nodes = first ? await everyThread(first, read) : [];
     return nodes
       .filter((t) => options.includeResolved || !t.isResolved)
       .map((t) => ({
@@ -490,7 +526,7 @@ export class OctokitGitHub implements GitHub {
       const { status, message = "" } = error as { status?: number; message?: string };
       // A repo with a merge queue refuses a direct merge; the queue merges it, and its branch is not ours to delete yet. With `queue: false` the refusal is the answer.
       if (status === 405 && /merge queue/i.test(message) && pr.node_id && options.queue !== false) return this.enqueuePr(pr.node_id, options.sha);
-      throw new GitHubError(`merging ${slug}#${number} failed${status ? ` (${status})` : ""}: ${message || String(error)}`);
+      throw new GitHubError(`merging ${slug}#${number} failed${status ? ` (${status})` : ""}: ${message || String(error)}`, status);
     }
     // The branch goes with it, as `gh pr merge --delete-branch` did; a fork's branch is not ours to delete.
     if (options.deleteBranch !== false && head.repo?.full_name.toLowerCase() === slug.toLowerCase()) {
@@ -610,7 +646,7 @@ export class OctokitGitHub implements GitHub {
   async postReview(slug: string, number: number, review: ReviewPost): Promise<void> {
     const { owner, repo } = repoRef(slug);
     await call(`posting a review on ${slug}#${number}`, () =>
-      this.octokit.rest.pulls.createReview({ owner, repo, pull_number: number, event: review.event, body: review.body, comments: review.comments }),
+      this.octokit.rest.pulls.createReview({ owner, repo, pull_number: number, event: review.event, body: review.body, comments: review.comments, ...(review.commitId ? { commit_id: review.commitId } : {}) }),
     );
   }
 
@@ -696,6 +732,16 @@ export class OctokitGitHub implements GitHub {
   async retargetPr(slug: string, number: number, base: string): Promise<void> {
     const { owner, repo } = repoRef(slug);
     await call(`retargeting ${slug}#${number} to ${base}`, () => this.octokit.rest.pulls.update({ owner, repo, pull_number: number, base }));
+  }
+
+  async searchIssues(slug: string, kind: IssueKind, query: string): Promise<IssueHit[]> {
+    repoRef(slug);
+    // The words are GitHub's search syntax already; only the repository and the kind are fixed here, so a query can never reach another repo.
+    const words = query.replace(/\b(?:repo|org|user|is):\S*/gi, " ").trim();
+    const { data } = await call(`searching ${slug}`, () =>
+      this.octokit.rest.search.issuesAndPullRequests({ q: `repo:${slug} is:${kind} ${words}`.trim(), sort: "updated", order: "desc", per_page: 20 }),
+    );
+    return data.items.map((item) => ({ number: item.number, title: item.title ?? "", url: item.html_url ?? "", state: item.state === "open" ? "open" : "closed", author: item.user?.login ?? null }));
   }
 
   async markPrReady(slug: string, number: number): Promise<void> {

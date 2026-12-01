@@ -95,6 +95,14 @@ describe("OctokitGitHub", () => {
     expect(slugFromRepositoryUrl("https://api.github.com/repos/o/a")).toBe("o/a");
   });
 
+  it("searches one repository's PRs or issues, and keeps a query from naming another repo", async () => {
+    const { github, calls } = stub({
+      "search.issuesAndPullRequests": { items: [{ number: 4, repository_url: "https://api.github.com/repos/o/a", updated_at: "t", title: "Crash", html_url: "https://github.com/o/a/issues/4", state: "open", user: { login: "r" } }] },
+    });
+    expect(await github.searchIssues("o/a", "issue", "crash repo:other/secret is:pr")).toEqual([{ number: 4, title: "Crash", url: "https://github.com/o/a/issues/4", state: "open", author: "r" }]);
+    expect(calls[0]?.[1]).toMatchObject({ q: "repo:o/a is:issue crash", sort: "updated", order: "desc", per_page: 20 });
+  });
+
   it("pages through every search result and stops at a short page", async () => {
     const full = (from: number) => Array.from({ length: 100 }, (_, i) => item("o/a", from + i));
     const { github, calls } = stub({
@@ -958,5 +966,42 @@ describe("release notes", () => {
     expect(await none.github.latestRelease("o/a")).toBeNull();
     const broken = stub({ "repos.getLatestRelease": Object.assign(new Error("boom"), { status: 500 }) });
     await expect(broken.github.latestRelease("o/a")).rejects.toBeInstanceOf(GitHubError);
+  });
+});
+
+describe("OctokitGitHub: more review threads than a page", () => {
+  const info = (next: string | null) => ({ hasNextPage: next !== null, endCursor: next });
+  const thread = (id: string, isResolved = true) => ({ id, isResolved, path: "a.ts", line: 1, comments: { nodes: [] } });
+  const pages = (make: (id: string) => unknown) => (_query: string, variables?: Record<string, unknown>) => {
+    const after = (variables?.after as string | null | undefined) ?? null;
+    const threads =
+      after === null
+        ? { totalCount: 3, pageInfo: info("c1"), nodes: [make("T1")] }
+        : after === "c1"
+          ? { totalCount: 3, pageInfo: info("c2"), nodes: [make("T2")] }
+          : { totalCount: 3, pageInfo: info(null), nodes: [make("T3")] };
+    return { repository: { pullRequest: { number: 3, reviewThreads: threads } } };
+  };
+
+  it("counts every thread in a PR's facts", async () => {
+    const { github } = stub({ graphql: pages((id) => ({ isResolved: id !== "T3" })) });
+    const node = await github.prFacts("o/a", 3);
+    expect(node!.reviewThreads.nodes).toEqual([{ isResolved: true }, { isResolved: true }, { isResolved: false }]);
+    expect(node!.reviewThreads.totalCount).toBe(3);
+  });
+
+  it("reads every unresolved thread, past the first page", async () => {
+    const { github } = stub({ graphql: pages((id) => thread(id, id !== "T3")) });
+    expect((await github.prThreads("o/a", 3)).map((t) => t.id)).toEqual(["T3"]);
+  });
+});
+
+describe("OctokitGitHub: the commit a review is on", () => {
+  it("sends commit_id when the review names one, and none otherwise", async () => {
+    const { github, calls } = stub({ "pulls.createReview": {} });
+    await github.postReview("o/a", 3, { event: "APPROVE", body: "b", comments: [], commitId: "abc" });
+    await github.postReview("o/a", 3, { event: "APPROVE", body: "b", comments: [] });
+    expect(calls[0]![1]).toEqual({ owner: "o", repo: "a", pull_number: 3, event: "APPROVE", body: "b", comments: [], commit_id: "abc" });
+    expect(calls[1]![1]).not.toHaveProperty("commit_id");
   });
 });
