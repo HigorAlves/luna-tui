@@ -108,7 +108,7 @@ describe("a ticket's item", () => {
   const one = (t: ReturnType<typeof ticket>) => inboxItems(facts({ tickets: [t] }), now)[0]!;
 
   it("says what it waits for, since when, and carries the gate a decision names", () => {
-    const item = one(ticket("a", "awaiting_approval", { waiting: true, title: "Login page", record: { priority: "P1" } as never, facts: { actions: [{ id: "approve", allowed: true, reason: null, confirm: null }] } }));
+    const item = one(ticket("a", "awaiting_approval", { waiting: true, title: "Login page", record: { urgencyDetail: { priority: "P1" } } as never, facts: { actions: [{ id: "approve", allowed: true, reason: null, confirm: null }] } }));
     expect(item).toMatchObject({ key: "task:a", kind: "ticket", taskId: "a", split: "approve", title: "Login page", why: "approve plan", since: "2026-10-22T23:24:22.089Z", overdue: false, priority: "P1", gate: { id: "gate-a", auto: null, autoOff: null, together: true } });
     expect(item.actions).toEqual([{ id: "approve", allowed: true, reason: null, confirm: null }]);
   });

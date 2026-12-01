@@ -147,6 +147,7 @@ function gateOf(task: TicketFacts["task"]): InboxItem["gate"] {
   return { id: task.gate.id, auto: planned.success ? planned.data : null, autoOff: typeof autoOff === "string" ? autoOff : null, together: togetherGate(task) };
 }
 
+const priorityOf = ({ record }: TicketFacts["task"]): InboxItem["priority"] => record?.urgencyDetail?.priority ?? null;
 const overdueOf = ({ sla }: TicketFacts["task"]): boolean => [sla?.gate, sla?.stage, sla?.cycle, sla?.jiraDue].some((clock) => clock?.overdue === true);
 
 function ticketEntry(t: TicketFacts, now: Date): InboxEntry | null {
@@ -158,7 +159,7 @@ function ticketEntry(t: TicketFacts, now: Date): InboxEntry | null {
   return {
     key: `task:${task.id}`, kind: "ticket", taskId: task.id, split, title: task.title,
     why: stale ? `${statusLabel(task)}: nothing heard from it` : (task.reason ?? statusLabel(task)),
-    since, overdue: overdueOf(task), priority: task.record?.priority ?? null, gate: gateOf(task), actions: t.actions,
+    since, overdue: overdueOf(task), priority: priorityOf(task), gate: gateOf(task), actions: t.actions,
     episode: `${split}|${task.gate?.id ?? since}`,
   };
 }
@@ -170,7 +171,7 @@ function besideTicket(t: TicketFacts): InboxEntry[] {
   const { task, hold } = t;
   if (isTerminal(task.state)) return [];
   const found: InboxEntry[] = [];
-  const base = { taskId: task.id, split: "machine" as const, title: task.title, overdue: false, priority: task.record?.priority ?? null, gate: null };
+  const base = { taskId: task.id, split: "machine" as const, title: task.title, overdue: false, priority: priorityOf(task), gate: null };
   if (hold && task.queued) {
     const why = task.repoPath ? hold.why.replaceAll(task.repoPath, basename(task.repoPath)) : hold.why;
     found.push({ ...base, key: `budget:${task.id}`, kind: "budget", why, since: hold.at, actions: [allowed("raise")], episode: "held" });
