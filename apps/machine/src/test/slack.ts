@@ -23,6 +23,7 @@ const METHODS: Array<keyof Slack> = [
   "conversations",
   "history",
   "replies",
+  "thread",
   "usergroups",
   "userInfo",
   "channelInfo",

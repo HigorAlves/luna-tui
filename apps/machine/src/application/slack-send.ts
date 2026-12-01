@@ -80,6 +80,7 @@ export class SlackSender {
       method: "POST",
       headers: { Authorization: `Bearer ${bot.token}`, "Content-Type": "application/json; charset=utf-8" },
       body: JSON.stringify(body),
+      redirect: "manual",
     });
     const answer = (await response.json()) as { ok?: boolean; ts?: string; error?: string };
     if (!answer.ok || typeof answer.ts !== "string") {

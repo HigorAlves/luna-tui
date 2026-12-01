@@ -13,6 +13,8 @@ export class SlackError extends Error {
 export interface SlackMe {
   id: string;
   name: string;
+  /** The workspace the token is for; a fake may leave it out. */
+  team?: { id: string; name: string; url: string | null };
 }
 
 /** One hit of `search.messages`. */
@@ -90,6 +92,8 @@ export interface Slack {
   history(channel: string, oldest: string, limit: number): Promise<RawMessage[]>;
   /** The thread's replies after `oldest` (exclusive), oldest first; the parent is left out. */
   replies(channel: string, threadTs: string, oldest: string): Promise<RawMessage[]>;
+  /** A thread with its first message, oldest first; `more`: it is longer than what was read. */
+  thread(channel: string, threadTs: string): Promise<{ messages: RawMessage[]; more: boolean }>;
   usergroups(): Promise<Usergroup[]>;
   /** Cached by the adapter. */
   userInfo(id: string): Promise<UserInfo>;
@@ -132,6 +136,7 @@ export function noTokenSlack(): Slack {
     conversations: refuse,
     history: refuse,
     replies: refuse,
+    thread: refuse,
     usergroups: refuse,
     userInfo: refuse,
     channelInfo: refuse,
