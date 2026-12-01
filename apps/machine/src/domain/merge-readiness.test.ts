@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { inFreeze, mergeReadiness, parseDependencies } from "./merge-readiness.ts";
+import { BLOCKERS_MAX, blockersText, inFreeze, mergeReadiness, parseDependencies } from "./merge-readiness.ts";
 import type { PrFacts } from "./pull-request.ts";
 
 const HEAD = "9c1f0e2a7b3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f";
@@ -332,5 +332,27 @@ describe("an approval given while a card was stacked, after its PR was retargete
     expect(ready.canAutoMerge).toBe(false);
     const after = mergeReadiness(input({ policy: { autoMerge: "low", freeze: [] }, pr: pr({ headSha: NEW }), packSha: NEW, approvedOnHead: approvedOnHead([...reviews, { ...reviews[0]!, commitId: NEW }], NEW, "me"), review: { required: true, why: "x" } as never }));
     expect(after.canAutoMerge).toBe(true);
+  });
+});
+
+describe("the blockers a person reads", () => {
+  const missing = (team: string, n: number) => Array.from({ length: n }, (_, i) => ({ path: `src/${team}/f${i}.ts`, owners: [`@acme/${team}`] }));
+
+  it("name an owner or team once, with the count and the first three paths", () => {
+    const out = mergeReadiness(input({ owners: { missing: [...missing("core", 252), ...missing("web", 2), { path: "docs/a.md", owners: ["@ana"] }], unresolved: [] } }));
+    const lines = out.blockers.filter((b) => b.startsWith("no owner"));
+    expect(lines).toEqual([
+      "no owner approved 252 files of @acme/core: src/core/f0.ts, src/core/f1.ts, src/core/f2.ts and 249 more",
+      "no owner approved 2 files of @acme/web: src/web/f0.ts, src/web/f1.ts",
+      "no owner of docs/a.md approved (@ana)",
+    ]);
+  });
+
+  it("cut the whole text, saying how many were left out", () => {
+    const text = blockersText(Array.from({ length: 80 }, (_, i) => `blocked by #${i + 1000}`));
+    expect(text.length).toBeLessThanOrEqual(BLOCKERS_MAX);
+    expect(text).toMatch(/^blocked by #1000; blocked by #1001/);
+    expect(text).toMatch(/\(and \d+ more\)$/);
+    expect(blockersText(["a", "b"])).toBe("a; b");
   });
 });

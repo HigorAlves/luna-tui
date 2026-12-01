@@ -17,7 +17,7 @@ import { lunaYamlFreeze } from "../../adapters/freeze/luna-yaml.ts";
 import { type Freeze, type Policy } from "../../domain/policy.ts";
 import { shipEvents } from "../../domain/ship-events.ts";
 import { ownerApprovals, parseCodeownersChecked, requiredOwners } from "../../domain/codeowners.ts";
-import { MAX_DEPENDENCIES, type MergeReadinessInput, inFreeze, mergeReadiness, parseDependencies } from "../../domain/merge-readiness.ts";
+import { MAX_DEPENDENCIES, type MergeReadinessInput, blockersText, inFreeze, mergeReadiness, parseDependencies } from "../../domain/merge-readiness.ts";
 import { STACK_REBASES_MAX, type StackFacts, mergedIntoOther } from "../stack.ts";
 import { type ReviewRequirement, type ReviewRule, approvedOnHead, approversOnHead, objectionOnPr, reviewRequirement } from "../../domain/review-rule.ts";
 import { fromGraphQl } from "../../domain/pull-request.ts";
@@ -1083,7 +1083,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
               },
             };
           } else if (!readiness.ready) {
-            const text = readiness.blockers.join("; ");
+            const text = blockersText(readiness.blockers);
             if (text !== cursor.lastBlockers) {
               cursor.lastBlockers = text;
               await note(`waiting: ${text}`);
