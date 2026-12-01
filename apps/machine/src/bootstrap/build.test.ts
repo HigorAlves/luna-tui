@@ -10,6 +10,7 @@ import { type Config, loadConfig } from "../config.ts";
 import { TEST_DATABASE_URL, freshTestDatabase } from "../test/database.ts";
 import { buildApp } from "./api.ts";
 import { buildMachine } from "./build.ts";
+import { shipMonitor } from "../application/stages/ship-monitor.ts";
 import { ciWatchRunner } from "../application/stages/ci.ts";
 import { githubWatchOf } from "./runners.ts";
 import { startMachine } from "./start.ts";
@@ -293,7 +294,7 @@ describe("a card and the switches", () => {
   /** A card as it stands in `state`, in the queue of the slots. */
   async function cardAt(m: Awaited<ReturnType<typeof machine>>["m"], state: string): Promise<string> {
     const { id } = await m.pipeline.createTask({ title: "Login", repoPath: "/r/a", ...(state === "pr_watch" ? { route: "review" as const, source: { kind: "github_pr" as const, repo: "acme/web", number: 7, url: "https://github.com/acme/web/pull/7", headRef: "luna/login", baseRef: "main" } as never } : {}) });
-    await m.db.query("update tasks set state = $2, queued = $3, queued_at = now(), branch = 'luna/login', worktree_path = '/w/login' where id = $1", [id, state, state === "ci_watch"]);
+    await m.db.query("update tasks set state = $2, queued = $3, queued_at = now(), branch = 'luna/login', worktree_path = '/w/login' where id = $1", [id, state, state !== "pr_watch"]);
     return id;
   }
   /** The machine's CI watch over its own GitHub port and fence, as `stages.ts` builds it (agents are off here, so it is a stub otherwise). */
@@ -309,7 +310,8 @@ describe("a card and the switches", () => {
     const id = await cardAt(m, "ci_watch");
     await m.pipeline.budgetsChanged();
     await vi.waitFor(async () => expect((await m.pipeline.stageRuns(id)).filter((run) => run.stage === "ci_watch")).toMatchObject([{ outcome: "pass" }]));
-    expect((await m.pipeline.get(id)).state).not.toBe("ci_watch");
+    // The run's outcome is kept just before the card moves.
+    await vi.waitFor(async () => expect((await m.pipeline.get(id)).state).not.toBe("ci_watch"));
   });
 
   it.each([
@@ -325,6 +327,51 @@ describe("a card and the switches", () => {
     await vi.waitFor(async () => expect((await m.pipeline.get(id)).state).toBe("escalated"));
     expect(JSON.stringify((await m.pipeline.approvals(id)).at(-1)?.requested)).toMatch(why);
   });
+
+  it("at shipping that has no account says why on itself, at each try, and goes on once there is one", async () => {
+    const { m, call, calls } = await machine({ GITHUB_TOKEN: OLD });
+    expect((await call("DELETE", "/settings/credentials/env-github")).status).toBe(204);
+    const monitor = shipMonitor({ github: m.github, ...githubWatchOf(m), stateDir: m.config.stateDir, policies: m.policies, evidence: { load: async () => null, save: async () => {}, publish: async () => ({ published: false }) } as never, pollMs: 5 });
+    m.real.shipping = (context) => monitor(context, { slug: "acme/web", number: 7, url: "https://github.com/acme/web/pull/7" });
+    const id = await cardAt(m, "shipping");
+    await m.pipeline.budgetsChanged();
+    await vi.waitFor(async () => expect((await notes(m, id)).filter((note) => /could not read the PR: .*no GitHub token/.test(note)).length).toBeGreaterThan(0));
+    expect((await m.pipeline.get(id)).state).toBe("shipping");
+    // With an account it asks GitHub again by itself.
+    await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW });
+    const said = (await notes(m, id)).length;
+    await vi.waitFor(async () => expect(calls.some((c) => c.path.startsWith("/repos/acme/web/pulls/7") && c.authorization.includes(NEW))).toBe(true));
+    expect((await notes(m, id)).slice(said + 1).join()).not.toMatch(/no GitHub token/);
+  });
+
+  it("that a session holds with an open PR says that its merge can't be seen, once per reason, and nothing with no PR", async () => {
+    const { m, call } = await machine({ GITHUB_TOKEN: OLD });
+    const hold = async (pr: boolean) => {
+      const { id } = await m.pipeline.createTask({ title: "Login", source: { kind: "luna", by: "person" } });
+      const sessionId = crypto.randomUUID();
+      expect((await call("POST", `/tasks/${id}/session`, { sessionId, agent: "codex", client: "notch" })).status).toBe(201);
+      const open = () => call("PATCH", `/tasks/${id}/session`, { sessionId, reportKey: crypto.randomUUID(), pr: { repo: "github.com/acme/web", number: 7, state: "open" } });
+      if (pr) expect((await open()).status).toBe(200);
+      return { id, open };
+    };
+    const [held, bare] = [await hold(true), await hold(false)];
+    expect(await notes(m, held.id)).toEqual([]);
+    await off(m, call, "github");
+    await vi.waitFor(async () => expect(await notes(m, held.id)).toEqual([expect.stringMatching(/^the merge can't be seen: settings\/github is off/)]));
+    await held.open();
+    await off(m, call, "tickets");
+    // One whose PR comes while it is off says so too.
+    expect(await notes(m, bare.id)).toEqual([]);
+    await bare.open();
+    await vi.waitFor(async () => expect(await notes(m, bare.id)).toHaveLength(1));
+    expect(await notes(m, held.id)).toHaveLength(1);
+    await off(m, call, "github", true);
+    await vi.waitFor(async () => expect((await notes(m, held.id)).at(-1)).toMatch(/^the merge can be seen again/));
+    await call("DELETE", "/settings/credentials/env-github");
+    await vi.waitFor(async () => expect((await notes(m, held.id)).at(-1)).toMatch(/^the merge can't be seen: there is no GitHub account/));
+    expect(await notes(m, held.id)).toHaveLength(3);
+    // Turning an area off waits for the pass under way, and GitHub's searches are 2 s apart.
+  }, 20_000);
 
   it("at pr_watch says on itself that nobody watches its PR, once, and that the watch is back", async () => {
     const { m, call } = await machine({ GITHUB_TOKEN: OLD });

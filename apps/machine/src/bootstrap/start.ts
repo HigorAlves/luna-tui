@@ -3,7 +3,7 @@ import { startAreaLoops } from "./area-loops.ts";
 import type { buildDomains } from "./domains.ts";
 import { startLoops } from "./loops.ts";
 import type { Machine } from "./machine.ts";
-import { prWatchNotes } from "./pr-watch-notes.ts";
+import { unwatchedNotes } from "./unwatched-notes.ts";
 
 export interface Running {
   stop(): Promise<void>;
@@ -13,7 +13,7 @@ export interface Running {
 export async function startMachine(m: Machine, domains: ReturnType<typeof buildDomains>, options: { beforeClosing?: () => void } = {}): Promise<Running> {
   const loops = startLoops(m);
   await domains.start();
-  const notes = prWatchNotes(m);
+  const notes = unwatchedNotes(m);
   await notes.look();
   const areaLoops = await startAreaLoops(m.areas, m.settings);
   return {
