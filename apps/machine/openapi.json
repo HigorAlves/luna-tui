@@ -4599,6 +4599,46 @@
               "high"
             ]
           },
+          "ceiling": {
+            "type": "object",
+            "properties": {
+              "exempt": {
+                "type": "boolean"
+              },
+              "ceilingUsd": {
+                "type": "number"
+              },
+              "grants": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string"
+                    },
+                    "usd": {
+                      "type": "number"
+                    },
+                    "spentUsd": {
+                      "type": "number"
+                    },
+                    "by": {
+                      "type": "string",
+                      "enum": [
+                        "person"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "usd",
+                    "spentUsd",
+                    "by"
+                  ]
+                }
+              }
+            }
+          },
           "base": {
             "type": "object",
             "properties": {
@@ -5194,6 +5234,28 @@
             "type": [
               "number",
               "null"
+            ]
+          },
+          "budget": {
+            "type": "object",
+            "properties": {
+              "ceilingUsd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "exempt": {
+                "type": "boolean"
+              },
+              "grantedUsd": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "ceilingUsd",
+              "exempt",
+              "grantedUsd"
             ]
           },
           "workedMs": {
@@ -30281,6 +30343,151 @@
         "responses": {
           "200": {
             "description": "The task, its gate held or released",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/budget": {
+      "post": {
+        "operationId": "setTaskBudget",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Set or lift a card's ceiling in money",
+        "description": "`{ exempt: true }` lifts the machine's ceiling (`MACHINE_TASK_BUDGET_USD`) for this card, `{ exempt: false }` puts it back; `{ ceilingUsd: n }` gives the card a ceiling of its own and `{ ceilingUsd: null }` takes its own away. Kept on the card (`ceiling`); what earlier approves at the budget gate granted stays. A card already at its budget gate stays there until a person approves. The task carries the ceiling in force as `budget`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "exempt": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "exempt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ceilingUsd": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "exclusiveMinimum": 0,
+                        "maximum": 100000
+                      }
+                    },
+                    "required": [
+                      "ceilingUsd"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task, with its ceiling in force",
             "content": {
               "application/json": {
                 "schema": {

@@ -371,6 +371,12 @@ function shellFailed(cmd: string, output: string, ok: boolean): { failed: boolea
   return { failed: code ?? isErrorOutput(output), ...(verdict === true ? { also: RUN_FAILED_RE } : {}) };
 }
 
+/** The intent of the first command of a shell call that tests, builds or installs, read before the call runs (no output yet): the run slot client asks only for these. Uses the reading `observe` does. */
+export function slotIntentOf(command: string, roots: { work: string }): "test" | "build" | "package" | undefined {
+  const kinds = classifyCommand(command, roots.work).map((s) => s.kind);
+  return kinds.find((k): k is "test" | "build" | "package" => k === "test" || k === "build" || k === "package");
+}
+
 /** One tool call's result as its class: what later code may learn from, never the text. */
 export function observe(call: ObservedCall, roots: { work: string }): Observation {
   const o: Observation = {};

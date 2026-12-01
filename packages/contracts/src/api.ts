@@ -333,7 +333,17 @@ export interface Retries {
   continued?: number;
 }
 
+/** The ceiling in money in force for a card: null when nothing limits it (no ceiling, or exempt). */
+export interface TaskBudget {
+  ceilingUsd: number | null;
+  exempt: boolean;
+  /** What approves at the budget gate added to the ceiling. */
+  grantedUsd: number;
+}
+
 export interface Task extends CardFields {
+  /** The ceiling in force, with what was granted; absent from machines that predate it. */
+  budget?: TaskBudget;
   id: string;
   title: string;
   description: string;

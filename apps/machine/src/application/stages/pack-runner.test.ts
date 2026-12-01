@@ -25,6 +25,7 @@ import { RuntimeUnavailableError } from "../../adapters/docker/runtimes.ts";
 import { SeccompUnavailableError } from "../../adapters/docker/seccomp.ts";
 import type { SecretStore } from "../secrets.ts";
 import { noEconomy } from "../economy.ts";
+import { runSlots } from "../run-slots.ts";
 import { type AgentDeps, agentRunners, runAgent } from "./pack-runner.ts";
 import type { StageContext } from "../ports.ts";
 import type { Graph, GraphStamp } from "../graph.ts";
@@ -1615,6 +1616,86 @@ describe("the engine a stage runs on", () => {
     });
   });
 
+  describe("the no-progress stop (RFC 0014)", () => {
+    const withMinutes = (minutes: number, clock: { now: () => number }): AgentDeps => ({
+      ...deps(async () => ({ exitCode: 0, timedOut: false, aborted: false, transcriptPath: "t" })),
+      watchEvery: 5,
+      progressClock: clock.now,
+      policies: { for: async () => ({ ...DEFAULT_POLICY, factory: { ...FACTORY_DEFAULTS, build: { ...FACTORY_DEFAULTS.build, no_progress_minutes: minutes } } }) } as never,
+    });
+    const idle = (clock: { advance: (m: number) => void }, sawAbort: { value: boolean }) => async (run: SandboxRun): Promise<SandboxResult> => {
+      mkdirSync(join(run.runDir, "out"), { recursive: true });
+      run.onStarted?.("c1");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      clock.advance(50);
+      for (let i = 0; i < 40 && !run.signal?.aborted; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      sawAbort.value = run.signal?.aborted === true;
+      return { exitCode: 137, timedOut: false, aborted: sawAbort.value, transcriptPath: join(run.runDir, "t.log") };
+    };
+    const makeClock = () => {
+      let now = 5_000_000;
+      return { now: () => now, advance: (minutes: number) => void (now += minutes * 60_000) };
+    };
+
+    for (const pack of ["implementing", "build_tests"] as const) {
+      it(`ends a ${pack} run that went the limit without progress, as a stop of its own with the contract's fields`, async () => {
+        const clock = makeClock();
+        const saw = { value: false };
+        const result = await runAgent({ ...withMinutes(45, clock), sandbox: idle(clock, saw) }, context("implementing"), pack);
+        expect(saw.value).toBe(true);
+        expect(result.outcome).toBe("fail");
+        expect(result.detail).toMatchObject({ error: expect.stringMatching(/^the run made no progress/), noProgress: true, fault: "unknown", options: [expect.stringMatching(/run Build again/)], tried: expect.any(Array) });
+      });
+    }
+
+    it("leaves a run alone when the limit is 0", async () => {
+      const clock = makeClock();
+      const saw = { value: false };
+      await runAgent({ ...withMinutes(0, clock), sandbox: idle(clock, saw) }, context("implementing"), "implementing");
+      expect(saw.value).toBe(false);
+    });
+  });
+
+  describe("a run that ends on its turn cap (RFC 0014, Caps)", () => {
+    const cap = output({ ok: false, outcome: "fail", error: "the engine returned an error result: Reached maximum number of turns (60)" } as never);
+    const twice = (second: StageOutput) => {
+      const caps: number[] = [];
+      let calls = 0;
+      const sandbox = async (run: SandboxRun): Promise<SandboxResult> => {
+        calls += 1;
+        caps.push((run.input as { limits: { maxTurns: number } }).limits.maxTurns);
+        return fakeSandbox(calls === 1 ? cap : second)(run);
+      };
+      return { sandbox, caps, calls: () => calls };
+    };
+
+    for (const pack of ["plan", "verifying"] as const) {
+      it(`runs a ${pack} run once more with the next step of its limits, and records the retry as an event`, async () => {
+        const t = twice(output());
+        const result = await runAgent(deps(t.sandbox), context(pack === "plan" ? "triage" : "verifying"), pack);
+        expect(t.calls()).toBe(2);
+        expect(t.caps).toEqual([PACKS[pack].maxTurns, PACKS[pack].maxTurns * 2]);
+        expect(result.outcome).toBe("pass");
+        expect(result.events).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "limits", payload: expect.objectContaining({ pack, retried: true, by: "retry×2", maxTurns: PACKS[pack].maxTurns * 2 }) })]));
+      });
+    }
+
+    it("retries once only: a second turn cap is the run's failure", async () => {
+      let calls = 0;
+      const result = await runAgent(deps(async (run) => (calls += 1, fakeSandbox(cap)(run))), context("verifying"), "verifying");
+      expect(calls).toBe(2);
+      expect(result.outcome).toBe("fail");
+    });
+
+    it("does not retry a failure that is not a turn cap, nor a pack outside planning and verifying", async () => {
+      let calls = 0;
+      await runAgent(deps(async (run) => (calls += 1, fakeSandbox(output({ ok: false, outcome: "fail", error: "boom" } as never))(run))), context("verifying"), "verifying");
+      expect(calls).toBe(1);
+      await runAgent(deps(async (run) => (calls += 1, fakeSandbox(cap)(run))), context("e2e"), "e2e");
+      expect(calls).toBe(2);
+    });
+  });
+
   describe("build watch", () => {
     const ledgerJson = JSON.stringify({ schema: 1, slices: [{ id: 1, title: "one", status: "committed", commit: "abc" }] });
     const killed = (run: SandboxRun) => {
@@ -1763,6 +1844,40 @@ describe("the sandbox size against the Docker host", () => {
     const plain = await runAgent(deps(fakeSandbox(output())), context("triage"), "triage");
     const roomy = await runAgent({ ...deps(fakeSandbox(output())), hostCapacity: () => ({ cpus: 64, memoryGb: 256 }) }, context("triage"), "triage");
     for (const result of [plain, roomy]) expect(result.events?.some((e) => e.kind === "limits" && e.payload.sandbox)).toBe(false);
+  });
+});
+
+describe("run slots and the writing size (RFC 0014)", () => {
+  const writingPolicy = (writing: { cpu: number | null; memory_gb: number | null }) => ({ policies: { for: async () => ({ ...DEFAULT_POLICY, factory: { ...FACTORY_DEFAULTS, sandbox: { ...FACTORY_DEFAULTS.sandbox, cpu: 4, memory_gb: 12, writing } } }) } as never });
+  const keeper = () => ({ keeper: runSlots({ slots: 1 }), resize: async () => ({ ok: true }) });
+
+  it("starts the container at the writing size, tells the factory to ask for slots and keeps the sandbox's size for /tmp and services", async () => {
+    const seen: SandboxRun[] = [];
+    const d: AgentDeps = { ...deps(async (run) => (seen.push(run), fakeSandbox(output())(run))), ...writingPolicy({ cpu: 1, memory_gb: 3 }), runSlots: keeper() };
+    await runAgent(d, context("implementing"), "implementing");
+    expect(seen[0]?.limits).toMatchObject({ cpu: 1, memoryGb: 3 });
+    expect(seen[0]?.fullSize).toMatchObject({ cpu: 4, memoryGb: 12 });
+    expect((seen[0]?.input as { context: { runSlots?: boolean } }).context.runSlots).toBe(true);
+  });
+
+  it("changes nothing when the repository sets no writing size: the sandbox's size, no resize, and the factory still orders its commands", async () => {
+    const seen: SandboxRun[] = [];
+    const d: AgentDeps = { ...deps(async (run) => (seen.push(run), fakeSandbox(output())(run))), ...writingPolicy({ cpu: null, memory_gb: null }), runSlots: keeper() };
+    await runAgent(d, context("implementing"), "implementing");
+    expect(seen[0]?.limits).toMatchObject({ cpu: 4, memoryGb: 12 });
+    expect(seen[0]?.fullSize).toBeUndefined();
+  });
+
+  it("is off without the keeper, and for a pack that has no build watch to answer", async () => {
+    const seen: SandboxRun[] = [];
+    const sandbox = async (run: SandboxRun) => (seen.push(run), fakeSandbox(output())(run));
+    await runAgent({ ...deps(sandbox), ...writingPolicy({ cpu: 1, memory_gb: 3 }) }, context("implementing"), "implementing");
+    await runAgent({ ...deps(sandbox), ...writingPolicy({ cpu: 1, memory_gb: 3 }), runSlots: keeper() }, context("triage"), "triage");
+    for (const run of seen) {
+      expect(run.fullSize).toBeUndefined();
+      expect((run.input as { context: { runSlots?: boolean } }).context.runSlots).toBeUndefined();
+    }
+    expect(seen[0]?.limits).toMatchObject({ cpu: 4, memoryGb: 12 });
   });
 });
 
@@ -2285,6 +2400,67 @@ describe("the ui-designer's own run (RFC 0013, phase 5)", () => {
     const refused = await runAgent(deps(box()), context("implementing"), "implementing", { workspace: ws });
     expect(refused.outcome).toBe("fail");
     expect(JSON.stringify(refused.detail)).toContain("refusing to run implementing in a workspace the caller made");
+  });
+
+  describe("one of Build's parallel writers (RFC 0014)", () => {
+    const slices = [1, 2, 3].map((n) => ({ title: `Step ${n}`, est_loc: 10, touchpoints: n === 3 ? ["page.tsx"] : [`src/${n}.ts`], acceptance: ["works"] }));
+    const ledger = { schema: 1 as const, slices: [{ id: 3, title: "Step 3", status: "pending" as const, commit: null }] };
+    const writer = { steps: [3], locked: ["api.ts"], ledger };
+    const approved = [{ id: "a1", kind: "awaiting_approval", decision: "approved", requested: { brief: "b", criteria: ["c"], assumptions: [], slices } }] as never;
+    const writerContext = (runId: string, over: Partial<StageContext> = {}): StageContext => ({ ...context("implementing"), approvals: approved, runId, ...over });
+
+    it("works in the workspace it is given, on its own steps and ledger, without the card's session, helper, history or record", async () => {
+      const { cardPath, base, ws } = await made();
+      let history = 0;
+      const pushed: string[] = [];
+      const containers: string[] = [];
+      let tip = "";
+      const result = await runAgent({ ...deps(box((run) => void (tip = commitPage(run)))), history: async () => (history++, { ledger: null, runs: [] }), hostExec: (async (...a: unknown[]) => (pushed.push(String(a)), { code: 0, stdout: "", stderr: "" })) as never } as AgentDeps, writerContext("run-1-writer-3", { subStarted: async (f) => void containers.push(f.container) }), "implementing", { workspace: ws, writer });
+      expect(result.detail?.error ?? null).toBeNull();
+      expect(result.outcome).toBe("pass");
+      expect(result.workspace).toBeUndefined();
+      expect(seen!.worktree).toBe(ws.path);
+      expect(seen!.sessionMount).toBeUndefined();
+      expect(await headCommit(ws.path)).toBe(tip);
+      expect(await headCommit(cardPath)).toBe(base);
+      expect(history).toBe(0);
+      expect(pushed).toEqual([]);
+      expect(containers).toEqual([seen!.name]);
+      expect(input().context.writer).toEqual({ steps: [3], locked: ["api.ts"] });
+      expect(input().context.ledger).toEqual(ledger);
+      expect(input().context.delegation).toMatchObject({ available: false });
+      expect((input().plan!.slices as typeof slices)[2]).toEqual(slices[2]);
+      expect((input().plan!.slices as typeof slices)[0]).toMatchObject({ title: "Step 1", touchpoints: [] });
+    });
+
+    it("gives two writers of one card and attempt two containers and two run folders", async () => {
+      const { cardPath, base, ws } = await made();
+      const second = await helperWorkspace.make(cardPath, base, context("implementing").task.id, 1, 1);
+      const runs: Array<[string, string]> = [];
+      const note = box((run) => void runs.push([run.name, run.runDir]));
+      await Promise.all([runAgent(deps(note), writerContext("run-1-writer-3"), "implementing", { workspace: ws, writer }), runAgent(deps(note), writerContext("run-1-writer-1"), "implementing", { workspace: second, writer: { ...writer, steps: [1] } })]);
+      expect(new Set(runs.map(([name]) => name)).size).toBe(2);
+      expect(new Set(runs.map(([, dir]) => dir)).size).toBe(2);
+    });
+
+    it("fails a writer that commits a file another writer holds", async () => {
+      const { ws } = await made();
+      const result = await runAgent(deps(box((run) => void commitPage(run, "api.ts"))), writerContext("run-1-writer-3"), "implementing", { workspace: ws, writer });
+      expect(result.outcome).toBe("fail");
+      expect(JSON.stringify(result.findings)).toContain("another agent holds");
+    });
+
+    it("keeps nothing of an escalated writer and leaves the task's own folder alone", async () => {
+      const { ws } = await made();
+      const stop = async (run: SandboxRun) => {
+        const ended = await box((r) => void writeFileSync(join(r.worktree, "half.ts"), "half\n"))(run);
+        writeFileSync(join(run.runDir, "out", "result.json"), JSON.stringify(output({ schema: 2 as const, outcome: "escalated" as const, summary: "s", answer: { kind: "escalated", summary: "s", reason: "r", options: [] } })));
+        return ended;
+      };
+      const result = await runAgent(deps(stop), writerContext("run-1-writer-3"), "implementing", { workspace: ws, writer });
+      expect(result.outcome).toBe("escalated");
+      expect(result.detail?.keptSandbox).toBeUndefined();
+    });
   });
 
   it("runs a review pass on the engine and effort the risk read suggests, unless luna.yaml names them", async () => {

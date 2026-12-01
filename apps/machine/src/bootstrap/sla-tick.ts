@@ -12,7 +12,7 @@ export function startSlaTick(m: Machine): Ticker {
       .list()
       .then((tasks) => m.slaClocks.flipped(tasks))
       .then(async (flipped) => {
-        for (const { task, sla } of flipped) bus.publish({ type: "task.updated", task: toTask(task, await m.pipeline.taskUsage(task.id), sla, await m.pipeline.glance(task.id)), seq: Number(task.seq) });
+        for (const { task, sla } of flipped) bus.publish({ type: "task.updated", task: toTask(task, await m.pipeline.taskUsage(task.id), sla, await m.pipeline.glance(task.id), m.pipeline.budgetOf(task)), seq: Number(task.seq) });
       })
       .then(() => m.pipeline.list())
       .then(async (tasks) => {

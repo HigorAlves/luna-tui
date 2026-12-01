@@ -214,12 +214,14 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
 
     const approved = context.approvals.findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
     const plan = Plan.safeParse(approved?.requested.plan);
-    const escalate = async (where: string, base: string, problems: string[], redChecks?: { scenario: string; verdict: string }[]): Promise<StageResult> => {
-      await deps.git.reset(where, base);
+    const escalate = async (where: string, base: string, problems: string[], redChecks?: { scenario: string; verdict: string }[], keep = false): Promise<StageResult> => {
+      // Tests that are only not finished stay in the folder: the next run's writer adds to them.
+      if (!keep) await deps.git.reset(where, base);
       return { outcome: "escalated", ...(writerUsage ? { usage: writerUsage } : {}), detail: { escalation: "other", reason: `the tests step could not make a tagged test that fails for the right reason for every scenario: ${problems.join("; ")}`, testsStep: { status: "failed", problems, ...(redChecks ? { redChecks } : {}) } } };
     };
-    // A missing tag is sent back once; a red that is missing or wrong, twice.
+    // A missing tag is sent back once, and again while fewer are missing; a red that is missing or wrong, twice.
     let tagMisses = 0;
+    let lastMissing = Number.POSITIVE_INFINITY;
     let redMisses = 0;
     /** Scenarios the last round flagged: a round that flags fewer earns another, up to RED_ROUNDS_MAX. */
     let lastFlagged = Number.POSITIVE_INFINITY;
@@ -250,12 +252,18 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       if (written.workspace?.branch && (await deps.git.branch(where)) !== written.workspace.branch) return headMoved("the worktree is not on the task's branch: the branch was moved");
       const pending = await deps.git.pending(where, base);
       // What the writer says already holds before the change (with its reason) gets no red: no test can fail for it yet. Verify judges it later.
-      holdsToday = holdsTodayOf(written.detail?.answer, scenarios);
+      // A round answers for what it changed: what an earlier one said holds stays said, until a test is tagged for it.
+      const said = new Map([...holdsToday, ...holdsTodayOf(written.detail?.answer, scenarios)].map((h) => [h.scenario, h]));
+      const taggedNow = scenarioTags({ ...pending, scenarios }).tagged;
+      holdsToday = [...said.values()].filter((h) => !(h.scenario in taggedNow));
       const required = scenarios.filter((s) => !holdsToday.some((h) => h.scenario === s.id));
       const facts = scenarioTags({ ...pending, scenarios: required });
       if (!facts.ok) {
         review = problemsOf(facts);
-        if (tagMisses >= 1) return escalate(where, base, review);
+        // Another round while each leaves fewer scenarios untested than the one before (a 50-scenario card adds some each round), once otherwise.
+        const fewer = facts.missing.length < lastMissing;
+        lastMissing = facts.missing.length;
+        if (tagMisses >= TAG_ROUNDS_MAX || (tagMisses >= 1 && !fewer)) return escalate(where, base, review, undefined, facts.nonTest.length === 0 && facts.removed.length === 0);
         tagMisses += 1;
         continue;
       }
@@ -315,6 +323,8 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
 const RED_JUDGES_AT_ONCE = 2;
 /** Writer rounds when every round flags fewer scenarios than the last; three when one does not. */
 const RED_ROUNDS_MAX = 5;
+/** Times a writer is sent back for scenarios with no test, while each time fewer are left. */
+const TAG_ROUNDS_MAX = 6;
 /** What a runner's failure prints, in any common runner: a summary the writer wrote has none of it. */
 const RUNNER_LINE = /error|fail|expected|assert|panic|traceback|exception|cannot|not found|no such|undefined|exit(?:ed)? (?:with )?(?:code|status)|✗|×|✕|thrown|timed? ?out|!==|===|!=|does not match|does not (?:equal|contain|include)|to (?:be|equal|match|contain|have)|received|actual|deepStrictEqual|not ok/i;
 

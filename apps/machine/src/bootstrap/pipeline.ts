@@ -61,7 +61,7 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     if (event.kind === "transition" || event.kind === "task.created" || event.kind === "approval.partial" || event.kind.startsWith("jira.")) {
       m.pipeline.get(event.taskId).then(
         async (task) =>
-          bus.publish({ type: "task.updated", task: toTask(task, await m.pipeline.taskUsage(task.id), await m.slaClocks.for(task), await m.pipeline.glance(task.id)), seq: Number(task.seq) }),
+          bus.publish({ type: "task.updated", task: toTask(task, await m.pipeline.taskUsage(task.id), await m.slaClocks.for(task), await m.pipeline.glance(task.id), m.pipeline.budgetOf(task)), seq: Number(task.seq) }),
         (error: unknown) => console.error("could not publish task update", error),
       );
     }
@@ -174,6 +174,6 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   const recovered = await m.pipeline.recover();
   if (recovered > 0) console.log(`escalated ${recovered} task(s) left mid-stage by the last run`);
   m.pipeline.startSupervisor(SUPERVISOR_MS);
-  const serialize: Machine["serialize"] = async (row) => toTask(row, await m.pipeline.taskUsage(row.id), await m.slaClocks.for(row), await m.pipeline.glance(row.id));
+  const serialize: Machine["serialize"] = async (row) => toTask(row, await m.pipeline.taskUsage(row.id), await m.slaClocks.for(row), await m.pipeline.glance(row.id), m.pipeline.budgetOf(row));
   return { channelClaims, jiraExpiry, serialize };
 }

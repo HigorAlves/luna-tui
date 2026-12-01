@@ -26,6 +26,7 @@ describe("loadConfig", () => {
       agents: true,
       egress: { enabled: true, engineHosts: [], relay: true },
       maxConcurrentTasks: DEFAULT_MAX_CONCURRENT_TASKS,
+      runSlots: 1,
       runnerImage: "hardness-runner:dev",
       runnerQaImage: "hardness-runner-qa:dev",
       runnerVideoImage: "hardness-runner-video:dev",
@@ -295,6 +296,12 @@ describe("loadConfig", () => {
 
   it("reads a custom concurrency limit", () => {
     expect(loadConfig({ HOME: "/home/me", MACHINE_MAX_CONCURRENT: "8" }).maxConcurrentTasks).toBe(8);
+  });
+
+  it("reads the run slots, one by default, one to eight", () => {
+    expect(loadConfig({ HOME: "/home/me" }).runSlots).toBe(1);
+    expect(loadConfig({ HOME: "/home/me", MACHINE_RUN_SLOTS: "8" }).runSlots).toBe(8);
+    for (const bad of ["0", "9", "1.5", "abc"]) expect(() => loadConfig({ MACHINE_RUN_SLOTS: bad })).toThrow(/MACHINE_RUN_SLOTS/);
   });
 
   it("rejects a concurrency limit that is not a positive integer", () => {

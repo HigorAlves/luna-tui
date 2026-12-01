@@ -4,7 +4,7 @@
 // It reads classes and counts, never output text, and it never throws.
 import { LOOP_STUCK, type GuardInput, type Observation, type RunEvent } from "@hardness/contracts";
 
-import { backstopHit, editChurn, foldSpiral, gateOpen, newSpiral, redirectText, stagnation, type Spiral } from "./rules.ts";
+import { backstopHit, editChurn, foldSpiral, gateOpen, newSpiral, redirectText, stagnation, type Spiral, commandOf } from "./rules.ts";
 
 export type GuardStep =
   | { kind: "none" }
@@ -32,14 +32,6 @@ const oneLine = (s: string, max: number): string => s.replace(/\s+/g, " ").trim(
 const causeOf = (s: string): string => oneLine(s.replace(/[^A-Za-z0-9_ ,.:-]/g, " "), CAUSE_CAP);
 /** Python's `{x:.0f}`: halves go to the even neighbour. */
 const whole = (x: number): string => (x % 1 === 0.5 ? String(2 * Math.round(x / 2)) : String(Math.round(x)));
-
-/** What was run, whatever its flags, redirections and what it was piped into: two runs of it that differ only there are the same command. */
-const commandOf = (call: { tool: string; target: string }): string =>
-  call.target
-    .split("|")[0]!
-    .split(/\s+/)
-    .filter((word) => word !== "" && !word.startsWith("-") && !/[<>]/.test(word))
-    .join(" ");
 
 export class LoopGuard {
   private segment: Spiral = newSpiral();
@@ -115,6 +107,9 @@ export class LoopGuard {
 
   private step(o: Observation, call: { tool: string; target: string }): GuardStep {
     if (this.stopped) return this.stopped;
+    // A slice committed or green, or a scenario reported red, is progress: what came before it says nothing about being stuck now, and the backstop's
+    // rope is counted from here (a run that committed fifteen of twenty steps was stopped for its length).
+    if (/scenario_red$/.test(call.tool) || (/slice_set$/.test(call.tool) && /"status":"(?:committed|green)"/.test(call.target))) this.startAgain();
     foldSpiral(this.segment, o, call);
     foldSpiral(this.run, o, call);
     this.trackVerification(o);
@@ -157,6 +152,16 @@ export class LoopGuard {
       return { kind: "ask", digest: this.digest() };
     }
     return NONE;
+  }
+
+  /** Progress: a new segment and a new count of the run's calls; the redirects already given stay given. */
+  private startAgain(): void {
+    this.segment = newSpiral();
+    this.run = newSpiral();
+    this.lastAsk = -999;
+    this.gap = BASE_GAP;
+    this.gateSeen = false;
+    this.calmAt = -1;
   }
 
   /** A stuck verdict: a redirect while any are left, then the stop. */

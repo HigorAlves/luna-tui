@@ -659,6 +659,18 @@ describe("renderPrompt", () => {
     expect(on).not.toContain("{{");
   });
 
+  it("tells a parallel writer which steps are its own and which files others hold, and nobody else", () => {
+    const render = (writer?: NonNullable<StageInput["context"]["writer"]>) =>
+      renderQuoted({ pack: PACKS.implementing, input: { ...input, context: { ...input.context, ...(writer ? { writer } : {}) } } as StageInput, template: readFileSync(new URL("../../prompts/implementing.md", import.meta.url), "utf8") });
+    const on = render({ steps: [2, 5], locked: ["src/api.ts"] });
+    expect(on).toContain("## You are one of several writers");
+    expect(on).toContain("Your steps: 2, 5.");
+    expect(on).toMatch(/<<<data:context\.writer\.locked>>>[\s\S]*src\/api\.ts[\s\S]*<<<end-data:context\.writer\.locked>>>/);
+    expect(on).not.toContain("{{");
+    expect(render()).not.toContain("several writers");
+    expect(render()).not.toContain("context.writer");
+  });
+
   it("renders the audit level for a11y_audit as the machine's own text, WCAG 2.2 AA when absent", () => {
     const render = (a11y?: { level: "AA" | "AAA" }) => renderPrompt({ pack: PACKS.a11y_audit, input: { ...input, pack: "a11y_audit", context: { projectContext: null, ...(a11y ? { a11y } : {}) } } as StageInput, template: "{{context.a11y.level}}" });
     expect(render({ level: "AAA" })).toContain("\nWCAG 2.2 AAA");

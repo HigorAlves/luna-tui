@@ -151,7 +151,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
   if (mcp) app.route("/", mcpRoutes(mcp));
   /** A task row as the board reads it, clocks included. */
   const serialize = async (row: TaskRow, usage: { spentUsd: number; workedMs: number } | null = null) =>
-    toTask(row, usage, sla ? await sla(row) : null, await pipeline.glance(row.id));
+    toTask(row, usage, sla ? await sla(row) : null, await pipeline.glance(row.id), pipeline.budgetOf(row));
 
   app.onError((error, c) => {
     for (const area of areas) {

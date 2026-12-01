@@ -233,6 +233,29 @@ describe("planStage's code map", () => {
       expect(clean.detail).toMatchObject({ verdicts: { plan: "proceed" }, flagged: [], planIssues: [] });
     });
 
+    it("puts the plan's groups on the gate: how many, their sizes in steps and the largest, and a plan that says nothing is one group", async () => {
+      const step = (title: string, file: string, needs?: number[]) => ({ title, est_loc: 5, touchpoints: [file], acceptance: ["no panic", "stays selected"], ...(needs ? { needs } : {}) });
+      const apart = setup({ plan: [planned({ slices: [step("a", "board/src/a.rs", []), step("b", "board/src/b.rs", []), step("c", "board/src/c.rs", [2])] })] });
+      expect((await apart.run(context())).detail?.groups).toEqual({ count: 2, sizes: [1, 2], largest: 2 });
+      const old = setup({ plan: [planned({ slices: [step("a", "board/src/a.rs"), step("b", "board/src/b.rs")] })] });
+      expect((await old.run(context())).detail?.groups).toEqual({ count: 1, sizes: [2], largest: 2 });
+    });
+
+    it("sends the planner back for a need that is not an earlier step, and only notes a step that reads another's new file without needing it", async () => {
+      const stepsWith = (needsB: number[], droppedB: number[] = []) => [
+        { title: "make", description: "make", est_loc: 5, files: ["board/src/cap.rs"], new_files: ["board/src/cap.rs"], done_when: ["no panic"], touchpoints: ["board/src/cap.rs"], acceptance: ["no panic"], needs: [] },
+        { title: "use", description: "use", est_loc: 5, files: ["board/src/keys.rs"], done_when: ["stays selected: board/src/keys.rs calls board/src/cap.rs"], touchpoints: ["board/src/keys.rs"], acceptance: ["stays selected"], needs: needsB, ...(droppedB.length ? { dropped_needs: droppedB } : {}) },
+      ];
+      const note = setup({ plan: [planned({ steps: stepsWith([]) })] });
+      const noted = await note.run(context());
+      expect(note.calls.filter((c) => c.pack === "plan")).toHaveLength(1);
+      expect(noted.detail).toMatchObject({ planIssues: [], planNotes: [expect.stringMatching(/P2's done_when names board\/src\/cap\.rs, a new file of P1/)], verdicts: { plan: "proceed" } });
+      const bad = setup({ plan: [planned({ steps: stepsWith([1], [3]) })] });
+      const flagged = await bad.run(context());
+      expect(bad.calls.filter((c) => c.pack === "plan")[1]!.plan?.review).toEqual([expect.stringMatching(/P2 needs step 3, which is not a step of the plan/)]);
+      expect(flagged.detail).toMatchObject({ verdicts: { plan: "flag" }, planIssues: [expect.stringMatching(/P2 needs step 3/)] });
+    });
+
     it("lets a step declare a new file instead", async () => {
       const declared = planned({ steps: [{ title: "guard j", description: "guard j", est_loc: 12, files: ["board/src/other.rs"], new_files: ["board/src/other.rs"], done_when: ["no panic", "stays selected"], touchpoints: ["board/src/other.rs"], acceptance: ["no panic", "stays selected"] }] });
       const { run, calls } = setup({ plan: [declared] }, withGraph);

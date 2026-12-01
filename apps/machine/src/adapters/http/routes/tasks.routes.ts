@@ -16,7 +16,7 @@ export function tasksRoutes(deps: RouteDeps) {
     const [rows, usage] = await Promise.all([pipeline.list(), pipeline.usageByTask()]);
     const glances = await pipeline.glances(rows.map((row) => row.id));
     const clocks = slaAll ? await slaAll(rows) : new Map(await Promise.all(rows.map(async (row) => [row.id, sla ? await sla(row) : null] as const)));
-    return c.json(rows.map((row) => toTask(row, usage.get(row.id) ?? null, clocks.get(row.id) ?? null, glances.get(row.id) ?? null)), 200);
+    return c.json(rows.map((row) => toTask(row, usage.get(row.id) ?? null, clocks.get(row.id) ?? null, glances.get(row.id) ?? null, pipeline.budgetOf(row))), 200);
   });
 
   /** A work order: with an `Idempotency-Key`, a retry answers the task already made (200); `start` starts it too. */
@@ -157,6 +157,12 @@ export function tasksRoutes(deps: RouteDeps) {
     const id = taskId(c);
     const { hold } = c.req.valid("json");
     return c.json(await serialize(await pipeline.holdGate(id, hold)), 200);
+  });
+
+  /** Exempts a card from the machine's ceiling in money, or gives it one of its own. */
+  app.openapi(r.budgetRoute, async (c) => {
+    const id = taskId(c);
+    return c.json(await serialize(await pipeline.setBudget(id, c.req.valid("json"))), 200);
   });
 
   /** Ends the task as archived with a reason (duplicate, sla_expired, rejected, not_for_agent, pr_closed). */

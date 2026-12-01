@@ -5,6 +5,8 @@ import { type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PA
 import { constants, opendirSync } from "node:fs";
 import { copyFile, lstat, mkdir, open, opendir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
+import { type NoProgressStop, type ProgressFact, noProgressStop } from "../../domain/build-progress.ts";
+import { workingNow } from "../../domain/build-budget.ts";
 import { NOT_TAUTOLOGICAL_PROBLEM, RIGHT_REASON_PROBLEM } from "../../domain/red-review.ts";
 
 import { type TruthSink, redCheckTruth, scopeFactsTruth } from "../decision-truth.ts";
@@ -95,11 +97,40 @@ export interface BuildWatchOptions {
   onHelperRequest?: (request: HelperRequest) => Promise<HelperAnswer>;
   onPickRequest?: (request: PickRequest) => Promise<PickAnswer>;
   onPickAck?: (request: PickAck) => Promise<PickDone>;
+  /**
+   * The run slot mailbox (RFC 0014): `checks/slot-request-<nonce>-<n>.json` is answered as `slot-answer-<nonce>-<n>.json` once the lease keeper has granted a slot
+   * (the handler's promise is the wait), and `slot-release-<nonce>-<n>.json` hands one back. They run on a chain of their own and a faster beat than the rest, so a release is
+   * never held behind a grant, a red judged or a slice handed in; each file is removed once read (a run asks often). A request already there when the watch starts is never answered.
+   */
+  onSlotRequest?: (request: SlotRequest) => Promise<SlotAnswer>;
+  onSlotRelease?: (request: SlotRelease) => Promise<void>;
   log?: (line: string) => void;
   /** Called on the first tick and then at most once per `aliveEvery` ms while the watch runs: the run is working. The interval does not tick while the host sleeps, so the gap before the next call is the sleep (Build's minutes count working time). */
   onAlive?: () => void;
   /** Heartbeat spacing in ms; one minute by default. */
   aliveEvery?: number;
+  /** The no-progress stop (RFC 0014): once `minutes` of working time pass with nothing improved, `onStop` is called, once. 0 is off. `clock` is monotonic ms (`workingNow`, which does not run while the host sleeps). */
+  noProgress?: { minutes: number; onStop: (stop: NoProgressStop) => void; clock?: () => number };
+}
+
+/** What the factory asks before a shell command that tests, builds or installs: the intent it read, for the row. */
+export interface SlotRequest {
+  nonce: string;
+  n: number;
+  intent: string;
+}
+/** The machine's answer: a slot was granted (`waitedMs` is the queue's time, not the run's working time), or the factory runs the command as it would without a slot. */
+export type SlotAnswer = { ok: true; waitedMs: number } | { ok: false; reason: string };
+/** One use of the lease given back. */
+export interface SlotRelease {
+  nonce: string;
+  n: number;
+  /** The request this ends, and whether the factory gave up waiting for it (a grant that came late is then given back). */
+  request?: number;
+  cancel?: boolean;
+  /** How the command that used it went: its line as a hash, and whether it passed. A claim of the container's, used for nothing but the no-progress clock. */
+  command?: string;
+  ok?: boolean;
 }
 
 /** What `slice_delegate` leaves for the machine. */
@@ -176,7 +207,13 @@ export interface BuildWatch {
   stop(): Promise<void>;
   /** The ids of the slices already handed to `onCommitted`. */
   seen: ReadonlySet<number>;
+  /** One line of the run's transcript: a call that fingerprints an edit or a write (`→ <Tool> <target> ·<fp>`) names a file touched. */
+  observe(line: string): void;
+  /** A fact about progress from another source (a failing count, a wait for a run slot); the watch stamps it with its clock. */
+  fact(fact: DistributiveOmit<ProgressFact, "at">): void;
 }
+
+type DistributiveOmit<T, K extends keyof never> = T extends unknown ? Omit<T, K> : never;
 
 /** Reds of one slice judged per run: the first attempt and one rewrite; the rest are the agent's to settle. */
 export const MAX_REDS_PER_SLICE = 2;
@@ -192,6 +229,10 @@ export const MAX_MCP_REQUESTS = 60;
 export const MAX_HELPER_REQUESTS = 4;
 /** Pick requests (and acknowledgements) answered per run: each slice picks once, a retry or two more. */
 export const MAX_PICK_REQUESTS = 12;
+/** Slot requests answered per run: an agent tests often. Past it the factory runs commands as today. */
+export const MAX_SLOT_REQUESTS = 600;
+/** How often the slot mailbox is looked at at most: a release and a grant are not worth waiting out the stage's own beat. */
+const SLOT_EVERY_MS = 250;
 /** The most names of `checks/` one look reads. */
 const MAX_NAMES = 200;
 /** Looks at an unreadable request file before it is given up. */
@@ -200,6 +241,8 @@ const LOOP_REQUEST_NAME = /^loop-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const MCP_REQUEST_NAME = /^mcp-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const HELPER_REQUEST_NAME = /^helper-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const PICK_REQUEST_NAME = /^pick-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
+const SLOT_REQUEST_NAME = /^slot-request-([0-9a-f]{8})-(\d{1,5})\.json$/;
+const SLOT_RELEASE_NAME = /^slot-release-([0-9a-f]{8})-(\d{1,5})\.json$/;
 const PICK_ACK_NAME = /^pick-ack-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const COMMIT_ID = /^[0-9a-f]{40}$/;
 /** The longest message a helper request may carry: what `slice_delegate` accepts. */
@@ -275,6 +318,40 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
   let loopCapLogged = false;
   let stopped = false;
   let tick: Promise<void> = Promise.resolve();
+  // What the no-progress stop reads (domain/build-progress.ts): the facts the watch saw, on one monotonic clock.
+  const clock = options.noProgress?.clock ?? workingNow;
+  const startedAt = clock();
+  const facts: ProgressFact[] = [];
+  const sliceStatus = new Map<number, string>();
+  const sliceCommit = new Map<number, string>();
+  let calls = 0;
+  let edits = 0;
+  let lastCall = "";
+  let lastFailing = "";
+  let stalled = false;
+  const fact = (f: DistributiveOmit<ProgressFact, "at">): void => void facts.push({ ...f, at: clock() } as ProgressFact);
+  const observe = (line: string): void => {
+    if (!line.startsWith("→ ")) return;
+    calls += 1;
+    lastCall = line.slice(0, 200).trim();
+    const edited = /^→ \S+ (.+?) ·[0-9a-f]+\s*$/i.exec(line);
+    if (edited) {
+      edits += 1;
+      fact({ kind: "files", files: [edited[1]!] });
+    }
+  };
+  const checkStalled = (): void => {
+    const limit = options.noProgress;
+    if (!limit || stalled || stopped) return;
+    const stop = noProgressStop({ since: startedAt, now: clock(), facts, limitMinutes: limit.minutes, doing: lastCall, failing: lastFailing, tried: calls > 0 ? [`${calls} tool calls and ${edits} edits, none of them new progress`] : [] });
+    if (!stop) return;
+    stalled = true;
+    try {
+      limit.onStop(stop);
+    } catch (error) {
+      options.log?.(`build watch: no-progress stop: ${(error as Error).message}`);
+    }
+  };
 
   const poll = async (): Promise<void> => {
     let ledger: Ledger;
@@ -285,12 +362,22 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     }
     for (const slice of ledger.slices) {
       if (stopped) return;
+      if (sliceStatus.get(slice.id) !== slice.status) {
+        sliceStatus.set(slice.id, slice.status);
+        fact({ kind: "slice", id: slice.id, status: slice.status });
+      }
+      if (slice.commit && sliceCommit.get(slice.id) !== slice.commit) {
+        sliceCommit.set(slice.id, slice.commit);
+        fact({ kind: "commit", sha: slice.commit });
+      }
+      if (slice.status === "red" && slice.note) lastFailing = slice.note.split(/\r?\n/, 1)[0]!.trim();
       if (slice.status !== "red") {
         for (const key of [...reds]) if (key.startsWith(`${slice.id}:`)) reds.delete(key);
       } else if (options.onRed && slice.note) {
         const key = `${slice.id}:${slice.note}`;
         if (!reds.has(key) && (redsPerSlice.get(slice.id) ?? 0) < MAX_REDS_PER_SLICE) {
           reds.add(key);
+          fact({ kind: "scenario_red", key: `slice ${slice.id}` });
           redsPerSlice.set(slice.id, (redsPerSlice.get(slice.id) ?? 0) + 1);
           try {
             await options.onRed(slice);
@@ -422,6 +509,8 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     parse: (body: Record<string, unknown>, nonce: string, n: number) => R | null;
     handle: (request: R) => Promise<unknown>;
     capped: (request: R) => unknown;
+    /** The request file is removed once read: the mailbox is a bounded list of names, and this kind is asked for often. */
+    consume?: boolean;
   }): (() => Promise<void>) => {
     // The requests of an earlier container are in the folder when the watch starts: they are handled already, and never answered.
     const seenNames = new Set<string>(spec.on ? loopNames(checkNamesNow(options.outDir), spec.pattern).map((r) => r.name) : []);
@@ -448,6 +537,7 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
         queue.shift();
         handled += 1;
         if (text === null) continue;
+        if (spec.consume) await rm(join(options.outDir, "checks", name), { force: true }).catch(() => {});
         let request: R | null;
         try {
           const parsed = JSON.parse(text) as Record<string, unknown> | null;
@@ -538,6 +628,53 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     capped: () => ({ ok: false, reason: "too many pick acknowledgements in this run" }),
   });
 
+  const hasN = (body: Record<string, unknown>): boolean => typeof body.n === "number";
+  /** The run slot mailbox: grants (one at a time, each held until the keeper has a slot) and releases (their own queue, so a release never waits behind a grant). */
+  const slotGrants = queued<SlotRequest>({
+    on: !!options.onSlotRequest,
+    label: "slot",
+    pattern: SLOT_REQUEST_NAME,
+    answer: "slot-answer",
+    cap: MAX_SLOT_REQUESTS,
+    consume: true,
+    parse: (body, nonce, n) => (hasN(body) && typeof body.intent === "string" ? { nonce, n, intent: body.intent.slice(0, 40) } : null),
+    // The minutes a run waits for its slot are not the run's: the no-progress clock leaves them out.
+    handle: async (r) => {
+      fact({ kind: "slot_waiting" });
+      try {
+        return await options.onSlotRequest!(r);
+      } finally {
+        fact({ kind: "slot_granted" });
+      }
+    },
+    capped: () => {
+      const refused: SlotAnswer = { ok: false, reason: "too many slot requests in this run" };
+      return refused;
+    },
+  });
+  const slotReleases = queued<SlotRelease>({
+    on: !!options.onSlotRelease,
+    label: "slot release",
+    pattern: SLOT_RELEASE_NAME,
+    answer: "slot-done",
+    cap: MAX_SLOT_REQUESTS,
+    consume: true,
+    parse: (body, nonce, n) => (hasN(body) ? { nonce, n, ...(typeof body.request === "number" ? { request: body.request } : {}), ...(body.cancel === true ? { cancel: true } : {}), ...(typeof body.command === "string" && /^[0-9a-f]{10}$/.test(body.command) && typeof body.ok === "boolean" ? { command: body.command, ok: body.ok } : {}) } : null),
+    handle: async (r) => {
+      if (r.command !== undefined && r.ok !== undefined) fact({ kind: "command", command: r.command, ok: r.ok });
+      await options.onSlotRelease!(r);
+      return { ok: true };
+    },
+    capped: () => ({ ok: true }),
+  });
+  let slotChain: Promise<void> = Promise.resolve();
+  const slotTimer =
+    options.onSlotRequest || options.onSlotRelease
+      ? setInterval(() => {
+          slotChain = slotChain.then(() => (stopped ? undefined : slotReleases().then(slotGrants))).catch(() => {});
+        }, Math.min(options.every, SLOT_EVERY_MS))
+      : null;
+
   let lastAlive = Number.NEGATIVE_INFINITY;
   const timer = setInterval(() => {
     if (options.onAlive && !stopped && Date.now() - lastAlive >= (options.aliveEvery ?? 60_000)) {
@@ -548,14 +685,19 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
         // a heartbeat that cannot be written never stops the watch
       }
     }
+    checkStalled();
     tick = tick.then(() => (stopped ? undefined : poll().then(requests).then(searches).then(loops).then(mcps).then(helpers).then(picks).then(acks)));
   }, options.every);
 
   return {
     seen,
+    observe,
+    fact,
     async stop() {
       clearInterval(timer);
+      if (slotTimer) clearInterval(slotTimer);
       await tick;
+      await slotChain;
       // One last look: a slice committed just before the container exited is still pushed.
       await poll();
       await requests();
@@ -656,6 +798,8 @@ export interface BuildChecksDeps {
   /** The plan's slices (the planner's objects, as the approved plan carries them) and the files they and the code map name. */
   slices: unknown[];
   planned: string[];
+  /** The commit of the card's last Build run that passed: its scope check passed then, so a file outside the plan that is the same now as it was there is not out of scope (a re-plan's steps name only what is left to do), and a test gone there is not one this plan removed. */
+  passedAt?: string;
   /** An approved plan exists (the feature route): an empty planned list does not switch the scope check off. */
   planPresent?: boolean;
   /** The tests the tests step committed, by scenario: the scope is measured from that commit, and any change to one of these files is a weakened test. */
@@ -770,7 +914,10 @@ export function buildChecks(deps: BuildChecksDeps) {
     const scenarioTests = (deps.scenarioTests ?? []).filter((t) => !isUnlocked(t.file) && !reformatted.has(t.file));
     const protectedPaths = (deps.protectedPaths ?? []).filter((p) => !isUnlocked(p) && !reformatted.has(p));
     const raw = sanitizeFacts(scopeFacts({ nameStatus, addedLines, removedLines, ...(sets.length > 0 ? { locks, picked: deps.picked?.() ?? new Set<string>() } : {}), planned: deps.planned, declared, planPresent: deps.planPresent === true, ...(scenarioTests.length ? { scenarioTests } : {}), ...(protectedPaths.length ? { protectedPaths } : {}), ...(deps.inlineTests?.length ? { inlineTests: deps.inlineTests } : {}) }));
-    const facts = unlocked.size ? { ...raw, removedTests: raw.removedTests.filter((p) => !isUnlocked(p)) } : raw;
+    // Read from the two trees, so it holds whatever merges lie between; a commit that cannot be read excuses nothing.
+    const changedSince = deps.passedAt && (raw.undeclared.length || raw.removedTests.length) ? await deps.git.nameStatus(deps.passedAt, "HEAD").then((text) => new Set(text.split("\n").flatMap((l) => l.split("\t").slice(1)).filter(Boolean)), () => null) : null;
+    const scoped = changedSince ? { ...raw, undeclared: raw.undeclared.filter((p) => changedSince.has(p)), removedTests: raw.removedTests.filter((p) => changedSince.has(p)) } : raw;
+    const facts = unlocked.size ? { ...scoped, removedTests: scoped.removedTests.filter((p) => !isUnlocked(p)) } : scoped;
     if (harness.size === 0) return facts;
     return { ...facts, removedTests: facts.removedTests.filter((p) => !harness.has(p)), undeclared: facts.undeclared.filter((p) => !harness.has(p)) };
   };

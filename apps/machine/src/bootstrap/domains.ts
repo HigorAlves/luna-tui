@@ -101,7 +101,7 @@ function jiraLoops(m: Machine): DomainLoop[] {
     expiry: jiraExpiry,
     retryBlocked: (task) => m.jiraSync.retry(task),
     publish: (task) =>
-      void Promise.all([m.slaClocks.for(task), m.pipeline.glance(task.id)]).then(([sla, glance]) => bus.publish({ type: "task.updated", task: toTask(task, null, sla, glance), seq: Number(task.seq) })),
+      void Promise.all([m.slaClocks.for(task), m.pipeline.glance(task.id)]).then(([sla, glance]) => bus.publish({ type: "task.updated", task: toTask(task, null, sla, glance, m.pipeline.budgetOf(task)), seq: Number(task.seq) })),
   });
   // Each repo's intake JQL, polled at its own `every`.
   const intake = new JiraIntake({

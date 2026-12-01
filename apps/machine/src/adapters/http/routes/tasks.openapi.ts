@@ -2,7 +2,7 @@
 // Every response a route can give is in zod; the shapes the contracts keep as interfaces are held to them with `expectSame`.
 import {
   AddFindingInput, AnswersInput, ArchiveInput, ArtifactKind, type Approval, type Artifact, type BuildProgress, CardEventName, ContextInput, DecisionInput, DedupAnswerInput, DismissFindingInput,
-  EditCasesInput, EditPlanInput, EditRecordInput, EditStagesInput, EngineId, EscalationReasonInput, EvidenceFeedbackInput, GateHoldInput, MergeCardInput, NewTaskInput, type ShipView, type StageRun, type TaskDetail,
+  EditCasesInput, EditPlanInput, EditRecordInput, EditStagesInput, EngineId, BudgetInput, EscalationReasonInput, EvidenceFeedbackInput, GateHoldInput, MergeCardInput, NewTaskInput, type ShipView, type StageRun, type TaskDetail,
   type TaskDiff, type TaskDiffFile, type TaskEvent, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
@@ -329,6 +329,17 @@ export const gateHoldRoute = createRoute({
   description: "Asks the open escalated gate to wait (`hold: true`: the machine never answers it by itself) or to go back to the clock (`hold: false`: its wait counts afresh). It sets `auto.held` on the gate. 409 `no_escalation` when the card has no open escalated gate.",
   request: { params: TaskIdParams, ...jsonBody(GateHoldInput) },
   responses: { 200: taskResponse("The task, its gate held or released"), ...changes },
+});
+
+export const budgetRoute = createRoute({
+  operationId: "setTaskBudget",
+  method: "post",
+  path: "/tasks/{id}/budget",
+  tags: TAGS,
+  summary: "Set or lift a card's ceiling in money",
+  description: "`{ exempt: true }` lifts the machine's ceiling (`MACHINE_TASK_BUDGET_USD`) for this card, `{ exempt: false }` puts it back; `{ ceilingUsd: n }` gives the card a ceiling of its own and `{ ceilingUsd: null }` takes its own away. Kept on the card (`ceiling`); what earlier approves at the budget gate granted stays. A card already at its budget gate stays there until a person approves. The task carries the ceiling in force as `budget`.",
+  request: { params: TaskIdParams, ...jsonBody(BudgetInput) },
+  responses: { 200: taskResponse("The task, with its ceiling in force"), ...changes },
 });
 
 export const archiveRoute = createRoute({

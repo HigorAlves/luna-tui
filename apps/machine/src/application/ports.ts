@@ -17,7 +17,7 @@ import type { ApprovalRow, TaskRow } from "../domain/task.ts";
 import type { StageOutcome } from "../domain/transition.ts";
 
 /** The rows a running stage may log through `emit`: the diagram's names for facts only it knows. Never a kind other code acts on (`transition`, `task.reply`...). */
-export const EMITTABLE = ["ship.event", "ship.ready", "ship.approval_needed", "evidence.published", "evidence.stale", "scenario.red", "scenario.red_check", "build.checkpoint", "build.alive", "build.sweep_reused", "build.sweep_failed", "build.sweep_red_on_base", "build.base_answer", "verify.base_answer", "ci.reproduce_dropped", "scenario.green", "sla.reminder", "sla.escalated", "evidence.edited", "ship.override", "sandbox.egress_blocked", "sandbox.installed", "design.mcp_call", "design.run", ...HELPER_EVENT_KINDS] as const;
+export const EMITTABLE = ["ship.event", "ship.ready", "ship.approval_needed", "evidence.published", "evidence.stale", "scenario.red", "scenario.red_check", "build.checkpoint", "build.alive", "build.run_slot_waiting", "build.run_slot", "build.sweep_reused", "build.sweep_failed", "build.sweep_red_on_base", "build.base_answer", "verify.base_answer", "ci.reproduce_dropped", "scenario.green", "sla.reminder", "sla.escalated", "evidence.edited", "ship.override", "sandbox.egress_blocked", "sandbox.installed", "design.mcp_call", "design.run", "build.phase", "build.writer", ...HELPER_EVENT_KINDS] as const;
 export type EmittableKind = (typeof EMITTABLE)[number];
 
 export interface StageContext {
@@ -43,6 +43,8 @@ export interface StageContext {
   unlockedTests?: string[];
   /** For implementing: files outside the plan that earlier Build runs of the card declared, in runs whose scope did not fail: still declared now. */
   acceptedOutOfMap?: string[];
+  /** The commit the card's last passed Build run ended on: its scope check passed there. */
+  passedBuildCommit?: string;
   /** For implementing: the minutes Build's budget has left; a run's time limit is the smaller of its own and this. */
   budgetMinutes?: number;
   /** For delivering: what the draft PR's body is fed, from the rows of the stages before it (the open findings, the files outside the map, each scenario's test file). */

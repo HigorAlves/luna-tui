@@ -190,3 +190,17 @@ describe("the machine", () => {
     expect(outside).toEqual([]);
   });
 });
+
+describe("the ceiling in money a ticket has", () => {
+  it("is on what the stream says of it and on what an area answers with", async () => {
+    const { m } = await machine({ MACHINE_TASK_BUDGET_USD: "40" });
+    const said: Array<{ id: string; budget?: unknown }> = [];
+    const off = m.bus.subscribe((message) => void (message.type === "task.updated" && said.push(message.task)));
+    const task = await m.pipeline.createTask({ title: "Login" });
+    await vi.waitFor(() => expect(said.some((t) => t.id === task.id)).toBe(true));
+    off();
+    const budget = { ceilingUsd: 40, exempt: false };
+    expect(said.find((t) => t.id === task.id)?.budget).toMatchObject(budget);
+    expect((await m.serialize(task)).budget).toMatchObject(budget);
+  });
+});

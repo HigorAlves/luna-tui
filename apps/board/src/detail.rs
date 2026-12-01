@@ -180,7 +180,13 @@ fn is_stopped(task: &Task) -> bool {
 fn is_result(task: &Task) -> bool {
     matches!(
         task.state.as_str(),
-        "awaiting_ship" | "shipping" | "pr_watch" | "reviewing_memory" | "closed" | "archived" | "done"
+        "awaiting_ship"
+            | "shipping"
+            | "pr_watch"
+            | "reviewing_memory"
+            | "closed"
+            | "archived"
+            | "done"
     )
 }
 
@@ -1436,7 +1442,7 @@ pub fn bar_status(task: &Task, detail: Option<&TaskDetail>, now: u64) -> BarStat
         let cost = detail
             .and_then(TaskDetail::spent_usd)
             .or(task.spent_usd)
-            .map(|usd| format!("${usd:.2}"));
+            .map(|usd| task.cost_text(usd));
         let stage = task.status_label()
             + &detail
                 .and_then(TaskDetail::running_engine)
@@ -2253,7 +2259,7 @@ fn overview_lines(
         status.push(Span::from(note).style(theme::flag()));
     }
     if let Some(spent) = detail.and_then(TaskDetail::spent_usd).or(task.spent_usd) {
-        status.push(Span::from(format!(" · ${spent:.2}")).style(theme::label()));
+        status.push(Span::from(format!(" · {}", task.cost_text(spent))).style(theme::label()));
     }
     status.push(Span::from(format!(" · {}", age(&task.updated_at, now))).style(theme::label()));
     let mut lines = vec![Line::from(status)];
@@ -2928,7 +2934,13 @@ fn runs_lines(
         Span::from(format!(" · {}", d.stage_runs.len())).style(theme::label()),
     ];
     if let Some(spent) = d.spent_usd() {
-        head.push(Span::from(format!(" · ${spent:.2} spent")).style(theme::label()));
+        // Against a ceiling it reads "spent $3.20 of $100.00"; without one, as it always did.
+        let text = if task.budget.is_some() {
+            format!(" · spent {}", task.cost_text(spent))
+        } else {
+            format!(" · {} spent", task.cost_text(spent))
+        };
+        head.push(Span::from(text).style(theme::label()));
     }
     if let Some(worked) = task.worked_ms {
         head.push(
@@ -4360,6 +4372,23 @@ mod tests {
             text.contains("– S3 happy") && text.contains("writes EF BB BF first"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn the_runs_heading_says_spent_of_the_ceiling_or_exempt_when_the_card_has_one() {
+        let (mut task, detail) = fixture();
+        task.budget = Some(crate::model::TaskBudget {
+            ceiling_usd: Some(100.0),
+            exempt: false,
+        });
+        let text = render(120, 30, &task, Some(&detail), Section::Runs, 2).join("\n");
+        assert!(text.contains("Runs · 4 · spent $0.63 of $100.00"), "{text}");
+        task.budget = Some(crate::model::TaskBudget {
+            ceiling_usd: None,
+            exempt: true,
+        });
+        let text = render(120, 30, &task, Some(&detail), Section::Runs, 2).join("\n");
+        assert!(text.contains("Runs · 4 · spent $0.63, exempt"), "{text}");
     }
 
     #[test]
