@@ -14,7 +14,9 @@ The point of this project is that everything runs locally, on the user's own sub
 
 ## Keep the TUI's integrations
 
-The TUI keeps Jira, Slack and the PR inbox, and the machine's loops behind them, until the user has tested Luna Notch with the machine and says otherwise ([RFC 0004](docs/rfcs/0004-harness-for-luna-notch.md), step 7).
+The machine keeps Jira, Slack and the PR loops. Luna Notch is their client ([RFC 0014](docs/rfcs/0014-headless-backend-for-luna-notch.md)). Never remove a loop because the notch has one: the notch's own clients go instead, one domain at a time.
+
+Delete the TUI (`apps/board`), or anything that exists only for it, only after the user confirms (RFC 0014, B8). Until then it keeps working. No new feature goes into `apps/board`.
 
 ## Where things are
 
