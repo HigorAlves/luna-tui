@@ -27,6 +27,7 @@ import { AddBacklog1794610000000 } from "./1794610000000-AddBacklog.ts";
 import { AddTickets1794620000000 } from "./1794620000000-AddTickets.ts";
 import { AddTicketCardClaim1794625000000 } from "./1794625000000-AddTicketCardClaim.ts";
 import { AddConversations1794700000000 } from "./1794700000000-AddConversations.ts";
+import { AddStreamState1795110000000 } from "./1795110000000-AddStreamState.ts";
 import { AddStream1795200000000 } from "./1795200000000-AddStream.ts";
 import { AddTaskFieldSeq1795210000000 } from "./1795210000000-AddTaskFieldSeq.ts";
 import { AddRunNotices1795220000000 } from "./1795220000000-AddRunNotices.ts";
@@ -61,6 +62,7 @@ export const MIGRATIONS: Function[] = [
   AddTickets1794620000000,
   AddTicketCardClaim1794625000000,
   AddConversations1794700000000,
+  AddStreamState1795110000000,
   AddStream1795200000000,
   AddTaskFieldSeq1795210000000,
   AddRunNotices1795220000000,

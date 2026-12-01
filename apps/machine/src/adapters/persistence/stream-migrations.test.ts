@@ -47,7 +47,7 @@ it("go down one by one to the schema before them, where a ticket works, and up a
   }
   expect(undone).toBe(4);
   const before = await schema();
-  expect(before.filter((x) => /field_seq|task_touch|approval_touch|run_notice|entity_seq|changes|idempotency_keys|stream_state/.test(x))).toEqual([]);
+  expect(before.filter((x) => /field_seq|task_touch|approval_touch|run_notice|entity_seq|changes|idempotency_keys/.test(x))).toEqual([]);
   await db.runMigrations();
   expect(await schema()).toEqual(after);
   const [row] = await db.query("select title, field_seq from tasks where id = $1", [kept.id]);

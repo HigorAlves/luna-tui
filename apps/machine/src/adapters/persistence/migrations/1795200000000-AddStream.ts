@@ -2,15 +2,13 @@ import { MigrationInterface, QueryRunner } from "typeorm";
 
 /** RFC 0014's stream: planner entities take their numbers from `task_seq` under the tasks' own advisory
  *  lock, so one cursor covers both and commit order holds. `changes` keeps one row per entity (its last
- *  change, or its deletion); `stream_state` the database's identity and the highest number a prune removed.
+ *  change, or its deletion). `stream_state` (the migration before) keeps the highest number a prune removed.
  *  A planner table attaches `entity_seq_stamp('<entity>')` BEFORE INSERT OR UPDATE and AFTER DELETE: its row
  *  needs `id` and `seq bigint`; with a `field_seq jsonb` the number each column last changed at is kept too. */
 export class AddStream1795200000000 implements MigrationInterface {
     name = 'AddStream1795200000000'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`CREATE TABLE IF NOT EXISTS "stream_state" ("only" boolean PRIMARY KEY DEFAULT true CHECK ("only"), "instance_id" uuid NOT NULL DEFAULT gen_random_uuid(), "pruned_seq" bigint NOT NULL DEFAULT 0)`);
-        await queryRunner.query(`INSERT INTO "stream_state" DEFAULT VALUES ON CONFLICT DO NOTHING`);
         await queryRunner.query(`CREATE TABLE "changes" ("seq" bigint NOT NULL, "entity" text NOT NULL, "id" text NOT NULL, "op" text NOT NULL CHECK ("op" IN ('update', 'delete')), "at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), PRIMARY KEY ("entity", "id"))`);
         await queryRunner.query(`CREATE UNIQUE INDEX "IDX_changes_seq" ON "changes" ("seq")`);
         // Each column of a row that differs from before, at this number; the bookkeeping columns are never a field.
@@ -49,7 +47,6 @@ END $$`);
         await queryRunner.query(`DROP FUNCTION "entity_seq_stamp"()`);
         await queryRunner.query(`DROP FUNCTION "field_seqs"(jsonb, jsonb, jsonb, bigint)`);
         await queryRunner.query(`DROP TABLE "changes"`);
-        await queryRunner.query(`DROP TABLE "stream_state"`);
     }
 
 }
