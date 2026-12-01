@@ -46,6 +46,8 @@ health_problems() {
 # health_tracing JSON: whether the machine says it is tracing, from /health's `tracing`: `on <mode>`, `off <reason>`,
 # or nothing for an answer without it (an older machine) or text that is not JSON.
 health_tracing() {
+  # The backticks and ${} are JavaScript's, for node.
+  # shellcheck disable=SC2016
   node -e 'try { const t = JSON.parse(process.argv[1]).tracing; if (t) console.log(t.on ? `on ${t.mode}` : `off${t.reason ? ` ${t.reason}` : ""}`); } catch {}' "$1" 2>/dev/null || true
 }
 
