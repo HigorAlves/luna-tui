@@ -10,7 +10,7 @@ export class AddTaskPlan1795300000000 implements MigrationInterface {
     name = 'AddTaskPlan1795300000000'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`ALTER TABLE "tasks" ADD "number" integer, ADD "repo" text, ADD "plan_rev" integer NOT NULL DEFAULT 0, ADD "plan_changed" text[] NOT NULL DEFAULT '{}', ADD "gate_rev" integer NOT NULL DEFAULT 0, ADD "field_seq" jsonb NOT NULL DEFAULT '{}'::jsonb`);
+        await queryRunner.query(`ALTER TABLE "tasks" ADD "number" integer, ADD "repo" text, ADD "plan_rev" integer NOT NULL DEFAULT 0, ADD "plan_changed" text[] NOT NULL DEFAULT '{}', ADD "gate_rev" integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS "field_seq" jsonb NOT NULL DEFAULT '{}'::jsonb`);
         await queryRunner.query(`CREATE TABLE "task_plan" (
             "task_id" uuid PRIMARY KEY REFERENCES "tasks"("id") ON DELETE CASCADE,
             "project_id" uuid, "labels" jsonb NOT NULL DEFAULT '[]'::jsonb, "due_at" TIMESTAMP WITH TIME ZONE, "manual_priority" text NOT NULL DEFAULT 'none',
@@ -58,7 +58,8 @@ BEGIN
   UPDATE "tasks" SET "gate_rev" = "gate_rev" + 1 WHERE "id" = NEW."task_id";
   RETURN NULL;
 END $$`);
-        await queryRunner.query(`CREATE TRIGGER "approvals_gate_touch" AFTER INSERT OR UPDATE ON "approvals" FOR EACH ROW EXECUTE FUNCTION "task_gate_touch"()`);
+        // The stream's own migration touches a ticket whose gate changes (`task_touch`); where it ran, this one adds no second touch.
+        if (!(await this.streamed(queryRunner))) await queryRunner.query(`CREATE TRIGGER "approvals_gate_touch" AFTER INSERT OR UPDATE ON "approvals" FOR EACH ROW EXECUTE FUNCTION "task_gate_touch"()`);
 
         // After tasks_seq in name order, so NEW.seq is the row's new place already.
         await queryRunner.query(`CREATE FUNCTION "task_field_seq"() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -84,12 +85,20 @@ END $$`);
     public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`DROP TRIGGER "tasks_zz_field_seq" ON "tasks"`);
         await queryRunner.query(`DROP FUNCTION "task_field_seq"()`);
-        await queryRunner.query(`DROP TRIGGER "approvals_gate_touch" ON "approvals"`);
+        await queryRunner.query(`DROP TRIGGER IF EXISTS "approvals_gate_touch" ON "approvals"`);
         await queryRunner.query(`DROP FUNCTION "task_gate_touch"()`);
         await queryRunner.query(`DROP TRIGGER "tasks_plan_make" ON "tasks"`);
         await queryRunner.query(`DROP FUNCTION "task_plan_make"()`);
         await queryRunner.query(`DROP TABLE "task_plan"`);
         await queryRunner.query(`DROP FUNCTION "task_plan_touch"()`);
-        await queryRunner.query(`ALTER TABLE "tasks" DROP COLUMN "field_seq", DROP COLUMN "gate_rev", DROP COLUMN "plan_changed", DROP COLUMN "plan_rev", DROP COLUMN "repo", DROP COLUMN "number"`);
+        await queryRunner.query(`ALTER TABLE "tasks" DROP COLUMN "gate_rev", DROP COLUMN "plan_changed", DROP COLUMN "plan_rev", DROP COLUMN "repo", DROP COLUMN "number"`);
+        // `field_seq` is the stream's where its migration ran: it goes with that one.
+        if (!(await this.streamed(queryRunner))) await queryRunner.query(`ALTER TABLE "tasks" DROP COLUMN "field_seq"`);
+    }
+
+    /** Whether the stream's migration of `field_seq` (AddTaskFieldSeq1795210000000) ran: both orders of merging the two leave one schema. */
+    private async streamed(queryRunner: QueryRunner): Promise<boolean> {
+        const [row] = (await queryRunner.query(`SELECT to_regprocedure('task_touch(uuid,text[])') IS NOT NULL AS found`)) as Array<{ found: boolean }>;
+        return row!.found;
     }
 }

@@ -31,7 +31,7 @@ import { AddTaskPlan1795300000000 } from "./1795300000000-AddTaskPlan.ts";
 import { AddTaskSession1795310000000 } from "./1795310000000-AddTaskSession.ts";
 import { AddPlannerItems1795320000000 } from "./1795320000000-AddPlannerItems.ts";
 import { AddBudgets1795330000000 } from "./1795330000000-AddBudgets.ts";
-import { AddIdempotencyKeys1795340000000 } from "./1795340000000-AddIdempotencyKeys.ts";
+import { EnsureIdempotencyKeys1795340000000 } from "./1795340000000-EnsureIdempotencyKeys.ts";
 
 export const MIGRATIONS: Function[] = [
   Init1792712166445,
@@ -66,5 +66,5 @@ export const MIGRATIONS: Function[] = [
   AddTaskSession1795310000000,
   AddPlannerItems1795320000000,
   AddBudgets1795330000000,
-  AddIdempotencyKeys1795340000000,
+  EnsureIdempotencyKeys1795340000000,
 ];

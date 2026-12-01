@@ -1,12 +1,13 @@
 // Postgres implementation of the planner's store: `planner_items`, one row per entity with its fields in `value`; `task_plan` for what a ticket carries.
 // Lock order, everywhere: the project, then the task's row, then (by the triggers) the advisory lock of the change sequence. A row that hangs on a
 // task locks the task's row before it is written, or it would wait for it with the sequence in hand.
-import type { NewCommentInput, NewSubtaskInput, PlanFieldsInput, PlannerEntity, StreamEntity } from "@hardness/contracts";
+import type { NewCommentInput, NewSubtaskInput, PlanFieldsInput, PlannerEntity, PlannerItem, StreamEntity } from "@hardness/contracts";
 import { NO_PLAN, TERMINAL } from "@hardness/contracts";
 import type { DataSource, EntityManager } from "typeorm";
 
 import { type ChangeLog, type Tx, noChangeLog } from "../../application/changes.ts";
 import type { FocusValue, Made, Once, PlannerRow, PlannerStore, PlannerTicket, Removed } from "../../application/planner-store.ts";
+import { toItem } from "../../application/planner-store.ts";
 import { Refusal, checkFresh, idTaken, notFound } from "../../application/refusal.ts";
 import type { Rolled } from "../../domain/planner-days.ts";
 import { type PlanRowSql, lockNamed, nextNumber, planOfRow, writePlan } from "./task-plan.ts";
@@ -60,6 +61,12 @@ export class PgPlannerStore implements PlannerStore {
 
   async get(entity: StreamEntity, id: string): Promise<PlannerRow | null> {
     return (await rows(this.db.manager, `select ${COLUMNS} from planner_items where entity = $1 and id = $2 and deleted_at is null`, [entity, id]))[0] ?? null;
+  }
+
+  /** The entities of `ids` as the API answers them, read on `tx` (the replay's snapshot); one that is gone is left out. */
+  async values(tx: Tx, entity: StreamEntity, ids: string[]): Promise<Map<string, PlannerItem>> {
+    const found = await rows(tx, `select ${COLUMNS} from planner_items where entity = $1 and id = any($2) and deleted_at is null`, [entity, ids]);
+    return new Map(found.map((row) => [row.id, toItem(row)]));
   }
 
   create(entity: PlannerEntity, id: string, value: Record<string, unknown>, once: Once): Promise<Made> {

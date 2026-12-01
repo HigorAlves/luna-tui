@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { PgPlannerStore } from "../persistence/planner-store.ts";
+import { streamChangeLog } from "../persistence/stream-changes.ts";
 import { freshTestDatabase } from "../../test/database.ts";
 import { emptyPlanner, ticketsWorld } from "../../test/tickets-world.ts";
 
@@ -285,6 +287,27 @@ describe("comments and subtasks", () => {
     const s = (await w.call("POST", `/tasks/${t.id}/subtasks`, { text: "x" }, w.key())).body;
     await w.call("DELETE", `/tasks/${t.id}`);
     expect(w.changes.filter((x) => x.op === "deleted").map((x) => x.id).sort()).toEqual([c.id, s.id].sort());
+  });
+});
+
+describe("the stream's log", () => {
+  it("keeps one row per entity, its last change or its deletion, and reads its value in the replay's snapshot", async () => {
+    // As the stream's own migration makes it (AddStream); here only until the two are merged.
+    await db.query(`create table if not exists "changes" ("seq" bigint not null unique, "entity" text not null, "id" text not null, "op" text not null check ("op" in ('update', 'delete')), "at" timestamptz not null default now(), primary key ("entity", "id"))`);
+    const store = new PgPlannerStore(db, streamChangeLog());
+    const once = () => ({ route: "r", key: randomUUID(), hash: "h", answer: (row: { id: string }) => ({ id: row.id }) });
+    const id = randomUUID();
+    const made = await store.create("label", id, { name: "bug", hue: 0, excludedFromCapacity: false }, once());
+    const edited = await store.patch("label", id, { hue: 3 }, made.row!.seq);
+    const rows = () => db.query("select seq, entity, id, op from changes where id = $1", [id]);
+    expect(await rows()).toEqual([{ seq: String(edited.seq), entity: "label", id, op: "update" }]);
+    expect([...(await store.values(db.manager, "label", [id, randomUUID()])).entries()]).toEqual([[id, { id, seq: edited.seq, name: "bug", hue: 3, excludedFromCapacity: false }]]);
+    const gone = await store.remove("label", id);
+    expect(await rows()).toEqual([{ seq: String(gone.seq), entity: "label", id, op: "delete" }]);
+    expect((await store.values(db.manager, "label", [id])).size).toBe(0);
+    // Rolled back, nothing is noted.
+    await expect(store.create("label", id, { name: "again" }, once())).rejects.toMatchObject({ code: "id_taken" });
+    expect(await rows()).toHaveLength(1);
   });
 });
 
