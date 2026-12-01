@@ -19,6 +19,18 @@ describe("the Ship stops the machine may answer: only an unsure reading of a rev
     expect(stopKindOf(unsure({ route: "review" }))).toBe("pr_route");
   });
 
+  it("lets the machine run the watch again after a failure that left an item unread, but not when the sandbox image is gone", () => {
+    const again = (step: string) => facts({ resumeTo: "awaiting_ship", escalation: "env_broken", requested: { watchRetry: true, step, options: ["run the watch again: what was not read is read again"] } });
+    expect(stopKindOf(again("github"))).toBe("env_broken");
+    expect(plan({ facts: again("github") })).toMatchObject({ auto: { attempt: 1, of: 2 } });
+    expect(plan({ facts: again("pack") })).toMatchObject({ auto: { attempt: 1, of: 2 } });
+    // A missing image is not fixed by running again: a person rebuilds it.
+    expect(plan({ facts: again("runtime") })).toMatchObject({ autoOff: expect.any(String) });
+    // The flag means nothing at the merge, and an environment stop of the watch without it stays a person's.
+    expect(stopKindOf({ ...again("github"), resumeTo: "shipping" })).toBe("ship");
+    expect(stopKindOf(facts({ resumeTo: "awaiting_ship", escalation: "env_broken", requested: { step: "github" } }))).toBe("ship");
+  });
+
   it("is answered by the machine with the stop's own first option, after the usual wait", () => {
     const decided = plan({ facts: unsure() });
     expect(decided).toMatchObject({ auto: { action: "suggestion", attempt: 1, of: 2 } });

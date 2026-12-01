@@ -92,6 +92,9 @@ export function stopKindOf(facts: StopFacts): StopKind {
   if (budgetSpent(facts)) return "budget";
   // Only the watch's own flag, and only where it resumes: the merge and every readiness stop are a person's.
   if (facts.resumeTo === "awaiting_ship" && facts.requested.unsureDecision === true) return "ship_unsure";
+  // The watch could not read an item (a call failed for a moment, a pack did not run) and left it unread: running the watch again grants nothing.
+  // What waiting does not fix (a sandbox image that is gone: step `runtime`) is still left to a person by `personReason`.
+  if (facts.resumeTo === "awaiting_ship" && facts.requested.watchRetry === true && facts.escalation === "env_broken") return "env_broken";
   if (facts.resumeTo === "shipping" || facts.resumeTo === "awaiting_ship") return "ship";
   // `other` is what Build's decision calls a stop it has no type for, the machine's own caps included: their sentence says what they are.
   if (facts.escalation && facts.escalation !== "other" && facts.escalation in STOPS) return facts.escalation as StopKind;
