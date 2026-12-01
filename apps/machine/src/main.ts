@@ -15,7 +15,8 @@ import { toEvent, toTask } from "./adapters/http/serialize.ts";
 
 import { machineSecrets } from "./bootstrap/machine-secrets.ts";
 import { useTruthSecrets } from "./application/ground-truth.ts";
-import { buildTelemetry, probeCollector } from "./bootstrap/telemetry.ts";
+import { tracingOf } from "./application/telemetry.ts";
+import { watchLaminar } from "./bootstrap/telemetry.ts";
 import { type DesignDecisions, buildPackRuns, buildRealStages, buildRunnerFor } from "./bootstrap/stages.ts";
 import { loadConfig, sandboxPolicyNotes } from "./config.ts";
 import { createMcpApi } from "./adapters/http/mcp.ts";
@@ -168,8 +169,9 @@ for (const line of sandboxPolicyNotes(config.sandboxPolicy).warnings) console.wa
 const policies = new PolicyStore({ machinePolicy: config.sandboxPolicy });
 /** Run traces: a local Laminar (`MACHINE_TRACES`, `LMNR_*`); the no-op without a key. Built before
  *  the pipeline so the first stage run after boot is traced. */
-const telemetry = await buildTelemetry(config.traces, { reachable: (traces) => probeCollector(traces, { timeoutMs: 1500 }) });
-if (config.traces.mode === "off") console.log(process.env.MACHINE_TRACES?.trim() ? "traces off: MACHINE_TRACES=off; decision records and ground truth are still kept" : "traces off: no trace key; decision records and ground truth are still kept");
+const tracesOffWhy = process.env.MACHINE_TRACES?.trim() ? "MACHINE_TRACES=off" : "no trace key";
+const telemetry = await watchLaminar(config.traces, { timer: true, reason: tracesOffWhy });
+if (config.traces.mode === "off") console.log(`traces off: ${tracesOffWhy}; decision records and ground truth are still kept`);
 /** What each decision pack call leaves (context, answer, verdicts), for evals; off with MACHINE_DECISIONS=off. */
 const decisionLog = new DecisionLog({ stateDir: config.stateDir, enabled: config.decisions.enabled });
 /** What later facts say a decision should have been, written onto its record; each is a `decision.truth` event on the task. */
@@ -178,10 +180,8 @@ useTruthSecrets(() => machineSecrets(config, process.env));
 const decisionTruth = new DecisionTruth(decisionLog, {
   // `learning.truth: false` in a card's repository: nothing is learned from that card.
   allowed: async (fact) => (fact.taskId ? (await learningOf(fact.taskId)).learning.truth : fact.repoPath ? repoKeepsTruth(fact.repoPath) : true), told: async (e) => void (e.taskId && (await pipeline.logDecisionTruth(e.taskId, e))) });
-if (config.traces.mode !== "off") {
-  console.log(`traces ${telemetry.mode === "off" ? "off (backend unavailable)" : telemetry.mode} · Laminar at ${config.traces.laminar.baseUrl}:${config.traces.laminar.httpPort}`);
-  if (config.traces.note) console.log(config.traces.note);
-}
+// The machine looks for the collector again by itself and says each change; only the note on the default mode is said here.
+if (config.traces.mode !== "off" && config.traces.note) console.log(config.traces.note);
 
 /** The nightly housekeeping: old history pruned, closed tasks' checkouts and merged branches
  *  removed, orphaned run folders and superseded runner images gone. Each step fails alone. */
@@ -1070,6 +1070,7 @@ const app = createApp({
   chatRepos: () => repoMap.checkouts(),
   // The identity is read on each call, so a machine fixed in place turns healthy without a restart; the token and the stub reason are fixed at boot.
   sandboxPolicy: config.sandboxPolicy,
+  tracing: () => tracingOf(telemetry),
   problems: async () => readinessProblems({ githubToken: config.githubToken, identity: await gitIdentity(process.cwd()), stubReason }),
   approveBase,
   ...(config.economy ? { economy: { port: economy, knownRepos, configOf: async (repo: string) => (await policies.for(repo)).factory.economy } } : {}),

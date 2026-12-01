@@ -790,6 +790,46 @@
           "draining"
         ]
       },
+      "Tracing": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "Whether runs are being traced right now"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "metadata",
+              "host",
+              "full"
+            ],
+            "description": "What MACHINE_TRACES asks for; off when tracing is not configured"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why nothing is traced, when it is not (no key, the collector does not answer)",
+            "example": "the collector at lmnr-app:8001 does not answer"
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the collector was last looked at; the machine looks again by itself, at most once a minute"
+          }
+        },
+        "required": [
+          "on",
+          "mode",
+          "reason",
+          "checkedAt"
+        ]
+      },
       "PackInfo": {
         "type": "object",
         "properties": {
@@ -14424,7 +14464,7 @@
           "Machine"
         ],
         "summary": "Whether the machine can do its job",
-        "description": "200 when nothing keeps the machine from working; 503 with the problems (no GitHub token, no git identity, stub stages), so the compose healthcheck and `up --wait` fail visibly. The stage pool and the sandbox policy in force are in both.",
+        "description": "200 when nothing keeps the machine from working; 503 with the problems (no GitHub token, no git identity, stub stages), so the compose healthcheck and `up --wait` fail visibly. The stage pool, the sandbox policy in force and whether runs are traced (`tracing`; never a reason for a 503) are in both.",
         "responses": {
           "200": {
             "description": "The machine can work",
@@ -14603,6 +14643,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "tracing": {
+                      "$ref": "#/components/schemas/Tracing"
                     }
                   },
                   "required": [
@@ -14836,6 +14879,9 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "tracing": {
+                      "$ref": "#/components/schemas/Tracing"
                     }
                   },
                   "required": [
