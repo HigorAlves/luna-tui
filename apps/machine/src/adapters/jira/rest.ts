@@ -25,6 +25,7 @@ import {
   issueUrl,
 } from "../../application/jira.ts";
 import { TEXT_FILE_LIMIT, textFileRefusal } from "../../domain/text-file.ts";
+import { boundFetch } from "../settings/bound-fetch.ts";
 import { adfToMarkdown, markdownToAdf } from "./adf.ts";
 
 export interface JiraRestOptions {
@@ -176,10 +177,14 @@ function toIssue(site: string, raw: z.infer<typeof Issue>): JiraIssue {
 }
 
 export function createJira(options: JiraRestOptions): Jira {
-  const doFetch = options.fetch ?? fetch;
   const sleep = options.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const site = options.site.replace(/\/+$/, "");
   const base = options.cloudId ? `https://api.atlassian.com/ex/jira/${options.cloudId}` : site;
+  // Bound here, whatever fetch is given: the token goes to this host alone. An attachment's content may be answered by a redirect to Jira's media host, which is
+  // read there without the token; no other redirect is followed.
+  const bound = { hosts: [new URL(base).host], fetch: options.fetch ?? fetch };
+  const doFetch = boundFetch({ ...bound, redirects: "answer" });
+  const filesFetch = boundFetch({ ...bound, redirects: "without-secret" });
   const auth = `Basic ${Buffer.from(`${options.email}:${options.token}`).toString("base64")}`;
 
   async function call<T extends z.ZodType>(method: string, path: string, shape: T | null, body?: unknown, query?: Record<string, string>, raw = false): Promise<z.infer<T>> {
@@ -188,9 +193,8 @@ export function createJira(options: JiraRestOptions): Jira {
     // A write that failed may have reached Jira: it is never sent again by itself. A search is a read.
     const tries = method === "GET" || path === "search/jql" || path === "search/approximate-count" ? RETRY_BACKOFF_MS.length : 0;
     const request = (): Promise<Response> =>
-      doFetch(url.toString(), {
+      (raw ? filesFetch : doFetch)(url.toString(), {
         method,
-        redirect: "manual",
         headers: { Authorization: auth, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });

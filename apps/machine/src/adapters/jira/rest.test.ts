@@ -204,6 +204,24 @@ describe("createJira", () => {
       expect(calls.map((c) => c.url)).toEqual(["https://acme.atlassian.net/rest/api/3/attachment/9001", "https://acme.atlassian.net/rest/api/3/attachment/content/9001?redirect=false"]);
     });
 
+    it("follows the redirect of an attachment's content to the media host, without the token, and no redirect that is not https", async () => {
+      const media = "https://api.media.atlassian.com/file/9001/binary?token=m3dia";
+      const { jira, calls } = wire([{ json: meta }, { status: 303, headers: { location: media } }, { text: "1,Do you encrypt?" }]);
+      expect((await jira.downloadAttachment("9001")).text).toBe("1,Do you encrypt?");
+      expect(calls[2]!.url).toBe(media);
+      const header = (call: Call) => Object.entries(call.headers).find(([name]) => name.toLowerCase() === "authorization")?.[1];
+      expect([header(calls[1]!) !== undefined, header(calls[2]!)]).toEqual([true, undefined]);
+      const plain = wire([{ json: meta }, { status: 303, headers: { location: "http://api.media.atlassian.com/x" } }, { text: "x" }]);
+      await expect(plain.jira.downloadAttachment("9001")).rejects.toBeInstanceOf(JiraError);
+      expect(plain.calls).toHaveLength(2);
+    });
+
+    it("sends the token to its own host alone", async () => {
+      const { jira, calls } = wire({ json: issueJson }, { cloudId: "11111111-2222" });
+      await jira.issue("PLAT-123");
+      expect(calls.map((c) => new URL(c.url).host)).toEqual(["api.atlassian.com"]);
+    });
+
     it("refuses a binary attachment and one over 1 MB before reading its content", async () => {
       const png = wire({ json: { ...meta, filename: "x.png", mimeType: "image/png" } });
       await expect(png.jira.downloadAttachment("9001")).rejects.toThrow("not a text file");
