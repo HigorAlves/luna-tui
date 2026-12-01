@@ -409,6 +409,8 @@ describe("GitHubPulls", () => {
     pulls.start();
     await tick();
     pulls.stop();
+    // As `DomainLoops.swap` does it.
+    pulls.forget();
     hot.swap(build("new"));
     slow.release();
     await pulls.settled();
@@ -417,7 +419,7 @@ describe("GitHubPulls", () => {
     pulls.start();
     await tick();
     pulls.stop();
-    expect((pulls as unknown as { me: unknown }).me).toMatchObject({ login: "new" });
+    expect([...(pulls as unknown as { viewers: Map<string, { me: { login: string } }> }).viewers.values()].map(({ me }) => me.login)).toEqual(["new"]);
   });
 });
 

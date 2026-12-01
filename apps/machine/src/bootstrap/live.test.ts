@@ -77,7 +77,7 @@ describe("livePorts", () => {
     const live = livePorts(credentialsOf(ALL), { fetch: doFetch });
     await live.jira.me();
     await live.slack.me();
-    await live.github.viewer().catch(() => {});
+    await live.github.viewer("o/a").catch(() => {});
     expect(new Set(calls.map((c) => `${c.host} ${c.authorization.split(" ")[0]?.toLowerCase()}`))).toEqual(new Set(["acme.atlassian.net basic", "slack.com bearer", "api.github.com token"]));
     expect(calls.filter((c) => c.host !== "api.github.com").some((c) => c.authorization.includes(A))).toBe(false);
   });
@@ -117,7 +117,7 @@ describe("livePorts", () => {
     await expect(live.slack.me()).rejects.toThrow();
     await expect(live.jira.me()).rejects.toThrow();
     expect(new Set(calls.map((c) => c.host))).toEqual(new Set(["slack.com", "acme.atlassian.net"]));
-    await live.github.viewer().catch(() => {});
+    await live.github.viewer("o/a").catch(() => {});
     expect(calls.some((c) => c.host === "api.github.com")).toBe(true);
     expect(calls.filter((c) => c.host === "evil.example.com" && c.authorization !== "")).toEqual([]);
   });
@@ -201,12 +201,12 @@ describe("a credential replaced under polling", () => {
     expect(m.published.map((p) => p.type)).toEqual(["credentials.changed", "credentials.changed"]);
   });
 
-  it("leaves the poller alone for a credential that is not the one in use, and follows the area's switch", async () => {
+  it("starts the poller again for a second account, whose repositories it lists too, and follows the area's switch", async () => {
     const m = await machine();
     await m.credentials.replace("env-github", { kind: "github", host: "github.com", token: B });
     m.log.length = 0;
     await m.credentials.create({ kind: "github", host: "github.com", token: "ghp_second0123456789abc" });
-    expect(m.log).toEqual([]);
+    expect(m.log).toEqual(["stop", "swap github", "start"]);
     await m.settings.patch("github", 1, { enabled: false });
     expect(m.domain.names).toEqual([]);
     await m.credentials.replace("env-github", { kind: "github", host: "github.com", token: A });

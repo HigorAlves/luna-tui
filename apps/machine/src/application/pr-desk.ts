@@ -1,13 +1,14 @@
 // What a client asks of one PR on demand, beside the inbox the poller keeps: its detail for a PR
 // tab, Ready for review, the open PR of a branch, a search for mentions, and a local branch pushed
 // with its PR opened. Every call is a person's click in the client; nothing here runs by itself.
-import { type IssueHit, type IssueKind, type OpenPrInput, type PrDetail, type PrLink, isSafeBranch } from "@hardness/contracts";
+import { type IssueHit, type IssueKind, type OpenBranchInput, type OpenPrInput, type PrDetail, type PrLink, isSafeBranch } from "@hardness/contracts";
 import { lstat, realpath } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { fromGraphQl } from "../domain/pull-request.ts";
+import { GITHUB_HOST, parseRepo } from "../domain/github-routing.ts";
 import { type GitHub, GitHubError } from "./github.ts";
-import { NoPullError } from "./pulls.ts";
+import { CloneError, NoPullError } from "./pulls.ts";
 
 /** A folder the machine cannot see: only checkouts under its repositories folder are mounted into it. */
 export class OutsideReposError extends Error {
@@ -25,12 +26,30 @@ export class PushFailedError extends Error {
   }
 }
 
+/** 400 `unsupported_host`: the machine works with github.com only. */
+export class UnsupportedHostError extends Error {
+  constructor(host: string) {
+    super(`"${host.slice(0, 80)}" is not supported: only ${GITHUB_HOST} is`);
+    this.name = "UnsupportedHostError";
+  }
+}
+
+/** 409 `no_branch`: the branch is not on the host, and this form pushes nothing. */
+export class NoBranchError extends Error {
+  constructor(slug: string, branch: string) {
+    super(`${slug} has no branch "${branch}" on GitHub: push it first`);
+    this.name = "NoBranchError";
+  }
+}
+
 export interface PrDeskOptions {
   github: GitHub;
   /** The repositories folder mounted into the machine (`MACHINE_REPOS_DIR`): a path must resolve inside it. */
   reposDir: string;
   /** Poll the inbox again after a change the client wants to see (Ready for review). */
   repoll?: () => Promise<unknown>;
+  /** The account a repository uses, for the PR's detail; absent, it names none. */
+  accountOf?: (slug: string) => Promise<string | null>;
   /** `owner/name` of a checkout's origin, or null when it has none on GitHub. */
   originOf?: (cwd: string) => Promise<string | null>;
   /** Pushes `branch` from `cwd`; answers git's error, or null when it pushed. */
@@ -44,10 +63,22 @@ export interface PrDeskPort {
   lookup(repo: string, branch: string): Promise<PrLink | null>;
   search(repo: string, kind: IssueKind, query: string): Promise<IssueHit[]>;
   openPr(input: OpenPrInput): Promise<PrLink>;
+  /** Opens the PR of a branch already on the host, or answers the one open; pushes nothing. */
+  openBranch(input: OpenBranchInput): Promise<PrLink>;
+  /** Where `host/owner/name` is cloned when a client names no folder: by its name, under the folder the machine sees. */
+  cloneByName(repo: string): Promise<{ slug: string; dest: string }>;
   /** Throws OutsideReposError unless `path` resolves to the repositories folder or inside it; answers the resolved path. */
   inside(path: string): Promise<string>;
   /** Throws OutsideReposError unless a clone into `dest` stays inside the repositories folder; answers the path to clone into. A missing parent passes: the clone refuses it. */
   cloneDest(dest: string): Promise<string>;
+}
+
+/** The github.com repository `repo` (`host/owner/name`) names. */
+function githubRepo(repo: string, wrong: (why: string) => Error = (why) => new PushFailedError(why)): { slug: string; name: string } {
+  const named = parseRepo(repo);
+  if (!named) throw wrong(`"${repo.slice(0, 120)}" is not host/owner/name`);
+  if (named.host !== GITHUB_HOST) throw new UnsupportedHostError(named.host);
+  return named;
 }
 
 /** Whether `path` is `root` or inside it; both already resolved. */
@@ -69,8 +100,9 @@ export class PrDesk implements PrDeskPort {
       if (error instanceof GitHubError && error.graphqlType === "NOT_FOUND") return null;
       throw error;
     };
-    const [node, me] = await Promise.all([github.prFacts(repo, number).catch(gone), github.viewer()]);
+    const [node, me] = await Promise.all([github.prFacts(repo, number).catch(gone), github.viewer(repo)]);
     if (!node) throw new NoPullError(repo, number);
+    const account = await this.options.accountOf?.(repo).catch(() => null);
     const [merged, threads, reviews, files] = await Promise.all([
       github.prMerged(repo, number),
       github.prThreads(repo, number, { includeResolved: true }),
@@ -81,7 +113,7 @@ export class PrDesk implements PrDeskPort {
       repo,
       number,
       state: merged.merged ? "merged" : merged.state,
-      facts: fromGraphQl(node, repo, me.login, me.teams),
+      facts: { ...fromGraphQl(node, repo, me.login, me.teams), host: GITHUB_HOST, ...(account !== undefined ? { account } : {}) },
       threads: threads.map((t) => ({
         id: t.id,
         path: t.path,
@@ -117,18 +149,35 @@ export class PrDesk implements PrDeskPort {
     const slug = await originOf(cwd);
     if (!slug) throw new PushFailedError(`"${input.path}" has no GitHub origin to push to`);
     await this.refuseProtected(slug, input.branch, input.base);
-    const key = `${slug.toLowerCase()}#${input.branch}`;
+    return this.once(slug, input.branch, async () => {
+      const failed = await push(input.branch, cwd);
+      if (failed) throw new PushFailedError(failed);
+      return this.open(slug, input);
+    });
+  }
+
+  async openBranch(input: OpenBranchInput): Promise<PrLink> {
+    if (!isSafeBranch(input.branch)) throw new PushFailedError(`"${input.branch.slice(0, 80)}" is not a branch name git takes`);
+    const { slug } = githubRepo(input.repo);
+    await this.refuseProtected(slug, input.branch, input.base);
+    return this.once(slug, input.branch, async () => {
+      if ((await this.options.github.branchHead(slug, input.branch)) === null) throw new NoBranchError(slug, input.branch);
+      return this.open(slug, input);
+    });
+  }
+
+  /** One open at a time for a branch: a second ask shares its answer. */
+  private once(slug: string, branch: string, open: () => Promise<PrLink>): Promise<PrLink> {
+    const key = `${slug.toLowerCase()}#${branch}`;
     let running = this.opening.get(key);
     if (!running) {
-      running = this.pushAndOpen(slug, cwd, input, push).finally(() => this.opening.delete(key));
+      running = open().finally(() => this.opening.delete(key));
       this.opening.set(key, running);
     }
     return running;
   }
 
-  private async pushAndOpen(slug: string, cwd: string, input: OpenPrInput, push: NonNullable<PrDeskOptions["push"]>): Promise<PrLink> {
-    const failed = await push(input.branch, cwd);
-    if (failed) throw new PushFailedError(failed);
+  private async open(slug: string, input: Pick<OpenPrInput, "branch" | "title" | "body" | "base" | "draft">): Promise<PrLink> {
     const open = await this.options.github.findPr(slug, input.branch);
     if (open) return open;
     return this.options.github.openPr(slug, { title: input.title, body: input.body, head: input.branch, draft: input.draft, ...(input.base ? { base: input.base } : {}) });
@@ -159,6 +208,23 @@ export class PrDesk implements PrDeskPort {
     if (real === null) throw new OutsideReposError(path, reposDir);
     if (!within(root, real)) throw new OutsideReposError(path, reposDir);
     return real;
+  }
+
+  async cloneByName(repo: string): Promise<{ slug: string; dest: string }> {
+    const { slug, name } = githubRepo(repo, (why) => new CloneError(why));
+    // A folder of this name would make the repositories folder itself a checkout.
+    if (name.toLowerCase() === ".git") throw new CloneError(`"${name}" is not a folder a clone can have`);
+    const root = await realpath(this.options.reposDir).catch(() => this.options.reposDir);
+    const dest = await this.cloneDest(join(root, name)).catch((error: unknown) => {
+      // Said by its name: a client that names no path is told none.
+      throw error instanceof OutsideReposError ? new OutsideReposError(name, root, `the folder "${name}" is a link out of the folder the machine can see`) : error;
+    });
+    // A checkout that is there already is linked, never another repository's of the same name.
+    if (await lstat(dest).catch(() => null)) {
+      const origin = await this.options.originOf?.(dest).catch(() => null);
+      if (!origin || origin.toLowerCase() !== slug.toLowerCase()) throw new CloneError(`a folder named "${name}" is there already and is not a checkout of ${slug}`);
+    }
+    return { slug, dest };
   }
 
   async cloneDest(dest: string): Promise<string> {

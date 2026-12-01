@@ -152,8 +152,8 @@ describe("a fix round on the shipped PR", () => {
     expect(s.runPack.mock.calls[0]![2]).toMatchObject({ threads: { pr: { number: 3, headRef: "hardness/t1" }, threads: [{ id: "T1", comments: [{ body: "please rename x" }] }] } });
     expect(s.checks).toHaveBeenCalledWith(expect.objectContaining({ runId: "run1-checks-1" }), B);
     expect(s.pushed()).toEqual([["push", "-u", "origin", "hardness/t1"]]);
-    expect(s.github.replyToThread.mock.calls).toEqual([["T1", "Renamed."]]);
-    expect(s.github.resolveThread.mock.calls).toEqual([["T1"]]);
+    expect(s.github.replyToThread.mock.calls).toEqual([["o/a", "T1", "Renamed."]]);
+    expect(s.github.resolveThread.mock.calls).toEqual([["o/a", "T1"]]);
     expect(s.decide).toHaveBeenCalledWith("evidence_valid", { kind: "fix", fix: expect.objectContaining({ changed: ["src/export.ts", "src/other.ts"], threadSummary: "rename x in the export" }) }, "/repo");
     expect(s.saved).toHaveLength(1);
     expect(s.saved[0]).toMatchObject({ commitSha: N, fixes: [{ sha: N, scope: "in_place", summary: "rename x in the export" }] });
@@ -281,7 +281,7 @@ describe("a fix round on the shipped PR", () => {
     ];
     const s = setup({ addressed: { outcome: "pass", detail: { answer: answer(hostile) } } });
     await fixRound(s.deps, s.context, s.input());
-    const [thread1, body] = s.github.replyToThread.mock.calls[0]!;
+    const [, thread1, body] = s.github.replyToThread.mock.calls[0]!;
     expect(thread1).toBe("T1");
     expect(body).not.toMatch(/@bob|#12|<script>|\n/);
     expect(s.github.replyToThread).toHaveBeenCalledTimes(1);

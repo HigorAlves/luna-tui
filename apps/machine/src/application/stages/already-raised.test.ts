@@ -2,12 +2,13 @@ import type { Finding } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
 import { dropAlreadyRaised } from "./already-raised.ts";
+import { selfOf } from "../../domain/self.ts";
 import type { Decide } from "./check-decide.ts";
 
 const finding = (over: Partial<Finding> = {}): Finding => ({ path: "a.ts", line: 10, severity: "bug", title: "Null deref", body: "x may be null", confidence: 0.9, id: "f1", ...over });
 const comment = (over: Partial<{ path: string | null; line: number | null; author: string; body: string }> = {}) => ({ path: "a.ts", line: 11, author: "coderabbit", body: "x can be null here", ...over });
 const same = (value: boolean, p: number) => ({ same: { value, p } });
-const deps = (decide: Decide | null, me: string | null = "luna") => ({ decide, repoPath: "/r", decisions: {}, me });
+const deps = (decide: Decide | null, me: string[] | null = ["luna"]) => ({ decide, repoPath: "/r", decisions: {}, me: me && selfOf(me) });
 
 describe("dropAlreadyRaised", () => {
   it("drops a finding a confident yes says another comment on the same file already made, and names who made it", async () => {
@@ -26,6 +27,11 @@ describe("dropAlreadyRaised", () => {
       expect(out.kept).toHaveLength(1);
       expect(out.dropped).toEqual([]);
     }
+  });
+
+  it("takes a comment by any of our accounts as ours, whatever its case", async () => {
+    const decide: Decide = async () => same(true, 0.99);
+    expect((await dropAlreadyRaised(deps(decide, ["luna", "luna-home"]), [finding()], [comment({ author: "Luna-Home" })])).dropped).toEqual([]);
   });
 
   it("compares only with comments by others on the same file near the line, never our own", async () => {

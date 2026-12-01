@@ -268,9 +268,10 @@ function blocker(pr: Omit<PullRequest, "actions">, action: PrMenuAction, checked
   }
 }
 
-/** Each menu action on the PR and why it can't run, as a client greys it. */
-export function actionsOf(pr: Omit<PullRequest, "actions">): PrActionState[] {
+/** Each menu action on the PR and why it can't run, as a client greys it. `noAccount` says why no GitHub account acts on the repository: then nothing can run. */
+export function actionsOf(pr: Omit<PullRequest, "actions">, noAccount: string | null = null): PrActionState[] {
   return MENU.map((action) => {
+    if (noAccount !== null) return { action, allowed: false, reason: noAccount, needsClone: false };
     const reason = blocker(pr, action);
     const task = action !== "merge" && action !== "close";
     return { action, allowed: reason === null, reason, needsClone: task && reason === "no checkout" && blocker(pr, action, true) === null };

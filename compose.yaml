@@ -155,20 +155,21 @@ services:
       RUNNER_IMAGE: ${RUNNER_IMAGE:-hardness-runner:dev}
       RUNNER_QA_IMAGE: ${RUNNER_QA_IMAGE:-hardness-runner-qa:dev}
       RUNNER_VIDEO_IMAGE: ${RUNNER_VIDEO_IMAGE:-hardness-runner-video:dev}
-      # gh and git push to GitHub over https with this token (`pnpm start` passes `gh auth token`).
+      # The environment's GitHub account (`pnpm start` passes `gh auth token`). Git never reads it: the machine answers git's helper below by repository.
       GH_TOKEN: ${GH_TOKEN:-}
       # The Codex (ChatGPT) login for `codex:*` engines: your Codex home, mounted below. The machine
       # copies auth.json into each run's folder and writes a refreshed token back here, so the stage
       # containers never see this folder.
       CODEX_HOME: /root/.codex-host
-      # Repos are owned by your user, not the container's; gh answers git's https auth;
+      # Repos are owned by your user, not the container's; the machine answers git's https auth with the account of the
+      # repository git names (useHttpPath), and refuses where none is chosen;
       # commits made here (the approved memory rules) carry your identity (`pnpm start` reads
       # it); and ssh GitHub remotes go over https, since there is no ssh key in here.
-      GIT_CONFIG_COUNT: "6"
+      GIT_CONFIG_COUNT: "7"
       GIT_CONFIG_KEY_0: safe.directory
       GIT_CONFIG_VALUE_0: "*"
       GIT_CONFIG_KEY_1: credential.https://github.com.helper
-      GIT_CONFIG_VALUE_1: "!gh auth git-credential"
+      GIT_CONFIG_VALUE_1: "!node /app/apps/machine/src/adapters/git/credential-helper.mjs"
       GIT_CONFIG_KEY_2: user.name
       GIT_CONFIG_VALUE_2: ${LUNA_GIT_NAME:-}
       GIT_CONFIG_KEY_3: user.email
@@ -177,6 +178,8 @@ services:
       GIT_CONFIG_VALUE_4: "git@github.com:"
       GIT_CONFIG_KEY_5: "url.https://github.com/.insteadOf"
       GIT_CONFIG_VALUE_5: "ssh://git@github.com/"
+      GIT_CONFIG_KEY_6: credential.https://github.com.useHttpPath
+      GIT_CONFIG_VALUE_6: "true"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${LUNA_REPOS_DIR:-${HOME}/Developer}:${LUNA_REPOS_DIR:-${HOME}/Developer}

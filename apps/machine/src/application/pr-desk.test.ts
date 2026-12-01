@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 
 import type { PrNode } from "../domain/pull-request.ts";
 import { fakeGitHub } from "../test/github.ts";
-import { OutsideReposError, PrDesk, PushFailedError } from "./pr-desk.ts";
-import { NoPullError } from "./pulls.ts";
+import { NoAccountError } from "./github.ts";
+import { NoBranchError, OutsideReposError, PrDesk, PushFailedError, UnsupportedHostError } from "./pr-desk.ts";
+import { CloneError, NoPullError } from "./pulls.ts";
 
 const node = (number: number): PrNode => ({
   number,
@@ -235,5 +236,89 @@ describe("PrDesk.openPr: two asks for one branch", () => {
     expect([a.number, b.number, creates, pushed.length]).toEqual([5, 5, 1, 1]);
     expect((await desk.openPr(input)).number).toBe(5);
     expect(pushed).toHaveLength(2);
+  });
+});
+
+describe("PrDesk.openBranch: a PR for a branch that is already on the host", () => {
+  const input = { repo: "github.com/o/a", branch: "feat/x", title: "Feat", body: "Body", draft: true };
+  const hub = (over: Parameters<typeof fakeGitHub>[0] = {}) => fakeGitHub({ defaultBranch: async () => "main", branchHead: async () => "sha", findPr: async () => null, openPr: async (_s, pr) => ({ url: "https://github.com/o/a/pull/5", number: 5, isDraft: pr.draft }), ...over });
+
+  it("opens it as the repository's account and pushes nothing", async () => {
+    const github = hub();
+    const push = async () => {
+      throw new Error("pushed");
+    };
+    const desk = new PrDesk({ github, reposDir: "/r", originOf: async () => "o/a", push });
+    expect(await desk.openBranch({ ...input, base: "dev" })).toEqual({ url: "https://github.com/o/a/pull/5", number: 5, isDraft: true });
+    expect(github.calls.find((c) => c[0] === "openPr")).toEqual(["openPr", "o/a", { title: "Feat", body: "Body", head: "feat/x", draft: true, base: "dev" }]);
+  });
+
+  it("hands back the PR that is already open", async () => {
+    const github = hub({ findPr: async () => ({ url: "https://github.com/o/a/pull/2", number: 2, isDraft: false }) });
+    expect(await new PrDesk({ github, reposDir: "/r" }).openBranch(input)).toMatchObject({ number: 2 });
+    expect(github.openPr).not.toHaveBeenCalled();
+  });
+
+  it("refuses a branch the host does not have, the default branch and the PR's own base", async () => {
+    const none = hub({ branchHead: async () => null });
+    await expect(new PrDesk({ github: none, reposDir: "/r" }).openBranch(input)).rejects.toBeInstanceOf(NoBranchError);
+    const desk = new PrDesk({ github: hub(), reposDir: "/r" });
+    await expect(desk.openBranch({ ...input, branch: "main" })).rejects.toThrow(/default branch/);
+    await expect(desk.openBranch({ ...input, base: "feat/x" })).rejects.toThrow(/own base/);
+    await expect(desk.openBranch({ ...input, branch: "--mirror" })).rejects.toBeInstanceOf(PushFailedError);
+  });
+
+  it("refuses another host, and a repository no account is chosen for", async () => {
+    await expect(new PrDesk({ github: hub(), reposDir: "/r" }).openBranch({ ...input, repo: "ghe.acme.dev/o/a" })).rejects.toBeInstanceOf(UnsupportedHostError);
+    const refused = hub({ defaultBranch: async () => Promise.reject(new NoAccountError("none")) });
+    await expect(new PrDesk({ github: refused, reposDir: "/r" }).openBranch(input)).rejects.toBeInstanceOf(NoAccountError);
+    expect(refused.openPr).not.toHaveBeenCalled();
+  });
+
+  it("shares one open between two asks for the same branch", async () => {
+    const github = hub();
+    const desk = new PrDesk({ github, reposDir: "/r" });
+    await Promise.all([desk.openBranch(input), desk.openBranch(input)]);
+    expect(github.openPr).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("PrDesk.cloneByName: where a repository is cloned when the client names no folder", () => {
+  it("is the repository's name under the folder the machine sees", async () => {
+    const { reposDir } = repos();
+    expect(await new PrDesk({ github: fakeGitHub(), reposDir }).cloneByName("github.com/o/web")).toEqual({ slug: "o/web", dest: join(reposDir, "web") });
+  });
+
+  it("links a checkout of that repository that is already there, and never another's", async () => {
+    const { reposDir } = repos();
+    const desk = (origin: string | null) => new PrDesk({ github: fakeGitHub(), reposDir, originOf: async () => origin });
+    expect(await desk("O/A").cloneByName("github.com/o/a")).toMatchObject({ dest: join(reposDir, "a") });
+    for (const origin of ["other/a", null]) await expect(desk(origin).cloneByName("github.com/o/a")).rejects.toBeInstanceOf(CloneError);
+  });
+
+  it("names no host path in its refusal", async () => {
+    const { reposDir } = repos();
+    const error = await new PrDesk({ github: fakeGitHub(), reposDir, originOf: async () => "x/a" }).cloneByName("github.com/o/a").catch((e: Error) => e);
+    expect((error as Error).message).not.toContain(reposDir);
+  });
+
+  it("refuses another host, a name that is a path or git's own folder, and a link that leaves the folder", async () => {
+    const { reposDir, outside } = repos();
+    symlinkSync(outside, join(reposDir, "away"));
+    const desk = new PrDesk({ github: fakeGitHub(), reposDir, originOf: async () => "o/away" });
+    await expect(desk.cloneByName("ghe.acme.dev/o/a")).rejects.toBeInstanceOf(UnsupportedHostError);
+    for (const bad of ["github.com/o/..", "github.com/o/.", "github.com/o/.git", "github.com/o/.GIT", "o/a"]) await expect(desk.cloneByName(bad), bad).rejects.toBeInstanceOf(CloneError);
+    await expect(desk.cloneByName("github.com/o/away")).rejects.toBeInstanceOf(OutsideReposError);
+  });
+});
+
+describe("PrDesk.detail with several accounts", () => {
+  const hub = (seen: string[]) => fakeGitHub({ viewer: async (target) => (seen.push(target), { login: "me", teams: [] }), prFacts: async () => node(7), prMerged: async () => ({ merged: false, mergedSha: null, state: "open", mergedAt: null }), prThreads: async () => [], prReviews: async () => [], prFiles: async () => [] });
+
+  it("reads mine as the repository's account and names it", async () => {
+    const seen: string[] = [];
+    const got = await new PrDesk({ github: hub(seen), reposDir: "/r", accountOf: async (slug) => `account of ${slug}` }).detail("o/a", 7);
+    expect(seen).toEqual(["o/a"]);
+    expect(got.facts).toMatchObject({ host: "github.com", account: "account of o/a", mine: true });
   });
 });

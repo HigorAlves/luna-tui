@@ -39,6 +39,7 @@ import { NoJiraTokenError } from "../../application/jira.ts";
 import { AlreadyLinkedElsewhereError, AlreadyLinkedError, HasWorktreeError, type JiraTasksPort, NoIssueError, NoProjectError, NotchTaskError } from "../../application/jira-tasks.ts";
 import type { StubStages } from "../../application/stages/stubs.ts";
 import { type ApiAccess, guard } from "./access.ts";
+import type { IdempotencyStore } from "../../application/idempotency.ts";
 import type { Area } from "./area.ts";
 import { EngineNotAllowedError, NotOnDemandError, type PackRunsPort, QueueFullError, RunAbortedError, RunEngineBudgetError, RunEngineDisabledError, RunFailedError, RunNoCredentialError, RunOverBudgetError, RunRateLimitedError } from "../../application/pack-runs.ts";
 import type { Bus } from "./bus.ts";
@@ -136,11 +137,13 @@ export interface AppDeps {
   notes?: () => string[];
   /** What `GET /health` says of this backend: the database's identity (left out while it cannot be read) and the version; absent, neither is shown. */
   about?: () => Promise<{ instanceId?: string; version: string }>;
+  /** The one table of keys, for the core routes that take an optional `Idempotency-Key`; absent, they take none. */
+  idempotency?: IdempotencyStore;
   /** The areas of RFC 0015 (`bootstrap/areas`), mounted after the core routes in this order; absent, none. */
   areas?: readonly Area[];
 }
 
-export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage = false, areas = [], about, notes }: AppDeps): Hono {
+export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage = false, areas = [], about, notes, idempotency }: AppDeps): Hono {
   const app = createOpenApiRouter();
   // In the machine's tests every answer is held to the document (openapi/conformance.ts); first, so it sees the door's answers too.
   if (conformanceOn()) app.use(responseConformance(app, (violation) => violations.push(violation)));
@@ -248,7 +251,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     return fail(c, 500, "internal", error.message);
   });
 
-  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage, about, notes, serialize };
+  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage, about, notes, idempotency, serialize };
   for (const routes of CORE_ROUTES) app.route("/", routes(deps));
   for (const area of areas) if (area.routes) app.route("/", area.routes);
 

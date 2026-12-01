@@ -1,4 +1,6 @@
 // The pull requests of tickets a session holds: each open one is read from GitHub on an interval, and a merge the backend saw closes its ticket.
+import { GITHUB_HOST, parseRepo } from "../domain/github-routing.ts";
+import type { GitHub } from "./github.ts";
 import type { TaskRow } from "../domain/task.ts";
 import type { Sessions } from "./sessions.ts";
 
@@ -6,6 +8,16 @@ import type { Sessions } from "./sessions.ts";
 export interface SessionPrReader {
   state(repo: string, number: number): Promise<"open" | "merged" | "closed">;
 }
+
+/** Read as the repository's account. A host that is not GitHub is refused, and its ticket waits. */
+export const sessionPrReader = (github: Pick<GitHub, "prMerged">): SessionPrReader => ({
+  async state(repo, number) {
+    const at = parseRepo(repo);
+    if (at?.host !== GITHUB_HOST) throw new Error(`${repo} is not on ${GITHUB_HOST}`);
+    const { merged, state } = await github.prMerged(at.slug, number);
+    return merged ? "merged" : state;
+  },
+});
 
 export interface SessionPrsOptions {
   reader: SessionPrReader;

@@ -47,7 +47,7 @@ function world(over: Partial<StatusReportDeps> = {}) {
     drafts,
     tasks: async () => tasks as never,
     metrics: async () => metrics as never,
-    github: { mergedPrs, viewer: async () => ({ login: "me", teams: [] }) },
+    github: { mergedPrs, selfLogins: async () => ["me"] },
     incidents: {
       list: async () =>
         [
@@ -160,7 +160,7 @@ describe("StatusReport.build", () => {
   });
 
   it("leaves a repo out of the merged counts when GitHub fails for it", async () => {
-    const { job, write, log } = world({ github: { mergedPrs: async () => Promise.reject(new Error("403")), viewer: async () => ({ login: "me", teams: [] }) } });
+    const { job, write, log } = world({ github: { mergedPrs: async () => Promise.reject(new Error("403")), selfLogins: async () => ["me"] } });
     await job.build("2026-W46");
     expect(write.mock.calls[0]![0].merged).toEqual([]);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("acme/api"));

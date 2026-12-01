@@ -242,3 +242,45 @@ describe("the tickets and the planner", () => {
     await vi.waitFor(async () => expect((await m.pipeline.list()).map((task) => task.title)).toContain("Standup"));
   });
 });
+
+describe("the GitHub accounts", () => {
+  const PR = "/github/prs/acme/web/7/comments";
+  const key = (value: string) => ({ "idempotency-key": value });
+
+  it("are routed by repository, refused where none is chosen, and swapped with no restart", async () => {
+    const { m, call, calls } = await machine({ GITHUB_TOKEN: OLD });
+    const body = { body: "Looks good" };
+    // One account: every repository is its own.
+    await call("POST", PR, body, key("a"));
+    expect(calls.findLast((c) => c.path.startsWith("/repos/acme/web/issues/7"))?.authorization).toContain(OLD);
+    const ids: string[] = [];
+    for (const token of [NEW, "ghp_third0123456789abcdef"]) ids.push(((await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token })).body as unknown as { id: string }).id);
+    expect((await call("GET", "/github/accounts")).body).toMatchObject({ accounts: [{ id: ids[0] }, { id: ids[1] }] });
+    // Two, and none chosen: not a guess. The core route of another area says the same.
+    expect(await call("POST", PR, body, key("b"))).toMatchObject({ status: 409, body: { error: "no_account" } });
+    expect(await call("POST", "/github/prs/acme/web/7/ready")).toMatchObject({ status: 409, body: { error: "no_account" } });
+    expect(await call("PUT", "/github/accounts/owners/github.com/acme", { account: ids[0] })).toMatchObject({ status: 200 });
+    const before = calls.length;
+    await call("POST", PR, body, key("c"));
+    const sent = calls.slice(before).filter((c) => c.path.startsWith("/repos/acme/web/issues/7"));
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.every((c) => c.authorization.includes(NEW))).toBe(true);
+    expect(await m.live.routed.tokenOf("acme/web")).toBe(NEW);
+    // The choice is kept by the database, and git is led to the machine's own answer.
+    expect((await m.live.picks.all()).owners).toEqual({ "github.com/acme": ids[0] });
+    expect(process.env.LUNA_GIT_CREDENTIAL_SOCKET).toBeTruthy();
+    expect(Object.values(process.env).some((value) => value?.includes("credential-helper.mjs"))).toBe(true);
+    expect(JSON.stringify(process.env)).not.toContain(NEW);
+  });
+
+  it("stop the watches' passes when one changes, and when settings/tickets goes off", async () => {
+    const { m, call } = await machine({ GITHUB_TOKEN: OLD });
+    const first = m.githubFence.pass();
+    await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW });
+    expect(first.ended).toBe(true);
+    const second = m.githubFence.pass();
+    const { rev } = m.settings.get("tickets");
+    expect(await call("PATCH", "/settings/tickets", { enabled: false }, { "if-match": String(rev) })).toMatchObject({ status: 200 });
+    expect(second.ended).toBe(true);
+  });
+});

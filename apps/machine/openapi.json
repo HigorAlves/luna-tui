@@ -8407,7 +8407,15 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Why the poll failed as a whole: with several accounts, only when none could be read"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrAccount"
+            },
+            "description": "Each account's own state; the PRs of one that fails stay as last read"
           },
           "clones": {
             "type": "array",
@@ -8437,6 +8445,18 @@
             "type": "string",
             "example": "acme/web",
             "description": "`owner/name`"
+          },
+          "host": {
+            "type": "string",
+            "example": "github.com",
+            "description": "The host of `repo`"
+          },
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The credential id of the account that reads the PR; `mine` and `reviewRequested` are its own. Null when several see it and none is chosen: its actions are then off"
           },
           "number": {
             "type": "number"
@@ -8738,6 +8758,33 @@
           "allowed",
           "reason",
           "needsClone"
+        ]
+      },
+      "PrAccount": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The credential's id"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "polledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was last read"
+          }
+        },
+        "required": [
+          "id",
+          "error",
+          "polledAt"
         ]
       },
       "CloneStatus": {
@@ -14767,6 +14814,18 @@
             "example": "acme/web",
             "description": "`owner/name`"
           },
+          "host": {
+            "type": "string",
+            "example": "github.com",
+            "description": "The host of `repo`"
+          },
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The credential id of the account that reads the PR; `mine` and `reviewRequested` are its own. Null when several see it and none is chosen: its actions are then off"
+          },
           "number": {
             "type": "number"
           },
@@ -15821,6 +15880,132 @@
           "n",
           "at",
           "text"
+        ]
+      },
+      "GitHubAccounts": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GitHubAccount"
+            }
+          },
+          "owners": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "The credential id of the account"
+            },
+            "example": {
+              "github.com/acme": "cred-1"
+            },
+            "description": "The default account of an owner, by `host/owner` in lower case"
+          },
+          "repos": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "The credential id of the account"
+            },
+            "example": {
+              "github.com/acme/web": "cred-2"
+            },
+            "description": "The account of a repository, by `host/owner/name` in lower case; it comes before its owner's"
+          }
+        },
+        "required": [
+          "accounts",
+          "owners",
+          "repos"
+        ]
+      },
+      "GitHubAccount": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The credential's id"
+          },
+          "host": {
+            "type": "string",
+            "example": "github.com"
+          },
+          "login": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null until a first call told it"
+          },
+          "polledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When its PRs were last read"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the last read of its PRs failed with"
+          }
+        },
+        "required": [
+          "id",
+          "host",
+          "login",
+          "polledAt",
+          "error"
+        ]
+      },
+      "Posted": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ]
+      },
+      "PrFilePatch": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "previousPath": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name before a rename"
+          },
+          "patch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null for a binary file, a pure rename, or a patch GitHub left out"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "GitHub left the patch out because it is too large"
+          }
+        },
+        "required": [
+          "path",
+          "previousPath",
+          "patch",
+          "truncated"
         ]
       },
       "PlannerItem": {
@@ -36211,6 +36396,17 @@
             "description": "A positive integer",
             "name": "number",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "github.com when left out; any other is 400 `unsupported_host`"
+            },
+            "required": false,
+            "description": "github.com when left out; any other is 400 `unsupported_host`",
+            "name": "host",
+            "in": "query"
           }
         ],
         "responses": {
@@ -36365,6 +36561,17 @@
             "description": "A positive integer",
             "name": "number",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "github.com when left out; any other is 400 `unsupported_host`"
+            },
+            "required": false,
+            "description": "github.com when left out; any other is 400 `unsupported_host`",
+            "name": "host",
+            "in": "query"
           }
         ],
         "responses": {
@@ -36519,6 +36726,27 @@
             "description": "A positive integer",
             "name": "number",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "github.com when left out; any other is 400 `unsupported_host`"
+            },
+            "required": false,
+            "description": "github.com when left out; any other is 400 `unsupported_host`",
+            "name": "host",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "1 to 200 characters. The same key and request is answered what the first one was; another request under it is 409 `idempotency_conflict`; one whose answer was never recorded is 409 `idempotency_pending`"
+            },
+            "required": false,
+            "description": "1 to 200 characters. The same key and request is answered what the first one was; another request under it is 409 `idempotency_conflict`; one whose answer was never recorded is 409 `idempotency_pending`",
+            "name": "idempotency-key",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -36675,26 +36903,43 @@
           "GitHub"
         ],
         "summary": "Clone a repo the machine has no checkout of",
-        "description": "Clones in the background (202); the next `github.prs` and `github.prs.all` events show the checkout. 400 for a relative `dest`, a missing parent or an existing target; 400 `outside_repos` for a folder outside the one the machine sees (`reposDir` on `/health`).",
+        "description": "Clones in the background (202), into `dest`, or, with `repo` as `host/owner/name` and no `dest`, under the repositories folder by the repository's name (the answer then holds no path); the next `github.prs` and `github.prs.all` events show the checkout. 400 for a relative `dest`, a missing parent or an existing target; 400 `outside_repos` for a folder outside the one the machine sees (`reposDir` on `/health`).",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "repo": {
-                    "type": "string",
-                    "pattern": "^[\\w.-]+\\/[\\w.-]+$"
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "repo": {
+                        "type": "string",
+                        "pattern": "^[\\w.-]+\\/[\\w.-]+$"
+                      },
+                      "dest": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "repo",
+                      "dest"
+                    ]
                   },
-                  "dest": {
-                    "type": "string",
-                    "minLength": 1
+                  {
+                    "type": "object",
+                    "properties": {
+                      "repo": {
+                        "type": "string",
+                        "pattern": "^[\\w.-]+\\/[\\w.-]+\\/[\\w.-]+$"
+                      }
+                    },
+                    "required": [
+                      "repo"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "repo",
-                  "dest"
                 ]
               }
             }
@@ -36723,7 +36968,6 @@
                   },
                   "required": [
                     "repo",
-                    "dest",
                     "cloning"
                   ]
                 }
@@ -36854,6 +37098,16 @@
           },
           "403": {
             "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
             "content": {
               "application/json": {
                 "schema": {
@@ -37000,6 +37254,16 @@
               }
             }
           },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "415": {
             "description": "A body that is not `application/json` (`unsupported_media_type`)",
             "content": {
@@ -37050,45 +37314,98 @@
           "GitHub"
         ],
         "summary": "Push a branch and open its PR",
-        "description": "Pushes `branch` from the checkout at `path` and opens its PR on the checkout's origin (or answers the one already open). Only from a person's click. 400 `outside_repos` for a folder outside the repositories folder the machine sees (`reposDir` on `/health`), 422 `push_failed` in git's words.",
+        "description": "With `path`: pushes `branch` from the checkout there and opens its PR on the checkout's origin. With `repo` (`host/owner/name`) and no path: pushes nothing and opens the PR of a branch that is already on the host, 409 `no_branch` when it is not. Either answers the PR already open. Only from a person's click. 400 `outside_repos` for a folder outside the repositories folder the machine sees (`reposDir` on `/health`), 422 `push_failed` in git's words.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "1 to 200 characters. The same key and request is answered what the first one was; another request under it is 409 `idempotency_conflict`; one whose answer was never recorded is 409 `idempotency_pending`"
+            },
+            "required": false,
+            "description": "1 to 200 characters. The same key and request is answered what the first one was; another request under it is 409 `idempotency_conflict`; one whose answer was never recorded is 409 `idempotency_pending`",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "path": {
-                    "type": "string",
-                    "minLength": 1
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "branch": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "body": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "default": ""
+                      },
+                      "base": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      },
+                      "draft": {
+                        "type": "boolean",
+                        "default": false
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "branch",
+                      "title"
+                    ]
                   },
-                  "branch": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 256
-                  },
-                  "body": {
-                    "type": "string",
-                    "maxLength": 65536,
-                    "default": ""
-                  },
-                  "base": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255
-                  },
-                  "draft": {
-                    "type": "boolean",
-                    "default": false
+                  {
+                    "type": "object",
+                    "properties": {
+                      "branch": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "body": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "default": ""
+                      },
+                      "base": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      },
+                      "draft": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "repo": {
+                        "type": "string",
+                        "pattern": "^[\\w.-]+\\/[\\w.-]+\\/[\\w.-]+$"
+                      }
+                    },
+                    "required": [
+                      "branch",
+                      "title",
+                      "repo"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "path",
-                  "branch",
-                  "title"
                 ]
               }
             }
@@ -37127,6 +37444,16 @@
           },
           "403": {
             "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
             "content": {
               "application/json": {
                 "schema": {
@@ -37225,6 +37552,17 @@
             "description": "A positive integer",
             "name": "number",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "github.com when left out; any other is 400 `unsupported_host`"
+            },
+            "required": false,
+            "description": "github.com when left out; any other is 400 `unsupported_host`",
+            "name": "host",
+            "in": "query"
           }
         ],
         "responses": {
@@ -37270,6 +37608,16 @@
           },
           "404": {
             "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
             "content": {
               "application/json": {
                 "schema": {
@@ -37358,6 +37706,17 @@
             "description": "A positive integer",
             "name": "number",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "github.com when left out; any other is 400 `unsupported_host`"
+            },
+            "required": false,
+            "description": "github.com when left out; any other is 400 `unsupported_host`",
+            "name": "host",
+            "in": "query"
           }
         ],
         "responses": {
@@ -37414,6 +37773,16 @@
           },
           "404": {
             "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
             "content": {
               "application/json": {
                 "schema": {
@@ -41388,6 +41757,1296 @@
           },
           "500": {
             "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/github/accounts": {
+      "get": {
+        "operationId": "listGitHubAccounts",
+        "tags": [
+          "GitHub"
+        ],
+        "summary": "The GitHub accounts, and which one each owner and repository uses",
+        "description": "A call goes to the account of its repository: the one picked for it, else its owner's default, else the only account there is. Otherwise it is refused with 409 `no_account`; it never goes as another account. No answer holds a secret.",
+        "responses": {
+          "200": {
+            "description": "The accounts and the choices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAccounts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/github/accounts/owners/{host}/{owner}": {
+      "put": {
+        "operationId": "chooseGitHubAccountOfOwner",
+        "tags": [
+          "GitHub"
+        ],
+        "summary": "Choose the default account of an owner",
+        "description": "The PR lists are read again in the background. 404 `not_found` for an account that is not there, 400 `unsupported_host` for another host.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "Only github.com works"
+            },
+            "required": true,
+            "description": "Only github.com works",
+            "name": "host",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "acme"
+            },
+            "required": true,
+            "name": "owner",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "account": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "description": "A credential id; null clears the choice"
+                  }
+                },
+                "required": [
+                  "account"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The accounts and the choices as they are now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAccounts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/github/accounts/repos/{host}/{owner}/{name}": {
+      "put": {
+        "operationId": "chooseGitHubAccountOfRepository",
+        "tags": [
+          "GitHub"
+        ],
+        "summary": "Choose the account of a repository",
+        "description": "The PR lists are read again in the background. 404 `not_found` for an account that is not there, 400 `unsupported_host` for another host.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "Only github.com works"
+            },
+            "required": true,
+            "description": "Only github.com works",
+            "name": "host",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "acme"
+            },
+            "required": true,
+            "name": "owner",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "web"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "account": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "description": "A credential id; null clears the choice"
+                  }
+                },
+                "required": [
+                  "account"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The accounts and the choices as they are now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubAccounts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/github/prs/{owner}/{name}/{number}/comments": {
+      "post": {
+        "operationId": "commentOnPullRequest",
+        "tags": [
+          "GitHub"
+        ],
+        "summary": "Comment on a PR",
+        "description": "Only from a person's click. 400 for a comment that is only `/ship`: that is the release approval, which a person writes on GitHub. The key with another request is 409 `idempotency_conflict`; one whose first request has no recorded answer is 409 `idempotency_pending`, and is never sent again by itself. 409 `no_account` when no account is chosen for the repository.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "acme"
+            },
+            "required": true,
+            "name": "owner",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "web"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "A positive integer"
+            },
+            "required": true,
+            "description": "A positive integer",
+            "name": "number",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "github.com when left out; any other is 400 `unsupported_host`"
+            },
+            "required": false,
+            "description": "github.com when left out; any other is 400 `unsupported_host`",
+            "name": "host",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Required, 1 to 200 characters: a retry answers what the first request answered. Without it 428 `precondition_required`"
+            },
+            "required": false,
+            "description": "Required, 1 to 200 characters: a retry answers what the first request answered. Without it 428 `precondition_required`",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "maxLength": 65536
+                  }
+                },
+                "required": [
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The comment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Posted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/github/prs/{owner}/{name}/{number}/threads/{threadId}/replies": {
+      "post": {
+        "operationId": "replyToReviewThread",
+        "tags": [
+          "GitHub"
+        ],
+        "summary": "Reply on a review thread",
+        "description": "Only from a person's click. 404 `no_thread` for a thread that is not this PR's. The key with another request is 409 `idempotency_conflict`; one whose first request has no recorded answer is 409 `idempotency_pending`, and is never sent again by itself. 409 `no_account` when no account is chosen for the repository.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "acme"
+            },
+            "required": true,
+            "name": "owner",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "web"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "A positive integer"
+            },
+            "required": true,
+            "description": "A positive integer",
+            "name": "number",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "PRRT_kwDO",
+              "description": "The review thread's id, as the PR's detail gives it"
+            },
+            "required": true,
+            "description": "The review thread's id, as the PR's detail gives it",
+            "name": "threadId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "github.com when left out; any other is 400 `unsupported_host`"
+            },
+            "required": false,
+            "description": "github.com when left out; any other is 400 `unsupported_host`",
+            "name": "host",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Required, 1 to 200 characters: a retry answers what the first request answered. Without it 428 `precondition_required`"
+            },
+            "required": false,
+            "description": "Required, 1 to 200 characters: a retry answers what the first request answered. Without it 428 `precondition_required`",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "maxLength": 65536
+                  }
+                },
+                "required": [
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The reply",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Posted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/github/prs/{owner}/{name}/{number}/threads/{threadId}/resolve": {
+      "post": {
+        "operationId": "resolveReviewThread",
+        "tags": [
+          "GitHub"
+        ],
+        "summary": "Resolve a review thread",
+        "description": "Only from a person's click. 404 `no_thread` for a thread that is not this PR's; 409 `no_account` when no account is chosen for the repository.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "acme"
+            },
+            "required": true,
+            "name": "owner",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "web"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "A positive integer"
+            },
+            "required": true,
+            "description": "A positive integer",
+            "name": "number",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "PRRT_kwDO",
+              "description": "The review thread's id, as the PR's detail gives it"
+            },
+            "required": true,
+            "description": "The review thread's id, as the PR's detail gives it",
+            "name": "threadId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "github.com when left out; any other is 400 `unsupported_host`"
+            },
+            "required": false,
+            "description": "github.com when left out; any other is 400 `unsupported_host`",
+            "name": "host",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "resolved": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "resolved"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resolved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resolved": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "resolved"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/github/prs/{owner}/{name}/{number}/checks/rerun": {
+      "post": {
+        "operationId": "rerunPullRequestChecks",
+        "tags": [
+          "GitHub"
+        ],
+        "summary": "Re-run the failed jobs of a PR's checks",
+        "description": "Re-runs the named workflow runs of the PR's head, or every one that failed; `rerun` says which were. 404 `no_run` for a run that is not on the head. The key with another request is 409 `idempotency_conflict`; one whose first request has no recorded answer is 409 `idempotency_pending`, and is never sent again by itself. 409 `no_account` when no account is chosen for the repository.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "acme"
+            },
+            "required": true,
+            "name": "owner",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "web"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "A positive integer"
+            },
+            "required": true,
+            "description": "A positive integer",
+            "name": "number",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "github.com when left out; any other is 400 `unsupported_host`"
+            },
+            "required": false,
+            "description": "github.com when left out; any other is 400 `unsupported_host`",
+            "name": "host",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Required, 1 to 200 characters: a retry answers what the first request answered. Without it 428 `precondition_required`"
+            },
+            "required": false,
+            "description": "Required, 1 to 200 characters: a retry answers what the first request answered. Without it 428 `precondition_required`",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "runIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^\\d{1,20}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The runs that were started again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rerun": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "rerun"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/github/prs/{owner}/{name}/{number}/files/patch": {
+      "get": {
+        "operationId": "getPullRequestFilePatch",
+        "tags": [
+          "GitHub"
+        ],
+        "summary": "One file's patch in a PR",
+        "description": "Read from GitHub on each call. 404 `no_file` for a file the PR does not change.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "acme"
+            },
+            "required": true,
+            "name": "owner",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "web"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "42",
+              "description": "A positive integer"
+            },
+            "required": true,
+            "description": "A positive integer",
+            "name": "number",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "github.com",
+              "description": "github.com when left out; any other is 400 `unsupported_host`"
+            },
+            "required": false,
+            "description": "github.com when left out; any other is 400 `unsupported_host`",
+            "name": "host",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "example": "src/app.ts"
+            },
+            "required": true,
+            "name": "path",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The patch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrFilePatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
             "content": {
               "application/json": {
                 "schema": {

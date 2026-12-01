@@ -10,7 +10,8 @@ import { SECTION_END, SECTION_START } from "../../domain/evidence-markdown.ts";
 import { buildPr } from "../../domain/prbody.ts";
 import { DEFAULT_POLICY, type Policy } from "../../domain/policy.ts";
 import type { PrNode } from "../../domain/pull-request.ts";
-import { fakeGitHub } from "../../test/github.ts";
+import { type Given, fakeGitHub } from "../../test/github.ts";
+import { Fence } from "../fence.ts";
 import { GitHubError, type GitHub } from "../github.ts";
 import type { GitExec } from "../../adapters/git/worktree.ts";
 import type { StageContext } from "../ports.ts";
@@ -68,8 +69,8 @@ function policyWith(over: (Partial<Policy> & { autoMerge?: "off" | "low" | "medi
 }
 
 function setup(
-  answers: Partial<GitHub> = {},
-  over: { policy?: Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }; pack?: EvidencePack | null; approvals?: StageContext["approvals"]; maxWaitMs?: number; pollMs?: number | null; codeowners?: string | null; abort?: AbortController; loop?: ShipMonitorDeps["loop"]; truth?: ShipMonitorDeps["truth"]; evidence?: Partial<ShipMonitorDeps["evidence"]>; viewer?: boolean; latestFinish?: ShipMonitorDeps["latestFinish"]; freezeSource?: ShipMonitorDeps["freeze"]; buildTests?: ShipMonitorDeps["buildTests"]; onMerged?: ShipMonitorDeps["onMerged"]; stack?: ShipMonitorDeps["stack"]; task?: Record<string, unknown> } = {},
+  answers: Partial<Given> = {},
+  over: { policy?: Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }; pack?: EvidencePack | null; approvals?: StageContext["approvals"]; maxWaitMs?: number; pollMs?: number | null; codeowners?: string | null; abort?: AbortController; loop?: ShipMonitorDeps["loop"]; truth?: ShipMonitorDeps["truth"]; evidence?: Partial<ShipMonitorDeps["evidence"]>; viewer?: boolean; latestFinish?: ShipMonitorDeps["latestFinish"]; freezeSource?: ShipMonitorDeps["freeze"]; buildTests?: ShipMonitorDeps["buildTests"]; onMerged?: ShipMonitorDeps["onMerged"]; stack?: ShipMonitorDeps["stack"]; task?: Record<string, unknown>; fence?: Fence; enabled?: () => boolean } = {},
 ) {
   const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: false }), prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }], prMerged: async () => open, prFacts: async () => node(), prHeadSha: async () => HEAD, prActivity: async () => [], prFiles: async () => [], mergePr: async () => ({ merged: true as const, sha: null }), ...answers });
   let clock = START.getTime();
@@ -97,6 +98,8 @@ function setup(
     ...(over.freezeSource ? { freeze: over.freezeSource } : {}),
     ...(over.buildTests ? { buildTests: over.buildTests } : {}),
     ...(over.stack ? { stack: over.stack } : {}),
+    ...(over.fence ? { fence: over.fence } : {}),
+    ...(over.enabled ? { enabled: over.enabled } : {}),
   };
   const context = {
     task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1", ...over.task },
@@ -206,6 +209,16 @@ describe("the ship monitor", () => {
     expect(await looked.run()).toMatchObject({ outcome: "pass", detail: { ready: { head: HEAD } } });
     const stranger = setup({ prReviews: async () => [{ author: "eve", state: "APPROVED", commitId: HEAD, at: "t", association: "NONE" }], prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged) }, { policy: { autoMerge: "medium_when_review_required" } });
     expect(await stranger.run()).toMatchObject({ detail: { merged: { by: "person" } } });
+  });
+
+  it("counts no approval while the set of the machine's own logins cannot be read, nor one by any of its accounts", async () => {
+    const due = (selfLogins: () => Promise<string[]>, author: string) => {
+      const prMerged = vi.fn().mockResolvedValueOnce(open).mockResolvedValue(merged);
+      return setup({ selfLogins, prMerged, prReviews: async () => [{ author, state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }] }, { policy: { autoMerge: "medium_when_review_required" } }).run();
+    };
+    expect(await due(async () => ["me", "me-at-work"], "ana")).toMatchObject({ detail: { ready: { head: HEAD } } });
+    expect(await due(async () => ["me", "me-at-work"], "Me-At-Work")).toMatchObject({ detail: { merged: { by: "person" } } });
+    expect(await due(async () => Promise.reject(new Error("401")), "ana")).toMatchObject({ detail: { merged: { by: "person" } } });
   });
 
   it("under the default, an unreadable rule is manual, unless GitHub said REVIEW_REQUIRED once for this PR (kept on the cursor)", async () => {
@@ -457,7 +470,7 @@ describe("the review loop", () => {
     expect(runPack).toHaveBeenCalledTimes(1);
     expect(runPack.mock.calls[0]![0]).toBe("pr_reply");
     expect(runPack.mock.calls[0]![2]).toMatchObject({ kind: "comment", comment: { thread: { ...thread, comments: [{ author: "bo", body: question, at }] }, pack: { summary: "s", howToVerify: "h" }, myReplies: 0 } });
-    expect(calls(github, "replyToThread")).toEqual([["replyToThread", "T1", reply]]);
+    expect(calls(github, "replyToThread")).toEqual([["replyToThread", "o/a", "T1", reply]]);
     expect(calls(github, "resolveThread")).toEqual([]);
     // One row for the classified item: its kind and class, never the reviewer's words.
     expect(emitted.filter(([kind]) => kind === "ship.event")).toEqual([["ship.event", { kind: "review_comment", class: "review_comment" }]]);
@@ -614,7 +627,7 @@ const redNode = () => node({ commits: { nodes: [{ commit: { oid: HEAD, committed
 const failedCheck = (run = 77) => [{ name: "build", state: "FAILURE", link: `https://github.com/o/a/actions/runs/${run}/job/1` }];
 
 /** Runs one activity item through the monitor until a person merges. */
-function review(world: ReturnType<typeof loopWorld>, answers: Partial<GitHub> = {}, activity = [commentAct()], over: Parameters<typeof setup>[1] = {}) {
+function review(world: ReturnType<typeof loopWorld>, answers: Partial<Given> = {}, activity = [commentAct()], over: Parameters<typeof setup>[1] = {}) {
   let polls = 0;
   return setup(
     {
@@ -758,7 +771,7 @@ describe("the review loop: a decision that was not sure never drops the item", (
     expect(await run()).toMatchObject({ outcome: "escalated", detail: { options: expect.arrayContaining([expect.stringContaining("answer it")]) } });
     expect(calls(github, "replyToThread")).toEqual([]);
     await run();
-    expect(calls(github, "replyToThread")).toEqual([["replyToThread", "T1", "See scenario 1."]]);
+    expect(calls(github, "replyToThread")).toEqual([["replyToThread", "o/a", "T1", "See scenario 1."]]);
   });
 
   it("keeps a person's gate, the item unread, when the unsure decision gave no usable choice", async () => {
@@ -803,7 +816,7 @@ describe("a review is one piece of work", () => {
     expect(threadsOfAddressing(world)).toEqual([["T1", "T2"]]);
     // The widest scope: the delta review of re_verify_partial ran, once.
     expect(world.runPack.mock.calls.filter((c) => c[0] === "verifying")).toHaveLength(1);
-    expect(calls(github, "replyToThread")).toEqual(expect.arrayContaining([["replyToThread", "T3", "See scenario 1."], ["replyToThread", "T1", "Done T1."], ["replyToThread", "T2", "Done T2."]]));
+    expect(calls(github, "replyToThread")).toEqual(expect.arrayContaining([["replyToThread", "o/a", "T3", "See scenario 1."], ["replyToThread", "o/a", "T1", "Done T1."], ["replyToThread", "o/a", "T2", "Done T2."]]));
     const cursor = await cursorOf();
     expect(cursor.fixRounds).toBe(1);
     expect(cursor.threads.T1).toMatchObject({ fixRounds: 1, replies: 1 });
@@ -1002,8 +1015,8 @@ describe("the review loop: fixes", () => {
     expect(world.runPack.mock.calls.map((c) => c[0])).toEqual(["pr_reply", "addressing"]);
     expect(world.checks).toHaveBeenCalledWith(expect.anything(), HEAD);
     expect(world.pushes()).toEqual([["push", "-u", "origin", "hardness/t1"]]);
-    expect(calls(github, "replyToThread")).toEqual([["replyToThread", "T1", "Renamed."]]);
-    expect(calls(github, "resolveThread")).toEqual([["resolveThread", "T1"]]);
+    expect(calls(github, "replyToThread")).toEqual([["replyToThread", "o/a", "T1", "Renamed."]]);
+    expect(calls(github, "resolveThread")).toEqual([["resolveThread", "o/a", "T1"]]);
     expect(world.decide.mock.calls.map((c) => c[0])).toEqual(["event_class", "comment_intent", "fix_scope", "evidence_valid"]);
     expect(world.saved[0]).toMatchObject({ commitSha: world.NEW, fixes: [expect.objectContaining({ sha: world.NEW })] });
     expect(world.publish).toHaveBeenCalledTimes(1);
@@ -1585,7 +1598,7 @@ describe("the read step, fix_scope for every change, and the fix guard", () => {
     const { run, github } = review(world);
     await run();
     expect(world.runPack.mock.calls.filter((c) => c[0] === "pr_reply")).toHaveLength(1);
-    expect(calls(github, "replyToThread")).toEqual([["replyToThread", "T1", "See scenario 1."]]);
+    expect(calls(github, "replyToThread")).toEqual([["replyToThread", "o/a", "T1", "See scenario 1."]]);
   });
 
   it("sends a nit through fix_scope like any change (a nit needing a new plan is a re-plan)", async () => {
@@ -1723,7 +1736,7 @@ describe("the poll interval comes from the repository's ship.poll_minutes", () =
 
 describe("a stale head is re-verified once", () => {
   const stale = () => node({ commits: { nodes: [{ commit: { oid: HEAD, committedDate: "2026-10-01T10:00:00Z", statusCheckRollup: { state: "SUCCESS", contexts: { nodes: [{ __typename: "CheckRun", name: "build", status: "COMPLETED", conclusion: "SUCCESS", detailsUrl: null }] } } } }] } });
-  const go = (world: ReturnType<typeof loopWorld>, answers: Partial<GitHub> = {}, over: Parameters<typeof setup>[1] = {}) => {
+  const go = (world: ReturnType<typeof loopWorld>, answers: Partial<Given> = {}, over: Parameters<typeof setup>[1] = {}) => {
     let polls = 0;
     return setup({ prFacts: async () => stale(), prMerged: async () => (++polls < 6 ? open : merged), prActivity: async () => [], prFiles: async () => [{ path: "src/export.ts" }] as never, ...answers }, { loop: world.loop, evidence: world.evidence, ...over });
   };
@@ -2041,5 +2054,97 @@ describe("a parent that changed or merged (wave 15)", () => {
     await run();
     expect(emitted.filter(([, p]) => p.kind === "stack")).toEqual([]);
     expect(world.rebase).not.toHaveBeenCalled();
+  });
+});
+
+describe("the watch, stopped during a poll (another account, or turned off)", () => {
+  const asQuestion = (fence: Fence, at: "event_class" | "comment_intent" | null) => {
+    let first = true;
+    const decide = vi.fn(async (pack: string, _ship: unknown, _repo: unknown) => {
+      if (first && pack === at) {
+        first = false;
+        fence.renew();
+      }
+      return pack === "event_class" ? { event: { choice: "comment", confidence: 0.95 } } : { intent: { choice: "question", confidence: 0.9 } };
+    });
+    const runPack = vi.fn(async (_p: string, _c: unknown, _e: unknown) => ({ outcome: "pass" as const, detail: { answer: { reply: "Yes.", resolves: false, confidence: 0.9 } } }));
+    return { ...loopWorld(), decide, runPack };
+  };
+  const world = (w: ReturnType<typeof asQuestion>) => ({ ...w, loop: { ...w.loop, decide: w.decide as never, runPack: w.runPack as never } }) as unknown as ReturnType<typeof loopWorld>;
+  const activity = { prActivity: async () => [commentAct()] };
+  const answered = (github: ReturnType<typeof fakeGitHub>) => calls(github, "replyToThread").length;
+
+  it.each(["event_class", "comment_intent"] as const)("during %s: it answers nothing then, asks nobody, and answers once at the next poll", async (at) => {
+    const fence = new Fence();
+    const sleptAt: number[] = [];
+    const w = asQuestion(fence, at);
+    const run = review(world(w), { ...activity, replyToThread: async () => void sleptAt.push(run.slept.length) }, [], { fence });
+    expect(await run.run()).toMatchObject({ outcome: "pass", detail: { merged: {} } });
+    // Not in the poll that was stopped: in the one after the wait.
+    expect(sleptAt).toEqual([1]);
+    expect(run.emitted.filter(([kind]) => kind === "ship.escalated")).toEqual([]);
+    expect((await loadCursor(stateDir, "t1"))!.seen).toEqual(["review_comment:1"]);
+    expect(run.notes.some((n) => /this pass was stopped/.test(n))).toBe(false);
+  });
+
+  it("while an answer is on its way: it is not sent again", async () => {
+    const fence = new Fence();
+    const run = review(world(asQuestion(fence, null)), { ...activity, replyToThread: async () => void fence.renew() }, [], { fence });
+    await run.run();
+    expect(answered(run.github)).toBe(1);
+    expect((await loadCursor(stateDir, "t1"))!.seen).toEqual(["review_comment:1"]);
+  });
+
+  it("keeps what was settled before the stop: the first question of a review is not answered again with the second", async () => {
+    const fence = new Fence();
+    const two = [commentAct({ reviewId: "9" }), commentAct({ id: "review_comment:2", body: "and y?", reviewId: "9" })];
+    let decided = 0;
+    const w = asQuestion(fence, null);
+    w.decide.mockImplementation(async (pack: string) => {
+      if (pack === "event_class" && ++decided === 2) fence.renew();
+      return (pack === "event_class" ? { event: { choice: "comment", confidence: 0.95 } } : { intent: { choice: "question", confidence: 0.9 } }) as never;
+    });
+    const run = review(world(w), { prActivity: async () => two, prThreads: async () => [threadOf(), threadOf({ id: "T2", comments: [{ author: "bo", body: "and y?", at: ACTIVITY_AT, association: "MEMBER" }] })] }, [], { fence });
+    await run.run();
+    expect(calls(run.github, "replyToThread").map((c) => c[2])).toEqual(["T1", "T2"]);
+  });
+
+  it("before a flaky job is re-run: none is, and the next poll spends the one re-run the repository allows", async () => {
+    const fence = new Fence();
+    let first = true;
+    const w = loopWorld({ ciVerdict: { verdict: "flake", summary: "a 504" }, choices: { event_class: "ci_flaky" } });
+    const decide = vi.fn(async (...args: unknown[]) => {
+      if (first) {
+        first = false;
+        fence.renew();
+      }
+      return (w.loop.decide as (...a: unknown[]) => Promise<unknown>)(...args);
+    });
+    let polls = 0;
+    const sleptAt: number[] = [];
+    const watch = setup(
+      { prMerged: async () => (++polls < 3 ? open : merged), prFacts: async () => redNode(), prChecks: async () => failedCheck(), failedRunLog: async () => "504", findPr: async () => ({ number: 3, url: REF.url, isDraft: false }) as never, rerunFailedJobs: async () => void sleptAt.push(watch.slept.length) },
+      { loop: { ...w.loop, decide: decide as never }, evidence: w.evidence, policy: ONE_RERUN, fence },
+    );
+    expect(await watch.run()).toMatchObject({ outcome: "pass" });
+    expect(sleptAt).toEqual([1]);
+    expect((await loadCursor(stateDir, "t1"))!.ciReruns).toBe(1);
+  });
+
+  it("does nothing at all while it is off, and goes on where it was once it is on", async () => {
+    let on = false;
+    let waits = 0;
+    const run = review(world(asQuestion(new Fence(), null)), activity, [], { enabled: () => on || (++waits >= 3 && (on = true)) });
+    await run.run();
+    expect(waits).toBe(3);
+    expect(run.slept.length).toBeGreaterThanOrEqual(2);
+    expect(answered(run.github)).toBe(1);
+  });
+
+  it("ends when the card is aborted while it is off", async () => {
+    const abort = new AbortController();
+    const run = review(world(asQuestion(new Fence(), null)), activity, [], { abort, enabled: () => (abort.abort(), false) });
+    expect(await run.run()).toMatchObject({ outcome: "fail", detail: { error: "aborted" } });
+    expect(run.github.calls).toEqual([]);
   });
 });

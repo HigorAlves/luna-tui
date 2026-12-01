@@ -3,7 +3,7 @@
 // credentials), so they are not here. Every method throws a `GitHubError` with GitHub's own
 // words when a call fails; callers that report instead of throwing catch it.
 import type { IssueHit, IssueKind } from "@hardness/contracts";
-import type { ReviewContext, ThreadsContext } from "@hardness/contracts";
+import type { PrFilePatch, ReviewContext, ThreadsContext } from "@hardness/contracts";
 
 import type { PrNode } from "../domain/pull-request.ts";
 
@@ -21,11 +21,22 @@ export class GitHubError extends Error {
   }
 }
 
-/** The repository has another name or owner now, and GitHub answered with a redirect, which is not followed. Not a refusal, and not "not there". */
+/** The name a call used redirects on GitHub itself: the repository (or its owner) was renamed or transferred. Nothing was read or written at the new address; a person gives the new name. */
 export class RepositoryMovedError extends GitHubError {
-  constructor(message: string) {
-    super(message, 410);
+  constructor(what: string) {
+    super(`${what}: repository moved: GitHub redirects this name to another address; use the repository's new name`);
     this.name = "RepositoryMovedError";
+  }
+}
+
+/** No account is chosen for the repository a call names (or the machine has none at all): the call was not made, as any account. */
+export class NoAccountError extends GitHubError {
+  /** The machine has no account at all. */
+  readonly none: boolean;
+  constructor(message: string, { none = false } = {}) {
+    super(message);
+    this.name = "NoAccountError";
+    this.none = none;
   }
 }
 
@@ -39,6 +50,12 @@ export function repoRef(slug: string): RepoRef {
   const [owner = "", repo = ""] = slug.split("/");
   if (!owner || !repo) throw new GitHubError(`not an owner/name repo: "${slug}"`);
   return { owner, repo };
+}
+
+/** A comment or a reply the machine posted. */
+export interface Posted {
+  id: string;
+  url: string;
 }
 
 export interface PrRef {
@@ -208,8 +225,10 @@ export interface CodeScanningAlert {
 }
 
 export interface GitHub {
-  /** Who the token belongs to, and the slugs of their teams (empty when the token cannot read them). */
-  viewer(): Promise<{ login: string; teams: string[] }>;
+  /** Who the account of `target` (an `owner/name`, or an owner alone) is, and the slugs of their teams (empty when the token cannot read them). */
+  viewer(target: string): Promise<{ login: string; teams: string[] }>;
+  /** The login of every account the machine writes as: what one of them wrote is the machine's own. Rejects when any of them cannot be read, so a caller never takes a part of the set for all of it. */
+  selfLogins(): Promise<string[]>;
   /** Every open PR you authored or were asked to review, deduped. */
   searchMyPrs(): Promise<PrSearchHit[]>;
   /** Every open PR in the repos you own, collaborate on or reach through an organisation (archived repos skipped), newest first within a repo, read in bulk: one call covers many repos and PRs. */
@@ -230,7 +249,7 @@ export interface GitHub {
   /** Deletes a branch of the repository; one that is already gone is not an error. */
   deleteBranch(slug: string, ref: string): Promise<void>;
   /** Puts the PR (by its GraphQL node id) in the repo's merge queue; with `sha`, GitHub refuses when the head is no longer that commit. */
-  enqueuePr(nodeId: string, sha?: string): Promise<{ queued: true }>;
+  enqueuePr(slug: string, nodeId: string, sha?: string): Promise<{ queued: true }>;
   /** A file's text at `ref` (a branch or a commit), or null when it is not there, is not a regular file, or is over 256 KB. */
   fileAtRef(slug: string, ref: string, path: string): Promise<string | null>;
   /** Comments, review comments and reviews on the PR since `since` (null: all), oldest first. */
@@ -246,21 +265,27 @@ export interface GitHub {
   /** Closes the PR without merging; its branch stays. */
   closePr(slug: string, number: number): Promise<void>;
   postReview(slug: string, number: number, review: ReviewPost): Promise<void>;
-  replyToThread(threadId: string, body: string): Promise<void>;
-  resolveThread(threadId: string): Promise<void>;
+  replyToThread(slug: string, threadId: string, body: string): Promise<Posted>;
+  resolveThread(slug: string, threadId: string): Promise<void>;
   /** Whether someone resolved the thread meanwhile; false when GitHub cannot say. */
-  threadResolved(threadId: string): Promise<boolean>;
+  threadResolved(slug: string, threadId: string): Promise<boolean>;
+  /** The PR a review thread is on, read as `slug`'s account; null when the id is no thread it can see. A node id names no repository, so a write from outside checks it first. */
+  threadPr(slug: string, threadId: string): Promise<{ repo: string; number: number } | null>;
   /** Open issues (not PRs) carrying `label`. */
   listReadyIssues(slug: string, label: string): Promise<GhIssue[]>;
   /** GitHub's `author_association` of whoever opened one issue; null when GitHub gives none. Rejects when the read fails. */
   issueAssociation(slug: string, number: number): Promise<string | null>;
-  commentOnIssue(slug: string, number: number, body: string): Promise<void>;
+  commentOnIssue(slug: string, number: number, body: string): Promise<Posted>;
   /** Opens a new issue in `slug` (a split's child ticket). A write: only on a person's tap. */
   /** The repository's default branch as GitHub says it, or null when it cannot be read. */
   defaultBranch(slug: string): Promise<string | null>;
   /** Whether GitHub reports the repository private; null when it cannot be read. */
   repoPrivate(slug: string): Promise<boolean | null>;
   createIssue(slug: string, issue: { title: string; body: string; labels?: string[] }): Promise<{ number: number; url: string }>;
+  /** The commit `branch` is at on the host, or null when the host has no such branch. */
+  branchHead(slug: string, branch: string): Promise<string | null>;
+  /** One file's patch in a PR; `patch` is null for a binary file, a pure rename, or one too large for GitHub to send (`truncated`). Null when the file is not in the PR. */
+  prFilePatch(slug: string, number: number, path: string): Promise<PrFilePatch | null>;
   /** The open PR whose head is `branch`, or null. */
   findPr(slug: string, branch: string): Promise<PrRef | null>;
   /** The repository's PRs or issues matching `query`, most recently updated first, twenty at most. */
@@ -320,9 +345,15 @@ const NO_TOKEN = "no GitHub token: set GITHUB_TOKEN (or GH_TOKEN) for the machin
 
 /** The port with no token behind it: every call fails with the same clear reason. */
 export function noTokenGitHub(): GitHub {
-  const refuse = () => Promise.reject(new GitHubError(NO_TOKEN));
+  return { ...refusingGitHub(new NoAccountError(NO_TOKEN, { none: true })), defaultBranch: async () => null, repoPrivate: async () => null };
+}
+
+/** A port whose every call fails with `error`; nothing is asked of GitHub. */
+export function refusingGitHub(error: GitHubError): GitHub {
+  const refuse = () => Promise.reject(error);
   return {
     viewer: refuse,
+    selfLogins: refuse,
     searchMyPrs: refuse,
     listOpenPrs: refuse,
     prFacts: refuse,
@@ -344,12 +375,15 @@ export function noTokenGitHub(): GitHub {
     replyToThread: refuse,
     resolveThread: refuse,
     threadResolved: () => Promise.resolve(false),
+    threadPr: refuse,
     listReadyIssues: refuse,
     issueAssociation: refuse,
     commentOnIssue: refuse,
-    defaultBranch: async () => null,
-    repoPrivate: async () => null,
+    defaultBranch: refuse,
+    repoPrivate: refuse,
     createIssue: refuse,
+    branchHead: refuse,
+    prFilePatch: refuse,
     findPr: refuse,
     searchIssues: refuse,
     openPr: refuse,

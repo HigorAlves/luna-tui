@@ -57,6 +57,8 @@ export interface TicketsAreaDeps {
   serialize: Serialize;
   /** Reads a session's pull request on GitHub; absent, none is read and no merge closes a session's ticket. */
   prReader?: SessionPrReader;
+  /** Whether there is an account to read as; absent, yes. */
+  prReady?: () => boolean;
   prIntervalMs?: number;
   repos?: () => Promise<Array<{ path: string; repo: string }>>;
   /** The address of a checkout, for the rows from before `task.repo`. */
@@ -72,7 +74,7 @@ const DAY_MS = 86_400_000;
 /** How long a deleted id and an idempotency answer are kept. */
 const KEEP_DAYS = 30;
 
-export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prIntervalMs = 60_000, repos, repoOf, send, enabled, now }: TicketsAreaDeps): Area & { loops: readonly AreaLoop[]; routes: NonNullable<Area["routes"]>; sessions: Sessions; planner: Planner; budgets: Budgets; clock: PlannerClock } {
+export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prReady, prIntervalMs = 60_000, repos, repoOf, send, enabled, now }: TicketsAreaDeps): Area & { loops: readonly AreaLoop[]; routes: NonNullable<Area["routes"]>; sessions: Sessions; planner: Planner; budgets: Budgets; clock: PlannerClock } {
   const news: PlannerNews = {
     send: send ?? ((message) => bus.publish(message as unknown as StreamMessage)),
     task: async (id) => {
@@ -101,7 +103,7 @@ export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prInte
     stop: () => {},
     settled: () => addressing,
   };
-  const prs = prReader ? new SessionPrs({ reader: prReader, held: async () => (await pipeline.list()).filter((t) => t.state === "in_session"), sessions, changed: news.task, intervalMs: prIntervalMs }) : null;
+  const prs = prReader ? new SessionPrs({ reader: prReader, held: async () => (prReady?.() === false ? [] : await pipeline.list()).filter((t) => t.state === "in_session"), sessions, changed: news.task, intervalMs: prIntervalMs }) : null;
   return {
     id: "tickets",
     routes: createOpenApiRouter().route("/", plannerRoutes({ planner, pipeline, serialize })).route("/", boardRoutes({ pipeline, sessions, budgets, news, serialize })),
@@ -109,7 +111,7 @@ export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prInte
       addressed,
       { name: "planner clock", gate: "planner", start: () => clock.start(), stop: () => clock.stop(), settled: () => clock.settled() },
       { name: "planner prune", start: () => prune.start(), stop: () => prune.stop(), settled: () => pruned },
-      ...(prs ? [{ name: "session pull requests", start: () => prs.start(), stop: () => prs.stop(), settled: () => prs.settled() }] : []),
+      ...(prs ? [{ name: "session pull requests", gate: "github" as const, start: () => prs.start(), stop: () => prs.stop(), settled: () => prs.settled() }] : []),
     ],
     // A refusal may come from any route that starts a ticket (`no_checkout`), not only from this area's own.
     onError: refusalAnswer,

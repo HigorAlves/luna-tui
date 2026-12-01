@@ -80,6 +80,7 @@ export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReaso
       record: (taskId, links, pr) => m.pipeline.recordReview(taskId, links, pr),
     },
     designDecisions,
+    { fence: m.githubFence, enabled: () => m.settings.enabled("tickets") },
   );
   /** The retro's facts for a task, from the machine's own records. */
   async function retroFactsFor(taskId: string) {

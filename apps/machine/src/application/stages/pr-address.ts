@@ -53,7 +53,7 @@ export function prFollowUpRunner(deps: FollowUpDeps): StageRunner {
     if (pushError) return { outcome: "fail", detail: { error: pushError } };
 
     const parsed = PrAddressAnswer.safeParse(await deps.latestAnswer(task.id));
-    const posted = await followUp(github, parsed.success ? parsed.data.replies : []);
+    const posted = await followUp(github, pr.repo, parsed.success ? parsed.data.replies : []);
     const { replied, resolved, skipped } = posted;
     if (!posted.ok) return { outcome: "fail", detail: { error: posted.error, replied, resolved, skipped } };
     return {

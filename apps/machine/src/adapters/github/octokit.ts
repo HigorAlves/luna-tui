@@ -2,8 +2,10 @@
 // The client is injected so a test can hand in a stub shaped like Octokit; `createGitHub`
 // builds the real one from a token.
 import { isShipCommand, type ReviewRule } from "../../domain/review-rule.ts";
-import type { IssueHit, IssueKind } from "@hardness/contracts";
+import type { IssueHit, IssueKind, PrFilePatch } from "@hardness/contracts";
 import { Octokit } from "octokit";
+
+import { MOVED_HEADER, githubFetch } from "./github-fetch.ts";
 
 import { PR_QUERY, type PrNode, prFields } from "../../domain/pull-request.ts";
 import {
@@ -12,16 +14,18 @@ import {
   type CodeScanningAlert,
   type DependabotAlert,
   type GhIssue,
-  GitHubError, RepositoryMovedError,
+  GitHubError,
   type GitHub,
   type MergedPr,
   type NewPr,
+  type Posted,
   type PrActivity,
   type PrRef,
   type PrReview,
   type OpenPrs,
   type PrSearchHit,
   type ReviewPost,
+  RepositoryMovedError,
   type RepoPermission,
   type RuleBypass,
   type RulesetBypassActor,
@@ -65,7 +69,7 @@ export interface OctokitLike {
     issues: {
       listForRepo: unknown;
       get(params: Record<string, unknown>): Promise<{ data: { author_association?: string | null } }>;
-      createComment(params: Record<string, unknown>): Promise<unknown>;
+      createComment(params: Record<string, unknown>): Promise<{ data?: { id?: number; html_url?: string } }>;
       create(params: Record<string, unknown>): Promise<{ data: { number: number; html_url: string } }>;
       listComments: unknown;
       updateComment(params: Record<string, unknown>): Promise<unknown>;
@@ -91,7 +95,8 @@ const THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:St
     reviewThreads(first:100, after:$after){pageInfo{hasNextPage endCursor} nodes{ id isResolved isOutdated path line originalLine
       comments(first:50){nodes{databaseId author{login} authorAssociation body createdAt originalCommit{oid}}} }} } } }`;
 const REPLY_MUTATION = `mutation($threadId:ID!,$body:String!){
-  addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id}} }`;
+  addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id databaseId url}} }`;
+const THREAD_PR_QUERY = `query($threadId:ID!){ node(id:$threadId){ ... on PullRequestReviewThread{pullRequest{number repository{nameWithOwner}}} } }`;
 const ENQUEUE_MUTATION = `mutation($id:ID!,$sha:GitObjectID){ enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}){ mergeQueueEntry{id} } }`;
 /** A file bigger than this is not read through the contents API (CODEOWNERS is small). */
 export const FILE_AT_REF_MAX_BYTES = 256 * 1024;
@@ -105,12 +110,23 @@ function refuseShipCommand(body: string): void {
   if (isShipCommand(body)) throw new GitHubError("refusing to post a comment that is only /ship: that is the release approval, and only a person gives it");
 }
 
+/** Whether GitHub answered that the name a call used moved (github-fetch.ts). */
+const moved = (error: unknown): boolean => (error as { response?: { headers?: Record<string, unknown> } })?.response?.headers?.[MOVED_HEADER] !== undefined;
+
+/** A call GitHub refused, with its status: moved is never a status some call reads as absent. */
+function refusal(what: string, error: unknown): GitHubError {
+  if (moved(error)) return new RepositoryMovedError(what);
+  const { status, message } = error as { status?: number; message?: string };
+  return new GitHubError(`${what} failed${status ? ` (${status})` : ""}: ${message || String(error)}`, status);
+}
+
 /** Re-throws anything Octokit raises as a GitHubError carrying GitHub's message. */
 async function call<T>(what: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
     if (error instanceof GitHubError) throw error;
+    if (moved(error)) throw new RepositoryMovedError(what);
     const message = (error as { message?: string })?.message ?? String(error);
     const status = (error as { status?: number })?.status;
     const errors = (error as { errors?: unknown })?.errors;
@@ -268,7 +284,7 @@ export class OctokitGitHub implements GitHub {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async viewer(): Promise<{ login: string; teams: string[] }> {
+  async viewer(_target?: string): Promise<{ login: string; teams: string[] }> {
     const { data } = await call("reading the token's user", () => this.octokit.rest.users.getAuthenticated());
     let teams: string[] = [];
     try {
@@ -278,6 +294,11 @@ export class OctokitGitHub implements GitHub {
       teams = [];
     }
     return { login: data.login, teams };
+  }
+
+  async selfLogins(): Promise<string[]> {
+    const { data } = await call("reading the token's user", () => this.octokit.rest.users.getAuthenticated());
+    return [data.login];
   }
 
   async searchMyPrs(): Promise<PrSearchHit[]> {
@@ -525,8 +546,8 @@ export class OctokitGitHub implements GitHub {
     } catch (error) {
       const { status, message = "" } = error as { status?: number; message?: string };
       // A repo with a merge queue refuses a direct merge; the queue merges it, and its branch is not ours to delete yet. With `queue: false` the refusal is the answer.
-      if (status === 405 && /merge queue/i.test(message) && pr.node_id && options.queue !== false) return this.enqueuePr(pr.node_id, options.sha);
-      throw new GitHubError(`merging ${slug}#${number} failed${status ? ` (${status})` : ""}: ${message || String(error)}`, status);
+      if (status === 405 && /merge queue/i.test(message) && pr.node_id && options.queue !== false) return this.enqueuePr(slug, pr.node_id, options.sha);
+      throw refusal(`merging ${slug}#${number}`, error);
     }
     // The branch goes with it, as `gh pr merge --delete-branch` did; a fork's branch is not ours to delete.
     if (options.deleteBranch !== false && head.repo?.full_name.toLowerCase() === slug.toLowerCase()) {
@@ -540,13 +561,14 @@ export class OctokitGitHub implements GitHub {
     try {
       await this.octokit.rest.git.deleteRef({ owner, repo, ref: `heads/${ref}` });
     } catch (error) {
-      const { status } = error as { status?: number };
-      if (status === 404 || status === 422) return;
-      throw new GitHubError(`deleting ${ref} of ${slug} failed${status ? ` (${status})` : ""}: ${(error as { message?: string }).message ?? String(error)}`);
+      const { status, message = "" } = error as { status?: number; message?: string };
+      // Gone already: GitHub says so in these words. Any other 422, a repository that moved included, is a branch that is still there.
+      if (status === 404 || (status === 422 && /reference does not exist/i.test(message))) return;
+      throw refusal(`deleting ${ref} of ${slug}`, error);
     }
   }
 
-  async enqueuePr(nodeId: string, sha?: string): Promise<{ queued: true }> {
+  async enqueuePr(_slug: string, nodeId: string, sha?: string): Promise<{ queued: true }> {
     await call(`enqueuing ${nodeId}`, () => this.octokit.graphql(ENQUEUE_MUTATION, { id: nodeId, sha: sha ?? null }));
     return { queued: true };
   }
@@ -558,7 +580,7 @@ export class OctokitGitHub implements GitHub {
       ({ data } = await this.octokit.rest.repos.getContent({ owner, repo, path, ref }));
     } catch (error) {
       if ((error as { status?: number }).status === 404) return null;
-      throw new GitHubError(`reading ${path} at ${ref} of ${slug} failed: ${(error as { message?: string }).message ?? String(error)}`);
+      throw refusal(`reading ${path} at ${ref} of ${slug}`, error);
     }
     const file = data as { type?: string; size?: number; content?: string; encoding?: string } | undefined;
     if (!file || Array.isArray(file) || file.type !== "file" || typeof file.content !== "string" || file.encoding !== "base64") return null;
@@ -650,15 +672,32 @@ export class OctokitGitHub implements GitHub {
     );
   }
 
-  async replyToThread(threadId: string, body: string): Promise<void> {
-    await call(`replying to thread ${threadId}`, () => this.octokit.graphql(REPLY_MUTATION, { threadId, body }));
+  async replyToThread(_slug: string, threadId: string, body: string): Promise<Posted> {
+    const data = await call(`replying to thread ${threadId}`, () =>
+      this.octokit.graphql<{ addPullRequestReviewThreadReply?: { comment?: { id?: string; databaseId?: number | null; url?: string } | null } | null } | undefined>(REPLY_MUTATION, { threadId, body }),
+    );
+    const comment = data?.addPullRequestReviewThreadReply?.comment;
+    return { id: String(comment?.databaseId ?? comment?.id ?? ""), url: comment?.url ?? "" };
   }
 
-  async resolveThread(threadId: string): Promise<void> {
+  async threadPr(_slug: string, threadId: string): Promise<{ repo: string; number: number } | null> {
+    try {
+      const data = await call(`reading thread ${threadId}`, () =>
+        this.octokit.graphql<{ node: { pullRequest?: { number: number; repository: { nameWithOwner: string } } } | null }>(THREAD_PR_QUERY, { threadId }),
+      );
+      const pr = data.node?.pullRequest;
+      return pr ? { repo: pr.repository.nameWithOwner, number: pr.number } : null;
+    } catch (error) {
+      if (error instanceof GitHubError && error.graphqlType === "NOT_FOUND") return null;
+      throw error;
+    }
+  }
+
+  async resolveThread(_slug: string, threadId: string): Promise<void> {
     await call(`resolving thread ${threadId}`, () => this.octokit.graphql(RESOLVE_MUTATION, { threadId }));
   }
 
-  async threadResolved(threadId: string): Promise<boolean> {
+  async threadResolved(_slug: string, threadId: string): Promise<boolean> {
     try {
       const data = await this.octokit.graphql<{ node: { isResolved?: boolean } | null }>(RESOLVED_QUERY, { threadId });
       return data.node?.isResolved === true;
@@ -687,10 +726,11 @@ export class OctokitGitHub implements GitHub {
     return data.author_association ? data.author_association : null;
   }
 
-  async commentOnIssue(slug: string, number: number, body: string): Promise<void> {
+  async commentOnIssue(slug: string, number: number, body: string): Promise<Posted> {
     refuseShipCommand(body);
     const { owner, repo } = repoRef(slug);
-    await call(`commenting on ${slug}#${number}`, () => this.octokit.rest.issues.createComment({ owner, repo, issue_number: number, body }));
+    const { data } = await call(`commenting on ${slug}#${number}`, () => this.octokit.rest.issues.createComment({ owner, repo, issue_number: number, body }));
+    return { id: String(data?.id ?? ""), url: data?.html_url ?? "" };
   }
 
   async defaultBranch(slug: string): Promise<string | null> {
@@ -709,6 +749,27 @@ export class OctokitGitHub implements GitHub {
     const { owner, repo } = repoRef(slug);
     const { data } = await call(`creating an issue in ${slug}`, () => this.octokit.rest.issues.create({ owner, repo, title: issue.title, body: issue.body, ...(issue.labels && issue.labels.length > 0 ? { labels: issue.labels } : {}) }));
     return { number: data.number, url: data.html_url };
+  }
+
+  async branchHead(slug: string, branch: string): Promise<string | null> {
+    const { owner, repo } = repoRef(slug);
+    try {
+      const { data } = await call(`reading ${branch} of ${slug}`, () => this.octokit.request("GET /repos/{owner}/{repo}/branches/{branch}", { owner, repo, branch }));
+      return (data as { commit?: { sha?: string } } | null)?.commit?.sha ?? null;
+    } catch (error) {
+      if (error instanceof GitHubError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async prFilePatch(slug: string, number: number, path: string): Promise<PrFilePatch | null> {
+    const { owner, repo } = repoRef(slug);
+    const files = await call(`listing the files of ${slug}#${number}`, () =>
+      this.octokit.paginate<{ filename: string; previous_filename?: string; patch?: string; changes?: number }>(this.octokit.rest.pulls.listFiles, { owner, repo, pull_number: number, per_page: 100 }),
+    );
+    const file = files.find((f) => f.filename === path);
+    // A binary file and a pure rename count no changed line, so a patch left out beside some is one GitHub found too large.
+    return file ? { path, previousPath: file.previous_filename ?? null, patch: file.patch ?? null, truncated: file.patch === undefined && (file.changes ?? 0) > 0 } : null;
   }
 
   async findPr(slug: string, branch: string): Promise<PrRef | null> {
@@ -818,7 +879,7 @@ export class OctokitGitHub implements GitHub {
       const { status, message } = error as { status?: number; message?: string };
       // A token without the right to read rule suites is a fact to report, not a failure.
       if (status === 403 || status === 404) return "unknown";
-      throw new GitHubError(`listing the rule suites of ${slug} failed${status ? ` (${status})` : ""}: ${message ?? String(error)}`);
+      throw refusal(`listing the rule suites of ${slug}`, error);
     }
     const [from, to] = [Date.parse(since), Date.parse(until)];
     return rows
@@ -882,7 +943,7 @@ export class OctokitGitHub implements GitHub {
       const { status, message } = error as { status?: number; message?: string };
       // A token without the right to read rulesets is a fact to report, not a failure.
       if (status === 403 || status === 404) return "unknown";
-      throw new GitHubError(`reading the rulesets of ${slug} failed${status ? ` (${status})` : ""}: ${message ?? String(error)}`);
+      throw refusal(`reading the rulesets of ${slug}`, error);
     }
   }
 
@@ -896,7 +957,7 @@ export class OctokitGitHub implements GitHub {
       // GitHub answers 404 "Branch not protected" for a branch with no protection: admins are not held to anything.
       if (status === 404 && /not protected/i.test(message ?? "")) return false;
       if (status === 403 || status === 404) return "unknown";
-      throw new GitHubError(`reading the protection of ${slug}@${branch} failed${status ? ` (${status})` : ""}: ${message ?? String(error)}`);
+      throw refusal(`reading the protection of ${slug}@${branch}`, error);
     }
   }
 
@@ -977,7 +1038,7 @@ export class OctokitGitHub implements GitHub {
     } catch (error) {
       const { status, message } = error as { status?: number; message?: string };
       if (status === 403 || status === 404) return "unknown";
-      throw new GitHubError(`listing the ${what} alerts of ${slug} failed${status ? ` (${status})` : ""}: ${message ?? String(error)}`);
+      throw refusal(`listing the ${what} alerts of ${slug}`, error);
     }
   }
 
@@ -1066,7 +1127,7 @@ export class OctokitGitHub implements GitHub {
     } catch (error) {
       const { status, message } = error as { status?: number; message?: string };
       if (status === 404) return null;
-      throw new GitHubError(`reading the latest release of ${slug} failed${status ? ` (${status})` : ""}: ${message ?? String(error)}`);
+      throw refusal(`reading the latest release of ${slug}`, error);
     }
   }
 
@@ -1109,33 +1170,8 @@ function alertSeverity(level: string | null | undefined): AlertSeverity {
   }
 }
 
-/** The real port, from a token. */
-const MOVED = "was renamed or transferred";
-
-/** What a redirect to GitHub's own API means (`boundFetch`'s `moved`). */
-export function movedMessage(url: URL): string {
-  const [, owner, name] = /^\/repos\/([^/]+)\/([^/]+)/.exec(url.pathname) ?? [];
-  return `${owner && name ? `${owner}/${name}` : "what was asked for"} ${MOVED} on GitHub: use its new name`;
-}
-
-/** Every method's failure, in its own words, as a `RepositoryMovedError` when that is what GitHub said. */
-function sayingMoved(github: GitHub): GitHub {
-  return new Proxy(github, {
-    get: (target, key) => {
-      const value = Reflect.get(target, key, target) as unknown;
-      if (typeof value !== "function") return value;
-      return (...args: unknown[]) => {
-        const answer = Reflect.apply(value, target, args) as unknown;
-        if (!(answer instanceof Promise)) return answer;
-        return answer.catch((error: unknown) => {
-          throw error instanceof Error && error.message.includes(MOVED) && error.message.includes("on GitHub") ? new RepositoryMovedError(error.message) : error;
-        });
-      };
-    },
-  });
-}
-
-/** `doFetch` is the fetch every call goes through (bound to GitHub's hosts in the machine); absent, the platform's. */
-export function createGitHub(token: string, doFetch?: typeof fetch): GitHub {
-  return sayingMoved(new OctokitGitHub(new Octokit({ auth: token, ...(doFetch ? { request: { fetch: doFetch } } : {}) }) as unknown as OctokitLike));
+/** The real port, from a token. `doFetch` is the fetch every call goes through (bound to GitHub's hosts in the machine); absent, the platform's.
+ *  `elsewhere` reads a file that GitHub keeps on another host, with no credential in the request; absent, the same one. */
+export function createGitHub(token: string, doFetch?: typeof fetch, elsewhere?: typeof fetch): GitHub {
+  return new OctokitGitHub(new Octokit({ auth: token, request: { fetch: githubFetch(doFetch, elsewhere) } }) as unknown as OctokitLike);
 }

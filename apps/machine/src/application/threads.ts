@@ -12,7 +12,9 @@ import { holdsForeignAddress } from "../domain/address-rule.ts";
 import { carriesSecret, isMachineNotice, postable } from "../domain/postable.ts";
 import { ADDRESS_REFUSED } from "./conversation-draft.ts";
 import { fromNotch } from "../domain/jira-link.ts";
+import { type Pass, Fence, isFenced } from "./fence.ts";
 import { type GitHub, messageOf } from "./github.ts";
+import { onePassOf } from "./routed-github.ts";
 import type { EventRow, TaskRow } from "../domain/task.ts";
 import type { Pipeline } from "./pipeline.ts";
 import { ShippedEvent, isShippedKind, shippedSummary } from "./ship-loop.ts";
@@ -68,6 +70,7 @@ export const needsYou = (to: TaskState, from: TaskState, gate: boolean): boolean
 
 export class ThreadReplies {
   private readonly pending = new Set<Promise<void>>();
+  readonly fence = new Fence();
   /** Slack thread per task, once known; filled from `thread.opened` events after a restart. */
   private readonly threads = new Map<string, string>();
   /** PR urls already announced per task. */
@@ -78,10 +81,22 @@ export class ThreadReplies {
   /** Reacts to one pipeline event. Never throws; failures are logged. Returns once sent. */
   handle(event: EventRow): Promise<void> {
     if (!this.options.enabled) return Promise.resolve();
-    const run = this.react(event).catch((error: unknown) => console.warn(`thread reply for task ${event.taskId} failed`, error));
+    const run = this.react(event, this.fence.pass()).catch((error: unknown) => {
+      if (!isFenced(error)) console.warn(`thread reply for task ${event.taskId} failed`, error);
+    });
     this.pending.add(run);
     void run.finally(() => this.pending.delete(run));
     return run;
+  }
+
+  /** The account changed, or the writes were turned off: no reaction under way comments on an issue by itself any more. What a person tapped still goes out. */
+  renew(): void {
+    this.fence.renew();
+  }
+
+  /** Resolves once the reactions under way have ended. */
+  settled(): Promise<void> {
+    return this.idle();
   }
 
   /** Resolves once every reply in flight has been sent (tests). */
@@ -89,16 +104,16 @@ export class ThreadReplies {
     while (this.pending.size > 0) await Promise.all([...this.pending]);
   }
 
-  private async react(event: EventRow): Promise<void> {
+  private async react(event: EventRow, pass: Pass): Promise<void> {
     const moment = this.momentOf(event);
     if (event.kind === "transition" || event.kind === "sla.reminder" || event.kind === "sla.escalated" || isShippedKind(event.kind) || event.kind === "stage.finished") {
-      if (isShippedKind(event.kind)) return this.shipped(event);
+      if (isShippedKind(event.kind)) return this.shipped(event, pass);
       if (event.kind === "stage.finished" && !moment) return;
       if (!moment) return;
-      return this.reply(event.taskId, moment.text, moment.status);
+      return this.reply(event.taskId, moment.text, moment.status, pass);
     }
     // A conversation outcome's answer (approved in one tap) and triage's questions: where the card came from, and nowhere else.
-    if (event.kind === "task.reply" || event.kind === "task.questions") return typeof event.payload.body === "string" && event.payload.body ? this.toSource(event, event.payload.body, event.payload.secret === true, isMachineNotice(event.payload)) : undefined;
+    if (event.kind === "task.reply" || event.kind === "task.questions") return typeof event.payload.body === "string" && event.payload.body ? this.toSource(event, event.payload.body, event.payload.secret === true, isMachineNotice(event.payload), tapOfEvent(event) ? null : pass) : undefined;
   }
 
   /** The moments that matter, as one line of fixed words; `status` marks the ones that become a draft on the originating thread when the repository has not turned `conversation.auto` on. */
@@ -199,7 +214,7 @@ export class ThreadReplies {
   /** Text a model or a person wrote, flattened with `postable`, to the card's own source only: its GitHub issue, or the Slack thread it came
    *  from. Posted only on a person's tap (an event stamped `by: "person"`) or with `conversation.auto: on`; a machine's text is a draft. A card with no
    *  source gets nothing; a Jira ticket is JiraSync's. Text that carries a token is not posted. */
-  private async toSource(event: EventRow, text: string, secret = false, own = false): Promise<void> {
+  private async toSource(event: EventRow, text: string, secret: boolean, own: boolean, pass: Pass | null): Promise<void> {
     const taskId = event.taskId;
     const task = await this.options.pipeline.get(taskId);
     if (fromNotch(task)) return;
@@ -211,7 +226,7 @@ export class ThreadReplies {
       return;
     }
     const source = task.source;
-    if (source?.kind === "github") return this.comment(task, body, tapOfEvent(event) !== null);
+    if (source?.kind === "github") return this.comment(task, body, pass);
     if (source?.kind !== "slack") return;
     // The machine's own notice carries its own board link, which is no foreign address; every other text answers to the address rule.
     if (!own && !(await this.addressOk(task, body))) return;
@@ -236,13 +251,13 @@ export class ThreadReplies {
   }
 
   /** The PR merged: the summary on the issue; with `conversation.auto: on` also in the machine's thread and the source thread; otherwise a shipped draft on the thread the card came from and on each thread attached to it. */
-  private async shipped(event: EventRow): Promise<void> {
+  private async shipped(event: EventRow, pass: Pass): Promise<void> {
     const parsed = ShippedEvent.safeParse(event.payload);
     if (!parsed.success) return;
     const text = shippedSummary(parsed.data);
     const task = await this.options.pipeline.get(event.taskId);
     if (fromNotch(task)) return;
-    await this.comment(task, text);
+    await this.comment(task, text, pass);
     const auto = await this.auto(task);
     if (auto) await this.machineThread(task, text);
     const source = task.source;
@@ -271,11 +286,11 @@ export class ThreadReplies {
   }
 
   /** The task was picked up: a first comment on its issue; with `conversation.auto: on` the root of the machine's Slack thread, otherwise a status draft on the originating thread. */
-  private async open(taskId: string): Promise<void> {
+  private async open(taskId: string, pass: Pass): Promise<void> {
     const task = await this.options.pipeline.get(taskId);
     if (fromNotch(task)) return;
     const short = task.id.slice(0, 8);
-    await this.comment(task, `Picked up by the pipeline as task #${short}: triage is planning it.`);
+    await this.comment(task, `Picked up by the pipeline as task #${short}: triage is planning it.`, pass);
     if (!(await this.auto(task))) {
       if (task.source?.kind === "slack") await this.outbound(task, "status", `Picked up by the pipeline: triage is planning it.`);
       return;
@@ -291,11 +306,11 @@ export class ThreadReplies {
     await this.options.pipeline.record(taskId, "thread.opened", { kind: "slack", channel: slack.channel, ts });
   }
 
-  private async reply(taskId: string, text: string, status = false): Promise<void> {
-    if (text === "__open__") return this.open(taskId);
+  private async reply(taskId: string, text: string, status: boolean, pass: Pass): Promise<void> {
+    if (text === "__open__") return this.open(taskId, pass);
     const task = await this.options.pipeline.get(taskId);
     if (fromNotch(task)) return;
-    await this.comment(task, text);
+    await this.comment(task, text, pass);
     if (!(await this.auto(task))) {
       if (task.source?.kind === "slack" && status) await this.outbound(task, "status", text);
       return;
@@ -314,14 +329,16 @@ export class ThreadReplies {
     await sender.botPost(standing, slack, { channel: slack.channel, thread_ts: ts, text });
   }
 
-  /** A comment on the originating GitHub issue, when the task came from one. */
-  private async comment(task: TaskRow, body: string, tapped = false): Promise<void> {
+  /** A comment on the originating GitHub issue, when the task came from one; `pass` is the reaction's, null for what a person tapped. */
+  private async comment(task: TaskRow, body: string, pass: Pass | null): Promise<void> {
     const source = task.source;
     if (!source || source.kind !== "github") return;
-    if (!tapped && !this.may("issue")) return;
+    if (pass && !this.may("issue")) return;
     try {
-      await this.options.github.commentOnIssue(source.repo, source.number, body);
+      const github = pass ? pass.guard(onePassOf(this.options.github)) : this.options.github;
+      await github.commentOnIssue(source.repo, source.number, body);
     } catch (error) {
+      if (isFenced(error)) return;
       console.warn(`issue comment failed for ${source.repo}#${source.number}: ${messageOf(error)}`);
     }
   }

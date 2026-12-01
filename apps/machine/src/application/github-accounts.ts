@@ -1,0 +1,52 @@
+// The GitHub accounts the machine holds, and which one each repository uses. The accounts and their secrets belong to the credential store (settings); the
+// choices ("picks") are kept here. `RoutedGitHub` reads both on every call, so a credential added, replaced or removed counts at once.
+import { GITHUB_HOST, type Picks, ownerKey, repoKey } from "../domain/github-routing.ts";
+import type { GitHub } from "./github.ts";
+
+/** One account, as the credential store hands it out. The secret is read when a call needs it and never kept beside the account. */
+export interface GitHubAccount {
+  /** The credential's id (`env-github` for the environment's). */
+  id: string;
+  host: string;
+  /** Null until a test or a first call filled it. */
+  login: string | null;
+  token(): string | Promise<string>;
+}
+
+export interface GitHubAccountStore {
+  list(): readonly GitHubAccount[] | Promise<readonly GitHubAccount[]>;
+}
+
+/** Which account each owner and repository uses. Keys are lower case. */
+export interface GitHubPicks {
+  all(): Promise<Picks>;
+  /** Null clears the choice. */
+  setOwner(host: string, owner: string, account: string | null): Promise<void>;
+  setRepo(host: string, owner: string, name: string, account: string | null): Promise<void>;
+}
+
+/** An account with the client its calls go through. */
+export interface ConnectedAccount {
+  id: string;
+  host: string;
+  login: string | null;
+  github: GitHub;
+}
+
+/** The environment's one account (`GITHUB_TOKEN`, else `GH_TOKEN`), or none. */
+export function envAccounts(token: string | null): GitHubAccountStore {
+  const accounts: GitHubAccount[] = token ? [{ id: "env-github", host: GITHUB_HOST, login: null, token: () => token }] : [];
+  return { list: () => accounts };
+}
+
+/** Picks kept in memory, for tests and for a machine with no database. */
+export function memoryPicks(): GitHubPicks {
+  const owners = new Map<string, string>();
+  const repos = new Map<string, string>();
+  const set = (map: Map<string, string>, key: string, account: string | null) => void (account === null ? map.delete(key) : map.set(key, account));
+  return {
+    all: async () => ({ owners: Object.fromEntries(owners), repos: Object.fromEntries(repos) }),
+    setOwner: async (host, owner, account) => set(owners, ownerKey(host, owner), account),
+    setRepo: async (host, owner, name, account) => set(repos, repoKey(host, owner, name), account),
+  };
+}

@@ -13,8 +13,6 @@ export interface BoundFetchOptions {
   redirects?: "refuse" | "answer" | "without-secret";
   /** Where `without-secret` may follow to; absent, any host but the credential's own. */
   followTo?: readonly string[];
-  /** What is said of a redirect to the credential's own host: what was asked for is under another name. */
-  moved?: (url: URL) => string;
   fetch?: typeof fetch;
 }
 
@@ -47,7 +45,7 @@ export function boundFetch(options: BoundFetchOptions): typeof fetch {
       const location = response.headers.get("location");
       if (!location || hops === MAX_REDIRECTS) return failed(`${from.host} answered a redirect that could not be followed`);
       from = new URL(location, from);
-      if (allowed(from.host)) return failed(options.moved?.(url) ?? `${url.host} says it is at another address`);
+      if (allowed(from.host)) return failed(`${url.host} says it is at another address`);
       if (method !== "GET") return failed(refused);
       if (from.protocol !== "https:") return failed(`${url.host} answered a redirect that is not https`);
       if (options.followTo && !within(from.host, options.followTo)) return failed(refused);

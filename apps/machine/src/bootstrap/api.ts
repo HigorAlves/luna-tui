@@ -29,6 +29,7 @@ export function buildApp(m: Machine): ReturnType<typeof createApp> {
   const { store: mcpStore, redirect: mcpRedirect, mcpFor } = mcpClients;
   return createApp({
     areas: m.areas,
+    idempotency: m.idempotency,
     // A database that cannot be read says so everywhere else: `/health` goes on without its identity.
     about: async () => {
       const instanceId = await instanceIdOf(db).catch(() => null);

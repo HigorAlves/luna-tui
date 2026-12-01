@@ -63,6 +63,8 @@ const ShipCursorSchema = z.object({
   reverified: z.object({ sha: z.string(), at: z.string() }).optional(),
   /** sha256 of the Evidence section as the machine last published it: a different section in the PR body is a person's edit. */
   publishedSection: z.string().optional(),
+  /** The PR comment the Evidence Pack was last written to: found again by id when the repository's account changed. */
+  evidenceComment: z.number().int().optional(),
   /** The last poll's readiness, for the board (`shipViewOf`): the checklist, the merge rule's answer, the review rule. Facts and fixed words; the details are flattened when the view is built. */
   view: z
     .object({

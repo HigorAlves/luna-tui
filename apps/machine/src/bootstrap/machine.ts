@@ -19,6 +19,8 @@ import type { DecisionLog } from "../application/decision-log.ts";
 import type { DecisionTruth } from "../application/decision-truth.ts";
 import type { economy as economyOver, Propose } from "../application/economy.ts";
 import type { EngineBudgetWatch } from "../application/engine-gates.ts";
+import type { GitCredentials } from "../adapters/git/credential-socket.ts";
+import type { Fence } from "../application/fence.ts";
 import type { GitHub } from "../application/github.ts";
 import type { GraphWatch } from "../application/graph-watch.ts";
 import type { IdempotencyStore } from "../application/idempotency.ts";
@@ -79,6 +81,11 @@ export interface Machine {
   serviceCredentials: ServiceCredentials;
   /** The clients behind the stable ports, and what they are built from. */
   live: LivePorts;
+
+  /** Git's credentials by repository. */
+  gitCredentials: GitCredentials;
+  /** Renewed when a GitHub account changes and when settings/tickets goes off: the ship watch and the CI watch under way write nothing more. */
+  githubFence: Fence;
 
   /** One table of keys for every route that makes or sends something (RFC 0015). */
   idempotency: IdempotencyStore;

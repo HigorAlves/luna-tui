@@ -16,6 +16,8 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
   const { config, policies, decisionTruth, github, bus, repoMap } = m;
   const pulls = new GitHubPulls({
     github,
+    accounts: () => m.live.routed.accounts(),
+    routing: () => m.live.routed.routing(),
     intervalMs: config.githubPrs.intervalMs,
     allIntervalMs: config.githubPrs.allIntervalMs,
     resolveRepo: (repo) => repoMap.resolve(repo),
@@ -41,6 +43,7 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
     github,
     reposDir: config.reposDir,
     repoll: () => pulls.pollOnce(),
+    accountOf: (slug) => m.live.routed.require(slug),
     originOf: originSlugOf,
     push: (branch, cwd) => pushBranch(exec, branch, cwd),
   });
@@ -63,7 +66,7 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
     policy: async (repoPath) => (repoPath ? (await policies.for(repoPath)).factory.review : FACTORY_DEFAULTS.review),
   });
   const prTasks = {
-    dispatch: (pr: PullRequest, action: PrAction) => createPrTask({ worktreesDir: config.worktreesDir, pipeline: m.pipeline }, pr, action),
+    dispatch: (pr: PullRequest, action: PrAction) => createPrTask({ worktreesDir: config.worktreesDir, pipeline: m.pipeline, requireAccount: (repo) => m.live.routed.require(repo) }, pr, action),
   };
   return { pulls, prDesk, prWatch, prTasks };
 }

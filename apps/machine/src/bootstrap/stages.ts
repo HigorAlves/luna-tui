@@ -2,6 +2,7 @@
 // credential and the runner image are available), the host-only runners that always run
 // for real, and the stub fallback.
 import { FACTORY_DEFAULTS, PACKS, credentialOwner, designSettings, parityBarOf } from "@hardness/contracts";
+import { checkEnv } from "../domain/check-env.ts";
 import { cardOf } from "../domain/card-fields.ts";
 import { designRefOf } from "../domain/design-ref.ts";
 import type { EvidencePack, QuestionsContext, ShipContext, TaskRoute, TaskState } from "@hardness/contracts";
@@ -206,6 +207,8 @@ export async function buildRealStages(
   reviewLinks?: PrReviewDeps["links"],
   /** The designer agents' budget and a card's "design off" (RFC 0013), bound once the pipeline exists; absent, no budget applies and design stays on. */
   designDecisions?: DesignDecisions,
+  /** What the ship watch and the CI watch go by: the fence that ends a pass, and whether they may act (`settings/tickets`). */
+  githubWatch?: Pick<ShipMonitorDeps, "fence" | "enabled">,
 ): Promise<RealStagesResult> {
   if (!config.agents) {
     console.log("agents off (MACHINE_AGENTS=off): every stage is a stub");
@@ -532,7 +535,7 @@ export async function buildRealStages(
               return { checks: withReproduce(policy.checks, reproduced), services: policy.services, wholeSuiteMinutes: policy.factory.build.regression_full_suite_minutes };
             },
           },
-          { worktree: task.worktreePath, repoPath: task.repoPath, trust: trustOf(task), signal: context.signal, env: process.env, onBlocked, reuse: { head: await headCommit(task.worktreePath).catch(() => `unknown-${Date.now()}`), memory: sweepMemories.for(task.id), run: context.runId } },
+          { worktree: task.worktreePath, repoPath: task.repoPath, trust: trustOf(task), signal: context.signal, env: checkEnv(process.env), onBlocked, reuse: { head: await headCommit(task.worktreePath).catch(() => `unknown-${Date.now()}`), memory: sweepMemories.for(task.id), run: context.runId } },
         );
         // What the sweep ends as for this commit is remembered below, after the base comparison; a sweep that was only answered from memory is not run or remembered again.
         const remember = (outcome: SweepOutcome): SweepOutcome => {
@@ -563,7 +566,7 @@ export async function buildRealStages(
           base: () => branchBase(worktree, repoPath),
           clone: (sha) => hostBaselineWorkspace.clone(worktree, branch, `${context.runId}-sweepbase`, sha),
           remove: (path) => hostBaselineWorkspace.remove(path),
-          run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: process.env, services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
+          run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: checkEnv(process.env), services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
         });
         if ("redOnBase" in confirmed && confirmed.redOnBase?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase, base: confirmed.base ?? null }).catch(() => {});
         return remember(confirmed);
@@ -640,6 +643,7 @@ export async function buildRealStages(
     // ci_watch polls the PR's checks on the host and only calls its pack when one is red.
     ci_watch: ciWatchRunner({
       github,
+      ...githubWatch,
       runPack: (context, ci) => runAgent(deps, context, "ci_watch", { ci }),
       // A conflict the rebase cannot settle goes to the same merge round Deliver uses (declared below, called later).
       resolveConflicts: (context, input) => resolveConflicts!(context, input),
@@ -828,6 +832,7 @@ export async function buildRealStages(
         stateDir: config.stateDir,
         monitor: shipMonitor({
           github,
+          ...githubWatch,
           ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, clearBase: stack.clearBase, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}),
           // A merged card's repository gets its graph rebuilt at once (D8).
           ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}),

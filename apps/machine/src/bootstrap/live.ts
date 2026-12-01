@@ -3,15 +3,19 @@
 // around a swap.
 import { randomUUID } from "node:crypto";
 
-import { createGitHub, movedMessage } from "../adapters/github/octokit.ts";
+import { createGitHub } from "../adapters/github/octokit.ts";
 import { createJira } from "../adapters/jira/rest.ts";
+import { GitCredentials } from "../adapters/git/credential-socket.ts";
+import { PgGitHubPicks } from "../adapters/persistence/github-picks.ts";
 import { PgIdempotencyStore } from "../adapters/persistence/idempotency-store.ts";
 import { pgSettings } from "../adapters/persistence/settings-store.ts";
 import { type BoundFetchOptions, boundFetch } from "../adapters/settings/bound-fetch.ts";
 import { credentialFiles } from "../adapters/settings/credential-files.ts";
 import { JIRA_MEDIA_HOSTS, hostsOf, identify } from "../adapters/settings/identify.ts";
 import { createSlack } from "../adapters/slack/web-api.ts";
-import { type GitHub, noTokenGitHub } from "../application/github.ts";
+import { type GitHubAccountStore, type GitHubPicks, memoryPicks } from "../application/github-accounts.ts";
+import { RoutedGitHub } from "../application/routed-github.ts";
+import { Fence } from "../application/fence.ts";
 import { hotPort } from "../application/hot-port.ts";
 import { type Jira, noTokenJira } from "../application/jira.ts";
 import { TokenExpiry } from "../application/jira-tasks.ts";
@@ -52,17 +56,27 @@ export function decided(credentials: Pick<ServiceCredentials, "all">, area: Sett
 export const clientOf = (credential: ServiceCredential | null): string => (credential ? JSON.stringify([credential.id, credential.host, credential.site, credential.email, credential.cloudId, credential.secrets]) : "");
 
 export interface LiveOptions {
+  /** Which account each owner and repository uses; absent, none is chosen. */
+  picks?: GitHubPicks;
   /** Tests pass a fake: what every built client calls. */
   fetch?: typeof fetch;
 }
 
 export function livePorts(credentials: ServiceCredentials, options: LiveOptions = {}) {
-  const bound = (credential: ServiceCredential, redirects: Pick<BoundFetchOptions, "redirects" | "followTo" | "moved">) => boundFetch({ hosts: hostsOf(credential), ...redirects, ...(options.fetch ? { fetch: options.fetch } : {}) });
-  const github = (): GitHub => {
-    const credential = credentials.primary("github");
-    // GitHub's logs and release files are elsewhere, behind a redirect: read there without the token.
-    return credential ? createGitHub(mainSecret(credential)!, bound(credential, { redirects: "without-secret", moved: movedMessage })) : noTokenGitHub();
+  const bound = (credential: ServiceCredential, redirects: Pick<BoundFetchOptions, "redirects" | "followTo">) => boundFetch({ hosts: hostsOf(credential), ...redirects, ...(options.fetch ? { fetch: options.fetch } : {}) });
+  // Every GitHub call goes as its repository's account (`RoutedGitHub`), read at the call: a credential that changes counts from the next one on.
+  const accounts: GitHubAccountStore = {
+    list: () => credentials.active("github").map((c) => ({ id: c.id, host: c.host, login: (c.identity as { login?: string } | null)?.login ?? null, token: () => mainSecret(c)! })),
   };
+  const picks = options.picks ?? memoryPicks();
+  const routed = new RoutedGitHub({
+    store: accounts,
+    picks,
+    // GitHub's logs and release files are elsewhere, behind a redirect (`githubFetch`): read there without the token.
+    connect: (token) => createGitHub(token, boundFetch({ hosts: hostsOf({ kind: "github", host: GITHUB_HOST, cloudId: null }), redirects: "answer", ...(options.fetch ? { fetch: options.fetch } : {}) }), options.fetch ?? fetch),
+  });
+  /** Any account, its token or its place in the order: the GitHub loops start again when one changes. */
+  const accountsOf = (): string => JSON.stringify(credentials.active("github").map(clientOf));
   const jira = (): Jira => {
     const credential = credentials.primary("jira");
     return credential?.site && credential.email ? createJira({ site: credential.site, email: credential.email, token: mainSecret(credential)!, cloudId: credential.cloudId, fetch: bound(credential, { redirects: "without-secret", followTo: JIRA_MEDIA_HOSTS }) }) : noTokenJira();
@@ -71,29 +85,32 @@ export function livePorts(credentials: ServiceCredentials, options: LiveOptions 
     const credential = credentials.primary("slack");
     return credential ? createSlack(mainSecret(credential)!, { fetch: bound(credential, { redirects: "answer" }) }) : noTokenSlack();
   };
-  const hot = { github: hotPort(github()), jira: hotPort(jira()), slack: hotPort(slack()) };
-  const built: Record<CredentialKind, string> = { github: clientOf(credentials.primary("github")), jira: clientOf(credentials.primary("jira")), slack: clientOf(credentials.primary("slack")) };
+  const hot = { jira: hotPort(jira()), slack: hotPort(slack()) };
+  const wanted = (kind: CredentialKind): string => (kind === "github" ? accountsOf() : clientOf(credentials.primary(kind)));
+  const built: Record<CredentialKind, string> = { github: accountsOf(), jira: clientOf(credentials.primary("jira")), slack: clientOf(credentials.primary("slack")) };
   const expiry = new TokenExpiry(credentials.primary("jira")?.expiresAt ?? null);
   // The expiry is no part of the client: it is followed by itself.
   credentials.onChange(({ kind }) => {
     if (kind === "jira") expiry.at = credentials.primary("jira")?.expiresAt ?? null;
   });
   return {
-    github: hot.github.port,
+    github: routed.github,
+    routed,
+    accounts,
+    picks,
     jira: hot.jira.port,
     slack: hot.slack.port,
     jiraExpiry: expiry,
     /** Whether the client in use is not the one the credentials ask for. */
-    stale: (kind: CredentialKind): boolean => built[kind] !== clientOf(credentials.primary(kind)),
+    stale: (kind: CredentialKind): boolean => built[kind] !== wanted(kind),
     /** Puts the client of the credential to use behind its port. */
     apply: (kind: CredentialKind): void => {
-      if (kind === "github") hot.github.swap(github());
       if (kind === "slack") hot.slack.swap(slack());
       if (kind === "jira") {
         hot.jira.swap(jira());
         expiry.at = credentials.primary("jira")?.expiresAt ?? null;
       }
-      built[kind] = clientOf(credentials.primary(kind));
+      built[kind] = wanted(kind);
     },
     /** The site's address, where issue urls point; null with no Jira. */
     jiraSite: (): string | null => credentials.primary("jira")?.site ?? null,
@@ -105,10 +122,13 @@ export function livePorts(credentials: ServiceCredentials, options: LiveOptions 
 }
 export type LivePorts = ReturnType<typeof livePorts>;
 
-export async function buildLive(m: Machine): Promise<Pick<Machine, "settings" | "serviceCredentials" | "live" | "idempotency">> {
+export async function buildLive(m: Machine): Promise<Pick<Machine, "settings" | "serviceCredentials" | "live" | "idempotency" | "gitCredentials" | "githubFence">> {
   const { config, db } = m;
   const serviceCredentials = new ServiceCredentials({ store: credentialFiles(config.credentialsDir), given: environmentCredentials(config), identify: identify(m.seams), mint: randomUUID });
   const settings = new Settings(pgSettings(db));
   await settings.open((area) => decided(serviceCredentials, area));
-  return { settings, serviceCredentials, live: livePorts(serviceCredentials, m.seams), idempotency: new PgIdempotencyStore(db) };
+  const live = livePorts(serviceCredentials, { ...m.seams, picks: new PgGitHubPicks(db) });
+  const gitCredentials = new GitCredentials({ github: live.routed, accounts: () => live.accounts.list() });
+  serviceCredentials.onChange(({ kind }) => (kind === "github" ? gitCredentials.accountsChanged() : undefined));
+  return { settings, serviceCredentials, live, idempotency: new PgIdempotencyStore(db), gitCredentials, githubFence: new Fence() };
 }

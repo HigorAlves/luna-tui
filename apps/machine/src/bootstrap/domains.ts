@@ -129,6 +129,11 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
   let site = m.live.jiraSite();
   const apply = (kind: CredentialKind) => {
     m.live.apply(kind);
+    if (kind === "github") {
+      // Another account: what the ship watch, the CI watch and the replies under way had read as the last one is not acted on.
+      m.githubFence.renew();
+      m.replies.renew();
+    }
     if (kind !== "jira" || site === m.live.jiraSite()) return;
     // Another site: a reaction that began on the last one, or waits its turn, must not reach an issue of the same key there.
     site = m.live.jiraSite();
@@ -151,6 +156,11 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
     );
   };
   const off = hotSwap({ settings: m.settings, credentials: m.serviceCredentials, live: { stale: m.live.stale, apply }, loops, publish: (message) => m.bus.publish(message), fill });
+  const offTickets = m.settings.onChange(({ area }) => {
+    if (area !== "tickets" || m.settings.enabled("tickets")) return;
+    m.githubFence.renew();
+    m.replies.renew();
+  });
   const all = Object.entries(loops);
   return {
     start: async () => {
@@ -167,6 +177,7 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
       stopped = true;
       for (const timer of again.values()) clearTimeout(timer);
       off();
+      offTickets();
       await Promise.all(all.map(([, domain]) => domain.close()));
     },
   };

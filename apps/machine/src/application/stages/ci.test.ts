@@ -4,6 +4,7 @@ import type { TaskRow } from "../../domain/task.ts";
 import type { Check } from "../github.ts";
 import { fakeGitHub } from "../../test/github.ts";
 import { type Learned, type TruthSink, tagged } from "../decision-truth.ts";
+import { Fence } from "../fence.ts";
 import type { Decide } from "./check-decide.ts";
 import { ciContextOf, ciWatchRunner, eachJobShare, rerunWaitMs } from "./ci.ts";
 import type { StageContext, StageResult } from "../ports.ts";
@@ -13,7 +14,7 @@ const checks = (...states: Array<[string, string]>): Check[] =>
 const finding = { path: "a.ts", line: 1, start_line: null, severity: "test", title: "red", body: "", suggestion_code: null, confidence: 1 };
 const pack = (answer: Record<string, unknown>): StageResult => ({ outcome: "pass", detail: { answer } });
 
-function setup(opts: { reproduceCommands?: string[]; polls: Check[][]; pack?: StageResult; maxWaitMs?: number; parent?: { ref: string; checks: Check[] }; graceMs?: number; realSleepMs?: number; mergeable?: string[]; rebase?: { ok: true; onto: string } | { ok: false; error: string; conflicts: string[] }; classOf?: string | null; reruns?: number; defaultPolicy?: boolean; autoRebase?: number; learn?: boolean; lastRed?: { recordId: string; job: string } | null; staleAfterRerun?: number; resolveConflicts?: unknown; defaultBranch?: string | null; defaultRebase?: boolean; exec?: (command: string, args: string[]) => Promise<{ code: number; stdout: string; stderr: string }> }) {
+function setup(opts: { fence?: Fence; onDecide?: () => void; onRerun?: () => void; reproduceCommands?: string[]; polls: Check[][]; pack?: StageResult; maxWaitMs?: number; parent?: { ref: string; checks: Check[] }; graceMs?: number; realSleepMs?: number; mergeable?: string[]; rebase?: { ok: true; onto: string } | { ok: false; error: string; conflicts: string[] }; classOf?: string | null; reruns?: number; defaultPolicy?: boolean; autoRebase?: number; learn?: boolean; lastRed?: { recordId: string; job: string } | null; staleAfterRerun?: number; resolveConflicts?: unknown; defaultBranch?: string | null; defaultRebase?: boolean; exec?: (command: string, args: string[]) => Promise<{ code: number; stdout: string; stderr: string }> }) {
   let poll = 0;
   let facts = 0;
   // A re-run's jobs get new ids, as on GitHub: after the n-th re-run a check's link ends in /job/<n+1> (after `staleAfterRerun` polls that
@@ -31,6 +32,7 @@ function setup(opts: { reproduceCommands?: string[]; polls: Check[][]; pack?: St
     rerunFailedJobs: async () => {
       reruns++;
       sinceRerun = 0;
+      opts.onRerun?.();
     },
     ...(opts.defaultBranch !== undefined ? { defaultBranch: async () => opts.defaultBranch ?? null } : {}),
     ...(opts.mergeable ? { prFacts: async () => ({ mergeable: opts.mergeable![Math.min(facts++, opts.mergeable!.length - 1)] }) as never } : {}),
@@ -39,7 +41,7 @@ function setup(opts: { reproduceCommands?: string[]; polls: Check[][]; pack?: St
   const exec = vi.fn(opts.exec ?? (async (..._args: unknown[]) => ({ code: 0, stdout: "", stderr: "" })));
   const runPack = vi.fn(async (_context: StageContext, _ci?: unknown) => opts.pack ?? pack({ verdict: "green" }));
   const sleeps: number[] = [];
-  const decide = vi.fn<Decide>(async () => tagged({ answer: { class: { choice: opts.classOf ?? "real", confidence: 0.9 } }, recordId: "rec-ci" }));
+  const decide = vi.fn<Decide>(async () => (opts.onDecide?.(), tagged({ answer: { class: { choice: opts.classOf ?? "real", confidence: 0.9 } }, recordId: "rec-ci" })));
   const learned: Learned[] = [];
   const truth: TruthSink = { learned: async (fact) => (learned.push(fact), true) };
   const run = ciWatchRunner({
@@ -55,6 +57,7 @@ function setup(opts: { reproduceCommands?: string[]; polls: Check[][]; pack?: St
     parentRef: async () => opts.parent?.ref ?? null,
     graceMs: opts.graceMs,
     ...(opts.defaultRebase ? {} : { rebase }),
+    ...(opts.fence ? { fence: opts.fence } : {}),
     ...(opts.resolveConflicts ? { resolveConflicts: opts.resolveConflicts as never } : {}),
     exec,
     sleep: async (ms) => {
@@ -638,5 +641,53 @@ describe("how long a re-run is waited for", () => {
     const ci = await ciContextOf(stuck, "o/r", "b", failed, failed);
     expect(stuck.failedRunLog).toHaveBeenCalledTimes(2);
     expect(ci.logs).toContain("could not be read: no log");
+  });
+});
+
+describe("the CI watch, stopped on the way (another account, or turned off)", () => {
+  const once = (fence: Fence) => {
+    let first = true;
+    return () => {
+      if (first) fence.renew();
+      first = false;
+    };
+  };
+
+  it("re-runs nothing then, and judges the red again: one re-run in all, the one the repository allows", async () => {
+    const fence = new Fence();
+    const { run, context, github, decide, runPack } = setup({ fence, polls: [checks(["lint", "FAILURE"]), checks(["lint", "FAILURE"]), checks(["lint", "SUCCESS"])], classOf: "flake", onDecide: once(fence) });
+    expect(await run(context)).toMatchObject({ outcome: "pass", detail: { note: "flake, re-run passed" } });
+    expect(decide).toHaveBeenCalledTimes(2);
+    expect(github.rerunFailedJobs).toHaveBeenCalledTimes(1);
+    expect(runPack).not.toHaveBeenCalled();
+  });
+
+  it("does not re-run again what was re-run as it was stopped, and waits for that re-run's answer", async () => {
+    const fence = new Fence();
+    const { run, context, github } = setup({ fence, polls: [checks(["lint", "FAILURE"]), checks(["lint", "FAILURE"]), checks(["lint", "SUCCESS"])], classOf: "flake", staleAfterRerun: 1, onRerun: once(fence) });
+    expect(await run(context)).toMatchObject({ outcome: "pass" });
+    expect(github.rerunFailedJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts that re-run against what the repository allows when it stays red", async () => {
+    const fence = new Fence();
+    const { run, context, github } = setup({ fence, polls: [checks(["lint", "FAILURE"])], classOf: "flake", onRerun: once(fence) });
+    expect(await run(context)).toMatchObject({ outcome: "escalated", detail: { verdict: "flake", tried: expect.arrayContaining([expect.stringContaining("re-ran the failed jobs 1 time")]) } });
+    expect(github.rerunFailedJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("teaches nothing and runs no investigator then", async () => {
+    const fence = new Fence();
+    const { run, context, learned, runPack } = setup({ fence, polls: [checks(["lint", "FAILURE"]), checks(["lint", "SUCCESS"])], classOf: "real", learn: true, onDecide: once(fence) });
+    expect(await run(context)).toMatchObject({ outcome: "pass" });
+    expect(learned).toEqual([]);
+    expect(runPack).not.toHaveBeenCalled();
+  });
+
+  it("ends when the card is aborted as it was stopped", async () => {
+    const fence = new Fence();
+    const abort = new AbortController();
+    const { run, context } = setup({ fence, polls: [checks(["lint", "FAILURE"])], classOf: "flake", onDecide: () => (fence.renew(), abort.abort()) });
+    expect(await run({ ...context, signal: abort.signal })).toMatchObject({ outcome: "fail", detail: { error: "aborted" } });
   });
 });

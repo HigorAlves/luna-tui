@@ -39,6 +39,8 @@ export class PrBusyError extends Error {
 
 export interface PrTaskDeps {
   worktreesDir: string;
+  /** Rejects when no GitHub account is chosen for the repository: a card that could not write to its PR is not made. */
+  requireAccount?: (repo: string) => Promise<unknown>;
   pipeline: {
     /** Every task of this PR that has not ended, of any route. */
     findOpenBySource(repo: string, number: number, kind: "github_pr"): Promise<TaskRow[]>;
@@ -80,6 +82,7 @@ export async function createPrTask(deps: PrTaskDeps, pr: PullRequest, action: Pr
   if (pr.localPath === null) throw new NoCheckoutError(pr.repo);
   if (action !== "review" && !canPush(pr)) throw new ForkError(pr.repo, pr.number);
   if (action === "review" && pr.mine) throw new OwnPrError(pr.repo, pr.number);
+  await deps.requireAccount?.(pr.repo);
   const open = (await deps.pipeline.findOpenBySource(pr.repo, pr.number, "github_pr")).filter((t) => !isTerminal(t.state));
   // A card of this route that is only watching the PR takes the key as "look again now": it loops back, no new task.
   const watching = open.find((t) => t.state === "pr_watch" && t.route === action);

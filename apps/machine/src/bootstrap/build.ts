@@ -23,6 +23,8 @@ export async function buildMachine(config: Config, options: { seams?: Seams; bef
   await options.beforeServices?.(m);
   Object.assign(m, buildServices(m));
   Object.assign(m, await buildRunners(m));
+  // Before the pipeline, which goes on with the runs it finds: their git asks for its account.
+  await m.gitCredentials.start();
   Object.assign(m, await buildPipeline(m));
   Object.assign(m, buildPulls(m));
   Object.assign(m, buildSlack(m));

@@ -2,17 +2,31 @@
 // GitHub port. With a Jev credential, triage_signals reads each new issue first: a question Jev is
 // sure of on every answer becomes no task, and the issue hears why once (once per run of the
 // machine: it keeps no record of the comment); anything else becomes a task as before, with the
-// classification kept on it.
+// classification kept on it. A poll that is stopped half-way (a toggle, another account) writes nothing more.
 import { classificationLine } from "@hardness/contracts";
 
-import { Fence, type Pass, isFenced } from "./fence.ts";
 import { type IssueClassifier, confidentQuestion } from "./classify.ts";
-import type { GitHub } from "./github.ts";
+import { Fence, type Pass, isFenced } from "./fence.ts";
+import type { GhIssue, GitHub } from "./github.ts";
+import { onePassOf } from "./routed-github.ts";
 import { canonicalTicketOf } from "../domain/ticket.ts";
 import type { Pipeline } from "./pipeline.ts";
 import type { TicketIntake } from "./ticket-machine.ts";
 
+/** What an intake remembers of the issues it met. Handed to each intake of a machine, it outlives a stop, a toggle and an instance: an issue is told once. */
+export interface IntakeMemory {
+  /** Issues declined as questions, `owner/name#n`: not classified nor told again. */
+  readonly declined: Set<string>;
+  /** Issues already held as tickets, by `updated`-less ref: a re-poll does not read them again. */
+  readonly held: Set<string>;
+  /** Issues something is being made of right now, by a poll that may have been stopped since: no other poll takes them. */
+  readonly taking: Set<string>;
+}
+export const intakeMemory = (): IntakeMemory => ({ declined: new Set(), held: new Set(), taking: new Set() });
+
 export interface GitHubIntakeOptions {
+  /** The machine's one memory; absent, this intake's own. */
+  memory?: IntakeMemory;
   pipeline: Pipeline;
   repos: string[];
   label: string;
@@ -39,29 +53,22 @@ export function parseChecklist(body: string): string[] {
   return items;
 }
 
-type Issue = Awaited<ReturnType<GitHub["listReadyIssues"]>>[number];
-
-/** A pass's own ports: bound to one client, and shut once the pass is stopped. */
-type On = Pick<GitHubIntakeOptions, "pipeline" | "github" | "classifier" | "tickets"> & { pass: Pass };
-
 export class GitHubIntake {
-  readonly fence = new Fence();
-  private running: Promise<void> | null = null;
-  private readonly passes = new Set<Promise<void>>();
-  /** Issues a pass is on now: one that hangs past a stop is not taken up beside it by the next run. */
-  private readonly taken = new Set<string>();
   private timer: NodeJS.Timeout | undefined;
   private warnedAuth = false;
-  /** Issues declined as questions, `owner/name#n`: not classified nor told again. */
-  private readonly declined = new Set<string>();
-  /** Issues already held as tickets, by `updated`-less ref: a re-poll does not read them again. */
-  private readonly held = new Set<string>();
+  private readonly memory: IntakeMemory;
+  readonly fence = new Fence();
+  /** The polls under way; one that was stopped may still be among them. */
+  private readonly polls = new Set<Promise<void>>();
 
-  constructor(private readonly options: GitHubIntakeOptions) {}
+  constructor(private readonly options: GitHubIntakeOptions) {
+    this.memory = options.memory ?? intakeMemory();
+  }
 
-  /** Polls now, then on every interval. Never throws. May be called again after `stop`; what was declined and held is still known. */
+  /** Polls now, then on every interval. Never throws. May be called again after `stop`. */
   start(): void {
     if (this.timer) return;
+    this.fence.renew();
     const tick = () => void this.pollOnce().catch((error: unknown) => console.warn("github intake: poll failed", error));
     tick();
     this.timer = setInterval(tick, this.options.intervalMs);
@@ -69,37 +76,28 @@ export class GitHubIntake {
   }
 
   stop(): void {
+    this.fence.renew();
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
-    this.fence.renew();
-    this.running = null;
   }
 
-  /** Resolves once every pass under way has ended, those of a run before included. */
+  /** Resolves once the polls under way have ended. */
   async settled(): Promise<void> {
-    while (this.passes.size > 0) await Promise.allSettled([...this.passes]);
+    while (this.polls.size > 0) await Promise.allSettled([...this.polls]);
   }
 
-  /** One pass; a pass already running is shared. */
   pollOnce(): Promise<void> {
-    if (!this.running) {
-      const { pipeline, github, classifier, tickets } = this.options;
-      const pass = this.fence.pass();
-      const on: On = { pass, pipeline: pass.guard(pipeline), github: pass.guard(github), classifier: classifier && pass.guard(classifier), tickets: tickets && pass.guard(tickets) };
-      const run: Promise<void> = this.pass(on).finally(() => {
-        this.passes.delete(run);
-        if (this.running === run) this.running = null;
-      });
-      this.running = run;
-      this.passes.add(run);
-    }
-    return this.running;
+    const poll = this.poll(this.fence.pass());
+    this.polls.add(poll);
+    return poll.finally(() => this.polls.delete(poll));
   }
 
-  private async pass(on: On): Promise<void> {
+  private async poll(pass: Pass): Promise<void> {
+    const github = pass.guard(onePassOf(this.options.github));
     for (const repo of this.options.repos) {
+      if (pass.ended) return;
       try {
-        await this.pollRepo(repo, on);
+        await this.pollRepo(repo, pass, github);
       } catch (error) {
         if (isFenced(error)) return;
         console.warn(`github intake: ${repo}: ${error instanceof Error ? error.message : String(error)}`);
@@ -107,10 +105,11 @@ export class GitHubIntake {
     }
   }
 
-  private async pollRepo(repo: string, on: On): Promise<void> {
-    let issues: Issue[];
+  private async pollRepo(repo: string, pass: Pass, github: GitHub): Promise<void> {
+    const pipeline = pass.guard(this.options.pipeline);
+    let issues;
     try {
-      issues = await on.github.listReadyIssues(repo, this.options.label);
+      issues = await github.listReadyIssues(repo, this.options.label);
     } catch (error) {
       if (isFenced(error)) throw error;
       const message = error instanceof Error ? error.message : String(error);
@@ -126,40 +125,59 @@ export class GitHubIntake {
     }
     for (const issue of issues) {
       const ref = `${repo}#${issue.number}`;
-      if (this.taken.has(ref) || this.declined.has(ref)) continue;
-      this.taken.add(ref);
+      const { declined, taking } = this.memory;
+      if (declined.has(ref) || taking.has(ref) || (await pipeline.findBySource(repo, issue.number))) continue;
+      // Read again after the await, and taken with nothing awaited between: a poll of another start may have met the issue meanwhile.
+      pass.check();
+      if (declined.has(ref) || taking.has(ref)) continue;
+      taking.add(ref);
       try {
-        // Asked once the issue is taken: a card that another pass was making is there by now.
-        if (await on.pipeline.findBySource(repo, issue.number)) continue;
-        await this.consider(repo, ref, issue, repoPath, on);
+        await this.take(repo, ref, issue, repoPath, pass, github);
       } finally {
-        this.taken.delete(ref);
+        taking.delete(ref);
       }
     }
   }
 
-  private async consider(repo: string, ref: string, issue: Issue, repoPath: string | null, on: On): Promise<void> {
+  /** One new issue: held as a ticket, declined as a question, or made a card. */
+  private async take(repo: string, ref: string, issue: GhIssue, repoPath: string | null, pass: Pass, github: GitHub): Promise<void> {
+    const { tickets, ticketsAuto, classifier } = this.options;
+    const { declined, held } = this.memory;
     const body = issue.body ?? "";
-    if (on.tickets && !(await this.options.ticketsAuto?.(repoPath).catch(() => false))) {
-      if (this.held.has(ref)) return;
-      const asked = (await on.classifier?.classify({ title: issue.title, description: body, labels: issue.labels ?? [], source: issue.url }).catch(() => null)) ?? null;
-      await on.tickets.ingest(canonicalTicketOf({ tool: "github", slug: repo, issue }), { repoPath, question: confidentQuestion(asked) });
-      on.pass.check();
-      this.held.add(ref);
+    const classify = async () => {
+      const read = classifier ? await pass.guard(classifier).classify({ title: issue.title, description: body, labels: issue.labels ?? [], source: issue.url }) : null;
+      pass.check();
+      return read ?? null;
+    };
+    if (tickets && !(await ticketsAuto?.(repoPath).catch(() => false))) {
+      if (held.has(ref)) return;
+      const asked = await classify().catch((error: unknown) => {
+        if (isFenced(error)) throw error;
+        return null;
+      });
+      await pass.guard(tickets).ingest(canonicalTicketOf({ tool: "github", slug: repo, issue }), { repoPath, question: confidentQuestion(asked) });
+      held.add(ref);
       return;
     }
-    const classification = (await on.classifier?.classify({ title: issue.title, description: body, labels: issue.labels ?? [], source: issue.url })) ?? null;
+    const classification = await classify();
     if (confidentQuestion(classification)) {
-      on.pass.check();
-      this.declined.add(ref);
+      // Before the call and with nothing awaited between: one that is on its way when the poll is stopped is not sent again by the next.
+      declined.add(ref);
       const line = classificationLine(classification);
-      await on.github.commentOnIssue(repo, issue.number, `Not for an agent: it reads as a question, not a change (${line}).`).catch((error: unknown) => {
+      try {
+        await github.commentOnIssue(repo, issue.number, `Not for an agent: it reads as a question, not a change (${line}).`);
+      } catch (error) {
+        if (isFenced(error)) {
+          // It was never sent: the next poll tells the issue.
+          declined.delete(ref);
+          throw error;
+        }
         console.warn(`github intake: comment on ${ref} failed: ${error instanceof Error ? error.message : String(error)}`);
-      });
+      }
       console.log(`github intake: ${ref} not for an agent: classified as a question (${line})`);
       return;
     }
-    const task = await on.pipeline.createTask({
+    const task = await pass.guard(this.options.pipeline).createTask({
       title: issue.title,
       description: body,
       criteria: parseChecklist(body),

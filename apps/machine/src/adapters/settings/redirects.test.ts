@@ -92,7 +92,7 @@ describe("a GitHub repository that moved", () => {
 
   it("is said apart from a refusal", async () => {
     answer = moved("GET");
-    await expect(live().github.defaultBranch("old/name")).rejects.toThrow(/old\/name.*renamed or transferred/);
+    await expect(live().github.defaultBranch("old/name")).rejects.toThrow(/old\/name.*repository moved.*new name/);
   });
 
   it("a log that GitHub keeps elsewhere is still read there, without the token", async () => {

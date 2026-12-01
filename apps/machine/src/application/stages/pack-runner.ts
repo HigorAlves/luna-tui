@@ -12,6 +12,7 @@ import { writerSlices } from "../../domain/writer-ledger.ts";
 import { removeNestedRepositories } from "../../adapters/git/machine-repo.ts";
 import { bundleImporter } from "../../adapters/git/bundles.ts";
 import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landInWorktree, pickBundle, pickOnto, takeHelperCommits } from "../../adapters/git/helper.ts";
+import { checkEnv } from "../../domain/check-env.ts";
 import { ALIVE_EVERY_MS } from "../../domain/build-budget.ts";
 import type { NoProgressStop } from "../../domain/build-progress.ts";
 import { resumeLedger } from "../../domain/ledger-resume.ts";
@@ -1241,7 +1242,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           cwd: workspace.path,
           signal: context.signal,
           timeoutMs: LOCKED_REPLAY_TIMEOUT_MS,
-          env: { ...process.env, HARDNESS_STAGE: pack },
+          env: checkEnv(process.env, { HARDNESS_STAGE: pack }),
           services: policy.services,
           repoPath: task.repoPath,
         });
