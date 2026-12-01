@@ -2,11 +2,13 @@
 import type { TaskRow } from "../../../domain/task.ts";
 import { createOpenApiRouter } from "../openapi/router.ts";
 import { createJiraRoute, jiraSearchRoute, jiraStatusRoute, linkJiraRoute, unlinkJiraRoute } from "./jira.openapi.ts";
+import { onJiraError } from "./jira.errors.ts";
 import { taskId, type RouteDeps } from "./kit.ts";
 
 export function jiraRoutes(deps: RouteDeps) {
   const { pipeline, bus, jira, serialize } = deps;
   const app = createOpenApiRouter();
+  app.onError(onJiraError);
   if (jira) {
     // Jira by hand (`J` on a ticket): link an issue, unlink it, create one from the ticket, search
     // issues to pick from, and whether the token works. The automatic part (JiraSync, JiraIntake,

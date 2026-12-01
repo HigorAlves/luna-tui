@@ -27,10 +27,11 @@ const ERROR_DESCRIPTIONS = {
   409: "The card or item is not in a state that allows this",
   415: "A body that is not `application/json` (`unsupported_media_type`)",
   422: "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+  428: "The request misses an `Idempotency-Key`, an `If-Match` or a `gate` that this route needs (`precondition_required`)",
   429: "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
   499: "The client closed the request before the run ended (`client_closed`)",
   500: "The machine failed (`internal`)",
-  502: "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words)",
+  502: "The model gave no valid answer, or GitHub refused (`github_failed`, `github_unauthorized`, in GitHub's words), or Jira did (`jira_failed`, `jira_unauthorized`, `jira_forbidden`, `jira_unreachable`)",
   503: "The feature is off on this machine (no agents, no sandbox, no compliance…)",
 } as const;
 export type ErrorStatus = keyof typeof ERROR_DESCRIPTIONS;

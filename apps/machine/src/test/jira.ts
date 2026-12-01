@@ -119,6 +119,11 @@ export function fakeJira(options: FakeJiraOptions = {}): FakeJira {
       const max = opts.maxResults ?? 50;
       return { issues: keys.slice(0, max).map((k) => structuredClone(find(k))), nextPageToken: null };
     },
+    async count(jql) {
+      fail("count");
+      fake.searches.push(jql);
+      return issues.size;
+    },
     async createIssue(project, issueType, summary, description) {
       fail("createIssue");
       const key = `${project}-${fake.nextKey++}`;

@@ -71,7 +71,7 @@ export const approveTicketRoute = createRoute({
   summary: "Post a draft to the ticket",
   description: "Posts the draft the person saw (by its hash); with `transition` the ticket moves too. 409 for a stale hash, a draft already posted or ignored, or a `transition` on a GitHub ticket. Approving a split draft creates the child tickets.",
   request: { params: KeyParams, ...jsonBody(TicketApproveInput) },
-  responses: { 200: jsonContent(TicketViewSchema, "The ticket after the tap"), ...errorResponses(400, 404, 409, 422) },
+  responses: { 200: jsonContent(TicketViewSchema, "The ticket after the tap"), ...errorResponses(400, 404, 409, 422, 429, 502) },
 });
 
 export const editTicketRoute = createRoute({
@@ -82,7 +82,7 @@ export const editTicketRoute = createRoute({
   summary: "Post the person's own text instead of a draft",
   description: "The text is flattened and refused with 409 when it carries a token. A split draft cannot be edited.",
   request: { params: KeyParams, ...jsonBody(TicketEditInput) },
-  responses: { 200: jsonContent(TicketViewSchema, "The ticket after the tap"), ...errorResponses(400, 404, 409, 422) },
+  responses: { 200: jsonContent(TicketViewSchema, "The ticket after the tap"), ...errorResponses(400, 404, 409, 422, 429, 502) },
 });
 
 export const ignoreTicketRoute = createRoute({

@@ -97,6 +97,7 @@ const Posted = z.object({ id: z.string() });
 const SearchResults = z.object({ issues: z.array(Issue).default([]), nextPageToken: z.string().optional().nullable() });
 const Attachment = z.object({ id: z.string(), filename: z.string().default(""), mimeType: z.string().default(""), size: z.number().default(0) });
 const AttachmentList = z.object({ key: z.string(), fields: z.object({ attachment: z.array(Attachment).optional().nullable() }) });
+const Count = z.object({ count: z.number() });
 const Created = z.object({ key: z.string() });
 const Me = z.object({ accountId: z.string(), displayName: z.string().default(""), emailAddress: z.string().optional().nullable(), timeZone: z.string().optional().nullable() });
 const ProjectStatuses = z.array(z.object({ statuses: z.array(Status).default([]) }));
@@ -185,7 +186,7 @@ export function createJira(options: JiraRestOptions): Jira {
     const url = new URL(`${base}/rest/api/3/${path}`);
     for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, v);
     // A write that failed may have reached Jira: it is never sent again by itself. A search is a read.
-    const tries = method === "GET" || path === "search/jql" ? RETRY_BACKOFF_MS.length : 0;
+    const tries = method === "GET" || path === "search/jql" || path === "search/approximate-count" ? RETRY_BACKOFF_MS.length : 0;
     const request = (): Promise<Response> =>
       doFetch(url.toString(), {
         method,
@@ -290,6 +291,10 @@ export function createJira(options: JiraRestOptions): Jira {
         ...(opts.nextPageToken ? { nextPageToken: opts.nextPageToken } : {}),
       });
       return { issues: a.issues.map((i) => toIssue(site, i)), nextPageToken: a.nextPageToken || null } satisfies JiraSearchPage;
+    },
+
+    async count(jql) {
+      return (await call("POST", "search/approximate-count", Count, { jql })).count;
     },
 
     async createIssue(project, issueType, summary, descriptionMarkdown) {

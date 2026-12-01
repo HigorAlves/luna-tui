@@ -215,6 +215,8 @@ export interface Jira {
   editFields(key: string, fields: Record<string, unknown>): Promise<void>;
   /** One page of a JQL search, newest-updated first as the JQL orders it. */
   search(jql: string, options?: { maxResults?: number; nextPageToken?: string | null }): Promise<JiraSearchPage>;
+  /** About how many issues a JQL matches. */
+  count(jql: string): Promise<number>;
   /** Creates an issue; the description is markdown. */
   createIssue(project: string, issueType: string, summary: string, descriptionMarkdown: string): Promise<{ key: string; url: string }>;
   /** Every status name the project's workflows use. */
@@ -264,6 +266,7 @@ export function noTokenJira(): Jira {
     comment: refuse,
     editFields: refuse,
     search: refuse,
+    count: refuse,
     createIssue: refuse,
     statuses: refuse,
     projects: refuse,
