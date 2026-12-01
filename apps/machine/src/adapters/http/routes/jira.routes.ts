@@ -17,10 +17,11 @@ export function jiraRoutes(deps: RouteDeps) {
       return out;
     };
     app.openapi(jiraStatusRoute, async (c) => c.json(await jira.status(), 200));
-    app.openapi(jiraSearchRoute, async (c) => c.json(await jira.search(c.req.valid("query").q ?? ""), 200));
+    app.openapi(jiraSearchRoute, async (c) => c.json(await jira.search(c.req.valid("query").q ?? "", c.req.valid("query").site), 200));
     app.openapi(linkJiraRoute, async (c) => {
       const id = taskId(c);
-      return c.json(await linked(await jira.link(id, c.req.valid("json").key)), 200);
+      const { key, site } = c.req.valid("json");
+      return c.json(await linked(await jira.link(id, key, site)), 200);
     });
     app.openapi(unlinkJiraRoute, async (c) => c.json(await linked(await jira.unlink(taskId(c))), 200));
     app.openapi(createJiraRoute, async (c) => {

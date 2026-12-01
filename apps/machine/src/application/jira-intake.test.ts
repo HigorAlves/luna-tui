@@ -5,7 +5,7 @@ import { previewOn } from "../test/policies.ts";
 
 import { DEFAULT_POLICY, type JiraPolicy } from "../domain/policy.ts";
 import { freshTestDatabase } from "../test/database.ts";
-import { fakeJira, issueOf } from "../test/jira.ts";
+import { fakeJira, issueOf, intakeOn } from "../test/jira.ts";
 import type { JiraIssue } from "./jira.ts";
 import { JiraIntake, briefComment, reposUnder } from "./jira-intake.ts";
 import { Pipeline } from "./pipeline.ts";
@@ -52,8 +52,7 @@ function wire(over: { questionnaires?: { fromJira: (issue: JiraIssue) => Promise
   const logs: string[] = [];
   const intake = new JiraIntake({
     pipeline,
-    jira,
-    policies: { for: async () => ({ ...DEFAULT_POLICY, jira: { ...policy, comments: over.comments ?? "milestones" } }) },
+    ...intakeOn(jira, { for: async () => ({ ...DEFAULT_POLICY, jira: { ...policy, comments: over.comments ?? "milestones" } }) }),
     repos: async () => ["/r/a", "/r/a"],
     triager,
     ...(classifier ? { classifier } : {}),
@@ -72,7 +71,7 @@ describe("JiraIntake with the ticket machine's scope", () => {
     const triager = { triage: async (issue: JiraIssue) => (triaged.push(issue.key), verdicts["PLAT-3"]!) };
     const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, jiraSite: "https://acme.atlassian.net" });
     const factory = { ...DEFAULT_POLICY.factory, tickets: { ...DEFAULT_POLICY.factory.tickets, assignees: ["ana"] } };
-    const intake = new JiraIntake({ pipeline, jira, policies: { for: async () => ({ ...DEFAULT_POLICY, factory, jira: { ...policy } }) }, repos: async () => ["/r/a"], triager, now: () => new Date("2026-10-28T12:00:00Z"), log: () => {} });
+    const intake = new JiraIntake({ pipeline, ...intakeOn(jira, { for: async () => ({ ...DEFAULT_POLICY, factory, jira: { ...policy } }) }), repos: async () => ["/r/a"], triager, now: () => new Date("2026-10-28T12:00:00Z"), log: () => {} });
     await intake.tick();
     expect(triaged).toEqual(["PLAT-1"]);
     expect(jira.comments["PLAT-2"]).toBeUndefined();

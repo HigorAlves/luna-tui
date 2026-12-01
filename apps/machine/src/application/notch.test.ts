@@ -8,6 +8,7 @@ import { DEFAULT_POLICY } from "../domain/policy.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { fakeGitHub } from "../test/github.ts";
 import { WORKFLOW, fakeJira } from "../test/jira.ts";
+import { oneSite } from "./jira-sites.ts";
 import { JiraSync } from "./jira-sync.ts";
 import { JiraTasks, NotchTaskError } from "./jira-tasks.ts";
 import { JiraWatch } from "./jira-watch.ts";
@@ -54,7 +55,7 @@ function wire() {
       void replies.handle(event);
     },
   });
-  sync = new JiraSync({ pipeline, jira, enabled: true });
+  sync = new JiraSync({ pipeline, sites: oneSite(SITE, jira), enabled: () => true });
   replies = new ThreadReplies({
     pipeline,
     enabled: true,
@@ -93,7 +94,7 @@ describe("a notch task", () => {
   it("is left alone by JiraWatch and by a retry of a blocked transition", async () => {
     const { pipeline, jira, sync, calls } = wire();
     const task = await pipeline.createTask({ title: "PLAT-123 Login page", source: notch });
-    const watch = new JiraWatch({ pipeline, jira, intervalMs: 300_000, retryBlocked: (t) => sync.retry(t), warn: () => {} });
+    const watch = new JiraWatch({ pipeline, sites: oneSite(SITE, jira), intervalMs: 300_000, retryBlocked: (t) => sync.retry(t), warn: () => {} });
     await watch.pollOnce();
     await sync.retry(task);
     expect(calls()).toBe(0);
@@ -102,7 +103,7 @@ describe("a notch task", () => {
   it("cannot be linked to an issue or create one by hand", async () => {
     const { pipeline, jira, calls } = wire();
     const task = await pipeline.createTask({ title: "Login page", source: notch });
-    const tasks = new JiraTasks({ jira, site: SITE, pipeline });
+    const tasks = new JiraTasks({ sites: oneSite(SITE, jira), pipeline });
     await expect(tasks.link(task.id, "PLAT-123")).rejects.toBeInstanceOf(NotchTaskError);
     await expect(tasks.create(task.id, {})).rejects.toBeInstanceOf(NotchTaskError);
     expect(calls()).toBe(0);

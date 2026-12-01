@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_POLICY, type JiraPolicy } from "../domain/policy.ts";
 import { fakeGitHub } from "../test/github.ts";
 import { freshTestDatabase } from "../test/database.ts";
-import { fakeJira } from "../test/jira.ts";
+import { fakeJira, intakeOn } from "../test/jira.ts";
 import { PgTicketStore } from "../adapters/persistence/ticket-store.ts";
 import { GitHubIntake } from "./intake.ts";
 import { TicketMachine } from "./ticket-machine.ts";
@@ -38,7 +38,7 @@ describe("the intakes, with tickets.auto off", () => {
     const jira = fakeJira({ issues: [{ key: "PLAT-1", summary: "Workable" }, { key: "PLAT-2", summary: "Vague" }, { key: "PLAT-3", summary: "How does X work" }, { key: "PLAT-4", summary: "Duplicate" }] });
     const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, jiraSite: "https://acme.atlassian.net" });
     const triager = { triage: async () => ({ verdict: "ready" as const, reason: "r", title: "t" }) };
-    const intake = new JiraIntake({ pipeline, jira, policies: { for: async () => ({ ...DEFAULT_POLICY, jira: policy }) }, repos: async () => ["/r/a"], triager, classifier, tickets, now: () => new Date("2026-11-05T12:00:00Z"), log: () => {} } as never);
+    const intake = new JiraIntake({ pipeline, ...intakeOn(jira, { for: async () => ({ ...DEFAULT_POLICY, jira: policy }) }), repos: async () => ["/r/a"], triager, classifier, tickets, now: () => new Date("2026-11-05T12:00:00Z"), log: () => {} } as never);
     await intake.tick();
     expect(jira.writes).toEqual([]);
     expect(await pipeline.list()).toHaveLength(0);
@@ -62,7 +62,7 @@ describe("the intakes, with tickets.auto off", () => {
     const jira = fakeJira({ issues: [{ key: "PLAT-1", summary: "Workable" }] });
     const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, jiraSite: "https://acme.atlassian.net" });
     const factory = { ...DEFAULT_POLICY.factory, tickets: { ...DEFAULT_POLICY.factory.tickets, auto: "on" as const } };
-    const intake = new JiraIntake({ pipeline, jira, policies: { for: async () => ({ ...DEFAULT_POLICY, factory, jira: policy }) }, repos: async () => ["/r/a"], triager: null, tickets, now: () => new Date(), log: () => {} } as never);
+    const intake = new JiraIntake({ pipeline, ...intakeOn(jira, { for: async () => ({ ...DEFAULT_POLICY, factory, jira: policy }) }), repos: async () => ["/r/a"], triager: null, tickets, now: () => new Date(), log: () => {} } as never);
     await intake.tick();
     expect(await pipeline.list()).toHaveLength(1);
   });

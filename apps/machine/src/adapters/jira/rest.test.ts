@@ -290,6 +290,12 @@ describe("createJira", () => {
     });
   });
 
+  it("writes a rich field as a document", async () => {
+    const { jira, calls } = wire({ status: 204 });
+    await jira.transition("PLAT-1", "41", { customfield_3: { markdown: "hi" }, resolution: { id: "1" } });
+    expect(calls[0]!.body).toEqual({ transition: { id: "41" }, fields: { customfield_3: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "hi" }] }] }, resolution: { id: "1" } } });
+  });
+
   it("lists every page of the projects, a project's issue types, the fields of a create form and the site's fields", async () => {
     const { jira, calls } = wire([
       { json: { values: [{ id: "1", key: "PLAT", name: "Platform" }], isLast: false } },

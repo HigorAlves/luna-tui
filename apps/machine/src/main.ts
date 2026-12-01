@@ -3,7 +3,7 @@
 import { expireKept, keepFolder } from "./application/kept-sandboxes.ts";
 import { checkGit } from "./adapters/git/helper.ts";
 import { hostBaselineWorkspace, hostFreshWorkspace, readCopy, removeLeftovers, syncPrHead } from "./adapters/git/clone.ts";
-import { type BudgetAlert, type CheckSpec, type EvidenceContext, FACTORY_DEFAULTS, Ledger, PrAction, type PullRequest, RUN_OR_GATE, type TicketContext, WAITING_ON_USER, isTerminal } from "@hardness/contracts";
+import { type BudgetAlert, type CheckSpec, type EvidenceContext, FACTORY_DEFAULTS, JIRA_SETTINGS_DEFAULTS, Ledger, PrAction, type PullRequest, RUN_OR_GATE, type TicketContext, WAITING_ON_USER, isTerminal } from "@hardness/contracts";
 import { serve } from "@hono/node-server";
 
 import { createApp } from "./adapters/http/app.ts";
@@ -30,7 +30,7 @@ import type { LearningPolicy } from "./application/pack-runs.ts";
 import { openTaskIdsOf, pruneLearning } from "./application/learning-prune.ts";
 import { evidenceRetentionDays, sweepEvidenceStore } from "./application/evidence-store.ts";
 import { sweepImages, sweepJiraIntakeRuns, sweepRunFolders, sweepSlackTriageRuns, sweepTaskState, sweepWorktrees } from "./application/sweep.ts";
-import type { EventRow } from "./domain/task.ts";
+import type { EventRow, TaskRow } from "./domain/task.ts";
 import { DecisionLog } from "./application/decision-log.ts";
 import { randomUUID } from "node:crypto";
 import { currentTask } from "./application/task-scope.ts";
@@ -72,7 +72,10 @@ import { noTokenJira } from "./application/jira.ts";
 import { createJira } from "./adapters/jira/rest.ts";
 import { JiraIntake, reposUnder } from "./application/jira-intake.ts";
 import { JiraSync } from "./application/jira-sync.ts";
-import { JiraTasks, TokenExpiry } from "./application/jira-tasks.ts";
+import { JiraMapping } from "./application/jira-mapping.ts";
+import { oneSite } from "./application/jira-sites.ts";
+import { JiraTasks } from "./application/jira-tasks.ts";
+import { KeyedLock } from "./application/keyed-lock.ts";
 import { JiraWatch } from "./application/jira-watch.ts";
 import { SlaClocks } from "./application/sla.ts";
 import { createJiraTriager } from "./application/stages/jira-intake-runner.ts";
@@ -339,8 +342,12 @@ const stackDeps = {
     ),
   defaultBranch: githubDefaultBranch,
 };
-/** One Jira client for every call; without the three variables each call says so and nothing syncs. */
-const jiraApi = config.jira ? createJira(config.jira) : noTokenJira();
+/** The Jira sites. Until the credential store is wired (bootstrap/areas/jira.ts) the environment's one; `jiraApi` is its client, and each call says so without it. */
+const jiraSites = oneSite(config.jira?.site ?? null, config.jira ? createJira(config.jira) : noTokenJira(), config.jira?.tokenExpiresAt ?? null);
+const jiraApi = jiraSites.list()[0]?.jira ?? noTokenJira();
+/** Which site and project a repository is tied to: with no settings, luna.yaml's project on the only site. */
+const jiraMapping = new JiraMapping({ sites: jiraSites, settings: () => JIRA_SETTINGS_DEFAULTS, repoOf: async () => null, policies });
+const jiraLocks = new KeyedLock();
 /** Ship's review-loop decisions run through PackRuns as the `ship` client: bound once it exists. */
 const shipDecisions: { decide: ShipDecide | null } = { decide: null };
 const { stubReason, real, resolveConflicts, verifyPack, reproduceChecks, checksExec, proofRig, agentDeps, shipGateProbe, compliance: complianceReview, docsDrift: docsDriftReview } = await buildRealStages(
@@ -608,14 +615,16 @@ pipeline = new Pipeline(db, runnerFor, {
   policies,
   // The queue's usage windows go by the engine each stage really runs on, credential fallback included.
   ...(agentDeps ? { credentials: agentDeps.credentials } : {}),
-  jiraSite: config.jira?.site ?? null,
+  jiraSites: () => jiraSites.list().map((s) => s.site),
   onAlert: raiseAlert,
   engineBudgets,
   telemetry,
 });
 replies = new ThreadReplies({ pipeline, github, enabled: config.threadReplies, ...(config.slack ? { slack: config.slack } : {}), slackPort: () => (config.slackInbox.userToken ? slackApi : null) });
-const jiraExpiry = new TokenExpiry(config.jira?.tokenExpiresAt ?? null);
-jiraSync = new JiraSync({ pipeline, jira: jiraApi, enabled: config.jira !== null, boardUrl: `http://${config.host}:${config.port}` });
+/** Publishes a task whose Jira link was written. */
+const publishJiraTask = (task: TaskRow): void =>
+  void Promise.all([slaClocks.for(task), pipeline.glance(task.id), pipeline.taskUsage(task.id)]).then(([sla, glance, usage]) => bus.publish({ type: "task.updated", task: toTask(task, usage, sla, glance), seq: Number(task.seq) }));
+jiraSync = new JiraSync({ pipeline, sites: jiraSites, enabled: () => config.jira !== null, publish: publishJiraTask, boardUrl: `http://${config.host}:${config.port}` });
 slaClocks = new SlaClocks({ pipeline, defaults: { gate: config.sla.gateSecs, cycle: config.sla.cycleSecs } });
 const recovered = await pipeline.recover();
 if (recovered > 0) console.log(`escalated ${recovered} task(s) left mid-stage by the last run`);
@@ -862,7 +871,7 @@ if (packRuns) factProposer.run = async (propose) => {
   const out = await ownCalls(packRuns).run({ pack: "fact_propose", context: { propose } }, "economy");
   return { answer: out.answer, runId: out.recordId ?? randomUUID(), costUsd: out.usage.costUsd, tokens: out.usage.tokens ?? null };
 };
-const jiraTasks = config.jira ? new JiraTasks({ jira: jiraApi, site: config.jira.site, pipeline, expiry: jiraExpiry }) : undefined;
+const jiraTasks = config.jira ? new JiraTasks({ sites: jiraSites, pipeline, mapping: jiraMapping, locks: jiraLocks }) : undefined;
 /** The shared backlog; the duplicate check reads and bumps it through the pipeline's `dedup` port. */
 const backlog = new Backlog({ store: new PgBacklogStore(db), pipeline, staleDays: FACTORY_DEFAULTS.backlog.stale_days, onDecline: (row) => ticketMachine.declineFromBacklog(row.sources), stackOf: (sources) => ticketMachine.stackOfSources(sources) });
 /** The Ticket Machine: Jira and GitHub tickets in scope are read, checked, assessed and drafted, then held for a person's tap. Every model call is a pack through `packRuns`; the port's writes are reached only from the tap routes. */
@@ -1187,21 +1196,20 @@ let jiraIntake: JiraIntake | undefined;
 if (config.jira) {
   jiraWatch = new JiraWatch({
     pipeline,
-    jira: jiraApi,
+    sites: jiraSites,
     tickets: ticketEvents,
     intervalMs: 5 * MINUTE_MS,
-    expiry: jiraExpiry,
     retryBlocked: (task) => jiraSync.retry(task),
-    publish: (task) =>
-      void Promise.all([slaClocks.for(task), pipeline.glance(task.id)]).then(([sla, glance]) => bus.publish({ type: "task.updated", task: toTask(task, null, sla, glance), seq: Number(task.seq) })),
+    publish: publishJiraTask,
   });
   jiraWatch.start();
   const jiraTriager = agentDeps ? createJiraTriager(agentDeps) : null;
   jiraIntake = new JiraIntake({
     questionnaires,
     pipeline,
-    jira: jiraApi,
-    policies,
+    sites: jiraSites,
+    mapping: jiraMapping,
+    locks: jiraLocks,
     triager: jiraTriager,
     classifier,
     tickets: ticketMachine,

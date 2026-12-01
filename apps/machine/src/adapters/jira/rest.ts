@@ -141,6 +141,12 @@ function describe(status: number, body: string): string {
   return `HTTP ${status}`;
 }
 
+/** Field values as Jira takes them: `{ markdown }` becomes a document. */
+function richFields(fields: Record<string, unknown>): Record<string, unknown> {
+  const rich = (value: unknown): value is { markdown: string } => typeof value === "object" && value !== null && Object.keys(value).length === 1 && typeof (value as { markdown?: unknown }).markdown === "string";
+  return Object.fromEntries(Object.entries(fields).map(([id, value]) => [id, rich(value) ? markdownToAdf(value.markdown) : value]));
+}
+
 function toIssue(site: string, raw: z.infer<typeof Issue>): JiraIssue {
   const f = raw.fields;
   return {
@@ -265,7 +271,7 @@ export function createJira(options: JiraRestOptions): Jira {
     },
 
     async transition(key, id, fields) {
-      await call("POST", `issue/${encodeURIComponent(key)}/transitions`, null, { transition: { id }, ...(fields && Object.keys(fields).length > 0 ? { fields } : {}) }).catch(notFound(key));
+      await call("POST", `issue/${encodeURIComponent(key)}/transitions`, null, { transition: { id }, ...(fields && Object.keys(fields).length > 0 ? { fields: richFields(fields) } : {}) }).catch(notFound(key));
     },
 
     async comment(key, text) {

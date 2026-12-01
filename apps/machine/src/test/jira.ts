@@ -1,6 +1,10 @@
 // A fake Jira port for tests: a handful of issues in memory, the transitions each status
 // allows, and a record of every write. Reads answer from memory; writes change it.
-import { type JiraCredential, JiraSites } from "../application/jira-sites.ts";
+import type { JiraSettings } from "@hardness/contracts";
+
+import { JiraMapping } from "../application/jira-mapping.ts";
+import { type JiraCredential, JiraSites, oneSite } from "../application/jira-sites.ts";
+import type { Policy } from "../domain/policy.ts";
 import { type Jira, JiraError, type JiraIssue, type JiraField, type JiraIssueType, JiraNotFoundError, type JiraProject, type JiraTransition } from "../application/jira.ts";
 
 export interface FakeJiraOptions {
@@ -179,4 +183,11 @@ export function siteSet(options: Record<string, FakeJiraOptions>, now: () => Dat
   const changed: string[] = [];
   const sites = new JiraSites({ credentials: { list: () => credentials }, connect: (c) => fakes[c.site]!, now, onChanged: (site) => changed.push(site) });
   return { sites, fakes, changed, setCredentials: (next: JiraCredential[]) => (credentials = next), credentials: () => credentials };
+}
+
+/** What an intake over one fake site takes: the site, and the repositories' policies with no mapping over them. */
+export function intakeOn(jira: Jira, policies: { for(repoPath: string | null): Promise<Policy> }) {
+  const sites = oneSite(SITE, jira);
+  const settings: JiraSettings = { repos: {}, incidents: {}, actionItems: {} };
+  return { sites, mapping: new JiraMapping({ sites, settings: () => settings, repoOf: async () => null, policies }) };
 }
