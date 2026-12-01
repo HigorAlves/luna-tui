@@ -21,8 +21,8 @@ export class JiraTickets implements Tickets {
     return canonicalTicketOf({ tool: "jira", issue: await this.jira.issue(key) });
   }
 
-  comment(key: string, text: string): Promise<void> {
-    return this.jira.comment(key, text);
+  async comment(key: string, text: string): Promise<void> {
+    await this.jira.comment(key, text);
   }
 
   async transition(key: string, to: string): Promise<void> {
@@ -39,7 +39,7 @@ export class JiraTickets implements Tickets {
     return { key: made.key, permalink: made.url };
   }
 
-  link(key: string, url: string): Promise<void> {
-    return this.jira.comment(key, `Linked: ${url}`);
+  async link(key: string, url: string): Promise<void> {
+    await this.jira.comment(key, `Linked: ${url}`);
   }
 }

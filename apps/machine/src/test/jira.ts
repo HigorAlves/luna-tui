@@ -1,6 +1,6 @@
 // A fake Jira port for tests: a handful of issues in memory, the transitions each status
 // allows, and a record of every write. Reads answer from memory; writes change it.
-import { type Jira, JiraError, type JiraIssue, JiraNotFoundError, type JiraTransition } from "../application/jira.ts";
+import { type Jira, JiraError, type JiraIssue, type JiraField, type JiraIssueType, JiraNotFoundError, type JiraProject, type JiraTransition } from "../application/jira.ts";
 
 export interface FakeJiraOptions {
   site?: string;
@@ -11,6 +11,10 @@ export interface FakeJiraOptions {
   failing?: Partial<Record<keyof Jira, Error>>;
   /** Attachments by issue key, with their text by id. */
   attachments?: Record<string, Array<{ id: string; name: string; mimetype: string; text: string }>>;
+  /** Every page of `projects()`, the site's fields, and a project's issue types. */
+  projects?: JiraProject[];
+  fields?: JiraField[];
+  issueTypes?: JiraIssueType[];
   me?: { accountId: string; displayName: string; email: string | null; timeZone: string | null };
 }
 
@@ -95,6 +99,7 @@ export function fakeJira(options: FakeJiraOptions = {}): FakeJira {
       find(key);
       fake.writes.push(["comment", key, text]);
       (fake.comments[key] ??= []).push(text);
+      return { id: String(fake.writes.length) };
     },
     async editFields(key, fields) {
       fail("editFields");
@@ -126,6 +131,22 @@ export function fakeJira(options: FakeJiraOptions = {}): FakeJira {
       const file = Object.values(options.attachments ?? {}).flat().find((f) => f.id === id);
       if (!file) throw new JiraError(`no attachment ${id}`, 404);
       return { name: file.name, mimetype: file.mimetype, text: file.text };
+    },
+    async projects() {
+      fail("projects");
+      return options.projects ?? [];
+    },
+    async issueTypes() {
+      fail("issueTypes");
+      return options.issueTypes ?? [];
+    },
+    async createFields() {
+      fail("createFields");
+      return options.fields ?? [];
+    },
+    async fields() {
+      fail("fields");
+      return options.fields ?? [];
     },
     async statuses() {
       fail("statuses");
