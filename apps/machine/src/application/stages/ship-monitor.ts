@@ -38,7 +38,7 @@ import { approvedPlan } from "../../domain/stage-input.ts";
 import { prExtraOf, prTemplateOf, pushBranch } from "./deliver.ts";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import { type TruthSink, commentIntentTruth, eventClassTruth, fixScopeTruth } from "../decision-truth.ts";
-import { type EvidenceHandle, type FixDeps, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, restampPack, subContext } from "./ship-fixes.ts";
+import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, restampPack, subContext } from "./ship-fixes.ts";
 
 /** Merge rounds (a conflict the addressing pack resolves) per watch, before a conflict is a person's. */
 export const MERGE_ROUNDS_MAX = 2;
@@ -53,6 +53,8 @@ export const MAX_REBASES = 1;
 export const MAX_PR_REPLIES = 10;
 /** Comments read by the read step on one PR; past this a person takes over. */
 export const MAX_PR_READS = 20;
+/** What a stop says when only the reviewer's own thread can settle an item the machine could not read. */
+const BY_HAND = "answer the reviewer by hand on GitHub and resolve the thread, then approve: the comment is not dropped, it is read again";
 /** Only these may drive a reply or a fix: GitHub's own word for who the author is to the repo. */
 const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 /** A drafted answer below this confidence is not posted: a person answers. */
@@ -274,6 +276,7 @@ export async function settleDecisions(deps: Pick<ShipMonitorDeps, "github" | "tr
   for (const d of pending) {
     if (d.pack === "event_class") await deps.truth.learned({ pack: "event_class", recordId: d.recordId, label: eventClassTruth(d.further === true), kind: "outcome", source: "pr_merged", taskId });
     else if (d.pack === "fix_scope") {
+      if (d.doubt) continue;
       // The round ended as answered and the PR merged: confirmed unless a person reopened the thread (still open now).
       const reopened = d.threadId !== undefined && d.threadId !== "ci" && open !== null && open.some((t) => t.id === d.threadId);
       const derived = open === null ? null : fixScopeTruth(d.choice, { merged: true, reopened });
@@ -307,8 +310,53 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     /** `unread`: nothing was decided about the item (the pack that reads it did not run), so it is not marked seen and is read again when the card goes on. */
     type Outcome = { result?: StageResult; moved?: boolean; unread?: boolean };
     /** A decision that was not made. A pack that could not run stops the card as the environment's and leaves the item unread; one that ran and was not sure is a person's call. */
-    const undecided = (judged: { reason: string; broken?: true }, what: string, about: string): Outcome =>
-      judged.broken ? { result: packBroken(judged.reason, about), unread: true } : { result: escalated(`${what} needs a person (${judged.reason}): ${about}`) };
+    const undecided = (judged: Extract<Judged, { ok: false }>, what: string, about: string): Outcome =>
+      judged.broken
+        ? { result: packBroken(judged.reason, about), unread: true }
+        : { result: escalated(`${what} needs a person: the decision gave no usable answer (${judged.reason}): ${about}`, "other", { fault: "unknown", options: [BY_HAND] }), unread: true };
+    /** What the machine does with an unsure answer, by the choice it leaned to: how the stop says it, and what the approve does. Absent where the machine has nothing to do (a disagreement is a person's). */
+    const READINGS: Record<"comment_intent" | "fix_scope", Record<string, { says: string; does: string }>> = {
+      comment_intent: {
+        question: { says: "a question", does: "treat it as a question and answer it" },
+        change_request: { says: "a change request", does: "treat it as a change request and fix it" },
+        nit: { says: "a small change request", does: "treat it as a small change request and fix it" },
+        acknowledgement: { says: "an agreement with nothing to do", does: "treat it as an agreement: nothing to answer or change" },
+      },
+      fix_scope: { re_plan: { says: "a change that needs a new plan", does: "send the card back to the planner with this comment: the plan is wrong" } },
+    };
+    type Memo = { choice: string; recordId?: string };
+    /** The memo of an unsure decision for an item, taken once (read and cleared). */
+    const takeMemo = async (id: string, pack: "comment_intent" | "fix_scope"): Promise<Memo | null> => {
+      const memo = cursor.memos?.[id]?.[pack];
+      if (!memo) return null;
+      const { [pack]: _used, ...rest } = cursor.memos![id]!;
+      const { [id]: _all, ...others } = cursor.memos!;
+      cursor.memos = Object.keys(rest).length > 0 ? { ...others, [id]: rest } : others;
+      await saveCursor(deps.stateDir, task.id, cursor);
+      return memo;
+    };
+    /**
+     * An unsure comment_intent or fix_scope that leaned to something the machine can do: a stop that says what the machine would do (and that an approve does it),
+     * the item left unread with a memo of the lean, which the watch uses once when the card comes back. Without a usable lean it is a person's stop.
+     */
+    const unsureGate = async (pack: "comment_intent" | "fix_scope", id: string, judged: Extract<Judged, { ok: false }>, what: string, quote: string, alsoMemo: Array<["comment_intent" | "fix_scope", Memo]> = []): Promise<Outcome> => {
+      const lean = judged.leaned;
+      const reading = lean ? READINGS[pack][lean.choice] : undefined;
+      if (!lean || !reading) return undecided(judged, what, quote);
+      const held: NonNullable<ShipCursor["memos"]>[string] = { ...(cursor.memos?.[id] ?? {}) };
+      for (const [other, memo] of alsoMemo) held[other] = memo;
+      held[pack] = { choice: lean.choice, ...(lean.recordId ? { recordId: lean.recordId } : {}) };
+      cursor.memos = { ...(cursor.memos ?? {}), [id]: held };
+      await saveCursor(deps.stateDir, task.id, cursor);
+      return {
+        result: escalated(`${what}: the machine is not sure how to read it and leans to ${reading.says}: ${quote}`, "other", {
+          unsureDecision: true,
+          fault: "change",
+          options: [`go on as the machine read it: ${reading.does}`, "or answer or resolve the thread yourself on GitHub first: a thread that is closed is left alone"],
+        }),
+        unread: true,
+      };
+    };
     type Facts = ReturnType<typeof fromGraphQl>;
     let me: string | null = null;
     const login = async () => (me ??= (await deps.github.viewer()).login.toLowerCase());
@@ -358,8 +406,10 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const myReplies = Math.max(found.comments.filter((c) => c.author.toLowerCase() === mine).length, cursor.threads[thread.id]?.replies ?? 0);
       if (myReplies >= 2) return { result: escalated(`third round trip on ${thread.path ?? "the PR"}: ${quoted(thread)}`) };
       const reads = cursor.reads ?? 0;
-      if (reads >= MAX_PR_READS) return { result: escalated(`${MAX_PR_READS} comments read on this PR; a person takes over`) };
-      cursor.reads = reads + 1;
+      // An item that comes back with a memo was read once already: its second reading is not another read of the PR.
+      const resumed = cursor.memos?.[a.id] !== undefined;
+      if (reads >= MAX_PR_READS && !resumed) return { result: escalated(`${MAX_PR_READS} comments read on this PR; a person takes over`) };
+      if (!resumed) cursor.reads = reads + 1;
       await saveCursor(deps.stateDir, task.id, cursor);
       const ship: ShipContext = {
         kind: "comment",
@@ -370,8 +420,9 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const read = ran.outcome === "pass" ? PrReplyAnswer.safeParse(ran.detail?.answer) : null;
       const named = read?.success ? (read.data.scenarios ?? []) : [];
       if (read?.success && (read.data.asks || read.data.proposedFix)) ship.comment!.reading = { asks: plain(read.data.asks ?? "", 300), proposedFix: plain(read.data.proposedFix ?? "", 600) };
-      const intent = await judgeShip(fixDeps(), "comment_intent", ship, task.repoPath);
-      if (!intent.ok) return undecided(intent, "a review comment", quoted(thread));
+      const remembered = await takeMemo(a.id, "comment_intent");
+      const intent: Judged = remembered ? { ok: true, ...remembered } : await judgeShip(fixDeps(), "comment_intent", ship, task.repoPath);
+      if (!intent.ok) return unsureGate("comment_intent", a.id, intent, "a review comment", quoted(thread));
       if (intent.choice === "question") {
         const drafted = read;
         if (!drafted?.success) return { result: escalated(`a question needs a person: no usable answer was drafted: ${quoted(thread)}`) };
@@ -395,19 +446,29 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       if (intent.choice === "disagreement") return { result: escalated(`a reviewer disagrees: ${quoted(thread)}`) };
       if (intent.choice !== "change_request" && intent.choice !== "nit") return { result: escalated(`a review comment needs a person: ${quoted(thread)}`) };
       // A nit is sized like any other change request: it can still need a new plan.
-      const sized = await judgeShip(fixDeps(), "fix_scope", ship, task.repoPath);
-      if (!sized.ok) return undecided(sized, "a change request", quoted(thread));
+      let sized: { choice: string; recordId?: string; doubt?: true };
+      const rememberedScope = await takeMemo(a.id, "fix_scope");
+      if (rememberedScope) sized = rememberedScope;
+      else {
+        const judged = await judgeShip(fixDeps(), "fix_scope", ship, task.repoPath);
+        if (judged.ok) sized = judged;
+        else if (!judged.broken && (judged.leaned?.choice === "in_place" || judged.leaned?.choice === "re_verify_partial")) {
+          // Unsure but small: fix it and verify again what it touches, never a stop.
+          sized = { choice: "re_verify_partial", ...(judged.leaned.recordId ? { recordId: judged.leaned.recordId } : {}), doubt: true };
+          await note(`fix_scope was not sure (it leaned to ${judged.leaned.choice}): the scope was taken under doubt as re_verify_partial`);
+        } else return unsureGate("fix_scope", a.id, judged, "a change request", quoted(thread), [["comment_intent", { choice: intent.choice, ...(intent.recordId ? { recordId: intent.recordId } : {}) }]]);
+      }
       if (sized.choice === "re_plan") return { result: replan(thread, ship.comment!.reading?.asks) };
       if (sized.choice !== "in_place" && sized.choice !== "re_verify_partial") return { result: escalated(`a change request needs a person: ${quoted(thread)}`) };
       const scope = sized.choice;
-      const fixed = await fix({ ...(sized.recordId ? { scopeRecord: sized.recordId } : {}), id: thread.id, threads: [instructable], scope, summary: `${thread.path ?? "the PR"}: ${plain(a.body, 120)}`, postReplies: !topLevel, quote: quoted(thread), topLevel, named }, pack);
+      const fixed = await fix({ ...(sized.recordId ? { scopeRecord: sized.recordId } : {}), ...(sized.doubt ? { doubt: true } : {}), id: thread.id, threads: [instructable], scope, summary: `${thread.path ?? "the PR"}: ${plain(a.body, 120)}`, postReplies: !topLevel, quote: quoted(thread), topLevel, named }, pack);
       if (fixed.moved && intent.choice === "change_request" && intent.recordId) cursor.decisions = [...(cursor.decisions ?? []), { pack: "comment_intent", recordId: intent.recordId, choice: "change_request", threadId: thread.id }];
       return fixed;
     };
 
     /** One bounded fix round; the counters are spent before it runs, so a crash cannot loop. */
     const fix = async (
-      round: { scopeRecord?: string; id: string; threads: Array<NonNullable<Awaited<ReturnType<GitHub["prThreads"]>>>[number]>; scope: "in_place" | "re_verify_partial"; summary: string; postReplies: boolean; quote: string; topLevel?: boolean; named?: string[] },
+      round: { scopeRecord?: string; id: string; threads: Array<NonNullable<Awaited<ReturnType<GitHub["prThreads"]>>>[number]>; scope: "in_place" | "re_verify_partial"; doubt?: boolean; summary: string; postReplies: boolean; quote: string; topLevel?: boolean; named?: string[] },
       pack: EvidencePack | null,
     ): Promise<Outcome> => {
       if ((cursor.threads[round.id]?.fixRounds ?? 0) >= MAX_THREAD_FIX_ROUNDS) return { result: escalated(`third round trip on ${round.quote}`) };
@@ -417,7 +478,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const out = await fixRound(fixDeps(), context, { slug, number, threads: round.threads, scope: round.scope, threadSummary: round.summary, label: String(cursor.fixRounds), postReplies: round.postReplies, pack, named: round.named ?? [] });
       if (!out.ok) {
         // An in-place fix whose checks failed was wider than judged: a fact about the scope answer.
-        const derived = out.checksFailed && round.scopeRecord ? fixScopeTruth(round.scope, { checksFailed: true }) : null;
+        const derived = out.checksFailed && round.scopeRecord && !round.doubt ? fixScopeTruth(round.scope, { checksFailed: true }) : null;
         if (derived && deps.truth) await deps.truth.learned({ pack: "fix_scope", recordId: round.scopeRecord!, label: derived.label, kind: derived.kind, source: derived.source, taskId: task.id }).catch(() => {});
         if (out.validity) {
           cursor.validity = out.validity;
@@ -426,7 +487,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         return { result: out.result };
       }
       // The round ended as answered: the PR's merge, with no reopened thread, is what confirms it.
-      if (round.scopeRecord) cursor.decisions = [...(cursor.decisions ?? []), { pack: "fix_scope", recordId: round.scopeRecord, choice: round.scope, threadId: round.id }];
+      if (round.scopeRecord) cursor.decisions = [...(cursor.decisions ?? []), { pack: "fix_scope", recordId: round.scopeRecord, choice: round.scope, threadId: round.id, ...(round.doubt ? { doubt: true as const } : {}) }];
       if (out.resolvedTo.length > 0) cursor.resolvedByMachine = [...new Set([...(cursor.resolvedByMachine ?? []), ...out.resolvedTo])];
       if (out.replied > 0) await bump(round.id, { replies: out.replied });
       if (out.note) await note(`a reply could not be posted: ${out.note}`);
@@ -457,13 +518,15 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       // A person's word on the PR after an earlier event means that event drew activity.
       if (!a.isBot && TRUSTED.has(a.association ?? "")) for (const d of cursor.decisions ?? []) if (d.pack === "event_class") d.further = true;
       const cls = await judgeShip(fixDeps(), "event_class", event, task.repoPath);
-      if (!cls.ok) return undecided(cls, "a review event", label);
+      if (!cls.ok && cls.broken) return undecided(cls, "a review event", label);
+      // Unsure: a review is never noise, so it is read the careful way, as a review comment.
+      if (!cls.ok) await note(`event_class was not sure about ${label}: read as a review comment`);
       // Only two answers are accepted for an activity item; a label read through `eventClassOf` (an old stored one included).
-      let klass = eventClassOf(cls.choice);
+      let klass = cls.ok ? eventClassOf(cls.choice) : "review_comment";
       if (klass !== "review_comment" && klass !== "noise") return { result: escalated(`a review event needs a person: ${label}`) };
       // A review that requests changes is never noise, whatever a model says: its words are read and answered (and the machine's own readiness blocks the merge).
       if (a.kind === "review" && a.state === "CHANGES_REQUESTED" && klass === "noise") klass = "review_comment";
-      if (cls.recordId) cursor.decisions = [...(cursor.decisions ?? []), { pack: "event_class", recordId: cls.recordId, choice: klass }];
+      if (cls.ok && cls.recordId) cursor.decisions = [...(cursor.decisions ?? []), { pack: "event_class", recordId: cls.recordId, choice: klass }];
       // One row per classified item, by its kind and class (enum values, never the reviewer's words).
       cursor.lastEvent = { class: klass, at: now().toISOString() };
       await context.emit?.("ship.event", { kind: a.kind, class: klass }).catch(() => {});

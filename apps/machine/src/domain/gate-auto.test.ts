@@ -1,11 +1,47 @@
 import { describe, expect, it } from "vitest";
 
-import { STOPS, autoPlan, cleanReason, explainGate, stopKindOf, stopSignature, type StopFacts } from "./gate-auto.ts";
+import { STOPS, autoPlan, cleanReason, explainGate, stopKindOf, stopSignature, suggestionOf, type StopFacts } from "./gate-auto.ts";
 
 const facts = (over: Partial<StopFacts> = {}): StopFacts => ({ reason: "something stopped", resumeTo: "implementing", route: "feature", requested: {}, ...over });
 const CONFIG = { afterMinutes: 5, max: 2, cardMax: 10 };
 const OPENED = new Date("2026-12-01T10:00:00.000Z");
 const plan = (over: Partial<Parameters<typeof autoPlan>[0]> = {}) => autoPlan({ facts: facts({ escalation: "merge_conflict" }), openedAt: OPENED, config: CONFIG, sameStop: 0, onCard: 0, held: false, ...over });
+
+describe("the Ship stops the machine may answer: only an unsure reading of a review comment", () => {
+  const unsure = (over: Partial<StopFacts> = {}) => facts({ resumeTo: "awaiting_ship", requested: { unsureDecision: true, options: ["go on as the machine read it: treat it as a change request and fix it"] }, ...over });
+
+  it("is a kind of its own, only where the card resumes at the watch and the stage said it was an unsure reading", () => {
+    expect(stopKindOf(unsure())).toBe("ship_unsure");
+    expect(stopKindOf(facts({ resumeTo: "awaiting_ship", requested: { unsureDecision: true } }))).toBe("ship_unsure");
+    // The flag means nothing at the merge, or in another stage, or on a PR task.
+    expect(stopKindOf(unsure({ resumeTo: "shipping" }))).toBe("ship");
+    expect(stopKindOf(unsure({ resumeTo: "implementing" }))).toBe("other");
+    expect(stopKindOf(unsure({ route: "review" }))).toBe("pr_route");
+  });
+
+  it("is answered by the machine with the stop's own first option, after the usual wait", () => {
+    const decided = plan({ facts: unsure() });
+    expect(decided).toMatchObject({ auto: { action: "suggestion", attempt: 1, of: 2 } });
+    expect(suggestionOf(unsure())).toMatch(/go on as the machine read it/);
+  });
+
+  it("is bounded like every automatic answer: the same stop twice, or ten on a card, and a person answers", () => {
+    expect(plan({ facts: unsure(), sameStop: 2 })).toHaveProperty("autoOff");
+    expect(plan({ facts: unsure(), onCard: 10 })).toHaveProperty("autoOff");
+  });
+
+  it("still leaves every other Ship stop to a person: the merge, readiness, a release question, a stop with no flag", () => {
+    for (const f of [
+      facts({ reason: "ship failed", resumeTo: "shipping" }),
+      facts({ resumeTo: "awaiting_ship", reason: "no owner of src/a.ts approved (@team)", requested: { options: ["ask the owner"] } }),
+      facts({ resumeTo: "awaiting_ship", escalation: "env_broken", requested: { options: ["run the watch again"] } }),
+      facts({ resumeTo: "awaiting_ship", escalation: "plan_wrong", requested: { options: ["x"] } }),
+      facts({ resumeTo: "awaiting_ship", reason: "a review comment needs a person", requested: { options: ["answer by hand"] } }),
+    ]) {
+      expect(plan({ facts: f }), f.reason).toHaveProperty("autoOff");
+    }
+  });
+});
 
 describe("the kind of a stop", () => {
   it("is the typed escalation when there is one", () => {
@@ -47,7 +83,7 @@ describe("the kind of a stop", () => {
 describe("the one table of stops", () => {
   it("has a kind for every stop and says, for each, whether the machine may answer", () => {
     const answers = Object.entries(STOPS).filter(([, stop]) => stop.auto !== null).map(([kind]) => kind).sort();
-    expect(answers).toEqual(["crash", "env_broken", "flaky_tests", "merge_conflict", "other", "stage_failed", "undeclared_scope"]);
+    expect(answers).toEqual(["crash", "env_broken", "flaky_tests", "merge_conflict", "other", "ship_unsure", "stage_failed", "undeclared_scope"]);
   });
 
   it("keeps for people everything an approve grants: a budget, a plan, a design, more Build runs, a fresh loop, a merge, someone else's PR", () => {

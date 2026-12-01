@@ -104,13 +104,16 @@ const defaultBranchDiff = async (wt: string, repoPath: string | null) => {
 
 const KEY: Record<ShipDecisionPack, string> = { event_class: "event", comment_intent: "intent", fix_scope: "scope", evidence_valid: "validity", worth_learning: "worth" };
 
-/** Asks a ship decision and applies its policy and the repo's overrides; never throws. A failed or unsure answer is `ok: false` with why. */
+/** What a ship decision came to: its choice (and the record of the answer), or why it did not: `broken` when the pack did not run, else `leaned` is what an unsure pack still chose (absent when it gave no choice). */
+export type Judged = { ok: true; choice: string; recordId?: string } | { ok: false; reason: string; broken?: true; leaned?: { choice: string; recordId?: string } };
+
+/** Asks a ship decision and applies its policy and the repo's overrides; never throws. A failed or unsure answer is `ok: false` with why, and what an unsure one leaned to. */
 export async function judgeShip(
   deps: { loop: Pick<ReviewLoop, "decide">; policies: Pick<FixDeps["policies"], "for"> },
   pack: ShipDecisionPack,
   ship: ShipContext,
   repoPath: string | null,
-): Promise<{ ok: true; choice: string; recordId?: string } | { ok: false; reason: string; broken?: true }> {
+): Promise<Judged> {
   const decide = deps.loop.decide;
   if (!decide) return { ok: false, reason: `no model is available for ${pack}` };
   try {
@@ -120,7 +123,7 @@ export async function judgeShip(
     const choice = (answer[KEY[pack]] as { choice?: unknown } | undefined)?.choice;
     const recordId = recordIdOf(answer);
     if ((overall === "proceed" || overall === "flag") && typeof choice === "string") return { ok: true, choice, ...(recordId ? { recordId } : {}) };
-    return { ok: false, reason: `${pack} was not sure enough (${overall})` };
+    return { ok: false, reason: `${pack} was not sure enough (${overall})`, ...(typeof choice === "string" ? { leaned: { choice, ...(recordId ? { recordId } : {}) } } : {}) };
   } catch (error) {
     // The pack did not run (the sandbox, its image, the network): nothing was decided, which is not the same as a decision that was not sure.
     return { ok: false, reason: `${pack} failed: ${messageOf(error)}`, broken: true };

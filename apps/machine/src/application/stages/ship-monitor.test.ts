@@ -558,7 +558,7 @@ describe("decision truth at the merge", () => {
 });
 
 /** The loop's world: a worktree whose head moves when addressing "commits", decisions by table, and every sub-run recorded. */
-function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; confidence?: number; addressed?: Record<string, unknown>; checks?: object; ciVerdict?: Record<string, unknown>; replyConfidence?: number; read?: Record<string, unknown>; changedFiles?: string; numstat?: string } = {}) {
+function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; confidence?: number; confidences?: Record<string, number>; addressed?: Record<string, unknown>; checks?: object; ciVerdict?: Record<string, unknown>; replyConfidence?: number; read?: Record<string, unknown>; changedFiles?: string; numstat?: string } = {}) {
   const NEW = "e".repeat(40);
   let head = HEAD;
   const git: string[][] = [];
@@ -578,7 +578,7 @@ function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; co
   };
   const choices: Record<string, string> = { event_class: "comment", comment_intent: "question", fix_scope: "in_place", evidence_valid: "refresh_text", ...over.choices };
   const key: Record<string, string> = { event_class: "event", comment_intent: "intent", fix_scope: "scope", evidence_valid: "validity" };
-  const decide = vi.fn(async (pack: string, _ship: unknown, _repo: unknown) => ({ [key[pack]!]: { choice: choices[pack], confidence: over.confidence ?? 0.95 } }));
+  const decide = vi.fn(async (pack: string, _ship: unknown, _repo: unknown) => ({ [key[pack]!]: { choice: choices[pack], confidence: over.confidences?.[pack] ?? over.confidence ?? 0.95 } }));
   const runPack = vi.fn(async (pack: string, _context: unknown, _extra: unknown) => {
     if (pack === "pr_reply") return { outcome: "pass" as const, detail: { answer: { reply: "See scenario 1.", resolves: true, confidence: over.replyConfidence ?? 0.9, ...over.read } } };
     if (pack === "addressing") {
@@ -648,12 +648,6 @@ describe("the review loop: events", () => {
     expect(world.decide).not.toHaveBeenCalled();
   });
 
-  it("asks a person when event_class is not sure enough, naming who did what", async () => {
-    const world = loopWorld({ confidence: 0.2 });
-    const { run } = review(world);
-    expect(await run()).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringMatching(/needs a person.*bo review_comment: please rename x/) } });
-  });
-
   it("asks a person when the decision cannot run at all (no model): never noise", async () => {
     const world = loopWorld();
     const { run } = review({ ...world, loop: { ...world.loop, decide: null } });
@@ -697,6 +691,85 @@ describe("the review loop: events", () => {
     expect(calls(github, "replyToThread")).toEqual([]);
   });
 });
+
+describe("the review loop: a decision that was not sure never drops the item", () => {
+  const cursorOf = async () => (await loadCursor(stateDir, "t1"))!;
+
+  it("reads an item as a review comment when event_class is not sure: a review is never noise, and no gate opens", async () => {
+    const world = loopWorld({ choices: { event_class: "noise", comment_intent: "change_request" }, confidences: { event_class: 0.2 } });
+    const { run } = review(world);
+    expect(await run()).toMatchObject({ outcome: "pass", detail: { merged: { by: "person" } } });
+    expect(world.runPack.mock.calls.map((c) => c[0])).toEqual(["pr_reply", "addressing"]);
+    expect((await cursorOf()).seen).toContain("review_comment:1");
+  });
+
+  it("goes on with re_verify_partial when fix_scope leans to in_place but is not sure, and says the scope was taken under doubt", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request", fix_scope: "in_place" }, confidences: { fix_scope: 0.2 } });
+    const tag = world.loop.decide!;
+    world.loop.decide = async (pack, ship, repo) => tagged({ answer: await tag(pack, ship, repo), recordId: `rec-${pack}` });
+    const { run, notes } = review(world);
+    expect(await run()).toMatchObject({ outcome: "pass" });
+    // re_verify_partial runs the delta review of the fix.
+    expect(world.runPack.mock.calls.map((c) => c[0])).toEqual(["pr_reply", "addressing", "verifying"]);
+    expect(notes.some((n) => /scope.*(doubt|not sure)/i.test(n))).toBe(true);
+    expect((await cursorOf()).decisions).toContainEqual(expect.objectContaining({ pack: "fix_scope", recordId: "rec-fix_scope", choice: "re_verify_partial", doubt: true }));
+  });
+
+  it("opens a gate that says what the machine would do when fix_scope leans to re_plan, and an approve does it without asking the pack again", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request", fix_scope: "re_plan" }, confidences: { fix_scope: 0.2 } });
+    const { run } = review(world);
+    const stopped = await run();
+    expect(stopped).toMatchObject({
+      outcome: "escalated",
+      detail: { unsureDecision: true, fault: "change", options: expect.arrayContaining([expect.stringMatching(/go on as the machine read it.*plan/i)]), reason: expect.stringContaining("please rename x") },
+    });
+    const first = await cursorOf();
+    expect(first.seen).not.toContain("review_comment:1");
+    expect(first.memos?.["review_comment:1"]?.fix_scope).toMatchObject({ choice: "re_plan" });
+    const scopeAsks = () => world.decide.mock.calls.filter((c) => c[0] === "fix_scope").length;
+    expect(scopeAsks()).toBe(1);
+    // The card comes back to the watch: the memo is the decision.
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong" } });
+    expect(scopeAsks()).toBe(1);
+    const second = await cursorOf();
+    expect(second.memos?.["review_comment:1"]?.fix_scope).toBeUndefined();
+    expect(second.seen).toContain("review_comment:1");
+  });
+
+  it("opens a gate for an unsure comment_intent, and the approve acts on the way the machine read it", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request", fix_scope: "in_place" }, confidences: { comment_intent: 0.2 } });
+    const { run } = review(world);
+    const stopped = await run();
+    expect(stopped).toMatchObject({ outcome: "escalated", detail: { unsureDecision: true, fault: "change", options: expect.arrayContaining([expect.stringMatching(/go on as the machine read it: treat it as a change request and fix it/)]) } });
+    expect(world.runPack.mock.calls.map((c) => c[0])).toEqual(["pr_reply"]);
+    expect((await cursorOf()).memos?.["review_comment:1"]?.comment_intent).toMatchObject({ choice: "change_request" });
+    expect(await run()).toMatchObject({ outcome: "pass" });
+    expect(world.decide.mock.calls.filter((c) => c[0] === "comment_intent")).toHaveLength(1);
+    expect(world.runPack.mock.calls.map((c) => c[0])).toContain("addressing");
+    expect((await cursorOf()).memos?.["review_comment:1"]).toBeUndefined();
+  });
+
+  it("answers an unsure question as a question after the approve", async () => {
+    const world = loopWorld({ choices: { comment_intent: "question" }, confidences: { comment_intent: 0.2 } });
+    const { run, github } = review(world);
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { options: expect.arrayContaining([expect.stringContaining("answer it")]) } });
+    expect(calls(github, "replyToThread")).toEqual([]);
+    await run();
+    expect(calls(github, "replyToThread")).toEqual([["replyToThread", "T1", "See scenario 1."]]);
+  });
+
+  it("keeps a person's gate, the item unread, when the unsure decision gave no usable choice", async () => {
+    const world = loopWorld({ choices: { comment_intent: "banana" }, confidences: { comment_intent: 0.2 } });
+    const { run } = review(world);
+    const stopped = await run();
+    expect(stopped).toMatchObject({ outcome: "escalated", detail: { options: [expect.stringMatching(/answer the reviewer by hand/i)], reason: expect.stringContaining("please rename x") } });
+    expect(stopped.detail?.unsureDecision).toBeUndefined();
+    const cursor = await cursorOf();
+    expect(cursor.seen).not.toContain("review_comment:1");
+    expect(cursor.memos?.["review_comment:1"]).toBeUndefined();
+  });
+});
+
 
 describe("the review loop: fixes", () => {
   it("fixes a change request in place: addressing, checks, push, reply and resolve, the pack re-stamped and republished", async () => {
@@ -1101,7 +1174,8 @@ describe("the review loop: what the security pass found", () => {
 
   it("flattens a reviewer's text and redacts a token before it goes into an escalation", async () => {
     const world = loopWorld({ confidence: 0.2 });
-    const { run } = review(world, {}, [commentAct({ body: `<!channel> @team fix #12 ${TOKEN}` })]);
+    const body = `<!channel> @team fix #12 ${TOKEN}`;
+    const { run } = review(world, { prThreads: async () => [threadOf({ comments: [{ author: "bo", body, at: ACTIVITY_AT, association: "MEMBER" }] })] }, [commentAct({ body })]);
     const result = await run();
     const reason = String((result.detail as { reason: string }).reason);
     expect(reason).not.toMatch(/<!channel>|@team|#12|ghp_/);

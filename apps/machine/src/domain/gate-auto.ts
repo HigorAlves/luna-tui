@@ -26,6 +26,7 @@ export type StopKind =
   | "aborted"
   | "stopped"
   | "ship"
+  | "ship_unsure"
   | "pr_route";
 
 export interface Stop {
@@ -58,6 +59,9 @@ export const STOPS: Record<StopKind, Stop> = {
   aborted: { auto: null, suggest: "", fault: "unknown", person: "it was stopped or aborted: a person decides whether to go on" },
   stopped: { auto: null, suggest: "", fault: "unknown", person: "stopped by a person: they decide when to go on" },
   ship: { auto: null, suggest: "", fault: "unknown", person: "a stop in Ship: the merge is a person's" },
+  // The one Ship stop the machine answers: the watch could not decide how to read a reviewer's comment and its first option says what it would do. An approve makes it
+  // do that (a fix with its checks, an answer to a question), and it grants nothing: no merge, no approval, no plan. The merge and readiness stops stay `ship`.
+  ship_unsure: { auto: "suggestion", suggest: "go on as the machine read the comment", fault: "change" },
   pr_route: { auto: null, suggest: "", fault: "unknown", person: "a stop on a pull request task: it acts on someone else's PR" },
 };
 
@@ -86,6 +90,8 @@ export function stopKindOf(facts: StopFacts): StopKind {
   if (facts.route !== "feature" && facts.route !== "setup") return "pr_route";
   // Build's spent budget has been labelled `too_complex`: the number says what it is, whatever the label.
   if (budgetSpent(facts)) return "budget";
+  // Only the watch's own flag, and only where it resumes: the merge and every readiness stop are a person's.
+  if (facts.resumeTo === "awaiting_ship" && facts.requested.unsureDecision === true) return "ship_unsure";
   if (facts.resumeTo === "shipping" || facts.resumeTo === "awaiting_ship") return "ship";
   // `other` is what Build's decision calls a stop it has no type for, the machine's own caps included: their sentence says what they are.
   if (facts.escalation && facts.escalation !== "other" && facts.escalation in STOPS) return facts.escalation as StopKind;
