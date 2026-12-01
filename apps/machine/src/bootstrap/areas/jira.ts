@@ -15,6 +15,7 @@ import type { Sends } from "../../application/jira-sends.ts";
 import { type JiraCredential, type JiraCredentials, type JiraIdentity, JiraSites } from "../../application/jira-sites.ts";
 import { JiraSync, type JiraSyncOptions } from "../../application/jira-sync.ts";
 import { JiraTasks, type JiraTasksOptions } from "../../application/jira-tasks.ts";
+import { jiraValues } from "../../application/jira-values.ts";
 import { JiraWatch, type JiraWatchOptions } from "../../application/jira-watch.ts";
 import { KeyedLock } from "../../application/keyed-lock.ts";
 import type { Tickets } from "../../application/tickets.ts";
@@ -69,6 +70,8 @@ export interface JiraArea {
   issues: JiraIssues;
   sync: JiraSync;
   locks: KeyedLock;
+  /** What `values` of `settings/jira` may hold, and how a PATCH is laid over it: for `settings.define("jira", …)`, before the API serves. */
+  settingsValues: typeof jiraValues;
   /** To call as soon as a credential changes: what goes on with the old one ends at once, not at its next call. */
   credentialsChanged(): void;
   /** For `/capabilities`. */
@@ -137,6 +140,7 @@ export function jiraArea(deps: JiraAreaDeps): JiraArea {
     issues,
     sync,
     locks,
+    settingsValues: jiraValues,
     credentialsChanged: () => void sites.list(),
     capability: () => ({ id: "jira", enabled: enabled(), sites: sites.list().map((s) => s.site) }),
     onEvent: (event) => void sync.handle(event),

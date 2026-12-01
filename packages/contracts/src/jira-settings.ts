@@ -1,6 +1,7 @@
 // `settings/jira` (RFC 0014): its `values`. A repository's entry names its Jira site and project and, field by field, overrides
 // the `jira` block of its luna.yaml; what it leaves out stays luna.yaml's, and a repository with no entry is luna.yaml's alone.
-// No value here is where a credential is sent.
+// `PATCH /settings/jira` takes a JSON merge patch (RFC 7396) of it: null takes a repository or a member away (it is luna.yaml's again), `{}` changes nothing,
+// and an empty string means off. No value here is where a credential is sent.
 import { z } from "zod";
 
 import { TaskState } from "./index.ts";
@@ -28,8 +29,8 @@ export const JiraRepoMapping = z
     /** Task state to the status its issue moves to, over luna.yaml's state by state; an empty one means the state moves nothing. */
     on: byState(z.string().max(255)).optional(),
     comments: z.enum(["none", "milestones", "gates"]).optional(),
-    /** Task state to the fields set on its move, over luna.yaml's state by state; an empty record sets none. */
-    fields: byState(z.record(z.string().min(1).max(100), z.string().max(1000))).optional(),
+    /** Task state to the fields set on its move, over luna.yaml's state by state; an empty record sets none. Over one with fields, a patch empties it by nulling each. */
+    fields: byState(z.record(z.string().max(100).regex(/^[A-Za-z][\w.-]*$/, "a Jira field id like customfield_10045"), z.string().max(1000))).optional(),
     branch: z.string().min(1).max(200).optional(),
   })
   .strict();
