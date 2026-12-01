@@ -48,6 +48,8 @@ export interface PrDeskOptions {
   reposDir: string;
   /** Poll the inbox again after a change the client wants to see (Ready for review). */
   repoll?: () => Promise<unknown>;
+  /** The account a repository uses, for the PR's detail; absent, it names none. */
+  accountOf?: (slug: string) => Promise<string | null>;
   /** `owner/name` of a checkout's origin, or null when it has none on GitHub. */
   originOf?: (cwd: string) => Promise<string | null>;
   /** Pushes `branch` from `cwd`; answers git's error, or null when it pushed. */
@@ -100,6 +102,7 @@ export class PrDesk implements PrDeskPort {
     };
     const [node, me] = await Promise.all([github.prFacts(repo, number).catch(gone), github.viewer(repo)]);
     if (!node) throw new NoPullError(repo, number);
+    const account = await this.options.accountOf?.(repo).catch(() => null);
     const [merged, threads, reviews, files] = await Promise.all([
       github.prMerged(repo, number),
       github.prThreads(repo, number, { includeResolved: true }),
@@ -110,7 +113,7 @@ export class PrDesk implements PrDeskPort {
       repo,
       number,
       state: merged.merged ? "merged" : merged.state,
-      facts: fromGraphQl(node, repo, me.login, me.teams),
+      facts: { ...fromGraphQl(node, repo, me.login, me.teams), host: GITHUB_HOST, ...(account !== undefined ? { account } : {}) },
       threads: threads.map((t) => ({
         id: t.id,
         path: t.path,

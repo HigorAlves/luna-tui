@@ -1,5 +1,5 @@
 import type { PrActivity, PrSnapshot } from "@hardness/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { NO_PICKS, type Picks, routeOf } from "../domain/github-routing.ts";
 import { type FakeGitHub, fakeGitHub } from "../test/github.ts";
@@ -231,5 +231,27 @@ describe("the inbox over several accounts", () => {
   it("with no account at all says the machine has no token", async () => {
     const w = world({});
     expect((await w.pulls.pollOnce()).error).toMatch(/unexpected github.searchMyPrs/);
+  });
+});
+
+describe("a poller that is stopped and started again", () => {
+  it("polls again, in one line of polls", async () => {
+    vi.useFakeTimers();
+    try {
+      const w = world({ home: { prs: [] } });
+      const polls = () => w.clients.get("home")!.calls.filter((c) => c[0] === "searchMyPrs").length;
+      w.pulls.start();
+      w.pulls.stop();
+      w.pulls.start();
+      await vi.advanceTimersByTimeAsync(0);
+      const first = polls();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(polls()).toBe(first + 1);
+      w.pulls.stop();
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(polls()).toBe(first + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -50,7 +50,9 @@ const ms = (iso: string | null | undefined): number | null => {
 
 export class PrWatch {
   private timer: NodeJS.Timeout | undefined;
-  private stopped = false;
+  /** Moves on each start and stop: a loop of an earlier start ends at its next turn. */
+  private generation = 0;
+  private looping = false;
   private running: Promise<void> | null = null;
   private readonly now: () => Date;
   private readonly warn: (message: string, error?: unknown) => void;
@@ -60,14 +62,16 @@ export class PrWatch {
     this.warn = options.warn ?? ((message, error) => console.warn(message, error));
   }
 
-  /** Ticks now, then after each interval. Never throws. */
+  /** Ticks now, then after each interval; may be called again after `stop`. Never throws. */
   start(): void {
-    if (this.timer || this.stopped) return;
+    if (this.looping) return;
+    this.looping = true;
+    const generation = ++this.generation;
     const run = () => {
       void this.tick()
         .catch((error: unknown) => this.warn("pr watch: tick failed", error))
         .finally(() => {
-          if (this.stopped) return;
+          if (this.generation !== generation) return;
           this.timer = setTimeout(run, this.options.intervalMs ?? 60_000);
           this.timer.unref();
         });
@@ -76,7 +80,8 @@ export class PrWatch {
   }
 
   stop(): void {
-    this.stopped = true;
+    this.looping = false;
+    this.generation++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
   }

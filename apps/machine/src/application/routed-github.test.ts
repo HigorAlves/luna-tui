@@ -191,3 +191,13 @@ describe("RoutedGitHub: the lists over every account", () => {
     await expect(world([account("x"), account("z")], { "token-x": bad, "token-z": bad }).github.searchMyPrs()).rejects.toThrow("Bad credentials");
   });
 });
+
+describe("RoutedGitHub.require", () => {
+  it("answers the account of a repository, and refuses with no_account when none is chosen or there is none", async () => {
+    const w = world([account("a"), account("b")], {});
+    await expect(w.routed.require("o/a")).rejects.toBeInstanceOf(NoAccountError);
+    await w.picks.setRepo("github.com", "o", "a", "b");
+    expect(await w.routed.require("o/a")).toBe("b");
+    await expect(world([], {}).routed.require("o/a")).rejects.toBeInstanceOf(NoAccountError);
+  });
+});

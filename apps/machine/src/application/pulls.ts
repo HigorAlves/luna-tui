@@ -177,7 +177,9 @@ export class GitHubPulls implements PullsPort {
 
   private timer: NodeJS.Timeout | undefined;
   private allTimer: NodeJS.Timeout | undefined;
-  private stopped = false;
+  /** Moves on each start and stop: a loop of an earlier start ends at its next turn. */
+  private generation = 0;
+  private running = false;
   /** The task lookups in line: each reads, then writes, before the next one reads. */
   private relinking: Promise<void> = Promise.resolve();
   private polling: Promise<PrSnapshot> | null = null;
@@ -210,14 +212,16 @@ export class GitHubPulls implements PullsPort {
     this.allNextDelayMs = options.allIntervalMs;
   }
 
-  /** Polls now, then again after each poll's delay. Never throws. */
+  /** Polls now, then again after each poll's delay; may be called again after `stop`. Never throws. */
   start(): void {
-    if (this.timer || this.stopped) return;
+    if (this.running) return;
+    this.running = true;
+    const generation = ++this.generation;
     const tick = () => {
       void this.pollOnce()
         .catch((error: unknown) => console.warn("github prs: poll failed", error))
         .finally(() => {
-          if (this.stopped) return;
+          if (this.generation !== generation) return;
           this.timer = setTimeout(tick, this.nextDelayMs);
           this.timer.unref();
         });
@@ -228,7 +232,7 @@ export class GitHubPulls implements PullsPort {
       void this.pollAllOnce()
         .catch((error: unknown) => console.warn("github prs: poll of all failed", error))
         .finally(() => {
-          if (this.stopped) return;
+          if (this.generation !== generation) return;
           this.allTimer = setTimeout(tickAll, this.allNextDelayMs);
           this.allTimer.unref();
         });
@@ -237,7 +241,8 @@ export class GitHubPulls implements PullsPort {
   }
 
   stop(): void {
-    this.stopped = true;
+    this.running = false;
+    this.generation++;
     if (this.timer) clearTimeout(this.timer);
     if (this.allTimer) clearTimeout(this.allTimer);
     this.timer = undefined;

@@ -53,17 +53,27 @@ export class RoutedGitHub {
     return Promise.all(accounts.map(async (account) => ({ id: account.id, host: account.host, login: account.login, github: await this.connected(account).then((c) => c.github, (error: unknown) => refusingGitHub(asGitHubError(error))) })));
   }
 
-  /** Which account `target` (an `owner/name`, or an owner alone) uses, or why none. */
-  async route(target: string): Promise<Route> {
+  /** Which account each repository (or owner) uses as things stand now, or why none: one read for a whole list. */
+  async routing(): Promise<(target: string) => Route> {
     const [accounts, picks] = await Promise.all([this.listed(), this.options.picks.all()]);
-    return routeOf(target, accounts.map((a) => a.id), picks);
+    const ids = accounts.map((a) => a.id);
+    return (target) => routeOf(target, ids, picks);
+  }
+
+  /** The account `target` uses; throws `NoAccountError` when none is chosen, or there is none. */
+  async require(target: string): Promise<string> {
+    return (await this.chosen(target)).id;
   }
 
   /** The secret git uses for `target`: its account's, and nobody else's. */
   async tokenOf(target: string): Promise<string> {
+    return (await this.chosen(target)).token();
+  }
+
+  private async chosen(target: string): Promise<GitHubAccount> {
     const { account } = await this.accountOf(target);
     if (!account) throw new NoAccountError("no GitHub account is connected", { none: true });
-    return account.token();
+    return account;
   }
 
   private async listed(): Promise<GitHubAccount[]> {

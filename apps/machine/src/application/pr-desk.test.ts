@@ -311,3 +311,14 @@ describe("PrDesk.cloneByName: where a repository is cloned when the client names
     await expect(desk.cloneByName("github.com/o/away")).rejects.toBeInstanceOf(OutsideReposError);
   });
 });
+
+describe("PrDesk.detail with several accounts", () => {
+  const hub = (seen: string[]) => fakeGitHub({ viewer: async (target) => (seen.push(target), { login: "me", teams: [] }), prFacts: async () => node(7), prMerged: async () => ({ merged: false, mergedSha: null, state: "open", mergedAt: null }), prThreads: async () => [], prReviews: async () => [], prFiles: async () => [] });
+
+  it("reads mine as the repository's account and names it", async () => {
+    const seen: string[] = [];
+    const got = await new PrDesk({ github: hub(seen), reposDir: "/r", accountOf: async (slug) => `account of ${slug}` }).detail("o/a", 7);
+    expect(seen).toEqual(["o/a"]);
+    expect(got.facts).toMatchObject({ host: "github.com", account: "account of o/a", mine: true });
+  });
+});
