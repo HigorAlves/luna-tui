@@ -27,6 +27,11 @@ import { AddBacklog1794610000000 } from "./1794610000000-AddBacklog.ts";
 import { AddTickets1794620000000 } from "./1794620000000-AddTickets.ts";
 import { AddTicketCardClaim1794625000000 } from "./1794625000000-AddTicketCardClaim.ts";
 import { AddConversations1794700000000 } from "./1794700000000-AddConversations.ts";
+import { AddTaskPlan1795300000000 } from "./1795300000000-AddTaskPlan.ts";
+import { AddTaskSession1795310000000 } from "./1795310000000-AddTaskSession.ts";
+import { AddPlannerItems1795320000000 } from "./1795320000000-AddPlannerItems.ts";
+import { AddBudgets1795330000000 } from "./1795330000000-AddBudgets.ts";
+import { AddIdempotencyKeys1795340000000 } from "./1795340000000-AddIdempotencyKeys.ts";
 
 export const MIGRATIONS: Function[] = [
   Init1792712166445,
@@ -57,4 +62,9 @@ export const MIGRATIONS: Function[] = [
   AddTickets1794620000000,
   AddTicketCardClaim1794625000000,
   AddConversations1794700000000,
+  AddTaskPlan1795300000000,
+  AddTaskSession1795310000000,
+  AddPlannerItems1795320000000,
+  AddBudgets1795330000000,
+  AddIdempotencyKeys1795340000000,
 ];
