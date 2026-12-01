@@ -106,8 +106,8 @@ export type LivePorts = ReturnType<typeof livePorts>;
 
 export async function buildLive(m: Machine): Promise<Pick<Machine, "settings" | "serviceCredentials" | "live">> {
   const { config, db } = m;
-  const serviceCredentials = new ServiceCredentials({ store: credentialFiles(config.credentialsDir), given: environmentCredentials(config), identify: identify(), mint: randomUUID });
+  const serviceCredentials = new ServiceCredentials({ store: credentialFiles(config.credentialsDir), given: environmentCredentials(config), identify: identify(m.seams), mint: randomUUID });
   const settings = new Settings(pgSettings(db));
   await settings.open((area) => decided(serviceCredentials, area));
-  return { settings, serviceCredentials, live: livePorts(serviceCredentials) };
+  return { settings, serviceCredentials, live: livePorts(serviceCredentials, m.seams) };
 }

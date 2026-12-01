@@ -119,7 +119,7 @@ function jiraLoops(m: Machine): DomainLoop[] {
 }
 
 /** Built before the API serves, so a change that comes with its first request is not missed. */
-export function buildDomains(m: Machine): { start: () => Promise<void>; stop: () => Promise<void> } {
+export function buildDomains(m: Machine): { start: () => Promise<void>; stop: () => Promise<void>; running: () => Record<CredentialKind, string[]> } {
   const of = (kind: CredentialKind, loops: DomainLoop[]) => new DomainLoops({ name: kind, enabled: () => m.settings.enabled(kind), loops });
   const loops = { github: of("github", githubLoops(m)), jira: of("jira", jiraLoops(m)), slack: of("slack", slackLoops(m)) };
   let site = m.live.jiraSite();
@@ -143,6 +143,7 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
       }
       if (m.settings.enabled("github") && m.config.githubPrs.enabled) console.log(`github prs: polling every open PR involving you every ${m.config.githubPrs.intervalMs / 1000}s, every open PR in your repos every ${m.config.githubPrs.allIntervalMs / 1000}s`);
     },
+    running: () => ({ github: loops.github.names, jira: loops.jira.names, slack: loops.slack.names }),
     stop: async () => {
       off();
       await Promise.all(all.map(([, domain]) => domain.close()));

@@ -1,4 +1,4 @@
-// Everything the machine is made of, filled in by the bootstrap modules in `main.ts`'s order. A module reads what was built before it when it runs,
+// Everything the machine is made of, filled in by the bootstrap modules in `build.ts`'s order. A module reads what was built before it when it runs,
 // and what is built after it only inside a callback (`m.pipeline`), which is called once everything exists.
 import type { DataSource } from "typeorm";
 
@@ -61,8 +61,15 @@ import type { mcpFactory } from "./mcp.ts";
 import type { DesignDecisions, RealStagesResult } from "./stages.ts";
 import type { watchLaminar } from "./telemetry.ts";
 
+/** What a test puts in place of the world outside. */
+export interface Seams {
+  /** What the GitHub, Jira and Slack clients call; absent, the platform's fetch. */
+  fetch?: typeof fetch;
+}
+
 export interface Machine {
   config: Config;
+  seams: Seams;
 
   // live.ts
   settings: Settings;
@@ -170,6 +177,6 @@ export interface Machine {
 }
 
 /** A machine with nothing built but its config: the modules fill it in, in order. */
-export function newMachine(config: Config): Machine {
-  return { config, graphImage: async () => config.runnerImage, areas: [], graphWatch: null, questionnaireJob: null } as Partial<Machine> as Machine;
+export function newMachine(config: Config, seams: Seams = {}): Machine {
+  return { config, seams, graphImage: async () => config.runnerImage, areas: [], graphWatch: null, questionnaireJob: null } as Partial<Machine> as Machine;
 }

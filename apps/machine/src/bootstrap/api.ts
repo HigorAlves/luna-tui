@@ -15,11 +15,10 @@ import { repoHealthOf } from "../application/repo-health.ts";
 import { loadCursor } from "../application/ship-cursor.ts";
 import { shipViewOf } from "../application/ship-view.ts";
 import { tracingOf } from "../application/telemetry.ts";
-import type { Area } from "../adapters/http/area.ts";
 import type { Machine } from "./machine.ts";
 
-export function serveApi(m: Machine, areas: readonly Area[]): ReturnType<typeof serve> {
-  const { config, db, policies, telemetry, bus, stubs, watcher, economy, graph, engineBudgets, credentials, repoMap, stubReason, real, checksExec, proofRig, agentDeps, pulls, prDesk, prTasks, slackInbox, packRuns, qaImageReady, mcpClients, jiraTasks, backlog, ticketMachine, knownRepos, compliance } = m;
+export function buildApp(m: Machine): ReturnType<typeof createApp> {
+  const { config, db, policies, telemetry, bus, stubs, watcher, economy, graph, engineBudgets, credentials, repoMap, stubReason, checksExec, proofRig, agentDeps, pulls, prDesk, prTasks, slackInbox, packRuns, qaImageReady, mcpClients, jiraTasks, backlog, ticketMachine, knownRepos, compliance } = m;
   /** A person approves the exact base the repository's luna.yaml (on the user's checkout) names now, or the exact key of the Dockerfile its devcontainer builds now; any other is refused. */
   const approveBase = async (repo: string, base: string): Promise<{ ok: true } | { ok: false; reason: string }> => {
     if (!agentDeps) return { ok: false, reason: "repository images are off on this machine" };
@@ -28,8 +27,8 @@ export function serveApi(m: Machine, areas: readonly Area[]): ReturnType<typeof 
   };
   /** The MCP servers (RFC 0013): tokens in the state dir, the OAuth redirect at the board's address (`MACHINE_PUBLIC_URL`, else this machine's own port). */
   const { store: mcpStore, redirect: mcpRedirect, mcpFor } = mcpClients;
-  const app = createApp({
-    areas,
+  return createApp({
+    areas: m.areas,
     // A database that cannot be read says so everywhere else: `/health` goes on without its identity.
     about: async () => {
       const instanceId = await instanceIdOf(db).catch(() => null);
@@ -85,6 +84,11 @@ export function serveApi(m: Machine, areas: readonly Area[]): ReturnType<typeof 
     engineBudgets,
     access: { host: config.host, port: config.port, publicPort: config.publicPort, token: config.apiToken },
   });
+}
+
+export function serveApi(m: Machine): ReturnType<typeof serve> {
+  const { config, real } = m;
+  const app = buildApp(m);
   const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
     const agents = [...new Set([...Object.keys(real), "verifying", "delivering", "shipping"])];
     console.log(
