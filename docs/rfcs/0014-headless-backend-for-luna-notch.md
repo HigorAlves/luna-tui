@@ -1,7 +1,7 @@
 # RFC 0014 — luna-tui as the headless backend for Luna Notch
 
 - **Author:** Higor Alves
-- **Status:** Proposed (2026-12-01)
+- **Status:** Proposed (2026-12-01); set to Accepted when this PR is merged
 - **Created:** 2026-12-01
 - **Supersedes:** [RFC 0004](./0004-harness-for-luna-notch.md)
 - **Discussion:** to come (the PR that adds this file)
@@ -50,7 +50,9 @@ In this RFC, "the backend" is the machine (`apps/machine`). The [contract](./001
 - A queue of user actions while the notch is offline. The notch refuses the action and gives the reason.
 - A copy of the TUI's planning chat (`t`) and foreman (`m`). Their routes go with the TUI.
 - New features in `apps/board`.
-- Per-stage Start prompts and card limits. The backend does not carry them. The notch's card limits go with the tickets domain (N-del). Whether its local Start prompts go is open (see User decisions).
+- Per-stage Start prompts on the backend. They stay in the notch, per Mac, for sessions that "Start on this Mac" starts. No pipeline run reads them.
+- Card limits. They go away with the notch's local board (N-del).
+- GitHub Enterprise. The backend works with github.com only. Enterprise accounts in the notch stop working when its local GitHub client is deleted (N-del).
 
 ## Who owns what
 
@@ -151,12 +153,16 @@ Sessions stay in the notch. Claude and Codex accept Luna's own tools without a p
 - Jira text now persists on the backend (`tickets.canonical`). The notch stored none.
 - A private thread's text is not kept in the truth files today (`conversation-truth.ts`). That stays.
 - Tokens are write-only over the API and are mode 0600 on disk.
-- **A session can read those files.** A session that runs commands as the user can read `~/.config/hardness/machine-api-token` and `$MACHINE_STATE_DIR/credentials`. Mode 0600 does not stop the same user. Compose mounts both from the host. Today the notch's secrets are in the Keychain. The privacy page says this.
+- Under compose the store is a Docker named volume that only the machine container mounts. A session cannot read it with `cat`. A process with Docker access still reaches it.
+- Under `pnpm dev` the store is files of mode 0600 in `$MACHINE_STATE_DIR/credentials`. A session that runs as the user can read them.
+- **The API token is readable.** It stays in `~/.config/hardness/machine-api-token`. A session that runs commands as the user can read it and call the API with it. It can then act through the backend, gates included, but no answer contains a secret.
+- The same holds for credentials in the environment, in legacy files and in `$MACHINE_STATE_DIR/mcp`, which stay where they are.
+- The privacy page says all of this. Today the notch's secrets are in the Keychain.
 - The notch rewrites its rules and its privacy page in its Slack PR. The App Store build shows the same text.
 
 ## What is removed, and when
 
-**RFC 0004's exclusions.** They are in `jiraOf` and `branchLinkOf` (`domain/jira-link.ts`), `detectJira`, `abort` and `autoApprovePlans` (`application/pipeline.ts`), `NotchTaskError` (`application/jira-tasks.ts`) and the four returns in `application/threads.ts`. #258 adds one more, in its automatic answers. They stay for rows with `source.kind: "notch"`, which gain no Jira or Slack write. New tickets have the kind `luna`, so no exclusion meets them. B5 and B6 add no exclusion and remove none. The code goes with the TUI, or later, when no open `notch` row is left.
+**RFC 0004's exclusions.** They are in `jiraOf` and `branchLinkOf` (`domain/jira-link.ts`), `detectJira`, `abort` and `autoApprovePlans` (`application/pipeline.ts`), `NotchTaskError` (`application/jira-tasks.ts`) and the four returns in `application/threads.ts`. #258 adds one more, in its automatic answers. They stay for rows with `source.kind: "notch"`, which gain no Jira or Slack write. New tickets have the kind `luna`, so no exclusion meets them. B5 and B6 keep them. `JiraSync` applies to tickets of any other source, and never to an old `notch` row. The code goes with the TUI, or later, when no open `notch` row is left.
 
 **After the user confirms (B8, last).** These go together, and not before:
 
@@ -166,7 +172,7 @@ Sessions stay in the notch. Claude and Codex accept Luna's own tools without a p
 - the CI `board` job, the board checks in `luna.yaml`, the Makefile and package scripts, the setup scripts, the docs and the site copy;
 - `stage.started`, `task.closed`, `artifacts.path`, `slack.items`, the old forms of the routes, and the synchronous routes that have a job.
 
-**In the notch (N-del).** The local clients, one PR per domain, after the user has proven that domain. The tickets PR also removes the card limits. The local Start prompts wait for the user's answer.
+**In the notch (N-del).** The local clients, one PR per domain, after the user has proven that domain. The tickets PR also removes the card limits. The local Start prompts stay. The GitHub PR ends the notch's Enterprise accounts.
 
 The machine's Jira, Slack and PR loops, and the MCP bridge, are not removed. RFC 0004's step 7 is void.
 
@@ -179,12 +185,12 @@ B1 fixes a gap first. `full-document.ts` and `openapi.test.ts` never pass `prDes
 | PR | Scope |
 |---|---|
 | B0 | This RFC, the RFC 0004 header, the "Keep the TUI's integrations" section of `CLAUDE.md` |
-| B1 Foundation | `main.ts` split into bootstrap modules, the settings and credential store, hot-swappable ports, `/capabilities`, the idempotency table, the stream, logs and artifacts, `make update`. Fixes: environment passthrough in `compose.yaml`, the MCP redirect port, `prWatch` independent of `MACHINE_GITHUB_PRS` |
+| B1 Foundation | `main.ts` split into bootstrap modules, the settings and credential store (a `credentials` volume in `compose.yaml`, a backup and restore note in the docs, no migration, `make down` keeps it), hot-swappable ports, `/capabilities`, the idempotency table, the stream, logs and artifacts, `make update`. Fixes: environment passthrough in `compose.yaml`, the MCP redirect port, `prWatch` independent of `MACHINE_GITHUB_PRS` |
 | B2 GitHub | `RoutedGitHub`, the account picks, the slug on node-id calls, own comments by the set of logins, the git credential helper |
 | B3 Tickets and planner | Budgets per ticket, project and day with raise; recipes; migrations, `domain/board-moves.ts`, `application/planner.ts`, session execution, batch, numbers, `task.repo`, the matrix of state and event |
 | B4 Inbox | `domain/inbox.ts` and `application/inbox.ts`, with the Rust tests ported as fixtures; notices deduplicated in Postgres |
-| B5 Jira | Several sites; issue detail, list, comment, transition, projects, statuses, import, mapping |
-| B6 Slack | Several workspaces; thread read, rules and VIPs as settings, retention |
+| B5 Jira | Several sites; issue detail, list, comment, transition, projects, statuses, import, mapping. The exclusions for `notch` rows stay |
+| B6 Slack | Several workspaces; thread read, rules and VIPs as settings, retention. The exclusions for `notch` rows stay |
 | B7 Ops areas | `/floor`, jobs as 202 beside the synchronous routes |
 | B8 Delete the TUI | Last, after the user confirms |
 
@@ -255,19 +261,17 @@ Rules for the pilot:
 8. **Ids that collide.** A Jira key or a Slack channel id repeats across sites and workspaces. A query that forgets the site would act on another ticket. Migrations and tests cover each key in the contract's table.
 9. **One failing site blanks the rest.** Today one refused token ends a pass for all. A test fails one site and one workspace and checks the others.
 10. **A budget that cannot be raised.** An approval does not lift the ceiling today. Without Raise, a ticket loops through escalation.
-11. **Readable secrets.** A session that can run commands as the user can read the machine token and the credential files. Luna never hands them over. That is not a boundary. The user decides whether to accept it.
-12. **A send with no known outcome.** A backend that stops between a send and its record answers `idempotency_pending`. A person decides, so a reply is never sent twice by itself.
-13. **Unverified, checked in wave 1.** Docker uid mapping on 0600 files, the sandboxed App Store network to loopback, and the test time in CI.
+11. **A readable API token.** A session that runs commands as the user can read the API token and call the backend as the notch does. Luna never hands it over. That is not a boundary. The user chose to leave the token where it is.
+12. **Docker access reaches the store.** A process that can run Docker can read the credentials volume. Under `pnpm dev` the same user can read the files.
+13. **A lost volume.** `docker compose down -v` or a volume prune deletes the credentials, and the Keychain copy is gone by then. The docs say how to back them up and restore them. A backup holds the secrets in the clear.
+14. **A send with no known outcome.** A backend that stops between a send and its record answers `idempotency_pending`. A person decides, so a reply is never sent twice by itself.
+15. **Unverified, checked in wave 1.** The owner and mode of the files in the named volume. The sandboxed App Store network to loopback. The test time in CI.
 
-## User decisions
+## Open questions
 
-These three are open. The rest of what is open is the contract's list "Frozen later".
-
-1. **GitHub Enterprise.** The wire carries a host in every repository. Only github.com works until the user asks for more.
-2. **Local Start prompts.** The backend does not carry them. The notch's own drive "Start on this Mac". They stay until the user answers.
-3. **Readable secrets.** See Privacy and risk 11. The user accepts it, or asks for a stronger store.
+What is open is the contract's list "Frozen later". Each row names the PR that freezes it.
 
 ## Verification
 
-- **Backend:** no secret in any response; a restart with an `in_session` ticket; a batch that fails as a whole; a hot swap under polling; one Jira site and one Slack workspace that fail while the others read; the same key on two sites; a raise that lets a paused ticket go on; a retry of a send after a stop; a PATCH of one field while another changes; a `reset` below the pruned `seq`; a redirect that gets no secret; a path traversal on artifacts; `openapi.json` against the mounted routes.
+- **Backend:** no secret in any response; credentials that outlive `make down` and `make up`; no stage container that mounts the volume; a restart with an `in_session` ticket; a batch that fails as a whole; a hot swap under polling; one Jira site and one Slack workspace that fail while the others read; the same key on two sites; a raise that lets a paused ticket go on; a retry of a send after a stop; a PATCH of one field while another changes; a `reset` below the pruned `seq`; a redirect that gets no secret; a path traversal on artifacts; `openapi.json` against the mounted routes.
 - **End to end:** credentials entered in Settings, then a PR read as the right account. A ticket from New to Done with its gates from the notch. A session that proposes three tickets, with one accepted card. `@LUNA-14` and a start verb, the PR reported, then a hand-off. Jira and Slack replies from the notch, with no duplicate from the old loops. With the backend stopped, the notch says so and nothing falls back.

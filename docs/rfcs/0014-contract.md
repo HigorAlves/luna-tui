@@ -17,7 +17,7 @@ What is not decided here is in one list at the end, "Frozen later". Nothing on t
 ### Addresses and repositories
 
 - A new contract carries no host path. Older fields (`repoPath`, `worktreePath`, `localPath`, `reposDir`) stay until their notch PR has moved off them.
-- A repository on the wire is `repo: "host/owner/name"`, for example `github.com/acme/app`. The host is there even while only github.com works.
+- A repository on the wire is `repo: "host/owner/name"`, for example `github.com/acme/app`. Only github.com works. The host is on the wire so that another one needs no new field.
 - A route with `{owner}/{name}` in its path takes `?host=`, with `github.com` as the default.
 - `task.repo` is the new field. B3 adds it. `repoPath` stays beside it.
 - A PR keeps `repo` as `owner/name`, its shape today, and gains `host`.
@@ -30,6 +30,7 @@ The shape is `{ error, message }`, as today. A conflict adds `current`, the item
 
 | Status | `error` | When |
 |---|---|---|
+| 400 | `unsupported_host` | a GitHub credential for a host other than github.com |
 | 401 | `token_required` | `/settings/credentials*` on a backend with no machine token |
 | 409 | `stale_seq` | a field that the PATCH names changed after `If-Match` |
 | 409 | `stale_rev` | a settings area changed after `If-Match` |
@@ -121,7 +122,8 @@ N1's `Mirror.conflicted` drops the edit today, so N1 changes it.
 - It is an ordinary ticket. The machine's clocks and its Jira and Slack rules apply to it, as the settings of each domain say.
 - Rows with `source.kind: "notch"` keep today's behaviour. They gain no Jira or Slack write, and `jiraKey` still only names the branch.
 - The exclusions for `notch` rows stay: `fromNotch`, `NotchTaskError`, `detectJira`, the Stop at a gate (`abort`), `autoApprovePlans`, and the third one of #258 (`machineAnswers` skips a `notch` task).
-- They are removed with the TUI (B8), or later, when no open `notch` row is left.
+- They are removed with the TUI (B8), or later, when no open `notch` row is left. B5 and B6 keep them.
+- `JiraSync` applies to a ticket of any other source, `luna` included. It never applies to an old `notch` row.
 
 ### `actions` and `moves`
 
@@ -364,11 +366,25 @@ A `*.changed` is an invalidation. The client reads the list again.
 - The precedence is the store, then the environment, then the legacy file.
 - A DELETE leaves a tombstone. The environment or a file never takes the place of a deleted credential.
 - A new value takes effect without a restart. The redactor learns it at once. `machineSecrets` reads the config today.
-- The files are in `$MACHINE_STATE_DIR/credentials`, mode 0600, written to a temporary file and renamed. `fileTokenStore` (`apps/machine/src/adapters/mcp/tokens.ts`) is the pattern.
+- Each file has mode 0600. The store writes a temporary file and renames it. `fileTokenStore` (`apps/machine/src/adapters/mcp/tokens.ts`) is the pattern.
+
+### Where the store is
+
+- Under compose the store is in a Docker named volume, `credentials`, mounted only into the `machine` container. It is not a folder of the user's home.
+- `MACHINE_CREDENTIALS_DIR` names the folder inside the container. Compose sets it to the mount.
+- Under `pnpm dev` the machine runs on the host. The store is then `$MACHINE_STATE_DIR/credentials`, with files of mode 0600 that the same user can read.
+- The two stores are separate. A credential entered in one is not in the other.
+- No stage, check or proxy container mounts the volume.
+- A session cannot read the volume as a file of the host. A process with Docker access still can, through `docker exec`, `docker cp` or a container that mounts it.
+- `make down` and `pnpm stop` run `docker compose down`, which keeps named volumes. Nothing in the repository may run it with `-v`.
+- The sweeps work under `$MACHINE_STATE_DIR` and never touch the store. Under `pnpm dev` no sweep removes `credentials`.
+- Nothing migrates. Credentials in the environment and in legacy files stay where they are and are read as before, until a person stores new ones.
+- The API token (`MACHINE_API_TOKEN`, or `~/.config/hardness/machine-api-token`) stays where it is.
+- The MCP tokens (`$MACHINE_STATE_DIR/mcp`) stay where they are.
 
 ### A credential is bound to its host
 
-- `host` is fixed by the kind: the GitHub host, the Jira site, `slack.com`. A PUT that changes it, with no new secret, clears the secret.
+- `host` is fixed by the kind: `github.com`, the Jira site, `slack.com`. A `github` credential with another host answers 400 `unsupported_host`. A PUT that changes it, with no new secret, clears the secret.
 - Test and loops send the secret only to that host, over https.
 - A request with a secret never follows a redirect. The Jira and Slack adapters use plain `fetch`, which follows them today.
 - A kind has a short list of its own extra hosts: `api.github.com` for github.com, `api.atlassian.com` for a Jira token with `cloudId`, and Slack's files and socket hosts.
@@ -520,9 +536,6 @@ Not decided here. Each PR freezes its row before the notch PR named starts.
 
 | Item | Frozen by | Before |
 |---|---|---|
-| GitHub Enterprise hosts. The wire carries `host` either way. **Open: the user decides** | user | N2 |
-| Whether the notch's local Start prompts go. **Open: the user decides** | user | N-del of tickets |
-| Acceptance of the readable files risk (RFC, Risks). **Open: the user decides** | user | B1 merges |
 | An Evidence comment by an account that the repository no longer uses | B2 | N2 |
 | How a pasted-token account works in a local session | B2 | N2 |
 | The window of the day budget: the trailing 24 hours (backend) or the calendar day (notch) | B3 | N3 |
