@@ -16,10 +16,11 @@ const CHECKS = [{ name: "lint", run: "pnpm run lint" }, { name: "typecheck", run
 
 interface Call { cwd: string; script: string; share?: unknown; at: number }
 
-function rig(opts: { pack?: (context: StageContext) => Promise<StageResult>; head?: (path: string) => string; answer?: (call: Call) => ExecResult | Promise<ExecResult>; noFresh?: boolean; execThrowsIn?: string } = {}) {
+function rig(opts: { pack?: (context: StageContext) => Promise<StageResult>; head?: (path: string) => string; answer?: (call: Call) => ExecResult | Promise<ExecResult>; noFresh?: boolean; execThrowsIn?: string; base?: string } = {}) {
   const calls: Call[] = [];
   const made: string[] = [];
   const removed: string[] = [];
+  const broughtBack: string[] = [];
   let clock = 0;
   const runner = verifyRunner({
     exec: async (_c, args, options) => {
@@ -35,6 +36,9 @@ function rig(opts: { pack?: (context: StageContext) => Promise<StageResult>; hea
     imageOf: async () => "sha256:image",
     policy: async () => ({ checks: CHECKS.map((c) => ({ ...c, minutes: 1 })) as never, services: {} }),
     headOf: async (path) => (opts.head ? opts.head(path) : COMMIT),
+    ...(opts.base
+      ? { baseline: { base: async () => "b".repeat(40), clone: async () => ({ path: "/card.base" }), remove: async () => {} } as never }
+      : {}),
     ...(opts.noFresh
       ? {}
       : {
@@ -44,13 +48,13 @@ function rig(opts: { pack?: (context: StageContext) => Promise<StageResult>; hea
               made.push(path);
               return { path, commit: COMMIT };
             },
-            bringBack: async () => ({ ok: true }),
+            bringBack: async (_card: string, path: string) => (broughtBack.push(path), { ok: true }),
             remove: async (path: string) => void removed.push(path),
           },
         }),
   });
   const context = { task: { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" }, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], signal: new AbortController().signal } as unknown as StageContext;
-  return { runner, context, calls, made, removed };
+  return { runner, context, calls, made, removed, broughtBack };
 }
 const scripts = (calls: Call[], cwd: string) => calls.filter((c) => c.cwd === cwd).map((c) => c.script);
 
@@ -101,6 +105,59 @@ describe("steady checks beside the review", () => {
     const result = await t.runner(t.context);
     expect(result.outcome).toBe("pass");
     expect(scripts(t.calls, "/card.verify-run1")).toEqual(["pnpm run lint", "pnpm run typecheck", "pnpm test"]);
+  });
+
+  // The reviewer's own test broke lint: the card's code was clean, its test is not on the branch, and Build was sent a failure it could not find.
+  const committed = (path: string) => (path.endsWith("steady") ? COMMIT : "c".repeat(40));
+  const lintRed = (stdout: string): ExecResult => ({ code: 1, stdout, stderr: "" });
+  const OLD = "old/a.ts:1:1 lint/imports ━━━━━━━━\n  × The imports are not sorted.\n";
+  const OWN = "test/reviewer.test.ts format ━━━━━━━━\n  × Formatter would have printed the following content:\n";
+  const MINE = "src/mine.ts:4:1 lint/unused ━━━━━━━━\n  × This variable is unused.\n";
+
+  it("answer for the card when only the reviewer's commit fails one: the stage passes, and the reviewer's tests are left out of the branch and said so", async () => {
+    const t = rig({ head: committed, answer: (call) => (call.script === "pnpm run lint" && call.cwd === "/card.verify-run1" ? lintRed(OWN) : ok) });
+    const result = await t.runner(t.context);
+    expect(result.outcome).toBe("pass");
+    expect(t.broughtBack).toEqual([]);
+    expect(result.detail!.reviewerTests).toMatchObject({ leftOut: true, checks: ["lint"] });
+    expect(result.findings).toMatchObject([{ severity: "nit", title: "the reviewer's own tests fail lint, so they were left out of the branch" }]);
+    expect(result.findings![0]!.body).toContain("test/reviewer.test.ts format");
+  });
+
+  it("answer for the card when the base is red too: the reviewer's own lines on top of it are not the change's", async () => {
+    const t = rig({
+      base: "red",
+      head: committed,
+      answer: (call) => (call.script !== "pnpm run lint" ? ok : lintRed(call.cwd === "/card.verify-run1" ? OLD + OWN : OLD)),
+    });
+    const result = await t.runner(t.context);
+    expect(result.outcome).toBe("pass");
+    expect(result.detail).toMatchObject({ redOnBase: [{ name: "lint" }], reviewerTests: { leftOut: true, checks: ["lint"] } });
+    expect(t.broughtBack).toEqual([]);
+  });
+
+  it("still fail the stage when the card's own code fails one, whatever the reviewer committed, with the lines only the change has first", async () => {
+    const t = rig({
+      base: "red",
+      head: committed,
+      answer: (call) => (call.script !== "pnpm run lint" ? ok : lintRed(call.cwd === "/card.verify-run1" ? OLD + MINE + OWN : call.cwd === "/card.base" ? OLD : OLD + MINE)),
+    });
+    const result = await t.runner(t.context);
+    expect(result.outcome).toBe("fail");
+    expect(result.findings).toMatchObject([{ title: "lint failed" }]);
+    const body = result.findings![0]!.body;
+    expect(body.startsWith("Only on this change")).toBe(true);
+    expect(body.split("\n\n")[0]).toContain("src/mine.ts");
+    expect(body).not.toContain("test/reviewer.test.ts");
+    expect(body.split("\n\n")[0]).not.toContain("old/a.ts");
+  });
+
+  it("bring the reviewer's tests back when its commit adds no failing line of its own", async () => {
+    const t = rig({ base: "red", head: committed, answer: (call) => (call.script === "pnpm run lint" ? lintRed(OLD) : ok) });
+    const result = await t.runner(t.context);
+    expect(result.outcome).toBe("pass");
+    expect(t.broughtBack).toEqual(["/card.verify-run1"]);
+    expect(result.detail!.reviewerTests).toBeUndefined();
   });
 
   it("go back to the review's clone when the second clone cannot run them, as if they had never started", async () => {

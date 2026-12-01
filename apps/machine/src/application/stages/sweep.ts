@@ -51,14 +51,18 @@ const NOTICE_LINE = /\bWARNING\s+no output files|Attention: Turborepo|telemetry|
  *  all warnings, and the implementer never saw which test failed). The failing lines come last, as the input to Build keeps the end of the text. */
 /** Terminal colour and cursor codes: a coloured `FAIL` reads `\u001b[41mFAIL`, which no word boundary finds (DISC-53's vitest output). */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the escape character is what is being removed.
-const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g;
+export const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g;
+
+/** The last lines kept before the failing lines, when there are any. */
+const KEPT_END = 20;
 
 export const tailOf = (text: string): string => {
   const lines = text.replace(ANSI, "").trimEnd().split("\n");
   const last = lines.slice(-TAIL_LINES);
   if (lines.length <= TAIL_LINES) return last.join("\n");
   // Each failing line with the one before it, where a linter or a runner names the file (Biome prints the path above its `×`).
-  const head = lines.slice(0, -TAIL_LINES);
+  // Up to the end that is kept below: a failing line between the two was in neither.
+  const head = lines.slice(0, -KEPT_END);
   const keep = new Set<number>();
   head.forEach((line, i) => {
     if (!FAILING_LINE.test(line) || LOGGED_LINE.test(line)) return;
@@ -79,7 +83,7 @@ export const tailOf = (text: string): string => {
   });
   const failing = [...keep].sort((a, b) => a - b).map((i) => head[i]!).slice(-FAILING_MAX * 3);
   if (failing.length === 0) return last.join("\n");
-  return [...last.slice(-20), "--- failing lines, from the whole output ---", ...failing].join("\n");
+  return [...last.slice(-KEPT_END), "--- failing lines, from the whole output ---", ...failing].join("\n");
 };
 
 /** The checks the sweep runs, in the repo's order: those whose `paths` cover a changed or impacted file (every one with paths when the change is unknown),
@@ -278,6 +282,8 @@ export interface SweepOutcome {
   status: "passed" | "failed" | "skipped";
   ran: string[];
   failed: Array<{ name: string; tail: string }>;
+  /** Each failed check's whole output, for the comparison with the base (`confirmOnBase`), which takes it off: `tail` is shortened. */
+  outputs?: Record<string, string>;
   note?: string;
   missingTool?: { cmd: string; tail: string };
   aborted?: boolean;
@@ -350,13 +356,18 @@ export async function runSweep(deps: SweepDeps, input: { worktree: string; repoP
   const final = again ?? run;
   const environmental: NonNullable<SweepOutcome["environmental"]> = [];
   const failed: SweepOutcome["failed"] = [];
+  const outputs: Record<string, string> = {};
   for (const r of reports) {
     if (r.ok) continue;
     const signature = signatureOf(retried.has(r.name) ? final : run, r.name);
     if (signature !== null) environmental.push({ name: r.name, cmd: r.cmd, signature, tail: r.tail, tries: retried.has(r.name) ? 2 : 1 });
-    else failed.push({ name: r.name, tail: r.tail });
+    else {
+      failed.push({ name: r.name, tail: r.tail });
+      const whole = (retried.has(r.name) ? final : run).ended?.[r.name]?.text;
+      if (whole) outputs[r.name] = whole;
+    }
   }
   const missingTool = again ? again.missingTool : run.missingTool;
   const log = [...run.log, ...(again?.log ?? [])];
-  return { status: failed.length > 0 || environmental.length > 0 ? "failed" : "passed", ran: reports.map((r) => r.name), failed, log, timings: reports.flatMap((r) => (r.ms === undefined ? [] : [{ name: r.name, ms: r.ms }])), ...(memoryRetry.length ? { memoryRetry } : {}), ...(environmental.length ? { environmental } : {}), ...(missingTool ? { missingTool } : {}), ...(run.aborted ? { aborted: true } : {}), ...(key ? { key } : {}) };
+  return { status: failed.length > 0 || environmental.length > 0 ? "failed" : "passed", ran: reports.map((r) => r.name), failed, ...(Object.keys(outputs).length > 0 ? { outputs } : {}), log, timings: reports.flatMap((r) => (r.ms === undefined ? [] : [{ name: r.name, ms: r.ms }])), ...(memoryRetry.length ? { memoryRetry } : {}), ...(environmental.length ? { environmental } : {}), ...(missingTool ? { missingTool } : {}), ...(run.aborted ? { aborted: true } : {}), ...(key ? { key } : {}) };
 }

@@ -300,6 +300,13 @@ describe("tailOf: a long check output keeps its failures", () => {
     expect(tail).toContain("ERROR run failed: command exited (1)");
   });
 
+  it("keeps a failing line wherever it is, the last 60 lines included", () => {
+    for (const at of [10, 250, 262, 270, 285, 295]) {
+      const out = [...noise.slice(0, at), " FAIL  src/forms/forms.service.test.ts > save", ...noise.slice(at)].join("\n");
+      expect(tailOf(out), `at ${at}`).toContain("FAIL  src/forms/forms.service.test.ts > save");
+    }
+  });
+
   it("keeps the line before each failing line, where a linter names the file (DISC-53: Biome's `×` lines carry no path)", () => {
     const biome = [...noise.slice(0, 100), "packages/domain/src/Task/index.ts:8:1 assist/source/organizeImports FIXABLE", "  × The imports and exports are not sorted.", ...noise.slice(100)].join("\n");
     const tail = tailOf(biome);
