@@ -97,6 +97,13 @@ export interface BuildWatchOptions {
   onHelperRequest?: (request: HelperRequest) => Promise<HelperAnswer>;
   onPickRequest?: (request: PickRequest) => Promise<PickAnswer>;
   onPickAck?: (request: PickAck) => Promise<PickDone>;
+  /**
+   * The run slot mailbox (RFC 0014): `checks/slot-request-<nonce>-<n>.json` is answered as `slot-answer-<nonce>-<n>.json` once the lease keeper has granted a slot
+   * (the handler's promise is the wait), and `slot-release-<nonce>-<n>.json` hands one back. They run on a chain of their own and a faster beat than the rest, so a release is
+   * never held behind a grant, a red judged or a slice handed in; each file is removed once read (a run asks often). A request already there when the watch starts is never answered.
+   */
+  onSlotRequest?: (request: SlotRequest) => Promise<SlotAnswer>;
+  onSlotRelease?: (request: SlotRelease) => Promise<void>;
   log?: (line: string) => void;
   /** Called on the first tick and then at most once per `aliveEvery` ms while the watch runs: the run is working. The interval does not tick while the host sleeps, so the gap before the next call is the sleep (Build's minutes count working time). */
   onAlive?: () => void;
@@ -104,6 +111,20 @@ export interface BuildWatchOptions {
   aliveEvery?: number;
   /** The no-progress stop (RFC 0014): once `minutes` of working time pass with nothing improved, `onStop` is called, once. 0 is off. `clock` is monotonic ms (`workingNow`, which does not run while the host sleeps). */
   noProgress?: { minutes: number; onStop: (stop: NoProgressStop) => void; clock?: () => number };
+}
+
+/** What the factory asks before a shell command that tests, builds or installs: the intent it read, for the row. */
+export interface SlotRequest {
+  nonce: string;
+  n: number;
+  intent: string;
+}
+/** The machine's answer: a slot was granted (`waitedMs` is the queue's time, not the run's working time), or the factory runs the command as it would without a slot. */
+export type SlotAnswer = { ok: true; waitedMs: number } | { ok: false; reason: string };
+/** One use of the lease given back. */
+export interface SlotRelease {
+  nonce: string;
+  n: number;
 }
 
 /** What `slice_delegate` leaves for the machine. */
@@ -202,6 +223,10 @@ export const MAX_MCP_REQUESTS = 60;
 export const MAX_HELPER_REQUESTS = 4;
 /** Pick requests (and acknowledgements) answered per run: each slice picks once, a retry or two more. */
 export const MAX_PICK_REQUESTS = 12;
+/** Slot requests answered per run: an agent tests often. Past it the factory runs commands as today. */
+export const MAX_SLOT_REQUESTS = 600;
+/** How often the slot mailbox is looked at at most: a release and a grant are not worth waiting out the stage's own beat. */
+const SLOT_EVERY_MS = 250;
 /** The most names of `checks/` one look reads. */
 const MAX_NAMES = 200;
 /** Looks at an unreadable request file before it is given up. */
@@ -210,6 +235,8 @@ const LOOP_REQUEST_NAME = /^loop-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const MCP_REQUEST_NAME = /^mcp-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const HELPER_REQUEST_NAME = /^helper-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const PICK_REQUEST_NAME = /^pick-request-([0-9a-f]{8})-(\d{1,4})\.json$/;
+const SLOT_REQUEST_NAME = /^slot-request-([0-9a-f]{8})-(\d{1,5})\.json$/;
+const SLOT_RELEASE_NAME = /^slot-release-([0-9a-f]{8})-(\d{1,5})\.json$/;
 const PICK_ACK_NAME = /^pick-ack-([0-9a-f]{8})-(\d{1,4})\.json$/;
 const COMMIT_ID = /^[0-9a-f]{40}$/;
 /** The longest message a helper request may carry: what `slice_delegate` accepts. */
@@ -476,6 +503,8 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     parse: (body: Record<string, unknown>, nonce: string, n: number) => R | null;
     handle: (request: R) => Promise<unknown>;
     capped: (request: R) => unknown;
+    /** The request file is removed once read: the mailbox is a bounded list of names, and this kind is asked for often. */
+    consume?: boolean;
   }): (() => Promise<void>) => {
     // The requests of an earlier container are in the folder when the watch starts: they are handled already, and never answered.
     const seenNames = new Set<string>(spec.on ? loopNames(checkNamesNow(options.outDir), spec.pattern).map((r) => r.name) : []);
@@ -502,6 +531,7 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
         queue.shift();
         handled += 1;
         if (text === null) continue;
+        if (spec.consume) await rm(join(options.outDir, "checks", name), { force: true }).catch(() => {});
         let request: R | null;
         try {
           const parsed = JSON.parse(text) as Record<string, unknown> | null;
@@ -592,6 +622,44 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     capped: () => ({ ok: false, reason: "too many pick acknowledgements in this run" }),
   });
 
+  const hasN = (body: Record<string, unknown>): boolean => typeof body.n === "number";
+  /** The run slot mailbox: grants (one at a time, each held until the keeper has a slot) and releases (their own queue, so a release never waits behind a grant). */
+  const slotGrants = queued<SlotRequest>({
+    on: !!options.onSlotRequest,
+    label: "slot",
+    pattern: SLOT_REQUEST_NAME,
+    answer: "slot-answer",
+    cap: MAX_SLOT_REQUESTS,
+    consume: true,
+    parse: (body, nonce, n) => (hasN(body) && typeof body.intent === "string" ? { nonce, n, intent: body.intent.slice(0, 40) } : null),
+    handle: (r) => options.onSlotRequest!(r),
+    capped: () => {
+      const refused: SlotAnswer = { ok: false, reason: "too many slot requests in this run" };
+      return refused;
+    },
+  });
+  const slotReleases = queued<SlotRelease>({
+    on: !!options.onSlotRelease,
+    label: "slot release",
+    pattern: SLOT_RELEASE_NAME,
+    answer: "slot-done",
+    cap: MAX_SLOT_REQUESTS,
+    consume: true,
+    parse: (body, nonce, n) => (hasN(body) ? { nonce, n } : null),
+    handle: async (r) => {
+      await options.onSlotRelease!(r);
+      return { ok: true };
+    },
+    capped: () => ({ ok: true }),
+  });
+  let slotChain: Promise<void> = Promise.resolve();
+  const slotTimer =
+    options.onSlotRequest || options.onSlotRelease
+      ? setInterval(() => {
+          slotChain = slotChain.then(() => (stopped ? undefined : slotReleases().then(slotGrants))).catch(() => {});
+        }, Math.min(options.every, SLOT_EVERY_MS))
+      : null;
+
   let lastAlive = Number.NEGATIVE_INFINITY;
   const timer = setInterval(() => {
     if (options.onAlive && !stopped && Date.now() - lastAlive >= (options.aliveEvery ?? 60_000)) {
@@ -612,7 +680,9 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     fact,
     async stop() {
       clearInterval(timer);
+      if (slotTimer) clearInterval(slotTimer);
       await tick;
+      await slotChain;
       // One last look: a slice committed just before the container exited is still pushed.
       await poll();
       await requests();

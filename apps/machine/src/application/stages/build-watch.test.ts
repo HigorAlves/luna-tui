@@ -1,6 +1,6 @@
 // The build watch follows an implementing run's /out while the container runs: a slice turned
 // committed is pushed as it lands, so a killed container never loses a green slice.
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -9,8 +9,8 @@ import { describe, expect, it } from "vitest";
 import type { CheckContext } from "@hardness/contracts";
 
 import { type Learned, tagged } from "../decision-truth.ts";
-import type { HelperAnswer, McpAnswer, PickAnswer } from "./build-watch.ts";
-import { type Decide, MAX_CARD_SEARCHES, MAX_HELPER_REQUESTS, MAX_LOOP_REQUESTS, MAX_MAILBOX_BYTES, MAX_MCP_REQUESTS, MAX_PICK_REQUESTS, MAX_REDS_PER_SLICE, MAX_SCOPE_REQUESTS, NOTE_TAIL, buildChecks, buildWatch, cardSearchAnswers, judgeRedCheck, loopAnswers, readMailbox, writeMailbox, writeMailboxFile } from "./build-watch.ts";
+import type { HelperAnswer, McpAnswer, PickAnswer, SlotAnswer } from "./build-watch.ts";
+import { type Decide, MAX_CARD_SEARCHES, MAX_HELPER_REQUESTS, MAX_LOOP_REQUESTS, MAX_MAILBOX_BYTES, MAX_MCP_REQUESTS, MAX_PICK_REQUESTS, MAX_REDS_PER_SLICE, MAX_SCOPE_REQUESTS, MAX_SLOT_REQUESTS, NOTE_TAIL, buildChecks, buildWatch, cardSearchAnswers, judgeRedCheck, loopAnswers, readMailbox, writeMailbox, writeMailboxFile } from "./build-watch.ts";
 
 const ledger = (slices: Array<{ id: number; status: string; commit?: string | null }>) =>
   JSON.stringify({ schema: 1, slices: slices.map((s) => ({ id: s.id, title: `slice ${s.id}`, status: s.status, commit: s.commit ?? null })) });
@@ -1031,4 +1031,88 @@ describe("the final scope check and a scenario test the formatter changed", () =
     const c = checks(out, null, { planPresent: true, scenarioTests, protectedPaths: [file], planned: ["apps/lambdas/evaluation/src"], git: { nameStatus: async () => `M\t${file}`, diff: async () => weaken } });
     expect((await c.finalFacts([])).weakened).toEqual(["S27"]);
   });
+});
+
+describe("the run slot mailbox", () => {
+  const NONCE = "5e6f7a8b";
+  const file = (out: string, name: string) => join(out, "checks", name);
+  const put = (out: string, name: string, body: object) => {
+    mkdirSync(join(out, "checks"), { recursive: true });
+    writeFileSync(file(out, name), JSON.stringify(body));
+  };
+  const granted: SlotAnswer = { ok: true, waitedMs: 0 };
+
+  it("answers a slot-request with the handler's answer, and removes the request it consumed", async () => {
+    const out = mkdtempSync(join(tmpdir(), "slot-watch-"));
+    const seen: unknown[] = [];
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, onSlotRequest: async (r) => (seen.push(r), granted), onSlotRelease: async () => {} });
+    put(out, `slot-request-${NONCE}-1.json`, { n: 1, intent: "test" });
+    expect(await waitFor(file(out, `slot-answer-${NONCE}-1.json`))).toEqual(granted);
+    await watch.stop();
+    expect(seen).toEqual([{ nonce: NONCE, n: 1, intent: "test" }]);
+    expect(existsSync(file(out, `slot-request-${NONCE}-1.json`))).toBe(false);
+  });
+
+  it("hands a release to its handler while an earlier request still waits for its slot: a release never waits behind a grant", async () => {
+    const out = mkdtempSync(join(tmpdir(), "slot-watch-"));
+    const released: number[] = [];
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, onSlotRequest: async () => (await gate, granted), onSlotRelease: async (r) => void released.push(r.n) });
+    put(out, `slot-request-${NONCE}-1.json`, { n: 1, intent: "test" });
+    await settle(30);
+    put(out, `slot-release-${NONCE}-1.json`, { n: 1 });
+    await settle(60);
+    expect(released).toEqual([1]);
+    open();
+    await watch.stop();
+  });
+
+  it("is not held up by a slow slice hand-in: the tick that awaits it is another chain", async () => {
+    const out = mkdtempSync(join(tmpdir(), "slot-watch-"));
+    writeFileSync(join(out, "ledger.json"), ledger([{ id: 1, status: "committed", commit: "abc" }]));
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: () => gate, onSlotRequest: async () => granted, onSlotRelease: async () => {} });
+    await settle(20);
+    put(out, `slot-request-${NONCE}-1.json`, { n: 1, intent: "build" });
+    expect(await waitFor(file(out, `slot-answer-${NONCE}-1.json`))).toEqual(granted);
+    open();
+    await watch.stop();
+  });
+
+  it("never answers a request an earlier container left, and skips a malformed one", async () => {
+    const out = mkdtempSync(join(tmpdir(), "slot-watch-"));
+    put(out, `slot-request-${NONCE}-1.json`, { n: 1, intent: "test" });
+    const seen: number[] = [];
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, onSlotRequest: async (r) => (seen.push(r.n), granted), onSlotRelease: async () => {} });
+    put(out, `slot-request-${NONCE}-2.json`, { n: 7, intent: "test" });
+    put(out, `slot-request-${NONCE}-3.json`, { n: 3, intent: { not: "a string" } });
+    put(out, `slot-request-${NONCE}-4.json`, { n: 4, intent: "package" });
+    await waitFor(file(out, `slot-answer-${NONCE}-4.json`));
+    await watch.stop();
+    expect(seen).toEqual([4]);
+    expect(existsSync(file(out, `slot-answer-${NONCE}-1.json`))).toBe(false);
+  });
+
+  it("answers past the cap with a refusal of its own, which the factory reads as 'run as today'", async () => {
+    const out = mkdtempSync(join(tmpdir(), "slot-watch-"));
+    const seen: number[] = [];
+    const watch = buildWatch({ outDir: out, every: 2, onCommitted: async () => {}, onSlotRequest: async (r) => (seen.push(r.n), granted), onSlotRelease: async () => {} });
+    for (let n = 1; n <= MAX_SLOT_REQUESTS + 1; n++) put(out, `slot-request-${NONCE}-${n}.json`, { n, intent: "test" });
+    // The factory removes an answer once it has read it; so does this.
+    let answered = 0;
+    let refused = 0;
+    for (let i = 0; i < 2000 && answered < MAX_SLOT_REQUESTS + 1; i++) {
+      for (const name of readdirSync(join(out, "checks")).filter((n) => n.startsWith("slot-answer-"))) {
+        if (JSON.parse(readFileSync(file(out, name), "utf8")).ok === false) refused += 1;
+        rmSync(file(out, name), { force: true });
+        answered += 1;
+      }
+      await settle(20);
+    }
+    await watch.stop();
+    expect(seen).toHaveLength(MAX_SLOT_REQUESTS);
+    expect(refused).toBe(1);
+  }, 60_000);
 });
