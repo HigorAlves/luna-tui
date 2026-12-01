@@ -163,7 +163,7 @@ export const TaskSchema = z
     hold: z.object({ kind: z.literal("budget"), scope: BudgetScope, spentUsd: z.number(), limitUsd: z.number() }).nullable(),
     completedAt: z.string().nullable(),
     actions: z.array(ItemAction),
-    moves: z.array(z.object({ to: z.enum(COLUMNS), allowed: z.boolean(), reason: z.string().nullable(), confirm: z.string().nullable() })),
+    moves: z.array(z.object({ to: z.enum(COLUMNS), allowed: z.boolean(), reason: z.string().nullable(), confirm: z.string().nullable(), needsReason: z.boolean() })),
     createdAt: z.string(),
     updatedAt: z.string(),
   })

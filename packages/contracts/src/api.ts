@@ -71,6 +71,8 @@ export interface TaskMove {
   allowed: boolean;
   reason: string | null;
   confirm: string | null;
+  /** It needs `reason` in the body: a note, such as why a ticket is sent back. */
+  needsReason: boolean;
 }
 
 /** The `create_card` entry contract of the v2.2 diagram: `NewTaskInput` with its optional sources,

@@ -41,6 +41,15 @@ describe("a move on the board", () => {
     expect(legal(facts("escalated", { resumeTo: "test_design", gate: gate("escalated") }))).toEqual([]);
   });
 
+  it("says which moves need a note, and only those that are allowed and send back", () => {
+    const needs = (f: BoardFacts) => movesOf(f).filter((m) => m.needsReason).map((m) => m.to);
+    expect(needs(facts("awaiting_design", { gate: gate("awaiting_design") }))).toEqual(["Build"]);
+    expect(needs(facts("awaiting_ship", { gate: gate("awaiting_ship") }))).toEqual(["Evidence"]);
+    expect(needs(facts("awaiting_approval", { gate: gate("awaiting_approval", { outcome: "conversation" }) }))).toEqual(["Triage"]);
+    for (const f of [facts("draft"), facts("implementing"), facts("in_session", { session: { stage: null } }), facts("awaiting_approval", { gate: gate("awaiting_approval") })]) expect(needs(f)).toEqual([]);
+    for (const state of TaskState.options) for (const m of movesOf(facts(state, { gate: gate(state) }))) expect(m.needsReason).toBe(m.command?.kind === "decide" && m.command.needsReason);
+  });
+
   it("refuses a split, a question and the context gate: they are answered in the ticket", () => {
     for (const outcome of ["split", "split_failed"]) expect(legal(facts("awaiting_approval", { gate: gate("awaiting_approval", { outcome }) }))).toEqual([]);
     expect(legal(facts("awaiting_answers", { gate: gate("awaiting_answers") }))).toEqual([]);

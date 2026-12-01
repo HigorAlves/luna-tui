@@ -324,7 +324,7 @@ describe("POST /tasks/{id}/move", () => {
 
   it("starts a draft, and says why another column is not a move", async () => {
     const t = await w.ticket();
-    expect(t.moves.find((m) => m.to === "Triage")).toEqual({ to: "Triage", allowed: true, reason: null, confirm: null });
+    expect(t.moves.find((m) => m.to === "Triage")).toEqual({ to: "Triage", allowed: true, reason: null, confirm: null, needsReason: false });
     const refused = await move(t, { to: "Build" });
     expect(refused).toMatchObject({ status: 409, body: { error: "illegal_move", message: t.moves.find((m) => m.to === "Build")!.reason, current: { id: t.id, state: "draft" } } });
     expect((await move(t, { to: "Nowhere" })).status).toBe(400);
@@ -346,6 +346,7 @@ describe("POST /tasks/{id}/move", () => {
     const ship = (await move(t, { to: "Build", gate: t.gate!.id })).body;
     expect(ship.state).toBe("awaiting_ship");
     expect(await move(t, { to: "Evidence", gate: ship.gate.id, reason: "again" })).toMatchObject({ status: 409, body: { error: "stale_seq", current: { state: "awaiting_ship" } } });
+    expect(ship.moves.find((m: { to: string }) => m.to === "Evidence")).toMatchObject({ allowed: true, needsReason: true });
     expect(await move(ship, { to: "Evidence", gate: ship.gate.id })).toMatchObject({ status: 400, body: { error: "reason_required" } });
     // A plan edit in between does not make a move stale.
     await w.call("PATCH", `/tasks/${t.id}/plan-fields`, { day: "2026-12-02" }, w.at(ship.seq));
