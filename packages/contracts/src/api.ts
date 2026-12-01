@@ -833,6 +833,8 @@ export interface Metrics {
     waitingOnYou: number;
     running: number;
     queued: number;
+    /** Open tickets a session on someone's Mac works: neither waiting, running nor queued here. */
+    inSession: number;
   };
   cycleTimeMs: {
     /** Created to closed, for tasks closed in the window. */

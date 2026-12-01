@@ -241,6 +241,7 @@ export async function computeMetrics(db: DataSource, options: MetricsOptions): P
     waitingOnYou: open.filter((t) => waitsOnPerson(t.state as TaskState, t.gate_open)).length,
     running: open.filter((t) => (RUNNING.has(t.state) || (RUN_OR_GATE.has(t.state) && !t.gate_open)) && !t.queued).length,
     queued: open.filter((t) => t.queued).length,
+    inSession: open.filter((t) => (t.state as TaskState) === "in_session").length,
   };
 
   // Stage durations.

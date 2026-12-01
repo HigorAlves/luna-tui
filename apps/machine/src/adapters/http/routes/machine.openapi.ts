@@ -217,7 +217,7 @@ export const resumeRoute = createRoute({
 const StatsSchema = z.object({ median: z.number().nullable(), p90: z.number().nullable() });
 const FlowCountSchema = z.object({ value: z.number().nullable(), n: z.number() });
 const FlowStatsSchema = StatsSchema.extend({ n: z.number() });
-const TaskCountsSchema = z.object({ created: z.number(), closed: z.number(), open: z.number(), waitingOnYou: z.number(), running: z.number(), queued: z.number() });
+const TaskCountsSchema = z.object({ created: z.number(), closed: z.number(), open: z.number(), waitingOnYou: z.number(), running: z.number(), queued: z.number(), inSession: z.number() });
 
 export const MetricsSchema = z
   .object({

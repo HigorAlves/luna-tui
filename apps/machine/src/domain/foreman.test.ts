@@ -23,6 +23,12 @@ describe("buildForemanBoard", () => {
     expect(ForemanContext.shape.board.safeParse(out).success).toBe(true);
   });
 
+  it("shows a ticket a session holds as an open card where the session is, with nothing to answer", () => {
+    const out = board([task("held", { state: "in_session", execution: "session", session: { stage: "Verify" } as TaskRow["session"] })]);
+    expect(out.cards[0]).toMatchObject({ id: "held", state: "in_session", column: "Verify", gate: null, escalation: null, questions: [] });
+    expect(ForemanContext.shape.board.safeParse(out).success).toBe(true);
+  });
+
   it("caps the board at 60 cards", () => {
     const many = Array.from({ length: 75 }, (_, i) => task(`t${i}`, { updatedAt: new Date(2026, 10, 1, 0, i) }));
     const out = board(many);

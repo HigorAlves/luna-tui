@@ -10,7 +10,7 @@ import type { CloneStatus, PrAction, PrActivity, PrSnapshot, PullRequest, Stream
 import { HOST_GIT } from "../adapters/git/worktree.ts";
 import { type ExecResult, exec as realExec } from "../adapters/process/exec.ts";
 import { activityOf, digestOf, redAfter } from "../domain/pr-activity.ts";
-import { type PrNode, actionsOf, carriedSplit, fromGraphQl, splitOf, summarizeChecks } from "../domain/pull-request.ts";
+import { type PrNode, actionsOf, carriedSplit, fromGraphQl, splitOf, summarizeChecks, worksOnPr } from "../domain/pull-request.ts";
 import { type GitHub, GitHubError, type PrSearchHit, messageOf } from "./github.ts";
 import { PrBusyError } from "./pr-tasks.ts";
 
@@ -416,7 +416,7 @@ export class GitHubPulls implements PullsPort {
     if (!pr) throw new NoPullError(repo, number);
     if (!pr.mine) throw new NotYoursError(repo, number);
     // A card only watching the PR (`pr_watch`) runs nothing: it hears the close and ends, as the menu says.
-    if (pr.task && pr.task.state !== "pr_watch") throw new PrBusyError(repo, number, pr.task.id);
+    if (pr.task && worksOnPr(pr.task.state)) throw new PrBusyError(repo, number, pr.task.id);
     await this.options.github.closePr(repo, number);
     await this.pollAfterChange();
   }
