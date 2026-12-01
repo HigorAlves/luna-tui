@@ -68,7 +68,7 @@ export const handoffRoute = createRoute({
 });
 
 const BUDGETS = ["Budgets"];
-const BudgetSchema = Budget.openapi("Budget");
+const BudgetSchema = Budget;
 const BudgetParams = z.object({ scope: z.string().openapi({ param: { name: "scope", in: "path" }, example: "project" }), id: z.string().openapi({ param: { name: "id", in: "path" }, description: "A task id, a project id or `today`" }) });
 export const listBudgetsRoute = createRoute({ operationId: "listBudgets", method: "get", path: "/budgets", tags: BUDGETS, summary: "The budgets", description: "The day's (the trailing 24 hours), each project's (the calendar month in the planner's time zone), each ticket's that has its own and each repository's that has one. A limit a person set wins over the environment's.", responses: { 200: jsonContent(z.object({ budgets: z.array(BudgetSchema) }), "The budgets"), ...errorResponses() } });
 export const setBudgetRoute = createRoute({ operationId: "setBudget", method: "put", path: "/budgets/{scope}/{id}", tags: BUDGETS, summary: "Set a budget", description: "Null clears it. 409 `stale_rev` with `current`. A repository's is read-only.", request: { params: BudgetParams, headers: RevHeader, ...jsonBody(SetBudgetInput) }, responses: { 200: jsonContent(BudgetSchema, "The budget"), ...errorResponses(400, 404, 409, 428) } });

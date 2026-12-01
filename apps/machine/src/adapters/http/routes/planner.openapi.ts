@@ -54,8 +54,8 @@ export const removePlannerRoute = createRoute({
   responses: { 204: { description: "Removed" }, ...errorResponses(400, 404) },
 });
 
-const CommentSchema = Comment.openapi("Comment");
-const SubtaskSchema = Subtask.openapi("Subtask");
+const CommentSchema = Comment;
+const SubtaskSchema = Subtask;
 const CommentBody = z.object({ id: z.uuid().optional(), body: z.string(), kind: CommentKind.optional(), author: CommentAuthor.optional(), name: z.string().nullable().optional() }).openapi("NewComment");
 const CommentParams = TaskIdParams.extend({ commentId: z.string().openapi({ param: { name: "commentId", in: "path" } }) });
 const SubtaskParams = TaskIdParams.extend({ subtaskId: z.string().openapi({ param: { name: "subtaskId", in: "path" } }) });
