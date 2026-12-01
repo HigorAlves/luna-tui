@@ -776,18 +776,18 @@ export class Pipeline {
   }
 
   /**
-   * A Slack thread about this card: its permalink goes into `links` (key `slack:<channel>:<root ts>`) and its author into `followers`. It is never added to
+   * A Slack thread about this card: its permalink goes into `links` (key `slack:<team>:<channel>:<root ts>`; with no team on a row from before several workspaces) and its author into `followers`. It is never added to
    * `sources`: that would change who can see the card and where it posts. Answers the card's priority when its record has one. Logs ids only.
    */
-  async attachThread(id: string, thread: { channel: string; ts: string; permalink: string; authorId: string }): Promise<{ priority: "P0" | "P1" | "P2" | "P3" | null }> {
+  async attachThread(id: string, thread: { workspace?: string; channel: string; ts: string; permalink: string; authorId: string }): Promise<{ priority: "P0" | "P1" | "P2" | "P3" | null }> {
     const task = await this.get(id);
     const card = cardOf(task);
-    const key = `slack:${thread.channel}:${thread.ts}`;
+    const key = `slack:${thread.workspace ? `${thread.workspace}:` : ""}${thread.channel}:${thread.ts}`;
     const links = key in card.links || Object.keys(card.links).length >= MAX_LINKS ? card.links : { ...card.links, [key]: thread.permalink.slice(0, 2000) };
     const author = thread.authorId.replace(/[^\p{L}\p{N}@/._-]/gu, "").slice(0, 120);
     const followers = !author || card.followers.includes(author) || card.followers.length >= MAX_FOLLOWERS ? card.followers : [...card.followers, author];
     await this.store.updateTask(id, { card: { ...card, links, followers } });
-    await this.log(id, "conversation.attached", { channel: thread.channel, ts: thread.ts });
+    await this.log(id, "conversation.attached", { ...(thread.workspace ? { workspace: thread.workspace } : {}), channel: thread.channel, ts: thread.ts });
     const priority = (task.record as { urgencyDetail?: { priority?: string } } | null)?.urgencyDetail?.priority;
     return { priority: priority === "P0" || priority === "P1" || priority === "P2" || priority === "P3" ? priority : null };
   }

@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { filledMarkdown } from "../domain/questionnaire.ts";
 import type { SlackItemRow } from "../domain/slack-item.ts";
+import { rootTsOf } from "../domain/slack-ref.ts";
 import { textFileRefusal } from "../domain/text-file.ts";
 import { COMPLIANCE_DIR, type ComplianceDrafts, DraftNotFoundError, DraftStatusError } from "./compliance-drafts.ts";
 import type { Jira, JiraIssue } from "./jira.ts";
@@ -32,14 +33,15 @@ const Source = z.object({
   source: z.enum(["slack", "jira"]),
   requester: z.string().nullable(),
   /** The target that takes the filled text back to where the questionnaire came from. */
-  reply: z.union([z.object({ kind: z.literal("slack_thread"), channel: z.string(), ts: z.string() }), z.object({ kind: z.literal("jira_comment"), key: z.string() })]),
+  reply: z.union([z.object({ kind: z.literal("slack_thread"), channel: z.string(), ts: z.string(), workspace: z.string().optional() }), z.object({ kind: z.literal("jira_comment"), key: z.string() })]),
   /** What names the repository: the item's own text and the file's name, never the file's body. */
   hint: z.string(),
 });
 type Source = z.infer<typeof Source>;
 
 export interface QuestionnairesDeps {
-  slack: Pick<Slack, "downloadFile">;
+  /** Where a thread's files are read; a function answers the port of the row's own workspace. */
+  slack: Pick<Slack, "downloadFile"> | ((workspace: string | null) => Pick<Slack, "downloadFile">);
   jira: Pick<Jira, "attachments" | "downloadAttachment">;
   wiki: Pick<Wiki, "readPages">;
   drafts: Pick<ComplianceDrafts, "open" | "get">;
@@ -107,10 +109,11 @@ export class Questionnaires {
       if (await this.deps.drafts.get(id)) return null;
       const files = (row.conversation?.history ?? []).flatMap((m) => m.attachments);
       let file: { name: string; text: string } | null = null;
+      const slack = typeof this.deps.slack === "function" ? this.deps.slack(row.workspace ?? null) : this.deps.slack;
       for (const f of files) {
         if (textFileRefusal(f.name, "", null)) continue;
         try {
-          file = await this.deps.slack.downloadFile(f.id);
+          file = await slack.downloadFile(f.id);
           break;
         } catch (error) {
           this.log(`questionnaires: ${id}: ${f.name}: ${error instanceof Error ? error.message : String(error)}`);
@@ -122,7 +125,7 @@ export class Questionnaires {
         markdown: (file?.text ?? row.text).slice(0, MARKDOWN_CAP),
         source: "slack",
         requester: row.author.name,
-        reply: { kind: "slack_thread", channel: row.channel.id, ts: row.id.split(":")[1] ?? row.slackTs },
+        reply: { kind: "slack_thread", channel: row.channel.id, ts: rootTsOf(row.id, row.slackTs), ...(row.workspace ? { workspace: row.workspace } : {}) },
         hint: `${row.text}\n${file?.name ?? ""}`,
       };
       return await this.build(id, source, null);

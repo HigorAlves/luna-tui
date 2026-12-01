@@ -68,7 +68,7 @@ export type Outcome = "sent_as_drafted" | "edited" | "ignored" | "expired";
 export class ConversationDrafts {
   constructor(
     private readonly store: DraftStore,
-    private readonly options: { expiryHours: (channel: string) => number; now?: () => Date },
+    private readonly options: { expiryHours: (channel: string, workspace: string | null) => number; now?: () => Date },
   ) {}
 
   private now(): Date {
@@ -79,7 +79,7 @@ export class ConversationDrafts {
   async open(input: DraftInput): Promise<DraftRow> {
     const now = this.now();
     const { workspace, ...rest } = input;
-    const row: DraftRow = { ...rest, ...(workspace ? { workspace } : {}), id: crypto.randomUUID(), status: "waiting", original: null, createdAt: now, expiresAt: new Date(now.getTime() + this.options.expiryHours(input.channel) * 3_600_000), decidedAt: null, history: [] };
+    const row: DraftRow = { ...rest, ...(workspace ? { workspace } : {}), id: crypto.randomUUID(), status: "waiting", original: null, createdAt: now, expiresAt: new Date(now.getTime() + this.options.expiryHours(input.channel, workspace ?? null) * 3_600_000), decidedAt: null, history: [] };
     await this.store.transaction(input.thread, async (tx) => {
       const old = await tx.waiting(input.thread);
       if (old) await tx.update(old.id, { status: "superseded", decidedAt: now, history: [...old.history, { at: now.toISOString(), did: "superseded" }] });

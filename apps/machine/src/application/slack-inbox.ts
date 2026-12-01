@@ -142,6 +142,11 @@ export class AlreadyTaskError extends Error {
   }
 }
 
+/** A ticket made from a Slack item by a person's tap: what today's call takes, and the thread it came from, for the new contract's own source. */
+export interface SlackTickets {
+  create(ticket: { task: NewTask; by: "person"; thread: { workspace: string | null; channel: string; root: string; permalink: string } }): Promise<TaskRow>;
+}
+
 export interface SlackInboxOptions {
   slack: Slack;
   /** null: agents off, or no credential or runner image; items stay `triage: null`. */
@@ -155,6 +160,8 @@ export interface SlackInboxOptions {
   /** The PR inbox's view of a PR named in a message, if it is in there. */
   linkPr: (refs: { repo: string; number: number }[]) => SlackItem["linked"]["pr"];
   createTask: (input: NewTask) => Promise<TaskRow>;
+  /** The tickets contract (RFC 0014): a ticket of source kind `luna`, made by a person. Absent: `createTask`, as before. */
+  tickets?: SlackTickets;
   /** `MACHINE_SLACK_MARK_READ=on`: done also moves your read cursor in Slack. */
   markRead: boolean;
   rulesPath: string;
@@ -168,7 +175,7 @@ export interface SlackInboxOptions {
   /** `MACHINE_SLACK_SCOPE`; unset is `opted_in`. */
   scope?: SlackScope;
   /** The channels repositories claim in `conversation.channels`; unset claims none. */
-  claims?: ChannelClaims;
+  claims?: Pick<ChannelClaims, "refresh" | "repoOf" | "claimed" | "configOf">;
   /** The Conversation Machine's chain. Without it (agents off) every item takes the `slack_triage` path as before. */
   assessor?: { assess(row: SlackItemRow): Promise<Assessed> };
   /** The reply draft written after the relation: stored in `triage.draft`, never posted. A failing run retries the chain. */
@@ -306,7 +313,7 @@ export class SlackInbox implements SlackInboxPort {
   private readTo: string | null = null;
   private restored = false;
   private generation = 0;
-  private readonly claims: ChannelClaims;
+  private readonly claims: NonNullable<SlackInboxOptions["claims"]>;
   /** The conversations a person opted in, as of the last poll. */
   private opted = new Set<string>();
 
@@ -1387,11 +1394,11 @@ export class SlackInbox implements SlackInboxPort {
       const c = stored ?? emptyConversation(row.channel);
       const priority = c.classification?.priority ?? row.triage?.priority;
       const confidence = c.classification?.confidence;
-      const task = await this.options.createTask({
+      const task = await this.makeTicket(row, {
         title: input.title ?? candidate.title,
         description: c.private ? candidate.text : `From Slack: @${row.author.name} in ${where}${row.permalink ? ` · ${row.permalink}` : ""}\n\n${candidate.text}`,
         repoPath: input.repoPath ?? c.repo ?? null,
-        source: { kind: "slack", channel: row.channel.id, ts: row.slackTs, permalink: row.permalink },
+        source: { kind: "slack", channel: row.channel.id, ts: row.slackTs, permalink: row.permalink, ...(row.workspace ? { workspace: row.workspace } : {}) },
         reporter: { id: row.author.id, name: row.author.name, channel: "slack" },
         originMachine: "conversation",
         hints: { ...(c.classification ? { kind: c.classification.kind } : {}), ...(priority ? { urgency: priority } : {}), ...(confidence !== undefined ? { confidence } : {}) },
@@ -1407,15 +1414,20 @@ export class SlackInbox implements SlackInboxPort {
       ...(context.length > 0 ? [...context, ">"] : []),
       `> @${row.author.name}: ${maskPii(row.text).replace(/\n/g, "\n> ")}`,
     ].join("\n");
-    const task = await this.options.createTask({
+    const task = await this.makeTicket(row, {
       title: input.title ?? maskPii(row.triage?.summary ?? firstLine(row.text)),
       description,
       repoPath: input.repoPath ?? null,
-      source: { kind: "slack", channel: row.channel.id, ts: row.slackTs, permalink: row.permalink },
+      source: { kind: "slack", channel: row.channel.id, ts: row.slackTs, permalink: row.permalink, ...(row.workspace ? { workspace: row.workspace } : {}) },
       reporter: { id: row.author.id, name: row.author.name, channel: "slack" },
     });
     await this.saveAndPublish({ ...row, linked: { ...row.linked, taskId: task.id } });
     return task;
+  }
+
+  /** The one place a ticket is made from an item: through the tickets contract once it is wired, else as before. */
+  private makeTicket(row: SlackItemRow, task: NewTask): Promise<TaskRow> {
+    return this.options.tickets ? this.options.tickets.create({ task, by: "person", thread: { workspace: row.workspace ?? null, channel: row.channel.id, root: rootTsOf(row.id, row.slackTs), permalink: row.permalink } }) : this.options.createTask(task);
   }
 
   async watches(): Promise<SlackWatch[]> {

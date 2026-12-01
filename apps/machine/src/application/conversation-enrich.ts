@@ -20,7 +20,7 @@ export interface EnrichDeps {
   /** `Pipeline.claimedRepoCandidates`: the repository's ticket-sourced cards, asked for only in a channel it claims. */
   claimedCandidates(repo: string): Promise<Array<Candidate & { otherSource: TicketMark }>>;
   /** The repository whose `luna.yaml` lists the channel (`ChannelClaims.repoOf`). */
-  claimedBy(channel: string): string | null;
+  claimedBy(channel: string, workspace: string | null): string | null;
 }
 
 export interface ShortlistEntry {
@@ -53,9 +53,9 @@ export async function enrichConversation(row: SlackItemRow, deps: EnrichDeps, no
   const title = info?.title ? flat(info.title, 120) : null;
 
   const repo = conversation?.repo ?? null;
-  const source: TaskSource = { kind: "slack", channel: row.channel.id, ts: row.threadTs ?? row.slackTs, permalink: row.permalink };
+  const source: TaskSource = { kind: "slack", channel: row.channel.id, ts: row.threadTs ?? row.slackTs, permalink: row.permalink, ...(row.workspace ? { workspace: row.workspace } : {}) };
   const own = repo ? await deps.candidates(repo, source).catch((): Candidate[] => []) : [];
-  const claimed = repo && !conversation?.private && deps.claimedBy(row.channel.id) === repo ? await deps.claimedCandidates(repo).catch(() => []) : [];
+  const claimed = repo && !conversation?.private && deps.claimedBy(row.channel.id, row.workspace ?? null) === repo ? await deps.claimedCandidates(repo).catch(() => []) : [];
   const marks = new Map(claimed.map((c) => [c.id, c.otherSource]));
   const pool = [...new Map([...own, ...claimed].map((c) => [c.id, c])).values()];
 

@@ -183,6 +183,6 @@ export function sameSource(a: unknown, b: TaskSource): boolean {
   const x = a as Record<string, unknown>;
   if (b.kind === "jira") return x.kind === "jira" && x.key === b.key;
   if (b.kind === "github") return x.kind === "github" && x.repo === b.repo && x.number === b.number;
-  if (b.kind === "slack") return x.kind === "slack" && x.channel === b.channel && x.ts === b.ts;
+  if (b.kind === "slack") return x.kind === "slack" && x.channel === b.channel && x.ts === b.ts && (!x.workspace || !b.workspace || x.workspace === b.workspace);
   return false;
 }

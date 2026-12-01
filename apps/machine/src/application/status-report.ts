@@ -68,7 +68,7 @@ export interface StatusReportDeps {
   /** The home wiki the page is written to. */
   wikiRepo: string;
   /** The channel the summary is posted to; null leaves the draft with the wiki target alone. */
-  slackChannel: string | null;
+  slackChannel: string | null | (() => { workspace: string; channel: string } | null);
   day: StatusDay;
   stateDir: string;
   log?: (line: string) => void;
@@ -123,6 +123,7 @@ export class StatusReport {
       capacity,
     });
     const answer = StatusReportAnswer.parse(await this.deps.write(facts));
+    const slack = typeof this.deps.slackChannel === "function" ? this.deps.slackChannel() : this.deps.slackChannel ? { channel: this.deps.slackChannel } : null;
     return this.deps.drafts.open({
       id: `status_report:${week}`,
       kind: "status_report",
@@ -132,7 +133,7 @@ export class StatusReport {
       summary: answer.headline,
       text: statusPage(week, answer, facts),
       // The wiki first: a failure after the Slack post would leave a link to a page that is not there.
-      targets: [{ kind: "wiki" as const, repo: this.deps.wikiRepo, path: statusPath(week) }, ...(this.deps.slackChannel ? [{ kind: "slack_channel" as const, channel: this.deps.slackChannel }] : [])],
+      targets: [{ kind: "wiki" as const, repo: this.deps.wikiRepo, path: statusPath(week) }, ...(slack ? [{ kind: "slack_channel" as const, ...slack }] : [])],
     });
   }
 
