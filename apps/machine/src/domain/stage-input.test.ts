@@ -623,6 +623,10 @@ describe("limitsFor: a card's size grows its stages' turns and time", () => {
     // A cap, and only the pack that answers requests: nothing else reads the count.
     expect(limitsFor({ pack: "addressing", approvals: [], requests: 200 })).toMatchObject({ maxTurns: 360, by: "requests×6" });
     expect(limitsFor({ pack: "triage", approvals: [], requests: 16 })).toMatchObject({ maxTurns: 12, by: "default" });
+    // A re-plan that carries a whole review: the planner and the test designer get the same steps.
+    expect(limitsFor({ pack: "plan", approvals: [], requests: 17 })).toEqual({ maxTurns: 360, timeoutMs: 120 * 60_000, by: "requests×6" });
+    expect(limitsFor({ pack: "test_design", approvals: [], requests: 4 })).toMatchObject({ by: "requests×2" });
+    expect(limitsFor({ pack: "plan", approvals: [] })).toMatchObject({ maxTurns: 60, by: "default" });
     expect(limitsFor({ pack: "addressing", approvals: [], requests: 16, repo: { addressing: { maxTurns: 80 } } })).toMatchObject({ maxTurns: 80, by: "luna.yaml" });
   });
   it("lets the repo's limits win over the scaling, per field", () => {

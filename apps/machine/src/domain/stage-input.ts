@@ -73,7 +73,10 @@ export function sizeLinesOf(slices: readonly unknown[] | undefined, approvals: r
 const REQUESTS_PER_STEP = 3;
 const REQUEST_STEPS_MAX = 6;
 
-/** `requests`: how many review requests an addressing round answers (the threads it is given); no other pack reads it. */
+/** The packs whose work grows with the requests of a review: the fix round that answers them, and the planner and test designer of a re-plan that carries them. */
+const REQUEST_SCALED: ReadonlySet<PackId> = new Set<PackId>(["addressing", "plan", "test_design"]);
+
+/** `requests`: how many review requests the run answers (a fix round's threads, a re-plan's requests); only `REQUEST_SCALED` packs read it. */
 export function limitsFor(opts: { pack: PackId; slices?: readonly unknown[]; approvals: readonly ApprovalRow[]; repo?: Partial<Record<PackId, RepoLimit>>; requests?: number }): AppliedLimits {
   const { pack } = opts;
   const base = PACK_LIMITS[pack];
@@ -81,7 +84,7 @@ export function limitsFor(opts: { pack: PackId; slices?: readonly unknown[]; app
   if (own && (own.maxTurns !== undefined || own.minutes !== undefined)) {
     return { maxTurns: own.maxTurns ?? base.maxTurns, timeoutMs: own.minutes !== undefined ? own.minutes * MINUTE : base.timeoutMs, by: "luna.yaml" };
   }
-  const steps = pack === "addressing" ? Math.min(Math.max(Math.ceil((opts.requests ?? 1) / REQUESTS_PER_STEP), 1), REQUEST_STEPS_MAX) : 1;
+  const steps = REQUEST_SCALED.has(pack) ? Math.min(Math.max(Math.ceil((opts.requests ?? 1) / REQUESTS_PER_STEP), 1), REQUEST_STEPS_MAX) : 1;
   if (steps > 1) return { maxTurns: base.maxTurns * steps, timeoutMs: base.timeoutMs * steps, by: `requests×${steps}` };
   const sliceBudget = budgetFor(pack, opts.slices?.length ?? 0);
   const sizeFactor = SIZE_SCALED_PACKS.has(pack) ? sizeScale(sizeLinesOf(opts.slices, opts.approvals)) : 1;
@@ -273,7 +276,7 @@ export function buildStageInput(opts: {
   const plan = approved && spec ? { ...approved, designSpec: spec } : approved;
   // The test designer is never shown the slices, but its budget still reads their size.
   const sized = opts.plan?.slices ?? plan?.slices;
-  const scaled = limitsFor({ pack, ...(sized ? { slices: sized } : {}), approvals, ...(opts.limitsConfig ? { repo: opts.limitsConfig } : {}), ...(opts.threads ? { requests: opts.threads.threads.length } : {}) });
+  const scaled = limitsFor({ pack, ...(sized ? { slices: sized } : {}), approvals, ...(opts.limitsConfig ? { repo: opts.limitsConfig } : {}), ...(opts.threads ? { requests: opts.threads.threads.length } : opts.plan?.replan?.requests?.length ? { requests: opts.plan.replan.requests.length } : {}) });
   const { maxTurns } = scaled;
   // Build's budget: a run never outlives the minutes the card has left.
   const timeoutMs = opts.budgetMinutes !== undefined && (pack === "implementing" || pack === "build_tests" || pack === "ui_design") ? Math.floor(Math.min(scaled.timeoutMs, Math.max(1, opts.budgetMinutes) * MINUTE)) : scaled.timeoutMs;
