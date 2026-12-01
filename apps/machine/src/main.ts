@@ -628,7 +628,7 @@ pipeline = new Pipeline(db, runnerFor, {
 replies = new ThreadReplies({ pipeline, github, enabled: config.threadReplies, ...(config.slack ? { slack: config.slack } : {}), slackPort: () => (config.slackInbox.userToken ? slackApi : null) });
 /** Publishes a task whose Jira link was written. */
 const publishJiraTask = (task: TaskRow): void =>
-  void Promise.all([slaClocks.for(task), pipeline.glance(task.id), pipeline.taskUsage(task.id)]).then(([sla, glance, usage]) => bus.publish({ type: "task.updated", task: toTask(task, usage, sla, glance), seq: Number(task.seq) }));
+  void Promise.all([slaClocks.for(task), pipeline.glance(task.id), pipeline.taskUsage(task.id)]).then(([sla, glance, usage]) => bus.publish({ type: "task.updated", task: toTask(task, usage, sla, glance), seq: Number(task.seq) }), (error: unknown) => console.error("could not publish task update", error));
 jiraSync = new JiraSync({ pipeline, sites: jiraSites, enabled: () => config.jira !== null, publish: publishJiraTask, boardUrl: `http://${config.host}:${config.port}` });
 slaClocks = new SlaClocks({ pipeline, defaults: { gate: config.sla.gateSecs, cycle: config.sla.cycleSecs } });
 const recovered = await pipeline.recover();
