@@ -28,6 +28,8 @@ export type SlackWatchKind = z.infer<typeof SlackWatchKind>;
 /** A handle, broadcast, keyword or channel the inbox treats as addressed to you. */
 export interface SlackWatch {
   id: string;
+  /** The workspace (team id) it belongs to; null on a row from before several workspaces. */
+  workspace?: string | null;
   kind: SlackWatchKind;
   /** The usergroup id (`S…`), the broadcast (`here` | `channel` | `everyone`), the keyword, or the channel id. */
   value: string;
@@ -43,7 +45,11 @@ export interface SlackWatch {
   createdAt: string;
 }
 
+/** The workspace (team id). Optional until B8: with one workspace configured it may be left out, with several an old-form write without it is refused (409 `workspace_required`). */
+const Workspace = z.string().min(1).max(40).optional();
+
 export const SlackWatchInput = z.object({
+  workspace: Workspace,
   kind: SlackWatchKind,
   value: z.string().min(1),
   label: z.string().min(1).optional(),
@@ -106,8 +112,10 @@ export interface SlackDraft {
 }
 
 export interface SlackItem {
-  /** `<channel id>:<message ts>`; for a collapsed thread, the parent's. */
+  /** `<team id>:<channel id>:<message ts>`; for a collapsed thread, the parent's. A row from before several workspaces has no team id. */
   id: string;
+  /** The workspace (team id); null on a row from before several workspaces. */
+  workspace?: string | null;
   kind: SlackItemKind;
   channel: { id: string; name: string; kind: "channel" | "group" | "dm" | "mpim" };
   author: SlackUser;
@@ -163,9 +171,58 @@ export interface SlackSnapshot {
   scope?: "opted_in" | "all";
   /** How many conversations are opted in, so the board can say why the view is empty. */
   optedIn?: number;
+  /** Each configured workspace on its own: one that fails says so here and keeps its items as last read. */
+  workspaces?: SlackWorkspace[];
+}
+
+/** One configured workspace, as `GET /slack/items` and `GET /slack/workspaces` show it. */
+export interface SlackWorkspace {
+  /** The team id; null while the credential has no identity yet (its first call failed). */
+  id: string | null;
+  name: string | null;
+  /** The credential that reads it. */
+  credential: string;
+  me: SlackUser | null;
+  polledAt: string | null;
+  error: string | null;
+  /** When a rate limit ends; null when none holds it. */
+  backoffUntil: string | null;
+  socket: "connected" | "disconnected" | "off";
+  quiet: boolean;
+  sla: Record<SlackPriority, number>;
+  scope: "opted_in" | "all";
+  optedIn: number;
+}
+
+/** One message of `GET /slack/items/:id/thread`. */
+export interface SlackThreadMessage {
+  ts: string;
+  /** ISO. */
+  at: string;
+  author: SlackUser;
+  /** Plain text, with secret-shaped strings cut. */
+  text: string;
+  files: { id: string; name: string; kind: string }[];
+  /** ISO time of the latest edit. */
+  editedAt: string | null;
+  mine: boolean;
+}
+
+/** `GET /slack/items/:id/thread`: the thread as Slack has it now. With `error` set it is what the backend last stored of it. */
+export interface SlackThread {
+  id: string;
+  workspace: string | null;
+  channel: SlackItem["channel"];
+  /** The root's ts; null for a DM with no thread, which is answered in the DM itself. */
+  threadTs: string | null;
+  messages: SlackThreadMessage[];
+  /** More messages exist than are shown: the first and the latest ones are. */
+  truncated: boolean;
+  error: string | null;
 }
 
 export const SlackItemPatch = z.object({
+  workspace: Workspace,
   /** true clears the item (our side only unless the machine is told to mark Slack too); false reopens it. */
   done: z.boolean().optional(),
   /** ISO until when; null un-snoozes. */
@@ -182,17 +239,23 @@ export type SlackItemPatch = z.infer<typeof SlackItemPatch>;
 
 /** `POST /slack/items/:id/relation`: what a person says a thread is about. `target` is an id of the stored shortlist, absent for a new candidate or none. */
 export const SlackRelationInput = z.object({
+  workspace: Workspace,
   relation: z.enum(["related_to_in_progress", "related_to_backlog", "new_candidate", "none"]),
   target: z.string().min(1).optional(),
 });
 export type SlackRelationInput = z.infer<typeof SlackRelationInput>;
 
 /** `POST /slack/items/:id/reply`: `nudge` prefixes a mention of the item's author (`<@id> `), built on the machine. */
-export const SlackReplyInput = z.object({ text: z.string().min(1), nudge: z.boolean().optional(), draftId: z.string().optional(), draftHash: z.string().optional() });
+export const SlackReplyInput = z.object({ workspace: Workspace, text: z.string().min(1), nudge: z.boolean().optional(), draftId: z.string().optional(), draftHash: z.string().optional() });
 export type SlackReplyInput = z.infer<typeof SlackReplyInput>;
+
+/** `POST /slack/items/:id/undo`: takes back the last done or snooze. */
+export const SlackUndoInput = z.object({ workspace: Workspace });
+export type SlackUndoInput = z.infer<typeof SlackUndoInput>;
 
 /** `POST /slack/items/:id/task`: a Backlog ticket from the item. */
 export const SlackTaskInput = z.object({
+  workspace: Workspace,
   title: z.string().min(1).optional(),
   repoPath: z.string().nullable().optional(),
 });

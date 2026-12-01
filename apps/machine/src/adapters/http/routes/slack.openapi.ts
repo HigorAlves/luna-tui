@@ -20,6 +20,7 @@ import {
   type SlackSnapshot,
   type SlackTriageRuns,
   type SlackWatch,
+  type SlackWorkspace,
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
@@ -34,11 +35,14 @@ const TAGS = ["Slack"];
 const PrioritySchema = SlackPriority;
 const ByPriority = <T extends z.ZodType>(schema: T) => z.object({ P0: schema, P1: schema, P2: schema, P3: schema });
 
+const WorkspaceId = z.string().nullable().optional().openapi({ description: "The workspace (team id); null on a row from before several workspaces" });
+
 const SlackUserSchema = z.object({ id: z.string(), name: z.string(), isBot: z.boolean() }).openapi("SlackUser");
 
 export const SlackWatchSchema = z
   .object({
     id: z.string(),
+    workspace: WorkspaceId,
     kind: SlackWatchKind,
     value: z.string().openapi({ description: "The usergroup id (`S…`), the broadcast (`here` | `channel` | `everyone`), the keyword, or the channel id" }),
     label: z.string().openapi({ example: "@platform-team" }),
@@ -129,7 +133,8 @@ expectSame<Same<z.infer<typeof ConversationSchema>, Conversation>>();
 
 export const SlackItemSchema = z
   .object({
-    id: z.string().openapi({ description: "`<channel id>:<message ts>`; for a collapsed thread, the parent's" }),
+    id: z.string().openapi({ description: "`<team id>:<channel id>:<message ts>`; for a collapsed thread, the parent's" }),
+    workspace: WorkspaceId,
     kind: SlackItemKind,
     channel: z.object({ id: z.string(), name: z.string(), kind: ChannelKind }),
     author: SlackUserSchema,
@@ -160,6 +165,24 @@ export const SlackItemSchema = z
   .openapi("SlackItem");
 expectSame<Same<z.infer<typeof SlackItemSchema>, SlackItem>>();
 
+export const SlackWorkspaceSchema = z
+  .object({
+    id: z.string().nullable().openapi({ description: "The team id; null while the credential has no identity yet" }),
+    name: z.string().nullable(),
+    credential: z.string().openapi({ description: "The id of the credential that reads it" }),
+    me: SlackUserSchema.nullable(),
+    polledAt: z.string().nullable(),
+    error: z.string().nullable().openapi({ description: "This workspace's own error; the others go on" }),
+    backoffUntil: z.string().nullable(),
+    socket: z.enum(["connected", "disconnected", "off"]),
+    quiet: z.boolean(),
+    sla: ByPriority(z.number()),
+    scope: z.enum(["opted_in", "all"]),
+    optedIn: z.number(),
+  })
+  .openapi("SlackWorkspace");
+expectSame<Same<z.infer<typeof SlackWorkspaceSchema>, SlackWorkspace>>();
+
 export const SlackSnapshotSchema = z
   .object({
     items: z.array(SlackItemSchema),
@@ -172,6 +195,7 @@ export const SlackSnapshotSchema = z
     quiet: z.boolean(),
     scope: z.enum(["opted_in", "all"]).optional(),
     optedIn: z.number().optional(),
+    workspaces: z.array(SlackWorkspaceSchema).optional(),
   })
   .openapi("SlackSnapshot");
 expectSame<Same<z.infer<typeof SlackSnapshotSchema>, SlackSnapshot>>();
@@ -227,7 +251,7 @@ expectSame<Same<z.infer<typeof ChannelsSchema>, Awaited<ReturnType<SlackInboxPor
 // ── Params and query ──
 
 const ItemParams = z.object({
-  id: z.string().openapi({ param: { name: "id", in: "path" }, example: "C0123ABCD:1731000000.000100", description: "The item's id, `<channel id>:<message ts>`" }),
+  id: z.string().openapi({ param: { name: "id", in: "path" }, example: "T0123ABCD:C0123ABCD:1731000000.000100", description: "The item's id, `<team id>:<channel id>:<message ts>`. The old form `<channel id>:<message ts>` is taken while one workspace is configured" }),
 });
 const WatchParams = z.object({ id: z.string().openapi({ param: { name: "id", in: "path" }, description: "The watch's id" }) });
 const SinceQuery = z.object({ since: z.string().optional().openapi({ param: { name: "since", in: "query" }, example: "7d", description: "`7d` or `30d`" }) });

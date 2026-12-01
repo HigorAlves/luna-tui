@@ -7,6 +7,8 @@ export type DraftStatus = "waiting" | "sent" | "edited" | "ignored" | "expired" 
 
 export interface DraftRow {
   id: string;
+  /** The team id; absent on a draft from before several workspaces. */
+  workspace?: string;
   thread: string;
   channel: string;
   threadTs: string;
@@ -45,11 +47,12 @@ export interface DraftStore {
   posting(thread: string): Promise<DraftRow | null>;
   allPosting(): Promise<DraftRow[]>;
   waitingExpiredBy(now: Date): Promise<DraftRow[]>;
-  /** The last `n` edited drafts of a channel, newest first, of public or of private conversations. */
-  recentEdited(channel: string, isPrivate: boolean, n: number): Promise<DraftRow[]>;
+  /** The last `n` edited drafts of one workspace's channel, newest first, of public or of private conversations. */
+  recentEdited(channel: string, isPrivate: boolean, n: number, workspace?: string | null): Promise<DraftRow[]>;
 }
 
 export interface DraftInput {
+  workspace?: string | null;
   thread: string;
   channel: string;
   threadTs: string;
@@ -75,7 +78,8 @@ export class ConversationDrafts {
   /** A new waiting draft; the thread's old one, if any, is marked `superseded`. */
   async open(input: DraftInput): Promise<DraftRow> {
     const now = this.now();
-    const row: DraftRow = { ...input, id: crypto.randomUUID(), status: "waiting", original: null, createdAt: now, expiresAt: new Date(now.getTime() + this.options.expiryHours(input.channel) * 3_600_000), decidedAt: null, history: [] };
+    const { workspace, ...rest } = input;
+    const row: DraftRow = { ...rest, ...(workspace ? { workspace } : {}), id: crypto.randomUUID(), status: "waiting", original: null, createdAt: now, expiresAt: new Date(now.getTime() + this.options.expiryHours(input.channel) * 3_600_000), decidedAt: null, history: [] };
     await this.store.transaction(input.thread, async (tx) => {
       const old = await tx.waiting(input.thread);
       if (old) await tx.update(old.id, { status: "superseded", decidedAt: now, history: [...old.history, { at: now.toISOString(), did: "superseded" }] });
@@ -108,10 +112,10 @@ export class ConversationDrafts {
   }
 
   /** A draft left `posting` for over five minutes may or may not have gone out: it becomes `unknown`, terminal, never offered or posted again. */
-  async abandonStuck(now: Date = this.now()): Promise<DraftRow[]> {
+  async abandonStuck(now: Date = this.now(), belongs: (d: DraftRow) => boolean = () => true): Promise<DraftRow[]> {
     const done: DraftRow[] = [];
     for (const candidate of await this.store.allPosting()) {
-      if (this.claimedAt(candidate) > now.getTime() - CLAIM_MS) continue;
+      if (!belongs(candidate) || this.claimedAt(candidate) > now.getTime() - CLAIM_MS) continue;
       await this.store.transaction(candidate.thread, async (tx) => {
         const current = await this.store.get(candidate.id);
         if (!current || current.status !== "posting") return;
@@ -122,10 +126,11 @@ export class ConversationDrafts {
     return done;
   }
 
-  /** Marks every waiting draft past its expiry `expired`; answers them. Posts nothing. */
-  async expire(now: Date = this.now()): Promise<DraftRow[]> {
+  /** Marks every waiting draft past its expiry `expired` (with `belongs`, one workspace's); answers them. Posts nothing. */
+  async expire(now: Date = this.now(), belongs: (d: DraftRow) => boolean = () => true): Promise<DraftRow[]> {
     const done: DraftRow[] = [];
     for (const candidate of await this.store.waitingExpiredBy(now)) {
+      if (!belongs(candidate)) continue;
       await this.store.transaction(candidate.thread, async (tx) => {
         const current = await tx.waiting(candidate.thread);
         if (!current || current.id !== candidate.id || current.expiresAt.getTime() > now.getTime()) return;
@@ -218,8 +223,8 @@ export class ConversationDrafts {
   }
 
   /** What a person changed in the drafts of this channel: the machine's text and theirs, the last five, never another channel's and never across privacy. */
-  async recentEdits(channel: string, isPrivate: boolean): Promise<Array<{ machine: string; person: string }>> {
-    return (await this.store.recentEdited(channel, isPrivate, 5)).map((d) => ({ machine: d.original ?? "", person: d.text }));
+  async recentEdits(channel: string, isPrivate: boolean, workspace: string | null = null): Promise<Array<{ machine: string; person: string }>> {
+    return (await this.store.recentEdited(channel, isPrivate, 5, workspace)).map((d) => ({ machine: d.original ?? "", person: d.text }));
   }
 }
 
@@ -269,7 +274,7 @@ export class MemoryDraftStore implements DraftStore {
     return this.rows.filter((r) => r.status === "waiting" && r.expiresAt.getTime() <= now.getTime());
   }
 
-  async recentEdited(channel: string, isPrivate: boolean, n: number): Promise<DraftRow[]> {
-    return this.rows.filter((r) => r.status === "edited" && r.channel === channel && r.private === isPrivate).sort((a, b) => (this.order.get(b.id) ?? 0) - (this.order.get(a.id) ?? 0)).slice(0, n);
+  async recentEdited(channel: string, isPrivate: boolean, n: number, workspace: string | null = null): Promise<DraftRow[]> {
+    return this.rows.filter((r) => r.status === "edited" && r.text !== "" && r.channel === channel && r.private === isPrivate && (r.workspace ?? null) === workspace).sort((a, b) => (this.order.get(b.id) ?? 0) - (this.order.get(a.id) ?? 0)).slice(0, n);
   }
 }

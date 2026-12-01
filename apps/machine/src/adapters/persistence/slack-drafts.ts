@@ -6,7 +6,7 @@ import type { DraftRow, DraftStore, DraftTx } from "../../application/conversati
 
 type Raw = Record<string, unknown>;
 const rowOf = (r: Raw): DraftRow => ({
-  id: r.id as string, thread: r.thread as string, channel: r.channel as string, threadTs: r.thread_ts as string, kind: r.kind as DraftRow["kind"], status: r.status as DraftRow["status"],
+  id: r.id as string, ...(r.workspace ? { workspace: r.workspace as string } : {}), thread: r.thread as string, channel: r.channel as string, threadTs: r.thread_ts as string, kind: r.kind as DraftRow["kind"], status: r.status as DraftRow["status"],
   text: r.text as string, original: (r.original as string | null) ?? null, cardId: (r.card_id as string | null) ?? null, private: r.private as boolean,
   createdAt: new Date(r.created_at as string), expiresAt: new Date(r.expires_at as string), decidedAt: r.decided_at ? new Date(r.decided_at as string) : null,
   history: (r.history as DraftRow["history"]) ?? [], records: (r.records as Record<string, string>) ?? {},
@@ -26,8 +26,8 @@ export class PgDraftStore implements DraftStore {
         },
         insert: async (d) => {
           await m.query(
-            `insert into slack_drafts (id, thread, channel, thread_ts, kind, status, text, original, card_id, private, created_at, expires_at, decided_at, history, records) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-            [d.id, d.thread, d.channel, d.threadTs, d.kind, d.status, d.text, d.original, d.cardId, d.private, d.createdAt, d.expiresAt, d.decidedAt, JSON.stringify(d.history), JSON.stringify(d.records)],
+            `insert into slack_drafts (id, thread, channel, thread_ts, kind, status, text, original, card_id, private, created_at, expires_at, decided_at, history, records, workspace) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+            [d.id, d.thread, d.channel, d.threadTs, d.kind, d.status, d.text, d.original, d.cardId, d.private, d.createdAt, d.expiresAt, d.decidedAt, JSON.stringify(d.history), JSON.stringify(d.records), d.workspace ?? ""],
           );
         },
         update: async (id, patch) => {
@@ -62,7 +62,7 @@ export class PgDraftStore implements DraftStore {
     return (await this.db.query("select * from slack_drafts where status = 'waiting' and expires_at <= $1", [now])).map(rowOf);
   }
 
-  async recentEdited(channel: string, isPrivate: boolean, n: number): Promise<DraftRow[]> {
-    return (await this.db.query("select * from slack_drafts where status = 'edited' and channel = $1 and private = $2 order by decided_at desc, created_at desc limit $3", [channel, isPrivate, n])).map(rowOf);
+  async recentEdited(channel: string, isPrivate: boolean, n: number, workspace: string | null = null): Promise<DraftRow[]> {
+    return (await this.db.query("select * from slack_drafts where status = 'edited' and channel = $1 and private = $2 and workspace = $4 and text <> '' order by decided_at desc, created_at desc limit $3", [channel, isPrivate, n, workspace ?? ""])).map(rowOf);
   }
 }
