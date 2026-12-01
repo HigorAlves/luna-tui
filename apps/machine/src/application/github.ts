@@ -22,6 +22,14 @@ export class GitHubError extends Error {
 }
 
 /** No account is chosen for the repository a call names (or the machine has none at all): the call was not made, as any account. */
+/** The name a call used redirects on GitHub itself: the repository (or its owner) was renamed or transferred. Nothing was read or written at the new address; a person gives the new name. */
+export class RepositoryMovedError extends GitHubError {
+  constructor(what: string) {
+    super(`${what}: repository moved: GitHub redirects this name to another address; use the repository's new name`);
+    this.name = "RepositoryMovedError";
+  }
+}
+
 export class NoAccountError extends GitHubError {
   /** The machine has no account at all. */
   readonly none: boolean;

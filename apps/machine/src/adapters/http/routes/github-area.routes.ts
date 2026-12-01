@@ -4,7 +4,7 @@ import type { ApiError, PrSnapshot } from "@hardness/contracts";
 import type { Context } from "hono";
 
 import type { GitHubAccountStore, GitHubPicks } from "../../../application/github-accounts.ts";
-import { GitHubError, NoAccountError } from "../../../application/github.ts";
+import { GitHubError, NoAccountError, RepositoryMovedError } from "../../../application/github.ts";
 import { NoBranchError, UnsupportedHostError } from "../../../application/pr-desk.ts";
 import { NoFileInPrError, NoRunError, NoThreadError, type PrWrites, RefusedBodyError } from "../../../application/pr-writes.ts";
 import { PendingKeyError, ReusedKeyError, type SendOnce } from "../../../application/send-once.ts";
@@ -48,6 +48,7 @@ class KeyRequiredError extends Error {
 export function githubErrors(error: Error, c: Context): Response | null {
   const answer = (status: 400 | 404 | 409 | 428 | 429 | 502, code: string) => c.json<ApiError, typeof status>({ error: code, message: error.message }, status);
   if (error instanceof NoAccountError) return answer(409, "no_account");
+  if (error instanceof RepositoryMovedError) return answer(409, "repository_moved");
   if (error instanceof UnsupportedHostError) return answer(400, "unsupported_host");
   if (error instanceof RefusedBodyError) return answer(400, "invalid_request");
   if (error instanceof NoBranchError) return answer(409, "no_branch");

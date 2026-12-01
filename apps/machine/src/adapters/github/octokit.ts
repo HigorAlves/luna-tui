@@ -5,6 +5,8 @@ import { isShipCommand, type ReviewRule } from "../../domain/review-rule.ts";
 import type { IssueHit, IssueKind, PrFilePatch } from "@hardness/contracts";
 import { Octokit } from "octokit";
 
+import { MOVED_HEADER, githubFetch } from "./github-fetch.ts";
+
 import { PR_QUERY, type PrNode, prFields } from "../../domain/pull-request.ts";
 import {
   type AlertSeverity,
@@ -23,6 +25,7 @@ import {
   type OpenPrs,
   type PrSearchHit,
   type ReviewPost,
+  RepositoryMovedError,
   type RepoPermission,
   type RuleBypass,
   type RulesetBypassActor,
@@ -107,12 +110,23 @@ function refuseShipCommand(body: string): void {
   if (isShipCommand(body)) throw new GitHubError("refusing to post a comment that is only /ship: that is the release approval, and only a person gives it");
 }
 
+/** Whether GitHub answered that the name a call used moved (github-fetch.ts). */
+const moved = (error: unknown): boolean => (error as { response?: { headers?: Record<string, unknown> } })?.response?.headers?.[MOVED_HEADER] !== undefined;
+
+/** A call GitHub refused, with its status: moved is never a status some call reads as absent. */
+function refusal(what: string, error: unknown): GitHubError {
+  if (moved(error)) return new RepositoryMovedError(what);
+  const { status, message } = error as { status?: number; message?: string };
+  return new GitHubError(`${what} failed${status ? ` (${status})` : ""}: ${message || String(error)}`, status);
+}
+
 /** Re-throws anything Octokit raises as a GitHubError carrying GitHub's message. */
 async function call<T>(what: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
     if (error instanceof GitHubError) throw error;
+    if (moved(error)) throw new RepositoryMovedError(what);
     const message = (error as { message?: string })?.message ?? String(error);
     const status = (error as { status?: number })?.status;
     const errors = (error as { errors?: unknown })?.errors;
@@ -533,7 +547,7 @@ export class OctokitGitHub implements GitHub {
       const { status, message = "" } = error as { status?: number; message?: string };
       // A repo with a merge queue refuses a direct merge; the queue merges it, and its branch is not ours to delete yet. With `queue: false` the refusal is the answer.
       if (status === 405 && /merge queue/i.test(message) && pr.node_id && options.queue !== false) return this.enqueuePr(slug, pr.node_id, options.sha);
-      throw new GitHubError(`merging ${slug}#${number} failed${status ? ` (${status})` : ""}: ${message || String(error)}`, status);
+      throw refusal(`merging ${slug}#${number}`, error);
     }
     // The branch goes with it, as `gh pr merge --delete-branch` did; a fork's branch is not ours to delete.
     if (options.deleteBranch !== false && head.repo?.full_name.toLowerCase() === slug.toLowerCase()) {
@@ -547,9 +561,10 @@ export class OctokitGitHub implements GitHub {
     try {
       await this.octokit.rest.git.deleteRef({ owner, repo, ref: `heads/${ref}` });
     } catch (error) {
-      const { status } = error as { status?: number };
-      if (status === 404 || status === 422) return;
-      throw new GitHubError(`deleting ${ref} of ${slug} failed${status ? ` (${status})` : ""}: ${(error as { message?: string }).message ?? String(error)}`);
+      const { status, message = "" } = error as { status?: number; message?: string };
+      // Gone already: GitHub says so in these words. Any other 422, a repository that moved included, is a branch that is still there.
+      if (status === 404 || (status === 422 && /reference does not exist/i.test(message))) return;
+      throw refusal(`deleting ${ref} of ${slug}`, error);
     }
   }
 
@@ -565,7 +580,7 @@ export class OctokitGitHub implements GitHub {
       ({ data } = await this.octokit.rest.repos.getContent({ owner, repo, path, ref }));
     } catch (error) {
       if ((error as { status?: number }).status === 404) return null;
-      throw new GitHubError(`reading ${path} at ${ref} of ${slug} failed: ${(error as { message?: string }).message ?? String(error)}`);
+      throw refusal(`reading ${path} at ${ref} of ${slug}`, error);
     }
     const file = data as { type?: string; size?: number; content?: string; encoding?: string } | undefined;
     if (!file || Array.isArray(file) || file.type !== "file" || typeof file.content !== "string" || file.encoding !== "base64") return null;
@@ -864,7 +879,7 @@ export class OctokitGitHub implements GitHub {
       const { status, message } = error as { status?: number; message?: string };
       // A token without the right to read rule suites is a fact to report, not a failure.
       if (status === 403 || status === 404) return "unknown";
-      throw new GitHubError(`listing the rule suites of ${slug} failed${status ? ` (${status})` : ""}: ${message ?? String(error)}`);
+      throw refusal(`listing the rule suites of ${slug}`, error);
     }
     const [from, to] = [Date.parse(since), Date.parse(until)];
     return rows
@@ -928,7 +943,7 @@ export class OctokitGitHub implements GitHub {
       const { status, message } = error as { status?: number; message?: string };
       // A token without the right to read rulesets is a fact to report, not a failure.
       if (status === 403 || status === 404) return "unknown";
-      throw new GitHubError(`reading the rulesets of ${slug} failed${status ? ` (${status})` : ""}: ${message ?? String(error)}`);
+      throw refusal(`reading the rulesets of ${slug}`, error);
     }
   }
 
@@ -942,7 +957,7 @@ export class OctokitGitHub implements GitHub {
       // GitHub answers 404 "Branch not protected" for a branch with no protection: admins are not held to anything.
       if (status === 404 && /not protected/i.test(message ?? "")) return false;
       if (status === 403 || status === 404) return "unknown";
-      throw new GitHubError(`reading the protection of ${slug}@${branch} failed${status ? ` (${status})` : ""}: ${message ?? String(error)}`);
+      throw refusal(`reading the protection of ${slug}@${branch}`, error);
     }
   }
 
@@ -1023,7 +1038,7 @@ export class OctokitGitHub implements GitHub {
     } catch (error) {
       const { status, message } = error as { status?: number; message?: string };
       if (status === 403 || status === 404) return "unknown";
-      throw new GitHubError(`listing the ${what} alerts of ${slug} failed${status ? ` (${status})` : ""}: ${message ?? String(error)}`);
+      throw refusal(`listing the ${what} alerts of ${slug}`, error);
     }
   }
 
@@ -1112,7 +1127,7 @@ export class OctokitGitHub implements GitHub {
     } catch (error) {
       const { status, message } = error as { status?: number; message?: string };
       if (status === 404) return null;
-      throw new GitHubError(`reading the latest release of ${slug} failed${status ? ` (${status})` : ""}: ${message ?? String(error)}`);
+      throw refusal(`reading the latest release of ${slug}`, error);
     }
   }
 
@@ -1155,7 +1170,7 @@ function alertSeverity(level: string | null | undefined): AlertSeverity {
   }
 }
 
-/** The real port, from a token. */
-export function createGitHub(token: string): GitHub {
-  return new OctokitGitHub(new Octokit({ auth: token }) as unknown as OctokitLike);
+/** The real port, from a token. `doFetch` is the fetch every call goes through (bound to GitHub's hosts in the machine); absent, the platform's. */
+export function createGitHub(token: string, doFetch?: typeof fetch): GitHub {
+  return new OctokitGitHub(new Octokit({ auth: token, request: { fetch: githubFetch(doFetch) } }) as unknown as OctokitLike);
 }

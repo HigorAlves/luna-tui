@@ -2,7 +2,7 @@
 // sent again by itself (a person decides). The table that keeps the keys is the foundation's; this is what a route needs of it, and one that lasts as long as the process.
 import { createHash } from "node:crypto";
 
-import { GitHubError, NoAccountError } from "./github.ts";
+import { GitHubError, NoAccountError, RepositoryMovedError } from "./github.ts";
 
 export interface SendOnceInput {
   /** The route's own name (`POST /github/prs/{owner}/{name}/{number}/comments`). */
@@ -34,7 +34,8 @@ export class PendingKeyError extends Error {
 
 /** A refusal, which says nothing was done: the key may be used again. A failure that may have come after the send (a 5xx, the network) keeps it. */
 export const refusedBeforeSending = (error: unknown): boolean =>
-  error instanceof NoAccountError || (error instanceof GitHubError && error.status !== undefined && error.status >= 400 && error.status < 500) || (error instanceof Error && "refused" in error && error.refused === true);
+  error instanceof NoAccountError ||
+  error instanceof RepositoryMovedError || (error instanceof GitHubError && error.status !== undefined && error.status >= 400 && error.status < 500) || (error instanceof Error && "refused" in error && error.refused === true);
 
 export const requestHash = (request: unknown): string => createHash("sha256").update(JSON.stringify(request)).digest("hex");
 
