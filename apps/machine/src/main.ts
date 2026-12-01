@@ -393,7 +393,12 @@ const { stubReason, real, resolveConflicts, verifyPack, reproduceChecks, checksE
   stackDeps,
   economy,
   // The review route reads the Jira tickets a PR names, only when Jira is configured.
-  config.jira ? jiraApi : null,
+  config.jira
+    ? async (repoPath) => {
+        const { site } = await jiraMapping.siteOf(repoPath);
+        return site ? { site: site.site, jira: site.jira } : null;
+      }
+    : null,
   // The review route links a PR to the cards and tickets it is the work of: by fact from the board, else by the `pr_link` decision (Jev only), and keeps the links.
   {
     cards: () => pipeline.list(),
@@ -582,7 +587,7 @@ pipeline = new Pipeline(db, runnerFor, {
         if (conversation?.conversation?.private || (conversation && conversation.channel.kind !== "channel") || (!conversation && /^[DG]/.test(source.channel))) return [];
         return (await slackApi.replies(source.channel, source.ts, "0")).map((m) => ({ author: m.user, text: m.text, at: m.ts }));
       }
-      if (source.kind === "jira") return (await jiraApi.issue(source.key)).comments.map((c) => ({ author: c.author, text: c.text, at: c.created }));
+      if (source.kind === "jira") return (await (jiraSites.forSource(source)?.jira ?? noTokenJira()).issue(source.key)).comments.map((c) => ({ author: c.author, text: c.text, at: c.created }));
       if (source.kind === "github") return (await github.listPrComments(source.repo, source.number)).map((c) => ({ author: c.author, text: c.body, at: null }));
       return [];
     },
@@ -1003,7 +1008,7 @@ const incidentJob: IncidentJob = new IncidentJob({
 });
 const questionnaires = new Questionnaires({
   slack: slackApi,
-  jira: jiraApi,
+  jira: (site) => jiraSites.resolve(site).jira,
   wiki: wiki,
   drafts: complianceDrafts,
   run: async (questionnaire) => {
@@ -1076,7 +1081,7 @@ const statusReport = config.managerWikiRepo
       stateDir: config.stateDir,
     })
   : null;
-const compliance = { questionnaires, drafts: complianceDrafts, publisher: compliancePublisher({ drafts: complianceDrafts, wiki, handlers: { access_slices: accessSlicesWriter({ wiki, stateDir: config.stateDir }), jira_actions: jiraActionsWriter({ jira: jiraApi, stateDir: config.stateDir }), github_release: githubReleaseWriter(github), ...questionnaireWriters({ wiki, sender: slackSender, jira: jiraApi, stateDir: config.stateDir }) } }), evidence: changeEvidence, access: accessReview, repos: complianceRepos, incidents: incidentJob, vulns, releaseNotes, ...(statusReport ? { status: statusReport } : {}) };
+const compliance = { questionnaires, drafts: complianceDrafts, publisher: compliancePublisher({ drafts: complianceDrafts, wiki, handlers: { access_slices: accessSlicesWriter({ wiki, stateDir: config.stateDir }), jira_actions: jiraActionsWriter({ jira: (site) => jiraSites.resolve(site).jira, stateDir: config.stateDir }), github_release: githubReleaseWriter(github), ...questionnaireWriters({ wiki, sender: slackSender, jira: (site) => jiraSites.resolve(site).jira, stateDir: config.stateDir }) } }), evidence: changeEvidence, access: accessReview, repos: complianceRepos, incidents: incidentJob, vulns, releaseNotes, ...(statusReport ? { status: statusReport } : {}) };
 /** A person approves the exact base the repository's luna.yaml (on the user's checkout) names now, or the exact key of the Dockerfile its devcontainer builds now; any other is refused. */
 const approveBase = async (repo: string, base: string): Promise<{ ok: true } | { ok: false; reason: string }> => {
   if (!agentDeps) return { ok: false, reason: "repository images are off on this machine" };

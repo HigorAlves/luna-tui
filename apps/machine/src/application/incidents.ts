@@ -13,7 +13,8 @@ import { foldSignals, type Incident } from "../domain/incident.ts";
 import { fromDatadogIncident, fromDatadogMonitor, fromSentryIssue, SUMMARY_MAX, TITLE_MAX, type IncidentSeverity, type IncidentSignal } from "../domain/incident-signal.ts";
 import { COMPLIANCE_DIR } from "./compliance-drafts.ts";
 import type { Datadog } from "./datadog.ts";
-import type { Jira, JiraIssue } from "./jira.ts";
+import { issueId, siteName } from "../domain/jira-site.ts";
+import { type Jira, JiraError, type JiraIssue, jiraWhy } from "./jira.ts";
 import type { Sentry } from "./sentry.ts";
 import type { RawMessage, Slack } from "./slack.ts";
 
@@ -54,7 +55,7 @@ const JIRA_PRIORITY: Record<string, IncidentSeverity> = { highest: "critical", h
 export function fromJiraIssue(issue: JiraIssue, observedAt: string): IncidentSignal {
   return {
     source: "jira",
-    id: `jira:${issue.key}`,
+    id: `jira:${siteName(issue.url) ? issueId(siteName(issue.url)!, issue.key) : issue.key}`,
     title: oneLine(issue.summary, TITLE_MAX),
     severity: JIRA_PRIORITY[(issue.priority ?? "").toLowerCase()] ?? "unknown",
     status: issue.statusCategory === "done" ? "resolved" : "open",
@@ -132,7 +133,7 @@ export class IncidentJob {
     const cursor = await this.loadCursor();
     const held = await this.list();
     const signals: IncidentSignal[] = [];
-    const fail = (source: string, error: unknown) => this.log(`incidents: ${source}: ${error instanceof Error ? error.message : String(error)}`);
+    const fail = (source: string, error: unknown) => this.log(`incidents: ${source}: ${error instanceof JiraError ? jiraWhy(error) : error instanceof Error ? error.message : String(error)}`);
     const next: Cursor = { ...cursor };
     const { sentry, datadog, jira, slack } = this.deps;
 
@@ -168,7 +169,14 @@ export class IncidentJob {
     if (jira) {
       try {
         const page = await jira.port.search(jira.jql, { maxResults: 50 });
-        signals.push(...page.issues.map((issue) => fromJiraIssue(issue, now.toISOString())));
+        signals.push(
+          ...page.issues.map((issue) => {
+            const signal = fromJiraIssue(issue, now.toISOString());
+            // One kept from before sites, under its key alone, goes on under that name.
+            const old = held.some((i) => i.signals.some((s) => s.id === `jira:${issue.key}` && (siteName(s.url) ?? siteName(issue.url)) === siteName(issue.url)));
+            return old ? { ...signal, id: `jira:${issue.key}` } : signal;
+          }),
+        );
       } catch (error) {
         fail("jira", error);
       }
