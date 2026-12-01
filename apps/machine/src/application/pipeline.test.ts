@@ -3380,6 +3380,64 @@ describe("budgets", () => {
     expect(await stagesRun(task.id)).toEqual(["triage"]);
   });
 
+  describe("the card's ceiling: an approve grants one more, a request sets or lifts it (RFC 0014)", () => {
+    const openBudgetGate = async (id: string) => (await pipeline.approvals(id)).find((a) => a.kind === "escalated" && a.decision === null);
+
+    it("is never answered by the machine: the gate has no automatic answer", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      const task = await newTask();
+      await pipeline.start(task.id);
+      const gate = await openBudgetGate(task.id);
+      expect(gate?.requested.auto).toBeNull();
+      expect(gate?.requested.autoOff).toMatch(/budget/);
+    });
+
+    it("grants one more ceiling's worth on an approve, records it on the card, and asks again when that is spent too", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      stubs.plan("test_design", costly(0.5));
+      const task = await newTask();
+      expect(await pipeline.start(task.id)).toMatchObject({ state: "escalated", reason: "budget: task spent $3.00 of $2.00" });
+
+      const moved = await pipeline.decide(task.id, "approved");
+      // The stage that was held runs: spent $3.50 is under the $4.00 the grant makes the ceiling.
+      expect(await stagesRun(task.id)).toContain("test_design");
+      expect(moved.card?.ceiling?.grants).toEqual([{ at: expect.any(String), usd: 2, spentUsd: 3, by: "person" }]);
+      expect((await pipeline.events(task.id)).find((e) => e.kind === "budget.granted")?.payload).toMatchObject({ usd: 2, ceilingUsd: 4, spentUsd: 3 });
+
+    });
+
+    it("is not unlimited: once the spend passes the raised ceiling the card asks again, with the new number", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      stubs.plan("test_design", costly(5));
+      const task = await newTask();
+      await pipeline.start(task.id);
+      await pipeline.decide(task.id, "approved");
+      let now = await pipeline.get(task.id);
+      // A gate between the stages is answered like any: the next stage is the one held.
+      if (now.state !== "escalated") now = await pipeline.decide(task.id, "approved");
+      expect(now).toMatchObject({ state: "escalated", reason: "budget: task spent $8.00 of $4.00" });
+    });
+
+    it("lets a card be exempt, or have a ceiling of its own, by a request", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      const exempt = await newTask();
+      await pipeline.setBudget(exempt.id, { exempt: true });
+      expect(await pipeline.start(exempt.id)).toMatchObject({ state: "awaiting_approval" });
+      expect((await pipeline.events(exempt.id)).find((e) => e.kind === "budget.set")?.payload).toMatchObject({ exempt: true });
+
+      const own = await newTask();
+      await pipeline.setBudget(own.id, { ceilingUsd: 1 });
+      stubs.plan("triage", costly(1.5));
+      expect(await pipeline.start(own.id)).toMatchObject({ state: "escalated", reason: "budget: task spent $1.50 of $1.00" });
+      expect((await pipeline.get(own.id)).card?.ceiling).toEqual({ ceilingUsd: 1 });
+      expect(pipeline.budgetOf(await pipeline.get(own.id))).toEqual({ ceilingUsd: 1, exempt: false, grantedUsd: 0 });
+    });
+  });
+
   it("holds the queue while the day's spend is over the ceiling, and drains it once it is not", async () => {
     pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { dailyUsd: 2 } });
     stubs.plan("triage", costly(3));
