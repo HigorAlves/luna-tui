@@ -461,6 +461,16 @@ fn steps(approval: &Approval, width: usize) -> Vec<Line<'static>> {
         },
     };
     let mut out = vec![title("Steps")];
+    // RFC 0014: how many of the steps can be built apart, when more than one group.
+    let groups = &r["groups"];
+    if let (Some(count), Some(largest)) = (groups["count"].as_u64(), groups["largest"].as_u64())
+        && count > 1
+    {
+        out.push(Line::from(Span::styled(
+            format!("  {count} independent groups, largest {largest} steps"),
+            theme::dim(),
+        )));
+    }
     for (i, step) in items.iter().enumerate() {
         let Some(text) = step["description"]
             .as_str()
@@ -2509,6 +2519,60 @@ mod tests {
             !main.contains("Approvals"),
             "a plan one name may approve has no approvers line: {main}"
         );
+    }
+
+    #[test]
+    fn the_steps_say_how_many_independent_groups_there_are_only_when_there_is_more_than_one() {
+        let steps_head = |groups: Option<serde_json::Value>| {
+            let mut app = open_review();
+            {
+                let gate = app
+                    .detail
+                    .as_mut()
+                    .unwrap()
+                    .approvals
+                    .iter_mut()
+                    .find(|a| a.requested["lane"].is_string())
+                    .unwrap();
+                match groups {
+                    Some(g) => gate.requested["groups"] = g,
+                    None => {
+                        gate.requested.as_object_mut().unwrap().remove("groups");
+                    }
+                }
+            }
+            let screen = render(&mut app, 180, 60);
+            let bare = |l: &str| l.trim_matches(|c: char| c == ' ' || c == '│').to_string();
+            let rows: Vec<String> = screen.lines().map(bare).collect();
+            let at = rows
+                .iter()
+                .position(|l| l == "Steps")
+                .unwrap_or_else(|| panic!("no Steps in\n{screen}"));
+            rows[at + 1].clone()
+        };
+        assert_eq!(
+            steps_head(Some(
+                serde_json::json!({"count": 12, "sizes": [5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "largest": 5})
+            )),
+            "12 independent groups, largest 5 steps"
+        );
+        assert_eq!(
+            steps_head(Some(
+                serde_json::json!({"count": 2, "sizes": [1, 3], "largest": 3})
+            )),
+            "2 independent groups, largest 3 steps"
+        );
+        for quiet in [
+            Some(serde_json::json!({"count": 1, "sizes": [4], "largest": 4})),
+            Some(serde_json::json!({"count": 0, "sizes": [], "largest": 0})),
+            None,
+        ] {
+            let first = steps_head(quiet);
+            assert!(
+                !first.contains("independent group"),
+                "no groups line, got: {first}"
+            );
+        }
     }
 
     #[test]

@@ -7,6 +7,7 @@ import type { Observation } from "@hardness/contracts";
 
 import type { GuardStep } from "../../core/economy/guard.ts";
 import type { EconomySession } from "../../core/economy/session.ts";
+import { SLOT_WAIT_MS, type SlotClient } from "../../core/economy/slot-mailbox.ts";
 import { type GuardContext, type GuardDecision, type GuardedCall, checkCall } from "../../core/guards.ts";
 
 export { branchPrefixFor, guardBash, guardWrite, type GuardContext } from "../../core/guards.ts";
@@ -30,7 +31,7 @@ function deny(reason: string): HookJSONOutput {
 const toolInput = (input: HookInput): unknown => ("tool_input" in input ? input.tool_input : undefined);
 
 /** Wraps a call as a hook callback. Fails closed: an exception while reading the input is a deny. */
-function asHook(callOf: (input: HookInput) => GuardedCall, ctx: GuardContext, onDecision?: OnDecision): (input: HookInput, id: string | undefined) => Promise<HookJSONOutput> {
+function asHook(callOf: (input: HookInput) => GuardedCall, ctx: GuardContext, onDecision?: OnDecision, afterAllowed?: (input: HookInput, id: string) => Promise<void>): (input: HookInput, id: string | undefined) => Promise<HookJSONOutput> {
   return async (input, id) => {
     let decision: GuardDecision;
     try {
@@ -42,9 +43,20 @@ function asHook(callOf: (input: HookInput) => GuardedCall, ctx: GuardContext, on
     try {
       onDecision?.(id ?? "", "tool_name" in input ? input.tool_name : "tool", toolInput(input), decision);
     } catch {}
+    // A call the guard allowed may wait for a run slot; one it refused never asks for one.
+    if (decision.allow && afterAllowed) await afterAllowed(input, id ?? ("tool_use_id" in input ? String(input.tool_use_id) : "")).catch(() => {});
     return decision.allow ? {} : deny(decision.reason);
   };
 }
+
+/** The shell command of a Bash call, or "". */
+function commandOf(input: HookInput): string {
+  const target = toolInput(input);
+  return typeof target === "object" && target !== null && typeof (target as { command?: unknown }).command === "string" ? (target as { command: string }).command : "";
+}
+
+/** The hook time of a Bash call that may wait for a slot: the client's longest wait and a minute. */
+const SLOT_HOOK_TIMEOUT_S = Math.ceil(SLOT_WAIT_MS / 1000) + 60;
 
 /** The write tools name their target `file_path`, a notebook edit `notebook_path`. */
 function writePath(input: HookInput): { path: unknown } {
@@ -66,9 +78,14 @@ function readPath(input: HookInput): { path: unknown; pattern?: unknown } {
 
 /** The SDK hook matchers for PreToolUse: one for Bash, one for the write tools, one for the read
  *  tools, one for WebFetch. Fails closed: any exception inside a guard denies. */
-export function preToolUseGuards(ctx: GuardContext, onDecision?: OnDecision): HookCallbackMatcher[] {
+export function preToolUseGuards(ctx: GuardContext, onDecision?: OnDecision, slots?: SlotClient | null): HookCallbackMatcher[] {
   return [
-    { matcher: "^Bash$", hooks: [asHook((input) => ({ tool: "bash", input: toolInput(input) }), ctx, onDecision)] },
+    {
+      matcher: "^Bash$",
+      hooks: [asHook((input) => ({ tool: "bash", input: toolInput(input) }), ctx, onDecision, slots ? (input, id) => slots.before(id, commandOf(input)) : undefined)],
+      // A command may wait for a run slot: the SDK's default hook time (a minute) is shorter than the longest wait.
+      ...(slots ? { timeout: SLOT_HOOK_TIMEOUT_S } : {}),
+    },
     { matcher: `^(${WRITE_TOOLS.join("|")})$`, hooks: [asHook((input) => ({ tool: "write", input: writePath(input) }), ctx, onDecision)] },
     { matcher: `^(${READ_TOOLS.join("|")})$`, hooks: [asHook((input) => ({ tool: "read", input: readPath(input) }), ctx, onDecision)] },
     { matcher: "^WebFetch$", hooks: [asHook((input) => ({ tool: "fetch", input: toolInput(input) }), ctx, onDecision)] },
@@ -119,4 +136,21 @@ export function postToolUseEconomy(session: EconomySession, onSettled: OnSettled
     }
   };
   return { PostToolUse: [{ hooks: [hook("PostToolUse")] }], PostToolUseFailure: [{ hooks: [hook("PostToolUseFailure")] }] };
+}
+
+/** The PostToolUse and PostToolUseFailure matchers of the run slots: a Bash call that ends, in either way, gives its slot back, and a memory death without one is told to the agent. Fails open. */
+export function postToolUseSlots(slots: SlotClient): { PostToolUse: HookCallbackMatcher[]; PostToolUseFailure: HookCallbackMatcher[] } {
+  const hook = (event: "PostToolUse" | "PostToolUseFailure") => async (input: HookInput, id: string | undefined): Promise<HookJSONOutput> => {
+    try {
+      if (!("tool_name" in input) || input.tool_name !== "Bash") return {};
+      const failed = event === "PostToolUseFailure";
+      const output = failed ? String((input as { error?: unknown }).error ?? "") : outputText((input as { tool_response?: unknown }).tool_response);
+      const subagent = typeof (input as { agent_id?: unknown }).agent_id === "string" && (input as { agent_id: string }).agent_id !== "";
+      const note = slots.after(id ?? String((input as { tool_use_id?: unknown }).tool_use_id ?? ""), { command: commandOf(input), ok: !failed, output });
+      return note && !subagent ? { hookSpecificOutput: { hookEventName: event, additionalContext: note } } : {};
+    } catch {
+      return {};
+    }
+  };
+  return { PostToolUse: [{ matcher: "^Bash$", hooks: [hook("PostToolUse")] }], PostToolUseFailure: [{ matcher: "^Bash$", hooks: [hook("PostToolUseFailure")] }] };
 }

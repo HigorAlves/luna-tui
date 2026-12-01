@@ -510,7 +510,7 @@ function publish(event: EventRow): void {
   if (event.kind === "transition" || event.kind === "task.created" || event.kind === "approval.partial" || event.kind.startsWith("jira.")) {
     pipeline.get(event.taskId).then(
       async (task) =>
-        bus.publish({ type: "task.updated", task: toTask(task, await pipeline.taskUsage(task.id), await slaClocks.for(task), await pipeline.glance(task.id)), seq: Number(task.seq) }),
+        bus.publish({ type: "task.updated", task: toTask(task, await pipeline.taskUsage(task.id), await slaClocks.for(task), await pipeline.glance(task.id), pipeline.budgetOf(task)), seq: Number(task.seq) }),
       (error: unknown) => console.error("could not publish task update", error),
     );
   }
@@ -1193,7 +1193,7 @@ if (config.jira) {
     expiry: jiraExpiry,
     retryBlocked: (task) => jiraSync.retry(task),
     publish: (task) =>
-      void Promise.all([slaClocks.for(task), pipeline.glance(task.id)]).then(([sla, glance]) => bus.publish({ type: "task.updated", task: toTask(task, null, sla, glance), seq: Number(task.seq) })),
+      void Promise.all([slaClocks.for(task), pipeline.glance(task.id)]).then(([sla, glance]) => bus.publish({ type: "task.updated", task: toTask(task, null, sla, glance, pipeline.budgetOf(task)), seq: Number(task.seq) })),
   });
   jiraWatch.start();
   const jiraTriager = agentDeps ? createJiraTriager(agentDeps) : null;
@@ -1267,7 +1267,7 @@ const slaTicker = new Ticker(() => {
     .list()
     .then((tasks) => slaClocks.flipped(tasks))
     .then(async (flipped) => {
-      for (const { task, sla } of flipped) bus.publish({ type: "task.updated", task: toTask(task, await pipeline.taskUsage(task.id), sla, await pipeline.glance(task.id)), seq: Number(task.seq) });
+      for (const { task, sla } of flipped) bus.publish({ type: "task.updated", task: toTask(task, await pipeline.taskUsage(task.id), sla, await pipeline.glance(task.id), pipeline.budgetOf(task)), seq: Number(task.seq) });
     })
     .then(() => pipeline.list())
     .then(async (tasks) => {

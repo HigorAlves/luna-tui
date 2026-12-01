@@ -64,6 +64,15 @@ describe("isStuck", () => {
 });
 
 describe("gateOpen", () => {
+  it("counts a failure as repeated only from the same command: two packages' runs that fail alike are two failures", () => {
+    const s = newSpiral();
+    foldSpiral(s, { failure: "aaaaaaaaaa" }, { tool: "bash", target: "pm workspace app test src/x" });
+    foldSpiral(s, { failure: "aaaaaaaaaa" }, { tool: "bash", target: "pm workspace domain test src/y" });
+    expect(s.repeatedFailures).toBe(0);
+    foldSpiral(s, { failure: "aaaaaaaaaa" }, { tool: "bash", target: "pm workspace app test src/x --bail | tail -3" });
+    expect(s.repeatedFailures).toBe(1);
+  });
+
   it("stays shut under 20 calls even with a repeated failure", () => {
     expect(gateOpen(segment(19, [{ failure: SAME }, { failure: SAME }]))).toBe(false);
   });

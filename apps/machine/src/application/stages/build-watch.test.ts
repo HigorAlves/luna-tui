@@ -1,6 +1,6 @@
 // The build watch follows an implementing run's /out while the container runs: a slice turned
 // committed is pushed as it lands, so a killed container never loses a green slice.
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -9,8 +9,8 @@ import { describe, expect, it } from "vitest";
 import type { CheckContext } from "@hardness/contracts";
 
 import { type Learned, tagged } from "../decision-truth.ts";
-import type { HelperAnswer, McpAnswer, PickAnswer } from "./build-watch.ts";
-import { type Decide, MAX_CARD_SEARCHES, MAX_HELPER_REQUESTS, MAX_LOOP_REQUESTS, MAX_MAILBOX_BYTES, MAX_MCP_REQUESTS, MAX_PICK_REQUESTS, MAX_REDS_PER_SLICE, MAX_SCOPE_REQUESTS, NOTE_TAIL, buildChecks, buildWatch, cardSearchAnswers, judgeRedCheck, loopAnswers, readMailbox, writeMailbox, writeMailboxFile } from "./build-watch.ts";
+import type { HelperAnswer, McpAnswer, PickAnswer, SlotAnswer } from "./build-watch.ts";
+import { type Decide, MAX_CARD_SEARCHES, MAX_HELPER_REQUESTS, MAX_LOOP_REQUESTS, MAX_MAILBOX_BYTES, MAX_MCP_REQUESTS, MAX_PICK_REQUESTS, MAX_REDS_PER_SLICE, MAX_SCOPE_REQUESTS, MAX_SLOT_REQUESTS, NOTE_TAIL, buildChecks, buildWatch, cardSearchAnswers, judgeRedCheck, loopAnswers, readMailbox, writeMailbox, writeMailboxFile } from "./build-watch.ts";
 
 const ledger = (slices: Array<{ id: number; status: string; commit?: string | null }>) =>
   JSON.stringify({ schema: 1, slices: slices.map((s) => ({ id: s.id, title: `slice ${s.id}`, status: s.status, commit: s.commit ?? null })) });
@@ -53,6 +53,110 @@ describe("the watch's heartbeat", () => {
   });
 });
 
+describe("the watch's no-progress stop", () => {
+  const MINUTE = 60_000;
+  const clock = () => {
+    let now = 1_000_000;
+    return { now: () => now, advance: (minutes: number) => void (now += minutes * MINUTE) };
+  };
+
+  it("stops a run once, with what it was doing, when the limit passes with nothing improved", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-watch-"));
+    writeFileSync(join(out, "ledger.json"), redLedger("FAIL cart.test.ts: expected 2, got 3\nat line 4"));
+    const time = clock();
+    const stops: Array<{ reason: string; failing?: string; tried: string[]; options: string[] }> = [];
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, noProgress: { minutes: 45, clock: time.now, onStop: (stop) => void stops.push(stop) } });
+    watch.observe("→ Bash run the suite");
+    await settle(40);
+    time.advance(44);
+    await settle(30);
+    expect(stops).toEqual([]);
+    time.advance(2);
+    await settle(30);
+    await watch.stop();
+    expect(stops).toHaveLength(1);
+    expect(stops[0]!.reason).toContain("the run made no progress");
+    expect(stops[0]!.reason).toContain("→ Bash run the suite");
+    expect(stops[0]!.failing).toBe("FAIL cart.test.ts: expected 2, got 3");
+    expect(stops[0]!.options).toHaveLength(1);
+  });
+
+  it("does not count the minutes a command waits for its run slot, and takes a failing command that passes as progress", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-watch-"));
+    mkdirSync(join(out, "checks"), { recursive: true });
+    const time = clock();
+    const stops: unknown[] = [];
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, onSlotRequest: async () => (await gate, { ok: true, waitedMs: 0 }), onSlotRelease: async () => {}, noProgress: { minutes: 45, clock: time.now, onStop: (stop) => void stops.push(stop) } });
+    const put = (name: string, body: object) => writeFileSync(join(out, "checks", name), JSON.stringify(body));
+    put("slot-request-abcdef01-1.json", { n: 1, intent: "test" });
+    await settle(60);
+    time.advance(60);
+    await settle(40);
+    expect(stops).toEqual([]);
+    open();
+    await settle(40);
+    put("slot-release-abcdef01-1.json", { n: 1, request: 1, command: "0123456789", ok: false });
+    await settle(60);
+    time.advance(40);
+    put("slot-release-abcdef01-2.json", { n: 2, request: 2, command: "0123456789", ok: true });
+    await settle(60);
+    time.advance(40);
+    await settle(40);
+    expect(stops).toEqual([]);
+    time.advance(6);
+    await settle(40);
+    await watch.stop();
+    expect(stops).toHaveLength(1);
+  });
+
+  it("does not stop a run that committed, touched a new file or lowered a failing count within the limit", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-watch-"));
+    writeFileSync(join(out, "ledger.json"), ledger([{ id: 1, status: "red" }]));
+    const time = clock();
+    const stops: unknown[] = [];
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, noProgress: { minutes: 45, clock: time.now, onStop: (stop) => void stops.push(stop) } });
+    await settle(30);
+    time.advance(40);
+    writeFileSync(join(out, "ledger.json"), ledger([{ id: 1, status: "committed", commit: "abc" }]));
+    await settle(40);
+    time.advance(40);
+    watch.observe("→ Edit src/new-file.ts ·a1b2c3");
+    await settle(30);
+    time.advance(40);
+    watch.fact({ kind: "failing", command: "suite", count: 5 });
+    watch.fact({ kind: "failing", command: "suite", count: 4 });
+    await settle(30);
+    time.advance(40);
+    await settle(30);
+    await watch.stop();
+    expect(stops).toEqual([]);
+  });
+
+  it("does not count the minutes of a run slot's wait, and is off at 0 minutes", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-watch-"));
+    const time = clock();
+    const stops: unknown[] = [];
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, noProgress: { minutes: 45, clock: time.now, onStop: (stop) => void stops.push(stop) } });
+    watch.fact({ kind: "slot_waiting" });
+    time.advance(120);
+    await settle(30);
+    expect(stops).toEqual([]);
+    watch.fact({ kind: "slot_granted" });
+    time.advance(44);
+    await settle(30);
+    expect(stops).toEqual([]);
+    await watch.stop();
+
+    const off = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, noProgress: { minutes: 0, clock: time.now, onStop: (stop) => void stops.push(stop) } });
+    time.advance(1000);
+    await settle(30);
+    await off.stop();
+    expect(stops).toEqual([]);
+  });
+});
+
 const redLedger = (note: string | null) => JSON.stringify({ schema: 1, slices: [{ id: 1, title: "Export", status: "red", commit: null, note }] });
 const yes = (p = 0.95) => ({ value: true, p });
 const no = (p = 0.05) => ({ value: false, p });
@@ -84,6 +188,40 @@ describe("the files the implementer declared to scope_check", () => {
     expect((await c.finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
     await c.onScopeRequest({ diffSummary: "x", outOfMap: [{ path: "src/extra.ts", reason: "its links broke with the move" }] });
     expect((await c.finalFacts([])).undeclared).toEqual([]);
+  });
+});
+
+describe("files that are as a passed Build run left them", () => {
+  const git = (since: string) => ({ nameStatus: async (from: string) => (from === "passed" ? since : "M\tsrc/a.ts\nA\tsrc/extra.ts\nA\tsrc/old.json"), diff: async () => "" });
+
+  it("are not out of scope: a re-plan's steps name only what is left to do, and one changed since still is", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    expect((await checks(out, null, { planPresent: true, git: git("") }).finalFacts([])).undeclared).toEqual(["src/extra.ts", "src/old.json"]);
+    expect((await checks(out, null, { planPresent: true, passedAt: "passed", git: git("M\tsrc/a.ts\nM\tsrc/extra.ts") }).finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
+    expect((await checks(out, null, { planPresent: true, passedAt: "passed", git: git("R100\tsrc/b.ts\tsrc/extra.ts") }).finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
+  });
+
+  it("are not removed tests either: one gone when Build passed was removed by a plan that passed, and one removed or renamed away since still counts", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const removed = (since: string) => ({ nameStatus: async (from: string) => (from === "passed" ? since : "M\tsrc/a.ts\nD\tsrc/old.test.ts"), diff: async () => "" });
+    const over = { planPresent: true, accepted: ["src/old.test.ts"] };
+    expect((await checks(out, null, { ...over, git: removed("") }).finalFacts([])).removedTests).toEqual(["src/old.test.ts"]);
+    expect((await checks(out, null, { ...over, passedAt: "passed", git: removed("M\tsrc/a.ts") }).finalFacts([])).removedTests).toEqual([]);
+    expect((await checks(out, null, { ...over, passedAt: "passed", git: removed("D\tsrc/old.test.ts") }).finalFacts([])).removedTests).toEqual(["src/old.test.ts"]);
+    expect((await checks(out, null, { ...over, passedAt: "passed", git: removed("R090\tsrc/old.test.ts\tsrc/new.ts") }).finalFacts([])).removedTests).toEqual(["src/old.test.ts"]);
+  });
+
+  it("still count as weakened when they are the tests step's own: a scenario test removed is never excused", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const git = { nameStatus: async (from: string) => (from === "passed" ? "" : "D\tsrc/cart.test.ts"), diff: async () => "" };
+    const facts = await checks(out, null, { planPresent: true, passedAt: "passed", git, scenarioTests: [{ scenario: "S1", file: "src/cart.test.ts" }] }).finalFacts([]);
+    expect(facts.weakened).toContain("S1");
+  });
+
+  it("excuses nothing when the passed commit cannot be read", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const broken = { ...git(""), nameStatus: async (from: string) => { if (from === "passed") throw new Error("bad object"); return "A\tsrc/extra.ts"; } };
+    expect((await checks(out, null, { planPresent: true, passedAt: "passed", git: broken }).finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
   });
 });
 
@@ -957,4 +1095,88 @@ describe("the final scope check and a scenario test the formatter changed", () =
     const c = checks(out, null, { planPresent: true, scenarioTests, protectedPaths: [file], planned: ["apps/lambdas/evaluation/src"], git: { nameStatus: async () => `M\t${file}`, diff: async () => weaken } });
     expect((await c.finalFacts([])).weakened).toEqual(["S27"]);
   });
+});
+
+describe("the run slot mailbox", () => {
+  const NONCE = "5e6f7a8b";
+  const file = (out: string, name: string) => join(out, "checks", name);
+  const put = (out: string, name: string, body: object) => {
+    mkdirSync(join(out, "checks"), { recursive: true });
+    writeFileSync(file(out, name), JSON.stringify(body));
+  };
+  const granted: SlotAnswer = { ok: true, waitedMs: 0 };
+
+  it("answers a slot-request with the handler's answer, and removes the request it consumed", async () => {
+    const out = mkdtempSync(join(tmpdir(), "slot-watch-"));
+    const seen: unknown[] = [];
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, onSlotRequest: async (r) => (seen.push(r), granted), onSlotRelease: async () => {} });
+    put(out, `slot-request-${NONCE}-1.json`, { n: 1, intent: "test" });
+    expect(await waitFor(file(out, `slot-answer-${NONCE}-1.json`))).toEqual(granted);
+    await watch.stop();
+    expect(seen).toEqual([{ nonce: NONCE, n: 1, intent: "test" }]);
+    expect(existsSync(file(out, `slot-request-${NONCE}-1.json`))).toBe(false);
+  });
+
+  it("hands a release to its handler while an earlier request still waits for its slot: a release never waits behind a grant", async () => {
+    const out = mkdtempSync(join(tmpdir(), "slot-watch-"));
+    const released: number[] = [];
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, onSlotRequest: async () => (await gate, granted), onSlotRelease: async (r) => void released.push(r.n) });
+    put(out, `slot-request-${NONCE}-1.json`, { n: 1, intent: "test" });
+    await settle(30);
+    put(out, `slot-release-${NONCE}-1.json`, { n: 1 });
+    await settle(60);
+    expect(released).toEqual([1]);
+    open();
+    await watch.stop();
+  });
+
+  it("is not held up by a slow slice hand-in: the tick that awaits it is another chain", async () => {
+    const out = mkdtempSync(join(tmpdir(), "slot-watch-"));
+    writeFileSync(join(out, "ledger.json"), ledger([{ id: 1, status: "committed", commit: "abc" }]));
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: () => gate, onSlotRequest: async () => granted, onSlotRelease: async () => {} });
+    await settle(20);
+    put(out, `slot-request-${NONCE}-1.json`, { n: 1, intent: "build" });
+    expect(await waitFor(file(out, `slot-answer-${NONCE}-1.json`))).toEqual(granted);
+    open();
+    await watch.stop();
+  });
+
+  it("never answers a request an earlier container left, and skips a malformed one", async () => {
+    const out = mkdtempSync(join(tmpdir(), "slot-watch-"));
+    put(out, `slot-request-${NONCE}-1.json`, { n: 1, intent: "test" });
+    const seen: number[] = [];
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, onSlotRequest: async (r) => (seen.push(r.n), granted), onSlotRelease: async () => {} });
+    put(out, `slot-request-${NONCE}-2.json`, { n: 7, intent: "test" });
+    put(out, `slot-request-${NONCE}-3.json`, { n: 3, intent: { not: "a string" } });
+    put(out, `slot-request-${NONCE}-4.json`, { n: 4, intent: "package" });
+    await waitFor(file(out, `slot-answer-${NONCE}-4.json`));
+    await watch.stop();
+    expect(seen).toEqual([4]);
+    expect(existsSync(file(out, `slot-answer-${NONCE}-1.json`))).toBe(false);
+  });
+
+  it("answers past the cap with a refusal of its own, which the factory reads as 'run as today'", async () => {
+    const out = mkdtempSync(join(tmpdir(), "slot-watch-"));
+    const seen: number[] = [];
+    const watch = buildWatch({ outDir: out, every: 2, onCommitted: async () => {}, onSlotRequest: async (r) => (seen.push(r.n), granted), onSlotRelease: async () => {} });
+    for (let n = 1; n <= MAX_SLOT_REQUESTS + 1; n++) put(out, `slot-request-${NONCE}-${n}.json`, { n, intent: "test" });
+    // The factory removes an answer once it has read it; so does this.
+    let answered = 0;
+    let refused = 0;
+    for (let i = 0; i < 2000 && answered < MAX_SLOT_REQUESTS + 1; i++) {
+      for (const name of readdirSync(join(out, "checks")).filter((n) => n.startsWith("slot-answer-"))) {
+        if (JSON.parse(readFileSync(file(out, name), "utf8")).ok === false) refused += 1;
+        rmSync(file(out, name), { force: true });
+        answered += 1;
+      }
+      await settle(20);
+    }
+    await watch.stop();
+    expect(seen).toHaveLength(MAX_SLOT_REQUESTS);
+    expect(refused).toBe(1);
+  }, 60_000);
 });

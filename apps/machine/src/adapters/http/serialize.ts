@@ -25,6 +25,7 @@ export const toTask = (
   usage: { spentUsd: number; workedMs: number } | null = null,
   sla: TaskSla | null = null,
   glance: Pick<Task, "lastRun" | "gate"> | null = null,
+  budget: Task["budget"] | null = null,
 ): Task => ({
   id: row.id,
   title: row.title,
@@ -46,6 +47,7 @@ export const toTask = (
   reason: row.reason,
   archiveReason: row.archiveReason ?? null,
   spentUsd: usage?.spentUsd ?? null,
+  ...(budget ? { budget } : {}),
   workedMs: usage?.workedMs ?? null,
   diff: row.diffAdded !== null && row.diffRemoved !== null ? { added: row.diffAdded, removed: row.diffRemoved } : null,
   tests: row.testsPassed !== null && row.testsTotal !== null ? { passed: row.testsPassed, total: row.testsTotal } : null,

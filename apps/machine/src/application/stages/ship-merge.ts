@@ -9,7 +9,7 @@ import { PrAddressAnswer, type CheckSpec, type EvidencePack } from "@hardness/co
 import { at } from "../../adapters/git/machine-repo.ts";
 import { BASE_REF, HOST_GIT, type GitExec } from "../../adapters/git/worktree.ts";
 import { exec as realExec } from "../../adapters/process/exec.ts";
-import { LOCKFILES } from "../../domain/env-hash.ts";
+import { installReads } from "../../domain/env-hash.ts";
 import { postable } from "../../domain/postable.ts";
 import { messageOf } from "../github.ts";
 import type { StageContext, StageResult } from "../ports.ts";
@@ -41,10 +41,6 @@ export interface MergeInput {
 export type MergeOutcome =
   | { ok: true; head: string; resolved: string[]; result: StageResult }
   | { ok: false; result: StageResult };
-
-/** The files a dependency install reads: a lockfile, a package manifest or a package manager's config. */
-const MANIFESTS = new Set<string>([...LOCKFILES, "package.json", "pnpm-workspace.yaml", ".yarnrc.yml", ".yarnrc", ".npmrc", "Cargo.toml", "go.mod", "pyproject.toml", "Pipfile", "Gemfile", "composer.json"]);
-const installReads = (path: string): boolean => MANIFESTS.has(path.split("/").at(-1) ?? "") || /(^|\/)requirements[^/]*\.txt$/.test(path);
 
 /** Merges `input.base` into the card's branch, resolving any conflict with the `addressing` pack; see the file's head. */
 export async function mergeRound(deps: FixDeps, context: StageContext, input: MergeInput): Promise<MergeOutcome> {

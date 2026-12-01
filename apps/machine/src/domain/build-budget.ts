@@ -3,7 +3,8 @@
 // count on the finish row, never from a model's text; a runtime that cannot count leaves them out and the budget says they are not counted. Pure.
 import type { FactoryConfig } from "@hardness/contracts";
 
-export type BuildLimits = FactoryConfig["build"];
+/** The part of `build` that limits a run; the writers' settings (RFC 0014) are not limits. */
+export type BuildLimits = Omit<FactoryConfig["build"], "no_progress_minutes" | "writers" | "parallel_min_steps"> & Partial<Pick<FactoryConfig["build"], "no_progress_minutes" | "writers" | "parallel_min_steps">>;
 
 export interface BuildBudget {
   /** Each red or green the ledger reported after the tests commit, and each failed regression sweep. */

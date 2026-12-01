@@ -113,6 +113,21 @@ describe("the v2.2 plan contracts", () => {
       expect(PlanStep.safeParse(steps[0]).success).toBe(true);
     });
 
+    it("carries needs as numbers of earlier steps only, deduplicated; drops a step's own number, a later one and a missing one, and keeps their numbers for the plan check", () => {
+      const step = (needs?: number[]) => ({ description: "d", files: ["a.ts"], done_when: ["x"], est_loc: 1, ...(needs ? { needs } : {}) });
+      const { steps, slices } = stepsOfAnswer([step([]), step([1, 1]), step([3, 2, 9, 1, 2]), step()]);
+      expect(steps.map((s) => s.needs)).toEqual([[], [1], [2, 1], undefined]);
+      expect(steps[0]).not.toHaveProperty("dropped_needs");
+      expect(steps[2]!.dropped_needs).toEqual([3, 9]);
+      expect(steps[1]).not.toHaveProperty("dropped_needs");
+      expect(slices.map((s) => s.needs)).toEqual([[], [1], [2, 1], undefined]);
+      expect(slices[3]).not.toHaveProperty("needs");
+      expect(Slice.safeParse(slices[2]).success).toBe(true);
+      expect(PlanStep.safeParse(steps[2]).success).toBe(true);
+      // A step needing only itself or a later step needs nothing that exists.
+      expect(stepsOfAnswer([step([1]), step([5])]).steps.map((s) => s.needs)).toEqual([[], []]);
+    });
+
     it("builds the Plan with ids by position, the version it is given, and migration and flags", () => {
       const parsed = PlanAnswer.parse(answer);
       const { steps } = stepsOfAnswer(parsed.steps!);

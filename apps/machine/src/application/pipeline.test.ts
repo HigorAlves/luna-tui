@@ -21,6 +21,7 @@ import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { ApprovalEntity } from "../adapters/persistence/schemas.ts";
 import { ApproverRequiredError, FindingNotFoundError, type BudgetAlert, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, Pipeline, PlanApprovedError, testPathsIn, RejectNotAllowedError, QuestionsCarrySecretError, RecordNotEditableError, SameApproverError, SourceImmutableError, TaskMovedError, TaskNotFoundError, NotWatchingError, WorktreeUnpushedError } from "./pipeline.ts";
+import { NO_PROGRESS } from "../domain/build-progress.ts";
 import { DEFAULT_POLICY } from "../domain/policy.ts";
 import { waiverHash } from "../domain/design-parity.ts";
 import { approvedPlan, buildStageInput } from "../domain/stage-input.ts";
@@ -2803,6 +2804,20 @@ describe("the token economy around a stage", () => {
     expect(asked[0]![1].escalation.facts).toContain("the loop guard stopped the run: the same test fails after each edit after 31 calls");
   });
 
+  it("escalates a run the watch ended for want of progress with no retry and no decision to ask, and the gate carries the contract's fields and the machine's suggestion", async () => {
+    const stalled = { outcome: "fail" as const, detail: { error: `${NO_PROGRESS}: nothing turned red, green or committed in 45 minutes of work`, noProgress: true, options: ["run Build again, and take another way to it"], fault: "unknown", failing: "FAIL cart.test.ts", tried: ["12 tool calls and 3 edits, none of them new progress"] } };
+    const asked: string[] = [];
+    const ran: number[] = [];
+    const p = build(noEconomy(), async () => (ran.push(1), stalled), async (pack: string) => (asked.push(pack), { reason: { choice: "too_complex", confidence: 0.9 } }));
+    const id = await approvedCard(p);
+    expect(ran).toHaveLength(1);
+    expect(asked).toEqual([]);
+    expect((await p.get(id)).state).toBe("escalated");
+    expect((await p.get(id)).reason).toContain(NO_PROGRESS);
+    const gate = (await p.approvals(id)).find((a) => a.kind === "escalated" && a.decision === null);
+    expect(gate?.requested).toMatchObject({ options: ["run Build again, and take another way to it"], fault: "unknown", failing: "FAIL cart.test.ts", tried: ["12 tool calls and 3 edits, none of them new progress"], auto: { action: "suggestion" } });
+  });
+
   it("hands a resumed run the newest ledger any Build run left, when the newest run left none", async () => {
     const ledger = { schema: 1 as const, slices: [{ id: 1, title: "Add export", status: "committed" as const, commit: "a".repeat(40) }] };
     const results = [{ outcome: "fail" as const, detail: { error: "boom one", ledger } }, { outcome: "escalated" as const, detail: { escalation: "other", reason: "stopped before it had a ledger" } }];
@@ -2810,6 +2825,33 @@ describe("the token economy around a stage", () => {
     const id = await approvedCard(p);
     expect(await p.latestLedger(id)).toEqual(ledger);
     expect(await p.latestLedger((await p.createTask({ title: "Other" })).id)).toBeNull();
+  });
+
+  it("hands Build the commit its last passed run ended on, once there is one", async () => {
+    const seen: unknown[] = [];
+    const p = build(noEconomy(), async (ctx: StageContext) => (seen.push(ctx.passedBuildCommit), { outcome: "escalated" as const, detail: { escalation: "other", reason: "stop" } }));
+    const id = await approvedCard(p);
+    expect(seen).toEqual([undefined]);
+    await db.query("update stage_runs set outcome = 'pass', output_commit = $2 where task_id = $1 and stage = 'implementing'", [id, "d".repeat(40)]);
+    await p.decide(id, "approved");
+    expect(seen).toEqual([undefined, "d".repeat(40)]);
+  });
+
+  it("folds what parallel writers landed into the ledger a run left before them, and keeps what they declared outside the plan", async () => {
+    const ledger = { schema: 1 as const, slices: [{ id: 1, title: "Add export", status: "committed" as const, commit: "a".repeat(40) }, { id: 2, title: "Wire it", status: "red" as const, commit: null }] };
+    const accepted: unknown[] = [];
+    let runs = 0;
+    const p = build(noEconomy(), async (ctx: StageContext) => {
+      accepted.push(ctx.acceptedOutOfMap);
+      runs += 1;
+      if (runs === 1) return { outcome: "fail" as const, detail: { error: "boom one", ledger } };
+      await ctx.emit?.("build.writer", { state: "dropped", steps: [1], rows: [{ id: 1, title: "Add export", commit: "c".repeat(40) }], outOfMap: ["no.ts"] });
+      await ctx.emit?.("build.writer", { state: "landed", steps: [2], rows: [{ id: 2, title: "Wire it", commit: "b".repeat(40), actualLoc: 4 }], outOfMap: ["src/extra.ts"] });
+      return { outcome: "escalated" as const, detail: { escalation: "other", reason: `stop ${runs}` } };
+    });
+    const id = await approvedCard(p);
+    expect((await p.latestLedger(id))?.slices.map((s) => [s.id, s.status, s.commit])).toEqual([[1, "committed", "a".repeat(40)], [2, "committed", "b".repeat(40)]]);
+    expect(await (p as unknown as { acceptedOutOfMapOf(id: string): Promise<string[]> }).acceptedOutOfMapOf(id)).toEqual(["src/extra.ts"]);
   });
 
   describe("the repeat stop", () => {
@@ -3363,6 +3405,64 @@ describe("budgets", () => {
     const held = await pipeline.start(task.id);
     expect(held).toMatchObject({ state: "escalated", reason: "budget: task spent $3.00 of $2.00", resumeTo: "test_design" });
     expect(await stagesRun(task.id)).toEqual(["triage"]);
+  });
+
+  describe("the card's ceiling: an approve grants one more, a request sets or lifts it (RFC 0014)", () => {
+    const openBudgetGate = async (id: string) => (await pipeline.approvals(id)).find((a) => a.kind === "escalated" && a.decision === null);
+
+    it("is never answered by the machine: the gate has no automatic answer", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      const task = await newTask();
+      await pipeline.start(task.id);
+      const gate = await openBudgetGate(task.id);
+      expect(gate?.requested.auto).toBeNull();
+      expect(gate?.requested.autoOff).toMatch(/budget/);
+    });
+
+    it("grants one more ceiling's worth on an approve, records it on the card, and asks again when that is spent too", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      stubs.plan("test_design", costly(0.5));
+      const task = await newTask();
+      expect(await pipeline.start(task.id)).toMatchObject({ state: "escalated", reason: "budget: task spent $3.00 of $2.00" });
+
+      const moved = await pipeline.decide(task.id, "approved");
+      // The stage that was held runs: spent $3.50 is under the $4.00 the grant makes the ceiling.
+      expect(await stagesRun(task.id)).toContain("test_design");
+      expect(moved.card?.ceiling?.grants).toEqual([{ at: expect.any(String), usd: 2, spentUsd: 3, by: "person" }]);
+      expect((await pipeline.events(task.id)).find((e) => e.kind === "budget.granted")?.payload).toMatchObject({ usd: 2, ceilingUsd: 4, spentUsd: 3 });
+
+    });
+
+    it("is not unlimited: once the spend passes the raised ceiling the card asks again, with the new number", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      stubs.plan("test_design", costly(5));
+      const task = await newTask();
+      await pipeline.start(task.id);
+      await pipeline.decide(task.id, "approved");
+      let now = await pipeline.get(task.id);
+      // A gate between the stages is answered like any: the next stage is the one held.
+      if (now.state !== "escalated") now = await pipeline.decide(task.id, "approved");
+      expect(now).toMatchObject({ state: "escalated", reason: "budget: task spent $8.00 of $4.00" });
+    });
+
+    it("lets a card be exempt, or have a ceiling of its own, by a request", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      const exempt = await newTask();
+      await pipeline.setBudget(exempt.id, { exempt: true });
+      expect(await pipeline.start(exempt.id)).toMatchObject({ state: "awaiting_approval" });
+      expect((await pipeline.events(exempt.id)).find((e) => e.kind === "budget.set")?.payload).toMatchObject({ exempt: true });
+
+      const own = await newTask();
+      await pipeline.setBudget(own.id, { ceilingUsd: 1 });
+      stubs.plan("triage", costly(1.5));
+      expect(await pipeline.start(own.id)).toMatchObject({ state: "escalated", reason: "budget: task spent $1.50 of $1.00" });
+      expect((await pipeline.get(own.id)).card?.ceiling).toEqual({ ceilingUsd: 1 });
+      expect(pipeline.budgetOf(await pipeline.get(own.id))).toEqual({ ceilingUsd: 1, exempt: false, grantedUsd: 0 });
+    });
   });
 
   it("holds the queue while the day's spend is over the ceiling, and drains it once it is not", async () => {
