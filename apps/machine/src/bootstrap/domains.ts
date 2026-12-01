@@ -45,7 +45,8 @@ function jiraLoops(m: Machine): DomainLoop[] {
 /** Built before the API serves, so a change that comes with its first request is not missed. */
 export function buildDomains(m: Machine): { start: () => Promise<void>; stop: () => Promise<void>; running: () => Record<CredentialKind, string[]> } {
   const of = (kind: CredentialKind, loops: DomainLoop[]) => new DomainLoops({ name: kind, enabled: () => m.settings.enabled(kind), loops });
-  const loops = { github: of("github", githubLoops(m)), jira: of("jira", jiraLoops(m)), slack: of("slack", []) };
+  const github = githubLoops(m);
+  const loops = { github: of("github", github), jira: of("jira", jiraLoops(m)), slack: of("slack", []) };
   const apply = (kind: CredentialKind) => {
     m.live.apply(kind);
     if (kind === "github") {
@@ -80,6 +81,14 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
     // What the Ticket Machine reads now is not kept; what a person tapped is.
     m.ticketMachine.stop();
   });
+  // Another account was chosen for a repository: to what runs, that is another credential. The passes end before the choice is answered; the pollers begin again by
+  // themselves after it.
+  const offPicks = m.live.picks.onChange(() => {
+    m.githubFence.renew();
+    m.replies.renew();
+    for (const loop of github) loop.fence?.renew();
+    void loops.github.swap(() => apply("github")).catch((error: unknown) => console.warn("github: the loops did not start again after a choice of account", error));
+  });
   const all = Object.entries(loops);
   return {
     start: async () => {
@@ -98,6 +107,7 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
       for (const timer of again.values()) clearTimeout(timer);
       off();
       offTickets();
+      offPicks();
       await Promise.all(all.map(([, domain]) => domain.close()));
     },
   };

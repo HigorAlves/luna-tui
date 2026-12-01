@@ -11,7 +11,7 @@ import { pgSettings } from "../adapters/persistence/settings-store.ts";
 import { boundFetch } from "../adapters/settings/bound-fetch.ts";
 import { credentialFiles } from "../adapters/settings/credential-files.ts";
 import { hostsOf, identify } from "../adapters/settings/identify.ts";
-import { type GitHubAccountStore, type GitHubPicks, memoryPicks } from "../application/github-accounts.ts";
+import { type GitHubAccountStore, type GitHubPicks, heardPicks, memoryPicks } from "../application/github-accounts.ts";
 import { RoutedGitHub } from "../application/routed-github.ts";
 import { Fence } from "../application/fence.ts";
 import { type ServiceCredential, ServiceCredentials, mainSecret } from "../application/service-credentials.ts";
@@ -62,7 +62,7 @@ export function livePorts(credentials: ServiceCredentials, options: LiveOptions 
     // One user is one account, whatever two credentials say so.
     list: () => credentials.active("github").filter((c) => c.problem?.code !== "identity_taken").map((c) => ({ id: c.id, host: c.host, login: (c.identity as { login?: string } | null)?.login ?? null, token: () => mainSecret(c)! })),
   };
-  const picks = options.picks ?? memoryPicks();
+  const picks = heardPicks(options.picks ?? memoryPicks());
   /** What GitHub says of an account's token, kept on its credential; in fixed words, with nothing of the answer. */
   const note = (id: string, refused: boolean) => {
     const credential = credentials.all().find((c) => c.id === id);

@@ -380,6 +380,20 @@ describe("the GitHub accounts", () => {
     expect(JSON.stringify(process.env)).not.toContain(NEW);
   });
 
+  it("stop every pass that writes when another account is chosen, as another credential does: no pass goes on as two accounts", async () => {
+    const { m, call } = await machine({ GITHUB_TOKEN: OLD });
+    await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token: NEW });
+    for (const [path, account] of [["owners/github.com/acme", "env-github"], ["repos/github.com/acme/web", "env-github"], ["repos/github.com/acme/web", null]] as const) {
+      const passes = [m.githubFence.pass(), m.prWatch.fence.pass(), m.pulls.fence.pass(), m.replies.fence.pass()];
+      expect(await call("PUT", `/github/accounts/${path}`, { account })).toMatchObject({ status: 200 });
+      expect(passes.map((pass) => pass.ended), path).toEqual([true, true, true, true]);
+    }
+    // One that is refused changes nothing.
+    const pass = m.githubFence.pass();
+    expect((await call("PUT", "/github/accounts/owners/github.com/acme", { account: "nobody" })).status).toBe(404);
+    expect(pass.ended).toBe(false);
+  });
+
   it("stop the watches' passes when one changes, and not when an area goes off: they belong to a run under way", async () => {
     const { m, call } = await machine({ GITHUB_TOKEN: OLD });
     const first = m.githubFence.pass();

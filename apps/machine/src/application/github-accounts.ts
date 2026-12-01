@@ -25,6 +25,33 @@ export interface GitHubPicks {
   setRepo(host: string, owner: string, name: string, account: string | null): Promise<void>;
 }
 
+/** The picks, and who hears of a change of one before its answer. */
+export interface HeardPicks extends GitHubPicks {
+  onChange(listener: () => void): () => void;
+}
+
+export function heardPicks(picks: GitHubPicks): HeardPicks {
+  const listeners = new Set<() => void>();
+  const tell = () => {
+    for (const listener of listeners) listener();
+  };
+  return {
+    all: () => picks.all(),
+    setOwner: async (...args) => {
+      await picks.setOwner(...args);
+      tell();
+    },
+    setRepo: async (...args) => {
+      await picks.setRepo(...args);
+      tell();
+    },
+    onChange: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
 /** An account with the client its calls go through. */
 export interface ConnectedAccount {
   id: string;

@@ -2108,6 +2108,23 @@ describe("the watch, stopped during a poll (another account, or turned off)", ()
     expect(calls(run.github, "replyToThread").map((c) => c[2])).toEqual(["T1", "T2"]);
   });
 
+  it("between a fix's push and its reply (another account was chosen): the reply is not posted in that poll", async () => {
+    const fence = new Fence();
+    const w = loopWorld({ choices: { comment_intent: "change_request" } });
+    const exec = w.loop.exec!;
+    let pushed = 0;
+    w.loop = { ...w.loop, exec: (async (...call: Parameters<typeof exec>) => {
+      const out = await exec(...call);
+      if (call[1].includes("push") && ++pushed === 1) fence.renew();
+      return out;
+    }) as typeof exec };
+    const repliedAt: number[] = [];
+    const watch = review(w, { ...activity, replyToThread: async () => void repliedAt.push(watch.slept.length), resolveThread: async () => void repliedAt.push(watch.slept.length) }, [], { fence });
+    await watch.run();
+    expect(pushed).toBeGreaterThan(0);
+    expect(repliedAt.filter((slept) => slept === 0)).toEqual([]);
+  });
+
   it("before a flaky job is re-run: none is, and the next poll spends the one re-run the repository allows", async () => {
     const fence = new Fence();
     let first = true;
