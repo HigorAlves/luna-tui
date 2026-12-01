@@ -374,8 +374,8 @@ export class PgTaskStore implements TaskStore {
   }
 
   async glanceRows(ids: readonly string[]): Promise<GlanceRows> {
-    if (ids.length === 0) return { runs: [], gates: [] };
-    const [runs, gates] = await Promise.all([
+    if (ids.length === 0) return { runs: [], gates: [], queued: [] };
+    const [runs, gates, queued] = await Promise.all([
       this.db.query(
         `select distinct on (r.task_id) r.task_id as "taskId", r.stage, r.engine, r.outcome, r.status, r.ended_at as "endedAt",
            (select e.payload from events e where e.task_id = r.task_id and e.stage_run_id = r.id and e.kind = 'stage.finished' order by e.id desc limit 1) as finished
@@ -388,8 +388,9 @@ export class PgTaskStore implements TaskStore {
          where task_id = any($1::uuid[]) and decision is null order by task_id, created_at desc`,
         [ids],
       ) as Promise<GlanceRows["gates"]>,
+      this.db.query(`select id, repo_path as "repoPath" from tasks where id = any($1::uuid[]) and queued`, [ids]) as Promise<GlanceRows["queued"]>,
     ]);
-    return { runs: runs.map((run) => ({ ...run, endedAt: new Date(run.endedAt) })), gates };
+    return { queued, runs: runs.map((run) => ({ ...run, endedAt: new Date(run.endedAt) })), gates };
   }
 
   listStageRuns(taskId: string): Promise<StageRunRow[]> {

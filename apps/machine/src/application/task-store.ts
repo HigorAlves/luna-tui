@@ -126,6 +126,8 @@ export interface ClaimOptions {
 export interface GlanceRows {
   runs: Array<{ taskId: string; stage: TaskState; engine: EngineId | null; outcome: string | null; status: StageRunStatus; endedAt: Date; finished: Record<string, unknown> | null }>;
   gates: Array<{ id: string; taskId: string; kind: TaskState; requested: Record<string, unknown> }>;
+  /** The ones that wait for a slot. */
+  queued: Array<{ id: string; repoPath: string | null }>;
 }
 
 /** One change past a sequence number: a task as it is now, or a task deleted since. */
