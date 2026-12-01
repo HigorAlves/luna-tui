@@ -171,6 +171,8 @@ export const PlanStep = z.object({
   /** Paths the planner named that were not plain repo-relative paths (a glob, an absolute path, `..`): dropped from `files`, kept by name for the plan check. */
   dropped_files: z.array(z.string()).optional(),
   done_when: z.array(z.string()).optional(),
+  /** The numbers (1, 2, ...) of earlier steps this one needs finished first (RFC 0014). Absent: the planner did not say; [] : it needs none. */
+  needs: z.array(z.number().int().min(1)).optional(),
 });
 export type PlanStep = z.infer<typeof PlanStep>;
 
@@ -195,6 +197,7 @@ export const AnswerStep = z.object({
   files: z.array(z.union([z.string(), z.object({ path: z.string(), new: z.boolean().optional() })])),
   done_when: z.array(z.string()),
   est_loc: z.number().int(),
+  needs: z.array(z.number().int().min(1)).optional(),
 });
 export type AnswerStep = z.infer<typeof AnswerStep>;
 
