@@ -1,6 +1,7 @@
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { AddGitHubPicks1795400000000 } from "./migrations/1795400000000-AddGitHubPicks.ts";
 import { freshTestDatabase } from "../../test/database.ts";
 import { PgGitHubPicks } from "./github-picks.ts";
 
@@ -35,9 +36,15 @@ describe("PgGitHubPicks", () => {
   });
 
   it("reverts and runs again", async () => {
-    await db.undoLastMigration();
-    await expect(db.query("select 1 from github_picks")).rejects.toThrow(/github_picks/);
-    await db.runMigrations();
+    const runner = db.createQueryRunner();
+    const migration = new AddGitHubPicks1795400000000();
+    try {
+      await migration.down(runner);
+      await expect(db.query("select 1 from github_picks")).rejects.toThrow(/github_picks/);
+      await migration.up(runner);
+    } finally {
+      await runner.release();
+    }
     expect(await new PgGitHubPicks(db).all()).toEqual({ owners: {}, repos: {} });
   });
 });

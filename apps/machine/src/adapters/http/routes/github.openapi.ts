@@ -1,6 +1,6 @@
 // OpenAPI route definitions of the PR inbox: each route's request and every response it can give, in zod.
 // The response schemas are held to the contracts' types with `expectSame`.
-import { PrActionInput, type CloneStatus, type IssueHit, type PrActivity, type PrDetail, type PrFacts, type PrLink, type PrSnapshot, type PullRequest } from "@hardness/contracts";
+import { PrActionInput, type CloneStatus, type IssueHit, type PrAccount, type PrActivity, type PrDetail, type PrFacts, type PrLink, type PrSnapshot, type PullRequest } from "@hardness/contracts";
 import { CloneInput, ChecksState, IssueKind, OpenPrInput, PrAction, PrActivityKind, PrMenuAction, PrSplit } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
@@ -23,6 +23,8 @@ const PrActionStateSchema = z
 export const PullRequestSchema = z
   .object({
     repo: z.string().openapi({ example: "acme/web", description: "`owner/name`" }),
+    host: z.string().optional().openapi({ example: "github.com", description: "The host of `repo`" }),
+    account: z.string().nullable().optional().openapi({ description: "The credential id of the account that reads the PR; `mine` and `reviewRequested` are its own. Null when several see it and none is chosen: its actions are then off" }),
     number: z.number(),
     title: z.string(),
     url: z.string(),
@@ -67,11 +69,17 @@ const CloneStatusSchema = z
   .openapi("CloneStatus");
 expectSame<Same<z.infer<typeof CloneStatusSchema>, CloneStatus>>();
 
+const PrAccountSchema = z
+  .object({ id: z.string().openapi({ description: "The credential's id" }), error: z.string().nullable(), polledAt: z.string().nullable().openapi({ description: "When it was last read" }) })
+  .openapi("PrAccount");
+expectSame<Same<z.infer<typeof PrAccountSchema>, PrAccount>>();
+
 export const PrSnapshotSchema = z
   .object({
     prs: z.array(PullRequestSchema),
     polledAt: z.string().nullable(),
-    error: z.string().nullable(),
+    error: z.string().nullable().openapi({ description: "Why the poll failed as a whole: with several accounts, only when none could be read" }),
+    accounts: z.array(PrAccountSchema).optional().openapi({ description: "Each account's own state; the PRs of one that fails stay as last read" }),
     clones: z.array(CloneStatusSchema).optional(),
     digest: z.string().nullable().optional().openapi({ example: "2 PRs are waiting for your review · 1 is ready to merge", description: "One line of what waits on you; null when nothing does. The inbox only" }),
   })
