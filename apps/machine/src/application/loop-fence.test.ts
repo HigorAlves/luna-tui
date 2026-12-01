@@ -243,6 +243,23 @@ describe("JiraSync", () => {
     expect(wrote).toEqual([]);
   });
 
+  it("off, still says on the issue what a person tapped, and nothing the machine would say by itself; with no Jira at all, neither", async () => {
+    const { sync: subject, wrote, state } = sync("issue");
+    const options = (subject as unknown as { options: { pipeline: Record<string, unknown>; configured?: boolean } }).options;
+    options.pipeline.get = async () => ({ id: "t1", state: "implementing", repoPath: "/r", source: { kind: "jira", key: "PLAT-1", url: "https://acme.atlassian.net/browse/PLAT-1", issueType: null }, jira: { key: "PLAT-1", url: "https://acme.atlassian.net/browse/PLAT-1", issueType: null, status: "To Do", priority: null, dueAt: null, syncedAt: null, blocked: null } });
+    options.pipeline.policyFor = async () => ({ jira: { on: {}, comments: "milestones", fields: {} } });
+    state.enabled = false;
+    const reply = (by: string) => subject.handle({ taskId: "t1", kind: "task.reply", payload: { body: "Done.", by } } as never);
+    options.configured = true;
+    await reply("machine");
+    expect(wrote).toEqual([]);
+    await reply("person");
+    expect(wrote).toEqual(["comment a"]);
+    options.configured = false;
+    await reply("person");
+    expect(wrote).toEqual(["comment a"]);
+  });
+
   it("writes with the client it read with, though the credential changed in between", async () => {
     const { sync: subject, slow, wrote, jira, event } = sync("transitions");
     slow.hold();
