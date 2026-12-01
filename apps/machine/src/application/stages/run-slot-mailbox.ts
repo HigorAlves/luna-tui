@@ -48,6 +48,9 @@ export function slotMailbox(options: SlotMailboxOptions): SlotMailbox {
   let ended = false;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let generation = 0;
+  /** The requests that hold a lease use, and those the factory cancelled before they were granted. Request numbers are the factory's; the mailbox is one container's. */
+  const granted = new Set<number>();
+  const cancelled = new Set<number>();
 
   /** Lowers to the writing size; a refusal is tried again later, until a new lease starts or the run ends. */
   const lower = (attempt: number, mine: number): void => {
@@ -64,9 +67,9 @@ export function slotMailbox(options: SlotMailboxOptions): SlotMailbox {
   };
 
   return {
-    async onSlotRequest() {
+    async onSlotRequest(request) {
       if (ended) return { ok: false, reason: "the run has ended" };
-      const granted = await options.slots.acquire({
+      const granted_ = await options.slots.acquire({
         holder,
         card: options.card,
         limitMs: options.limitMs,
@@ -77,7 +80,12 @@ export function slotMailbox(options: SlotMailboxOptions): SlotMailbox {
           lower(0, generation);
         },
       });
-      if (!granted.ok) return { ok: false, reason: "no slot: the run ended while waiting" };
+      if (!granted_.ok) return { ok: false, reason: "no slot: the run ended while waiting" };
+      // The factory stopped waiting for this one: the lease it was just given goes straight back.
+      if (cancelled.delete(request.n)) {
+        options.slots.release(holder);
+        return { ok: false, reason: "the request was cancelled" };
+      }
       // A lowering still waiting for its turn is dropped: the container is about to be used at its full size.
       generation += 1;
       if (retry) clearTimeout(retry);
@@ -85,13 +93,20 @@ export function slotMailbox(options: SlotMailboxOptions): SlotMailbox {
       if (options.writing) {
         const raised = await options.resize(options.container, options.full).catch(() => ({ ok: false, reason: "resize failed" }));
         if (!raised.ok) {
+          granted.delete(request.n);
           options.slots.release(holder);
           return { ok: false, reason: `the container could not be raised: ${raised.reason ?? "refused"}` };
         }
       }
-      return { ok: true, waitedMs: granted.waitedMs };
+      granted.add(request.n);
+      return { ok: true, waitedMs: granted_.waitedMs };
     },
-    async onSlotRelease() {
+    async onSlotRelease(release) {
+      if (release.request !== undefined) {
+        if (granted.delete(release.request)) options.slots.release(holder);
+        else if (release.cancel) cancelled.add(release.request);
+        return;
+      }
       options.slots.release(holder);
     },
     end() {

@@ -86,6 +86,29 @@ describe("a container's run slot mailbox", () => {
     expect(slots.snapshot()).toMatchObject({ held: [], waiting: [] });
   });
 
+  it("a request the factory cancelled while it waited is given back when it is granted, and a cancel that came first is remembered", async () => {
+    const slots = runSlots({ slots: 1 });
+    const holder = setup({ slots, container: "stage-1" });
+    const other = setup({ slots, container: "stage-2" });
+    await holder.box.onSlotRequest(ask(1));
+    const late = other.box.onSlotRequest(ask(7));
+    await other.box.onSlotRelease({ nonce: "aaaaaaaa", n: 1, request: 7, cancel: true });
+    await holder.box.onSlotRelease({ nonce: "aaaaaaaa", n: 1, request: 1 });
+    await expect(late).resolves.toMatchObject({ ok: false });
+    expect(slots.snapshot().held).toEqual([]);
+    // The cancel read before its request: the request is refused when it comes.
+    await other.box.onSlotRelease({ nonce: "aaaaaaaa", n: 2, request: 8, cancel: true });
+    await expect(other.box.onSlotRequest(ask(8))).resolves.toMatchObject({ ok: false });
+    expect(slots.snapshot().held).toEqual([]);
+  });
+
+  it("a cancel that comes after the grant gives that lease back", async () => {
+    const { box, slots } = setup();
+    await box.onSlotRequest(ask(3));
+    await box.onSlotRelease({ nonce: "aaaaaaaa", n: 1, request: 3, cancel: true });
+    expect(slots.snapshot().held).toEqual([]);
+  });
+
   it("a request after the run's end is refused", async () => {
     const { box } = setup();
     box.end();

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { GuardStep } from "../../core/economy/guard.ts";
 import type { EconomySession } from "../../core/economy/session.ts";
-import { branchPrefixFor, guardBash, guardWrite, postToolUseEconomy, preToolUseGuards } from "./guards.ts";
+import { branchPrefixFor, guardBash, guardWrite, postToolUseEconomy, postToolUseSlots, preToolUseGuards } from "./guards.ts";
 import type { GuardContext } from "./guards.ts";
 
 const WRITABLE: GuardContext = { writable: true, branch: "task/abc" };
@@ -661,5 +661,41 @@ describe("postToolUseEconomy", () => {
     const hooks = postToolUseEconomy({ settled: () => { throw new Error("boom"); } }, () => undefined);
     const out = await hooks.PostToolUse[0]!.hooks[0]!({ hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: {}, tool_response: "", tool_use_id: "u" } as unknown as HookInput, "u", { signal: new AbortController().signal });
     expect(out).toEqual({});
+  });
+});
+
+describe("run slots in the hooks (RFC 0014)", () => {
+  const options = { signal: new AbortController().signal };
+  const fakeSlots = () => {
+    const log: string[] = [];
+    return {
+      log,
+      client: {
+        before: async (id: string, command: string) => void log.push(`before ${id} ${command}`),
+        after: (id: string, call: { ok: boolean }) => (log.push(`after ${id} ${call.ok}`), call.ok ? null : "ask again with a slot"),
+        close: () => void log.push("close"),
+      },
+    };
+  };
+  const pre = (name: string, input: unknown) => ({ hook_event_name: "PreToolUse", tool_name: name, tool_input: input, tool_use_id: "u" }) as unknown as HookInput;
+
+  it("asks for a slot after the guard allowed a shell command, never for a refused one", async () => {
+    const { log, client } = fakeSlots();
+    const bash = preToolUseGuards(WRITABLE, undefined, client)[0]!;
+    await bash.hooks[0]!(pre("Bash", { command: "pnpm test" }), "toolu_1", options);
+    expect(log).toEqual(["before toolu_1 pnpm test"]);
+    await bash.hooks[0]!(pre("Bash", { command: "git push origin main" }), "toolu_2", options);
+    expect(log).toHaveLength(1);
+    expect(bash.timeout).toBeGreaterThan(60);
+  });
+
+  it("gives the slot back after a call that succeeded and after one that failed, and tells the agent what the client says", async () => {
+    const { log, client } = fakeSlots();
+    const { PostToolUse, PostToolUseFailure } = postToolUseSlots(client);
+    const done = (event: string) => ({ hook_event_name: event, tool_name: "Bash", tool_input: { command: "pnpm test" }, tool_response: "ok", error: "boom", tool_use_id: "u" }) as unknown as HookInput;
+    expect(await PostToolUse[0]!.hooks[0]!(done("PostToolUse"), "u", options)).toEqual({});
+    const failed = await PostToolUseFailure[0]!.hooks[0]!(done("PostToolUseFailure"), "u", options);
+    expect(failed).toEqual({ hookSpecificOutput: { hookEventName: "PostToolUseFailure", additionalContext: "ask again with a slot" } });
+    expect(log).toEqual(["after u true", "after u false"]);
   });
 });

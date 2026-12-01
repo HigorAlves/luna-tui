@@ -125,6 +125,9 @@ export type SlotAnswer = { ok: true; waitedMs: number } | { ok: false; reason: s
 export interface SlotRelease {
   nonce: string;
   n: number;
+  /** The request this ends, and whether the factory gave up waiting for it (a grant that came late is then given back). */
+  request?: number;
+  cancel?: boolean;
 }
 
 /** What `slice_delegate` leaves for the machine. */
@@ -645,7 +648,7 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     answer: "slot-done",
     cap: MAX_SLOT_REQUESTS,
     consume: true,
-    parse: (body, nonce, n) => (hasN(body) ? { nonce, n } : null),
+    parse: (body, nonce, n) => (hasN(body) ? { nonce, n, ...(typeof body.request === "number" ? { request: body.request } : {}), ...(body.cancel === true ? { cancel: true } : {}) } : null),
     handle: async (r) => {
       await options.onSlotRelease!(r);
       return { ok: true };
