@@ -3,6 +3,8 @@ import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { freshTestDatabase } from "../../test/database.ts";
+import { ReleaseDeletedCards1794800000000 } from "./migrations/1794800000000-ReleaseDeletedCards.ts";
+import { PgTaskStore } from "./task-store.ts";
 import { PgTicketStore } from "./ticket-store.ts";
 
 let db: DataSource;
@@ -77,5 +79,30 @@ describe("the ticket store", () => {
     await store.read(ticket());
     await store.setClocks("PAY-12", { acknowledgeBy: "2026-11-06T00:00:00Z" });
     expect((await store.get("PAY-12"))?.clocks).toEqual({ acknowledgeBy: "2026-11-06T00:00:00Z" });
+  });
+
+  it("a ticket is free again when its card is deleted, and no other ticket is touched", async () => {
+    await store.read(ticket());
+    await store.read(ticket({ id: "PAY-13", key: "PAY-13" }));
+    const tasks = new PgTaskStore(db);
+    const card = await tasks.createTask({ title: "Refund fails", description: "", criteria: "" } as never);
+    await store.setMachine("PAY-12", { status: "carded", cardId: card.id, links: [{ kind: "repo", target: "/r" }] });
+    await store.setMachine("PAY-13", { status: "carded", cardId: "00000000-0000-4000-8000-000000000001" });
+    await tasks.deleteTask(card.id);
+    const row = (await store.get("PAY-12"))!;
+    expect([row.cardId, row.machineStatus, row.machineLinks]).toEqual([null, null, [{ kind: "repo", target: "/r" }]]);
+    expect(await store.claimCard("PAY-12", new Date(), 60_000)).toBe(true);
+    expect((await store.get("PAY-13"))!.cardId).toBe("00000000-0000-4000-8000-000000000001");
+  });
+
+  it("the migration frees the tickets of cards deleted before this, and leaves a live card's ticket alone", async () => {
+    await store.read(ticket());
+    await store.read(ticket({ id: "PAY-13", key: "PAY-13" }));
+    const card = await new PgTaskStore(db).createTask({ title: "Live", description: "", criteria: "" } as never);
+    await store.setMachine("PAY-12", { status: "carded", cardId: "00000000-0000-4000-8000-000000000001" });
+    await store.setMachine("PAY-13", { status: "carded", cardId: card.id });
+    await new ReleaseDeletedCards1794800000000().up(db.createQueryRunner());
+    expect([(await store.get("PAY-12"))!.cardId, (await store.get("PAY-12"))!.machineStatus]).toEqual([null, null]);
+    expect([(await store.get("PAY-13"))!.cardId, (await store.get("PAY-13"))!.machineStatus]).toEqual([card.id, "carded"]);
   });
 });
