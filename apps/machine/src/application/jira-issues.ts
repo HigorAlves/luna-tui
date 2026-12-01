@@ -25,6 +25,7 @@ import { screenFields } from "../domain/jira-fields.ts";
 import { jiraOf } from "../domain/jira-link.ts";
 import { issueId, siteOfLink } from "../domain/jira-site.ts";
 import type { TaskRow } from "../domain/task.ts";
+import { isFenced } from "./fence.ts";
 import { parseChecklist } from "./intake.ts";
 import { JiraAuthError, JiraError, JiraForbiddenError, type JiraIssue, JiraNotFoundError, JiraRateLimitError, NoJiraTokenError, SiteRequiredError, UnknownSiteError, jiraWhy } from "./jira.ts";
 import type { JiraMapping } from "./jira-mapping.ts";
@@ -75,6 +76,7 @@ async function sent<T>(write: Promise<T>): Promise<T> {
 
 /** The error code of a failed Jira call, as the routes answer it. */
 export function jiraErrorCode(error: unknown): string {
+  if (isFenced(error)) return "credential_changed";
   if (error instanceof NoJiraTokenError) return "no_token";
   if (error instanceof SiteRequiredError) return "site_required";
   if (error instanceof UnknownSiteError) return "unknown_site";
@@ -296,11 +298,14 @@ export class JiraIssues {
   private async importOne(on: JiraSite, key: string, input: JiraImportInput): Promise<{ task: TaskRow; created: boolean } | { error: string; message: string }> {
     const holder = await this.options.pipeline.findByJiraKey(key, on.site);
     if (holder && !isTerminal(holder.state)) return { task: holder, created: false };
+    const pass = on.pass();
     const issue = await this.issue(on, key);
     const mapped = this.options.mapping.reposOf(on.site, projectOf(key));
     const repo = input.repo ?? (mapped.length === 1 ? mapped[0]! : null);
     const repoPath = repo ? await this.options.resolveRepo(repo) : null;
     if (input.repo && !repoPath) return { error: "no_checkout", message: `${input.repo} has no checkout on this machine` };
+    // Read with a credential that is not in use any more: no ticket is made of it.
+    pass.check();
     const task = await this.options.pipeline.createTask({
       title: issue.summary,
       description: issue.description,

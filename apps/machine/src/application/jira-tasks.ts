@@ -143,6 +143,7 @@ export class JiraTasks implements JiraTasksPort {
     const before = await this.options.pipeline.get(taskId);
     if (fromNotch(before)) throw new NotchTaskError(taskId);
     const on = this.options.sites.resolve(site);
+    const pass = on.pass();
     return this.locks.run(issueId(on.site, key), async () => {
       const current = jiraOf(before);
       // A ticket already on its branch keeps the issue the branch was named from; the same issue again only refreshes.
@@ -156,6 +157,8 @@ export class JiraTasks implements JiraTasksPort {
         if (error instanceof JiraNotFoundError) throw new NoIssueError(key);
         throw error;
       }
+      // Read with a credential that is not in use any more: not kept.
+      pass.check();
       const task = await this.options.pipeline.setJira(taskId, { ...linkOf(issue, this.now()), site: on.site });
       await this.options.pipeline.record(taskId, "jira.linked", { key: issue.key, url: issue.url, site: on.site });
       return task;

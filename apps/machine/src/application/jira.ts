@@ -4,6 +4,8 @@
 // rejected or has expired), an unknown issue a `JiraNotFoundError`. Descriptions and comments
 // cross the port as markdown: the adapter converts Atlassian Document Format both ways.
 
+import { isFenced } from "./fence.ts";
+
 export class JiraError extends Error {
   constructor(
     message: string,
@@ -77,6 +79,7 @@ export class UnknownSiteError extends JiraError {
 
 /** What a log line may say about a failed Jira call: the kind and the status. Jira's own words can quote an issue, and Jira text is never logged. */
 export function jiraWhy(error: unknown): string {
+  if (isFenced(error)) return "stopped";
   if (error instanceof JiraAuthError) return "the token was refused (401)";
   if (error instanceof JiraRateLimitError) return "rate limited (429)";
   if (error instanceof JiraNotFoundError) return "no such issue (404)";

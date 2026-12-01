@@ -1,6 +1,7 @@
 // How the Jira routes answer what went wrong: a stable code, and for a person's eyes Jira's own words. Nothing is logged here.
 import type { Context } from "hono";
 
+import { isFenced } from "../../../application/fence.ts";
 import { JiraError, JiraFieldsError } from "../../../application/jira.ts";
 import { BadCursorError, FieldsRequiredError, JiraOutcomeUnknownError, NoTransitionError, jiraErrorCode } from "../../../application/jira-issues.ts";
 import { SendConflictError, SendPendingError } from "../../../application/jira-sends.ts";
@@ -9,6 +10,7 @@ import { BadRequest, fail } from "./kit.ts";
 
 /** The answer for a Jira error; null for one that is not Jira's. */
 export function jiraFailure(c: Context, error: unknown): Response | null {
+  if (isFenced(error)) return fail(c, 409, "credential_changed", "the site's credential changed meanwhile and nothing was sent: ask again");
   if (error instanceof SendConflictError) return fail(c, 409, "idempotency_conflict", error.message);
   if (error instanceof SendPendingError) return fail(c, 409, "idempotency_pending", error.message);
   if (error instanceof NoTransitionError) return fail(c, 409, "no_transition", error.message);
@@ -36,7 +38,7 @@ export function jiraFailure(c: Context, error: unknown): Response | null {
 /** Whether an error says that nothing was sent: Jira refused the call, or the machine did before it. Any other leaves the outcome unknown. */
 export function jiraRefused(error: unknown): boolean {
   if (error instanceof JiraOutcomeUnknownError) return false;
-  return error instanceof JiraError || error instanceof NoTransitionError || error instanceof FieldsRequiredError || error instanceof NoIssueError;
+  return isFenced(error) || error instanceof JiraError || error instanceof NoTransitionError || error instanceof FieldsRequiredError || error instanceof NoIssueError;
 }
 
 /** For a router's `onError`: a Jira error's answer, anything else for the app's own. */

@@ -8,7 +8,8 @@
 // issue already behind a ticket (by its key) is never imported twice; one the machine spoke
 // last on is left alone until someone else writes or edits it. Each repository is read on one
 // site: the one `settings/jira` maps it to, else the only one; with several and no mapping it is
-// not read. A site that refuses its token or limits the rate is left alone for a while, the
+// not read. A pass that was stopped (the loop, the area or the site's credential) reads and writes
+// nothing more; the pass after it does the work. A site that refuses its token or limits the rate is left alone for a while, the
 // others are read. It runs only while `settings/jira` is on. Like GitHubIntake, never throws, and
 // no log line holds a word of an issue.
 import { type IssueContext, type JiraIntakeAnswer, type TaskClassification, classificationLine } from "@hardness/contracts";
@@ -20,9 +21,11 @@ import { inScope, scopeConfigured, settled } from "../domain/ticket-scope.ts";
 import type { TaskRow } from "../domain/task.ts";
 import { type IssueClassifier, confidentQuestion } from "./classify.ts";
 import { parseChecklist } from "./intake.ts";
-import { JiraAuthError, type JiraIssue, JiraRateLimitError, jiraWhy } from "./jira.ts";
+import { Fence, type Pass, isFenced } from "./fence.ts";
+import { type Jira, JiraAuthError, type JiraIssue, JiraRateLimitError, jiraWhy } from "./jira.ts";
 import type { JiraMapping } from "./jira-mapping.ts";
 import type { JiraSite, JiraSites } from "./jira-sites.ts";
+import { joinedPass } from "./joined-pass.ts";
 import { KeyedLock } from "./keyed-lock.ts";
 import type { NewTask } from "./pipeline.ts";
 import type { TicketIntake } from "./ticket-machine.ts";
@@ -63,6 +66,18 @@ export interface ScopeRule {
   now: Date;
 }
 
+/** One poll of one site: the pass it runs under, and the ports as that pass may call them. */
+interface Run {
+  site: JiraSite;
+  pass: Pass;
+  jira: Jira;
+  pipeline: JiraIntakeOptions["pipeline"];
+  classifier: IssueClassifier | null;
+  triager: JiraTriager | null;
+  tickets: TicketIntake | null;
+  questionnaires: NonNullable<JiraIntakeOptions["questionnaires"]> | null;
+}
+
 /** The most issues one pass reads per repo. */
 export const INTAKE_PAGE = 50;
 const DEFAULT_TICK_MS = 60_000;
@@ -83,8 +98,12 @@ export class JiraIntake {
   /** The sites whose refusal, and the repositories whose missing site, was said. */
   private readonly warnedAuth = new Set<string>();
   private readonly saidNoSite = new Map<string, string>();
-  /** When each repo last polled, by its site. */
-  private readonly lastPoll = new Map<string, number>();
+  private readonly fence = new Fence();
+  /** The tick under way, with the pass it runs under; one that has ended is shared with nobody. */
+  private ticking: { pass: Pass; done: Promise<void> } | null = null;
+  private readonly running = new Set<Promise<void>>();
+  /** Each repo's last poll by its site: when, and whether it ran to its end. One whose pass was stopped counts for nothing. */
+  private readonly lastPoll = new Map<string, { at: number; pass: Pass; ran: boolean }>();
   /** Issues answered with a brief or a refusal, by their id (site and key), with the `updated` stamp they had; a changed issue is read again. */
   private readonly answered = new Map<string, string | null>();
   private readonly now: () => Date;
@@ -101,25 +120,61 @@ export class JiraIntake {
     return this.options.enabled?.() ?? true;
   }
 
-  /** Checks every minute which repos are due, polls those. Never throws. */
+  /** Checks every minute which repos are due, polls those. Never throws. May be called again after `stop`. */
   start(): void {
     if (this.timer) return;
+    this.fence.renew();
     const tick = () => void this.tick().catch((error: unknown) => console.warn(`jira intake: poll failed: ${jiraWhy(error)}`));
     tick();
     this.timer = setInterval(tick, this.options.tickMs ?? DEFAULT_TICK_MS);
     this.timer.unref();
   }
 
+  /** Stops the timer and ends the pass under way: none of its later calls is made. */
   stop(): void {
+    this.fence.renew();
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
   }
 
-  /** One pass: every repo whose `every` has elapsed since its last poll. */
-  async tick(): Promise<void> {
-    if (!this.on()) return;
+  /** Resolves once no pass is under way. */
+  async settled(): Promise<void> {
+    while (this.running.size > 0) await Promise.allSettled([...this.running]);
+  }
+
+  private pass(): Pass {
+    return joinedPass([this.fence.pass()], () => this.on());
+  }
+
+  /** Keeps a pass among the running until it ends; one that was stopped is not a failure. */
+  private tracked(work: Promise<void>): Promise<void> {
+    const done: Promise<void> = work
+      .catch((error: unknown) => {
+        if (!isFenced(error)) throw error;
+      })
+      .finally(() => this.running.delete(done));
+    this.running.add(done);
+    done.catch(() => {});
+    return done;
+  }
+
+  /** One pass: every repo whose `every` has elapsed since its last poll. One under way is shared, unless it has ended. */
+  tick(): Promise<void> {
+    if (this.ticking && !this.ticking.pass.ended) return this.ticking.done;
+    const pass = this.pass();
+    const done = this.tracked(this.pollDue(pass)).finally(() => {
+      if (this.ticking?.pass === pass) this.ticking = null;
+    });
+    this.ticking = { pass, done };
+    done.catch(() => {});
+    return done;
+  }
+
+  private async pollDue(pass: Pass): Promise<void> {
+    if (pass.ended) return;
     const repos = [...new Set(await this.options.repos())];
     for (const repoPath of repos) {
+      pass.check();
       let intake: NonNullable<Policy["jira"]>["intake"];
       let comments: NonNullable<Policy["jira"]>["comments"] = "milestones";
       let scope: ScopeRule | null = null;
@@ -137,6 +192,7 @@ export class JiraIntake {
       }
       if (!intake) continue;
       const found = await this.options.mapping.siteOf(repoPath);
+      pass.check();
       if (!found.site) {
         // Said once per reason: a repository is not read on a site nobody named.
         if (found.why !== "no_site" && this.saidNoSite.get(repoPath) !== found.why) this.log(`jira intake: ${repoPath} is not read: ${found.why === "site_required" ? "several sites are configured and settings/jira maps it to none" : "the site settings/jira maps it to has no credential"}`);
@@ -149,11 +205,18 @@ export class JiraIntake {
       const pollKey = `${site.site} ${repoPath}`;
       const last = this.lastPoll.get(pollKey);
       const now = this.now().getTime();
-      if (last !== undefined && now - last < intake.everySecs * 1000) continue;
-      this.lastPoll.set(pollKey, now);
+      if (last !== undefined && (last.ran || !last.pass.ended) && now - last.at < intake.everySecs * 1000) continue;
+      const run = this.onSite(site, pass);
+      const poll = { at: now, pass: run.pass, ran: false };
+      this.lastPoll.set(pollKey, poll);
       try {
-        await this.pollRepo(repoPath, intake.jql, comments, scope, route, site);
+        await this.pollOn(run, repoPath, intake.jql, comments, scope, route);
+        poll.ran = true;
       } catch (error) {
+        // Stopped: the pass after it reads the repository again at once, not a whole `every` later.
+        if (isFenced(error)) continue;
+        pass.check();
+        poll.ran = true;
         if (error instanceof JiraAuthError) {
           if (!this.warnedAuth.has(site.site)) console.warn(`jira intake: ${site.site}: ${jiraWhy(error)}`);
           this.warnedAuth.add(site.site);
@@ -163,31 +226,54 @@ export class JiraIntake {
   }
 
   /** Polls one repo's JQL now, whatever its schedule says (tests, and a refresh). Nothing is read when no site is the repository's. */
-  async pollRepo(repoPath: string, jql: string, comments: "none" | "milestones" | "gates" = "milestones", scope: ScopeRule | null = null, route = false, on?: JiraSite): Promise<void> {
-    const site = on ?? (await this.options.mapping.siteOf(repoPath)).site;
-    if (!site) return;
-    const page = await site.jira.search(jql, { maxResults: INTAKE_PAGE });
+  async pollRepo(repoPath: string, jql: string, comments: "none" | "milestones" | "gates" = "milestones", scope: ScopeRule | null = null, route = false): Promise<void> {
+    const { site } = await this.options.mapping.siteOf(repoPath);
+    if (site) await this.tracked(this.pollOn(this.onSite(site, this.pass()), repoPath, jql, comments, scope, route));
+  }
+
+  /** What one poll of one site works through: every port refuses once the loop is stopped, the area is off or the site's credential changed. */
+  private onSite(site: JiraSite, loop: Pass): Run {
+    const pass = site.pass([loop]);
+    const { pipeline, classifier, triager, tickets, questionnaires } = this.options;
+    return {
+      site,
+      pass,
+      jira: pass.guard(site.jira),
+      pipeline: pass.guard(pipeline),
+      classifier: classifier ? pass.guard(classifier) : null,
+      triager: triager ? pass.guard(triager) : null,
+      tickets: tickets ? pass.guard(tickets) : null,
+      questionnaires: questionnaires ? pass.guard(questionnaires) : null,
+    };
+  }
+
+  private async pollOn(run: Run, repoPath: string, jql: string, comments: "none" | "milestones" | "gates", scope: ScopeRule | null, route: boolean): Promise<void> {
+    const { site, pass } = run;
+    const page = await run.jira.search(jql, { maxResults: INTAKE_PAGE });
+    pass.check();
     this.warnedAuth.delete(site.site);
     for (const issue of page.issues) {
-      if (!this.on() || !this.options.sites.current(site)) return;
+      pass.check();
       const id = issueId(site.site, issue.key);
       // The ticket machine's scope narrows the repo's JQL: an issue that is not assigned to me or my team is ignored, silently.
       if (scope && !inScope(canonicalTicketOf({ tool: "jira", issue }), scope.tickets)) continue;
       if (scope && !settled(issue.updated, scope.now, scope.tickets.debounce_seconds)) continue;
-      if (await this.options.pipeline.findByJiraKey(issue.key, site.site)) continue;
+      if (await run.pipeline.findByJiraKey(issue.key, site.site)) continue;
       if (this.answered.has(id) && this.answered.get(id) === issue.updated) continue;
       try {
-        if (await this.spokeLast(site, issue)) {
+        if (await this.spokeLast(run, issue)) {
+          pass.check();
           this.answered.set(id, issue.updated);
           continue;
         }
-        if (route && this.options.tickets) {
-          await this.hold(site, issue, repoPath);
+        if (route && run.tickets) {
+          await this.hold(run, issue, repoPath);
           continue;
         }
-        await this.consider(site, issue, repoPath, comments);
+        await this.consider(run, issue, repoPath, comments);
       } catch (error) {
-        if (error instanceof JiraAuthError || error instanceof JiraRateLimitError) throw error;
+        if (isFenced(error) || error instanceof JiraAuthError || error instanceof JiraRateLimitError) throw error;
+        pass.check();
         console.warn(`jira intake: ${issue.key} on ${site.site}: ${jiraWhy(error)}`);
       }
     }
@@ -196,7 +282,7 @@ export class JiraIntake {
   /** The issue's last comment is the machine's own and nothing moved since: `updated` is no later
    *  than that comment (give or take the seconds Jira takes to stamp it). An edit after the
    *  comment, an answer written into the description say, reads as new. */
-  private async spokeLast(site: JiraSite, issue: JiraIssue): Promise<boolean> {
+  private async spokeLast({ site }: Run, issue: JiraIssue): Promise<boolean> {
     const last = issue.comments.at(-1);
     if (!last?.authorId) return false;
     if (last.authorId !== (await site.identity()).accountId) return false;
@@ -207,42 +293,50 @@ export class JiraIntake {
   }
 
   /** The ticket machine's path: the issue becomes a ticket object with its drafts. Nothing is written to Jira and no card is made. */
-  private async hold(site: JiraSite, issue: JiraIssue, repoPath: string): Promise<void> {
+  private async hold(run: Run, issue: JiraIssue, repoPath: string): Promise<void> {
+    const { site, pass } = run;
     const id = issueId(site.site, issue.key);
-    const classification = (await this.options.classifier?.classify(issueContext(issue)).catch(() => null)) ?? null;
-    if (await this.requested(site, issue, classification)) {
+    const classification = (await run.classifier?.classify(issueContext(issue)).catch(() => null)) ?? null;
+    pass.check();
+    if (await this.requested(run, issue, classification)) {
+      pass.check();
       // A questionnaire is not a ticket: it lives in the Compliance view.
       this.answered.set(id, issue.updated);
       this.log(`jira intake: ${issue.key} is a compliance request: went to the Compliance view, no ticket`);
       return;
     }
     const overrides = (await this.options.mapping.for(repoPath)).decisions.triage_signals ?? {};
-    await this.options.tickets!.ingest(canonicalTicketOf({ tool: "jira", issue }), { repoPath, question: confidentQuestion(classification, overrides) });
+    await run.tickets!.ingest(canonicalTicketOf({ tool: "jira", issue }), { repoPath, question: confidentQuestion(classification, overrides), pass });
+    pass.check();
     this.answered.set(id, issue.updated);
   }
 
-  private async consider(site: JiraSite, issue: JiraIssue, repoPath: string, comments: "none" | "milestones" | "gates"): Promise<void> {
+  private async consider(run: Run, issue: JiraIssue, repoPath: string, comments: "none" | "milestones" | "gates"): Promise<void> {
+    const { site, pass } = run;
     const id = issueId(site.site, issue.key);
-    const classification = (await this.options.classifier?.classify(issueContext(issue))) ?? null;
-    if (await this.requested(site, issue, classification)) {
+    const classification = (await run.classifier?.classify(issueContext(issue))) ?? null;
+    if (await this.requested(run, issue, classification)) {
+      pass.check();
       // A questionnaire is not agent work: it lives in the Compliance view, not on the board.
       this.answered.set(id, issue.updated);
       this.log(`jira intake: ${issue.key} is a compliance request: went to the Compliance view, no card`);
       return;
     }
     const overrides = (await this.options.mapping.for(repoPath)).decisions.triage_signals ?? {};
+    pass.check();
     if (confidentQuestion(classification, overrides)) {
       this.answered.set(id, issue.updated);
-      await this.comment(site, issue, `Not for an agent: it reads as a question, not a change (${classificationLine(classification)}).`);
+      await this.comment(run, issue, `Not for an agent: it reads as a question, not a change (${classificationLine(classification)}).`);
       this.log(`jira intake: ${issue.key} not for an agent: classified as a question (${classificationLine(classification)})`);
       return;
     }
-    const answer: JiraIntakeAnswer = (await this.options.triager?.triage(issue, repoPath, classification)) ?? { verdict: "ready", reason: "imported as written" };
+    const answer: JiraIntakeAnswer = (await run.triager?.triage(issue, repoPath, classification)) ?? { verdict: "ready", reason: "imported as written" };
+    pass.check();
     if (answer.verdict === "ready") {
       // Looked up again under the issue's lock: it may have been imported or linked while it was read.
       const task = await this.locks.run(id, async () => {
-        if (!this.on() || (await this.options.pipeline.findByJiraKey(issue.key, site.site))) return null;
-        return this.options.pipeline.createTask({
+        if (await run.pipeline.findByJiraKey(issue.key, site.site)) return null;
+        return run.pipeline.createTask({
           title: answer.title?.trim() || issue.summary,
           description: answer.description?.trim() || issue.description,
           criteria: answer.criteria?.length ? answer.criteria : parseChecklist(issue.description),
@@ -253,37 +347,39 @@ export class JiraIntake {
         });
       });
       if (!task) return;
+      // The card is made: that it came from the intake is recorded even when the pass has ended since.
       await this.options.pipeline.record(task.id, "jira.intake", { key: issue.key, verdict: "ready", reason: answer.reason });
-      if (comments !== "none") await this.comment(site, issue, `Picked up as task #${task.id.slice(0, 8)} on the Luna board. ${answer.reason}`.trim());
+      if (comments !== "none") await this.comment(run, issue, `Picked up as task #${task.id.slice(0, 8)} on the Luna board. ${answer.reason}`.trim());
       this.log(`jira intake: ${issue.key} -> task ${task.id}`);
       return;
     }
     this.answered.set(id, issue.updated);
     if (answer.verdict === "needs_brief") {
-      await this.comment(site, issue, briefComment(answer));
+      await this.comment(run, issue, briefComment(answer));
       this.log(`jira intake: ${issue.key} needs a brief`);
       return;
     }
-    await this.comment(site, issue, `Not for an agent: ${answer.reason}`);
+    await this.comment(run, issue, `Not for an agent: ${answer.reason}`);
     this.log(`jira intake: ${issue.key} not for an agent`);
   }
 
   /** A compliance request goes through the questionnaire job. True only when the job has a draft for it; a failure is a log line and false. */
-  private async requested(site: JiraSite, issue: JiraIssue, classification: { kind: string } | null): Promise<boolean> {
-    if (classification?.kind !== "compliance_request" || !this.options.questionnaires) return false;
+  private async requested(run: Run, issue: JiraIssue, classification: { kind: string } | null): Promise<boolean> {
+    if (classification?.kind !== "compliance_request" || !run.questionnaires) return false;
     try {
-      return (await this.options.questionnaires.fromJira(issue, site.site)) != null;
+      return (await run.questionnaires.fromJira(issue, run.site.site)) != null;
     } catch (error) {
+      if (isFenced(error)) throw error;
       this.log(`jira intake: questionnaire for ${issue.key} failed: ${jiraWhy(error)}`);
       return false;
     }
   }
 
-  private async comment(site: JiraSite, issue: JiraIssue, text: string): Promise<void> {
-    if (!this.on()) return;
+  private async comment(run: Run, issue: JiraIssue, text: string): Promise<void> {
     try {
-      await site.jira.comment(issue.key, text);
+      await run.jira.comment(issue.key, text);
     } catch (error) {
+      if (isFenced(error)) throw error;
       console.warn(`jira intake: comment on ${issue.key} failed: ${jiraWhy(error)}`);
     }
   }

@@ -61,13 +61,16 @@ export interface JiraAreaDeps {
 
 export interface JiraArea {
   routes: OpenAPIHono[];
-  loops: Array<{ name: string; start(): void; stop(): void }>;
+  /** Each with the settings area it runs under; `settled` resolves once no pass of it is under way. The Ticket Machine's is its owner's. */
+  loops: Array<{ name: string; gate: "jira" | "tickets"; start(): void; stop(): void; settled(): Promise<void> }>;
   sites: JiraSites;
   mapping: JiraMapping;
   tasks: JiraTasks;
   issues: JiraIssues;
   sync: JiraSync;
   locks: KeyedLock;
+  /** To call as soon as a credential changes: what goes on with the old one ends at once, not at its next call. */
+  credentialsChanged(): void;
   /** For `/capabilities`. */
   capability(): { id: "jira"; enabled: boolean; sites: string[] };
   /** Reacts to a pipeline event (JiraSync). */
@@ -124,8 +127,9 @@ export function jiraArea(deps: JiraAreaDeps): JiraArea {
   return {
     routes: [jiraIssuesRoutes({ issues, sends: deps.sends })],
     loops: [
-      { name: "jira watch", start: () => watch.start(), stop: () => watch.stop() },
-      { name: "jira intake", start: () => intake.start(), stop: () => intake.stop() },
+      { name: "jira watch", gate: "jira", start: () => watch.start(), stop: () => watch.stop(), settled: () => watch.settled() },
+      { name: "jira intake", gate: "jira", start: () => intake.start(), stop: () => intake.stop(), settled: () => intake.settled() },
+      { name: "jira sync", gate: "tickets", start: () => sync.start(), stop: () => sync.stop(), settled: () => sync.settled() },
     ],
     sites,
     mapping,
@@ -133,6 +137,7 @@ export function jiraArea(deps: JiraAreaDeps): JiraArea {
     issues,
     sync,
     locks,
+    credentialsChanged: () => void sites.list(),
     capability: () => ({ id: "jira", enabled: enabled(), sites: sites.list().map((s) => s.site) }),
     onEvent: (event) => void sync.handle(event),
     siteNames: () => sites.list().map((s) => s.site),

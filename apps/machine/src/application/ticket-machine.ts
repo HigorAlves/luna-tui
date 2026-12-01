@@ -20,12 +20,15 @@ import { ticketClocks } from "../domain/ticket-sla.ts";
 import { enrichTicket } from "./ticket-enrich.ts";
 import { type SizeDecision, type SizedCard, similarCards, sizeContextOf, sizeDecisionOf } from "./size-estimate.ts";
 import { type ValidityDeps, checkValidity } from "./ticket-validity.ts";
+import { Fence, type Pass } from "./fence.ts";
+import { joinedPass } from "./joined-pass.ts";
 import type { NewTask } from "./pipeline.ts";
 import type { TicketRow, TicketStore, Tickets } from "./tickets.ts";
 
 /** What the intakes hand a ticket to. */
 export interface TicketIntake {
-  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean }): Promise<unknown>;
+  /** `pass` is the caller's: once it has ended, nothing more is kept. */
+  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; pass?: Pass }): Promise<unknown>;
 }
 
 export class TicketNotFound extends Error {
@@ -158,6 +161,8 @@ const repoOf = (row: Pick<TicketRow, "machineLinks">): string | null => row.mach
 
 export class TicketMachine implements TicketIntake {
   private readonly now: () => Date;
+  private readonly fence = new Fence();
+  private readonly running = new Set<Promise<unknown>>();
   constructor(private readonly deps: TicketMachineDeps) {
     this.now = deps.now ?? (() => new Date());
   }
@@ -174,11 +179,38 @@ export class TicketMachine implements TicketIntake {
     }
   }
 
-  /** Reads a ticket and holds its drafts. Writes nothing to the tracker and makes no card. */
-  async ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean }): Promise<void> {
+  /** Ends every ingest and sweep under way: what each was about to keep is not kept. A person's tap is not ended: what it sent has to be kept. */
+  stop(): void {
+    this.fence.renew();
+  }
+
+  start(): void {
+    this.fence.renew();
+  }
+
+  /** Resolves once no ingest or sweep is under way. */
+  async settled(): Promise<void> {
+    while (this.running.size > 0) await Promise.allSettled([...this.running]);
+  }
+
+  private tracked<T>(work: Promise<T>): Promise<T> {
+    this.running.add(work);
+    const gone = () => void this.running.delete(work);
+    work.then(gone, gone);
+    return work;
+  }
+
+  /** Reads a ticket and holds its drafts. Writes nothing to the tracker and makes no card. Throws a `FencedError` once its pass has ended. */
+  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; pass?: Pass }): Promise<void> {
+    return this.tracked(this.take(ticket, ctx, joinedPass([this.fence.pass(), ...(ctx.pass ? [ctx.pass] : [])])));
+  }
+
+  /** Each group of writes is begun only under a pass that has not ended, and then made whole: an assessment never stands without its drafts and status. */
+  private async take(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean }, pass: Pass): Promise<void> {
     const { store } = this.deps;
     const id = ticketId(ticket);
     const prev = await store.get(id);
+    pass.check();
     if (!ctx.force && prev?.machineStatus && prev.machineStatus !== "validity_failed" && prev.canonical.updatedAt === ticket.updatedAt) return;
     await store.read(ticket);
     const at = this.now();
@@ -186,6 +218,7 @@ export class TicketMachine implements TicketIntake {
     if (!prev) await this.mergeClocks(id, { firstSeenAt: at.toISOString() });
     let refused: string | null = null;
     const done = async (status: string, assessment: Record<string, unknown>, drafts: Draft[]) => {
+      pass.check();
       await store.appendAssessment(id, { at: at.toISOString(), ...assessment, ...(refused ? { draftRefused: refused } : {}) });
       // Under the row lock: a draft being posted or already posted is never rewritten, and a new draft with the same id is dropped.
       await store.updateDrafts(id, (current) => {
@@ -206,12 +239,14 @@ export class TicketMachine implements TicketIntake {
     const candidates = await this.deps.candidates((await this.withAssociation(ticket)).ticket, ctx.repoPath);
     const enrichment = await enrichTicket(ticket, { candidates, ...(this.deps.locate ? { locate: (text: string) => this.deps.locate!(ctx.repoPath, text) } : {}), lookbackDays: config.dedup.lookback_days }, at);
     const base = buildValidityContext(ticket, enrichment, candidates);
+    pass.check();
 
     if (ctx.question) {
       const decline = await declineDraft(this.deps.reply, ticket.key, base, (why) => (refused = why));
       return done("question", { outcome: "question" }, decline ? [decline] : []);
     }
     const validity = await checkValidity(this.deps.validity, ticket, enrichment, candidates);
+    pass.check();
     if (!validity) return done("validity_failed", { outcome: "validity_failed" }, []);
     // The tool's own fact about the reporter settles that question; nothing else about validity has a fact.
     if (validity.recordId && this.deps.truth) await this.deps.truth.learned({ pack: "ticket_validity", recordId: validity.recordId, label: { reporter: { value: ticket.reporter !== null } }, kind: "fact", source: "ticket_fact", repoPath: ctx.repoPath }).catch(() => false);
@@ -227,10 +262,12 @@ export class TicketMachine implements TicketIntake {
       return;
     }
     const record = await assessTicket({ decide: this.deps.assess.decide }, ticket, enrichment, validity, config, at, { candidates });
+    pass.check();
     if (!record) return done("validity_failed", { outcome: "assess_failed" }, []);
     const { subScores: _kept, ...head } = record;
     const context: TicketContext = { ...base, assessment: { priority: record.priority, size: record.size, blastRadius: record.blastRadius, costOfDelay: record.costOfDelay, costOfDoing: record.costOfDoing, score: record.score } };
     const sized = await this.estimateSize(ticket, enrichment.files, candidates, config, ctx.repoPath, at);
+    pass.check();
     // The diagram's `est_loc <= limit and reviewable?`: a sure estimate over the hard limit, or a sure "not reviewable", is a split; the scores are not asked.
     const splitWhy = sized ? splitReason(sized.decision, sized.limits) : null;
     const recommendation = splitWhy ? { action: "split" as const, reason: splitWhy } : await recommendWithDecision(this.deps.recommend, record, context);
@@ -262,6 +299,7 @@ export class TicketMachine implements TicketIntake {
     await done(status, { outcome: "workable", ...head, ...(splitFailed ? { split: { failed: splitFailed } } : {}), subScores: record.subScores, recommendation, ...(sized ? { sizeEstimate: { estLoc: sized.decision.estLoc, estFiles: sized.decision.estFiles, reviewable: !sized.decision.reviewableNo, confidence: sized.decision.confidence } } : {}) }, drafts);
     // A ticket already in the backlog keeps its rank in step with the new assessment (updated, never added).
     if (prev?.machineStatus === "scheduled" && this.deps.backlog) {
+      pass.check();
       const updated = await this.deps.backlog.upsertFromSource(backlogInput(ticket, ctx.repoPath, record), { createIfMissing: false }).catch(() => null);
       if (updated) await store.setMachine(id, { status: "scheduled" });
     }
@@ -645,10 +683,15 @@ export class TicketMachine implements TicketIntake {
 
   /** Computes every ticket's clocks, keeps them on the ticket (the board shows an overdue one), and drafts what an overdue waiting clock leads to: a reminder, then a park. A clock posts nothing and approves nothing. */
   async sweepClocks(now: Date = this.now()): Promise<Array<{ key: string; overdue: string[] }>> {
+    return this.tracked(this.sweep(now, this.fence.pass()));
+  }
+
+  private async sweep(now: Date, pass: Pass): Promise<Array<{ key: string; overdue: string[] }>> {
     const out: Array<{ key: string; overdue: string[] }> = [];
     for (const row of await this.deps.store.list()) {
       const repo = row.machineLinks.find((l) => l.kind === "repo")?.target ?? null;
       const config = (await this.deps.config(repo)).tickets;
+      if (pass.ended) break;
       const last = [...row.assessments].reverse().find((a) => a.outcome === "workable") as { priority?: "P0" | "P1" | "P2" | "P3" } | undefined;
       const since = typeof row.clocks.needsInfoSince === "string" ? new Date(row.clocks.needsInfoSince) : null;
       const clocks = ticketClocks({ firstSeenAt: typeof row.clocks.firstSeenAt === "string" ? new Date(row.clocks.firstSeenAt) : row.createdAt, acknowledgedAt: typeof row.clocks.acknowledgedAt === "string" ? new Date(row.clocks.acknowledgedAt) : null, priority: last?.priority ?? null, status: row.machineStatus, needsInfoSince: since, updatedAt: activityOf(row) }, now, config);

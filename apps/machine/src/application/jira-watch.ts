@@ -16,8 +16,10 @@ import { canonicalTicketOf } from "../domain/ticket.ts";
 import { jiraOf } from "../domain/jira-link.ts";
 import { siteOfLink } from "../domain/jira-site.ts";
 import type { TaskRow } from "../domain/task.ts";
+import { Fence, type Pass, isFenced } from "./fence.ts";
 import { JiraAuthError, JiraError, JiraRateLimitError, jiraWhy } from "./jira.ts";
 import type { JiraSite, JiraSites } from "./jira-sites.ts";
+import { joinedPass } from "./joined-pass.ts";
 
 export interface JiraWatchOptions {
   pipeline: {
@@ -33,7 +35,7 @@ export interface JiraWatchOptions {
   /** Told about a task whose link was written, so whose `seq` moved. */
   publish?: (task: TaskRow) => void;
   /** The ticket machine's events: each linked issue, as a canonical ticket, with its card. Never posts; a failure is a warning. */
-  tickets?: { handle(ticket: import("@hardness/contracts").CanonicalTicket, task: TaskRow): Promise<unknown> };
+  tickets?: { handle(ticket: import("@hardness/contracts").CanonicalTicket, task: TaskRow, pass?: Pass): Promise<unknown> };
   /** Tries the declared transition a blocked link still waits for; JiraSync.retry in the machine. */
   retryBlocked?: (task: TaskRow) => Promise<void>;
   now?: () => Date;
@@ -54,8 +56,11 @@ export function endedInJira(status: string | null, categoryKey: string | null): 
 
 export class JiraWatch {
   private timer: NodeJS.Timeout | undefined;
-  private stopped = false;
-  private polling: Promise<void> | null = null;
+  private started = false;
+  private readonly fence = new Fence();
+  /** The poll under way, with the pass it runs under; one that has ended is shared with nobody. */
+  private polling: { pass: Pass; done: Promise<void> } | null = null;
+  private readonly running = new Set<Promise<void>>();
   /** The sites whose refused token was warned about, and when each one's expiry last was. */
   private readonly warnedAuth = new Set<string>();
   private readonly lastExpiryWarning = new Map<string, number>();
@@ -74,14 +79,17 @@ export class JiraWatch {
     return Math.max(MIN_DELAY_MS, Math.min(this.options.intervalMs, ...ends));
   }
 
-  /** Polls now, then again after each poll's delay. Never throws. */
+  /** Polls now, then again after each poll's delay. Never throws. May be called again after `stop`. */
   start(): void {
-    if (this.timer || this.stopped) return;
+    if (this.started) return;
+    this.started = true;
+    this.fence.renew();
+    const pass = this.fence.pass();
     const poll = () => {
       void this.pollOnce()
         .catch((error: unknown) => this.warn(`jira watch: poll failed: ${jiraWhy(error)}`))
         .finally(() => {
-          if (this.stopped) return;
+          if (pass.ended) return;
           this.timer = setTimeout(poll, this.nextDelayMs);
           this.timer.unref();
         });
@@ -89,57 +97,78 @@ export class JiraWatch {
     poll();
   }
 
+  /** Stops the timer and ends the poll under way: none of its later calls is made. */
   stop(): void {
-    this.stopped = true;
+    this.started = false;
+    this.fence.renew();
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
   }
 
+  /** Resolves once no poll is under way. */
+  async settled(): Promise<void> {
+    while (this.running.size > 0) await Promise.allSettled([...this.running]);
+  }
+
   /** One pass over the open linked tasks of every site that may be asked; a pass already running is shared. */
   pollOnce(): Promise<void> {
-    if (!this.polling) {
-      this.polling = this.poll().finally(() => {
-        this.polling = null;
+    if (this.polling && !this.polling.pass.ended) return this.polling.done;
+    const pass = joinedPass([this.fence.pass()], () => this.on());
+    const done = this.poll(pass)
+      .catch((error: unknown) => {
+        if (!isFenced(error)) throw error;
+      })
+      .finally(() => {
+        this.running.delete(done);
+        if (this.polling?.done === done) this.polling = null;
       });
-    }
-    return this.polling;
+    this.polling = { pass, done };
+    this.running.add(done);
+    done.catch(() => {});
+    return done;
   }
 
   private on(): boolean {
     return this.options.enabled?.() ?? true;
   }
 
-  private async poll(): Promise<void> {
-    if (!this.on()) return;
+  private async poll(pass: Pass): Promise<void> {
+    if (pass.ended) return;
     const sites = this.options.sites.list();
     for (const site of sites) this.warnExpiry(site);
-    const linked = (await this.options.pipeline.list()).filter((t) => !isTerminal(t.state) && jiraOf(t));
-    // Side by side: a site that is slow to fail does not hold up the others.
+    const linked = (await pass.guard(this.options.pipeline).list()).filter((t) => !isTerminal(t.state) && jiraOf(t));
+    // Side by side: a site that is slow to fail does not hold up the others, and one whose credential changes ends alone.
     await Promise.all(
       sites
         .filter((site) => site.ready())
         .map((site) =>
-          this.pollSite(site, linked.filter((t) => this.options.sites.forLink(jiraOf(t)!) === site)).catch((error: unknown) => this.warn(`jira watch: ${site.site}: ${jiraWhy(error)}`)),
+          this.pollSite(site, site.pass([pass]), linked.filter((t) => this.options.sites.forLink(jiraOf(t)!) === site)).catch((error: unknown) => {
+            if (!isFenced(error)) this.warn(`jira watch: ${site.site}: ${jiraWhy(error)}`);
+          }),
         ),
     );
   }
 
-  private async pollSite(site: JiraSite, tasks: TaskRow[]): Promise<void> {
+  private async pollSite(site: JiraSite, pass: Pass, tasks: TaskRow[]): Promise<void> {
     if (tasks.length === 0) return;
     let timeZone: string | null = null;
     try {
       timeZone = (await site.identity()).timeZone;
     } catch (error) {
+      if (isFenced(error)) throw error;
+      pass.check();
       if (this.ends(site, error)) return;
       this.warn(`jira watch: could not read the timezone of ${site.site}: ${jiraWhy(error)}`);
     }
     for (const task of tasks) {
-      // The loop was turned off, or the site's credential changed: whoever comes after does not share the pass.
-      if (!this.on() || this.stopped || !this.options.sites.current(site)) return;
+      pass.check();
       try {
-        await this.refresh(site, task, timeZone);
+        await this.refresh(site, pass, task, timeZone);
+        pass.check();
         this.warnedAuth.delete(site.site);
       } catch (error) {
+        if (isFenced(error)) throw error;
+        pass.check();
         if (this.ends(site, error)) return;
         this.warn(`jira watch: ${jiraOf(task)!.key} on ${site.site} (task ${task.id.slice(0, 8)}): ${jiraWhy(error)}`);
       }
@@ -147,23 +176,34 @@ export class JiraWatch {
     site.polled();
   }
 
-  private async refresh(site: JiraSite, task: TaskRow, timeZone: string | null): Promise<void> {
+  private async refresh(site: JiraSite, pass: Pass, task: TaskRow, timeZone: string | null): Promise<void> {
+    const jira = pass.guard(site.jira);
+    const pipeline = pass.guard(this.options.pipeline);
     const asked = jiraOf(task)!;
-    const issue = await site.jira.issue(asked.key);
+    const issue = await jira.issue(asked.key);
     // The link as it is now: it may have been changed, or marked blocked, while Jira answered.
-    const fresh = await this.options.pipeline.get(task.id);
+    const fresh = await pipeline.get(task.id);
     const link = jiraOf(fresh);
     if (!link || link.key !== asked.key || siteOfLink(link) !== siteOfLink(asked)) return;
     const next: JiraLink = { ...link, site: site.site, status: issue.status, priority: issue.priority, dueAt: issue.dueAt, issueType: issue.issueType, syncedAt: this.now().toISOString(), timeZone: timeZone ?? link.timeZone ?? null };
-    const updated = await this.options.pipeline.setJira(task.id, next);
+    const updated = await pipeline.setJira(task.id, next);
+    // Written, so published, and its move recorded, whether or not the pass has ended since: the next poll would not see it move again.
     if (Number(updated.seq) !== Number(fresh.seq)) this.options.publish?.(updated);
-    await this.options.tickets?.handle(canonicalTicketOf({ tool: "jira", issue }), updated).catch((error: unknown) => this.warn(`jira watch: ticket events for ${link.key}: ${jiraWhy(error)}`));
     if (endedInJira(issue.status, issue.statusCategory) && !endedInJira(link.status, null) && next.status !== link.status) {
       await this.options.pipeline.record(task.id, "jira.moved", { status: issue.status, key: link.key, site: site.site });
     }
+    if (this.options.tickets) {
+      await pass
+        .guard(this.options.tickets)
+        .handle(canonicalTicketOf({ tool: "jira", issue }), updated, pass)
+        .catch((error: unknown) => {
+          if (isFenced(error)) throw error;
+          this.warn(`jira watch: ticket events for ${link.key}: ${jiraWhy(error)}`);
+        });
+    }
     // The issue answers again: a transition JiraSync could not make last time may go through now.
     if (next.blocked && this.options.retryBlocked) {
-      await this.options.retryBlocked(updated);
+      await pass.call(this.options.retryBlocked)(updated);
       const after = await this.options.pipeline.get(task.id);
       if (Number(after.seq) !== Number(updated.seq)) this.options.publish?.(after);
     }

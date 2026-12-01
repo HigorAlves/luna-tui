@@ -9,7 +9,9 @@
 // writes about (`milestones`), at every gate too (`gates`), or never (`none`). Reactions for
 // one task run one after another, in the order the events came: two quick transitions read
 // Jira in turn, so the later one lands last. A stepping stone the task has already left is
-// skipped when the newer status is reachable directly. Nothing here ever throws into the
+// skipped when the newer status is reachable directly. A reaction ends when the tickets area goes
+// off, the loop is stopped or its site's credential changes: it sends nothing more, and marks
+// nothing. What it has sent by then is recorded, so nothing sends it twice. Nothing here ever throws into the
 // pipeline; a failure is a warning and, where it fits, a blocked mark.
 import { type JiraLink, type TaskState } from "@hardness/contracts";
 
@@ -21,8 +23,10 @@ import { archivedNotice } from "../domain/notices.ts";
 import { carriesSecret, isMachineNotice, postable } from "../domain/postable.ts";
 import type { JiraPolicy, Policy } from "../domain/policy.ts";
 import type { ArtifactRow, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
+import { Fence, type Pass, isFenced } from "./fence.ts";
 import { type Jira, type JiraTransition, jiraWhy, messageOf } from "./jira.ts";
 import type { JiraSites } from "./jira-sites.ts";
+import { joinedPass } from "./joined-pass.ts";
 import { ShippedEvent, isShippedKind, shippedSummary } from "./ship-loop.ts";
 import { needsYou } from "./threads.ts";
 
@@ -64,6 +68,7 @@ export class JiraSync {
   /** The tail of each task's chain of reactions; the next one waits for it. */
   private readonly chains = new Map<string, Promise<void>>();
   private readonly now: () => Date;
+  private readonly fence = new Fence();
 
   constructor(private readonly options: JiraSyncOptions) {
     this.now = options.now ?? (() => new Date());
@@ -72,7 +77,27 @@ export class JiraSync {
   /** Reacts to one pipeline event. Never throws; failures are logged. Resolves once done. */
   handle(event: EventRow): Promise<void> {
     if (!this.options.enabled()) return Promise.resolve();
-    return this.enqueue(event.taskId, () => this.react(event));
+    const pass = this.pass();
+    return this.enqueue(event.taskId, () => this.react(event, pass));
+  }
+
+  /** Reacts again from the next event on; a reaction from before does not go on. */
+  start(): void {
+    this.fence.renew();
+  }
+
+  /** Ends every reaction under way and in line. The area's switch says whether there are more. */
+  stop(): void {
+    this.fence.renew();
+  }
+
+  /** Resolves once no reaction is under way. */
+  settled(): Promise<void> {
+    return this.idle();
+  }
+
+  private pass(): Pass {
+    return joinedPass([this.fence.pass()], () => this.options.enabled());
   }
 
   /** Tries again the declared transition a task's link is marked blocked on (JiraWatch calls this
@@ -81,29 +106,35 @@ export class JiraSync {
    *  for a state the task has left is cleared. Never throws. */
   retry(task: TaskRow): Promise<void> {
     if (!this.options.enabled()) return Promise.resolve();
+    const loop = this.pass();
     return this.enqueue(task.id, async () => {
+      loop.check();
       const fresh = await this.options.pipeline.get(task.id);
       const link = jiraOf(fresh);
       if (!link?.blocked) return;
       const site = this.options.sites.forLink(link);
       const policy = (await this.options.pipeline.policyFor(fresh.repoPath)).jira;
       if (!policy || !site) return;
+      const pass = site.pass([loop]);
+      const jira = pass.guard(site.jira);
       const wanted = policy.on[fresh.state];
-      if (!wanted) return this.setLink(fresh, { ...link, blocked: null });
-      const issue = await site.jira.issue(link.key);
+      if (!wanted) return this.setLink(fresh, { ...link, blocked: null }, pass);
+      const issue = await jira.issue(link.key);
       if (!same(issue.status, wanted)) {
-        const match = (await site.jira.transitions(link.key, { fields: true })).find((t) => same(t.to.name, wanted));
+        const match = (await jira.transitions(link.key, { fields: true })).find((t) => same(t.to.name, wanted));
         // Still no way there, or still a field nobody declared: the mark stays as it is.
         if (!match || Object.keys((await this.fields(fresh, policy.fields[fresh.state], match)).problems).length > 0) return;
       }
-      await this.move(fresh, link, site.jira, policy, fresh.state, wanted);
+      await this.move(fresh, link, jira, policy, fresh.state, wanted, pass);
     });
   }
 
   /** Runs `fn` after everything already queued for the task, so reactions never interleave. */
   private enqueue(taskId: string, fn: () => Promise<void>): Promise<void> {
     const previous = this.chains.get(taskId) ?? Promise.resolve();
-    const run = previous.then(fn).catch((error: unknown) => console.warn(`jira sync for task ${taskId} failed: ${jiraWhy(error)}`));
+    const run = previous.then(fn).catch((error: unknown) => {
+      if (!isFenced(error)) console.warn(`jira sync for task ${taskId} failed: ${jiraWhy(error)}`);
+    });
     this.chains.set(taskId, run);
     this.pending.add(run);
     void run.finally(() => {
@@ -118,15 +149,17 @@ export class JiraSync {
     while (this.pending.size > 0) await Promise.all([...this.pending]);
   }
 
-  private async react(event: EventRow): Promise<void> {
+  private async react(event: EventRow, loop: Pass): Promise<void> {
     if (event.kind !== "transition" && event.kind !== "stage.finished" && event.kind !== "sla.reminder" && event.kind !== "task.reply" && event.kind !== "task.questions" && !isShippedKind(event.kind)) return;
+    loop.check();
     const task = await this.options.pipeline.get(event.taskId);
     const link = jiraOf(task);
     if (!link) return;
     const site = this.options.sites.forLink(link);
     const policy = (await this.options.pipeline.policyFor(task.repoPath)).jira;
     if (!policy || !site) return;
-    const { jira } = site;
+    const pass = site.pass([loop]);
+    const jira = pass.guard(site.jira);
 
     if (isShippedKind(event.kind)) {
       // Once per task: the record, not memory, says whether the summary was posted.
@@ -145,7 +178,7 @@ export class JiraSync {
       const refused = event.payload.secret === true || carriesSecret(raw);
       // Onto the issue the card came from: its source's key, never a manual link that names another one.
       const from = task.source?.kind === "jira" ? this.options.sites.forSource(task.source) : null;
-      if (policy.comments !== "none" && task.source?.kind === "jira" && from && body && !refused) await this.comment(from.jira, { key: task.source.key }, body);
+      if (policy.comments !== "none" && task.source?.kind === "jira" && from && body && !refused) await this.comment(from.pass([loop]).guard(from.jira), { key: task.source.key }, body);
       return;
     }
 
@@ -178,22 +211,22 @@ export class JiraSync {
       }
     }
     const wanted = policy.on[to];
-    if (wanted) await this.move(task, link, jira, policy, to, wanted);
+    if (wanted) await this.move(task, link, jira, policy, to, wanted, pass);
   }
 
   /** Moves the issue to `wanted`, or marks the link blocked saying why. */
-  private async move(task: TaskRow, link: JiraLink, jira: Jira, policy: JiraPolicy, state: TaskState, wanted: string): Promise<void> {
+  private async move(task: TaskRow, link: JiraLink, jira: Jira, policy: JiraPolicy, state: TaskState, wanted: string, pass: Pass): Promise<void> {
     const { pipeline } = this.options;
     let current: string | null = link.status;
     try {
       current = (await jira.issue(link.key)).status;
       if (same(current, wanted)) {
-        if (link.blocked || !same(link.status, wanted)) await this.setLink(task, { ...link, status: current, syncedAt: this.now().toISOString(), blocked: null });
+        if (link.blocked || !same(link.status, wanted)) await this.setLink(task, { ...link, status: current, syncedAt: this.now().toISOString(), blocked: null }, pass);
         return;
       }
       const transitions = await jira.transitions(link.key, { fields: true });
       const match = transitions.find((t) => same(t.to.name, wanted));
-      if (!match) return this.blocked(task, link, wanted, current, `no transition to "${wanted}" from "${current ?? "unknown"}"`);
+      if (!match) return this.blocked(task, link, wanted, current, pass, `no transition to "${wanted}" from "${current ?? "unknown"}"`);
       // The task may have moved on while this reaction waited its turn: when its state now wants
       // another status that the issue can reach directly, this one is a stepping stone nobody needs.
       const latest = await pipeline.get(task.id);
@@ -201,32 +234,36 @@ export class JiraSync {
       if (latest.state !== state && newer && !same(newer, wanted) && transitions.some((t) => same(t.to.name, newer))) return;
       const { values, problems } = await this.fields(task, policy.fields[state], match);
       const asked = Object.values(problems);
-      if (asked.length > 0) return this.blocked(task, link, wanted, current, asked.join("; "));
+      if (asked.length > 0) return this.blocked(task, link, wanted, current, pass, asked.join("; "));
       const names = Object.keys(values);
       await jira.transition(link.key, match.id, names.length > 0 ? values : undefined);
-      // The link is stored before the event is recorded, so whoever reacts to the event reads what it says.
+      // The move is made: it is kept even when the pass has ended since. The link is stored before the event is recorded, so whoever reacts to the event reads what it says.
       await this.setLink(task, { ...link, status: match.to.name, syncedAt: this.now().toISOString(), blocked: null });
       await pipeline.record(task.id, "jira.transitioned", { from: current, to: match.to.name, ...(names.length > 0 ? { fields: names } : {}) });
     } catch (error) {
-      await this.blocked(task, link, wanted, current, messageOf(error));
+      // Stopped, not refused: the link is not marked blocked for it.
+      if (isFenced(error)) throw error;
+      await this.blocked(task, link, wanted, current, pass, messageOf(error));
     }
   }
 
-  private async blocked(task: TaskRow, link: JiraLink, wanted: string, current: string | null, why: string): Promise<void> {
+  private async blocked(task: TaskRow, link: JiraLink, wanted: string, current: string | null, pass: Pass, why: string): Promise<void> {
     const at = this.now().toISOString();
     // The same refusal again is no news: the mark and its time stay, and no event says it twice.
-    const held = jiraOf(await this.options.pipeline.get(task.id))?.blocked;
+    const held = jiraOf(await pass.guard(this.options.pipeline).get(task.id))?.blocked;
     if (held && held.wanted === wanted && held.current === current && held.why === why) return;
-    await this.setLink(task, { ...link, status: current ?? link.status, blocked: { wanted, current, why, at } });
+    await this.setLink(task, { ...link, status: current ?? link.status, blocked: { wanted, current, why, at } }, pass);
     await this.options.pipeline.record(task.id, "jira.blocked", { wanted, current, why });
   }
 
-  /** Writes the link over the task's own, unless it was changed to another issue meanwhile, and publishes the task when that moved its `seq`. */
-  private async setLink(task: TaskRow, link: JiraLink): Promise<void> {
-    const before = await this.options.pipeline.get(task.id);
+  /** Writes the link over the task's own, unless it was changed to another issue meanwhile, and publishes the task when that moved its `seq`. With no
+   *  pass it is of something that was sent already, and is kept whatever ended since. */
+  private async setLink(task: TaskRow, link: JiraLink, pass?: Pass): Promise<void> {
+    const pipeline = pass ? pass.guard(this.options.pipeline) : this.options.pipeline;
+    const before = await pipeline.get(task.id);
     const now = jiraOf(before);
     if (!now || now.key !== link.key || siteOfLink(now) !== siteOfLink(link)) return;
-    const after = await this.options.pipeline.setJira(task.id, { ...link, linkedAt: now.linkedAt, timeZone: now.timeZone });
+    const after = await pipeline.setJira(task.id, { ...link, linkedAt: now.linkedAt, timeZone: now.timeZone });
     if (Number(after.seq) !== Number(before.seq)) this.options.publish?.(after);
   }
 
@@ -275,6 +312,7 @@ export class JiraSync {
       await jira.comment(link.key, text);
       return true;
     } catch (error) {
+      if (isFenced(error)) throw error;
       console.warn(`jira comment on ${link.key} failed: ${jiraWhy(error)}`);
       return false;
     }

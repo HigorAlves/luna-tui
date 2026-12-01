@@ -1,9 +1,12 @@
 // The configured Jira sites (RFC 0014): one per credential, each with its own client, identity, expiry, backoff and error, so
 // one that fails never ends the work of another. The credentials are read on every use, so a new secret, a new site or a
-// deleted one takes effect without a restart. A write names its site; only when exactly one is configured is it implied.
+// deleted one takes effect without a restart: what went on with the old one ends, and its client refuses every call before it is
+// made. A write names its site; only when exactly one is configured is it implied.
 import type { JiraLink, JiraProblemCode, JiraSiteStatus, TaskSource } from "@hardness/contracts";
 
 import { siteName, siteOfLink, siteOfSource, siteUrl } from "../domain/jira-site.ts";
+import { Fence, FencedError, type Pass } from "./fence.ts";
+import { joinedPass } from "./joined-pass.ts";
 import { type Jira, JiraAuthError, JiraError, JiraForbiddenError, type JiraMe, JiraRateLimitError, NoJiraTokenError, SiteRequiredError, UnknownSiteError, jiraWhy } from "./jira.ts";
 
 /** A Jira credential as the store holds it. The secret goes to `connect` and nowhere else. */
@@ -65,18 +68,29 @@ export class JiraSite {
   problem: { code: JiraProblemCode; message: string } | null = null;
   private asking: Promise<JiraMe> | null = null;
   private until: { at: Date; limited: boolean } | null = null;
+  private readonly fence = new Fence();
 
   constructor(
     readonly credentialId: string,
     site: string,
     client: Jira,
     tokenExpiresAt: string | null,
-    private readonly deps: { now: () => Date; changed: () => void; noted: JiraSitesOptions["noted"] },
+    private readonly deps: { now: () => Date; changed: () => void; noted: JiraSitesOptions["noted"]; /** Whether this is still the site in use. */ current: () => boolean },
   ) {
     this.site = site;
     this.url = siteUrl(site);
     this.expiry = new TokenExpiry(tokenExpiresAt);
     this.jira = this.watched(client);
+  }
+
+  /** A pass over this site: it ends when its credential changes or goes, or when `holds` (the loop's own reasons) says so. */
+  pass(passes: readonly Pass[] = [], holds: () => boolean = () => true): Pass {
+    return joinedPass([this.fence.pass(), ...passes], () => holds() && this.deps.current());
+  }
+
+  /** The credential changed or went: every pass so far has ended. */
+  retire(): void {
+    this.fence.renew();
   }
 
   /** Whether a loop may ask the site now: not inside a rate limit, nor just refused. */
@@ -116,7 +130,7 @@ export class JiraSite {
     };
   }
 
-  /** The client with every call watched; a call inside a rate limit is refused without asking. */
+  /** The client with every call watched; a call inside a rate limit, or with a credential that is not in use any more, is refused without asking. */
   private watched(client: Jira): Jira {
     const calls = client as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
     return new Proxy(client, {
@@ -124,14 +138,17 @@ export class JiraSite {
         const call = Reflect.get(target, name);
         if (typeof call !== "function" || typeof name !== "string") return call;
         return async (...args: unknown[]) => {
+          if (!this.deps.current()) throw new FencedError();
           if (this.until?.limited && !this.ready()) throw new JiraRateLimitError(`${this.site} asked to wait until ${this.until.at.toISOString()}`, this.until.at.getTime() - this.deps.now().getTime());
           try {
             const answer = await calls[name]!(...args);
+            // What an old secret is told says nothing about the one that came after it.
+            if (!this.deps.current()) return answer;
             this.answered();
             if (name === "me") this.known(answer as JiraMe);
             return answer;
           } catch (error) {
-            this.failed(error, name);
+            if (this.deps.current()) this.failed(error, name);
             throw error;
           }
         };
@@ -257,16 +274,20 @@ export class JiraSites {
       const same = this.held.find((h) => sameCredential(h.credential, credential));
       next.push(same ?? { credential, site: this.open(credential, name) });
     }
+    const gone = this.held.filter((h) => !next.includes(h));
     this.held = next;
     this.taken = taken;
+    for (const { site } of gone) site.retire();
   }
 
   private open(credential: JiraCredential, name: string): JiraSite {
-    return new JiraSite(credential.id, name, this.options.connect(credential), credential.tokenExpiresAt, {
+    const site: JiraSite = new JiraSite(credential.id, name, this.options.connect(credential), credential.tokenExpiresAt, {
       now: this.now,
+      current: () => this.current(site),
       changed: () => this.options.onChanged?.(name),
       noted: this.options.noted,
     });
+    return site;
   }
 }
 
