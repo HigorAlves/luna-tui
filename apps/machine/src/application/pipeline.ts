@@ -4180,6 +4180,7 @@ export class Pipeline {
       model: result.run?.info?.modelId ?? null,
       turns: result.usage?.turns ?? null,
       costUsd: result.usage?.costUsd ?? null,
+      tokens: result.usage?.tokens ?? null,
       durationMs: Date.now() - t0,
       info: result.run?.info ?? null,
       transcriptPath: result.run?.transcriptPath ?? null,
