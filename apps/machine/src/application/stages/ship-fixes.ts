@@ -14,6 +14,7 @@ import {
   PACKS,
   PrAddressAnswer,
   type ShipContext,
+  type GateFault,
   type ThreadsContext,
   applyPolicy,
 } from "@hardness/contracts";
@@ -131,9 +132,13 @@ export async function judgeShip(
   }
 }
 
+/** Whose problem a stop of a typed escalation usually is, when the stop does not say. */
+const FAULT_OF: Partial<Record<EscalationReason, GateFault>> = { head_moved: "change", plan_wrong: "change", env_broken: "environment", merge_conflict: "base" };
+
+/** A stop of the watch. `options` is empty unless the machine has something to do (the first entry is its suggestion), and then the reason says why only a person can help; `fault` says whose problem it is. */
 export const escalated = (reason: string, escalation: EscalationReason = "other", extra: Record<string, unknown> = {}): StageResult => ({
   outcome: "escalated",
-  detail: { escalation, reason, options: [], ...extra },
+  detail: { escalation, reason, options: [], ...(FAULT_OF[escalation] ? { fault: FAULT_OF[escalation] } : {}), ...extra },
 });
 
 /** A failure that says nothing about the item being handled: GitHub or the network failed for a moment (a 5xx, a rate limit, a closed connection, a timeout). */
@@ -282,12 +287,12 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   const { task } = context;
   const wt = task.worktreePath;
   const branch = task.branch;
-  if (!wt || !branch) return { ok: false, result: escalated("the task has no worktree to fix in") };
+  if (!wt || !branch) return { ok: false, result: escalated("the task has no worktree to fix in", "other", { fault: "harness" }) };
   const run = deps.loop.exec ?? realExec;
   const before = await headOfWorktree(run, wt);
   if (!before) return { ok: false, result: escalated("the worktree's head could not be read") };
   const remote = await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
-  if (remote && remote !== before) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the fix would start from an old head`, "head_moved") };
+  if (remote && remote !== before) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the fix would start from an old head`, "head_moved", { options: ["run the watch again: the review is read again at the PR's new head"] }) };
   // The fix is made on a fresh clone at the head the PR has, never in the folder Build or an earlier fix used.
   const fresh = deps.loop.fresh ? await deps.loop.fresh.make(wt, branch, `${context.runId}-fix-${input.label}`) : null;
   const work = fresh?.path ?? wt;
@@ -306,7 +311,8 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   try {
     pr = await gatherPr(deps.github, input.slug, input.number);
   } catch (error) {
-    return { ok: false, result: escalated(`the PR could not be read: ${messageOf(error)}`) };
+    if (transientThrow(error)) return { ok: false, result: transientStop(error, "the PR") };
+    return { ok: false, result: escalated(`the PR could not be read: ${postable(messageOf(error), 300)}`, "other", { fault: "environment", options: ["run the watch again: the PR is read again"] }) };
   }
   const addressed = await deps.loop.runPack("addressing", subContext(ctxWork, `address-${input.label}`), { threads: { pr, threads: input.threads } });
   if (addressed.outcome !== "pass") return stop(escalated(`the fix could not be made: ${reasonOf(addressed)}`));
@@ -343,10 +349,10 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   // The checks run on exactly what will be pushed: the committed head, with whatever the pack left uncommitted gone.
   await resetTo(run, work, after);
   const checked = deps.loop.checks ? await deps.loop.checks(subContext(ctxWork, `checks-${input.label}`), before) : null;
-  if (!checked) return stop(escalated("no checks runner is wired to prove the fix"));
+  if (!checked) return stop(escalated("no checks runner is wired to prove the fix", "other", { fault: "harness" }));
   if (checked.outcome !== "pass") {
     // `checksFailed` is a fact the caller may teach fix_scope with: the fix was not as local as it was judged.
-    const stopped = await stop(escalated(`the checks failed after the fix: ${reasonOf(checked)}`, "other", { findings: (checked.detail?.findings as Finding[] | undefined) ?? checked.findings ?? [] }));
+    const stopped = await stop(escalated(`the checks failed after the fix: ${reasonOf(checked)}`, "other", { fault: "change", failing: reasonOf(checked).slice(0, 200), findings: (checked.detail?.findings as Finding[] | undefined) ?? checked.findings ?? [] }));
     return stopped.ok ? stopped : { ...stopped, checksFailed: true };
   }
   let reviewedFindings: unknown[] | undefined;
@@ -367,7 +373,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   const tip = await run("git", [...HOST_GIT, ...at(work), "rev-parse", `refs/heads/${branch}`]);
   if (onBranch.stdout.trim() !== `refs/heads/${branch}` || tip.stdout.trim() !== after) return stop(escalated("the branch ref is not the checked commit; nothing was pushed"));
   const remoteNow = await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
-  if (remoteNow && remoteNow !== before) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the fix was checked; nothing was pushed`, "head_moved"));
+  if (remoteNow && remoteNow !== before) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the fix was checked; nothing was pushed`, "head_moved", { options: ["run the watch again: the review is read again at the PR's new head"] }));
   if (fresh) {
     const back = await deps.loop.fresh!.bringBack(wt, fresh.path, branch, before);
     if (!back.ok) return stop(escalated(`what the fix committed could not be brought back to the card: ${postable(back.reason ?? "unknown", 300)}; nothing was pushed`));

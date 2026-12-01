@@ -912,6 +912,51 @@ describe("a review is one piece of work", () => {
 });
 
 
+describe("the watch's stops follow the escalation contract", () => {
+  const detailOf = (stopped: { detail?: Record<string, unknown> }) => stopped.detail as { reason: string; options: string[]; fault?: string; failing?: string };
+
+  it("a plan found wrong is a person's: no suggestion, whose fault, a reason with the reviewer's quote", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request", fix_scope: "re_plan" } });
+    const { run } = review(world);
+    const d = detailOf(await run());
+    expect(d).toMatchObject({ fault: "change", options: [], reason: expect.stringContaining("please rename x") });
+    expect(d.reason).not.toMatch(/[\r\n]/);
+  });
+
+  it("a disagreement is a person's: no suggestion, with the quote", async () => {
+    const world = loopWorld({ choices: { comment_intent: "disagreement" } });
+    const { run } = review(world);
+    expect(detailOf(await run())).toMatchObject({ options: [], fault: "unknown", reason: expect.stringContaining("please rename x") });
+  });
+
+  it("a poison item that threw is the harness's, marked seen once", async () => {
+    const world = loopWorld();
+    const { run } = review(world, { prThreads: async () => { throw new Error("boom"); } });
+    expect(detailOf(await run())).toMatchObject({ fault: "harness", reason: expect.stringContaining("could not be handled") });
+  });
+
+  it("a fix whose checks failed says whose problem it is and the failing line", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request" }, checks: { outcome: "fail", detail: { error: "lint: 2 errors in src/export.ts" } } });
+    const { run } = review(world);
+    expect(detailOf(await run())).toMatchObject({ fault: "change", failing: expect.stringContaining("lint: 2 errors") });
+  });
+
+  it("a PR that moved under a fix suggests running the watch again", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request" } });
+    const { run } = review(world, { prHeadSha: async () => "d".repeat(40) });
+    expect(detailOf(await run())).toMatchObject({ fault: "change", options: [expect.stringContaining("run the watch again")] });
+  });
+
+  it("an ordinary Ship stop never gets the machine's own answer: the readiness stop and the merge stay a person's", async () => {
+    const { STOPS, stopKindOf } = await import("../../domain/gate-auto.ts");
+    const stop = (extra: Record<string, unknown>) => stopKindOf({ reason: "a stop", resumeTo: "awaiting_ship", route: "feature", requested: { options: ["x"], ...extra } });
+    expect(STOPS[stop({})].auto).toBeNull();
+    expect(STOPS[stop({ gate: "ship_approval" })].auto).toBeNull();
+    expect(STOPS[stopKindOf({ reason: "ship failed", resumeTo: "shipping", route: "feature", requested: { unsureDecision: true } })].auto).toBeNull();
+  });
+});
+
+
 describe("the review loop: fixes", () => {
   it("fixes a change request in place: addressing, checks, push, reply and resolve, the pack re-stamped and republished", async () => {
     const world = loopWorld({ choices: { comment_intent: "change_request" } });

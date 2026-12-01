@@ -594,7 +594,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       if (!cls.ok) await note(`event_class was not sure about ${label}: read as a review comment`);
       // Only two answers are accepted for an activity item; a label read through `eventClassOf` (an old stored one included).
       let klass = cls.ok ? eventClassOf(cls.choice) : "review_comment";
-      if (klass !== "review_comment" && klass !== "noise") return { result: escalated(`a review event needs a person: ${label}`) };
+      if (klass !== "review_comment" && klass !== "noise") return { result: escalated(`a review event needs a person: ${label}`, "other", { fault: "unknown", options: [BY_HAND] }) };
       // A review that requests changes is never noise, whatever a model says: its words are read and answered (and the machine's own readiness blocks the merge).
       if (a.kind === "review" && a.state === "CHANGES_REQUESTED" && klass === "noise") klass = "review_comment";
       if (cls.ok && cls.recordId) cursor.decisions = [...(cursor.decisions ?? []), { pack: "event_class", recordId: cls.recordId, choice: klass }];
@@ -666,23 +666,23 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       await context.emit?.("ship.event", { kind: "ci", class: klass ?? "noise" }).catch(() => {});
       if (klass === "ci_flaky") {
         const reruns = (await deps.policies.for(task.repoPath)).factory.verify.ci_flaky_reruns;
-        if (cursor.ciReruns >= reruns) return { result: escalated(`CI is red again after ${reruns === 1 ? "one re-run" : `${reruns} re-runs`}: ${plain(failed[0]!.name, 120)}`) };
+        if (cursor.ciReruns >= reruns) return { result: escalated(`CI is red again after ${reruns === 1 ? "one re-run" : `${reruns} re-runs`}: ${plain(failed[0]!.name, 120)}`, "other", { fault: "change", failing: plain(failed[0]!.name, 120), options: ["raise verify.ci_flaky_reruns in luna.yaml, or fix the failing check by hand, then approve"] }) };
         cursor.ciReruns++;
         await saveCursor(deps.stateDir, task.id, cursor);
         try {
           await deps.github.rerunFailedJobs(slug, runIds[0]!);
         } catch (error) {
-          return { result: escalated(`CI looks like a flake but the re-run failed: ${messageOf(error)}`) };
+          return { result: escalated(`CI looks like a flake but the re-run failed: ${postable(messageOf(error), 300)}`, "env_broken", { fault: "environment", options: ["run the watch again: the failed jobs are re-run"] }) };
         }
         await note("CI is red and looks like a flake: the failed jobs run again");
         return {};
       }
       if (klass === "base_moved") return baseMoved(head, pack);
-      if (klass !== "ci_real") return { result: escalated(`a red CI needs a person: ${plain(failed[0]!.name, 120)}`) };
+      if (klass !== "ci_real") return { result: escalated(`a red CI needs a person: ${plain(failed[0]!.name, 120)}`, "other", { fault: "change", failing: plain(failed[0]!.name, 120) }) };
       // A real failure: ci_watch only describes the fix (its findings); its own verdict is not read.
       const ran = await deps.loop!.runPack("ci_watch", subContext(context, `ci-${slugId(key.slice(0, 12))}-${runIds[0]}`), { ci: detail });
       const answer = ran.detail?.answer && typeof ran.detail.answer === "object" ? (ran.detail.answer as Record<string, unknown>) : {};
-      if (ran.outcome !== "pass") return { result: escalated(`CI is red and its cause could not be read: ${plain(String(ran.detail?.error ?? ran.outcome), 300)}`) };
+      if (ran.outcome !== "pass") return { result: escalated(`CI is red and its cause could not be read: ${plain(String(ran.detail?.error ?? ran.outcome), 300)}`, "other", { fault: "unknown", options: ["run the watch again: the failing check is read again"] }) };
       const summary = plain(String(answer.summary ?? ""), 400);
       const findings = Array.isArray(answer.findings) ? (answer.findings as Array<{ title?: unknown; body?: unknown }>).slice(0, 10).map((f) => `${plain(String(f.title ?? ""), 120)}: ${plain(String(f.body ?? ""), 300)}`) : [];
       const text = [summary, ...findings].filter(Boolean).join("\n");
@@ -696,7 +696,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         return undecided(sizedCi, "a red CI", plain(summary, 200));
       }
       if (sizedCi.choice === "re_plan") return { result: replan([{ thread: ciShip.comment!.thread, quote: quoted(ciShip.comment!.thread) }]) };
-      if (sizedCi.choice !== "in_place" && sizedCi.choice !== "re_verify_partial") return { result: escalated(`a red CI needs a person: ${plain(summary, 200)}`) };
+      if (sizedCi.choice !== "in_place" && sizedCi.choice !== "re_verify_partial") return { result: escalated(`a red CI needs a person: ${plain(summary, 200)}`, "other", { fault: "change", failing: plain(summary, 200) }) };
       return fix({ ...(sizedCi.recordId ? { scopeRecords: [{ recordId: sizedCi.recordId, threadId: "ci", scope: sizedCi.choice }] } : {}), ids: ["ci"], threads: [synthetic], scope: sizedCi.choice, summary: `CI: ${plain(summary || "a failing check", 120)}`, postReplies: false, quote: `CI: ${plain(summary, 200)}` }, pack);
     };
 
@@ -733,7 +733,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     const watchStack = async (sf: NonNullable<ShipFacts["stack"]>, prBase: string, head: string, pack: EvidencePack | null, classes: ShipEventClass[]): Promise<Outcome> => {
       const stack = deps.stack!;
       const defaultBranch = sf.defaultBranch;
-      const stuck = (why: string): Outcome => ({ result: escalated(why, "other", { verdict: "conflict_unresolvable", options: ["rebase the branch by hand and approve", "merge the default branch into the branch and approve"] }) });
+      const stuck = (why: string): Outcome => ({ result: escalated(why, "other", { verdict: "conflict_unresolvable", fault: "base", options: ["rebase the branch by hand and approve", "merge the default branch into the branch and approve"] }) });
       const wt = task.worktreePath;
       const branch = task.branch;
       const defaultOf = async (repoPath: string) => defaultBranch ?? (await stack.defaultBranch(repoPath, slug));
@@ -833,7 +833,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
 
     /** The base moved and the PR conflicts: rebase once, push with a lease, re-stamp the pack; a second time is a person's. */
     const watchConflict = async (head: string, pack: EvidencePack | null): Promise<Outcome> => {
-      const stuck = (why: string): Outcome => ({ result: escalated(why, "other", { verdict: "conflict_unresolvable", options: ["rebase the branch by hand and approve", "merge the default branch into the branch and approve"] }) });
+      const stuck = (why: string): Outcome => ({ result: escalated(why, "other", { verdict: "conflict_unresolvable", fault: "base", options: ["rebase the branch by hand and approve", "merge the default branch into the branch and approve"] }) });
       const rebases = (await deps.policies.for(task.repoPath)).factory.verify.auto_rebase;
       if (cursor.rebases >= rebases) return stuck(`the branch still conflicts with the default branch after ${rebases === 1 ? "one rebase" : `${rebases} rebases`}`);
       const wt = task.worktreePath;
