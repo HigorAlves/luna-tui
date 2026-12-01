@@ -106,7 +106,7 @@ export function checkStages(stages: Parameters<typeof taskStagesProblem>[0]): vo
 export type Serialize = (row: TaskRow, usage?: { spentUsd: number; workedMs: number } | null) => Promise<Task>;
 
 /** What every route module gets: the app's dependencies with their defaults applied, and `serialize`. */
-export type RouteDeps = Omit<AppDeps, "credentials" | "engineBudgets" | "repoSignals" | "knownRepos" | "chatRepos" | "clock" | "problems" | "access"> & {
+export type RouteDeps = Omit<AppDeps, "credentials" | "engineBudgets" | "repoSignals" | "knownRepos" | "chatRepos" | "clock" | "problems" | "access" | "areas"> & {
   credentials: Pick<Credentials, "check">;
   engineBudgets: Pick<EngineBudgetWatch, "standings">;
   repoSignals: RepoSignals;

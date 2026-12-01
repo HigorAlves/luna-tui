@@ -1,6 +1,8 @@
 // Entry point for `pnpm dev`: migrates the database, recovers tasks a previous run left mid-stage, then serves the API on localhost.
 // Each bootstrap module builds one part of the machine, in this order; `bootstrap/machine.ts` says how a part reads one that is built later.
 import { serveApi } from "./bootstrap/api.ts";
+import { startAreaLoops } from "./bootstrap/area-loops.ts";
+import { buildAreas } from "./bootstrap/areas/index.ts";
 import { buildBase } from "./bootstrap/base.ts";
 import { buildCompliance } from "./bootstrap/compliance.ts";
 import { startHousekeeping } from "./bootstrap/housekeeping.ts";
@@ -26,11 +28,14 @@ Object.assign(m, buildSlack(m));
 Object.assign(m, await buildPacks(m));
 Object.assign(m, buildTickets(m));
 Object.assign(m, buildCompliance(m));
-const server = serveApi(m);
+const areas = buildAreas(m);
+const server = serveApi(m, areas);
 const loops = startLoops(m);
+const areaLoops = await startAreaLoops(areas);
 
 async function shutdown(): Promise<void> {
   loops.stop();
+  await areaLoops.stop();
   m.pipeline.stopSupervisor();
   server.close();
   await m.pipeline.shutdown();

@@ -14,9 +14,10 @@ import { repoHealthOf } from "../application/repo-health.ts";
 import { loadCursor } from "../application/ship-cursor.ts";
 import { shipViewOf } from "../application/ship-view.ts";
 import { tracingOf } from "../application/telemetry.ts";
+import type { Area } from "../adapters/http/area.ts";
 import type { Machine } from "./machine.ts";
 
-export function serveApi(m: Machine): ReturnType<typeof serve> {
+export function serveApi(m: Machine, areas: readonly Area[]): ReturnType<typeof serve> {
   const { config, db, policies, telemetry, bus, stubs, watcher, economy, graph, engineBudgets, credentials, repoMap, stubReason, real, checksExec, proofRig, agentDeps, pulls, prDesk, prTasks, slackInbox, packRuns, qaImageReady, mcpClients, jiraTasks, backlog, ticketMachine, knownRepos, compliance } = m;
   /** A person approves the exact base the repository's luna.yaml (on the user's checkout) names now, or the exact key of the Dockerfile its devcontainer builds now; any other is refused. */
   const approveBase = async (repo: string, base: string): Promise<{ ok: true } | { ok: false; reason: string }> => {
@@ -27,6 +28,7 @@ export function serveApi(m: Machine): ReturnType<typeof serve> {
   /** The MCP servers (RFC 0013): tokens in the state dir, the OAuth redirect at the board's address (`MACHINE_PUBLIC_URL`, else this machine's own port). */
   const { store: mcpStore, redirect: mcpRedirect, mcpFor } = mcpClients;
   const app = createApp({
+    areas,
     prDesk,
     reposDir: config.reposDir,
     policies,
