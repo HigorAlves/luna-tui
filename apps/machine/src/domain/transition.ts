@@ -90,7 +90,18 @@ export type PipelineEvent =
   /** The stage loop threw outside any stage (a DB hiccup, a pool timeout): the task must not stay "running". */
   | { type: "crash"; error: string }
   /** The task spent past its ceiling; `reason` is the budget line shown on the board. */
-  | { type: "over_budget"; reason: string };
+  | { type: "over_budget"; reason: string }
+  /** A session on someone's Mac takes a draft (RFC 0014); it runs no stage here and no gate opens. */
+  | { type: "session_taken" }
+  /** The session lets go, or a person's click ends its hold: the ticket is a draft again. */
+  | { type: "session_released" }
+  /** A person moved the ticket to Done. The session's own "done" closes nothing. */
+  | { type: "session_finished" }
+  /** The machine read on GitHub that the session's PR was merged. */
+  | { type: "session_merged" };
+
+/** The events of a ticket's session. */
+export const SESSION_EVENTS = ["session_taken", "session_released", "session_finished", "session_merged"] as const satisfies readonly PipelineEvent["type"][];
 
 /** A state a stage runs in, on the feature route: the running states, and the two that can hold a stage as well as a gate. */
 const runsStage = (task: Snapshot): boolean => RUNNING.has(task.state) || (task.route === "feature" && RUN_OR_GATE.has(task.state));
@@ -123,6 +134,16 @@ export class TransitionError extends Error {
   constructor(task: Snapshot, event: PipelineEvent) {
     super(`cannot apply "${event.type}" while the task is ${task.state}`);
     this.name = "TransitionError";
+  }
+}
+
+/** A session on someone's Mac holds the ticket: it ends first. */
+export class LocalSessionError extends TransitionError {
+  readonly code = "local_session";
+  constructor(task: Snapshot, event: PipelineEvent) {
+    super(task, event);
+    this.name = "LocalSessionError";
+    this.message = `a session on someone's Mac holds this ticket: end the session before "${event.type}"`;
   }
 }
 
@@ -203,8 +224,12 @@ export function transition(task: Snapshot, event: PipelineEvent): Step {
 
 function next(task: Snapshot, event: PipelineEvent): Move {
   const { state, retries } = task;
+  if (state === "in_session") return inSession(task, event);
 
   switch (event.type) {
+    case "session_taken":
+      if (state === "draft" && task.route === "feature") return move("in_session", retries);
+      break;
     case "archive":
       if (TERMINAL.has(state)) break;
       return { state: "archived", retries, resumeTo: null, effect: { kind: "done" }, reason: event.reason, archiveReason: event.reason };
@@ -281,6 +306,24 @@ function next(task: Snapshot, event: PipelineEvent): Move {
       return stageDone(task, event);
   }
   throw new TransitionError(task, event);
+}
+
+/** What a ticket a session holds takes: the session's endings. Anything else is refused, so no stage, clock or gate reaches it. */
+function inSession(task: Snapshot, event: PipelineEvent): Move {
+  switch (event.type) {
+    case "session_released":
+      return move("draft", task.retries);
+    case "session_finished":
+      return done(task.retries);
+    case "session_merged":
+      return { ...done(task.retries), reason: "the PR was merged" };
+    case "start":
+    case "archive":
+    case "merged":
+      throw new LocalSessionError(task, event);
+    default:
+      throw new TransitionError(task, event);
+  }
 }
 
 /**
