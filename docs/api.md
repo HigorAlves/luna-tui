@@ -110,6 +110,174 @@ This is the machine's HTTP API. Each area's routes are in `apps/machine/src/adap
 
 Errors use `{ "error", "message" }`: 400 for invalid input, 404 for an unknown task, 409 for an action that does not fit the task's state, 500 otherwise. A GitHub refusal is 502 `github_failed` or `github_unauthorized`, or 429 `github_rate_limited`. A PR that GitHub does not show is 404 `no_pull` on `GET /github/prs/:owner/:name/:number`.
 
+## The headless backend
+
+A client with no database of its own uses these routes. RFC 0015 gives the reasons.
+
+These rules apply to all of them:
+
+- A list or an answer never holds a secret.
+- A write that makes or sends something takes an `Idempotency-Key`. Without a required key, the answer is 428 `precondition_required`.
+- The same key with the same body gives the first answer again. The same key with another body is 409 `idempotency_conflict`.
+- 409 `idempotency_pending` means that the first request has no recorded answer. The machine does not send it again by itself.
+- An edit takes `If-Match` with the last `seq` or `rev` that the client read. A stale value is 409 `stale_seq` or `stale_rev`, with the `current` item.
+
+### Capabilities, settings and credentials
+
+A settings area is `github`, `jira`, `slack`, `tickets`, `inbox`, `planner` or `budgets`. An area that is off starts no work by itself. A person's click does not need it.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/capabilities` | What this backend has, and which areas are on. |
+| GET | `/settings/{area}` | One area's `enabled`, `values`, `rev` and `decided`. `rev` is 0 before the first write. |
+| PATCH | `/settings/{area}` | Changes an area. It needs `If-Match: <rev>`. The answer comes after the loops started or stopped. |
+| GET | `/settings/credentials` | The GitHub, Jira and Slack credentials, without their secrets. |
+| POST | `/settings/credentials` | Stores a credential. The server makes its id. The machine uses it at once. |
+| PUT | `/settings/credentials/{id}` | Replaces a credential. A secret that the body omits stays. A new host clears it. |
+| DELETE | `/settings/credentials/{id}` | Removes a credential. The environment's credential does not take its place. |
+| POST | `/settings/credentials/{id}/test` | Asks the service if the credential works. `ok: false` means that it does not. |
+
+### Sessions
+
+A session is an agent that a person runs on their own computer. It can take a draft ticket and work on it.
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/tasks/{id}/session` | A session takes a draft ticket. Another session's ticket is 409 `session_held`. |
+| PATCH | `/tasks/{id}/session` | A session reports. A `reportKey` that the machine knows changes nothing. |
+| DELETE | `/tasks/{id}/session` | A session releases its ticket. `force` is for a person's click. |
+| POST | `/tasks/{id}/handoff` | Gives a session's ticket to the pipeline. `branch` and `note` are context for the first stage. |
+| POST | `/tasks/{id}/move` | Moves a ticket to a column. An illegal move is 409 `illegal_move` with the reason. |
+| POST | `/tasks/batch` | Creates up to 50 tickets, or none of them. |
+
+**A report's pull request.** A report that has a `pr` must also give its `branch`, or an earlier report must. The machine reads the pull request on GitHub. It must be:
+
+- in the ticket's own repository
+- open when the session first reports it
+- of the reported branch, and not of a fork.
+
+If not, the answer is 409 `pr_mismatch`, and the machine keeps nothing of that report. When that pull request merges, the ticket closes. The machine ignores all other merges.
+
+**An edit by a session.** The client must say that a session makes the edit. Without this mark, the edit is a person's.
+
+- `PATCH /tasks/{id}` takes `editedBy: {"kind": "session", "sessionId": "<uuid>"}` in its body.
+- The plan, record, cases, plan-fields and subtasks routes take the header `X-Luna-By: session`.
+- If another session holds the ticket, an edit with `editedBy` is 409 `session_mismatch`.
+- A session cannot change the repository of a ticket that it holds (409 `local_session`).
+
+The ticket's `editedBySession` lists the fields that a session wrote. While the list is not empty, no clock answers the ticket's gates. A person's edit of a field removes that field from the list. A person's approval removes all of them.
+
+### Tickets in the planner
+
+| Method | Path | Does |
+|---|---|---|
+| PATCH | `/tasks/{id}/plan-fields` | Edits a ticket's plan fields. `null` clears a field. |
+| GET | `/planner/{entity}` | All items of one planner entity. `comment` and `subtask` need `?taskId=`. |
+| POST | `/planner/{entity}` | Makes a planner item. The client can give its `id`. |
+| PATCH | `/planner/{entity}/{id}` | Edits only the fields that the body has. |
+| DELETE | `/planner/{entity}/{id}` | Removes an item. Its tickets stay. |
+| GET | `/tasks/{id}/comments` | A ticket's comments, oldest first. |
+| POST | `/tasks/{id}/comments` | Adds a comment. |
+| PATCH | `/tasks/{id}/comments/{commentId}` | Edits a comment. |
+| DELETE | `/tasks/{id}/comments/{commentId}` | Removes a comment. |
+| GET | `/tasks/{id}/subtasks` | A ticket's subtasks, in order. |
+| POST | `/tasks/{id}/subtasks` | Adds a subtask. Without `order`, it goes last. |
+| PATCH | `/tasks/{id}/subtasks/{subtaskId}` | Edits a subtask. |
+| DELETE | `/tasks/{id}/subtasks/{subtaskId}` | Removes a subtask. |
+
+### Budgets
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/budgets` | The day's and the projects' budgets, and each ticket's and repository's ceiling. |
+| PUT | `/budgets/{scope}/{id}` | Sets a day's or a project's budget. `null` clears it. |
+| POST | `/budgets/{scope}/{id}/raise` | Raises a budget above what is spent. The queue then continues. |
+| POST | `/tasks/{id}/budget` | Sets one ticket's ceiling in dollars. `null` removes the ceiling from that ticket. |
+
+### Runs, logs and files
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/tasks/{id}/runs/{runId}/logs` | The names of a run's logs. |
+| GET | `/tasks/{id}/runs/{runId}/log` | One page of a log. `next` is the next line, or null at the end. |
+| GET | `/tasks/{id}/runs/{runId}/log/stream` | The log as an event stream. `Last-Event-ID` continues it. |
+| GET | `/tasks/{id}/artifacts/{artifactId}` | An artifact's bytes, always as a download. It takes `Range`. |
+| GET | `/tasks/{id}/evidence` | The files of the ticket's evidence pack. |
+| GET | `/tasks/{id}/evidence/{sha}/{index}` | An evidence file's bytes. It takes `Range`. |
+
+### GitHub
+
+A call uses the account of its repository. If no account is right, the answer is 409 `no_account`. The machine never uses a different account.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/github/accounts` | The accounts, and the account of each owner and repository. |
+| PUT | `/github/accounts/owners/{host}/{owner}` | Sets an owner's default account. |
+| PUT | `/github/accounts/repos/{host}/{owner}/{name}` | Sets a repository's account. |
+| GET | `/github/prs/lookup` | The open PR of a branch. |
+| GET | `/github/search` | Finds PRs or issues of one repository. It gives 20 at most. |
+| GET | `/github/prs/{owner}/{name}/{number}/files/patch` | One file's patch. |
+| POST | `/github/prs/{owner}/{name}/{number}/ready` | Marks a draft PR as ready. |
+| POST | `/github/prs/{owner}/{name}/{number}/comments` | Comments on a PR. A comment that is only `/ship` is 400. |
+| POST | `/github/prs/{owner}/{name}/{number}/threads/{threadId}/replies` | Replies on a review thread. |
+| POST | `/github/prs/{owner}/{name}/{number}/threads/{threadId}/resolve` | Resolves a review thread, or opens it again. |
+| POST | `/github/prs/{owner}/{name}/{number}/checks/rerun` | Runs the failed jobs again. |
+
+### Jira
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/jira/issues` | Issues of all sites. `view` selects them. |
+| POST | `/jira/issues` | Creates an issue without a ticket. |
+| GET | `/jira/issues/{site}/{key}` | One issue with its comments. |
+| POST | `/jira/issues/{site}/{key}/comments` | Comments on an issue. |
+| GET | `/jira/issues/{site}/{key}/transitions` | The transitions that the issue can take now. |
+| POST | `/jira/issues/{site}/{key}/transitions` | Moves an issue. Missing fields are 422 `fields_required`. |
+| POST | `/jira/import` | Makes tickets from 50 issues at most. |
+| GET | `/jira/projects` | The projects that the tokens can see. |
+| GET | `/jira/sites/{site}/projects/{project}/statuses` | A project's statuses. |
+| GET | `/jira/sites/{site}/projects/{project}/issue-types` | A project's issue types. |
+| GET | `/jira/sites/{site}/projects/{project}/issue-types/{issueType}/fields` | The create form of an issue type. |
+| GET | `/jira/sites/{site}/fields` | All fields of a site. |
+| GET | `/jira/count` | The approximate number of issues that a JQL finds. |
+| GET | `/jira/mapping` | The Jira mapping of each repository. |
+
+### Slack
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/slack/workspaces` | The workspaces. `id` is null until Slack says which workspace the token is for. |
+| GET | `/slack/items/{id}/thread` | The thread as Slack has it now. The machine does not store it. |
+| POST | `/slack/items/{id}/undo` | Takes back the last Done or snooze. |
+
+An item's `channel` can have `external`: another organization is in the channel. For a group DM it can have `members`, 20 at most. A value that Slack did not give is absent.
+
+While the Slack area is off, the machine does not call Slack by itself. It uses the workspace names that it stored. A click that needs an unknown workspace asks Slack. If Slack gives no answer, the click is 409 `workspace_unknown`.
+
+A ticket from a Slack item keeps the source `slack`. The `luna` source for these tickets comes with milestone B8.
+
+### Inbox, digest and notices
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/inbox` | All items that wait for a person, oldest first. |
+| PATCH | `/inbox/{key}` | Snoozes an item, or marks it done or seen. |
+| POST | `/inbox/approve-all` | Approves several gates of one split. The client asks the person first. |
+| GET | `/digest` | What changed since the person last looked. |
+| POST | `/digest/seen` | The person looked at the digest. |
+| GET | `/notices` | The moments that a client can announce. Each has ids and a kind. |
+| POST | `/notices/seen` | The client announced these notices. |
+| GET | `/floor` | The machine's work in one answer, with no host path. |
+
+### Jobs
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/jobs` | Starts slow work. `input` is the body of the synchronous route. |
+| GET | `/jobs` | The jobs of the last day. |
+| GET | `/jobs/{id}` | The state of one job. |
+| DELETE | `/jobs/{id}` | Asks a job to stop. |
+
 ## Who may call
 
 The machine's clients are the board, Luna Notch and scripts. None is a web page. Every request passes these checks in order. This applies to every route, including `/events` and `/health`. The checks are in `apps/machine/src/adapters/http/access.ts`:
