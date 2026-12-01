@@ -70,7 +70,7 @@ describe("createJiraTriager", () => {
     expect(run.credential).toEqual({ env: { CLAUDE_CODE_OAUTH_TOKEN: "x" }, mounts: [] });
     expect(input.context.jira).toEqual(jiraContext(issue, "/r/a"));
     expect(input.context.jira).toMatchObject({ key: "PLAT-123", comments: ["Marta: please"], repoPath: "/r/a", labels: ["luna"], dueAt: "2026-10-31" });
-    expect(logs).toEqual(["jira intake: PLAT-123 ready: clear (4 turn(s) · $0.0310)"]);
+    expect(logs).toEqual(["jira intake: PLAT-123 ready (4 turn(s) · $0.0310)"]);
   });
 
   it("passes triage_signals's first read in context.jira as a hint when intake has one, and leaves it out when not", async () => {
