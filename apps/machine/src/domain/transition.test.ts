@@ -51,6 +51,15 @@ describe("evidence at the ship gate", () => {
   it("a review verdict sent back at awaiting_ship is dropped, and the card keeps watching the PR", () => {
     expect(transition(at("awaiting_ship", { route: "review" }), { type: "sent_back" })).toMatchObject({ state: "pr_watch" });
   });
+  it("a review verdict sent back with a note is reviewed again", () => {
+    expect(transition(at("awaiting_ship", { route: "review" }), { type: "sent_back", note: true })).toMatchObject({ state: "reviewing", effect: { kind: "run", stage: "reviewing" } });
+  });
+  it("a verdict that was not posted, sent back, is reviewed again; a review stopped elsewhere is not sent back", () => {
+    const retries = { ...NO_RETRIES, total: 2, watchKey: "k" };
+    expect(transition(at("escalated", { route: "review", resumeTo: "shipping", retries }), { type: "sent_back" })).toMatchObject({ state: "reviewing", effect: { kind: "run", stage: "reviewing" }, retries: { ...NO_RETRIES, watchKey: "k" } });
+    expect(() => transition(at("escalated", { route: "review", resumeTo: "reviewing" }), { type: "sent_back" })).toThrow(TransitionError);
+    expect(() => transition(at("escalated", { route: "ci_fix", resumeTo: "shipping" }), { type: "sent_back" })).toThrow(TransitionError);
+  });
   it("head_moved from shipping re-runs evidence with retries and the reason kept", () => {
     const retries = { ...NO_RETRIES, total: 2, e2e: 1 };
     const step = transition(at("shipping", { retries }), { type: "stage_done", outcome: "escalated", escalation: "head_moved", reason: "the PR head moved (abc1234 to def5678)" });

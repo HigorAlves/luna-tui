@@ -271,8 +271,14 @@ fn task_of(app: &App) -> Option<&Task> {
     app.focus_task()
 }
 
+/// A review whose verdict was not posted (the PR moved, GitHub refused it): sent back, with a note or without, it is reviewed again.
+pub(crate) fn unposted_review(t: &Task) -> bool {
+    t.route == "review" && t.state == "escalated" && t.resume_to.as_deref() == Some("shipping")
+}
+
 /// Whether `r` may send the ticket back: a setup, a plan or the tests, and the ship gate of a
-/// feature task (the preview: a note sends it back to Evidence); a review's verdict is not sent back.
+/// feature task (the preview: a note sends it back to Evidence); a review's verdict is not sent back
+/// at its gate, only after it could not be posted (`unposted_review`).
 pub(crate) fn sendable_back(t: &Task) -> bool {
     match t.state.as_str() {
         // A config proposal is approved or rejected: the machine refuses to send it back.
@@ -281,7 +287,7 @@ pub(crate) fn sendable_back(t: &Task) -> bool {
         // The design sign-off goes back to Build with the note, as the machine counts it.
         "awaiting_design" => t.route == "feature",
         // An escalated feature card sent back is planned again (`a` retries the stage that stopped, on the same plan).
-        "escalated" => t.route == "feature",
+        "escalated" => t.route == "feature" || unposted_review(t),
         // Only while the machine waits on you: otherwise it is watching the PR, and a send-back has nothing to stop.
         "awaiting_ship" => t.route != "review" && t.waiting_on_you,
         _ => false,

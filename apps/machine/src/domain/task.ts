@@ -265,6 +265,14 @@ export class CoverageGapsError extends Error {
   }
 }
 
+/** A decision on a gate that is no longer the open one: what the person was looking at has been replaced or answered since. */
+export class StaleGateError extends Error {
+  constructor(id: string, open: boolean) {
+    super(`task ${id}: ${open ? "the gate you answered has been replaced; read the task again" : "the gate you answered is closed"}`);
+    this.name = "StaleGateError";
+  }
+}
+
 /** A rejection anywhere but the plan gate: only a plan is rejected, and only while it waits. */
 export class RejectNotAllowedError extends Error {
   constructor(id: string, state: string) {

@@ -26,10 +26,10 @@ import { TransitionError } from "../../domain/transition.ts";
 import { type RepoSignals, noRepoSignals } from "../../application/repo-signals.ts";
 import { type ConfigProofs, ConfigProofError } from "../../application/config-proofs.ts";
 import type { Watcher } from "../../application/ports.ts";
-import { ApproverRequiredError, ConfigRebuildError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, MergeError, DedupAnswerError, UnknownRepositoryError, NoCasesToEditError, NoContextGateError, NoPlanToEditError, NoQuestionsToPostError, NotWatchingError, OutsideApproverRequiredError, PlanApprovedError, type Pipeline, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SplitAutoApprovalError, SplitChangedError, SplitNotValidError, SameApproverError, SourceImmutableError, StageStartedError, TaskBusyError, TaskNotFoundError, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../../application/pipeline.ts";
+import { ApproverRequiredError, ConfigRebuildError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, MergeError, DedupAnswerError, UnknownRepositoryError, NoCasesToEditError, NoContextGateError, NoPlanToEditError, NoQuestionsToPostError, NotWatchingError, OutsideApproverRequiredError, PlanApprovedError, type Pipeline, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, StaleGateError, RepoPathLockedError, SplitAutoApprovalError, SplitChangedError, SplitNotValidError, SameApproverError, SourceImmutableError, StageStartedError, TaskBusyError, TaskNotFoundError, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../../application/pipeline.ts";
 import { NoFileError, NoWorktreeError } from "../git/diff.ts";
 import { ForkError, NoCheckoutError, OwnPrError, PrBusyError } from "../../application/pr-tasks.ts";
-import { CloneError, NoPullError, NotReadyError, type PullsPort } from "../../application/pulls.ts";
+import { CloneError, NoPullError, NotReadyError, type PullsPort, NotYoursError } from "../../application/pulls.ts";
 import { type McpApi, mcpCallbackRouter, mcpRoutes } from "./mcp.ts";
 import { designRoutes } from "./design.ts";
 import type { PolicyStore } from "../../application/policy.ts";
@@ -46,7 +46,9 @@ import { swaggerUI } from "@hono/swagger-ui";
 import { HTTPException } from "hono/http-exception";
 import { conformanceOn, responseConformance, violations } from "./openapi/conformance.ts";
 import { createOpenApiRouter } from "./openapi/router.ts";
-import { BadRequest, CLIENT_CLOSED, body, fail, type RouteDeps } from "./routes/kit.ts";
+import { BadRequest, CLIENT_CLOSED, body, fail, githubRefusal, type RouteDeps } from "./routes/kit.ts";
+import { GitHubError } from "../../application/github.ts";
+import { OutsideReposError, type PrDeskPort, PushFailedError } from "../../application/pr-desk.ts";
 import { machineRoutes } from "./routes/machine.routes.ts";
 import { eventsRoutes } from "./routes/events.routes.ts";
 import { reposRoutes } from "./routes/repos.routes.ts";
@@ -91,6 +93,10 @@ export interface AppDeps {
   stubs?: StubStages;
   /** The PR inbox's poller; without it the `/github/*` routes are absent. */
   pulls?: PullsPort;
+  /** One PR on demand (detail, ready, lookup, search, push and open); absent, those routes answer 404. */
+  prDesk?: PrDeskPort;
+  /** The repositories folder mounted into the machine, said on `/health` for a client's clone and push. */
+  reposDir?: string;
   /** Turns an action on a PR into a running PR task; without it `POST .../actions` is absent. */
   prTasks?: { dispatch(pr: PullRequest, action: PrAction): Promise<TaskRow> };
   /** The task branch's diff from its worktree; without it `GET /tasks/:id/diff` is absent. */
@@ -134,7 +140,7 @@ export interface AppDeps {
   sandboxPolicy?: MachinePolicy;
 }
 
-export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, mcp, policies, qaImage = false }: AppDeps): Hono {
+export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, mcp, policies, qaImage = false }: AppDeps): Hono {
   const app = createOpenApiRouter();
   // In the machine's tests every answer is held to the document (openapi/conformance.ts); first, so it sees the door's answers too.
   if (conformanceOn()) app.use(responseConformance(app, (violation) => violations.push(violation)));
@@ -155,6 +161,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof NotWatchingError) return fail(c, 409, "not_watching", error.message);
     if (error instanceof WorktreeUnpushedError) return fail(c, 409, "unpushed_commits", error.message);
     if (error instanceof IdempotencyConflictError) return c.json<ApiError>({ error: "idempotency_conflict", message: error.message, taskId: error.taskId }, 409);
+    if (error instanceof StaleGateError) return fail(c, 409, "stale_gate", error.message);
     if (error instanceof StaleDraftError) return fail(c, 409, "stale_draft", error.message);
     if (error instanceof DraftStatusError) return fail(c, 409, "draft_not_waiting", error.message);
     if (error instanceof DraftNotFoundError) return fail(c, 404, "not_found", error.message);
@@ -194,11 +201,15 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof NoFileError) return fail(c, 404, "no_file", error.message);
     if (error instanceof NotReadyError) return fail(c, 409, "not_ready", error.message);
     if (error instanceof NoPullError) return fail(c, 404, "no_pull", error.message);
+    if (error instanceof NotYoursError) return fail(c, 409, "not_yours", error.message);
     if (error instanceof PrBusyError) return fail(c, 409, "pr_busy", error.message);
     if (error instanceof NoCheckoutError) return fail(c, 409, "no_checkout", error.message);
     if (error instanceof ForkError) return fail(c, 409, "fork", error.message);
     if (error instanceof OwnPrError) return fail(c, 409, "own_pr", error.message);
     if (error instanceof CloneError) return fail(c, 400, "invalid_request", error.message);
+    if (error instanceof OutsideReposError) return fail(c, 400, "outside_repos", error.message);
+    if (error instanceof PushFailedError) return fail(c, 422, "push_failed", error.message);
+    if (error instanceof GitHubError && (error.status !== undefined || error.graphqlType !== undefined)) return githubRefusal(c, error);
     if (error instanceof SlackRefusedError) return fail(c, 409, "slack_refused", error.message);
     if (error instanceof BadRelationError) return fail(c, 400, "invalid_request", error.message);
     if (error instanceof NoItemError) return fail(c, 404, "no_item", error.message);
@@ -232,7 +243,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     return fail(c, 500, "internal", error.message);
   });
 
-  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, mcp, policies, qaImage, serialize };
+  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, mcp, policies, qaImage, serialize };
   app.route("/", designRoutes({ runs, chatRepos, policies, qaImage }));
   app.route("/", machineRoutes(deps));
   app.route("/", eventsRoutes(deps));
