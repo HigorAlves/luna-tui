@@ -30,7 +30,9 @@ expectSame<Same<z.infer<typeof DraftViewSchema>, DraftView>>();
 /** The assessments and the clocks are the machine's own records, kept as written; their fields are not fixed. */
 export const TicketViewSchema = z
   .object({
+    id: z.string().openapi({ example: "acme.atlassian.net/PLAT-123", description: "What names the ticket on every route (url-encoded): a Jira ticket's site and key, a GitHub one's `owner/repo#n`" }),
     key: z.string().openapi({ example: "PLAT-123" }),
+    site: z.string().nullable().openapi({ description: "The Jira site; null for a GitHub ticket" }),
     canonical: CanonicalTicket,
     status: z.string().nullable().openapi({ description: "assessed, needs_info, not_ours, duplicate, question, parked, scheduled, carded, handed_over, split_proposed, needs_decision…" }),
     assessments: z.array(z.record(z.string(), z.unknown())),
@@ -48,8 +50,8 @@ expectSame<Same<z.infer<typeof TicketScheduledSchema>, Awaited<ReturnType<Ticket
 export const TicketCardSchema = z.object({ id: z.string() }).openapi("TicketCard");
 expectSame<Same<z.infer<typeof TicketCardSchema>, Awaited<ReturnType<TicketMachine["card"]>>>>();
 
-/** `:key` of a ticket: a Jira key or a url-encoded `owner/repo#n`. Any string reaches the handler: anything else is a 404. */
-const KeyParams = z.object({ key: z.string().openapi({ param: { name: "key", in: "path" }, example: "PLAT-123", description: "A Jira key or url-encoded `owner/repo#n`" }) });
+/** `:key` of a ticket: its url-encoded `id`, or a bare Jira key while one site has it (409 `site_required` with several). Any string reaches the handler: anything else is a 404. */
+const KeyParams = z.object({ key: z.string().openapi({ param: { name: "key", in: "path" }, example: "PLAT-123", description: "The ticket's url-encoded `id`, or a Jira key that one site has" }) });
 
 export const listTicketsRoute = createRoute({
   operationId: "listTickets",

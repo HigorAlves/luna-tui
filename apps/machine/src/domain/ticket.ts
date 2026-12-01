@@ -5,6 +5,7 @@ import { type CanonicalTicket, TICKET_CAPS } from "@hardness/contracts";
 import type { GhIssue } from "../application/github.ts";
 import type { JiraIssue } from "../application/jira.ts";
 import { redact } from "./evidence-markdown.ts";
+import { siteName } from "./jira-site.ts";
 
 const cap = (text: string, max: number): string => {
   const clean = redact(text);
@@ -40,6 +41,7 @@ export function canonicalTicketOf(source: TicketSource): CanonicalTicket {
       createdAt: null,
       updatedAt: i.updated,
       permalink: line(i.url, 500),
+      ...(siteName(i.url) ? { site: siteName(i.url)! } : {}),
     };
   }
   const g = source.issue;

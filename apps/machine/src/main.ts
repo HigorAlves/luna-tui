@@ -882,7 +882,7 @@ const ticketPack = async (pack: "ticket_validity" | "ticket_assess" | "ticket_re
 };
 const ticketMachine = new TicketMachine({
   store: new PgTicketStore(db),
-  port: (tool) => (tool === "jira" ? new JiraTickets(jiraApi) : new GitHubTickets(github)),
+  port: (tool, site) => (tool === "jira" ? new JiraTickets(jiraSites.resolve(site).jira) : new GitHubTickets(github)),
   intakeLabel: config.githubPoll.label,
   candidates: (ticket, repoPath) => pipeline.ticketCandidates(repoPath, ticketSource(ticket)),
   association: (slug, number) => github.issueAssociation(slug, number),

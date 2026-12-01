@@ -4,6 +4,7 @@
 // hand-over note and stops assessing. Nothing is posted: this file calls no write of the Tickets port, and its event rows carry no text from the ticket.
 import type { CanonicalTicket, FactoryConfig } from "@hardness/contracts";
 
+import { ticketId } from "../domain/jira-site.ts";
 import { inScope, scopeConfigured, settled } from "../domain/ticket-scope.ts";
 import type { TicketIntake } from "./ticket-machine.ts";
 import { type Draft, handoverDraft } from "./ticket-drafts.ts";
@@ -71,7 +72,8 @@ export class TicketEvents {
   /** The watch's read of a linked ticket. Returns what changed. Never posts. */
   async handle(next: CanonicalTicket, card: EventCard): Promise<TicketChangeKind[]> {
     const { store, pipeline } = this.deps;
-    const prev = await store.get(next.key);
+    const id = ticketId(next);
+    const prev = await store.get(id);
     if (!prev) {
       await store.read(next);
       return [];
@@ -80,9 +82,9 @@ export class TicketEvents {
     const changes = ticketChanges(prev.canonical, next, posted);
     if (changes.length === 0) {
       // A re-assessment held back by the gap happens once it has passed, with the latest ticket.
-      if (prev.clocks.reassessPending === true && (await this.mayReassess(next.key, next, (await this.deps.config(null)).tickets.debounce_seconds))) {
+      if (prev.clocks.reassessPending === true && (await this.mayReassess(id, next, (await this.deps.config(null)).tickets.debounce_seconds))) {
         await this.deps.machine.ingest(next, { repoPath: (prev.machineLinks.find((l) => l.kind === "repo")?.target ?? null), question: false, force: true } as never);
-        await this.mark(next.key, { reassessPending: false, lastReassessedAt: this.now().toISOString() });
+        await this.mark(id, { reassessPending: false, lastReassessedAt: this.now().toISOString() });
       }
       return [];
     }
@@ -92,18 +94,18 @@ export class TicketEvents {
     const out = changes.includes("reassigned") && scopeConfigured(config.tickets) && !inScope(next, config.tickets);
     if (out) {
       await store.read(next);
-      await store.updateDrafts(next.key, (current) => [...(current as unknown as Draft[]).filter((d) => d.kind !== "handover"), handoverDraft(next.key)] as unknown as Record<string, unknown>[]);
-      await store.setMachine(next.key, { status: "handed_over" });
+      await store.updateDrafts(id, (current) => [...(current as unknown as Draft[]).filter((d) => d.kind !== "handover"), handoverDraft(next.key)] as unknown as Record<string, unknown>[]);
+      await store.setMachine(id, { status: "handed_over" });
       await pipeline.record(card.id, "ticket.flag", { key: next.key, why: "reassigned_out_of_scope" });
       return changes;
     }
-    if (await this.mayReassess(next.key, next, config.tickets.debounce_seconds)) {
+    if (await this.mayReassess(id, next, config.tickets.debounce_seconds)) {
       await this.deps.machine.ingest(next, { repoPath: card.repoPath, question: false, force: true } as never);
-      await this.mark(next.key, { reassessPending: false, lastReassessedAt: this.now().toISOString() });
+      await this.mark(id, { reassessPending: false, lastReassessedAt: this.now().toISOString() });
     } else {
       // Held back: the ticket is stored as it is now, and one re-assessment follows the gap.
       await store.read(next);
-      await this.mark(next.key, { reassessPending: true });
+      await this.mark(id, { reassessPending: true });
     }
     const beforeBuild = BEFORE_BUILD.has(card.state);
     await pipeline.record(card.id, beforeBuild ? "ticket.gate_recheck" : "ticket.flag", { key: next.key, changes });

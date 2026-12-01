@@ -1,7 +1,7 @@
 // How a Jira site is named (RFC 0014). A site is its address without the scheme, lowercase (`acme.atlassian.net`); an issue's
 // id is `<site>/<key>`, since `PLAT-123` can exist on two sites. A link or a source from before sites carries none: the host
 // of its url says it. Pure.
-import type { JiraLink, TaskSource } from "@hardness/contracts";
+import type { CanonicalTicket, JiraLink, TaskSource } from "@hardness/contracts";
 
 const HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?$/;
 const KEY = /^[A-Z][A-Z0-9_]{0,40}-\d{1,9}$/;
@@ -61,4 +61,13 @@ export function findJiraAddress(text: string, sites: readonly string[]): { site:
 /** The text without the addresses of issues: a key inside one belongs to that address's site, never to another. */
 export function withoutIssueAddresses(text: string): string {
   return text.replace(ADDRESS, (address) => (issueAt(address) ? "" : address));
+}
+
+/** The site of a stored ticket: its own, else its permalink's host; null for a GitHub one. */
+export const siteOfTicket = (ticket: Pick<CanonicalTicket, "tool" | "permalink"> & { site?: string }): string | null => (ticket.tool === "jira" ? (siteName(ticket.site) ?? siteName(ticket.permalink)) : null);
+
+/** How the Ticket Machine names a ticket: a Jira one by its site and key, a GitHub one by its key. */
+export function ticketId(ticket: Pick<CanonicalTicket, "tool" | "permalink" | "key"> & { site?: string }): string {
+  const site = siteOfTicket(ticket);
+  return site ? issueId(site, ticket.key) : ticket.key;
 }
