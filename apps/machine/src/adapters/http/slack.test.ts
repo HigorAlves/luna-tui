@@ -88,6 +88,13 @@ function fakeInbox(items: SlackItem[], over: { hasToken?: boolean } = {}): Slack
       did.push(`relate ${id} ${JSON.stringify(input)}`);
       return found;
     },
+    async thread(id) {
+      const found = find(id);
+      return { id, workspace: null, channel: found.channel, threadTs: null, messages: [], truncated: false, error: null };
+    },
+    async undo(id) {
+      return find(id);
+    },
     async toTask(id, input, _tap) {
       const found = find(id);
       if (found.linked.taskId) throw new AlreadyTaskError(id, found.linked.taskId);

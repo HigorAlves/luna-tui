@@ -145,10 +145,10 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
   return { output: output.data, error: null };
 }
 
-/** Why a readable result did not answer: its error, else its summary. */
 /** Why a run over someone's messages failed: never its summary, which may quote them, since the line is logged and kept. */
 export const messageRunError = (output: StageOutput): string => (output.error ? outputError(output) : "the run gave no answer");
 
+/** Why a readable result did not answer: its error, else its summary. */
 export function outputError(output: StageOutput): string {
   return typeof output.error === "string" ? output.error : output.error ? JSON.stringify(output.error) : output.summary || "the stage failed";
 }

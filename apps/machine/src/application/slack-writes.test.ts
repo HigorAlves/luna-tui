@@ -129,6 +129,6 @@ describe("what may write to Slack", () => {
     expect(code("const a = `x ${sender.postMessage(tap, c, `y`)} z`;")).toBe("const a = `${sender.postMessage(tap, c, ``)}`;");
   });
   it("hands the inbox and the replies no write-capable port type of their own: both build or receive a SlackSender", () => {
-    expect(where(/new SlackSender\(/).sort()).toEqual(["application/slack-inbox.ts", "application/threads.ts", "main.ts"]);
+    expect(where(/new SlackSender\(/).sort()).toEqual(["application/slack-hub.ts", "application/slack-inbox.ts", "application/threads.ts", "main.ts"]);
   });
 });

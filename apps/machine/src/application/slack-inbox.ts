@@ -77,23 +77,27 @@ import { Ticker } from "./ticker.ts";
 export interface SlackInboxPort {
   readonly snapshot: SlackSnapshot;
   /** `force` polls even inside a rate-limit backoff (the board's refresh); scheduled and socket polls wait it out. */
-  pollOnce(force?: boolean): Promise<SlackSnapshot>;
+  pollOnce(force?: boolean, workspace?: string): Promise<SlackSnapshot>;
   patch(id: string, patch: SlackItemPatch, tap: Tap): Promise<SlackItem>;
   /** A person's say on what a thread is about: a stored answer and a truth record, never a post. */
   relate(id: string, input: SlackRelationInput): Promise<SlackItem>;
   /** Posts `text` (escaped) in the item's thread as you; `nudge` prefixes a mention of its author. */
-  reply(id: string, text: string, tap: Tap, nudge?: boolean, seen?: { id: string; hash: string }): Promise<SlackItem>;
+  reply(id: string, text: string, tap: Tap, nudge?: boolean, seen?: { id: string; hash: string }, workspace?: string): Promise<SlackItem>;
+  /** The item's thread as Slack has it now. */
+  thread(id: string, workspace?: string): Promise<SlackThread>;
+  /** Takes back the last Done or snooze. */
+  undo(id: string, workspace?: string): Promise<SlackItem>;
   toTask(id: string, input: SlackTaskInput, tap: Tap): Promise<TaskRow>;
-  watches(): Promise<SlackWatch[]>;
+  watches(workspace?: string): Promise<SlackWatch[]>;
   addWatch(input: SlackWatchInput): Promise<SlackWatch>;
   patchWatch(id: string, patch: SlackWatchPatch): Promise<SlackWatch>;
   deleteWatch(id: string): Promise<void>;
-  metrics(since: Date): Promise<SlackMetrics>;
+  metrics(since: Date, workspace?: string): Promise<SlackMetrics>;
   triageRuns(since: Date): Promise<SlackTriageRuns>;
   digest(): Promise<string>;
   /** For the board's autocomplete; cached ten minutes. */
-  usergroups(): Promise<Usergroup[]>;
-  channels(): Promise<ChannelInfo[]>;
+  usergroups(workspace?: string): Promise<Usergroup[]>;
+  channels(workspace?: string): Promise<ChannelInfo[]>;
 }
 
 export class NoItemError extends Error {

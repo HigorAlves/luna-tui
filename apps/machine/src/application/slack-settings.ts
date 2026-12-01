@@ -38,13 +38,24 @@ export interface SlackSettingsOptions {
 const WRITE_TRIES = 5;
 
 export class SlackSettingsReader {
-  /** The area's switch; false until it was read once. */
-  enabled = false;
+  private on = false;
+  /** The stored values fitted at least once. */
+  private read = false;
   private values: SlackSettings = SlackSettings.parse({});
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly options: SlackSettingsOptions) {
     options.port.onChange(() => void this.refresh());
+  }
+
+  /** The area's switch. False until the area was read once, and while the old rules were not: a loop on default rules would store what a person muted. */
+  get enabled(): boolean {
+    return this.on && this.read && !this.importPending;
+  }
+
+  /** The old rules were not read yet (the file could not be). */
+  get importPending(): boolean {
+    return this.options.legacy !== undefined && this.values.imported === null;
   }
 
   current(): SlackSettings {
@@ -61,10 +72,12 @@ export class SlackSettingsReader {
   async refresh(): Promise<void> {
     try {
       const area = await this.options.port.read();
-      this.enabled = area.enabled;
+      this.on = area.enabled;
       const parsed = SlackSettings.safeParse(area.values ?? {});
-      if (parsed.success) this.values = parsed.data;
-      else console.warn(`slack settings: not used, ${parsed.error.issues.map((i) => i.path.join(".")).join(", ")} does not fit`);
+      if (parsed.success) {
+        this.values = parsed.data;
+        this.read = true;
+      } else console.warn(`slack settings: not used, ${parsed.error.issues.map((i) => i.path.join(".")).join(", ")} does not fit`);
     } catch (error) {
       console.warn(`slack settings: could not be read: ${messageOf(error)}`);
       return;

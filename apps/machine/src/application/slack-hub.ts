@@ -62,18 +62,6 @@ export class WorkspaceMismatchError extends Error {
   }
 }
 
-/** What the HTTP routes need beyond the one inbox. */
-export interface SlackHubPort extends SlackInboxPort {
-  pollOnce(force?: boolean, workspace?: string): Promise<SlackSnapshot>;
-  reply(id: string, text: string, tap: Tap, nudge?: boolean, seen?: { id: string; hash: string }, workspace?: string): Promise<SlackItem>;
-  thread(id: string, workspace?: string): Promise<SlackThread>;
-  undo(id: string, workspace?: string): Promise<SlackItem>;
-  watches(workspace?: string): Promise<SlackWatch[]>;
-  metrics(since: Date, workspace?: string): Promise<SlackMetrics>;
-  usergroups(workspace?: string): Promise<Usergroup[]>;
-  channels(workspace?: string): Promise<ChannelInfo[]>;
-}
-
 /** What one workspace's inbox is built with, beyond what the hub gives it. */
 export type InboxParts = Pick<SlackInboxOptions, "triager" | "findTask" | "linkPr" | "createTask"> & Partial<Pick<SlackInboxOptions, "tickets" | "assessor" | "drafter" | "actions" | "truth" | "drafts" | "onTriaged" | "cardAddress" | "retentionDays">>;
 
@@ -140,7 +128,7 @@ const through = (current: () => Slack): Slack => new Proxy({} as Slack, { get: (
 
 const sameTokens = (a: SlackCredentialRow, b: SlackCredentialRow): boolean => a.userToken === b.userToken && a.appToken === b.appToken && a.botToken === b.botToken;
 
-export class SlackHub implements SlackHubPort {
+export class SlackHub implements SlackInboxPort {
   snapshot: SlackSnapshot;
 
   private readonly runtimes = new Map<string, Runtime>();
@@ -370,6 +358,7 @@ export class SlackHub implements SlackHubPort {
   }
 
   async tick(): Promise<void> {
+    if (this.options.settings.importPending) await this.options.settings.importOnce().catch((error: unknown) => console.warn(`slack settings: the old rules were not read: ${messageOf(error)}`));
     if (this.pending.size > 0 || [...this.runtimes.values()].some((r) => !r.confirmed)) await this.reconcile();
     await this.digestTick();
   }

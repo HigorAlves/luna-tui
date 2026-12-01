@@ -107,6 +107,22 @@ describe("values", () => {
     expect(reader.current()).toEqual(DEFAULT_SLACK_SETTINGS);
   });
 
+  it("no loop runs on default rules: not before the old file was read, and not on stored values that never fitted", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let readable = false;
+    const settings = new MemorySlackSettings();
+    const reader = new SlackSettingsReader({ port: settings, workspaces: new MemorySlackWorkspaces(), files: { read: async () => { if (!readable) throw new Error("EACCES"); return RULES; } }, legacy: { rulesPath: "/r.md" } });
+    await expect(reader.importOnce()).rejects.toThrow("EACCES");
+    expect([settings.enabled, reader.enabled]).toEqual([true, false]);
+    readable = true;
+    await reader.importOnce();
+    expect([reader.enabled, reader.current().muted]).toEqual([true, ["random"]]);
+    const broken = new SlackSettingsReader({ port: new MemorySlackSettings({ muted: 7 }), workspaces: new MemorySlackWorkspaces(), files: { read: async () => null } });
+    await broken.refresh();
+    expect(broken.enabled).toBe(false);
+    warn.mockRestore();
+  });
+
   it("an area that cannot be read keeps the loops as they are, and off before it was ever read", async () => {
     const settings = new MemorySlackSettings();
     const reader = new SlackSettingsReader({ port: settings, workspaces: new MemorySlackWorkspaces(), files: { read: async () => null } });

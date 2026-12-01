@@ -34,7 +34,8 @@ import { CloneError, NoPullError, NotReadyError, type PullsPort, NotYoursError }
 import { type McpApi, mcpCallbackRouter, mcpRoutes } from "./mcp.ts";
 import { designRoutes } from "./design.ts";
 import type { PolicyStore } from "../../application/policy.ts";
-import { AlreadyTaskError, BadRelationError, BuiltinWatchError, NoItemError, NoWatchError, SlackRefusedError, type SlackInboxPort } from "../../application/slack-inbox.ts";
+import { AlreadyTaskError, BadRelationError, BuiltinWatchError, NoItemError, NoWatchError, NothingToUndoError, SlackRefusedError, type SlackInboxPort } from "../../application/slack-inbox.ts";
+import { UnknownWorkspaceError, WorkspaceMismatchError, WorkspaceRequiredError } from "../../application/slack-hub.ts";
 import { NoSlackTokenError } from "../../application/slack.ts";
 import { NoJiraTokenError } from "../../application/jira.ts";
 import { AlreadyLinkedElsewhereError, AlreadyLinkedError, HasWorktreeError, type JiraTasksPort, NoIssueError, NoProjectError, NotchTaskError } from "../../application/jira-tasks.ts";
@@ -59,7 +60,7 @@ import { backlogRoutes } from "./routes/backlog.routes.ts";
 import { complianceRoutes } from "./routes/compliance.routes.ts";
 import { ticketsRoutes } from "./routes/tickets.routes.ts";
 import { githubRoutes } from "./routes/github.routes.ts";
-import { slackRoutes } from "./routes/slack.routes.ts";
+import { type SlackIdempotency, slackRoutes } from "./routes/slack.routes.ts";
 import { jiraRoutes } from "./routes/jira.routes.ts";
 
 export type { ApiAccess } from "./access.ts";
@@ -104,6 +105,8 @@ export interface AppDeps {
   taskDiff?: (worktreePath: string, repoPath: string | null, file?: string) => Promise<TaskDiff>;
   /** The Slack inbox; without it the `/slack/*` routes are absent. */
   slack?: SlackInboxPort;
+  /** `Idempotency-Key` on the Slack writes; without it the header is ignored, as before. */
+  slackIdempotency?: SlackIdempotency;
   /** The MCP servers' status and login (RFC 0013); without it the `/mcp` routes are absent. */
   mcp?: McpApi;
   /** The design routes (RFC 0013): each repo's policy (its `design` section and QA targets), and whether the QA image is built. Without `policies` no repo has a design section or QA target. */
@@ -143,7 +146,7 @@ export interface AppDeps {
   tracing?: () => TracingStatus;
 }
 
-export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage = false }: AppDeps): Hono {
+export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, slackIdempotency, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage = false }: AppDeps): Hono {
   const app = createOpenApiRouter();
   // In the machine's tests every answer is held to the document (openapi/conformance.ts); first, so it sees the door's answers too.
   if (conformanceOn()) app.use(responseConformance(app, (violation) => violations.push(violation)));
@@ -217,6 +220,10 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof BadRelationError) return fail(c, 400, "invalid_request", error.message);
     if (error instanceof NoItemError) return fail(c, 404, "no_item", error.message);
     if (error instanceof NoWatchError) return fail(c, 404, "no_watch", error.message);
+    if (error instanceof WorkspaceRequiredError) return fail(c, 409, "workspace_required", error.message);
+    if (error instanceof UnknownWorkspaceError) return fail(c, 404, "no_workspace", error.message);
+    if (error instanceof WorkspaceMismatchError) return fail(c, 400, "workspace_mismatch", error.message);
+    if (error instanceof NothingToUndoError) return fail(c, 409, "nothing_to_undo", error.message);
     if (error instanceof NoSlackTokenError) return fail(c, 409, "no_token", error.message);
     if (error instanceof AlreadyTaskError) return fail(c, 409, "already_task", error.message);
     if (error instanceof BuiltinWatchError) return fail(c, 409, "builtin", error.message);
@@ -246,7 +253,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     return fail(c, 500, "internal", error.message);
   });
 
-  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage, serialize };
+  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, slackIdempotency, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage, serialize };
   app.route("/", designRoutes({ runs, chatRepos, policies, qaImage }));
   app.route("/", machineRoutes(deps));
   app.route("/", eventsRoutes(deps));
