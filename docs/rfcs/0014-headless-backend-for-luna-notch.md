@@ -261,7 +261,7 @@ Rules for the pilot:
 8. **Ids that collide.** A Jira key or a Slack channel id repeats across sites and workspaces. A query that forgets the site would act on another ticket. Migrations and tests cover each key in the contract's table.
 9. **One failing site blanks the rest.** Today one refused token ends a pass for all. A test fails one site and one workspace and checks the others.
 10. **A budget that cannot be raised.** An approval does not lift the ceiling today. Without Raise, a ticket loops through escalation.
-11. **A readable API token.** A session that runs commands as the user can read the API token and call the backend as the notch does. Luna never hands it over. That is not a boundary. The user chose to leave the token where it is.
+11. **A readable API token.** A session that runs commands as the user can read the API token and call the backend as the notch does. Luna never hands it over. That is not a boundary. This RFC leaves the token where it is. Moving it is open.
 12. **Docker access reaches the store.** A process that can run Docker can read the credentials volume. Under `pnpm dev` the same user can read the files.
 13. **A lost volume.** `docker compose down -v` or a volume prune deletes the credentials, and the Keychain copy is gone by then. The docs say how to back them up and restore them. A backup holds the secrets in the clear.
 14. **A send with no known outcome.** A backend that stops between a send and its record answers `idempotency_pending`. A person decides, so a reply is never sent twice by itself.
