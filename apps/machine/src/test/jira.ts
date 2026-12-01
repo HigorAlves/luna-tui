@@ -1,5 +1,6 @@
 // A fake Jira port for tests: a handful of issues in memory, the transitions each status
 // allows, and a record of every write. Reads answer from memory; writes change it.
+import { type JiraCredential, JiraSites } from "../application/jira-sites.ts";
 import { type Jira, JiraError, type JiraIssue, type JiraField, type JiraIssueType, JiraNotFoundError, type JiraProject, type JiraTransition } from "../application/jira.ts";
 
 export interface FakeJiraOptions {
@@ -167,3 +168,15 @@ export const WORKFLOW: Record<string, JiraTransition[]> = {
   "In Review": [{ id: "41", name: "Finish", to: { name: "Done", categoryKey: "done" } }],
   Done: [],
 };
+
+export const ACME = "acme.atlassian.net";
+export const BETA = "beta.atlassian.net";
+
+/** Several fake sites behind one JiraSites: each name with its fake's options, and the clock both sides read. */
+export function siteSet(options: Record<string, FakeJiraOptions>, now: () => Date = () => new Date("2026-12-01T12:00:00Z")) {
+  const fakes = Object.fromEntries(Object.entries(options).map(([site, o]) => [site, fakeJira({ site: `https://${site}`, ...o })])) as Record<string, FakeJira>;
+  let credentials: JiraCredential[] = Object.keys(options).map((site) => ({ id: `c-${site.split(".")[0]}`, site, email: "me@acme.com", token: "t0k3n", cloudId: null, tokenExpiresAt: null }));
+  const changed: string[] = [];
+  const sites = new JiraSites({ credentials: { list: () => credentials }, connect: (c) => fakes[c.site]!, now, onChanged: (site) => changed.push(site) });
+  return { sites, fakes, changed, setCredentials: (next: JiraCredential[]) => (credentials = next), credentials: () => credentials };
+}

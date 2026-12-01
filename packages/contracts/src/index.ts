@@ -40,6 +40,7 @@ export * from "./github.ts";
 export * from "./conversation.ts";
 export * from "./slack.ts";
 export * from "./jira.ts";
+export * from "./jira-settings.ts";
 export * from "./compliance.ts";
 export * from "./compliance-review.ts";
 export * from "./docs-drift.ts";
