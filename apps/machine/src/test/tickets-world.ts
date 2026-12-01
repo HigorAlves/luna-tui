@@ -39,7 +39,7 @@ export function ticketsWorld(db: DataSource, options: { pipeline?: Partial<Pipel
       ...options.pipeline,
     });
   const pipeline = build();
-  const serialize = async (row: TaskRow): Promise<Task> => toTask(row, await pipeline.taskUsage(row.id), null, await pipeline.glance(row.id));
+  const serialize = async (row: TaskRow): Promise<Task> => toTask(row, await pipeline.taskUsage(row.id), null, await pipeline.glance(row.id), pipeline.budgetOf(row));
   const area = ticketsArea({ stores, pipeline, bus, serialize, ...(options.now ? { now: options.now } : {}), ...(options.repos ? { repos: options.repos } : {}) });
   const app = createApp({ db, pipeline, bus });
   for (const routes of area.routes) app.route("/", routes);

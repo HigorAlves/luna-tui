@@ -19,6 +19,14 @@ function held(task: TaskRow, by: { sessionId: string } | { force: true }): TaskS
   return session;
 }
 
+/** The card no longer starts by itself: a ticket a session had starts by a click. Cleared as it is taken and as it is released, from the locked row: a writer
+ *  that read the card before the take may have put the flag back. */
+function unstarted(task: TaskRow): Partial<TaskRow> {
+  if (!task.card?.startWhenReady) return {};
+  const { startWhenReady: _noLonger, ...card } = task.card;
+  return { card };
+}
+
 const FREE = { execution: "pipeline", session: null } as const;
 
 export class Sessions {
@@ -44,8 +52,7 @@ export class Sessions {
         async (now) => {
           // A draft that a stage is about to run, or that another session just handed to the pipeline, is not free.
           if (now.queued || now.handoff?.pending) throw new TransitionError(now, { type: "session_taken" });
-          const { startWhenReady: _noLonger, ...card } = now.card ?? {};
-          return { execution: "session", session, handoff: null, ...(now.card ? { card: card as NonNullable<TaskRow["card"]> } : {}) };
+          return { execution: "session", session, handoff: null, ...unstarted(now) };
         },
         [{ kind: "session.taken", payload: { sessionId: input.sessionId, agent: input.agent, client: input.client } }],
       );
@@ -138,7 +145,7 @@ export class Sessions {
         event,
         async (task) => {
           held(task, by);
-          return patch;
+          return { ...patch, ...unstarted(task) };
         },
         [{ kind, payload: { by: "force" in by ? "person" : "session" } }],
       )

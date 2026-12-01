@@ -4,7 +4,7 @@ import { type BatchResult, BudgetScope, COLUMNS, type Column } from "@hardness/c
 import type { Budgets } from "../../../application/budgets.ts";
 import type { PlannerNews } from "../../../application/entity-messages.ts";
 import type { Pipeline } from "../../../application/pipeline.ts";
-import { Refusal, checkFresh, notFound } from "../../../application/refusal.ts";
+import { Refusal, checkFresh } from "../../../application/refusal.ts";
 import type { Sessions } from "../../../application/sessions.ts";
 import { boardFactsOf } from "../../../domain/board-facts.ts";
 import { moveOf } from "../../../domain/board-moves.ts";
@@ -105,7 +105,7 @@ export function boardRoutes({ pipeline, sessions, budgets, news, serialize }: Bo
 
   const scopeOf = (name: string): BudgetScope => {
     const scope = BudgetScope.safeParse(name);
-    if (!scope.success) throw notFound(`budget scope ${name}`);
+    if (!scope.success) throw new BadRequest(`a budget's scope is project or day, not ${name.slice(0, 40)}`);
     return scope.data;
   };
   app.openapi(r.listBudgetsRoute, async (c) => c.json({ budgets: await budgets.list() }, 200));
@@ -115,7 +115,7 @@ export function boardRoutes({ pipeline, sessions, budgets, news, serialize }: Bo
   });
   app.openapi(r.raiseBudgetRoute, async (c) => {
     const budget = await budgets.raise(scopeOf(c.req.param("scope")), c.req.param("id"), c.req.valid("json").limitUsd);
-    return c.json({ budget, task: null }, 200);
+    return c.json({ budget }, 200);
   });
   return app;
 }

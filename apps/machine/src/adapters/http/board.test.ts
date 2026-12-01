@@ -242,6 +242,34 @@ describe("a session", () => {
     expect(cycleTimeMs.perStage.in_session).toBeUndefined();
   });
 
+  it("once it took a ticket that waits for another, nothing starts it on release but a click", async () => {
+    const batch = (await w.call("POST", "/tasks/batch", { tickets: [{ ref: "first", idempotencyKey: "f", title: "First" }, { ref: "next", idempotencyKey: "n", title: "Next", dependsOnRefs: ["first"], start: true }] })).body.tickets;
+    const [first, next] = [batch[0].id, batch[1].id];
+    expect(await w.task(next)).toMatchObject({ state: "draft", startWhenReady: true });
+    const taken = (await take(next)).body;
+    expect(taken.startWhenReady).toBeUndefined();
+    expect(taken.dependsOn).toEqual([first]);
+    // What it waited for is done, and while it is held no pass starts it.
+    await db.query("update tasks set state = 'closed' where id = $1", [first]);
+    await w.pipeline.releaseHeld();
+    expect((await w.task(next)).state).toBe("in_session");
+    expect((await w.call("DELETE", `/tasks/${next}/session`, { sessionId: S })).status).toBe(204);
+    await w.pipeline.releaseHeld();
+    await w.pipeline.tick();
+    expect((await w.task(next)).state).toBe("draft");
+    expect((await w.call("POST", `/tasks/${next}/start`)).body.state).toBe("awaiting_approval");
+  });
+
+  it("nor when a stale write of its card put the flag back while it was held", async () => {
+    const t = await held();
+    const first = (await w.ticket()).id;
+    await db.query("update tasks set state = 'closed' where id = $1", [first]);
+    await db.query("update tasks set card = card || $2::jsonb where id = $1", [t.id, JSON.stringify({ startWhenReady: true, dependsOn: [first] })]);
+    await w.call("DELETE", `/tasks/${t.id}/session`, { force: true });
+    await w.pipeline.tick();
+    expect(await w.task(t.id)).toMatchObject({ state: "draft", dependsOn: [first] });
+  });
+
   it("hands off in one go: the pipeline starts it with what the session left", async () => {
     const t = await held();
     const given = await w.call("POST", `/tasks/${t.id}/handoff`, { sessionId: S, branch: "luna/14", note: "half done" });
@@ -380,6 +408,8 @@ describe("budgets", () => {
     await w.spend(t.id, 2);
     expect((await w.call("POST", `/tasks/${t.id}/start`)).body).toMatchObject({ state: "escalated", reason: "budget: task spent $2.00 of $2.00", hold: { kind: "budget", scope: "ticket", spentUsd: 2, limitUsd: 2 } });
     expect(await budget("day", "today")).toEqual({ scope: "day", id: "today", limitUsd: 100, spentUsd: 2, window: "day", rev: 0 });
+    // The machine's ceiling is in force for it, so it has a row.
+    expect(await budget("ticket", t.id)).toEqual({ scope: "ticket", id: t.id, limitUsd: 2, spentUsd: 2, window: "total", exempt: false, grantedUsd: 0, rev: null });
   });
 
   it("a ticket's is its card's own: an approve at its gate grants one more ceiling, and the hold goes with it", async () => {
@@ -394,7 +424,7 @@ describe("budgets", () => {
     expect((await w.task(t.id)).budget).toMatchObject({ ceilingUsd: 2, grantedUsd: 0 });
     const approved = (await w.call("POST", `/tasks/${t.id}/decision`, { decision: "approved", gate: held.gate.id })).body;
     expect(approved).toMatchObject({ state: "awaiting_approval", hold: null });
-    expect(await budget("ticket", t.id)).toEqual({ scope: "ticket", id: t.id, limitUsd: 4, spentUsd: 2.5, window: "total", rev: 0 });
+    expect(await budget("ticket", t.id)).toEqual({ scope: "ticket", id: t.id, limitUsd: 4, spentUsd: 2.5, window: "total", exempt: false, grantedUsd: 2, rev: null });
   });
 
   it("has one writer of a ticket's: POST /tasks/{id}/budget, and none here", async () => {
@@ -403,15 +433,15 @@ describe("budgets", () => {
     await w.spend(t.id, 1);
     const held = (await w.call("POST", `/tasks/${t.id}/start`)).body;
     expect(held.hold).toMatchObject({ scope: "ticket", limitUsd: 1 });
-    for (const answer of [await w.call("POST", `/budgets/ticket/${t.id}/raise`, { limitUsd: 5, gate: held.gate.id }), await w.call("PUT", `/budgets/ticket/${t.id}`, { limitUsd: 5 }, w.at(0))]) expect(answer).toMatchObject({ status: 404, body: { message: expect.stringContaining("/tasks/{id}/budget") } });
-    expect(await budget("ticket", t.id)).toBeUndefined();
+    for (const answer of [await w.call("POST", `/budgets/ticket/${t.id}/raise`, { limitUsd: 5 }), await w.call("PUT", `/budgets/ticket/${t.id}`, { limitUsd: 5 }, w.at(0))]) expect(answer).toMatchObject({ status: 400, body: { message: expect.stringContaining("/tasks/{id}/budget") } });
     const set = await w.call("POST", `/tasks/${t.id}/budget`, { ceilingUsd: 5 });
-    // The card stays at its gate until a person approves; what it spent no longer holds it.
-    expect(set).toMatchObject({ status: 200, body: { state: "escalated", hold: null } });
+    // A ceiling does not open the gate: the ticket is held there, as the gate says, until a person approves.
+    expect(set).toMatchObject({ status: 200, body: { state: "escalated", budget: { ceilingUsd: 5 }, hold: { scope: "ticket", spentUsd: 1, limitUsd: 1 }, gate: { id: held.gate.id } } });
     expect(await budget("ticket", t.id)).toMatchObject({ limitUsd: 5, spentUsd: 1 });
+    // ... and that approve grants one more ceiling's worth as well.
+    expect((await w.call("POST", `/tasks/${t.id}/decision`, { decision: "approved", gate: held.gate.id })).body).toMatchObject({ state: "awaiting_approval", hold: null, budget: { ceilingUsd: 10, grantedUsd: 5 } });
     await w.call("POST", `/tasks/${t.id}/budget`, { exempt: true });
-    expect(await budget("ticket", t.id)).toMatchObject({ limitUsd: null });
-    expect((await w.call("POST", `/tasks/${t.id}/decision`, { decision: "approved", gate: (await w.task(t.id)).gate!.id })).body.state).toBe("awaiting_approval");
+    expect(await budget("ticket", t.id)).toMatchObject({ limitUsd: null, exempt: true });
   });
 
   it("a ticket that stopped for another reason is not held for money, whatever it spent", async () => {
@@ -443,7 +473,8 @@ describe("budgets", () => {
     await w.pipeline.tick();
     expect((await w.task(t.id)).queued).toBe(true);
     expect(await w.call("POST", `/budgets/project/${p.id}/raise`, { limitUsd: 9 })).toMatchObject({ status: 409, body: { error: "limit_too_low" } });
-    expect(await w.call("POST", `/budgets/project/${p.id}/raise`, { limitUsd: 20 })).toMatchObject({ status: 200, body: { budget: { limitUsd: 20, rev: 2 }, task: null } });
+    expect(await w.call("POST", `/budgets/project/${p.id}/raise`, { limitUsd: 20 })).toMatchObject({ status: 200, body: { budget: { limitUsd: 20, rev: 2 } } });
+    expect((await w.call("POST", `/budgets/project/${p.id}/raise`, { limitUsd: 30, gate: "g" })).status).toBe(400);
     expect(await w.task(t.id)).toMatchObject({ queued: false, hold: null, state: "awaiting_approval" });
   });
 
@@ -466,7 +497,7 @@ describe("budgets", () => {
     expect((await w.call("PUT", "/budgets/repo/github.com%2Facme%2Fapp", { limitUsd: 6 }, w.at(0))).status).toBe(400);
     expect((await w.call("PUT", `/budgets/project/${randomUUID()}`, { limitUsd: 6 }, w.at(0))).status).toBe(404);
     expect((await w.call("PUT", "/budgets/day/tomorrow", { limitUsd: 6 }, w.at(0))).status).toBe(404);
-    expect((await w.call("PUT", "/budgets/nope/x", { limitUsd: 6 }, w.at(0))).status).toBe(404);
+    expect((await w.call("PUT", "/budgets/nope/x", { limitUsd: 6 }, w.at(0))).status).toBe(400);
     expect((await w.call("PATCH", `/planner/project/${p.id}`, { budgetUsd: 9 }, w.at(1e14))).status).toBe(400);
     const racing = await Promise.all([1, 2, 3, 4].map((limitUsd) => w.call("PUT", "/budgets/day/today", { limitUsd }, w.at(0))));
     expect(racing.map((a) => a.status).sort()).toEqual([200, 409, 409, 409]);
@@ -474,7 +505,7 @@ describe("budgets", () => {
 
   it("a repository's is read from its luna.yaml", async () => {
     w = ticketsWorld(db, { pipeline: { policies: { for: async (path: string | null) => ({ ...DEFAULT_POLICY, monthlyBudgetUsd: path === "/repos/app" ? 50 : null }) } }, repos: async () => [{ path: "/repos/app", repo: "github.com/acme/app" }] });
-    expect(await budget("repo", "github.com/acme/app")).toMatchObject({ limitUsd: 50, spentUsd: 0, window: "month" });
+    expect(await budget("repo", "github.com/acme/app")).toMatchObject({ limitUsd: 50, spentUsd: 0, window: "month", rev: null });
   });
 
   it("a session's own cost holds nothing", async () => {

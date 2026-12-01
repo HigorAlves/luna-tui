@@ -1,7 +1,6 @@
 // The budgets a person sees and sets (RFC 0015). What a budget does to a run is the pipeline's; where the limits are kept is the store's.
 import { type Budget, type BudgetScope, isTerminal } from "@hardness/contracts";
 
-import { cardOf } from "../domain/card-fields.ts";
 import { type BudgetStore, type StoredBudget, TODAY } from "./budget-store.ts";
 import { type PlannerNews, silent, updated } from "./entity-messages.ts";
 import type { Pipeline } from "./pipeline.ts";
@@ -26,19 +25,23 @@ export class Budgets {
     this.news = options.news ?? silent();
   }
 
-  /** The day's, each project's, each open ticket's whose card has a ceiling of its own (read only here), and each repository's that has one. */
+  /** The day's and each project's, and two views: each open ticket's with a ceiling in force or an exemption, and each repository's that has one. */
   async list(): Promise<Budget[]> {
     const { store, planner, pipeline } = this.options;
     const stored = await store.list();
     const projects = (await planner.list("project")).rows.filter((row) => row.value.archived !== true || stored.some((b) => b.scope === "project" && b.id === row.id));
     const usage = await pipeline.usageByTask();
     const tickets = (await pipeline.list())
-      .filter((row) => !isTerminal(row.state) && cardOf(row).ceiling !== undefined)
-      .map((row): Budget => ({ scope: "ticket", id: row.id, limitUsd: pipeline.budgetOf(row).ceilingUsd, spentUsd: usage.get(row.id)?.spentUsd ?? 0, window: WINDOW.ticket, rev: 0 }));
+      .filter((row) => !isTerminal(row.state))
+      .flatMap((row): Budget[] => {
+        const { ceilingUsd: limitUsd, exempt, grantedUsd } = pipeline.budgetOf(row);
+        if (limitUsd === null && !exempt) return [];
+        return [{ scope: "ticket", id: row.id, limitUsd, spentUsd: usage.get(row.id)?.spentUsd ?? 0, window: WINDOW.ticket, exempt, grantedUsd, rev: null }];
+      });
     const repos: Budget[] = [];
     for (const { path, repo } of (await this.options.repos?.()) ?? []) {
       const budget = await pipeline.repoBudget(path);
-      if (budget) repos.push({ scope: "repo", id: repo, ...budget, window: WINDOW.repo, rev: 0 });
+      if (budget) repos.push({ scope: "repo", id: repo, ...budget, window: WINDOW.repo, rev: null });
     }
     return [await this.read("day", TODAY), ...(await Promise.all(projects.map((p) => this.read("project", p.id)))), ...tickets, ...repos];
   }
@@ -73,7 +76,7 @@ export class Budgets {
   }
 
   private async writable(scope: BudgetScope, id: string): Promise<StoredBudget["scope"]> {
-    if (scope === "ticket") throw new Refusal(404, "not_found", "a ticket's ceiling is set by POST /tasks/{id}/budget, and an approve at its gate grants one more");
+    if (scope === "ticket") throw new Refusal(400, "invalid_request", "a ticket's ceiling is set by POST /tasks/{id}/budget, and an approve at its gate grants one more");
     if (scope === "repo") throw new Refusal(400, "invalid_request", "a repository's budget is in its luna.yaml");
     if (scope === "day" && id !== TODAY) throw notFound(`day budget ${id}`);
     if (scope === "project" && !(await this.options.planner.get("project", id))) throw notFound(`project ${id}`);

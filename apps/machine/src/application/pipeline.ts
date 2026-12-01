@@ -1084,11 +1084,10 @@ export class Pipeline {
   private async holds(gates: Awaited<ReturnType<TaskStore["glanceRows"]>>["gates"], queued: Array<{ id: string; repoPath: string | null }>, plans: ReadonlyMap<string, PlanFields>): Promise<Map<string, TaskHold>> {
     const holds = new Map<string, TaskHold>();
     for (const gate of gates) {
-      // `taskCeiling` types the gate a ticket's own ceiling opened (RFC 0014); a ceiling set since may hold it no longer.
-      if (gate.kind !== "escalated" || objectOf(gate.requested.taskCeiling) === undefined) continue;
-      const [task, spentUsd] = await Promise.all([this.get(gate.taskId), this.store.taskSpendUsd(gate.taskId)]);
-      const { ceilingUsd: limitUsd } = this.budgetOf(task);
-      if (limitUsd !== null && spentUsd >= limitUsd) holds.set(gate.taskId, { kind: "budget", scope: "ticket", spentUsd, limitUsd });
+      // `taskCeiling` types the gate a ticket's own ceiling opened (RFC 0014). A ceiling set since does not open it: the ticket is held until a person approves.
+      const ceiling = gate.kind === "escalated" ? objectOf(gate.requested.taskCeiling) : undefined;
+      const { spentUsd, ceilingUsd: limitUsd } = ceiling ?? {};
+      if (typeof spentUsd === "number" && typeof limitUsd === "number") holds.set(gate.taskId, { kind: "budget", scope: "ticket", spentUsd, limitUsd });
     }
     if (queued.length === 0) return holds;
     const day = await this.dayLimitUsd();

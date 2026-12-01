@@ -16,8 +16,11 @@ export const Budget = z.object({
   limitUsd: z.number().nullable(),
   spentUsd: z.number(),
   window: BudgetWindow,
-  /** For `If-Match`; 0 until a person set one. */
-  rev: z.number().int(),
+  /** Only on a `ticket` row: whether its ceiling is lifted, and what approves at its gate added (`Task.budget`). */
+  exempt: z.boolean().optional(),
+  grantedUsd: z.number().optional(),
+  /** For `If-Match`: 0 until a person set one. Null on a row that is only a view, a ticket's or a repository's. */
+  rev: z.number().int().nullable(),
 });
 export type Budget = z.infer<typeof Budget>;
 
@@ -28,5 +31,5 @@ export type TaskHold = z.infer<typeof TaskHold>;
 const usd = z.number().min(0).max(1_000_000);
 export const SetBudgetInput = z.strictObject({ limitUsd: usd.nullable() });
 export type SetBudgetInput = z.infer<typeof SetBudgetInput>;
-export const RaiseBudgetInput = z.strictObject({ limitUsd: usd, gate: z.string().min(1).max(100).optional() });
+export const RaiseBudgetInput = z.strictObject({ limitUsd: usd });
 export type RaiseBudgetInput = z.infer<typeof RaiseBudgetInput>;
