@@ -21,7 +21,10 @@ it("come off and go on again, and give every ticket that was there a plan", asyn
   // Later ones come off first, whoever made them.
   while ((await tables()).includes("task_plan")) await db.undoLastMigration();
   expect((await tables()).filter((name) => ADDED.includes(name))).toEqual([]);
-  expect((await columns()).filter((name) => ["number", "repo", "session", "execution", "handoff", "field_seq", "plan_rev", "gate_rev"].includes(name))).toEqual([]);
+  expect((await columns()).filter((name) => ["number", "repo", "session", "execution", "handoff", "plan_rev", "gate_rev"].includes(name))).toEqual([]);
+  // The stream's own migration has this column too, and where it ran it goes with that one.
+  const [streamed] = (await db.query("select to_regprocedure('task_touch(uuid,text[])') is not null as found")) as Array<{ found: boolean }>;
+  expect((await columns()).includes("field_seq")).toBe(streamed!.found);
   // A ticket of before, and the sequence still works with every trigger gone.
   const [row] = (await db.query("insert into tasks (title, state, retries) values ('old', 'draft', '{}') returning id, seq")) as Array<{ id: string; seq: string }>;
   await db.runMigrations();
