@@ -26,7 +26,7 @@ beforeEach(async () => {
 const source = { kind: "github" as const, repo: "o/a", number: 42, url: "https://github.com/o/a/issues/42" };
 
 /** A pipeline whose events feed the replies, and what the replies sent out. */
-function wire(options: { slack?: boolean; enabled?: boolean; slackPort?: ReturnType<typeof fakeSlack> | null } = {}) {
+function wire(options: { slack?: boolean; enabled?: boolean; slackPort?: ReturnType<typeof fakeSlack> | null; allowed?: (where: "issue" | "slack") => boolean } = {}) {
   const comments: string[][] = [];
   const posts: Array<Record<string, unknown>> = [];
   let replies: ThreadReplies;
@@ -35,6 +35,7 @@ function wire(options: { slack?: boolean; enabled?: boolean; slackPort?: ReturnT
     pipeline,
     enabled: options.enabled ?? true,
     autoOf: () => true,
+    ...(options.allowed ? { allowed: options.allowed } : {}),
     // A Slack-sourced card posts unattended only from a public conversation its own repository claims.
     claimedBy: () => "/r/a",
     store: {
@@ -306,5 +307,40 @@ describe("ThreadReplies: a question flagged secret is refused", () => {
     await pipeline.record(task.id, "transition", { event: "sent_back", from: "awaiting_ship", to: "awaiting_ship", gate: true });
     await replies.idle();
     expect(comments.map((c) => c[2])).toEqual(["Needs you: choose how to ship.", "Needs you: choose how to ship."]);
+  });
+});
+
+describe("ThreadReplies: a domain that is off", () => {
+  it("posts no comment by itself while the tickets area is off, and again once it is on", async () => {
+    let on = false;
+    const { pipeline, replies, comments } = wire({ allowed: (where) => where === "slack" || on });
+    const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a", source });
+    await pipeline.start(task.id);
+    await replies.idle();
+    expect(comments).toEqual([]);
+    on = true;
+    await pipeline.archive(task.id, "sla_expired");
+    await replies.idle();
+    expect(comments.map((c) => c[2])).toEqual(["Archived: sla_expired."]);
+  });
+
+  it("still posts what a person tapped", async () => {
+    const { pipeline, replies, comments } = wire({ allowed: () => false });
+    const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a", source });
+    await pipeline.record(task.id, "task.questions", { body: "Which format?", by: "person" });
+    await replies.idle();
+    expect(comments.map((c) => c[2])).toEqual(["Which format?"]);
+    await pipeline.record(task.id, "task.questions", { body: "And when?" });
+    await replies.idle();
+    expect(comments).toHaveLength(1);
+  });
+
+  it("opens no Slack thread by itself while the slack area is off, though the repository allows it", async () => {
+    const { pipeline, replies, posts, comments } = wire({ slack: true, allowed: (where) => where === "issue" });
+    const task = await pipeline.createTask({ title: "Export CSV", repoPath: "/r/a", source });
+    await pipeline.start(task.id);
+    await replies.idle();
+    expect(posts).toEqual([]);
+    expect(comments.length).toBeGreaterThan(0);
   });
 });
