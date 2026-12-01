@@ -355,8 +355,8 @@ export function sameSource(a: unknown, b: unknown): boolean {
     if (value === null || typeof value !== "object") return value ?? null;
     return Object.fromEntries(
       Object.entries(value)
-        // `labels` are what intake saw, never part of a source's identity.
-        .filter(([k, v]) => k !== "labels" && v !== undefined && v !== null)
+        // `labels` are what intake saw, never part of a source's identity; a Jira source's `site` is its url's host, which a source from before sites lacks.
+        .filter(([k, v]) => k !== "labels" && k !== "site" && v !== undefined && v !== null)
         .sort(([x], [y]) => (x < y ? -1 : 1))
         .map(([k, v]) => [k, canonical(v)]),
     );

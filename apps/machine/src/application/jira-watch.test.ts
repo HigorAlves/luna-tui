@@ -54,7 +54,7 @@ describe("JiraWatch", () => {
     const task = await pipeline.createTask({ title: "PLAT-123 x" });
     await watch.pollOnce();
     const after = await pipeline.get(task.id);
-    expect(after.jira).toEqual({ key: "PLAT-123", url: `${SITE}/browse/PLAT-123`, issueType: "Bug", status: "In Progress", priority: "High", dueAt: "2026-10-31", syncedAt: NOW.toISOString(), blocked: null, linkedAt: null, timeZone: "America/Sao_Paulo" });
+    expect(after.jira).toEqual({ key: "PLAT-123", url: `${SITE}/browse/PLAT-123`, issueType: "Bug", status: "In Progress", priority: "High", dueAt: "2026-10-31", syncedAt: NOW.toISOString(), blocked: null, linkedAt: null, timeZone: "America/Sao_Paulo", site: "acme.atlassian.net" });
     expect(published).toEqual(["In Progress"]);
     await watch.pollOnce();
     expect(published).toEqual(["In Progress"]);

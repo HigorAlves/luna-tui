@@ -124,8 +124,8 @@ export interface TaskStore {
   findTaskBySource(repo: string, number: number, kind?: "github" | "github_pr"): Promise<TaskRow | null>;
   /** Every task of this PR (`github_pr`) or issue that has not ended, newest first. */
   findOpenTasksBySource(repo: string, number: number, kind?: "github" | "github_pr"): Promise<TaskRow[]>;
-  /** The latest task linked to a Jira issue, by its `jira` column, its intake source or a notch task's `jiraKey`. */
-  findTaskByJiraKey(key: string): Promise<TaskRow | null>;
+  /** The latest task linked to a Jira issue, by its `jira` column, its intake source or a notch task's `jiraKey`; with `site`, only one on that site or on one nothing says. */
+  findTaskByJiraKey(key: string, site?: string | null): Promise<TaskRow | null>;
   updateTask(id: string, patch: Partial<TaskRow>): Promise<void>;
   /** Deletes the task; its tombstone's sequence number comes back. */
   deleteTask(id: string): Promise<number>;

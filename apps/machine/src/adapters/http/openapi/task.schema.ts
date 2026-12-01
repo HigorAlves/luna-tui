@@ -29,6 +29,7 @@ export const JiraLinkSchema = z
     blocked: z.object({ wanted: z.string(), current: z.string().nullable(), why: z.string(), at: z.string() }).nullable(),
     linkedAt: z.string().nullable().optional(),
     timeZone: z.string().nullable().optional(),
+    site: z.string().nullable().optional().openapi({ example: "acme.atlassian.net", description: "The Jira site the issue is on" }),
   })
   .openapi("JiraLink");
 

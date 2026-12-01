@@ -1,11 +1,37 @@
 // The Jira link a task carries, and the branch a linked task works on. Pure.
 import type { JiraLink, TaskSource } from "@hardness/contracts";
 
+import { findJiraAddress, issueUrlOf, siteName, siteOfLink, withoutIssueAddresses } from "./jira-site.ts";
 import { DEFAULT_JIRA_BRANCH } from "./policy.ts";
 
-/** A bare link: the key and url, nothing JiraWatch has filled in yet; `linkedAt` when the link was made by hand (null: with the ticket). */
+/** A bare link: the key, the url and the site it is on, nothing JiraWatch has filled in yet; `linkedAt` when the link was made by hand (null: with the ticket). */
 export function bareLink(key: string, url: string, issueType: string | null = null, linkedAt: string | null = null): JiraLink {
-  return { key, url, issueType, status: null, priority: null, dueAt: null, syncedAt: null, blocked: null, linkedAt, timeZone: null };
+  return { key, url, issueType, status: null, priority: null, dueAt: null, syncedAt: null, blocked: null, linkedAt, timeZone: null, site: siteName(url) };
+}
+
+const BARE_KEY = /\b([A-Z][A-Z0-9_]+-\d+)\b/;
+
+/** The issue a new ticket's texts name, the first text first: a full address on a configured site, else a bare key, which says
+ *  nothing about its site and so links only when exactly one is configured. */
+export function detectLink(texts: readonly string[], sites: readonly string[]): JiraLink | null {
+  for (const text of texts) {
+    const named = findJiraAddress(text, sites);
+    if (named) return bareLink(named.key, issueUrlOf(named.site, named.key));
+  }
+  if (sites.length !== 1) return null;
+  for (const text of texts) {
+    const key = BARE_KEY.exec(withoutIssueAddresses(text))?.[1];
+    if (key) return bareLink(key, issueUrlOf(sites[0]!, key));
+  }
+  return null;
+}
+
+/** Whether two links show the same: the sync time alone is not a change, nor a site the url already said. */
+export function sameLink(a: JiraLink | null, b: JiraLink | null): boolean {
+  if (!a || !b) return a === b;
+  const seen = (link: JiraLink): string =>
+    JSON.stringify([link.key, link.url, link.issueType, link.status, link.priority, link.dueAt, link.linkedAt ?? null, link.timeZone ?? null, siteOfLink(link), link.blocked ? [link.blocked.wanted, link.blocked.current, link.blocked.why, link.blocked.at] : null]);
+  return seen(a) === seen(b);
 }
 
 /** A task the notch made: the notch talks to Jira, Slack and Teams about it, the machine never does. */
@@ -14,9 +40,9 @@ export const fromNotch = (row: { source: TaskSource | null }): boolean => row.so
 /** The task's Jira link: the column, or, for an intake import never refreshed yet, the key its source carries. A notch task has none. */
 export function jiraOf(row: { jira: JiraLink | null; source: TaskSource | null }): JiraLink | null {
   if (fromNotch(row)) return null;
-  if (row.jira) return row.jira;
+  if (row.jira) return row.jira.site ? row.jira : { ...row.jira, site: siteOfLink(row.jira) };
   if (row.source?.kind !== "jira") return null;
-  return bareLink(row.source.key, row.source.url, row.source.issueType);
+  return { ...bareLink(row.source.key, row.source.url, row.source.issueType), ...(row.source.site ? { site: siteName(row.source.site) } : {}) };
 }
 
 /** The issue a task's branch is named from: its link, or a notch task's `jiraKey`, which is never read or written. */
