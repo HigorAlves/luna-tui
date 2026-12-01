@@ -46,7 +46,7 @@ The shape is `{ error, message }`, as today. A conflict adds `current`, the item
 | 409 | `site_required`, `workspace_required` | several are configured and the write names none |
 | 409 | `no_account` | no GitHub account is chosen for the repository |
 | 409 | `identity_taken`, `no_secret` | see Credentials |
-| 409 | `limit_too_low` | a raise that does not reach above the spend |
+| 409 | `limit_too_low` | a raise of a project or a day that does not reach above the spend |
 | 428 | `precondition_required` | a new route misses `If-Match`, `gate` or a key |
 
 A 401 for a wrong machine token stays `unauthorized`, as `apps/machine/src/adapters/http/access.ts` answers it.
@@ -87,9 +87,9 @@ N1's `Mirror.conflicted` drops the edit today, so N1 changes it.
 
 - A decision sends `gate`, the id of the open approval. The server answers 409 `stale_gate` otherwise.
 - `gate` stays optional on `POST /tasks/{id}/decision` until B8. The notch always sends it.
-- #258 adds `approval` to the same body, with the same meaning as `gate`. The server takes both until B8. `gate` is the name in this contract. When both come and differ, the answer is 400.
+- The body also takes `approval`, with the same meaning. The server takes both until B8, and `gate` wins when both come (`tasks.routes.ts`). `gate` is the name in this contract.
 - The first answer wins, with one exception. A High-risk plan needs two names (`approver` of `DecisionInput`), so the first approval leaves the gate open.
-- #258 adds `POST /tasks/{id}/gate/hold`. It is in the ticket's `actions` as `hold` and `release`.
+- `POST /tasks/{id}/gate/hold` takes `{ hold }`, and answers 409 `no_escalation` when no escalated gate is open. It is in the ticket's `actions` as `hold` and `release`.
 
 ## The ticket
 
@@ -128,10 +128,10 @@ N1's `Mirror.conflicted` drops the edit today, so N1 changes it.
 
 - A ticket that the notch or a session makes has the new source kind `luna`: `{ kind: "luna", by: "person" | "session" }`. It is trusted (`trustOf`).
 - It is an ordinary ticket. The machine's Jira and Slack rules apply to it, as the settings of each domain say.
-- The clocks never answer a ticket with `by: "session"`. That covers `autoApprovePlans` and the automatic answers of #258. A person answers its gates. This is a default that the user is asked to confirm.
+- The clocks never answer a ticket with `by: "session"`. That covers `autoApprovePlans` and the automatic answers of an escalated gate (`domain/gate-auto.ts`). A person answers its gates. This is a default that the user is asked to confirm.
 - The clocks apply to a ticket with `by: "person"`, as the repository's `luna.yaml` says.
 - Rows with `source.kind: "notch"` keep today's behaviour. They gain no Jira or Slack write, and `jiraKey` still only names the branch.
-- The exclusions for `notch` rows stay: `fromNotch`, `NotchTaskError`, `detectJira`, the Stop at a gate (`abort`), `autoApprovePlans`, and the third one of #258 (`gateUntrusted` is true for a `notch` task).
+- The exclusions for `notch` rows stay: `fromNotch`, `NotchTaskError`, `detectJira`, the Stop at a gate (`abort`), `autoApprovePlans`, and the automatic answers (`gateUntrusted` is true for a `notch` task).
 - They are removed with the TUI (B8), or later, when no open `notch` row is left. B5 and B6 keep them.
 - `JiraSync` applies to a ticket of any other source, `luna` included. It never applies to an old `notch` row.
 
@@ -254,6 +254,10 @@ The body is `{ tickets: [{ ref, id, idempotencyKey, …, dependsOnRefs?, start? 
 | abort, resume, decision, answers, rewatch | `in_session` | none | 409 `invalid_transition` |
 | restart of the backend | `in_session` | `in_session` | `recover()` does not look at it |
 
+- A take clears `startWhenReady` of the card. Else a release to `draft` could start a ticket that waits for a dependency, with no click.
+- A session ticket has no plan and no groups here. After a hand-off it goes through the stages as any ticket does, and Build may use parallel writers.
+- The writers start from the tip of the card's own branch. The session's `branch` is context, so the machine neither locks nor picks it.
+- A session on one ticket and a pipeline on another of the same repository work in separate folders. The machine does not know the session's files.
 - The event `merged` of `apps/machine/src/domain/transition.ts` is the merge of a duplicate, not of a PR. The session's endings are new events. Today `archive` and `merged` apply from any state that has not ended, so both gain the refusal.
 - A merge of a ticket into another is refused already: `in_session` is not in `BEFORE_BUILD` (`pipeline.ts`).
 
@@ -265,7 +269,10 @@ The body is `{ tickets: [{ ref, id, idempotencyKey, …, dependsOnRefs?, start? 
 |---|---|---|
 | Column | from `session.stage`; Build without one | `columnOf`, `COLUMN_OF` |
 | `waitingOnYou`, `running`, `queued` | false | `serialize.ts` |
-| Slots, caps per repository and per stage | takes none | `repoAtCap`, `claimNextQueuedTask` |
+| Stage slots, caps per repository and per stage | takes none | `repoAtCap`, `claimNextQueuedTask` |
+| Run slots | takes none. They are leases of stage containers and of the machine's own checks | `application/run-slots.ts` |
+| Parallel writers, step groups, the slice ledger | none. They belong to `implementing` | `stages/parallel-build.ts`, `domain/step-groups.ts` |
+| Automatic answers of an escalated gate | none: it is never escalated | `domain/gate-auto.ts` |
 | `/floor` | its own list, `sessions` | B7 |
 | `/inbox` | in no split; the notch adds its own sessions | `apps/board/src/inbox.rs` |
 | Digest | only once it ended, under Closed | `apps/board/src/digest.rs` |
@@ -285,7 +292,8 @@ The body is `{ tickets: [{ ref, id, idempotencyKey, …, dependsOnRefs?, start? 
 | Duplicate check, card search | a candidate, as any open ticket | `intake-dedup.ts`, `card-search.ts` |
 | Sweeps and worktrees | nothing to sweep: `worktreePath` is null | `sweep.ts` |
 | PATCH of text, plan fields, stages, Jira link | allowed | |
-| Budgets | it never holds for one; see Frozen later for its cost | `holdForBudget` |
+| Budgets | it never holds for one. Its ceiling can be set and applies after a hand-off; see Frozen later for its cost | `holdForBudget`, `setBudget` |
+| Drafts that start by themselves | not while it is held: `releaseHeld` starts drafts only | `pipeline.ts` |
 
 ## The stream
 
@@ -358,6 +366,8 @@ New, live only:
 
 A `*.changed` is an invalidation. The client reads the list again.
 
+`run.*` is about stage runs. A parallel writer is a sub-run of one (`<runId>-writer-<step>`), as the parity run is. Writers show as `task.event` rows (`build.phase`, `build.writer`), as today.
+
 ## Settings and credentials
 
 ### Areas
@@ -421,7 +431,7 @@ A `*.changed` is an invalidation. The client reads the list again.
 - The two stores are separate. A credential entered in one is not in the other.
 - No stage, check or proxy container mounts the volume.
 - A session cannot read the volume as a file of the host. A process with Docker access still can, through `docker exec`, `docker cp` or a container that mounts it.
-- `make down` and `pnpm stop` run `docker compose down`, which keeps named volumes. Nothing in the repository may run it with `-v`.
+- `make down` and `pnpm stop` run `docker compose --profile observe down`, which keeps named volumes. Nothing in the repository may run it with `-v`.
 - The sweeps work under `$MACHINE_STATE_DIR` and never touch the store. Under `pnpm dev` no sweep removes `credentials`.
 - Nothing migrates. Credentials in the environment and in legacy files stay where they are and are read as before, until a person stores new ones.
 - The API token (`MACHINE_API_TOKEN`, or `~/.config/hardness/machine-api-token`) stays where it is.
@@ -523,16 +533,37 @@ After a restart `slack-inbox.ts` starts from `latestTs`. With one shared value, 
 
 ## Budgets
 
+### A ticket's ceiling
+
+The ceiling of a ticket is RFC 0014's (the [parallel build](./0014-parallel-build.md)). This contract adds no second writer for it.
+
+- `POST /tasks/{id}/budget` sets it: `{ exempt }`, or `{ ceilingUsd }`, where null takes the card's own away (`BudgetInput` in `packages/contracts/src/gates.ts`).
+- The machine's ceiling (`MACHINE_TASK_BUDGET_USD`) applies to a card with neither.
+- `Task.budget` is `{ ceilingUsd, exempt, grantedUsd }`, the ceiling in force. `ceilingUsd` is null when nothing limits the card.
+- A card over its ceiling stops between stages and escalates (`over_budget`). Its gate carries `taskCeiling: { spentUsd, ceilingUsd }`.
+- An approve at that gate grants one more ceiling's worth: the card's own, else the machine's. The held stage then runs. An exempt card gets no grant and goes on.
+- `POST /tasks/{id}/budget` does not open the gate. A card that waits there stays until a person approves, and that approve grants one more as well.
+- The approve is an ordinary decision, with `gate`. The machine never answers that gate by itself (`domain/gate-auto.ts`).
+- A person's click sets the ceiling and approves. No session tool does either.
+- `POST /tasks/{id}/budget` re-stamps `seq` and publishes no task today. B1's rule (a committed change publishes) covers it.
+
+### Projects and days
+
 - `GET /budgets` answers `{ budgets: [{ scope, id, limitUsd, spentUsd, window, rev }] }`. `scope` is `ticket`, `project`, `day` or `repo`. `id` is a task id, a project id, `today` or a repository.
-- `PUT /budgets/{scope}/{id}` takes `{ limitUsd: number | null }`, with `If-Match: <rev>`. `repo` is read-only: it comes from `luna.yaml`. This route is the only writer of a project's budget, and a PATCH of `project` with `budgetUsd` answers 400.
-- `POST /budgets/{scope}/{id}/raise` takes `{ limitUsd, gate? }` and answers `{ budget, task }`. `limitUsd` must be above the spend, else 409 `limit_too_low`.
+- A `ticket` row is a view: `limitUsd` is `Task.budget.ceilingUsd`, and `spentUsd` the sum of its stage runs. It has `exempt` and `grantedUsd` too, and `rev` is null. It is there for each open ticket with a ceiling in force or an exemption.
+- A `repo` row is a view of `monthly_budget_usd` of `luna.yaml`.
+- `PUT /budgets/{scope}/{id}` takes `{ limitUsd: number | null }`, with `If-Match: <rev>`. `scope` is `project` or `day`. Any other is 400.
+- This route is the only writer of a project's budget, and a PATCH of `project` with `budgetUsd` answers 400.
+- `POST /budgets/{scope}/{id}/raise` takes `{ limitUsd }` and answers `{ budget }`, for the same two scopes. `limitUsd` must be above the spend, else 409 `limit_too_low`.
+- A raise sets the limit, and the queue continues. Only a person's click raises.
+- The day's ceiling comes from the environment today (`MACHINE_DAILY_BUDGET_USD`). A stored limit wins over it.
+- A ticket held by a project, a day or a repository waits in the queue with its state kept, as `heldForDay` and `heldForRepoMonth` do. There is no new state.
+
+### `task.hold`
+
 - `task.hold` is `{ kind: "budget", scope, spentUsd, limitUsd }` or null. The client shows a ticket with it as paused for a budget.
-- There is no new state. A ticket over its own budget escalates (`over_budget`). A ticket held by a wider budget waits in the queue, as `heldForDay` and `heldForRepoMonth` do.
-- Raise of a ticket also closes the `over_budget` gate. In one transaction it sets the limit, approves the open gate and lets the stage run. It sends `gate`, and 409 `stale_gate` applies.
-- Raise of a project or a day sets the limit, and the queue continues.
-- An approval alone does not raise the budget. Today an approved ticket over its ceiling escalates again at its next stage.
-- A person's click raises. No session tool does, and #258 leaves a spent budget to a person as well.
-- Today the ticket and day ceilings come from the environment, and the ticket ceiling is one number for all tickets. A stored limit wins over the environment.
+- For `scope: "ticket"` it is read from `taskCeiling` of the open gate. For the others it is the hold that keeps the ticket in the queue.
+- The budget of Build, of the design agents and of an engine are other things, and `hold` does not show them.
 
 ## Inbox, digest and notices
 
@@ -560,6 +591,7 @@ After a restart `slack-inbox.ts` starts from `latestTs`. With one shared value, 
 
 ## Logs and artifacts
 
+- `runId` is a stage run, or a sub-run of one whose stage run belongs to the task.
 - `GET /tasks/{id}/runs/{runId}/log?from=&limit=` answers `{ lines: [{ n, at, text }], next }`. `next` is null at the end of a run that ended.
 - `GET /tasks/{id}/runs/{runId}/log/stream` is an event stream. Each `line` event has `id: <n>` and the same shape. It resumes after `Last-Event-ID`. An `end` event closes it.
 - Each line passes the redactor before it leaves.
@@ -571,7 +603,7 @@ After a restart `slack-inbox.ts` starts from `latestTs`. With one shared value, 
 ## Capabilities and health
 
 - `GET /capabilities` answers `{ version, areas: [{ id, enabled, sites?, workspaces?, accounts? }] }`.
-- `GET /health` gains `instanceId` and `version`. Today it answers `ok`, `problems`, `slots`, the policy and `reposDir`.
+- `GET /health` gains `instanceId` and `version`. Today it answers `ok`, `problems`, `slots` (the stage pool), the policy, `tracing` and `reposDir`.
 
 ## Fixtures
 
@@ -593,7 +625,7 @@ Not decided here. Each PR freezes its row before the notch PR named starts.
 | The bodies of thread read, rules and VIPs | B6 | N7 |
 | Whether the 30 days cover a ticket made from a Slack message | B6 | N7 |
 | Whether a removed workspace's text is cleared at once | B6 | N7 |
-| The body of `/floor` | B7 | N8 |
+| The body of `/floor`. It shows the stage pool (`slots`) and the run slots (`runSlots`, held and waiting) apart. No route shows the run slots today | B7 | N8 |
 | `values` of the `github` area | B2 | N2 |
 | `values` of the `tickets`, `planner` and `budgets` areas | B3 | N3 |
 | `values` of the `inbox` area | B4 | N5 |

@@ -37,7 +37,7 @@ In this RFC, "the backend" is the machine (`apps/machine`). The [contract](./001
 - A ticket runs in the backend pipeline, or a session works it on this Mac and reports.
 - Several GitHub accounts work at the same time. The backend chooses one by repository.
 - Several Jira sites and several Slack workspaces work at the same time. One that fails does not blank the others.
-- Budgets per ticket, per project and per day hold on the backend. So do recipes.
+- Budgets per ticket, per project and per day hold on the backend. The ticket's is RFC 0014's ([parallel build](./0014-parallel-build.md)). So do recipes.
 - The notch enters a credential once. The backend stores it, and no response contains it.
 - A session may propose. A person accepts. A session never decides a gate.
 - With the backend down, the notch says so. Nothing falls back.
@@ -59,7 +59,7 @@ In this RFC, "the backend" is the machine (`apps/machine`). The [contract](./001
 | Backend (`apps/machine`) | Luna Notch |
 |---|---|
 | Tickets: text, labels, due date, comments, subtasks, priority, number, execution | Sessions (Claude Code, Codex) and the session's tools |
-| Budgets per ticket, per project and per day | Recipes of a local session, which stay usable there |
+| Budgets per ticket (RFC 0014's ceiling), per project and per day | Recipes of a local session, which stay usable there |
 | Recipes that a pipeline run uses | The look of every screen |
 | The planner: projects, templates, recurrences, views, day plan, timeboxes, rituals, focus log | The window, the island, shortcuts, the `ProposalDesk` |
 | GitHub with several accounts, and which account a repository uses | Teams and Vercel |
@@ -92,7 +92,7 @@ The full text is [0015-contract.md](./0015-contract.md). These are its main rule
 - **Credentials.** The server mints each id. A response never contains a secret. A credential is bound to its host, and a deleted one is never replaced by the environment.
 - **Several of each.** GitHub accounts, Jira sites and Slack workspaces each have their own error. A write names its target or is refused when several are configured.
 - **Never two writers.** A domain's loops and automatic writes run only while its area is enabled. The notch turns that on in the step that turns its own loops off.
-- **Budgets and recipes.** A budget stops a ticket between stages, with no new state. Raise is a person's click. A recipe in a pipeline run starts no CLI.
+- **Budgets and recipes.** A budget stops a ticket between stages, with no new state. A ticket's ceiling keeps the one writer that RFC 0014 gave it. Raise, for a project or a day, is a person's click. A recipe in a pipeline run starts no CLI.
 - **No host paths.** A repository on the wire is `host/owner/name`. An address beyond loopback is https.
 
 ## Multi-account GitHub routing
@@ -147,7 +147,7 @@ Sessions stay in the notch. Claude and Codex accept Luna's own tools without a p
   - the folders of failed triage runs. They are kept `MACHINE_RETENTION_DAYS`;
   - the history that Intake keeps on a card (`CardFields.history` in `packages/contracts/src/card.ts`);
   - `approvals.requested`, `events.payload` and the stage run folders, where they hold that text;
-  - the traces, if they hold it. B6 checks.
+  - the traces, if they hold it. `pnpm start` starts Laminar, and runs are traced once it has a key. B6 checks.
 - Notices and the digest store ids only, never text.
 - The text of an item that is never done is kept. Only done starts the 30 days.
 - A session that reads Slack or Jira sends that text to its model's provider. So does a pack.
@@ -163,7 +163,7 @@ Sessions stay in the notch. Claude and Codex accept Luna's own tools without a p
 
 ## What is removed, and when
 
-**RFC 0004's exclusions.** They are in `jiraOf` and `branchLinkOf` (`domain/jira-link.ts`), `detectJira`, `abort` and `autoApprovePlans` (`application/pipeline.ts`), `NotchTaskError` (`application/jira-tasks.ts`) and the four returns in `application/threads.ts`. #258 adds one more, in its automatic answers. They stay for rows with `source.kind: "notch"`, which gain no Jira or Slack write. New tickets have the kind `luna`, so no exclusion meets them. B5 and B6 keep them. `JiraSync` applies to tickets of any other source, and never to an old `notch` row. The code goes with the TUI, or later, when no open `notch` row is left.
+**RFC 0004's exclusions.** They are in `jiraOf` and `branchLinkOf` (`domain/jira-link.ts`), `detectJira`, `abort` and `autoApprovePlans` (`application/pipeline.ts`), `NotchTaskError` (`application/jira-tasks.ts`) and the four returns in `application/threads.ts`. The automatic answers of an escalated gate have one more (`gateUntrusted`). They stay for rows with `source.kind: "notch"`, which gain no Jira or Slack write. New tickets have the kind `luna`, so no exclusion meets them. B5 and B6 keep them. `JiraSync` applies to tickets of any other source, and never to an old `notch` row. The code goes with the TUI, or later, when no open `notch` row is left.
 
 **After the user confirms (B8, last).** These go together, and not before:
 
@@ -179,7 +179,7 @@ The machine's Jira, Slack and PR loops, and the MCP bridge, are not removed. RFC
 
 ## Rollout
 
-luna-tui #258 merges first. One pull request per domain per repository, backend first. Each PR regenerates `apps/machine/openapi.json` and updates `docs/api.md`. Each PR that is larger than the budget carries a `Size-budget-override:` line.
+luna-tui #258 and #259 are merged, and this RFC builds on both. One pull request per domain per repository, backend first. Each PR regenerates `apps/machine/openapi.json` and updates `docs/api.md`. Each PR that is larger than the budget carries a `Size-budget-override:` line.
 
 B1 fixes a gap first. `full-document.ts` and `openapi.test.ts` never pass `prDesk`. So five GitHub routes are missing from `openapi.json`: the detail, ready, lookup, search and `POST /github/pr`.
 
@@ -188,7 +188,7 @@ B1 fixes a gap first. `full-document.ts` and `openapi.test.ts` never pass `prDes
 | B0 | This RFC, the RFC 0004 header, the "Keep the TUI's integrations" section of `CLAUDE.md` |
 | B1 Foundation | `main.ts` split into bootstrap modules, the settings and credential store (a `credentials` volume in `compose.yaml`, a backup and restore note in the docs, no migration, `make down` keeps it), hot-swappable ports, `/capabilities`, the idempotency table, the stream, logs and artifacts, `make update`. Fixes: environment passthrough in `compose.yaml`, the MCP redirect port, `prWatch` independent of `MACHINE_GITHUB_PRS` |
 | B2 GitHub | `RoutedGitHub`, the account picks, the slug on node-id calls, own comments by the set of logins, the git credential helper; PR comment, thread reply and resolve, check re-run, per-file patch |
-| B3 Tickets and planner | Budgets per ticket, project and day with raise; recipes; migrations, `domain/board-moves.ts`, `application/planner.ts`, session execution, batch, numbers, `task.repo`, the matrix of state and event |
+| B3 Tickets and planner | Budgets per project and day with raise, and `task.hold`; recipes; migrations, `domain/board-moves.ts`, `application/planner.ts`, session execution, batch, numbers, `task.repo`, the matrix of state and event |
 | B4 Inbox | `domain/inbox.ts` and `application/inbox.ts`, with the Rust tests ported as fixtures; notices deduplicated in Postgres |
 | B5 Jira | Several sites; issue detail, list, comment, transition, projects, statuses, import, mapping. The exclusions for `notch` rows stay |
 | B6 Slack | Several workspaces; thread read, rules and VIPs as settings, retention. The exclusions for `notch` rows stay |
@@ -208,7 +208,7 @@ B1 fixes a gap first. `full-document.ts` and `openapi.test.ts` never pass `prDes
 
 | Wave | Backend | Notch |
 |---|---|---|
-| 0 | #258 merged by the user; B0 | none |
+| 0 | #258 and #259, merged by the user; B0 | none |
 | 1 | B1 | N1, with fixtures from B1 |
 | 2 | B2, B3 | N2, then N3 once B3's contract is merged; N8 on fixtures |
 | 3 | B4, B5, B6, B7 | N4, N5 |
@@ -230,7 +230,7 @@ Rules for the pilot:
 
 **Keep both boards and sync them.** Rejected. Two stores of one ticket need a conflict rule for each field, and each move and comment would risk a second write.
 
-**Keep the TUI as the operator's console.** Rejected. It is 56 thousand lines, and each feature would need a second implementation. Its views move to the notch's Machine mode.
+**Keep the TUI as the operator's console.** Rejected. It is about 59 thousand lines, and each feature would need a second implementation. Its views move to the notch's Machine mode.
 
 **A second ticket table for the planner.** Rejected. A ticket and its run would need joins and two lifecycles. A 1:1 side table keeps one row as the ticket.
 
@@ -261,7 +261,7 @@ Rules for the pilot:
 7. **Text kept elsewhere.** A copy of Slack text outside `slack_items` outlives the 30 days until B6 covers it.
 8. **Ids that collide.** A Jira key or a Slack channel id repeats across sites and workspaces. A query that forgets the site would act on another ticket. Migrations and tests cover each key in the contract's table.
 9. **One failing site blanks the rest.** Today one refused token ends a pass for all. A test fails one site and one workspace and checks the others.
-10. **A budget that cannot be raised.** An approval does not lift the ceiling today. Without Raise, a ticket loops through escalation.
+10. **Two writers of one ceiling.** A ticket's ceiling has one route, `POST /tasks/{id}/budget`, and one gate that grants. A second route would let two limits disagree. So the budgets of this RFC stop at the project and the day.
 11. **A readable API token.** A session that runs commands as the user can read the API token and call the backend as the notch does. Luna never hands it over. That is not a boundary. This RFC leaves the token where it is. Moving it is open, and it is in the contract's list "Frozen later".
 12. **Docker access reaches the store.** A process that can run Docker can read the credentials volume. Under `pnpm dev` the same user can read the files.
 13. **A lost volume.** `docker compose down -v` or a volume prune deletes the credentials, and the Keychain copy is gone by then. The docs say how to back them up and restore them. A backup holds the secrets in the clear.
@@ -274,5 +274,5 @@ What is open is the contract's list "Frozen later". Each row names the PR that f
 
 ## Verification
 
-- **Backend:** no secret in any response; credentials that outlive `make down` and `make up`; no stage container that mounts the volume; a restart with an `in_session` ticket; a batch that fails as a whole; a hot swap under polling; one Jira site and one Slack workspace that fail while the others read; the same key on two sites; a raise that lets a paused ticket go on; a retry of a send after a stop; a PATCH of one field while another changes; a `reset` below the pruned `seq`; a redirect that gets no secret; a path traversal on artifacts; `openapi.json` against the mounted routes.
+- **Backend:** no secret in any response; credentials that outlive `make down` and `make up`; no stage container that mounts the volume; a restart with an `in_session` ticket; a batch that fails as a whole; a hot swap under polling; one Jira site and one Slack workspace that fail while the others read; the same key on two sites; a raise of a project or a day that lets a held ticket go on; a ticket's budget read the same on `Task.budget` and `GET /budgets`; a retry of a send after a stop; a PATCH of one field while another changes; a `reset` below the pruned `seq`; a redirect that gets no secret; a path traversal on artifacts; `openapi.json` against the mounted routes.
 - **End to end:** credentials entered in Settings, then a PR read as the right account. A ticket from New to Done with its gates from the notch. A session that proposes three tickets, with one accepted card. `@LUNA-14` and a start verb, the PR reported, then a hand-off. Jira and Slack replies from the notch, with no duplicate from the old loops. With the backend stopped, the notch says so and nothing falls back.
