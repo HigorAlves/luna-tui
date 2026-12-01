@@ -246,6 +246,15 @@ describe("a run that runs", () => {
     expect(texts((await logs.page("t", RUN)).lines)).toEqual(["1 first container", "2 from its start"]);
   });
 
+  it("never reads the same lines from the file and from a container docker has not removed yet", async () => {
+    const entry = live.start(dirOf(), { container: "hardness-live", redact: (text) => text });
+    output = ["a", "b"];
+    entry.keeping();
+    await keepRunLog(dirOf(), stamped("a", "b"), (text) => text);
+    expect(await logs.page("t", RUN)).toMatchObject({ lines: [{ n: 1 }, { n: 2 }], next: 3 });
+    expect(opened).toBe(0);
+  });
+
   it("does not count a line of the file that is still being written", async () => {
     await keepRunLog(dirOf(), stamped("a"), (text) => text);
     appendFileSync(join(dirOf(), RUN_LOG_FILE), '{"at":null,"te');
