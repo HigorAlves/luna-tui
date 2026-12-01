@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { NO_PICKS, type Picks, routeOf } from "../domain/github-routing.ts";
 import { type FakeGitHub, fakeGitHub } from "../test/github.ts";
-import type { ConnectedAccount } from "./github-accounts.ts";
+import { type ConnectedAccount, envAccounts, memoryPicks } from "./github-accounts.ts";
 import { GitHubError, NoAccountError } from "./github.ts";
 import { GitHubPulls } from "./pulls.ts";
+import { RoutedGitHub } from "./routed-github.ts";
 
 const node = (repo: string, number: number, over: Record<string, unknown> = {}) => ({
   number,
@@ -253,5 +254,30 @@ describe("a poller that is stopped and started again", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("one account, the environment's", () => {
+  it("lists through RoutedGitHub exactly what the bare client listed", async () => {
+    const prs = [pr("acme/web", 1, by("me")), pr("acme/api", 2, asks("me")), pr("x/y", 3)];
+    const client = () =>
+      fakeGitHub({
+        viewer: async () => ({ login: "me", teams: [] }),
+        searchMyPrs: async () => prs.map((p) => ({ repo: p.repo, number: p.node.number, updatedAt: "t" })),
+        listOpenPrs: async () => ({ prs: prs.map((p) => ({ repo: p.repo, node: p.node as never })), capped: [], calls: 1 }),
+        prFacts: async (_repo, number) => prs.find((p) => p.node.number === number)!.node as never,
+        mergePr: async () => ({ merged: true as const, sha: null }),
+      });
+    const options = { intervalMs: 1, allIntervalMs: 1, resolveRepo: async () => "/r", findTask: async () => null, publish: () => {}, publishAll: () => {}, now: () => new Date("2026-12-01T10:00:00Z") };
+    const bare = client();
+    const behind = client();
+    const routed = new RoutedGitHub({ store: envAccounts("tok"), picks: memoryPicks(), connect: () => behind });
+    const before = new GitHubPulls({ ...options, github: bare });
+    const after = new GitHubPulls({ ...options, github: routed.github, accounts: () => routed.accounts(), routing: () => routed.routing() });
+    expect(await after.pollOnce()).toEqual(await before.pollOnce());
+    expect(await after.pollAllOnce()).toEqual(await before.pollAllOnce());
+    await before.merge("acme/web", 1);
+    await after.merge("acme/web", 1);
+    expect(behind.calls).toEqual(bare.calls);
   });
 });
