@@ -53,6 +53,8 @@ export interface TaskRow {
   card?: CardFields | null;
   /** The task's place in the change sequence (`task_seq`), bigint as pg returns it. */
   seq: string;
+  /** The sequence number each column (and `gate`, the open approval) last changed at, by its Postgres name; a column never changed since the row was made is absent. Kept by the trigger. */
+  fieldSeq?: Record<string, number>;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -14,7 +14,7 @@ import { machineSecrets } from "./machine-secrets.ts";
 import { watchLaminar } from "./telemetry.ts";
 import type { Machine } from "./machine.ts";
 
-export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "policies" | "telemetry" | "decisionLog" | "decisionTruth" | "repoKeepsTruth" | "learningOf">> {
+export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "policies" | "telemetry" | "decisionLog" | "decisionTruth" | "repoKeepsTruth" | "learningOf" | "secretsNow">> {
   const { config } = m;
   // Each card has a git directory of the machine's own here, never mounted into a container.
   configureMachineRepos(join(config.stateDir, "repos"));
@@ -38,7 +38,8 @@ export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "polic
   const decisionLog = new DecisionLog({ stateDir: config.stateDir, enabled: config.decisions.enabled });
   /** What later facts say a decision should have been, written onto its record; each is a `decision.truth` event on the task. */
   // Every ground-truth file passes the machine's secret values and the token shapes before it is written.
-  useTruthSecrets(() => machineSecrets(config, process.env, homedir(), m.serviceCredentials.secrets()));
+  const secretsNow = () => machineSecrets(config, process.env, homedir(), m.serviceCredentials.secrets());
+  useTruthSecrets(secretsNow);
   const decisionTruth = new DecisionTruth(decisionLog, {
     // `learning.truth: false` in a card's repository: nothing is learned from that card.
     allowed: async (fact) => (fact.taskId ? (await learningOf(fact.taskId)).learning.truth : fact.repoPath ? repoKeepsTruth(fact.repoPath) : true), told: async (e) => void (e.taskId && (await m.pipeline.logDecisionTruth(e.taskId, e))) });
@@ -54,5 +55,5 @@ export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "polic
     if (!repoPath) return { repo: null, learning: FACTORY_DEFAULTS.learning };
     return { repo: basename(repoPath), learning: (await policies.for(repoPath)).factory.learning };
   }
-  return { db, policies, telemetry, decisionLog, decisionTruth, repoKeepsTruth, learningOf };
+  return { db, policies, telemetry, decisionLog, decisionTruth, repoKeepsTruth, learningOf, secretsNow };
 }

@@ -1,5 +1,7 @@
 // Runs one stage in a fresh container and deletes it afterwards. The worktree is mounted at
 // /work (read-only for read-only stages), the stage input at /in, and results come back in /out.
+import { LiveRuns, keepRunLog } from "../../application/run-logs.ts";
+import { orderedLogsArgs } from "./container-logs.ts";
 import { statSync } from "node:fs";
 import { chmod, lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -316,8 +318,12 @@ export interface RunDeps {
   checkSeccomp: () => Promise<void>;
   /** Throws `RuntimeUnavailableError` when the daemon lacks the runtime the size names (`--runtime`); asked only for a runtime other than runc. */
   checkRuntime?: (runtime: string) => Promise<void>;
+  /** Where a run is listed while its container is waited on. */
+  live?: LiveRuns;
 }
-const HOST_DEPS: RunDeps = { exec, execOrThrow, startServices, openCardNetwork, findCardNetwork, checkSeccomp: seccompChecker(exec), checkRuntime: runtimeChecker(exec) };
+/** The runs this machine waits on now: what a log reader may follow, and what each one's output is cleaned of. */
+export const liveRuns = new LiveRuns();
+const HOST_DEPS: RunDeps = { exec, execOrThrow, startServices, openCardNetwork, findCardNetwork, checkSeccomp: seccompChecker(exec), checkRuntime: runtimeChecker(exec), live: liveRuns };
 
 /** Every container drops all capabilities and has its own IPC namespace: a stage needs none of root's powers, and shares no shared memory with the host. */
 export const HARDEN_ARGS = ["--cap-drop", "ALL", "--ipc", "private"];
@@ -423,7 +429,7 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
       const known = { ...(run.redactValues ?? {}), ...(run.secrets ?? {}) };
       const redact = secretRedactor(known);
       const redactHost = hostRedactor(known);
-      const result = await waitSandbox(run, deps.exec, redact);
+      const result = await waitSandbox(run, deps.exec, redact, deps.live);
       return own ? { ...result, blocked: ((await own.blocked()) as BlockedRow[]).map((row) => ({ ...row, host: redactHost(row.host) })) } : result;
     } finally {
       await services.teardown();
@@ -435,7 +441,17 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
   }
 }
 
-async function waitSandbox(run: SandboxRun, exec: RunDeps["exec"], redact: (text: string) => string = (text) => text): Promise<SandboxResult> {
+async function waitSandbox(run: SandboxRun, exec: RunDeps["exec"], redact: (text: string) => string = (text) => text, live: LiveRuns = new LiveRuns()): Promise<SandboxResult> {
+  // Listed before anyone is told it started, a re-attached container as a new one: its log is whole from its own start.
+  const listed = live.start(run.runDir, { container: run.name, redact });
+  try {
+    return await waitListed(run, exec, redact, listed);
+  } finally {
+    listed.end();
+  }
+}
+
+async function waitListed(run: SandboxRun, exec: RunDeps["exec"], redact: (text: string) => string, listed: { keeping(): void }): Promise<SandboxResult> {
   run.onStarted?.(run.name);
 
   let timedOut = false;
@@ -464,7 +480,11 @@ async function waitSandbox(run: SandboxRun, exec: RunDeps["exec"], redact: (text
   const transcriptPath = join(run.runDir, "transcript.log");
   const logs = await exec("docker", ["logs", run.name]);
   await writeFile(transcriptPath, redact(logs.stdout + logs.stderr));
+  const ordered = await exec("sh", orderedLogsArgs(run.name));
   await exec("docker", ["rm", "-f", run.name]);
+  // From here a reader takes these lines from the file, under the numbers it gave them live.
+  listed.keeping();
+  await keepRunLog(run.runDir, ordered.code === 0 ? ordered.stdout : "", redact).catch((error: unknown) => console.error(`could not keep the log of ${run.name}`, error));
 
   const exitCode = waited.code === 0 ? Number(waited.stdout.trim()) : null;
   return { exitCode, timedOut, aborted, stuck, transcriptPath };

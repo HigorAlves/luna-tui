@@ -25,9 +25,10 @@ const ERROR_DESCRIPTIONS = {
   403: "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
   404: "Nothing by that id (`not_found` and the route's own codes)",
   409: "The card or item is not in a state that allows this",
+  416: "A range the file does not have (`range_not_satisfiable`)",
+  428: "A new route's precondition is missing: `If-Match`, `gate` or `Idempotency-Key` (`precondition_required`)",
   415: "A body that is not `application/json` (`unsupported_media_type`)",
   422: "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
-  428: "The request misses `If-Match`, `gate` or a key (`precondition_required`)",
   429: "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
   499: "The client closed the request before the run ended (`client_closed`)",
   500: "The machine failed (`internal`)",
@@ -53,6 +54,9 @@ export const jsonBody = <T extends z.ZodType>(schema: T, description?: string) =
 
 /** A JSON response. */
 export const jsonContent = <T extends z.ZodType>(schema: T, description: string) => ({ content: { "application/json": { schema } }, description });
+
+/** The optional `If-Match` of an edit. */
+export const IfMatchHeader = z.object({ "if-match": z.string().optional().openapi({ description: "The `seq` the edit was made on, as a bare decimal", example: "4182" }) });
 
 /** `:id` of a task. Any string reaches the handler: an id that is not a UUID cannot exist, so it is a 404 (`taskId()`), not a 400. */
 export const TaskIdParams = z.object({

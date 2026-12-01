@@ -21,6 +21,7 @@ import type { economy as economyOver, Propose } from "../application/economy.ts"
 import type { EngineBudgetWatch } from "../application/engine-gates.ts";
 import type { GitHub } from "../application/github.ts";
 import type { GraphWatch } from "../application/graph-watch.ts";
+import type { IdempotencyStore } from "../application/idempotency.ts";
 import type { IncidentJob, IncidentJobDeps } from "../application/incidents.ts";
 import type { JiraSync } from "../application/jira-sync.ts";
 import type { JiraTasks, TokenExpiry } from "../application/jira-tasks.ts";
@@ -54,8 +55,9 @@ import type { TicketEvents } from "../application/ticket-events.ts";
 import type { TicketMachine } from "../application/ticket-machine.ts";
 import type { Vulns } from "../application/vulns.ts";
 import type { PgSlackStore } from "../adapters/persistence/slack-store.ts";
+import type { TaskRow } from "../domain/task.ts";
 import type { Config } from "../config.ts";
-import type { BudgetAlert, EvidenceContext, TaskState } from "@hardness/contracts";
+import type { BudgetAlert, EvidenceContext, Task, TaskState } from "@hardness/contracts";
 import type { LivePorts } from "./live.ts";
 import type { mcpFactory } from "./mcp.ts";
 import type { DesignDecisions, RealStagesResult } from "./stages.ts";
@@ -77,7 +79,12 @@ export interface Machine {
   /** The clients behind the stable ports, and what they are built from. */
   live: LivePorts;
 
+  /** One table of keys for every route that makes or sends something (RFC 0014). */
+  idempotency: IdempotencyStore;
+
   // base.ts
+  /** The machine's secret values as they are now, for a redactor: read at each use, so one that was just stored is known. */
+  secretsNow: () => Record<string, string>;
   db: DataSource;
   policies: PolicyStore;
   telemetry: Awaited<ReturnType<typeof watchLaminar>>;
@@ -129,6 +136,9 @@ export interface Machine {
   jiraExpiry: TokenExpiry;
   jiraSync: JiraSync;
   slaClocks: SlaClocks;
+
+  /** A task as the API answers it, clocks and usage included. */
+  serialize: (row: TaskRow) => Promise<Task>;
 
   // pulls.ts
   pulls: GitHubPulls;

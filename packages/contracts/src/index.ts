@@ -2,6 +2,7 @@
 import { z } from "zod";
 
 export * from "./api.ts";
+export * from "./stream.ts";
 export * from "./stage.ts";
 export * from "./coverage.ts";
 export * from "./plan-check.ts";

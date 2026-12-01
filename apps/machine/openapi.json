@@ -3109,6 +3109,323 @@
               "type": {
                 "type": "string",
                 "enum": [
+                  "entity.updated"
+                ]
+              },
+              "entity": {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "label",
+                  "template",
+                  "recurrence",
+                  "view",
+                  "day",
+                  "focus",
+                  "recipe",
+                  "comment",
+                  "subtask"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "seq": {
+                "type": "integer"
+              },
+              "value": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "type",
+              "entity",
+              "id",
+              "seq",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "entity.deleted"
+                ]
+              },
+              "entity": {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "label",
+                  "template",
+                  "recurrence",
+                  "view",
+                  "day",
+                  "focus",
+                  "recipe",
+                  "comment",
+                  "subtask"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "seq": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "type",
+              "entity",
+              "id",
+              "seq"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "reset"
+                ]
+              },
+              "seq": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "pruned",
+                  "ahead"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "seq",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "run.started"
+                ]
+              },
+              "taskId": {
+                "type": "string"
+              },
+              "runId": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "setup",
+                  "awaiting_setup",
+                  "triage",
+                  "awaiting_answers",
+                  "awaiting_approval",
+                  "test_design",
+                  "awaiting_test_check",
+                  "implementing",
+                  "escalated",
+                  "paused_rate_limit",
+                  "verifying",
+                  "e2e",
+                  "awaiting_design",
+                  "delivering",
+                  "ci_watch",
+                  "evidence",
+                  "awaiting_ship",
+                  "shipping",
+                  "reviewing_memory",
+                  "closed",
+                  "archived",
+                  "reviewing",
+                  "addressing",
+                  "pr_watch"
+                ]
+              },
+              "attempt": {
+                "type": "integer"
+              },
+              "engine": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "claude:opus",
+                  "claude:sonnet",
+                  "claude:haiku",
+                  "codex:sol",
+                  "codex:luna",
+                  "openai:sol",
+                  "openai:luna",
+                  "jev",
+                  null
+                ]
+              },
+              "startedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "taskId",
+              "runId",
+              "stage",
+              "attempt",
+              "engine",
+              "startedAt"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "run.ended"
+                ]
+              },
+              "taskId": {
+                "type": "string"
+              },
+              "runId": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "setup",
+                  "awaiting_setup",
+                  "triage",
+                  "awaiting_answers",
+                  "awaiting_approval",
+                  "test_design",
+                  "awaiting_test_check",
+                  "implementing",
+                  "escalated",
+                  "paused_rate_limit",
+                  "verifying",
+                  "e2e",
+                  "awaiting_design",
+                  "delivering",
+                  "ci_watch",
+                  "evidence",
+                  "awaiting_ship",
+                  "shipping",
+                  "reviewing_memory",
+                  "closed",
+                  "archived",
+                  "reviewing",
+                  "addressing",
+                  "pr_watch"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "paused",
+                  "aborted"
+                ]
+              },
+              "outcome": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "taskId",
+              "runId",
+              "stage",
+              "status",
+              "outcome",
+              "endedAt"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "inbox.changed",
+                  "notices.changed",
+                  "floor.changed",
+                  "backlog.changed",
+                  "tickets.changed",
+                  "compliance.changed",
+                  "economy.changed",
+                  "repos.changed"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "jira.changed"
+                ]
+              },
+              "site": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "site"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "slack.changed"
+                ]
+              },
+              "workspace": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "workspace"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
                   "settings.changed"
                 ]
               },
@@ -3141,6 +3458,63 @@
             "required": [
               "type",
               "id"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "budgets.changed"
+                ]
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "ticket",
+                  "project",
+                  "day",
+                  "repo"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "scope",
+              "id"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "job.changed"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "done",
+                  "failed",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "state"
             ]
           }
         ],
@@ -11574,6 +11948,12 @@
           "path": {
             "type": "string"
           },
+          "name": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
           "label": {
             "type": "string"
           },
@@ -11589,6 +11969,8 @@
           "stageRunId",
           "kind",
           "path",
+          "name",
+          "href",
           "label",
           "sha256",
           "createdAt"
@@ -14822,6 +15204,31 @@
           }
         },
         "additionalProperties": false
+      },
+      "LogLine": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "description": "The line's number in its log, from 1; the same live and kept"
+          },
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was written; null for a log kept before lines had a time"
+          },
+          "text": {
+            "type": "string",
+            "description": "Redacted with the machine's secrets, the repository's and the run's own"
+          }
+        },
+        "required": [
+          "n",
+          "at",
+          "text"
+        ]
       }
     },
     "parameters": {}
@@ -17225,7 +17632,7 @@
           "Events"
         ],
         "summary": "Live updates over Server-Sent Events",
-        "description": "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.closed`, `task.shipped`, `stage.started`, `budget.alert`, `github.prs`, `github.prs.all`, `slack.items`. `ready` (data `{}`) follows the replay, and `ping` (data `{}`) every 15 seconds keeps the connection alive. `since` replays the task changes past that sequence number first, `source` keeps one source's tasks, `names` keeps the cards' diagram events of those names.",
+        "description": "A `text/event-stream`. Each event's `event:` is the message type and its `data:` the message as JSON (`StreamMessage`): `task.updated` (task, seq), `task.deleted` (id, seq), `task.event`, `task.metrics`, `task.closed`, `task.shipped`, `stage.started`, `budget.alert`, `github.prs`, `github.prs.all`, `slack.items`; `entity.updated` and `entity.deleted` (planner entities, on the tasks' cursor), `run.started`, `run.ended`, and the `*.changed` invalidations (live only). `reset` (seq, reason) comes before `ready` in place of the replay when `since` is older than what was pruned or ahead of the sequence: read everything again and go on from its `seq`. `ready` (data `{}`) follows the replay, and `ping` (data `{}`) every 15 seconds keeps the connection alive. `since` replays the task changes past that sequence number first, `source` keeps one source's tasks, `names` keeps the cards' diagram events of those names, `areas` keeps the messages of those areas.",
         "parameters": [
           {
             "schema": {
@@ -17246,6 +17653,17 @@
             "required": false,
             "description": "Keep only the tasks of one source kind",
             "name": "source",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated areas to keep, of tasks, runs, planner, metrics, budgets, github, slack, jira, inbox, notices, floor, backlog, tickets, compliance, economy, repos, settings, credentials, jobs; `reset`, `ready` and `ping` always pass",
+              "example": "tasks,runs,planner"
+            },
+            "required": false,
+            "description": "Comma-separated areas to keep, of tasks, runs, planner, metrics, budgets, github, slack, jira, inbox, notices, floor, backlog, tickets, compliance, economy, repos, settings, credentials, jobs; `reset`, `ready` and `ping` always pass",
+            "name": "areas",
             "in": "query"
           },
           {
@@ -24338,10 +24756,18 @@
           "Tasks"
         ],
         "summary": "Every task",
-        "description": "Every card, with its usage, clocks and glance.",
+        "description": "Every card, with its usage, clocks and glance. `X-Luna-Seq` is the sequence number to stream from after this read (`GET /events?since=`).",
         "responses": {
           "200": {
             "description": "The tasks",
+            "headers": {
+              "X-Luna-Seq": {
+                "description": "The last sequence number when the list was read",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -26368,6 +26794,7 @@
           "Tasks"
         ],
         "summary": "Edit a task",
+        "description": "With `If-Match` (the `seq` the edit was made on, a bare decimal), a field the edit names that changed since is 409 `stale_seq`, with the task as it is now in `current`.",
         "parameters": [
           {
             "schema": {
@@ -26379,6 +26806,17 @@
             "description": "The task's id (a UUID)",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The `seq` the edit was made on, as a bare decimal",
+              "example": "4182"
+            },
+            "required": false,
+            "description": "The `seq` the edit was made on, as a bare decimal",
+            "name": "if-match",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -38713,7 +39151,1124 @@
             }
           },
           "428": {
-            "description": "The request misses `If-Match`, `gate` or a key (`precondition_required`)",
+            "description": "A new route's precondition is missing: `If-Match`, `gate` or `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/runs/{runId}/logs": {
+      "get": {
+        "operationId": "listRunLogs",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "A run's logs",
+        "description": "The run's own (`main`), the host's checks (`checks`) and one for each sub-run it started, by name.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "A stage run of the task (`stageRuns[].id`)"
+            },
+            "required": true,
+            "description": "A stage run of the task (`stageRuns[].id`)",
+            "name": "runId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "log": {
+                            "type": "string"
+                          },
+                          "live": {
+                            "type": "boolean",
+                            "description": "Its container is running now"
+                          }
+                        },
+                        "required": [
+                          "log",
+                          "live"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "logs"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/runs/{runId}/log": {
+      "get": {
+        "operationId": "readRunLog",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "A page of a run's log",
+        "description": "From line `from` (1 without it), at most `limit` lines (1000). `next` is where to read on; null at the end of a log that ended. A run that kept none is 404 `no_log`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "A stage run of the task (`stageRuns[].id`)"
+            },
+            "required": true,
+            "description": "A stage run of the task (`stageRuns[].id`)",
+            "name": "runId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The first line's number"
+            },
+            "required": false,
+            "description": "The first line's number",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The most lines, 1 to 1000"
+            },
+            "required": false,
+            "description": "The most lines, 1 to 1000",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Which of the run's logs (`GET …/logs`): `main` without it",
+              "example": "plan-2"
+            },
+            "required": false,
+            "description": "Which of the run's logs (`GET …/logs`): `main` without it",
+            "name": "log",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lines",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LogLine"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "lines",
+                    "next"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/runs/{runId}/log/stream": {
+      "get": {
+        "operationId": "streamRunLog",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "A run's log as it is written",
+        "description": "A `text/event-stream`: each `line` event has `id: <n>` and a `LogLine`; `ping` keeps the connection alive, and `end` closes it. It resumes after `Last-Event-ID`, else after `after`. The container is followed only while the stream is read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "A stage run of the task (`stageRuns[].id`)"
+            },
+            "required": true,
+            "description": "A stage run of the task (`stageRuns[].id`)",
+            "name": "runId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "As `Last-Event-ID`, for a client that cannot send it"
+            },
+            "required": false,
+            "description": "As `Last-Event-ID`, for a client that cannot send it",
+            "name": "after",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Which of the run's logs (`GET …/logs`): `main` without it",
+              "example": "plan-2"
+            },
+            "required": false,
+            "description": "Which of the run's logs (`GET …/logs`): `main` without it",
+            "name": "log",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The number of the last line received"
+            },
+            "required": false,
+            "description": "The number of the last line received",
+            "name": "last-event-id",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The event stream",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogLine"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/artifacts/{artifactId}": {
+      "get": {
+        "operationId": "readArtifact",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "An artifact's bytes",
+        "description": "The file an artifact's row names, found by the row alone. A download with `nosniff` and a sandboxed policy, whatever it is.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "artifactId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One byte range",
+              "example": "bytes=0-1023"
+            },
+            "required": false,
+            "description": "One byte range",
+            "name": "range",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, always a download",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The range asked for",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "A range the file does not have (`range_not_satisfiable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/evidence": {
+      "get": {
+        "operationId": "listEvidence",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "The files of the task's evidence pack",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The files the machine keeps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sha": {
+                      "type": "string"
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "index": {
+                            "type": "integer"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "href": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "index",
+                          "kind",
+                          "name",
+                          "label",
+                          "href"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "sha",
+                    "files"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/evidence/{sha}/{index}": {
+      "get": {
+        "operationId": "readEvidence",
+        "tags": [
+          "Runs"
+        ],
+        "summary": "An evidence file's bytes",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The pack's commit"
+            },
+            "required": true,
+            "description": "The pack's commit",
+            "name": "sha",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The file's place in the pack"
+            },
+            "required": true,
+            "description": "The file's place in the pack",
+            "name": "index",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "One byte range",
+              "example": "bytes=0-1023"
+            },
+            "required": false,
+            "description": "One byte range",
+            "name": "range",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, always a download",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The range asked for",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "A range the file does not have (`range_not_satisfiable`)",
             "content": {
               "application/json": {
                 "schema": {

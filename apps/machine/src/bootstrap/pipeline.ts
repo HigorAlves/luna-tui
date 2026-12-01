@@ -24,7 +24,7 @@ import { botThread, repliesAllowed } from "./replies.ts";
 import type { Machine } from "./machine.ts";
 
 /** Sets `pipeline`, `replies`, `jiraSync` and `slaClocks` on the machine as it goes: what it recovers is already streamed and answered by them. */
-export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "jiraExpiry">> {
+export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "jiraExpiry" | "serialize">> {
   const { config, db, policies, telemetry, decisionTruth, github, bus, watcher, factProposer, economy, graph, raiseAlert, engineBudgets, buildDecisions, jiraApi, slackApi, repoMap, agentDeps, shipGateProbe, runnerFor } = m;
 
   const METRICS_DEBOUNCE_MS = 2_000;
@@ -174,5 +174,6 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   const recovered = await m.pipeline.recover();
   if (recovered > 0) console.log(`escalated ${recovered} task(s) left mid-stage by the last run`);
   m.pipeline.startSupervisor(SUPERVISOR_MS);
-  return { channelClaims, jiraExpiry };
+  const serialize: Machine["serialize"] = async (row) => toTask(row, await m.pipeline.taskUsage(row.id), await m.slaClocks.for(row), await m.pipeline.glance(row.id));
+  return { channelClaims, jiraExpiry, serialize };
 }

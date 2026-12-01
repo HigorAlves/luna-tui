@@ -12,7 +12,6 @@ import { similarCards } from "../application/size-estimate.ts";
 import { splitDepth } from "../application/split-depth.ts";
 import { currentTask } from "../application/task-scope.ts";
 import { OVERHEAD_PACKS } from "../domain/economy/ledger.ts";
-import { machineSecrets } from "./machine-secrets.ts";
 import { mcpFactory } from "./mcp.ts";
 import { buildPackRuns } from "./stages.ts";
 import type { Machine } from "./machine.ts";
@@ -41,7 +40,7 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
     telemetry,
     decisions: decisionLog,
     // The machine's own credential values are redacted from a stored context, beside the token shapes.
-    secrets: () => machineSecrets(config, process.env, homedir(), m.serviceCredentials.secrets()),
+    secrets: m.secretsNow,
     // What the call's repository lets the machine keep: its `learning` section, by the card's repository (a call that names no card keeps the defaults).
     learning: m.learningOf,
     // A usage limit moves a call to a fallback engine, never to one whose window the pipeline holds.

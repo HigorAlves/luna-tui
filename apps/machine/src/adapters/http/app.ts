@@ -47,6 +47,7 @@ import { swaggerUI } from "@hono/swagger-ui";
 import { HTTPException } from "hono/http-exception";
 import { conformanceOn, responseConformance, violations } from "./openapi/conformance.ts";
 import { createOpenApiRouter } from "./openapi/router.ts";
+import { HttpProblem, problemOf } from "./problem.ts";
 import { BadRequest, CLIENT_CLOSED, body, fail, githubRefusal, type RouteDeps } from "./routes/kit.ts";
 import { CORE_ROUTES } from "./routes/index.ts";
 import { GitHubError } from "../../application/github.ts";
@@ -157,6 +158,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
       const answer = area.onError?.(error, c);
       if (answer) return answer;
     }
+    if (error instanceof HttpProblem) return problemOf(c, error);
     if (error instanceof TaskNotFoundError) return fail(c, 404, "not_found", error.message);
     if (error instanceof TransitionError) return fail(c, 409, "invalid_transition", error.message);
     if (error instanceof ConfigRebuildError) return fail(c, 409, "config_changed", error.message);

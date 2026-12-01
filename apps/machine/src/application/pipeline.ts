@@ -11,7 +11,7 @@ import type { DataSource } from "typeorm";
 
 import type { RestartPolicy } from "../config.ts";
 import type { ShipGateProbe } from "./ship-gate-probe.ts";
-import type { NewTaskRow, TaskChange, TaskStore } from "./task-store.ts";
+import type { NewTaskRow, StreamChange, TaskStore } from "./task-store.ts";
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
 import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
@@ -74,7 +74,10 @@ export { NoGateToHoldError };
 import { TRANSIENT_BACKOFF_MS, TRANSIENT_RETRIES, transientCause, transientError } from "../domain/transient.ts";
 import { wait } from "../domain/backoff.ts";
 import { type OwnersFound, type OwnersState, applyRiskOverride, approvalRule, outsideSatisfied, ownersStateOf, ruleFiles, sameName } from "../domain/approvers.ts";
-import { bareLink } from "../domain/jira-link.ts";
+import { bareLink, sameLink } from "../domain/jira-link.ts";
+import { requireFresh } from "../domain/field-seq.ts";
+import { canonicalJson } from "../domain/canonical-json.ts";
+export { canonicalJson };
 import { findJiraKey, issueUrl } from "./jira.ts";
 
 export { ApproverRequiredError, CoverageGapsError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "../domain/task.ts";
@@ -86,13 +89,6 @@ export function resetSeconds(value: unknown): number | null {
   if (/^\d+(\.\d+)?$/.test(value.trim())) return Number(value);
   const parsed = Date.parse(value);
   return Number.isNaN(parsed) ? null : Math.floor(parsed / 1000);
-}
-
-/** JSON with every object's keys sorted, so two bodies that differ only in key order hash alike. */
-export function canonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v,
-  );
 }
 
 /** The entry contract's fields a work order may carry; part of its hash only when it carries them, so a key stored before still matches. */
@@ -808,9 +804,10 @@ export class Pipeline {
     return this.store.findTaskByJiraKey(key);
   }
 
-  /** Replaces the task's Jira link (null unlinks). The caller logs why. */
+  /** Replaces the task's Jira link (null unlinks). The caller logs why. A link that differs only in when it was read is not written: the row keeps its place in the sequence. */
   async setJira(id: string, jira: JiraLink | null): Promise<TaskRow> {
-    await this.get(id);
+    const task = await this.get(id);
+    if (sameLink(task.jira, jira)) return task;
     await this.store.updateTask(id, { jira });
     return this.get(id);
   }
@@ -1168,8 +1165,11 @@ export class Pipeline {
     patch: { title?: string; description?: string; criteria?: string[]; repoPath?: string | null;
       source?: TaskSource | null;
     },
+    /** The sequence number the edit was made on: a field it names that changed since is a `StaleSeqError`. */
+    ifMatch: number | null = null,
   ): Promise<TaskRow> {
     const fields = await this.store.withTaskLock(id, async (task, tx) => {
+      requireFresh(task, Object.entries(patch).filter(([, value]) => value !== undefined).map(([field]) => field), ifMatch);
       const { source, ...rest } = patch;
       if (source !== undefined && !sameSource(source, task.source)) throw new SourceImmutableError(id);
       const moved = rest.repoPath !== undefined && rest.repoPath !== task.repoPath;
@@ -1416,8 +1416,8 @@ export class Pipeline {
     return this.store.deleteTask(id);
   }
 
-  /** Every task changed and every task deleted after the sequence number `since`, oldest first; `sourceKind` keeps one source's. */
-  changesSince(since: number, sourceKind: string | null = null): Promise<TaskChange[]> {
+  /** Every task and planner entity changed or deleted after the sequence number `since`, oldest first; `sourceKind` keeps one source's tasks. */
+  changesSince(since: number, sourceKind: string | null = null): Promise<StreamChange[]> {
     return this.store.changesSince(since, sourceKind);
   }
 

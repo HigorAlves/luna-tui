@@ -7,7 +7,7 @@ import {
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
-import { errorResponses, expectSame, jsonBody, jsonContent, type Same, TaskIdParams } from "../openapi/schemas.ts";
+import { IfMatchHeader, errorResponses, expectSame, jsonBody, jsonContent, type Same, TaskIdParams } from "../openapi/schemas.ts";
 import { TaskSchema } from "../openapi/task.schema.ts";
 
 const TAGS = ["Tasks"];
@@ -60,7 +60,7 @@ export const TaskEventSchema = z
 expectSame<Same<z.infer<typeof TaskEventSchema>, TaskEvent>>();
 
 export const ArtifactSchema = z
-  .object({ id: z.string(), stageRunId: z.string(), kind: ArtifactKind, path: z.string(), label: z.string(), sha256: z.string(), createdAt: z.string() })
+  .object({ id: z.string(), stageRunId: z.string(), kind: ArtifactKind, path: z.string(), name: z.string(), href: z.string(), label: z.string(), sha256: z.string(), createdAt: z.string() })
   .openapi("Artifact");
 expectSame<Same<z.infer<typeof ArtifactSchema>, Artifact>>();
 
@@ -153,8 +153,11 @@ export const listTasksRoute = createRoute({
   path: "/tasks",
   tags: TAGS,
   summary: "Every task",
-  description: "Every card, with its usage, clocks and glance.",
-  responses: { 200: jsonContent(z.array(TaskSchema), "The tasks"), ...errorResponses() },
+  description: "Every card, with its usage, clocks and glance. `X-Luna-Seq` is the sequence number to stream from after this read (`GET /events?since=`).",
+  responses: {
+    200: { ...jsonContent(z.array(TaskSchema), "The tasks"), headers: { "X-Luna-Seq": { description: "The last sequence number when the list was read", schema: { type: "integer" as const } } } },
+    ...errorResponses(),
+  },
 });
 
 export const createTaskRoute = createRoute({
@@ -194,7 +197,8 @@ export const updateTaskRoute = createRoute({
   path: "/tasks/{id}",
   tags: TAGS,
   summary: "Edit a task",
-  request: { params: TaskIdParams, ...jsonBody(UpdateTaskInput) },
+  description: "With `If-Match` (the `seq` the edit was made on, a bare decimal), a field the edit names that changed since is 409 `stale_seq`, with the task as it is now in `current`.",
+  request: { params: TaskIdParams, headers: IfMatchHeader, ...jsonBody(UpdateTaskInput) },
   responses: { 200: taskResponse("The task after the edit"), ...changes },
 });
 

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 
 import { createGitHub, movedMessage } from "../adapters/github/octokit.ts";
 import { createJira } from "../adapters/jira/rest.ts";
+import { PgIdempotencyStore } from "../adapters/persistence/idempotency-store.ts";
 import { pgSettings } from "../adapters/persistence/settings-store.ts";
 import { type BoundFetchOptions, boundFetch } from "../adapters/settings/bound-fetch.ts";
 import { credentialFiles } from "../adapters/settings/credential-files.ts";
@@ -104,10 +105,10 @@ export function livePorts(credentials: ServiceCredentials, options: LiveOptions 
 }
 export type LivePorts = ReturnType<typeof livePorts>;
 
-export async function buildLive(m: Machine): Promise<Pick<Machine, "settings" | "serviceCredentials" | "live">> {
+export async function buildLive(m: Machine): Promise<Pick<Machine, "settings" | "serviceCredentials" | "live" | "idempotency">> {
   const { config, db } = m;
   const serviceCredentials = new ServiceCredentials({ store: credentialFiles(config.credentialsDir), given: environmentCredentials(config), identify: identify(m.seams), mint: randomUUID });
   const settings = new Settings(pgSettings(db));
   await settings.open((area) => decided(serviceCredentials, area));
-  return { settings, serviceCredentials, live: livePorts(serviceCredentials, m.seams) };
+  return { settings, serviceCredentials, live: livePorts(serviceCredentials, m.seams), idempotency: new PgIdempotencyStore(db) };
 }
