@@ -102,6 +102,8 @@ export interface PrActivity {
   state: string | null;
   at: string;
   url: string | null;
+  /** The review this belongs to: a review's own id, a review comment's `pull_request_review_id`; null for a conversation comment (and absent when GitHub does not say). */
+  reviewId?: string | null;
 }
 
 /** A submitted review: who, its state, the commit it was given on (when GitHub says) and when. */

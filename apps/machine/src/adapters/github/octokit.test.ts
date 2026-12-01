@@ -591,6 +591,20 @@ describe("OctokitGitHub: shipping", () => {
     expect(all).toHaveLength(1);
   });
 
+  it("keeps a review given at the moment `since` names (its summary is read), and ties each review comment to its review", async () => {
+    const user = (login: string) => ({ login, type: "User" });
+    const { github } = stub({
+      "issues.listComments": [],
+      "pulls.listReviewComments": [{ id: 31, user: user("bo"), author_association: "MEMBER", body: "rename", created_at: "2026-11-04T10:03:00Z", html_url: "u", pull_request_review_id: 77 }],
+      "pulls.listReviews": [
+        { id: 77, user: user("bo"), author_association: "MEMBER", body: "I left some comments", state: "COMMENTED", submitted_at: "2026-11-04T10:03:00Z", html_url: "r" },
+        { id: 70, user: user("bo"), author_association: "MEMBER", body: "earlier", state: "COMMENTED", submitted_at: "2026-11-04T10:02:59Z", html_url: "r0" },
+      ],
+    });
+    const out = await github.prActivity("o/a", 7, "2026-11-04T10:03:00Z");
+    expect(out.map((a) => [a.id, a.reviewId]).sort()).toEqual([["review:77", "77"], ["review_comment:31", "77"]]);
+  });
+
   it("reads each thread comment with its author's association", async () => {
     const { github, calls } = stub({ graphql: { repository: { pullRequest: { reviewThreads: { nodes: [{ id: "T1", isResolved: false, path: "a.ts", line: 3, comments: { nodes: [{ author: { login: "bo" }, authorAssociation: "MEMBER", body: "x", createdAt: "t" }, { author: null, body: "y", createdAt: "t2" }] } }] } } } } });
     expect(await github.prThreads("o/a", 3)).toEqual([{ id: "T1", path: "a.ts", line: 3, resolved: false, outdated: false, originalLine: null, originalCommit: null, comments: [{ author: "bo", body: "x", at: "t", association: "MEMBER" }, { author: "ghost", body: "y", at: "t2", association: null }] }]);
