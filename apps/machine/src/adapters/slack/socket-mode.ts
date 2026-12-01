@@ -102,6 +102,8 @@ export class SocketMode {
       void this.reconnect();
       return;
     }
+    // Stopped while the address was being asked for: a credential that changed must not leave the old socket open.
+    if (this.stopped) return;
     const connect = this.options.connect ?? ((u: string) => new WebSocket(u) as unknown as SocketLike);
     const socket = connect(url);
     this.socket = socket;

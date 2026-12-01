@@ -243,9 +243,9 @@ export const SlackTriageRunsSchema = z
   .openapi("SlackTriageRuns");
 expectSame<Same<z.infer<typeof SlackTriageRunsSchema>, SlackTriageRuns>>();
 
-const UsergroupsSchema = z.array(z.object({ id: z.string(), handle: z.string().openapi({ description: "Without the `@`" }), name: z.string() }).openapi("Usergroup"));
+const UsergroupsSchema = z.array(z.object({ workspace: z.string().optional(), id: z.string(), handle: z.string().openapi({ description: "Without the `@`" }), name: z.string() }).openapi("Usergroup"));
 expectSame<Same<z.infer<typeof UsergroupsSchema>, Awaited<ReturnType<SlackInboxPort["usergroups"]>>>>();
-const ChannelsSchema = z.array(z.object({ id: z.string(), name: z.string(), kind: ChannelKind }).openapi("SlackChannel"));
+const ChannelsSchema = z.array(z.object({ workspace: z.string().optional(), id: z.string(), name: z.string(), kind: ChannelKind }).openapi("SlackChannel"));
 expectSame<Same<z.infer<typeof ChannelsSchema>, Awaited<ReturnType<SlackInboxPort["channels"]>>>>();
 
 // ── Params and query ──

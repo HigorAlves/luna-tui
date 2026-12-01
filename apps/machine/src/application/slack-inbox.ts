@@ -62,14 +62,14 @@ import type { TaskRow } from "../domain/task.ts";
 import { ChannelClaims } from "./channel-claims.ts";
 import { type Assessed, CATEGORY } from "./conversation-machine.ts";
 import type { ConversationActions } from "./conversation-actions.ts";
-import { type Tap, SlackRefusedError, SlackSender, standingOf } from "./slack-send.ts";
+import { type Tap, SlackRefusedError, SlackSender, outcomeUnknown, standingOf } from "./slack-send.ts";
 import { draftHash, type ConversationDrafts } from "./conversation-drafts.ts";
 import type { ConversationTruth } from "./conversation-truth.ts";
 import { settled as threadQuiet } from "../domain/ticket-scope.ts";
 import type { NewTask } from "./pipeline.ts";
 import { type ChannelInfo, type Conversation, type RawMessage, type Slack, SlackError, type SlackMe, type Usergroup, messageOf } from "./slack.ts";
 import type { SlackWorkspaceStore } from "./slack-workspaces.ts";
-import type { SlackStore } from "./slack-store.ts";
+import type { SlackMetricRow, SlackStore } from "./slack-store.ts";
 import { type TriageItem, TriageRunError, type Triager } from "./slack-triage.ts";
 import { Ticker } from "./ticker.ts";
 
@@ -250,6 +250,47 @@ const realFiles: NonNullable<SlackInboxOptions["files"]> = {
   },
 };
 
+/** How fast the person answers, over each workspace's rows against that workspace's own reply clocks. `wireSla` is what the answer shows as the clocks. */
+export function slackMetrics(since: Date, groups: Array<{ rows: SlackMetricRow[]; sla: SlaTargets }>, wireSla: SlackSnapshot["sla"]): SlackMetrics {
+  const zero = (): Record<SlackPriority, number> => ({ P0: 0, P1: 0, P2: 0, P3: 0 });
+  const items = zero();
+  const replied = zero();
+  const withinSla = zero();
+  const seconds: Record<SlackPriority, number[]> = { P0: [], P1: [], P2: [], P3: [] };
+  let withinHour = 0;
+  const days = new Map<string, { items: number; replied: number }>();
+  for (const { row, sla } of groups.flatMap((g) => g.rows.map((row) => ({ row, sla: g.sla })))) {
+    const day = row.arrivedAt.slice(0, 10);
+    const d = days.get(day) ?? { items: 0, replied: 0 };
+    d.items++;
+    if (row.priority) items[row.priority]++;
+    if (row.repliedAt) {
+      d.replied++;
+      const s = (new Date(row.repliedAt).getTime() - new Date(row.ts).getTime()) / 1000;
+      if (s < 3600) withinHour++;
+      if (row.priority) {
+        if (row.expectsReply) {
+          replied[row.priority]++;
+          const target = sla[row.priority];
+          if (target !== null && s <= target) withinSla[row.priority]++;
+        }
+        seconds[row.priority].push(s);
+      }
+    }
+    days.set(day, d);
+  }
+  return {
+    since: since.toISOString(),
+    items,
+    replied,
+    withinHour,
+    withinSla,
+    sla: wireSla,
+    timeToReply: { P0: stats(seconds.P0), P1: stats(seconds.P1), P2: stats(seconds.P2), P3: stats(seconds.P3) },
+    byDay: [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, d]) => ({ day, ...d })),
+  };
+}
+
 /** What one poll gathered before it is written: changed rows, the rows they started from, and which of them need triage. */
 interface Gathered {
   changed: Map<string, SlackItemRow>;
@@ -377,7 +418,12 @@ export class SlackInbox implements SlackInboxPort {
     this.warnedAuth = false;
   }
 
-  /** The area was switched off, or on again, or the interval changed. */
+  /** Whether Socket Mode is on for this workspace: the snapshot reports its state. */
+  set socketOn(on: boolean) {
+    this.options.socketToken = on ? "on" : null;
+  }
+
+  /** The interval of the settings. */
   set pollEvery(ms: number) {
     this.options.intervalMs = ms;
     if (this.backoffUntil <= this.now().getTime()) this.nextDelayMs = ms;
@@ -412,7 +458,7 @@ export class SlackInbox implements SlackInboxPort {
   }
 
   /** Whether a draft is on a thread of this inbox's workspace. */
-  private readonly owns = (draft: { workspace?: string }): boolean => (draft.workspace ?? null) === (this.options.workspace?.id ?? null);
+  private readonly owns = (draft: { workspace?: string }): boolean => (draft.workspace || null) === (this.options.workspace?.id || null);
 
   private async isPrivate(thread: string): Promise<boolean> {
     const row = await this.get(thread).catch(() => null);
@@ -1365,7 +1411,7 @@ export class SlackInbox implements SlackInboxPort {
       if (this.options.workspace) await this.whoAmI();
       await this.sender.postMessage(tap, row.channel.id, `${nudge ? `<@${row.author.id}> ` : ""}${outward}`, threadTs);
     } catch (error) {
-      if (claimed) await drafts!.release(claimed.id).catch(() => {});
+      if (claimed && !outcomeUnknown(error)) await drafts!.release(claimed.id).catch(() => {});
       throw error;
     }
     const now = this.now();
@@ -1463,44 +1509,14 @@ export class SlackInbox implements SlackInboxPort {
   }
 
   async metrics(since: Date): Promise<SlackMetrics> {
+    const group = await this.metricGroup(since);
+    return slackMetrics(since, [group], toWireSla(group.sla));
+  }
+
+  /** This workspace's part of the figures of several. */
+  async metricGroup(since: Date): Promise<{ rows: SlackMetricRow[]; sla: SlaTargets }> {
     const [rows, { sla }] = await Promise.all([this.options.store.metricRows(since), this.rules()]);
-    const zero = (): Record<SlackPriority, number> => ({ P0: 0, P1: 0, P2: 0, P3: 0 });
-    const items = zero();
-    const replied = zero();
-    const withinSla = zero();
-    const seconds: Record<SlackPriority, number[]> = { P0: [], P1: [], P2: [], P3: [] };
-    let withinHour = 0;
-    const days = new Map<string, { items: number; replied: number }>();
-    for (const row of rows) {
-      const day = row.arrivedAt.slice(0, 10);
-      const d = days.get(day) ?? { items: 0, replied: 0 };
-      d.items++;
-      if (row.priority) items[row.priority]++;
-      if (row.repliedAt) {
-        d.replied++;
-        const s = (new Date(row.repliedAt).getTime() - new Date(row.ts).getTime()) / 1000;
-        if (s < 3600) withinHour++;
-        if (row.priority) {
-          if (row.expectsReply) {
-            replied[row.priority]++;
-            const target = sla[row.priority];
-            if (target !== null && s <= target) withinSla[row.priority]++;
-          }
-          seconds[row.priority].push(s);
-        }
-      }
-      days.set(day, d);
-    }
-    return {
-      since: since.toISOString(),
-      items,
-      replied,
-      withinHour,
-      withinSla,
-      sla: toWireSla(sla),
-      timeToReply: { P0: stats(seconds.P0), P1: stats(seconds.P1), P2: stats(seconds.P2), P3: stats(seconds.P3) },
-      byDay: [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, d]) => ({ day, ...d })),
-    };
+    return { rows, sla };
   }
 
   /** `GET /slack/triage-runs`: the pack's runs since `since`, with the items and cost summed. */

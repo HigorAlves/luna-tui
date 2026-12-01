@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { rulesOf } from "../domain/slack-settings-rules.ts";
 import { MemorySlackStore, MemorySlackWorkspaces, fakeSlack } from "../test/slack.ts";
-import { ConversationDrafts, MemoryDraftStore } from "./conversation-drafts.ts";
+import { ConversationDrafts, MemoryDraftStore, draftHash } from "./conversation-drafts.ts";
 import { NothingToUndoError, SlackInbox, type SlackInboxOptions } from "./slack-inbox.ts";
 import type { RawMessage, SearchHit } from "./slack.ts";
 import { tapOf } from "./slack-send.ts";
@@ -293,6 +293,26 @@ describe("the thread", () => {
     const thread = await w.inbox.thread(item);
     expect(thread.truncated).toBe(true);
     expect([thread.messages.length, thread.messages[0]!.text, thread.messages.at(-1)!.text]).toEqual([200, "m0", "m299"]);
+  });
+});
+
+describe("a send that timed out", () => {
+  it("may have gone out: its draft is not offered again", async () => {
+    const w = world();
+    await w.know();
+    await watchC1(w.store);
+    w.messages.C1 = [msg(T0 - HOUR)];
+    const drafts = new ConversationDrafts(new MemoryDraftStore(), { expiryHours: () => 24, now: () => new Date(w.clock.ms) });
+    const inbox = w.build({ drafts });
+    await inbox.pollOnce();
+    const item = `T1:C1:${tsAt(T0 - HOUR)}`;
+    const draft = await drafts.open({ workspace: "T1", thread: item, channel: "C1", threadTs: tsAt(T0 - HOUR), kind: "reply", text: "On it.", cardId: null, private: false, records: {} });
+    w.slack.postMessage.mockRejectedValue(Object.assign(new Error("timed out"), { name: "TimeoutError" }));
+    await expect(inbox.reply(item, "On it.", TAP, false, { id: draft.id, hash: draftHash("On it.") })).rejects.toThrow("timed out");
+    expect((await drafts.get(draft.id))?.status).toBe("posting");
+    w.clock.ms += 10 * 60_000;
+    await inbox.expireDrafts();
+    expect((await drafts.get(draft.id))?.status).toBe("unknown");
   });
 });
 

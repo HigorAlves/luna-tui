@@ -59,6 +59,8 @@ export interface RawMessage {
 }
 
 export interface Usergroup {
+  /** The team id, in a listing of several workspaces. */
+  workspace?: string;
   id: string;
   /** Without the `@`. */
   handle: string;
@@ -76,6 +78,8 @@ export interface UserInfo {
 }
 
 export interface ChannelInfo {
+  /** The team id, in a listing of several workspaces. */
+  workspace?: string;
   id: string;
   name: string;
   kind: Conversation["kind"];

@@ -31,6 +31,8 @@ const PAGE = 200;
 const MAX_PAGES = 20;
 /** How many pages of one thread are read. */
 const THREAD_PAGES = 5;
+/** A call that hangs is given up: it must not hold its workspace's poll, or the others'. */
+const CALL_TIMEOUT_MS = 30_000;
 /** The longest `Retry-After` waited out inline; past it the call fails as a rate limit and the poller backs off. */
 const MAX_RETRY_WAIT_MS = 5_000;
 
@@ -107,6 +109,7 @@ export function createSlack(token: string, options: WebApiOptions = {}): Slack {
         body,
         // The token goes to slack.com and nowhere a redirect points to.
         redirect: "manual",
+        signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       });
     let response = await request();
     if (response.status === 429) {
@@ -269,7 +272,7 @@ export function createSlack(token: string, options: WebApiOptions = {}): Slack {
       if (!a.file.url_private) throw new SlackError(`files.info: ${name} has no download address`);
       const host = new URL(a.file.url_private).hostname;
       if (!a.file.url_private.startsWith("https://") || !(host === "slack.com" || host.endsWith(".slack.com"))) throw new SlackError(`files.info: ${name} is at ${host}, not a Slack address`);
-      const response = await doFetch(a.file.url_private, { headers: { Authorization: `Bearer ${token}` }, redirect: "manual" });
+      const response = await doFetch(a.file.url_private, { headers: { Authorization: `Bearer ${token}` }, redirect: "manual", signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
       if (!response.ok) throw new SlackError(`download of ${name} answered HTTP ${response.status}`);
       const text = await response.text();
       if (Buffer.byteLength(text) > TEXT_FILE_LIMIT) throw new SlackError(`${name} is over 1 MB`);

@@ -37,6 +37,9 @@ export const tapOfEvent = (event: { kind: string; payload: Record<string, unknow
 /** The two standing switches, each off by default: a repository's `conversation.auto: on`, and the operator's `MACHINE_SLACK_DIGEST_AT`. Called only in `threads.ts` and `slack-inbox.ts`. */
 export const standingOf = (switches: { auto?: boolean; digest?: boolean }): Standing | null => (switches.auto ? ({ reason: "auto" } as Standing) : switches.digest ? ({ reason: "digest" } as Standing) : null);
 
+/** A send that timed out may have gone out: its draft is never offered, or sent, a second time by itself. */
+export const outcomeUnknown = (error: unknown): boolean => error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+
 export interface WriteRecord {
   method: "postMessage" | "mark" | "openDm" | "botPost";
   channel: string;
@@ -80,7 +83,9 @@ export class SlackSender {
       method: "POST",
       headers: { Authorization: `Bearer ${bot.token}`, "Content-Type": "application/json; charset=utf-8" },
       body: JSON.stringify(body),
+      // The token goes to slack.com and nowhere a redirect points to.
       redirect: "manual",
+      signal: AbortSignal.timeout(30_000),
     });
     const answer = (await response.json()) as { ok?: boolean; ts?: string; error?: string };
     if (!answer.ok || typeof answer.ts !== "string") {

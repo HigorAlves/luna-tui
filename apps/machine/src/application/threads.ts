@@ -17,7 +17,7 @@ import type { EventRow, TaskRow } from "../domain/task.ts";
 import type { Pipeline } from "./pipeline.ts";
 import { ShippedEvent, isShippedKind, shippedSummary } from "./ship-loop.ts";
 import type { Slack } from "./slack.ts";
-import { type Authority, SlackSender, standingOf, tapOfEvent } from "./slack-send.ts";
+import { type Authority, SlackSender, outcomeUnknown, standingOf, tapOfEvent } from "./slack-send.ts";
 import type { ConversationDrafts, DraftKind } from "./conversation-drafts.ts";
 import type { SlackStore } from "./slack-store.ts";
 import type { SlackItemRow } from "../domain/slack-item.ts";
@@ -247,7 +247,7 @@ export class ThreadReplies {
     try {
       await sender.postMessage(auth, slack.channel, body, item ? rootTsOf(item.id, slack.ts) : slack.ts);
     } catch (error) {
-      if (claimed) await drafts!.release(claimed.id).catch(() => {});
+      if (claimed && !outcomeUnknown(error)) await drafts!.release(claimed.id).catch(() => {});
       console.warn(`slack post to the source thread failed for task ${taskId}: ${messageOf(error)}`);
       return;
     }
