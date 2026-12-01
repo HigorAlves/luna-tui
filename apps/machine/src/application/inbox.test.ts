@@ -243,6 +243,7 @@ describe("notices", () => {
     await w.inbox.stop();
     const next = world({ store: w.store });
     next.facts.prsReady = false;
+    next.clock.at += 60_000;
     await next.inbox.start();
     next.facts.prsReady = true;
     next.facts.prs = [pr("ci_failed")];
