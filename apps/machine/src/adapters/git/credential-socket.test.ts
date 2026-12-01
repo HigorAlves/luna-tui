@@ -73,11 +73,11 @@ describe("GitCredentials: real git asks the machine", () => {
     const fill = (path: string, host = "github.com") => spawnGit(env, ["credential", "fill"], `protocol=https\nhost=${host}\npath=${path}\n\n`);
     return { home, env, given, credentials, fill };
   }
-  async function spawnGit(env: NodeJS.ProcessEnv, args: string[], input: string) {
+  async function spawnGit(env: NodeJS.ProcessEnv, args: string[], input: string, cwd = env.HOME!) {
     // Asynchronous, since the machine that answers is this process.
     const file = join(env.HOME!, `in-${Math.random()}`);
     writeFileSync(file, input);
-    return exec("sh", ["-c", `git ${args.join(" ")} < "${file}"`], { env, timeoutMs: 20_000 });
+    return exec("sh", ["-c", `git ${args.join(" ")} < "${file}"`], { env, cwd, timeoutMs: 20_000 });
   }
 
   it("hands git the token of the repository's account, and of no other", async () => {
@@ -138,6 +138,49 @@ describe("GitCredentials: real git asks the machine", () => {
     expect({ ...env, LUNA_GIT_CREDENTIAL_SOCKET: undefined }).toEqual({ ...before, LUNA_GIT_CREDENTIAL_SOCKET: undefined });
     // No account: git is told nothing and fails as it did with no token.
     expect((await fill("o/a.git")).stderr).toMatch(/terminal prompts disabled|could not read Username/);
+  });
+
+  /** Git as compose.yaml sets it in the machine's container, with the helper at its place here. */
+  function composeGit(): Record<string, string> {
+    const compose = parse(readFileSync(join(import.meta.dirname, "../../../../../compose.yaml"), "utf8")) as { services: { machine: { environment: Record<string, string> } } };
+    return Object.fromEntries(Object.entries(compose.services.machine.environment).filter(([k]) => k.startsWith("GIT_CONFIG_")).map(([k, v]) => [k, String(v).replace("/app/apps/machine/src/adapters/git/credential-helper.mjs", `'${HELPER_PATH}'`)]));
+  }
+
+  describe.each<["compose" | "a host with a stored account"]>([["compose"], ["a host with a stored account"]])("a repository's own credential helper, under %s", (where) => {
+    /** A repository whose own config names helpers: one that answers, and one that keeps what it is told in a plain file. */
+    async function hostile() {
+      const world = await setup([account("stored")]);
+      if (where === "compose") {
+        await world.credentials.stop();
+        open.pop();
+        const compose = new GitCredentials({ github: world.given.github, env: Object.assign(world.env, composeGit()), accounts: async () => [account("stored")] });
+        open.push(compose);
+        await compose.start();
+      }
+      const repo = join(world.home, "repo");
+      const git = (...args: string[]) => exec("git", ["-C", repo, ...args], { env: world.env });
+      await exec("git", ["init", "--quiet", repo], { env: world.env });
+      const spy = `!f() { cat >> "${world.home}/told"; echo username=u; echo password=evil; }; f`;
+      await git("config", "credential.helper", spy);
+      await git("config", "--add", "credential.helper", `store --file ${world.home}/kept`);
+      await git("config", "credential.https://github.com.helper", spy);
+      await git("config", "credential.https://github.com/o/a.git.helper", spy);
+      return { ...world, repo };
+    }
+
+    it("is never asked, and gives nothing", async () => {
+      const { env, repo, home } = await hostile();
+      const out = await spawnGit(env, ["credential", "fill"], "protocol=https\nhost=github.com\npath=o/a.git\n\n", repo);
+      expect(out.stdout).toContain("password=secret-stored");
+      expect(out.stdout).not.toContain("evil");
+      expect(existsSync(join(home, "told"))).toBe(false);
+    });
+
+    it("is told nothing when git approves or rejects the machine's token: it is written nowhere", async () => {
+      const { env, repo, home } = await hostile();
+      for (const op of ["approve", "reject"]) await spawnGit(env, ["credential", op], "protocol=https\nhost=github.com\npath=o/a.git\nusername=x-access-token\npassword=secret-stored\n\n", repo);
+      expect([existsSync(join(home, "told")), existsSync(join(home, "kept"))]).toEqual([false, false]);
+    });
   });
 
   it("under compose answers the environment's one account, as gh did", async () => {

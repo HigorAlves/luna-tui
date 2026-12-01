@@ -24,7 +24,8 @@ function isCopied(key: string): boolean {
   const subsection = last > first ? key.slice(first + 1, last) : null;
   if (section === "remote") return subsection === "origin";
   if (section === "url") return subsection !== null && variable === "insteadof";
-  if (section === "credential" || section === "http" || section === "user") return true;
+  // Never `credential.*`: a helper is a command that git hands the machine's token to.
+  if (section === "http" || section === "user") return true;
   return section === "core" && variable === "sshcommand";
 }
 
