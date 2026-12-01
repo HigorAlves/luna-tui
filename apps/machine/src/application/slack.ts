@@ -51,6 +51,8 @@ export interface Conversation {
   /** The channel's name; for a DM, the other person's id. */
   name: string;
   kind: "channel" | "group" | "dm" | "mpim";
+  /** Another organization is in it; absent where Slack did not say. */
+  external?: boolean;
 }
 
 /** One message of `conversations.history` / `conversations.replies`. */
@@ -95,6 +97,7 @@ export interface ChannelInfo {
   id: string;
   name: string;
   kind: Conversation["kind"];
+  external?: boolean;
 }
 
 export interface Slack {
@@ -115,6 +118,8 @@ export interface Slack {
   userInfo(id: string): Promise<UserInfo>;
   /** Cached by the adapter. */
   channelInfo(id: string): Promise<ChannelInfo>;
+  /** The ids of who is in a conversation; cached. */
+  members(channel: string): Promise<string[]>;
   permalink(channel: string, ts: string): Promise<string>;
   /** Posts as you; answers the new message's ts. */
   postMessage(channel: string, text: string, threadTs?: string): Promise<string>;
@@ -156,6 +161,7 @@ export function noTokenSlack(): Slack {
     usergroups: refuse,
     userInfo: refuse,
     channelInfo: refuse,
+    members: refuse,
     permalink: refuse,
     postMessage: refuse,
     mark: refuse,

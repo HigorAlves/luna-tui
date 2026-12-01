@@ -127,7 +127,15 @@ export interface SlackItem {
   /** The workspace (team id); null on a row from before several workspaces. */
   workspace?: string | null;
   kind: SlackItemKind;
-  channel: { id: string; name: string; kind: "channel" | "group" | "dm" | "mpim" };
+  channel: {
+    id: string;
+    name: string;
+    kind: "channel" | "group" | "dm" | "mpim";
+    /** Another organization is in it; absent where Slack did not say. */
+    external?: boolean;
+    /** Who is in a group DM, at most twenty; absent where Slack did not say, and elsewhere. */
+    members?: Array<{ id: string; name: string }>;
+  };
   author: SlackUser;
   /** The latest message's text, mrkdwn turned into plain text. */
   text: string;

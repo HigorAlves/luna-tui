@@ -245,6 +245,8 @@ const SWEEP_BUDGET = 40;
 /** Every Nth poll sweeps channels the socket did not flag. */
 const SWEEP_EVERY = 5;
 const TRACKED_THREADS = 20;
+/** The most members of a group DM that its channel names. */
+const MEMBERS_MAX = 20;
 const LISTING_TTL_MS = 10 * 60_000;
 const SEARCH_PAGES = 5;
 /** One read of `conversations.history`, and how many of them one poll spends on one channel that filled up meanwhile. */
@@ -910,7 +912,7 @@ export class SlackInbox implements SlackInboxPort {
         if (matched.length === 0) continue;
         const author = await this.authorOf(m.user, m.botId, on);
         if (author.id === me.id) continue;
-        const channel = isDm ? await this.channelOf(conv.id, conv.name, on) : { id: conv.id, name: conv.name, kind: conv.kind };
+        const channel = isDm ? await this.channelOf(conv.id, conv.name, on) : { id: conv.id, name: conv.name, kind: conv.kind, ...(conv.external === undefined ? {} : { external: conv.external }) };
         const kind: SlackItem["kind"] = isDm ? "dm" : mention ? "mention" : author.isBot ? "automated" : "watch";
         const threadTs = m.threadTs && m.threadTs !== m.ts ? m.threadTs : null;
         const id = this.idOf(conv.id, threadTs ?? m.ts);
@@ -943,7 +945,7 @@ export class SlackInbox implements SlackInboxPort {
       const rest = channels.filter((c) => !due.includes(c)).sort((a, b) => (this.sweptAt.get(a.id) ?? 0) - (this.sweptAt.get(b.id) ?? 0));
       due.push(...rest.slice(0, Math.max(0, SWEEP_BUDGET - due.length)));
     }
-    for (const channel of due) await sweep({ id: channel.id, name: channel.name, kind: channel.kind });
+    for (const channel of due) await sweep({ id: channel.id, name: channel.name, kind: channel.kind, ...(channel.external === undefined ? {} : { external: channel.external }) });
 
     // 4. Reactions the socket queued.
     for (const reaction of reactions) {
@@ -1362,13 +1364,21 @@ export class SlackInbox implements SlackInboxPort {
       const info = await on.slack.channelInfo(id);
       if (info.kind === "dm") {
         const other = await this.authorOf(info.name, null, on);
-        return { id, name: other.name, kind: "dm" };
+        return { id, name: other.name, kind: "dm", ...(info.external === undefined ? {} : { external: info.external }) };
       }
-      return { id, name: info.name, kind: info.kind };
+      const members = info.kind === "mpim" ? await this.membersOf(id, on) : undefined;
+      return { id, name: info.name, kind: info.kind, ...(info.external === undefined ? {} : { external: info.external }), ...(members ? { members } : {}) };
     } catch {
       on.pass.check();
       return { id, name: fallbackName, kind: "channel" };
     }
+  }
+
+  /** Who is in a group DM; undefined where Slack does not say (a token with no such scope). */
+  private async membersOf(id: string, on: Run): Promise<SlackItem["channel"]["members"]> {
+    const ids = await on.slack.members(id).catch(() => null);
+    on.pass.check();
+    return ids ? Promise.all(ids.slice(0, MEMBERS_MAX).map(async (user) => ({ id: user, name: (await this.authorOf(user, null, on)).name }))) : undefined;
   }
 
   private async get(id: string): Promise<SlackItemRow> {

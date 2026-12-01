@@ -61,13 +61,14 @@ const Channel = z.object({
   is_im: z.boolean().optional(),
   is_mpim: z.boolean().optional(),
   is_private: z.boolean().optional(),
+  is_ext_shared: z.boolean().optional(),
 });
 
 const Meta = z.object({ response_metadata: z.object({ next_cursor: z.string().optional() }).optional() });
 
 function toConversation(c: z.infer<typeof Channel>): Conversation {
   const kind = c.is_im ? "dm" : c.is_mpim ? "mpim" : c.is_private ? "group" : "channel";
-  return { id: c.id, name: c.name ?? c.user ?? c.id, kind };
+  return { id: c.id, name: c.name ?? c.user ?? c.id, kind, ...(c.is_ext_shared === undefined ? {} : { external: c.is_ext_shared }) };
 }
 
 function toMessage(m: z.infer<typeof Message>): RawMessage {
@@ -96,6 +97,7 @@ export function createSlack(token: string, options: WebApiOptions = {}): Slack {
   const sleep = options.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const users = new Map<string, Promise<UserInfo>>();
   const channels = new Map<string, Promise<ChannelInfo>>();
+  const memberLists = new Map<string, Promise<string[]>>();
 
   async function call<T extends z.ZodType>(method: string, params: Record<string, string | number | boolean | undefined>, shape: T, as: { token?: string; json?: boolean } = {}): Promise<z.infer<T>> {
     const body = as.json
@@ -241,6 +243,21 @@ export function createSlack(token: string, options: WebApiOptions = {}): Slack {
           },
         );
         channels.set(id, cached);
+      }
+      return cached;
+    },
+
+    members(channel) {
+      let cached = memberLists.get(channel);
+      if (!cached) {
+        cached = call("conversations.members", { channel, limit: 100 }, z.object({ members: z.array(z.string()) })).then(
+          (a) => a.members,
+          (error: unknown) => {
+            memberLists.delete(channel);
+            throw error;
+          },
+        );
+        memberLists.set(channel, cached);
       }
       return cached;
     },

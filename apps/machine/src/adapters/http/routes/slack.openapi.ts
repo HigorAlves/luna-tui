@@ -75,12 +75,19 @@ const SlackTriageSchema = z
   })
   .openapi("SlackTriage");
 
+const SlackChannelSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: ChannelKind,
+  external: z.boolean().optional().openapi({ description: "Another organization is in it; absent where Slack did not say" }),
+  members: z.array(z.object({ id: z.string(), name: z.string() })).optional().openapi({ description: "Who is in a group DM, at most twenty; absent where Slack did not say, and elsewhere" }),
+});
 const CanonicalMessageSchema = z
   .object({
     id: z.string(),
     threadId: z.string(),
     platform: z.literal("slack"),
-    channel: z.object({ id: z.string(), name: z.string(), kind: ChannelKind }),
+    channel: SlackChannelSchema,
     author: SlackUserSchema,
     text: z.string(),
     attachments: z.array(z.object({ id: z.string(), name: z.string(), kind: z.string() })),
@@ -140,7 +147,7 @@ export const SlackItemSchema = z
     id: z.string().openapi({ description: "`<team id>:<channel id>:<message ts>`; for a collapsed thread, the parent's" }),
     workspace: WorkspaceId,
     kind: SlackItemKind,
-    channel: z.object({ id: z.string(), name: z.string(), kind: ChannelKind }),
+    channel: SlackChannelSchema,
     author: SlackUserSchema,
     text: z.string(),
     threadTs: z.string().nullable(),
@@ -225,7 +232,7 @@ export const SlackThreadSchema = z
   .object({
     id: z.string(),
     workspace: z.string().nullable(),
-    channel: z.object({ id: z.string(), name: z.string(), kind: ChannelKind }),
+    channel: SlackChannelSchema,
     threadTs: z.string().nullable(),
     messages: z.array(z.object({ ts: z.string(), at: z.string(), author: SlackUserSchema, text: z.string(), runs: z.array(SlackRunSchema).openapi({ description: "The same text with its formatting, in order; one plain run for a message that held a secret, or that is shown as it was stored" }), files: z.array(z.object({ id: z.string(), name: z.string(), kind: z.string() })), editedAt: z.string().nullable(), mine: z.boolean() })),
     truncated: z.boolean(),

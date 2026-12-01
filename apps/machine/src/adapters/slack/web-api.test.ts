@@ -163,6 +163,24 @@ describe("createSlack", () => {
     expect(world.calls[0]!.auth).toBe("Bearer xapp-1");
   });
 
+  it("says which conversation another organization is in, and nothing where Slack does not say", async () => {
+    const world = fakeSlack({ "users.conversations": { ok: true, channels: [{ id: "C1", name: "eng", is_ext_shared: false }, { id: "C2", name: "vendor", is_ext_shared: true }, { id: "C3", name: "old" }] } });
+    expect(await createSlack("t", { fetch: world.fetch }).conversations(["public_channel"])).toEqual([
+      { id: "C1", name: "eng", kind: "channel", external: false },
+      { id: "C2", name: "vendor", kind: "channel", external: true },
+      { id: "C3", name: "old", kind: "channel" },
+    ]);
+  });
+
+  it("lists a group DM's members once, and asks again after a failure", async () => {
+    const world = fakeSlack({ "conversations.members": [{ ok: false, error: "missing_scope" }, { ok: true, members: ["U1", "U2"] }] });
+    const slack = createSlack("t", { fetch: world.fetch });
+    await expect(slack.members("G1")).rejects.toThrow("missing_scope");
+    expect(await slack.members("G1")).toEqual(["U1", "U2"]);
+    expect(await slack.members("G1")).toEqual(["U1", "U2"]);
+    expect(world.calls.map((c) => c.method)).toEqual(["conversations.members", "conversations.members"]);
+  });
+
   describe("downloadFile", () => {
     const info = (over: Record<string, unknown> = {}) => ({ ok: true, file: { id: "F1", name: "q.md", mimetype: "text/markdown", size: 20, url_private: "https://files.slack.com/files-pri/T-F1/q.md", ...over } });
     /** The fake plus the file host: a GET on the private url answers `body`. */

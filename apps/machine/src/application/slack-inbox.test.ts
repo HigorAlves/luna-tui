@@ -1261,3 +1261,31 @@ async function fold(): Promise<SlackItemRow> {
     repliedAt: null,
   };
 }
+
+describe("what a channel says of itself", () => {
+  const group = (members: () => Promise<string[]>) => {
+    const w = setup({});
+    w.slack.conversations.mockImplementation(async (types: string[]) => (types.includes("im") ? [{ id: "G1", name: "mpdm-higor--marta-1", kind: "mpim" as const, external: false }] : [{ id: "C1", name: "eng", kind: "channel" as const, external: true }]));
+    w.slack.channelInfo.mockImplementation(async (id: string) => (id === "G1" ? { id, name: "mpdm-higor--marta-1", kind: "mpim" as const, external: false } : { id, name: "eng", kind: "channel" as const, external: true }));
+    w.slack.history.mockImplementation(async (channel: string) => [{ ts: ts(5), user: "U2", botId: null, text: channel === "G1" ? "hi all" : "<@U1> hi", subtype: null, threadTs: null, replyCount: 0, latestReply: null, files: [], editedTs: null }]);
+    (w.slack as unknown as Record<string, unknown>).members = members;
+    return w;
+  };
+  const channelOf = (w: ReturnType<typeof setup>, id: string) => [...w.store.rows.values()].find((row) => row.channel.id === id)?.channel;
+
+  it("is whether another organization is in it, and who is in a group DM, the person left in", async () => {
+    const w = group(async () => ["U1", "U2"]);
+    await w.inbox.pollOnce();
+    expect(channelOf(w, "C1")).toEqual({ id: "C1", name: "eng", kind: "channel", external: true });
+    expect(channelOf(w, "G1")).toMatchObject({ kind: "mpim", external: false, members: [{ id: "U1" }, { id: "U2", name: expect.any(String) }] });
+  });
+
+  it("is no members where Slack does not say, and at most twenty", async () => {
+    const none = group(async () => Promise.reject(new Error("missing_scope")));
+    await none.inbox.pollOnce();
+    expect(channelOf(none, "G1")).not.toHaveProperty("members");
+    const many = group(async () => Array.from({ length: 40 }, (_, i) => `U${i + 10}`));
+    await many.inbox.pollOnce();
+    expect(channelOf(many, "G1")?.members).toHaveLength(20);
+  });
+});
