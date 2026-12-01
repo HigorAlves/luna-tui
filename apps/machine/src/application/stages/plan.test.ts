@@ -1333,6 +1333,43 @@ describe("a re-plan's test design keeps the approved scenarios", () => {
     expect(first.plan?.cases).toEqual([expect.objectContaining({ id: "S1", when: "it is opened", then: "nothing panics" })]);
   });
 
+  const scenario = (id: string, ref: string, text: string) => ({ id, title: text, criterion: null, criterion_ref: ref, type: "happy", given: "g", when: `when ${text}`, then: `then ${text}`, approach: text, layer: "unit" });
+  const round = (cases: object[], extra: object = {}): StageResult => ({ outcome: "pass", detail: { cases, ...extra } }) as never;
+  const gateOf = (criteria: string[], cases: object[], over: object = {}) => ({ id: "a", taskId: "t", kind: "awaiting_approval", decision: "approved", reason: null, response: null, createdAt: new Date(0), decidedAt: new Date(0), requested: { criteria, cases }, ...over }) as never;
+
+  it("keeps the approved scenarios a round does not repeat, so a partial answer loses none", async () => {
+    const approved = gateOf(["no panic"], [scenario("S1", "C1", "a")]);
+    const { run } = setup({ test_design: [round([scenario("S2", "C2", "b")])] });
+    const detail = (await run(context({ approvals: [approved], replan } as never))).detail as { cases: { id: string }[]; coverageReport: { gaps: string[] } };
+    expect(detail.cases.map((c) => c.id)).toEqual(["S1", "S2"]);
+    expect(detail.coverageReport.gaps).toEqual([]);
+  });
+
+  it("starts from the newest approved plan that had a scenario for each criterion, not only the last one", async () => {
+    const { run, calls } = setup({ test_design: [round([])] });
+    await run(context({ approvals: [gateOf(["no panic", "stays selected"], [scenario("S1", "C1", "a"), scenario("S2", "C2", "b")]), gateOf(["no panic", "stays selected"], [scenario("S3", "C2", "b2")])], replan } as never));
+    expect((calls.find((c) => c.pack === "test_design")!.plan!.cases as { id: string }[]).map((c) => c.id)).toEqual(["S3", "S1"]);
+  });
+
+  it("says on the gate when a scenario was dropped and when a criterion lost the ones it had", async () => {
+    const { run } = setup({ test_design: [round([], { drops: [{ id: "S2", reason: "retired by the review" }] })] });
+    const detail = (await run(context({ approvals: [gateOf(["no panic", "stays selected"], [scenario("S1", "C1", "a"), scenario("S2", "C2", "b")])], replan } as never))).detail as { flagged: string[]; coverageReport: { lost?: string[] } };
+    expect(detail.coverageReport.lost).toEqual(["C2"]);
+    expect(detail.flagged).toEqual(expect.arrayContaining([expect.stringContaining("scenario S2 dropped: retired by the review"), expect.stringMatching(/lost: C2 .*send the plan back/)]));
+  });
+
+  it("revises the plan a person sent back at its gate, with what they said", async () => {
+    const back = gateOf(["no panic"], [], { decision: "sent_back", reason: "keep the steps, redo the scenarios", requested: { criteria: ["no panic", "stays selected"], cases: [], brief: "the brief", assumptions: [], slices: [{ title: "step one", touchpoints: [] }] } });
+    const { run, calls } = setup();
+    await run(context({ approvals: [back], replan } as never));
+    const first = calls.find((c) => c.pack === "plan")!;
+    expect(first.plan).toMatchObject({ brief: "the brief", slices: [{ title: "step one" }], review: [expect.stringContaining("keep the steps, redo the scenarios")], replan });
+    // A first plan sent back is planned as before.
+    const plain = setup();
+    await plain.run(context({ approvals: [back] } as never));
+    expect(plain.calls.find((c) => c.pack === "plan")!.plan).toMatchObject({ brief: "", slices: [] });
+  });
+
   it("hands a first plan's test design neither", async () => {
     const { run, calls } = setup();
     await run(context());

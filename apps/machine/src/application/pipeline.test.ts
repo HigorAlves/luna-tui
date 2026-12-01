@@ -222,6 +222,19 @@ describe("a plan found wrong comes back to the planner with its evidence", () =>
   };
   const wrong = (from: "implementing" | "verifying") => ({ outcome: "escalated" as const, detail: { escalation: "plan_wrong", reason: "the plan names a module that does not exist", error: `tsc: cannot find module x\n${"noise ".repeat(600)}last line`, findings: [{ title: "x is missing", path: "a.ts", line: 3 }], from } });
 
+  it("keeps the evidence when a person sends the re-plan back at its gate", async () => {
+    seen.length = 0;
+    const p = new Pipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
+    stubs.plan("verifying", wrong("verifying"));
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen).toHaveLength(2);
+    await p.decide(task.id, "sent_back", "the scenarios are short");
+    expect(seen).toHaveLength(3);
+    expect(seen[2]).toEqual(seen[1]);
+  });
+
   it.each(["implementing", "verifying"] as const)("from %s: the plan stage runs again, the record is untouched, and the planner is told who raised it, why and the output's tail", async (from) => {
     seen.length = 0;
     const p = new Pipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });

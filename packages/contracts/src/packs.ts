@@ -223,6 +223,8 @@ export const TestDesignAnswer = z.object({
   cases: z.array(TestCase).optional(),
   /** v2.2: scenarios from the criteria and the goal, in given/when/then, each tied to its criterion by id. */
   scenarios: z.array(AnswerScenario).optional(),
+  /** Earlier scenarios that no longer hold, by id, each with why. The machine keeps every earlier scenario that is neither here nor replaced. */
+  drops: z.array(z.object({ id: z.string(), reason: z.string() })).optional(),
 });
 
 /** build_tests: the test writer's answer. The machine checks the diff itself (every scenario's tag, only test files); `tests` is the writer's own list, for the board. */

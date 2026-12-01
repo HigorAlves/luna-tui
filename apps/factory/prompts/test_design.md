@@ -16,13 +16,13 @@ Goal: {{task.goal}}
 What coverage found wrong with the last scenarios (a criterion with no scenario, one that names a limit or an error and has no edge or failure scenario, scenarios that do not pin their criterion):
 {{context.plan.coverageNotes}}
 
-If this lists criteria, an earlier round of scenarios missed them: write scenarios for each, keeping the ones that already hold. These were the earlier scenarios:
+If this lists criteria, an earlier round of scenarios missed them: write scenarios for each. These are the scenarios so far. The machine keeps every one of them: answer only with the scenarios you add or change, never repeat one that stays. To change one, answer its new form with `replaces` set to its id. To remove one that no longer holds, list it in `drops[]` as `{id, reason}`:
 {{context.plan.cases}}
 
 ## A re-plan
 {{context.plan.replan}}
 
-When this gives a reason, the earlier scenarios above were approved and each has a written test the machine keeps. Keep every scenario the reason does not touch word for word, the same `when` and `then`: it keeps its id and its test. Change, drop or add only the scenarios the reason needs, and make them agree with each other: two scenarios must never ask for opposite results from the same request.
+When this gives a reason, the earlier scenarios above were approved and each has a written test the machine keeps. Every scenario you do not name stays as it is, with its id and its test. Change (`replaces`), drop (`drops[]`) or add only the scenarios the reason needs, and make them agree with each other: two scenarios must never ask for opposite results from the same request.
 
 When the re-plan above says "Only these scenarios may change", it is a narrow change: the implementer named locked tests that cannot pass as they stand, and every scenario but the listed ones stays exactly as approved. Answer only for the listed scenarios: `kind: "done"` and `scenarios[]` holding one entry for each listed scenario that must change (more than one when it splits), each with `replaces` set to the id of the listed scenario it takes the place of and the same `criterion_ref`. Leave out every scenario that stays, never answer for one that is not listed, and do not number anything: the machine keeps the ids. An answer that touches anything else is refused and the card gets the full re-plan.
 
