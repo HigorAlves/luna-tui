@@ -4,6 +4,9 @@ import { randomUUID } from "node:crypto";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { Pipeline } from "../../application/pipeline.ts";
+import { Sessions } from "../../application/sessions.ts";
+import type { TaskRow } from "../../domain/task.ts";
 import { DEFAULT_POLICY } from "../../domain/policy.ts";
 import { freshTestDatabase } from "../../test/database.ts";
 import { emptyPlanner, ticketsWorld } from "../../test/tickets-world.ts";
@@ -481,6 +484,22 @@ describe("a ticket's recipe", () => {
     expect(await w.stores.pipelineOptions.recipes.of(t.id)).toMatchObject({ name: "own", model: "claude:haiku" });
     await w.call("DELETE", `/planner/recipe/${own.id}`);
     expect(await w.stores.pipelineOptions.recipes.of(t.id)).toMatchObject({ name: "shared" });
+  });
+});
+
+describe("what a stage is handed", () => {
+  it("is the ticket with its recipe's text and engine under the ticket's own, and what a session left", async () => {
+    const seen = new Map<string, TaskRow>();
+    w = ticketsWorld(db);
+    const runnerFor = w.stubs.runnerFor;
+    const spied = new Pipeline(db, (stage) => async (context) => (seen.set(stage, context.task), runnerFor(stage)(context)), { inline: true, policies: { for: async () => DEFAULT_POLICY }, hasConfig: () => true, ...w.stores.pipelineOptions });
+    const recipe = (await w.call("POST", "/planner/recipe", { name: "own", start: "Do {{task.title}}", model: "claude:opus" }, w.key())).body;
+    const t = await w.ticket({ recipeId: recipe.id });
+    await take(t.id);
+    await new Sessions(spied).handoff(t.id, { sessionId: S, branch: "luna/14", note: "half done" });
+    expect(seen.get("triage")).toMatchObject({ recipe: { name: "own", text: "Do Fix the cart" }, handoff: { branch: "luna/14", note: "half done" }, stages: { implementing: "claude:opus" } });
+    // Put on what the stage reads, never stored.
+    expect((await w.task(t.id)).stages).toEqual({});
   });
 });
 
