@@ -6,6 +6,8 @@ import type { SlackItemRow } from "../../domain/slack-item.ts";
 import { PgSlackStore } from "./slack-store.ts";
 import { PgDraftStore } from "./slack-drafts.ts";
 import { PgSlackWorkspaces } from "./slack-workspaces.ts";
+import { AddSlackItemUndo1795620000000 } from "./migrations/1795620000000-AddSlackItemUndo.ts";
+import { AddSlackLearned1795610000000 } from "./migrations/1795610000000-AddSlackLearned.ts";
 import { AddSlackWorkspaces1795600000000 } from "./migrations/1795600000000-AddSlackWorkspaces.ts";
 
 let db: DataSource;
@@ -149,18 +151,26 @@ describe("rows from before several workspaces", () => {
     expect(await old.item("C1:18.5")).not.toBeNull();
   });
 
-  it("the migration goes down to the old ids and up again", async () => {
+  it("the migrations go down to the old ids, keeping the rows from before, and up again", async () => {
+    await new PgSlackStore(db).save([row("C1:1.0"), row("C1:2.0")]);
     await new PgSlackStore(db, "T1").save([row("T1:C1:17.5")]);
     await new PgSlackStore(db, "T2").save([row("T2:C1:17.5"), row("T2:C1:20.5")]);
+    for (const team of ["T1", "T2"]) {
+      await new PgSlackStore(db, team).addWatch({ kind: "keyword", value: "luna", label: "luna", channels: [], priority: null });
+      await db.query(`insert into slack_drafts (workspace, thread, channel, thread_ts, kind, text, expires_at) values ($1, $1 || ':C1:17.5','C1','17.5','reply','draft', now())`, [team]);
+    }
     const runner = db.createQueryRunner();
-    const migration = new AddSlackWorkspaces1795600000000();
+    const migrations = [new AddSlackWorkspaces1795600000000(), new AddSlackLearned1795610000000(), new AddSlackItemUndo1795620000000()];
     try {
-      await migration.down(runner);
-      expect((await db.query("select id from slack_items order by id")).map((r: { id: string }) => r.id)).toContain("C1:20.5");
+      for (const m of [...migrations].reverse()) await m.down(runner);
+      expect((await db.query("select id from slack_items order by id")).map((r: { id: string }) => r.id)).toEqual(["C1:1.0", "C1:17.5", "C1:2.0", "C1:20.5"]);
+      expect((await db.query("select count(*)::int as n from slack_watches"))[0].n).toBe(1);
+      expect((await db.query("select thread, status from slack_drafts order by status")).map((r: { thread: string; status: string }) => [r.thread, r.status])).toEqual([["C1:17.5", "superseded"], ["C1:17.5", "waiting"]]);
     } finally {
-      await migration.up(runner);
+      for (const m of migrations) await m.up(runner);
       await runner.release();
     }
     expect((await db.query("select distinct workspace from slack_items")).map((r: { workspace: string }) => r.workspace)).toEqual([""]);
+    expect(await new PgSlackWorkspaces(db).adopt(identity("T1"), { everything: true })).toBe(4);
   });
 });
