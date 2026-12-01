@@ -316,6 +316,21 @@ function notAttempted(result: StageResult): StageResult | null {
   };
 }
 
+/**
+ * The stop when the fix pack used up its turns or its time before it answered: nothing was pushed, so nothing was fixed (`noFix`: the watch gives the
+ * round back and leaves the review unread). Its limits grow with the requests of a round (`limitsFor`), so this says they were still too small. Null otherwise.
+ */
+function outOfLimits(result: StageResult): StageResult | null {
+  const why = reasonOf(result);
+  const what = /maximum number of turns|max(imum)? turns/i.test(why) ? "turns" : /timed? ?out|time limit/i.test(why) ? "time" : null;
+  if (!what) return null;
+  return escalated(`the fix ran out of its ${what} before it answered, and nothing was pushed: ${why}`, "other", {
+    noFix: true,
+    fault: "harness",
+    options: ["raise the addressing pack's limits in luna.yaml (`limits.addressing`), then approve: the review is read and fixed again"],
+  });
+}
+
 /** One fix round on the task's worktree. A red anywhere resets to the head it started from and escalates with why. */
 export async function fixRound(deps: FixDeps, context: StageContext, input: FixInput): Promise<FixOutcome> {
   const { task } = context;
@@ -350,7 +365,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   }
   const addressed = await deps.loop.runPack("addressing", subContext(ctxWork, `address-${input.label}`), { threads: { pr, threads: input.threads } });
   // A pack that never ran because its environment broke (an install, the sandbox) attempted no fix: that is the environment's stop, with what it said.
-  if (addressed.outcome !== "pass") return stop(notAttempted(addressed) ?? escalated(`the fix could not be made: ${reasonOf(addressed)}`));
+  if (addressed.outcome !== "pass") return stop(notAttempted(addressed) ?? outOfLimits(addressed) ?? escalated(`the fix could not be made: ${reasonOf(addressed)}`));
   const parsed = PrAddressAnswer.safeParse(addressed.detail?.answer);
   if (!parsed.success) return stop(escalated("the addressing pack gave no usable answer"));
   const answer = parsed.data;

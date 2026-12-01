@@ -615,6 +615,16 @@ describe("limitsFor: a card's size grows its stages' turns and time", () => {
     expect(limitsFor({ pack: "plan_fast", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 15, by: "default" });
     expect(limitsFor({ pack: "triage", slices: [slice(9000)], approvals: [] })).toMatchObject({ maxTurns: 12, by: "default" });
   });
+  it("gives a fix round that answers a whole review more turns and time, by how many requests it answers", () => {
+    expect(limitsFor({ pack: "addressing", approvals: [] })).toMatchObject({ maxTurns: 60, timeoutMs: 25 * 60_000, by: "default" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 3 })).toMatchObject({ maxTurns: 60, by: "default" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 4 })).toEqual({ maxTurns: 120, timeoutMs: 50 * 60_000, by: "requests×2" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 16 })).toEqual({ maxTurns: 360, timeoutMs: 150 * 60_000, by: "requests×6" });
+    // A cap, and only the pack that answers requests: nothing else reads the count.
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 200 })).toMatchObject({ maxTurns: 360, by: "requests×6" });
+    expect(limitsFor({ pack: "triage", approvals: [], requests: 16 })).toMatchObject({ maxTurns: 12, by: "default" });
+    expect(limitsFor({ pack: "addressing", approvals: [], requests: 16, repo: { addressing: { maxTurns: 80 } } })).toMatchObject({ maxTurns: 80, by: "luna.yaml" });
+  });
   it("lets the repo's limits win over the scaling, per field", () => {
     expect(limitsFor({ pack: "implementing", slices: [slice(9000)], approvals: [], repo: { implementing: { maxTurns: 100, minutes: 90 } } })).toEqual({ maxTurns: 100, timeoutMs: 90 * 60_000, by: "luna.yaml" });
     expect(limitsFor({ pack: "plan", approvals: [], repo: { plan: { minutes: 5 } } })).toEqual({ maxTurns: 60, timeoutMs: 5 * 60_000, by: "luna.yaml" });

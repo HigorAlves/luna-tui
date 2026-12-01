@@ -978,6 +978,22 @@ describe("the review loop: fixes", () => {
     expect(world.pushes()).toEqual([]);
   });
 
+  it("gives the round back and leaves the review unread when the fix pack ran out of its turns before anything was pushed", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request" } });
+    const ran = world.runPack.getMockImplementation()!;
+    world.runPack.mockImplementation(async (pack: string, context: unknown, extra: unknown) =>
+      pack === "addressing" ? ({ outcome: "fail", detail: { error: "the engine returned an error result: Reached maximum number of turns (60)" } } as never) : ran(pack, context, extra),
+    );
+    const { run } = review(world);
+    const stopped = await run();
+    expect(stopped).toMatchObject({ outcome: "escalated", detail: { noFix: true, fault: "harness", options: [expect.stringContaining("limits")] } });
+    expect(String(stopped.detail?.reason)).toMatch(/ran out of its turns.*nothing was pushed/);
+    const cursor = (await loadCursor(stateDir, "t1"))!;
+    expect(cursor.fixRounds).toBe(0);
+    expect(cursor.seen).not.toContain("review_comment:1");
+    expect(world.pushes()).toEqual([]);
+  });
+
   it("fixes a change request in place: addressing, checks, push, reply and resolve, the pack re-stamped and republished", async () => {
     const world = loopWorld({ choices: { comment_intent: "change_request" } });
     const { run, github } = review(world);
