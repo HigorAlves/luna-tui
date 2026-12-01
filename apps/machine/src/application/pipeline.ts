@@ -76,6 +76,8 @@ import { wait } from "../domain/backoff.ts";
 import { type OwnersFound, type OwnersState, applyRiskOverride, approvalRule, outsideSatisfied, ownersStateOf, ruleFiles, sameName } from "../domain/approvers.ts";
 import { bareLink, sameLink } from "../domain/jira-link.ts";
 import { requireFresh } from "../domain/field-seq.ts";
+import { canonicalJson } from "../domain/canonical-json.ts";
+export { canonicalJson };
 import { findJiraKey, issueUrl } from "./jira.ts";
 
 export { ApproverRequiredError, CoverageGapsError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "../domain/task.ts";
@@ -87,13 +89,6 @@ export function resetSeconds(value: unknown): number | null {
   if (/^\d+(\.\d+)?$/.test(value.trim())) return Number(value);
   const parsed = Date.parse(value);
   return Number.isNaN(parsed) ? null : Math.floor(parsed / 1000);
-}
-
-/** JSON with every object's keys sorted, so two bodies that differ only in key order hash alike. */
-export function canonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v,
-  );
 }
 
 /** The entry contract's fields a work order may carry; part of its hash only when it carries them, so a key stored before still matches. */
