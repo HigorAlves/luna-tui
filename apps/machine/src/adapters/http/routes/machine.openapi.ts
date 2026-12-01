@@ -285,7 +285,7 @@ export const metricsRoute = createRoute({
     query: z.object({
       since: z.string().optional().openapi({ description: "`7d`, `30d` or an ISO date", example: "7d" }),
       groupBy: z.string().optional().openapi({ description: `One of ${METRICS_GROUP_BY.join(", ")}` }),
-      repo: z.string().optional().openapi({ description: "A repository's path; empty for tasks with no repository" }),
+      repo: z.string().optional().openapi({ description: "A repository's `owner/name`, `host/owner/name` or path; empty for tasks with no repository" }),
     }),
   },
   responses: { 200: jsonContent(MetricsSchema, "The metrics"), ...errorResponses(400) },

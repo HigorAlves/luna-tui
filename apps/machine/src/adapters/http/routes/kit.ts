@@ -102,6 +102,9 @@ export function checkStages(stages: Parameters<typeof taskStagesProblem>[0]): vo
   if (problem) throw new BadRequest(`stages.${problem}`);
 }
 
+/** A repository a request names, as the checkout's path: a name the machine knows is resolved, anything else is left to the route's own check. */
+export const checkoutOf = async (resolveRepo: RouteDeps["resolveRepo"], given: string): Promise<string> => (await resolveRepo?.(given)) ?? given;
+
 /** A task row as the board reads it, clocks included. */
 export type Serialize = (row: TaskRow, usage?: { spentUsd: number; workedMs: number } | null) => Promise<Task>;
 
@@ -115,4 +118,6 @@ export type RouteDeps = Omit<AppDeps, "credentials" | "engineBudgets" | "repoSig
   clock: () => Date;
   problemsOf?: AppDeps["problems"];
   serialize: Serialize;
+  /** The checkout of `host/owner/name` or `owner/name`; null for a path and for a name the machine does not know. Absent, only paths are taken. */
+  resolveRepo?: (given: string) => Promise<string | null>;
 };

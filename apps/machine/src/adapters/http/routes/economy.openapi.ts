@@ -24,7 +24,7 @@ export const economyStatusRoute = createRoute({
   tags: TAGS,
   summary: "The token economy of one repository",
   description: "Envelopes per pack, the loop guard's last events, the cost in effective tokens, the learned facts and the tool proposals. 400 unless `repo` is an absolute path of a repository the machine knows.",
-  request: { query: z.object({ repo: z.string().optional().openapi({ description: "Absolute path of a repository the machine knows", example: "/Users/me/shop" }) }) },
+  request: { query: z.object({ repo: z.string().optional().openapi({ description: "`owner/name`, `host/owner/name` or the absolute path of a repository the machine knows", example: "/Users/me/shop" }) }) },
   responses: { 200: jsonContent(EconomyStatusSchema, "What the economy knows"), ...errorResponses(400) },
 });
 
