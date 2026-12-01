@@ -28,8 +28,8 @@ beforeEach(async () => {
 const S = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const S2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const take = (id: string, sessionId = S) => w.call("POST", `/tasks/${id}/session`, { sessionId, agent: "claude-code", client: "luna-notch" });
-const held = async () => {
-  const t = await w.ticket();
+const held = async (body: object = {}) => {
+  const t = await w.ticket(body);
   return (await take(t.id)).body as Awaited<ReturnType<typeof w.ticket>>;
 };
 const count = async () => Number(((await db.query("select count(*) as n from tasks")) as Array<{ n: string }>)[0]!.n);
@@ -296,10 +296,10 @@ describe("a session", () => {
   });
 
   it("a merge the backend saw closes it, and frees what waited for it", async () => {
-    const t = await held();
+    const t = await held({ repo: "github.com/acme/app" });
     const waits = (await w.call("POST", "/tasks/batch", { tickets: [{ ref: "a", idempotencyKey: "a", title: "after", dependsOnRefs: ["held"], start: true }] })).status;
     expect(waits).toBe(400); // the held ticket had no key
-    await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "1", pr: { repo: "github.com/acme/app", number: 12, state: "merged" } });
+    await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "1", branch: "luna/14", pr: { repo: "github.com/acme/app", number: 12, state: "merged" } });
     expect(await w.task(t.id)).toMatchObject({ state: "in_session", session: { pr: { state: "open" } } });
     await w.area.sessions.prRead(t.id, { repo: "github.com/acme/app", number: 12, state: "merged" });
     const closed = await w.task(t.id);

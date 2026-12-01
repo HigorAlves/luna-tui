@@ -7,9 +7,12 @@ import { LocalSessionError, TransitionError } from "../domain/transition.ts";
 import type { TaskRow } from "../domain/task.ts";
 import type { Pipeline } from "./pipeline.ts";
 import { Refusal } from "./refusal.ts";
+import type { SessionPrReader } from "./session-prs.ts";
 
 type Events = Array<{ kind: string; payload: Record<string, unknown> }>;
 
+const wrongPr = (why: string): Refusal => new Refusal(409, "pr_mismatch", why);
+const samePr = (a: { repo: string; number: number } | null, b: { repo: string; number: number }): boolean => a !== null && a.repo.toLowerCase() === b.repo.toLowerCase() && a.number === b.number;
 const mismatch = (): Refusal => new Refusal(409, "session_mismatch", "this session does not hold the ticket");
 
 /** The ticket's holder, when it is this session. */
@@ -33,6 +36,7 @@ export class Sessions {
   constructor(
     private readonly pipeline: Pick<Pipeline, "get" | "sessionEvent" | "sessionReport" | "requireCheckout" | "startHandedOff">,
     private readonly now: () => Date = () => new Date(),
+    private readonly prs: { facts: SessionPrReader["facts"]; repoOf: (task: TaskRow) => Promise<string | null> } | null = null,
   ) {}
 
   /** A session takes a draft. The same session again changes nothing. */
@@ -44,7 +48,7 @@ export class Sessions {
     };
     const before = await this.pipeline.get(id);
     if (!check(before)) return { task: before, taken: false };
-    const session: TaskSession = { ...input, stage: null, status: "working", summary: null, pr: null, checks: null, costUsd: null, takenAt: this.now().toISOString(), reportedAt: null };
+    const session: TaskSession = { ...input, stage: null, status: "working", summary: null, branch: null, pr: null, checks: null, costUsd: null, takenAt: this.now().toISOString(), reportedAt: null };
     try {
       const task = await this.pipeline.sessionEvent(
         id,
@@ -70,11 +74,19 @@ export class Sessions {
   /** What the session says it is doing. A report whose key was seen changes nothing. */
   async report(id: string, input: SessionReportInput): Promise<TaskRow> {
     const { sessionId, reportKey, pr, ...said } = input;
+    // Before the lock: GitHub is asked.
+    const before = await this.pipeline.get(id);
+    const holding = held(before, { sessionId });
+    if (pr && !samePr(holding.pr, pr)) await this.verify(before, pr, said.branch ?? holding.branch ?? null);
     return this.pipeline.sessionReport(id, async (task, tx) => {
       const session = held(task, { sessionId });
+      // Its pull request was held to this branch.
+      if (said.branch !== undefined && session.pr && pr !== null && samePr(session.pr, pr ?? session.pr) && said.branch !== (session.branch ?? null)) throw wrongPr(`the branch is ${session.branch ?? "not known"}, as its pull request's is`);
+      // What was read above is of this branch and of no other pull request than the one held then.
+      if (pr && !samePr(session.pr, pr) && (said.branch ?? session.branch ?? null) !== (said.branch ?? holding.branch ?? null)) throw wrongPr("the branch changed meanwhile: report again");
       if (!(await tx.noteSessionReport(id, sessionId, reportKey))) return null;
       const given = Object.fromEntries(Object.entries(said).filter(([, value]) => value !== undefined));
-      const same = pr && session.pr && session.pr.repo.toLowerCase() === pr.repo.toLowerCase() && session.pr.number === pr.number;
+      const same = pr && samePr(session.pr, pr);
       // The state of the pull request is what the backend read of it; a new one is open until it has.
       const nextPr = pr === undefined ? session.pr : pr === null ? null : { repo: pr.repo, number: pr.number, state: same ? session.pr!.state : ("open" as const) };
       const next: TaskSession = { ...session, ...given, pr: nextPr, reportedAt: this.now().toISOString() };
@@ -85,6 +97,20 @@ export class Sessions {
       ];
       return { patch: { session: next }, events };
     });
+  }
+
+  /** A pull request a session names is its ticket's: in the ticket's own repository, open, and of the branch the session works on, in that repository and not
+   *  in a fork. Anything else would let a session close its ticket with somebody else's merge. */
+  private async verify(task: TaskRow, pr: { repo: string; number: number }, branch: string | null): Promise<void> {
+    if (!this.prs) throw wrongPr("the machine cannot read pull requests here");
+    if (branch === null) throw wrongPr("report the branch first: its pull request is the one whose head it is");
+    const repo = await this.prs.repoOf(task);
+    if (repo === null || repo.toLowerCase() !== pr.repo.toLowerCase()) throw wrongPr(repo === null ? "the ticket is of no known repository" : `the ticket is of ${repo}`);
+    const facts = await this.prs.facts(repo, pr.number);
+    if (!facts) throw wrongPr(`${pr.repo}#${pr.number} is not there`);
+    if (facts.state !== "open") throw wrongPr(`${pr.repo}#${pr.number} is ${facts.state}`);
+    const own = facts.headRepo !== null && repo.toLowerCase().endsWith(`/${facts.headRepo.toLowerCase()}`) && repo.split("/").length === 3;
+    if (facts.head !== branch || !own) throw wrongPr(`${pr.repo}#${pr.number} is not of the branch ${branch}`);
   }
 
   /** The session lets go, or a person's click ends its hold: the ticket is a draft again. */

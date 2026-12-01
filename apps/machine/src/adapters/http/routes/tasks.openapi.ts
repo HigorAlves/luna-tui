@@ -7,6 +7,7 @@ import {
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { ByHeader } from "../edited-by.ts";
 import { IfMatchHeader, errorResponses, expectSame, jsonBody, jsonContent, type Same, TaskIdParams } from "../openapi/schemas.ts";
 import { TaskSchema } from "../openapi/task.schema.ts";
 
@@ -209,7 +210,7 @@ export const editPlanRoute = createRoute({
   tags: TAGS,
   summary: "Edit the plan",
   description: "Changes the plan while it waits for approval (409 `no_plan` when the card has none open, `plan_approved` after).",
-  request: { params: TaskIdParams, ...jsonBody(EditPlanInput) },
+  request: { params: TaskIdParams, headers: ByHeader, ...jsonBody(EditPlanInput) },
   responses: { 200: taskResponse("The task after the edit"), ...changes },
 });
 
@@ -220,7 +221,7 @@ export const editRecordRoute = createRoute({
   tags: TAGS,
   summary: "Correct the Triage Record",
   description: "A person's correction of the Triage Record while the card waits at a gate: enum values only.",
-  request: { params: TaskIdParams, ...jsonBody(EditRecordInput) },
+  request: { params: TaskIdParams, headers: ByHeader, ...jsonBody(EditRecordInput) },
   responses: { 200: taskResponse("The task after the edit"), ...changes },
 });
 
@@ -242,7 +243,7 @@ export const editCasesRoute = createRoute({
   tags: TAGS,
   summary: "Edit the test cases",
   description: "Replaces test_design's cases while the test check is open (409 `no_cases` otherwise).",
-  request: { params: TaskIdParams, ...jsonBody(EditCasesInput) },
+  request: { params: TaskIdParams, headers: ByHeader, ...jsonBody(EditCasesInput) },
   responses: { 200: taskResponse("The task after the edit"), ...changes },
 });
 

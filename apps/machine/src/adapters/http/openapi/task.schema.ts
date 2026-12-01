@@ -169,6 +169,7 @@ export const TaskSchema = z
     repo: z.string().nullable().openapi({ example: "github.com/acme/app" }),
     execution: TaskExecution,
     session: TaskSession.nullable(),
+    editedBySession: z.array(z.string()).openapi({ example: ["title"], description: "The fields a session wrote that no person has edited or approved since; while there are any, no clock answers its gates" }),
     hold: z.object({ kind: z.literal("budget"), scope: BudgetScope, spentUsd: z.number(), limitUsd: z.number() }).nullable(),
     completedAt: z.string().nullable(),
     actions: z.array(ItemAction),

@@ -55,6 +55,7 @@ beforeEach(() => {
       },
     },
     () => new Date("2026-12-01T12:00:00Z"),
+    { facts: async () => ({ state: "open", head: "luna/14", headRepo: "acme/app" }), repoOf: async () => "github.com/acme/app" },
   );
 });
 
@@ -104,12 +105,12 @@ describe("report", () => {
   });
 
   it("names a pull request; its state is never the session's word", async () => {
-    await sessions.report("t1", { sessionId: A, reportKey: "1", pr: { repo: "github.com/acme/app", number: 12, state: "merged" } });
+    await sessions.report("t1", { sessionId: A, reportKey: "1", branch: "luna/14", pr: { repo: "github.com/acme/app", number: 12, state: "merged" } });
     expect(row).toMatchObject({ state: "in_session", session: { pr: { number: 12, state: "open" } } });
     await sessions.prRead("t1", { repo: "github.com/acme/app", number: 12, state: "closed" });
-    await sessions.report("t1", { sessionId: A, reportKey: "2", pr: { repo: "github.com/Acme/app", number: 12 } });
+    await sessions.report("t1", { sessionId: A, reportKey: "2", branch: "luna/14", pr: { repo: "github.com/Acme/app", number: 12 } });
     expect(row.session!.pr!.state).toBe("closed");
-    await sessions.report("t1", { sessionId: A, reportKey: "3", pr: { repo: "github.com/acme/app", number: 13 } });
+    await sessions.report("t1", { sessionId: A, reportKey: "3", branch: "luna/14", pr: { repo: "github.com/acme/app", number: 13 } });
     expect(row.session!.pr!.state).toBe("open");
     expect(events.filter((e) => e === "session.pr_opened")).toHaveLength(2);
   });
@@ -160,7 +161,7 @@ describe("the ends", () => {
   });
 
   it("a merge the backend saw closes it; one of another pull request does not", async () => {
-    await sessions.report("t1", { sessionId: A, reportKey: "1", pr: { repo: "github.com/acme/app", number: 12 } });
+    await sessions.report("t1", { sessionId: A, reportKey: "1", branch: "luna/14", pr: { repo: "github.com/acme/app", number: 12 } });
     await sessions.prRead("t1", { repo: "github.com/acme/app", number: 11, state: "merged" });
     expect(row.state).toBe("in_session");
     await sessions.prRead("t1", { repo: "github.com/acme/app", number: 12, state: "merged" });

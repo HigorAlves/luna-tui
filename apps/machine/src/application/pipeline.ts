@@ -396,6 +396,8 @@ interface Extra {
   onlyFrom?: ReadonlySet<TaskState>;
   /** Checked under the row lock against the gate as it is now, before anything moves; throws to refuse. */
   guard?: (open: ApprovalRow | null) => Promise<void>;
+  /** A clock answers, and not a person: refused for a ticket a session wrote. */
+  clock?: boolean;
   /** Under the row lock, with the move: what else the row takes. It throws to refuse the move. */
   within?: (task: TaskRow, tx: TaskTx) => Promise<Partial<TaskRow> | void>;
   /** Events written in the same transaction as the move, after it: they exist only if the decision went through, and before the next stage reads them. */
@@ -1332,6 +1334,29 @@ export class Pipeline {
     return after;
   }
 
+  /** A session is about to write part of the ticket: before the edit, so no clock answers between the two. An open gate that the machine would answer says
+   *  at once that it will not. */
+  async noteSessionEdit(id: string, fields: readonly string[], sessionId: string | null = null): Promise<void> {
+    const recorded = await this.store.withTaskLock(id, async (task, tx) => {
+      if (sessionId !== null && task.state === "in_session" && task.session?.sessionId !== sessionId) throw new Refusal(409, "session_mismatch", "this session does not hold the ticket");
+      // A moment of its own per write, so a person's edit that began before it does not take it for its own.
+      const at = `${new Date().toISOString()} ${randomUUID()}`;
+      await tx.updateTask(id, { editedBySession: { ...task.editedBySession, ...Object.fromEntries(fields.map((field) => [field, at])) } });
+      const open = await tx.findOpenApproval(id);
+      if (open?.kind === "escalated" && open.requested.auto) await tx.updateApprovalRequested(open, { ...open.requested, auto: null, autoOff: "a session edited this ticket: only a person answers its stops" });
+      return tx.recordEvent({ taskId: id, kind: "session.edited", payload: { fields: [...fields], ...(sessionId ? { sessionId } : {}) }, stageRunId: null });
+    });
+    this.onEvent(recorded);
+  }
+
+  /** A person edited these fields: they are theirs again, unless a session wrote one since they began (`seen`). */
+  async notePersonEdit(id: string, fields: readonly string[], seen: Record<string, string>): Promise<void> {
+    await this.store.withTaskLock(id, async (task, tx) => {
+      const kept = Object.fromEntries(Object.entries(task.editedBySession ?? {}).filter(([field, at]) => !fields.includes(field) || seen[field] !== at));
+      await tx.updateTask(id, { editedBySession: Object.keys(kept).length > 0 ? kept : null });
+    });
+  }
+
   /** Edits triage's plan while it awaits your approval, or at the test check (the plan is
    *  approved then, but nothing is built yet, so the latest plan approval still moves). Only the
    *  fields given change; the rest (including slices) stay as triage wrote them. Each edit is
@@ -2240,7 +2265,7 @@ export class Pipeline {
     const shipGate = task.state === "awaiting_ship" && (await this.approvals(id)).find((a) => a.kind === "awaiting_ship" && a.decision === null)?.requested.gate === "ship_approval" ? ({ gate: "ship_approval" } as const) : {};
     const note = reason?.trim() ? { note: true } : {};
     const event: PipelineEvent = decision === "approved" ? { type: "approved", ...shipGate } : { type: "sent_back", from: outcome === undefined || isSplitOutcome(outcome) ? "plan" : "triage", ...shipGate, ...note };
-    const moved = await this.dispatch(id, event, { decision: record, ...(guard ? { guard } : {}), ...(options.record ? { record: options.record } : {}) });
+    const moved = await this.dispatch(id, event, { decision: record, ...(options.auto ? { clock: true } : {}), ...(guard ? { guard } : {}), ...(options.record ? { record: options.record } : {}) });
     if (decision === "approved" && open && outcome === undefined) await this.keepGroundTruth(moved, open.id);
     // A split gate sent back leaves no half-made children behind: they were never started and are not wanted.
     if (decision === "sent_back" && open && isSplitOutcome(outcome)) await this.archiveSplitLeftovers(id, open);
@@ -3641,7 +3666,11 @@ export class Pipeline {
       // Before the transition: a gate replaced meanwhile is said as stale, not as a move the state refuses.
       if (extra.decision?.gate !== undefined && open?.id !== extra.decision.gate) throw new StaleGateError(id, open !== null);
       const step = transition(task, event);
-      const more = (await extra.within?.(task, tx)) ?? {};
+      // Asked under the lock: a session may have written it since the clock looked.
+      if (extra.clock && bySession(task)) throw new TaskMovedError(id, task.state, [task.state]);
+      // A person's approval is of what the ticket says now, whoever wrote it.
+      const approved = extra.decision?.decision === "approved" && !extra.clock && extra.decision.response?.auto !== true && task.editedBySession ? { editedBySession: null } : {};
+      const more = { ...approved, ...(await extra.within?.(task, tx)) };
       // An escalated gate says what it needs to be answered: the contract's fields, and whether and when the machine will answer it.
       const opened = step.effect.kind === "wait" && step.effect.gate === "escalated" ? await this.openEscalatedGate(task, step, extra.detail ?? {}, await tx.listApprovals(id)) : null;
       if (opened) step.reason = opened.reason;
@@ -3795,6 +3824,7 @@ export class Pipeline {
       await this.dispatch(id, { type: "approved" }, {
         decision: { decision: "approved", ...(suggestion ? { reason: suggestion } : {}), response: { by: "machine", auto: true, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature } },
         onlyFrom: new Set<TaskState>(["escalated"]),
+        clock: true,
         guard: async (gate) => {
           const held = (gate?.requested.auto as { held?: unknown } | null | undefined)?.held === true;
           if (!gate || gate.id !== approvalId || gate.kind !== "escalated" || gate.decision !== null || held) throw new TaskMovedError(id, "escalated", ["escalated"]);
@@ -4512,8 +4542,8 @@ function gateUntrusted(task: TaskRow): boolean {
 /** No source, or only Luna's own: nobody outside reported the card. */
 const operatorsOwn = (sources: readonly object[]): boolean => sources.every((source) => (source as { kind?: unknown }).kind === "luna");
 
-/** A ticket a session wrote (`luna`, by the session): no clock answers its gates. */
-const bySession = (task: { source: TaskSource | null }): boolean => task.source?.kind === "luna" && task.source.by === "session";
+/** A ticket a session wrote (`luna`, by the session), or wrote part of with no person's edit or approval since: no clock answers its gates. */
+const bySession = (task: Pick<TaskRow, "source" | "editedBySession">): boolean => (task.source?.kind === "luna" && task.source.by === "session") || Object.keys(task.editedBySession ?? {}).length > 0;
 
 /** A batch whose rows wait for each other would never start. */
 function refuseCycles(orders: ReadonlyArray<{ ref: string; dependsOnRefs?: string[] }>): void {

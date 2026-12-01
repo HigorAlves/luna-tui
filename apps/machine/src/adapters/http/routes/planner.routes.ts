@@ -1,6 +1,7 @@
 // The planner's routes: its entities, a ticket's plan fields, its comments and its subtasks.
 import { type Planner, plannerEntity, streamEntity } from "../../../application/planner.ts";
 import type { Pipeline } from "../../../application/pipeline.ts";
+import { edited } from "../edited-by.ts";
 import { withCurrent } from "../if-match.ts";
 import { createOpenApiRouter } from "../openapi/router.ts";
 import { type Serialize, taskId } from "./kit.ts";
@@ -9,7 +10,7 @@ import { answerRefusals, requireIfMatch, requireKey } from "./preconditions.ts";
 
 export interface PlannerRouteDeps {
   planner: Planner;
-  pipeline: Pick<Pipeline, "get">;
+  pipeline: Pick<Pipeline, "get" | "noteSessionEdit" | "notePersonEdit">;
   serialize: Serialize;
 }
 
@@ -21,7 +22,11 @@ export function plannerRoutes({ planner, pipeline, serialize }: PlannerRouteDeps
   app.openapi(r.setPlanFieldsRoute, async (c) => {
     const id = taskId(c);
     const match = requireIfMatch(c);
-    await withCurrent(() => task(id), () => planner.setPlan(id, c.req.valid("json"), match));
+    const fields = c.req.valid("json");
+    // What reaches a run: the recipe (its own, or its project's) and the labels its text names. A day or an estimate marks nothing.
+    const reaches = (["recipeId", "projectId", "labels"] as const).filter((field) => fields[field] !== undefined);
+    const set = () => planner.setPlan(id, fields, match);
+    await withCurrent(() => task(id), () => (reaches.length > 0 ? edited(c, pipeline, id, reaches, set) : set()));
     return c.json(await task(id), 200);
   });
 
@@ -69,16 +74,17 @@ export function plannerRoutes({ planner, pipeline, serialize }: PlannerRouteDeps
   app.openapi(r.addSubtaskRoute, async (c) => {
     const id = taskId(c);
     const keyed = await requireKey(c);
-    return c.json(await planner.subtask(id, c.req.valid("json"), keyed), 201);
+    return c.json(await edited(c, pipeline, id, ["subtasks"], () => planner.subtask(id, c.req.valid("json"), keyed), { theirs: false }), 201);
   });
   app.openapi(r.editSubtaskRoute, async (c) => {
     const id = taskId(c);
     const subtask = c.req.param("subtaskId");
     const match = requireIfMatch(c);
-    return c.json(await withCurrent(() => planner.current("subtask", subtask), () => planner.editSubtask(id, subtask, c.req.valid("json"), match)), 200);
+    return c.json(await withCurrent(() => planner.current("subtask", subtask), () => edited(c, pipeline, id, ["subtasks"], () => planner.editSubtask(id, subtask, c.req.valid("json"), match), { theirs: false })), 200);
   });
   app.openapi(r.removeSubtaskRoute, async (c) => {
-    await planner.removeChild("subtask", taskId(c), c.req.param("subtaskId"));
+    const id = taskId(c);
+    await edited(c, pipeline, id, ["subtasks"], () => planner.removeChild("subtask", id, c.req.param("subtaskId")), { theirs: false });
     return c.body(null, 204);
   });
   return app;

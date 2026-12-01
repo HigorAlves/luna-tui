@@ -76,6 +76,7 @@ export const toTask = (
   repo: row.repo ?? null,
   execution: row.execution ?? "pipeline",
   session: row.session ?? null,
+  editedBySession: Object.keys(row.editedBySession ?? {}).sort(),
   hold: glance?.hold ?? null,
   completedAt: isTerminal(row.state) ? iso(row.stateSince ?? row.updatedAt) : null,
   actions: actionsOf(facts),

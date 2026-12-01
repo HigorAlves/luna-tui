@@ -7727,6 +7727,12 @@
                   "null"
                 ]
               },
+              "branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "pr": {
                 "type": [
                   "object",
@@ -7807,6 +7813,16 @@
               "takenAt",
               "reportedAt"
             ]
+          },
+          "editedBySession": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "title"
+            ],
+            "description": "The fields a session wrote that no person has edited or approved since; while there are any, no clock answers its gates"
           },
           "hold": {
             "type": [
@@ -7994,6 +8010,7 @@
           "repo",
           "execution",
           "session",
+          "editedBySession",
           "hold",
           "completedAt",
           "actions",
@@ -9048,6 +9065,29 @@
                   "dm",
                   "mpim"
                 ]
+              },
+              "external": {
+                "type": "boolean",
+                "description": "Another organization is in it; absent where Slack did not say"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "description": "Who is in a group DM, at most twenty; absent where Slack did not say, and elsewhere"
               }
             },
             "required": [
@@ -9731,6 +9771,29 @@
                   "dm",
                   "mpim"
                 ]
+              },
+              "external": {
+                "type": "boolean",
+                "description": "Another organization is in it; absent where Slack did not say"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "description": "Who is in a group DM, at most twenty; absent where Slack did not say, and elsewhere"
               }
             },
             "required": [
@@ -15312,6 +15375,29 @@
                   "dm",
                   "mpim"
                 ]
+              },
+              "external": {
+                "type": "boolean",
+                "description": "Another organization is in it; absent where Slack did not say"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "description": "Who is in a group DM, at most twenty; absent where Slack did not say, and elsewhere"
               }
             },
             "required": [
@@ -31167,6 +31253,26 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "editedBy": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "session"
+                        ]
+                      },
+                      "sessionId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "sessionId"
+                    ],
+                    "additionalProperties": false
                   }
                 }
               }
@@ -31361,6 +31467,17 @@
             "description": "The task's id (a UUID)",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "session",
+              "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person"
+            },
+            "required": false,
+            "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person",
+            "name": "x-luna-by",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -31625,6 +31742,17 @@
             "description": "The task's id (a UUID)",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "session",
+              "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person"
+            },
+            "required": false,
+            "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person",
+            "name": "x-luna-by",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -31897,6 +32025,17 @@
             "description": "The task's id (a UUID)",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "session",
+              "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person"
+            },
+            "required": false,
+            "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person",
+            "name": "x-luna-by",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -50155,6 +50294,17 @@
             "description": "The `seq` the edit was made on, a bare decimal. Without it: 428 `precondition_required`",
             "name": "if-match",
             "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "session",
+              "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person"
+            },
+            "required": false,
+            "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person",
+            "name": "x-luna-by",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -51611,6 +51761,17 @@
             "description": "1 to 200 characters. Without it: 428 `precondition_required`",
             "name": "idempotency-key",
             "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "session",
+              "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person"
+            },
+            "required": false,
+            "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person",
+            "name": "x-luna-by",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -51800,6 +51961,17 @@
             "description": "The `seq` the edit was made on, a bare decimal. Without it: 428 `precondition_required`",
             "name": "if-match",
             "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "session",
+              "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person"
+            },
+            "required": false,
+            "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person",
+            "name": "x-luna-by",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -51972,6 +52144,17 @@
             "required": true,
             "name": "subtaskId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "session",
+              "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person"
+            },
+            "required": false,
+            "description": "`session` for an edit made through a session's tool: no clock then answers the ticket's gates until a person edits those fields or approves (`editedBySession`). Absent: a person",
+            "name": "x-luna-by",
+            "in": "header"
           }
         ],
         "responses": {
@@ -54409,7 +54592,7 @@
           "Sessions"
         ],
         "summary": "A session reports",
-        "description": "409 `session_mismatch` for a wrong id, or a session that ended. A `reportKey` seen before changes nothing. A pull request's state is what the machine reads on GitHub, not the session's word.",
+        "description": "409 `session_mismatch` for a wrong id, or a session that ended. A `reportKey` seen before changes nothing. A pull request's state is what the machine reads on GitHub, not the session's word. 409 `pr_mismatch` for one that is not the ticket's repository's, not open when it is first reported, or not of the reported `branch`; nothing of that report is kept.",
         "parameters": [
           {
             "schema": {
@@ -54468,6 +54651,11 @@
                       "null"
                     ],
                     "maxLength": 4000
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 250
                   },
                   "pr": {
                     "type": [

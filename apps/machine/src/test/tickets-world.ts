@@ -40,7 +40,13 @@ export function ticketsWorld(db: DataSource, options: { pipeline?: Partial<Pipel
     });
   const pipeline = build();
   const serialize = async (row: TaskRow): Promise<Task> => toTask(row, await pipeline.taskUsage(row.id), null, await pipeline.glance(row.id), pipeline.budgetOf(row));
-  const area = ticketsArea({ stores, pipeline, bus, serialize, ...(options.now ? { now: options.now } : {}), ...(options.repos ? { repos: options.repos } : {}) });
+  /** What GitHub says of a pull request, by its number; any other is open on the branch `luna/14`. */
+  const prs = new Map<number, { state: "open" | "merged" | "closed"; head: string | null; headRepo: string | null } | null>();
+  const prReader = {
+    facts: async (repo: string, number: number) => (prs.has(number) ? prs.get(number)! : { state: "open" as const, head: "luna/14", headRepo: repo.split("/").slice(1).join("/") }),
+    state: async (_repo: string, number: number) => prs.get(number)?.state ?? ("open" as const),
+  };
+  const area = ticketsArea({ stores, pipeline, bus, serialize, prReader, ...(options.now ? { now: options.now } : {}), ...(options.repos ? { repos: options.repos } : {}) });
   const app = createApp({ db, pipeline, bus });
   app.route("/", area.routes);
 
@@ -59,7 +65,7 @@ export function ticketsWorld(db: DataSource, options: { pipeline?: Partial<Pipel
   };
   const project = async (prefix = "LUNA", over: object = {}) => (await call("POST", "/planner/project", { name: prefix, prefix, ...over }, key())).body as { id: string; seq: number };
   const spend = (taskId: string, usd: number, startedAt = new Date()) => db.query("insert into stage_runs (task_id, stage, attempt, status, cost_usd, started_at, ended_at) values ($1, 'triage', 1, 'passed', $2, $3, $3)", [taskId, usd, startedAt]);
-  return { stubs, changes, messages, stores, pipeline, rebuild: build, area, call, key, at, task, ticket, project, spend };
+  return { prs, stubs, changes, messages, stores, pipeline, rebuild: build, area, call, key, at, task, ticket, project, spend };
 }
 
 export const emptyPlanner = (db: DataSource) => db.query("truncate tasks, task_tombstones, planner_items, project_counters, budgets, idempotency_keys, pack_runs cascade");

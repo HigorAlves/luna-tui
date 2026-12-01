@@ -18,7 +18,7 @@ import { type CardFields, CardEntryFields } from "./card.ts";
 import type { CardEventName } from "./card-events.ts";
 import { type ItemAction, type PlanFields, PlanFieldsInput } from "./planner.ts";
 import type { TaskReports } from "./reports.ts";
-import { RepoAddress, type TaskExecution, type TaskSession } from "./session.ts";
+import { EditedBy, RepoAddress, type TaskExecution, type TaskSession } from "./session.ts";
 import type { EntityMessage, Invalidation, ResetMessage, RunMessage } from "./stream.ts";
 import { type ArtifactKind, type Finding, PackId, StageEngines, StageOutcome, type TaskClassification, type TaskRoute, TaskSource, TestCase, ArchiveReason, type EvidencePack, type TriageRecord } from "./stage.ts";
 
@@ -197,6 +197,8 @@ export const UpdateTaskInput = z.object({
   repoPath: z.string().nullable().optional(),
   repo: RepoAddress.nullable().optional(),
   source: TaskSource.nullable().optional(),
+  /** The edit is a session's (`editedBySession`); absent, a person's. */
+  editedBy: EditedBy.optional(),
 });
 export type UpdateTaskInput = z.infer<typeof UpdateTaskInput>;
 
@@ -444,6 +446,8 @@ export interface Task extends CardFields, PlanFields {
   repo: string | null;
   execution: TaskExecution;
   session: TaskSession | null;
+  /** The fields a session wrote that no person has edited or approved since; while there are any, no clock answers its gates. */
+  editedBySession: string[];
   /** Why it is paused for money; null when it is not. */
   hold: TaskHold | null;
   /** When it ended. */

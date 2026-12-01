@@ -6,6 +6,10 @@ import { z } from "zod";
 export const RepoAddress = z.string().max(300).regex(/^[a-z0-9.-]+(?::\d+)?\/[\w.-]+\/[\w.-]+$/i, "must be host/owner/name");
 export type RepoAddress = z.infer<typeof RepoAddress>;
 
+/** Who writes a ticket, when it is a session. */
+export const EditedBy = z.strictObject({ kind: z.literal("session"), sessionId: z.uuid() });
+export type EditedBy = z.infer<typeof EditedBy>;
+
 export const SessionAgent = z.enum(["claude-code", "codex", "apple"]);
 export type SessionAgent = z.infer<typeof SessionAgent>;
 
@@ -27,6 +31,8 @@ export const TaskSession = z.object({
   stage: SessionStage.nullable(),
   status: SessionStatus,
   summary: z.string().nullable(),
+  /** The branch the session works on: its pull request's head must be this one. */
+  branch: z.string().nullable().optional(),
   /** The state is the backend's own reading of GitHub, never the session's word. */
   pr: z.object({ repo: RepoAddress, number: z.number().int(), state: SessionPrState }).nullable(),
   checks: z.object({ state: z.string(), passed: z.number().int(), total: z.number().int() }).nullable(),
@@ -52,6 +58,9 @@ export const SessionReportInput = z.strictObject({
   stage: SessionStage.nullable().optional(),
   status: SessionStatus.optional(),
   summary: z.string().max(4000).nullable().optional(),
+  /** Before its `pr`, or with it. Fixed once there is one. */
+  branch: z.string().trim().min(1).max(250).optional(),
+  /** Taken only in the ticket's own repository, open, with `branch` of that repository as its head: 409 `pr_mismatch` for any other. */
   pr: z.object({ repo: RepoAddress, number: z.number().int().min(1), state: SessionPrState.optional() }).nullable().optional(),
   checks: SessionChecks.nullable().optional(),
   costUsd: z.number().min(0).nullable().optional(),

@@ -48,7 +48,7 @@ export const takeSessionRoute = createRoute({
 export const reportSessionRoute = createRoute({
   operationId: "reportTaskSession", method: "patch", path: "/tasks/{id}/session", tags: SESSIONS,
   summary: "A session reports",
-  description: "409 `session_mismatch` for a wrong id, or a session that ended. A `reportKey` seen before changes nothing. A pull request's state is what the machine reads on GitHub, not the session's word.",
+  description: "409 `session_mismatch` for a wrong id, or a session that ended. A `reportKey` seen before changes nothing. A pull request's state is what the machine reads on GitHub, not the session's word. 409 `pr_mismatch` for one that is not the ticket's repository's, not open when it is first reported, or not of the reported `branch`; nothing of that report is kept.",
   request: { params: TaskIdParams, ...jsonBody(SessionReportInput) },
   responses: { 200: jsonContent(TaskSchema, "The task"), ...errorResponses(400, 404, 409) },
 });

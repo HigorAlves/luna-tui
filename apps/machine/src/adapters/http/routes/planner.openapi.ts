@@ -4,6 +4,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { errorResponses, jsonBody, jsonContent, TaskIdParams } from "../openapi/schemas.ts";
 import { TaskSchema } from "../openapi/task.schema.ts";
+import { ByHeader } from "../edited-by.ts";
 import { IfMatchHeader, KeyHeader } from "./preconditions.ts";
 
 const TAGS = ["Planner"];
@@ -18,7 +19,7 @@ export const setPlanFieldsRoute = createRoute({
   operationId: "setTaskPlanFields", method: "patch", path: "/tasks/{id}/plan-fields", tags: TAGS,
   summary: "Edit a ticket's plan fields",
   description: "Any of the planner's fields; null clears one. 409 `stale_seq` only when a field the body names changed after `If-Match`; `current` is the ticket. A change of project takes the new one's next number. `updatedAt` does not move.",
-  request: { params: TaskIdParams, headers: IfMatchHeader, ...jsonBody(PlanFieldsInput) },
+  request: { params: TaskIdParams, headers: IfMatchHeader.extend(ByHeader.shape), ...jsonBody(PlanFieldsInput) },
   responses: { 200: jsonContent(TaskSchema, "The task after the edit"), ...errorResponses(400, 404, 409, 428) },
 });
 
@@ -65,6 +66,6 @@ export const addCommentRoute = createRoute({ operationId: "addTaskComment", meth
 export const editCommentRoute = createRoute({ operationId: "editTaskComment", method: "patch", path: "/tasks/{id}/comments/{commentId}", tags: TAGS, summary: "Edit a comment", request: { params: CommentParams, headers: IfMatchHeader, ...jsonBody(EditCommentInput) }, responses: { 200: jsonContent(CommentSchema, "The comment after the edit"), ...errorResponses(400, 404, 409, 428) } });
 export const removeCommentRoute = createRoute({ operationId: "removeTaskComment", method: "delete", path: "/tasks/{id}/comments/{commentId}", tags: TAGS, summary: "Remove a comment", request: { params: CommentParams }, responses: { 204: { description: "Removed" }, ...errorResponses(404) } });
 export const listSubtasksRoute = createRoute({ operationId: "listTaskSubtasks", method: "get", path: "/tasks/{id}/subtasks", tags: TAGS, summary: "A ticket's subtasks, in order", request: { params: TaskIdParams }, responses: { 200: jsonContent(z.object({ subtasks: z.array(SubtaskSchema) }), "The subtasks"), ...errorResponses(404) } });
-export const addSubtaskRoute = createRoute({ operationId: "addTaskSubtask", method: "post", path: "/tasks/{id}/subtasks", tags: TAGS, summary: "Add a subtask", description: "With no `order` it goes last.", request: { params: TaskIdParams, headers: KeyHeader, ...jsonBody(NewSubtaskInput) }, responses: { 201: jsonContent(SubtaskSchema, "The subtask"), ...errorResponses(400, 404, 409, 428) } });
-export const editSubtaskRoute = createRoute({ operationId: "editTaskSubtask", method: "patch", path: "/tasks/{id}/subtasks/{subtaskId}", tags: TAGS, summary: "Edit a subtask", request: { params: SubtaskParams, headers: IfMatchHeader, ...jsonBody(EditSubtaskInput) }, responses: { 200: jsonContent(SubtaskSchema, "The subtask after the edit"), ...errorResponses(400, 404, 409, 428) } });
-export const removeSubtaskRoute = createRoute({ operationId: "removeTaskSubtask", method: "delete", path: "/tasks/{id}/subtasks/{subtaskId}", tags: TAGS, summary: "Remove a subtask", request: { params: SubtaskParams }, responses: { 204: { description: "Removed" }, ...errorResponses(404) } });
+export const addSubtaskRoute = createRoute({ operationId: "addTaskSubtask", method: "post", path: "/tasks/{id}/subtasks", tags: TAGS, summary: "Add a subtask", description: "With no `order` it goes last.", request: { params: TaskIdParams, headers: KeyHeader.extend(ByHeader.shape), ...jsonBody(NewSubtaskInput) }, responses: { 201: jsonContent(SubtaskSchema, "The subtask"), ...errorResponses(400, 404, 409, 428) } });
+export const editSubtaskRoute = createRoute({ operationId: "editTaskSubtask", method: "patch", path: "/tasks/{id}/subtasks/{subtaskId}", tags: TAGS, summary: "Edit a subtask", request: { params: SubtaskParams, headers: IfMatchHeader.extend(ByHeader.shape), ...jsonBody(EditSubtaskInput) }, responses: { 200: jsonContent(SubtaskSchema, "The subtask after the edit"), ...errorResponses(400, 404, 409, 428) } });
+export const removeSubtaskRoute = createRoute({ operationId: "removeTaskSubtask", method: "delete", path: "/tasks/{id}/subtasks/{subtaskId}", tags: TAGS, summary: "Remove a subtask", request: { params: SubtaskParams, headers: ByHeader }, responses: { 204: { description: "Removed" }, ...errorResponses(404) } });

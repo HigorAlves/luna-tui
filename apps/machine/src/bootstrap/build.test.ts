@@ -46,8 +46,11 @@ function world() {
   const doFetch = (async (input: string, init: RequestInit = {}) => {
     const url = new URL(input);
     calls.push({ host: url.host, path: url.pathname, authorization: new Headers(init.headers).get("authorization") ?? "" });
-    if (url.host === "slack.com") return json({ ok: true, user_id: "U1", user: "ada", ...(new Headers(init.headers).get("authorization")?.includes("second") ? { team_id: "T2", team: "Beta" } : { team_id: "T1", team: "Acme" }), channels: [], usergroups: [], messages: { matches: [] } });
+    if (url.host === "slack.com" && new Headers(init.headers).get("authorization")?.includes("silent")) return json({ ok: false, error: "invalid_auth" });
+    if (url.host === "slack.com") return json({ ok: true, user_id: "U1", user: "ada", ...(new Headers(init.headers).get("authorization")?.includes("second") ? { team_id: "T2", team: "Beta" } : new Headers(init.headers).get("authorization")?.includes("third") ? { team_id: "T3", team: "Gamma" } : { team_id: "T1", team: "Acme" }), channels: [], usergroups: [], messages: { matches: [] } });
     if (url.host.endsWith("atlassian.net")) return json({ accountId: "a1", displayName: "Ada", timeZone: null, issues: [] });
+    if (url.pathname === "/graphql" && String(init.body).includes("pullRequest(")) return json({ data: { repository: { pullRequest: { number: 7, headRefName: "luna/login", headRepository: { nameWithOwner: "acme/web" }, commits: { nodes: [] }, reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } }, reviewRequests: { nodes: [] } } } } });
+    if (/\/repos\/acme\/web\/pulls\/7$/.test(url.pathname)) return json({ number: 7, state: "open", merged: false, merged_at: null, merge_commit_sha: null });
     if (url.pathname === "/graphql") return json({ data: { viewer: { login: "ada", organizations: { nodes: [] } }, search: { nodes: [], issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } });
     if (/\/commits\/.*\/check-runs$/.test(url.pathname)) return json({ total_count: 1, check_runs: [{ name: "test", status: "completed", conclusion: "success", html_url: "https://github.com/acme/web/runs/1" }] });
     if (/\/commits\/.*\/status$/.test(url.pathname)) return json({ state: "success", statuses: [] });
@@ -219,6 +222,41 @@ describe("the machine", () => {
     expect(calls.slice(before)).toEqual([]);
     expect(await call("PATCH", "/settings/slack", { enabled: true }, { "if-match": String(m.settings.get("slack").rev) })).toMatchObject({ status: 200 });
     await vi.waitFor(() => expect(domains.running().slack).toEqual(["T1"]));
+  });
+
+  it("asks Slack nothing while its area is off: at boot, for a credential, or by the minute; only for a person's click, a test, or the switch", async () => {
+    const first = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" });
+    await vi.waitFor(() => expect(first.domains.running().slack).toEqual(["T1"]));
+    await first.call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(first.m.settings.get("slack").rev) });
+    await first.stop();
+    const { m, call, calls, domains } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" }, { keep: first.dir, fresh: false });
+    const asked = () => calls.filter((c) => c.host === "slack.com").map((c) => `${c.path} ${c.authorization.includes("second") ? "second" : c.authorization.includes("third") ? "third" : "env"}`);
+    await m.slack.hub.settled();
+    await call("POST", "/settings/credentials", { kind: "slack", userToken: "xoxp-second-0123456789" });
+    await m.slack.hub.tick();
+    await m.slack.hub.settled();
+    expect(asked()).toEqual([]);
+    expect(((await call("GET", "/slack/workspaces")).body as unknown as { workspaces: Array<{ error: string | null }> }).workspaces.some((w) => /settings\/slack is off/.test(w.error ?? ""))).toBe(true);
+    // A click that needs to know asks, and then does what was asked.
+    expect(await call("POST", "/slack/watches", { kind: "keyword", value: "deploy" })).toMatchObject({ status: 201, body: { workspace: "T2" } });
+    expect(asked().filter((one) => one.startsWith("/api/auth.test"))).toEqual(["/api/auth.test second"]);
+    expect(domains.running().slack).toEqual([]);
+    // So does a test of a credential; the hub goes by what it found, and asks nothing more.
+    const { id } = (await call("POST", "/settings/credentials", { kind: "slack", userToken: "xoxp-third-0123456789" })).body as unknown as { id: string };
+    const before = asked().length;
+    expect(await call("POST", `/settings/credentials/${id}/test`)).toMatchObject({ status: 200, body: { ok: true } });
+    await m.slack.hub.settled();
+    expect(asked().slice(before)).toEqual(["/api/auth.test third"]);
+    expect(m.slack.hub.senderFor("T3")).not.toBeNull();
+    // On, it asks who each is, and polls.
+    await call("PATCH", "/settings/slack", { enabled: true }, { "if-match": String(m.settings.get("slack").rev) });
+    await vi.waitFor(() => expect(domains.running().slack.sort()).toEqual(["T2", "T3"]));
+  });
+
+  it("says why to a click that needs a workspace which Slack did not name", async () => {
+    const { m, call } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-silent-0123456789" });
+    await call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(m.settings.get("slack").rev) });
+    expect(await call("POST", "/slack/watches", { kind: "keyword", value: "deploy" })).toMatchObject({ status: 409, body: { error: "workspace_unknown", message: expect.stringMatching(/token|auth/) } });
   });
 
   it("has every Slack workspace with its own token, refuses a write that names none, and a person's settings stay", async () => {
@@ -404,10 +442,10 @@ describe("a card and the switches", () => {
   it("that a session holds with an open PR says that its merge can't be seen, once per reason, and nothing with no PR", async () => {
     const { m, call } = await machine({ GITHUB_TOKEN: OLD });
     const hold = async (pr: boolean) => {
-      const { id } = await m.pipeline.createTask({ title: "Login", source: { kind: "luna", by: "person" } });
+      const { id } = await m.pipeline.createTask({ title: "Login", repo: "github.com/acme/web", source: { kind: "luna", by: "person" } });
       const sessionId = crypto.randomUUID();
       expect((await call("POST", `/tasks/${id}/session`, { sessionId, agent: "codex", client: "notch" })).status).toBe(201);
-      const open = () => call("PATCH", `/tasks/${id}/session`, { sessionId, reportKey: crypto.randomUUID(), pr: { repo: "github.com/acme/web", number: 7, state: "open" } });
+      const open = () => call("PATCH", `/tasks/${id}/session`, { sessionId, reportKey: crypto.randomUUID(), branch: "luna/login", pr: { repo: "github.com/acme/web", number: 7, state: "open" } });
       if (pr) expect((await open()).status).toBe(200);
       return { id, open };
     };

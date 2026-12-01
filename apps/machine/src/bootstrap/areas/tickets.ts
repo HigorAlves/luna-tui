@@ -84,7 +84,7 @@ export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prRead
       bus.publish({ type: "task.updated", task, seq: task.seq });
     },
   };
-  const sessions = new Sessions(pipeline, now);
+  const sessions = new Sessions(pipeline, now, prReader ? { facts: (repo, number) => prReader.facts(repo, number), repoOf: async (task) => task.repo ?? (task.repoPath && repoOf ? await repoOf(task.repoPath).catch(() => null) : null) } : null);
   const clock = new PlannerClock({ store: stores.planner, pipeline, settings: stores.settings, news, ...(enabled ? { enabled } : {}), ...(now ? { now } : {}) });
   const planner = new Planner(stores.planner, news, () => void clock.pass());
   const budgets = new Budgets({ store: stores.budgets, pipeline, planner: stores.planner, news, ...(repos ? { repos } : {}) });

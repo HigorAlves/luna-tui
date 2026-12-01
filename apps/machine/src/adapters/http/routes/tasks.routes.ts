@@ -2,6 +2,7 @@
 import { TransitionError } from "../../../domain/transition.ts";
 import { NoWorktreeError } from "../../git/diff.ts";
 import { toApproval, toArtifact, toEvent, toStageRun, toTask } from "../serialize.ts";
+import { edited, sessionWrites } from "../edited-by.ts";
 import { ifMatch, withCurrent } from "../if-match.ts";
 import { createOpenApiRouter } from "../openapi/router.ts";
 import { IDEMPOTENCY_KEY_MAX, RECENT_EVENTS, BadRequest, taskId, checkStages, type RouteDeps } from "./kit.ts";
@@ -67,9 +68,12 @@ export function tasksRoutes(deps: RouteDeps) {
 
   app.openapi(r.updateTaskRoute, async (c) => {
     const id = taskId(c);
-    const patch = c.req.valid("json");
-    const edited = await withCurrent(async () => serialize(await pipeline.get(id)), () => pipeline.update(id, patch, ifMatch(c)));
-    const task = await serialize(edited);
+    const { editedBy, ...patch } = c.req.valid("json");
+    const fields = Object.entries(patch).filter(([, value]) => value !== undefined).map(([field]) => field);
+    // Its pull request is held to the ticket's repository: a session that could change that could name any.
+    if (sessionWrites(c, editedBy) && (patch.repo !== undefined || patch.repoPath !== undefined) && (await pipeline.get(id)).state === "in_session") throw new Refusal(409, "local_session", "a session cannot move the ticket it holds to another repository");
+    await withCurrent(async () => serialize(await pipeline.get(id)), () => edited(c, pipeline, id, fields, () => pipeline.update(id, patch, ifMatch(c)), { editedBy }));
+    const task = await serialize(await pipeline.get(id));
     bus.publish({ type: "task.updated", task, seq: task.seq });
     return c.json(task, 200);
   });
@@ -77,7 +81,8 @@ export function tasksRoutes(deps: RouteDeps) {
   app.openapi(r.editPlanRoute, async (c) => {
     const id = taskId(c);
     const patch = c.req.valid("json");
-    const task = await serialize(await pipeline.editPlan(id, patch));
+    await edited(c, pipeline, id, ["plan"], () => pipeline.editPlan(id, patch));
+    const task = await serialize(await pipeline.get(id));
     bus.publish({ type: "task.updated", task, seq: task.seq });
     return c.json(task, 200);
   });
@@ -86,7 +91,8 @@ export function tasksRoutes(deps: RouteDeps) {
   app.openapi(r.editRecordRoute, async (c) => {
     const id = taskId(c);
     const patch = c.req.valid("json");
-    const task = await serialize(await pipeline.editRecord(id, patch));
+    await edited(c, pipeline, id, ["record"], () => pipeline.editRecord(id, patch));
+    const task = await serialize(await pipeline.get(id));
     bus.publish({ type: "task.updated", task, seq: task.seq });
     return c.json(task, 200);
   });
@@ -101,7 +107,8 @@ export function tasksRoutes(deps: RouteDeps) {
   app.openapi(r.editCasesRoute, async (c) => {
     const id = taskId(c);
     const { cases } = c.req.valid("json");
-    const task = await serialize(await pipeline.editCases(id, cases));
+    await edited(c, pipeline, id, ["cases"], () => pipeline.editCases(id, cases));
+    const task = await serialize(await pipeline.get(id));
     bus.publish({ type: "task.updated", task, seq: task.seq });
     return c.json(task, 200);
   });

@@ -67,6 +67,8 @@ export interface TaskRow {
   session?: TaskSession | null;
   /** What a session left for the pipeline's first stage. `pending` until that start has been tried, so a machine that stops in between starts it on its next pass. */
   handoff?: Handoff | null;
+  /** What a session wrote of it that no person has edited or approved since, field by field with when. */
+  editedBySession?: Record<string, string> | null;
   /** The ticket's recipe as its stages read it; put on the row a stage is handed, never stored. */
   recipe?: { name: string; text: string };
   /** The task's place in the change sequence (`task_seq`), bigint as pg returns it. */

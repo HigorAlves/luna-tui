@@ -52,6 +52,7 @@ export const TaskEntity = new EntitySchema<TaskRow>({
     execution: { type: "text", default: "pipeline" },
     session: { type: "jsonb", nullable: true },
     handoff: { type: "jsonb", nullable: true },
+    editedBySession: { name: "edited_by_session", type: "jsonb", nullable: true },
     // Stamped by the `tasks_seq` trigger on every insert and update; never written from here.
     seq: { type: "bigint", insert: false, update: false },
     fieldSeq: { name: "field_seq", type: "jsonb", insert: false, update: false, default: () => "'{}'::jsonb" },

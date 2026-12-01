@@ -1,16 +1,37 @@
 // The pull requests of tickets a session holds: each open one is read from GitHub on an interval, and a merge the backend saw closes its ticket.
 import { GITHUB_HOST, parseRepo } from "../domain/github-routing.ts";
-import type { GitHub } from "./github.ts";
+import { type GitHub, GitHubError } from "./github.ts";
 import type { TaskRow } from "../domain/task.ts";
 import type { Sessions } from "./sessions.ts";
 
 /** What GitHub says of one pull request; `repo` is `host/owner/name`. */
+export interface SessionPrFacts {
+  state: "open" | "merged" | "closed";
+  /** The head branch, and the `owner/name` it is in (null: deleted). */
+  head: string | null;
+  headRepo: string | null;
+}
+
 export interface SessionPrReader {
+  /** All of it, for a pull request a session names; null when there is none. */
+  facts(repo: string, number: number): Promise<SessionPrFacts | null>;
   state(repo: string, number: number): Promise<"open" | "merged" | "closed">;
 }
 
 /** Read as the repository's account. A host that is not GitHub is refused, and its ticket waits. */
-export const sessionPrReader = (github: Pick<GitHub, "prMerged">): SessionPrReader => ({
+export const sessionPrReader = (github: Pick<GitHub, "prMerged" | "prFacts">): SessionPrReader => ({
+  async facts(repo, number) {
+    const at = parseRepo(repo);
+    if (at?.host !== GITHUB_HOST) return null;
+    // GraphQL says a pull request that is not there as an error.
+    const node = await github.prFacts(at.slug, number).catch((error: unknown) => {
+      if (error instanceof GitHubError && error.graphqlType === "NOT_FOUND") return null;
+      throw error;
+    });
+    if (!node) return null;
+    const { merged, state } = await github.prMerged(at.slug, number);
+    return { state: merged ? "merged" : state, head: node.headRefName, headRepo: node.headRepository?.nameWithOwner ?? null };
+  },
   async state(repo, number) {
     const at = parseRepo(repo);
     if (at?.host !== GITHUB_HOST) throw new Error(`${repo} is not on ${GITHUB_HOST}`);
@@ -20,7 +41,7 @@ export const sessionPrReader = (github: Pick<GitHub, "prMerged">): SessionPrRead
 });
 
 export interface SessionPrsOptions {
-  reader: SessionPrReader;
+  reader: Pick<SessionPrReader, "state">;
   /** The tickets a session holds. */
   held(): Promise<TaskRow[]>;
   sessions: Pick<Sessions, "prRead">;
