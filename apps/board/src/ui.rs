@@ -5320,7 +5320,7 @@ fn render_coverage_picker(frame: &mut Frame, task: &Task, choice: &crate::app::C
     let mut lines = vec![
         Line::from(
             Span::from(text::ellipsis(
-                "No scenario names these. Tick the ones to excuse as untestable.",
+                "No scenario names these. Tick only what no test can prove; else esc, r sends back.",
                 room + 8,
             ))
             .fg(c(SUBTEXT0)),

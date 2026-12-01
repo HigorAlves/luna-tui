@@ -7745,7 +7745,7 @@ impl App {
                 }
                 self.mode = Mode::CoveragePicker(choice);
                 self.notify(
-                    "criteria with no scenario block the plan: tick the ones to excuse as untestable, enter approves",
+                    "criteria with no scenario block the plan: r sends it back for scenarios; tick only what no test can prove, enter approves",
                     true,
                 );
             }
@@ -16282,7 +16282,7 @@ mod coverage_picker_tests {
             "the text comes from the plan, the machine sends ids only"
         );
         assert!(
-            toast(&app).contains("tick the ones to excuse"),
+            toast(&app).contains("tick only what no test can prove"),
             "{}",
             toast(&app)
         );
