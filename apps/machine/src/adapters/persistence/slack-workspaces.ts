@@ -65,15 +65,15 @@ export class PgSlackWorkspaces implements SlackWorkspaceStore {
     const mine = everything ? `(${PERMALINK_HOST} = '' or $2::text is null or ${PERMALINK_HOST} = $2)` : `${PERMALINK_HOST} = $2`;
     return this.db.transaction(async (m: EntityManager) => {
       // A thread this workspace already holds under its new id keeps that row.
-      await m.query(`delete from slack_items where workspace = '' and ${mine} and exists (select 1 from slack_items n where n.id = $1 || ':' || slack_items.id)`, [team, host]);
-      const [moved] = (await m.query(`update slack_items set id = $1 || ':' || id, workspace = $1 where workspace = '' and ${mine} returning id`, [team, host])) as [Array<{ id: string }>, number];
+      await m.query(`delete from slack_items where workspace = '' and ${mine} and exists (select 1 from slack_items n where n.id = $1::text || ':' || slack_items.id)`, [team, host]);
+      const [moved] = (await m.query(`update slack_items set id = $1::text || ':' || id, workspace = $1::text where workspace = '' and ${mine} returning id`, [team, host])) as [Array<{ id: string }>, number];
       const old = moved.map((r) => r.id.slice(team.length + 1));
       // A draft follows its thread; one whose thread is gone goes with the workspace that was configured.
-      const drafts = `workspace = '' and (thread = any($2)${everything ? ` or not exists (select 1 from slack_items i where i.id = slack_drafts.thread)` : ""})`;
-      await m.query(`update slack_drafts set status = 'superseded' where status = 'waiting' and ${drafts} and exists (select 1 from slack_drafts n where n.thread = $1 || ':' || slack_drafts.thread and n.status = 'waiting')`, [team, old]);
-      await m.query(`update slack_drafts set thread = $1 || ':' || thread, workspace = $1 where ${drafts}`, [team, old]);
+      const drafts = `workspace = '' and (thread = any($2::text[])${everything ? ` or not exists (select 1 from slack_items i where i.id = slack_drafts.thread)` : ""})`;
+      await m.query(`update slack_drafts set status = 'superseded' where status = 'waiting' and ${drafts} and exists (select 1 from slack_drafts n where n.thread = $1::text || ':' || slack_drafts.thread and n.status = 'waiting')`, [team, old]);
+      await m.query(`update slack_drafts set thread = $1::text || ':' || thread, workspace = $1::text where ${drafts}`, [team, old]);
       if (everything || moved.length > 0) {
-        await m.query(`update slack_watches set workspace = $1 where workspace = '' and not exists (select 1 from slack_watches n where n.workspace = $1 and n.kind = slack_watches.kind and n.value = slack_watches.value)`, [team]);
+        await m.query(`update slack_watches set workspace = $1::text where workspace = '' and not exists (select 1 from slack_watches n where n.workspace = $1::text and n.kind = slack_watches.kind and n.value = slack_watches.value)`, [team]);
         await m.query(`delete from slack_watches where workspace = ''`);
       }
       return moved.length;

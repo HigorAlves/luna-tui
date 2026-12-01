@@ -20,12 +20,14 @@ export class AddSlackWorkspaces1795600000000 implements MigrationInterface {
         await queryRunner.query(`DELETE FROM "slack_watches" w USING "slack_watches" o WHERE w."kind" = o."kind" AND w."value" = o."value" AND (o."created_at", o."id") < (w."created_at", w."id")`);
         await queryRunner.query(`CREATE UNIQUE INDEX "IDX_slack_watches_kind_value" ON "slack_watches" ("kind", "value") `);
         await queryRunner.query(`ALTER TABLE "slack_watches" DROP COLUMN "workspace"`);
-        await queryRunner.query(`UPDATE "slack_drafts" SET "status" = 'superseded' WHERE "workspace" <> '' AND "status" = 'waiting' AND EXISTS (SELECT 1 FROM "slack_drafts" o WHERE o."id" < "slack_drafts"."id" AND o."status" = 'waiting' AND right(o."thread", -length(o."workspace") - 1) = right("slack_drafts"."thread", -length("slack_drafts"."workspace") - 1))`);
-        await queryRunner.query(`UPDATE "slack_drafts" SET "thread" = right("thread", -length("workspace") - 1) WHERE "workspace" <> ''`);
+        /** The id without its workspace; one from before has none. */
+        const bare = (row: string, column: string) => `substr(${row}."${column}", CASE WHEN ${row}."workspace" = '' THEN 1 ELSE length(${row}."workspace") + 2 END)`;
+        await queryRunner.query(`UPDATE "slack_drafts" d SET "status" = 'superseded' WHERE d."workspace" <> '' AND d."status" = 'waiting' AND EXISTS (SELECT 1 FROM "slack_drafts" o WHERE o."status" = 'waiting' AND (o."workspace", o."id") < (d."workspace", d."id") AND ${bare("o", "thread")} = ${bare("d", "thread")})`);
+        await queryRunner.query(`UPDATE "slack_drafts" d SET "thread" = ${bare("d", "thread")} WHERE d."workspace" <> ''`);
         await queryRunner.query(`ALTER TABLE "slack_drafts" DROP COLUMN "workspace"`);
         // The old id has no team: where two workspaces hold the same channel and message, the newer read stays.
-        await queryRunner.query(`DELETE FROM "slack_items" i USING "slack_items" o WHERE i."id" <> o."id" AND right(i."id", -length(i."workspace") - CASE WHEN i."workspace" = '' THEN 0 ELSE 1 END) = right(o."id", -length(o."workspace") - CASE WHEN o."workspace" = '' THEN 0 ELSE 1 END) AND (o."arrived_at", o."id") > (i."arrived_at", i."id")`);
-        await queryRunner.query(`UPDATE "slack_items" SET "id" = right("id", -length("workspace") - 1) WHERE "workspace" <> ''`);
+        await queryRunner.query(`DELETE FROM "slack_items" i USING "slack_items" o WHERE i."id" <> o."id" AND ${bare("i", "id")} = ${bare("o", "id")} AND (o."arrived_at", o."id") > (i."arrived_at", i."id")`);
+        await queryRunner.query(`UPDATE "slack_items" i SET "id" = ${bare("i", "id")} WHERE i."workspace" <> ''`);
         await queryRunner.query(`DROP INDEX "IDX_slack_items_workspace"`);
         await queryRunner.query(`ALTER TABLE "slack_items" DROP COLUMN "workspace"`);
         await queryRunner.query(`DROP TABLE "slack_workspaces"`);
