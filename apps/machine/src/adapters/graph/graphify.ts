@@ -60,6 +60,9 @@ async function readGraphJson(dir: string): Promise<(GraphJson & LocateGraph) | n
   }
 }
 
+/** What a graph build takes of the repository's CPUs and memory (the Verify lane's second container takes the same kind of share). */
+export const GRAPH_SHARE = { cpu: 0.25, memory: 0.5 } as const;
+
 export interface GraphifyDeps {
   stateDir: string;
   /** The image a build runs in: one for every repository, or the repository's own (`RepoImages`). */
@@ -163,7 +166,9 @@ export function graphifyGraph(deps: GraphifyDeps): Graph {
     let result: SandboxResult;
     const name = `luna-graph-${repoSlug(repoPath)}`;
     try {
-      const limits = await deps.limitsOf?.(repoPath);
+      // A share of the repository's size, not all of it: a check or a stage runs beside the build, and two full caps could be more than the host has.
+      const whole = await deps.limitsOf?.(repoPath);
+      const limits = whole ? { ...whole, cpu: Math.max(1, Math.round(whole.cpu * GRAPH_SHARE.cpu)), memoryGb: Math.max(1, Math.round(whole.memoryGb * GRAPH_SHARE.memory)) } : undefined;
       await deps.removeStale?.(name);
       result = await deps.sandbox({
         ...(limits ? { limits } : {}),

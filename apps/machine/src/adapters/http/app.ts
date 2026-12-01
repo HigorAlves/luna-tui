@@ -5,6 +5,7 @@ import type { MachinePolicy } from "@hardness/contracts";
 import type { EconomyConfig } from "@hardness/contracts";
 import type { Hono } from "hono";
 import type { Economy } from "../../application/economy.ts";
+import type { TracingStatus } from "../../application/telemetry.ts";
 import { type Backlog, BacklogItemNotFoundError, NotSchedulableError } from "../../application/backlog.ts";
 import type { ChangeEvidence } from "../../application/change-evidence.ts";
 import type { AccessReview } from "../../application/access-review.ts";
@@ -26,7 +27,7 @@ import { TransitionError } from "../../domain/transition.ts";
 import { type RepoSignals, noRepoSignals } from "../../application/repo-signals.ts";
 import { type ConfigProofs, ConfigProofError } from "../../application/config-proofs.ts";
 import type { Watcher } from "../../application/ports.ts";
-import { ApproverRequiredError, ConfigRebuildError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, MergeError, DedupAnswerError, UnknownRepositoryError, NoCasesToEditError, NoContextGateError, NoPlanToEditError, NoQuestionsToPostError, NotWatchingError, OutsideApproverRequiredError, PlanApprovedError, type Pipeline, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, StaleGateError, RepoPathLockedError, SplitAutoApprovalError, SplitChangedError, SplitNotValidError, SameApproverError, SourceImmutableError, StageStartedError, TaskBusyError, TaskNotFoundError, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../../application/pipeline.ts";
+import { ApproverRequiredError, ConfigRebuildError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoGateToHoldError, MergeError, DedupAnswerError, UnknownRepositoryError, NoCasesToEditError, NoContextGateError, NoPlanToEditError, NoQuestionsToPostError, NotWatchingError, OutsideApproverRequiredError, PlanApprovedError, type Pipeline, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, StaleGateError, RepoPathLockedError, SplitAutoApprovalError, SplitChangedError, SplitNotValidError, SameApproverError, SourceImmutableError, StageStartedError, TaskBusyError, TaskNotFoundError, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../../application/pipeline.ts";
 import { NoFileError, NoWorktreeError } from "../git/diff.ts";
 import { ForkError, NoCheckoutError, OwnPrError, PrBusyError } from "../../application/pr-tasks.ts";
 import { CloneError, NoPullError, NotReadyError, type PullsPort, NotYoursError } from "../../application/pulls.ts";
@@ -138,9 +139,11 @@ export interface AppDeps {
   problems?: () => Promise<string[]> | string[];
   /** The machine's sandbox policy in force (`sandbox.yaml`), shown on `GET /health`; absent, not shown. */
   sandboxPolicy?: MachinePolicy;
+  /** Whether runs are being traced and why not, shown on `GET /health` (never a problem there); absent, not shown. */
+  tracing?: () => TracingStatus;
 }
 
-export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, mcp, policies, qaImage = false }: AppDeps): Hono {
+export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials = machineCredentials(), engineBudgets, access = DEFAULT_ACCESS, runs, configProofs, repoSignals = noRepoSignals(), knownRepos = async () => [], chatRepos = async () => [], clock = () => new Date(), problems: problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage = false }: AppDeps): Hono {
   const app = createOpenApiRouter();
   // In the machine's tests every answer is held to the document (openapi/conformance.ts); first, so it sees the door's answers too.
   if (conformanceOn()) app.use(responseConformance(app, (violation) => violations.push(violation)));
@@ -151,7 +154,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
   if (mcp) app.route("/", mcpRoutes(mcp));
   /** A task row as the board reads it, clocks included. */
   const serialize = async (row: TaskRow, usage: { spentUsd: number; workedMs: number } | null = null) =>
-    toTask(row, usage, sla ? await sla(row) : null, await pipeline.glance(row.id));
+    toTask(row, usage, sla ? await sla(row) : null, await pipeline.glance(row.id), pipeline.budgetOf(row));
 
   app.onError((error, c) => {
     if (error instanceof TaskNotFoundError) return fail(c, 404, "not_found", error.message);
@@ -182,7 +185,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     if (error instanceof QuestionsCarrySecretError) return fail(c, 409, "secret", error.message);
     if (error instanceof RecordNotEditableError) return fail(c, 409, "record_locked", error.message);
     if (error instanceof NoCasesToEditError) return fail(c, 409, "no_cases", error.message);
-    if (error instanceof NoEscalationToCorrectError) return fail(c, 409, "no_escalation", error.message);
+    if (error instanceof NoEscalationToCorrectError || error instanceof NoGateToHoldError) return fail(c, 409, "no_escalation", error.message);
     if (error instanceof InvalidEscalationReasonError) return fail(c, 400, "invalid_reason", error.message);
     if (error instanceof ApproverRequiredError) return fail(c, 400, "approver_required", error.message);
     if (error instanceof SameApproverError) return fail(c, 409, "same_approver", error.message);
@@ -243,7 +246,7 @@ export function createApp({ repoHealth, approveBase, economy, db, pipeline, bus,
     return fail(c, 500, "internal", error.message);
   });
 
-  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, mcp, policies, qaImage, serialize };
+  const deps: RouteDeps = { repoHealth, approveBase, economy, db, pipeline, bus, backlog, tickets, compliance, watcher, stubs, pulls, prDesk, reposDir, prTasks, taskDiff, slack, jira, sla, slaAll, shipView, credentials, engineBudgets, runs, configProofs, repoSignals, knownRepos, chatRepos, clock, problemsOf, sandboxPolicy, tracing, mcp, policies, qaImage, serialize };
   app.route("/", designRoutes({ runs, chatRepos, policies, qaImage }));
   app.route("/", machineRoutes(deps));
   app.route("/", eventsRoutes(deps));

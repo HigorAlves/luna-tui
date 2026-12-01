@@ -70,3 +70,16 @@ export function narrowedArgv(argv: string[], files: string[]): string[] | null {
   if (argv[0] && ["pnpm", "yarn", "bun", "npm", "npx"].includes(argv[0])) return [...argv, ...(argv[0] === "npm" ? ["--"] : []), ...files];
   return null;
 }
+
+/**
+ * Whether a failing test file (as `failingTestFiles` names it) is one `changed` (the repository-relative paths of the change and of what depends on it)
+ * reaches: the path itself, the path under the check's own folder `cwd`, or any changed path that ends with it after a `/` (a file under a turbo package
+ * prefix carries no folder, so a same-named changed file in any package counts). With the change's files unknown nothing can be placed, and the file
+ * counts as the change's.
+ */
+export function touchesChange(file: string, changed: readonly string[] | null, cwd?: string): boolean {
+  if (changed === null) return true;
+  const path = QUALIFIED.exec(file)?.[2] ?? file;
+  const inFolder = cwd && cwd !== "." ? `${cwd.replace(/\/+$/, "")}/${path}` : null;
+  return changed.some((c) => c === path || c === inFolder || c.endsWith(`/${path}`));
+}

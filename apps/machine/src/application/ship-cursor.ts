@@ -8,7 +8,9 @@ import { join } from "node:path";
 import { z } from "zod";
 
 /** The activity ids kept; older ones fall off, and `since` keeps them from coming back. */
-export const SEEN_CAP = 500;
+export const SEEN_CAP = 2000;
+
+const Memo = z.object({ choice: z.string(), recordId: z.string().optional() });
 
 const ShipCursorSchema = z.object({
   schema: z.literal(1),
@@ -32,8 +34,10 @@ const ShipCursorSchema = z.object({
   ciKey: z.string().optional(),
   /** Decisions awaiting the PR's outcome (RFC 0005 wave 7): what was asked, the record, and what has happened since. */
   decisions: z
-    .array(z.object({ pack: z.enum(["event_class", "comment_intent", "fix_scope"]), recordId: z.string(), choice: z.string(), threadId: z.string().optional(), further: z.boolean().optional() }))
+    .array(z.object({ pack: z.enum(["event_class", "comment_intent", "fix_scope"]), recordId: z.string(), choice: z.string(), threadId: z.string().optional(), further: z.boolean().optional(), /** The scope was taken under doubt (the pack was not sure): it teaches nothing. */ doubt: z.boolean().optional() }))
     .optional(),
+  /** What an unsure decision leaned to, by activity id and pack: the watch uses it once, when the card comes back to the item after the stop that said what the machine would do, and clears it. */
+  memos: z.record(z.string(), z.object({ comment_intent: Memo.optional(), fix_scope: Memo.optional() })).optional(),
   /** The evidence_valid answer that sent Evidence to run again, and the scenario results (by id) the pack had: the re-made pack is compared with them when it lands. */
   validity: z.object({ recordId: z.string(), before: z.record(z.string(), z.string()) }).optional(),
   /** Threads the machine itself resolved in a fix round: its own resolution says nothing about what the reviewer meant. */

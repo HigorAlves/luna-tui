@@ -21,6 +21,7 @@ import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { ApprovalEntity } from "../adapters/persistence/schemas.ts";
 import { ApproverRequiredError, FindingNotFoundError, type BudgetAlert, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, Pipeline, PlanApprovedError, testPathsIn, RejectNotAllowedError, QuestionsCarrySecretError, RecordNotEditableError, SameApproverError, SourceImmutableError, TaskMovedError, TaskNotFoundError, NotWatchingError, WorktreeUnpushedError } from "./pipeline.ts";
+import { NO_PROGRESS } from "../domain/build-progress.ts";
 import { DEFAULT_POLICY } from "../domain/policy.ts";
 import { waiverHash } from "../domain/design-parity.ts";
 import { approvedPlan, buildStageInput } from "../domain/stage-input.ts";
@@ -222,6 +223,19 @@ describe("a plan found wrong comes back to the planner with its evidence", () =>
   };
   const wrong = (from: "implementing" | "verifying") => ({ outcome: "escalated" as const, detail: { escalation: "plan_wrong", reason: "the plan names a module that does not exist", error: `tsc: cannot find module x\n${"noise ".repeat(600)}last line`, findings: [{ title: "x is missing", path: "a.ts", line: 3 }], from } });
 
+  it("keeps the evidence when a person sends the re-plan back at its gate", async () => {
+    seen.length = 0;
+    const p = new Pipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
+    stubs.plan("verifying", wrong("verifying"));
+    const task = await p.createTask({ title: "Login" });
+    await p.start(task.id);
+    await p.decide(task.id, "approved");
+    expect(seen).toHaveLength(2);
+    await p.decide(task.id, "sent_back", "the scenarios are short");
+    expect(seen).toHaveLength(3);
+    expect(seen[2]).toEqual(seen[1]);
+  });
+
   it.each(["implementing", "verifying"] as const)("from %s: the plan stage runs again, the record is untouched, and the planner is told who raised it, why and the output's tail", async (from) => {
     seen.length = 0;
     const p = new Pipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
@@ -336,24 +350,51 @@ describe("why Build escalated is a typed decision", () => {
     expect(await lastMove(none, await approvedCard(none))).toMatchObject({ escalation: "flaky_tests" });
   });
 
-  it("gives a spent budget to the decision, not to too_complex by default: flaky tests end at a person with no more runs", async () => {
+  it("ends a spent budget at a person as the typed kind budget, whatever the decision called it, with no more runs", async () => {
     const ran: number[] = [];
     const events = Array.from({ length: 16 }, (_, i) => ({ at: new Date(i).toISOString(), kind: i % 2 ? "slice.green" : "slice.red", payload: { id: 1 } }));
     const p = build(async () => choice("flaky_tests", 0.9), async () => (ran.push(1), { outcome: "fail" as const, events, detail: { error: "FAIL a.test.ts" } }));
     const id = await approvedCard(p);
     expect(ran).toHaveLength(1);
-    expect(await lastMove(p, id)).toMatchObject({ escalation: "flaky_tests" });
+    expect(await lastMove(p, id)).toMatchObject({ escalation: "budget" });
+    // The gate says so too, so the board and the machine's table (`STOPS.budget`) agree without reading the reason's words.
+    const gate = (await p.approvals(id)).find((a) => a.kind === "escalated" && a.decision === null);
+    expect(gate?.requested).toMatchObject({ escalation: "budget", escalationDecision: { reason: "budget" } });
+    expect(gate?.requested.auto).toBeNull();
   });
 
-  it("gives a decided too_complex the stronger model once with one fresh full budget counted from its own start, then a person, and never twice", async () => {
+  // Sixteen ledger rows spend the iterations; `tail` says how the ledger ends: slices landing (a green last) or one slice red again and again.
+  const spentLedger = (tail: "green" | "red") => Array.from({ length: 16 }, (_, i) => ({ at: new Date(i).toISOString(), kind: tail === "red" && i >= 14 ? "slice.red" : i % 2 ? "slice.green" : "slice.red", payload: { id: 1 } }));
+
+  it("gives a decided too_complex the stronger model once, when the ledger ends on a slice red after real attempts, with one fresh full budget counted from its own start, then a person, and never twice", async () => {
     const ran: number[] = [];
-    const events = Array.from({ length: 16 }, (_, i) => ({ at: new Date(i).toISOString(), kind: i % 2 ? "slice.green" : "slice.red", payload: { id: 1 } }));
+    const events = spentLedger("red");
     const p = build(async () => choice("too_complex", 0.9), async () => (ran.push(1), { outcome: "fail" as const, events }));
     const id = await approvedCard(p);
     expect(ran).toHaveLength(2);
     expect((await p.events(id)).filter((e) => e.kind === "build.budget_reset")).toHaveLength(1);
-    expect(await lastMove(p, id)).toMatchObject({ escalation: "too_complex" });
+    expect(await lastMove(p, id)).toMatchObject({ escalation: "budget" });
     expect((await p.get(id)).state).toBe("escalated");
+  });
+
+  it("does not give a decided too_complex the stronger model when the ledger shows no real attempts: a spent budget alone is no evidence of difficulty", async () => {
+    const ran: number[] = [];
+    const events = spentLedger("green");
+    const p = build(async () => choice("too_complex", 0.9), async () => (ran.push(1), { outcome: "fail" as const, events }));
+    const id = await approvedCard(p);
+    expect(ran).toHaveLength(1);
+    expect((await p.get(id)).state).toBe("escalated");
+    expect(await lastMove(p, id)).toMatchObject({ escalation: "budget" });
+    expect((await p.events(id)).filter((e) => e.kind === "build.budget_reset")).toHaveLength(0);
+    expect((await p.events(id)).find((e) => e.kind === "build.stronger_skipped")?.payload).toMatchObject({ why: expect.stringMatching(/no slice shows real attempts/) });
+  });
+
+  it("does not give it the stronger model after a run whose failures were the environment's, whatever the ledger says", async () => {
+    const ran: number[] = [];
+    const p = build(async () => choice("too_complex", 0.9), async () => (ran.push(1), { outcome: "fail" as const, events: spentLedger("red"), detail: { fault: "environment" } }));
+    const id = await approvedCard(p);
+    expect(ran).toHaveLength(1);
+    expect((await p.events(id)).find((e) => e.kind === "build.stronger_skipped")?.payload).toMatchObject({ why: expect.stringMatching(/environment/) });
   });
 
   it("gives an escalation the machine made, the run cap, a reason too", async () => {
@@ -586,6 +627,7 @@ describe("Build's budget", () => {
     expect(after.state).toBe("escalated");
     const gate = (await p.events(task.id)).findLast((e) => e.kind === "transition" && e.payload.to === "escalated");
     expect(gate?.payload.reason).toMatch(/budget is spent: 16 of 15 iterations/);
+    expect(gate?.payload.reason).toMatch(/a limit that was reached, not a sign the card is too complex/);
     expect(gate?.payload.reason).toMatch(/tokens not counted/);
     expect((await p.events(task.id)).some((e) => e.kind === "build.budget")).toBe(true);
   });
@@ -2412,7 +2454,8 @@ describe("retries and escalation", () => {
 
   it("runs implementing once more on a stronger engine after too_complex, and asks a person after a second", async () => {
     const engines: Array<EngineId | undefined> = [];
-    const tooComplex: StageResult = { outcome: "escalated", detail: { reason: "spans six modules", escalation: "too_complex" } };
+    // The ledger shows real attempts (two reds on a slice): that is what earns the stronger engine.
+    const tooComplex: StageResult = { outcome: "escalated", events: [{ at: new Date(0).toISOString(), kind: "slice.red", payload: { id: 1 } }, { at: new Date(1).toISOString(), kind: "slice.red", payload: { id: 1 } }], detail: { reason: "spans six modules", escalation: "too_complex" } };
     const implementing = (results: StageResult[]): StageRunner => async ({ engine }) => {
       engines.push(engine);
       return results.shift() ?? { outcome: "pass" };
@@ -2546,6 +2589,56 @@ describe("a test change a person approves", () => {
     await pipeline.decide(task.id, "approved");
     const next = seen.filter((s) => s.stage === "implementing").at(-1)!.ctx;
     expect([...(next.unlockedTests ?? [])].sort()).toEqual(["apps/lambdas/evaluation/src/app.test.ts", "apps/lambdas/evaluation/src/behaviour.integration.test.ts"]);
+  });
+
+  describe("a narrow request", () => {
+    const cases = [
+      { id: "S1", title: "adds", criterion: "c1", criterion_ref: "C1", type: "happy", given: "a cart", when: "an item is added", then: "the total grows", approach: "x", layer: "unit" },
+      { id: "S2", title: "removes", criterion: "c1", criterion_ref: "C1", type: "edge", given: "a cart", when: "an item is removed", then: "the total shrinks", approach: "x", layer: "unit" },
+    ];
+    const testsStep = { status: "committed", commit: "t1", scenarioTests: [{ scenario: "S1", file: "web/add.test.ts" }, { scenario: "S2", file: "web/remove.test.ts" }] };
+    const run = async (request: string) => {
+      const seen: Array<{ stage: string; ctx: StageContext }> = [];
+      const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
+      pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+      stubs.plan("test_design", { outcome: "pass", detail: { brief: "b", criteria: ["c1"], slices: [{ title: "Cart", touchpoints: ["web/cart.ts"] }], cases, rollback: "r", risk: { level: "low", scores: {} } } });
+      stubs.plan(
+        "implementing",
+        { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } },
+        { outcome: "test_change", detail: { request, testsStep, summary: "s", reason: "the implementer asks to change a locked test" } },
+      );
+      stubs.plan("verifying", { outcome: "fail", run: { inputCommit: "aaa", outputCommit: "bbb" }, detail: { findings: [] } });
+      const task = await newTask();
+      expect((await startAndApprove(task.id)).state).toBe("awaiting_approval");
+      return { seen, task };
+    };
+
+    it("tells the re-plan which scenarios the named locked test holds, and that the rest is locked", async () => {
+      const { seen } = await run("web/remove.test.ts asserts a removal the ticket retires; change it.");
+      const only = seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.only_tests;
+      expect(only?.tests).toEqual(["web/remove.test.ts"]);
+      expect(only?.scenarios.map((s) => s.id)).toEqual(["S2"]);
+      expect(only?.reason).toContain("retires");
+      expect(only?.locked).toMatch(/everything else is locked/i);
+    });
+
+    it("asks for the full re-plan when the request names no test, or one that is not locked", async () => {
+      const none = await run("a locked test is wrong, somehow");
+      expect(none.seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.only_tests).toBeUndefined();
+      expect(none.seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.reason).toContain("somehow");
+    });
+
+    it("asks for the full re-plan when the request names a test file the tests commit does not hold", async () => {
+      const { seen } = await run("web/other.test.ts is wrong");
+      expect(seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.only_tests).toBeUndefined();
+    });
+
+    it("unlocks the test of a scenario the request names by id, once the plan is approved", async () => {
+      const { seen, task } = await run("S1 cannot pass as written: it adds to a cart the ticket retires.");
+      expect(seen.filter((s) => s.stage === "test_design").at(-1)!.ctx.replan?.only_tests?.scenarios.map((s) => s.id)).toEqual(["S1"]);
+      await pipeline.decide(task.id, "approved");
+      expect(seen.filter((s) => s.stage === "implementing").at(-1)!.ctx.unlockedTests).toEqual(["web/add.test.ts"]);
+    });
   });
 
   it("unlocks nothing before a plan is approved after the request", async () => {
@@ -2709,6 +2802,86 @@ describe("the token economy around a stage", () => {
     expect((await p.get(id)).reason).toContain(LOOP_STUCK);
     expect(asked[0]![0]).toBe("escalation_reason");
     expect(asked[0]![1].escalation.facts).toContain("the loop guard stopped the run: the same test fails after each edit after 31 calls");
+  });
+
+  it("escalates a run the watch ended for want of progress with no retry and no decision to ask, and the gate carries the contract's fields and the machine's suggestion", async () => {
+    const stalled = { outcome: "fail" as const, detail: { error: `${NO_PROGRESS}: nothing turned red, green or committed in 45 minutes of work`, noProgress: true, options: ["run Build again, and take another way to it"], fault: "unknown", failing: "FAIL cart.test.ts", tried: ["12 tool calls and 3 edits, none of them new progress"] } };
+    const asked: string[] = [];
+    const ran: number[] = [];
+    const p = build(noEconomy(), async () => (ran.push(1), stalled), async (pack: string) => (asked.push(pack), { reason: { choice: "too_complex", confidence: 0.9 } }));
+    const id = await approvedCard(p);
+    expect(ran).toHaveLength(1);
+    expect(asked).toEqual([]);
+    expect((await p.get(id)).state).toBe("escalated");
+    expect((await p.get(id)).reason).toContain(NO_PROGRESS);
+    const gate = (await p.approvals(id)).find((a) => a.kind === "escalated" && a.decision === null);
+    expect(gate?.requested).toMatchObject({ options: ["run Build again, and take another way to it"], fault: "unknown", failing: "FAIL cart.test.ts", tried: ["12 tool calls and 3 edits, none of them new progress"], auto: { action: "suggestion" } });
+  });
+
+  it("hands a resumed run the newest ledger any Build run left, when the newest run left none", async () => {
+    const ledger = { schema: 1 as const, slices: [{ id: 1, title: "Add export", status: "committed" as const, commit: "a".repeat(40) }] };
+    const results = [{ outcome: "fail" as const, detail: { error: "boom one", ledger } }, { outcome: "escalated" as const, detail: { escalation: "other", reason: "stopped before it had a ledger" } }];
+    const p = build(noEconomy(), async () => results.shift() ?? { outcome: "escalated" as const, detail: { escalation: "other", reason: "again" } });
+    const id = await approvedCard(p);
+    expect(await p.latestLedger(id)).toEqual(ledger);
+    expect(await p.latestLedger((await p.createTask({ title: "Other" })).id)).toBeNull();
+  });
+
+  it("hands Build the commit its last passed run ended on, once there is one", async () => {
+    const seen: unknown[] = [];
+    const p = build(noEconomy(), async (ctx: StageContext) => (seen.push(ctx.passedBuildCommit), { outcome: "escalated" as const, detail: { escalation: "other", reason: "stop" } }));
+    const id = await approvedCard(p);
+    expect(seen).toEqual([undefined]);
+    await db.query("update stage_runs set outcome = 'pass', output_commit = $2 where task_id = $1 and stage = 'implementing'", [id, "d".repeat(40)]);
+    await p.decide(id, "approved");
+    expect(seen).toEqual([undefined, "d".repeat(40)]);
+  });
+
+  it("folds what parallel writers landed into the ledger a run left before them, and keeps what they declared outside the plan", async () => {
+    const ledger = { schema: 1 as const, slices: [{ id: 1, title: "Add export", status: "committed" as const, commit: "a".repeat(40) }, { id: 2, title: "Wire it", status: "red" as const, commit: null }] };
+    const accepted: unknown[] = [];
+    let runs = 0;
+    const p = build(noEconomy(), async (ctx: StageContext) => {
+      accepted.push(ctx.acceptedOutOfMap);
+      runs += 1;
+      if (runs === 1) return { outcome: "fail" as const, detail: { error: "boom one", ledger } };
+      await ctx.emit?.("build.writer", { state: "dropped", steps: [1], rows: [{ id: 1, title: "Add export", commit: "c".repeat(40) }], outOfMap: ["no.ts"] });
+      await ctx.emit?.("build.writer", { state: "landed", steps: [2], rows: [{ id: 2, title: "Wire it", commit: "b".repeat(40), actualLoc: 4 }], outOfMap: ["src/extra.ts"] });
+      return { outcome: "escalated" as const, detail: { escalation: "other", reason: `stop ${runs}` } };
+    });
+    const id = await approvedCard(p);
+    expect((await p.latestLedger(id))?.slices.map((s) => [s.id, s.status, s.commit])).toEqual([[1, "committed", "a".repeat(40)], [2, "committed", "b".repeat(40)]]);
+    expect(await (p as unknown as { acceptedOutOfMapOf(id: string): Promise<string[]> }).acceptedOutOfMapOf(id)).toEqual(["src/extra.ts"]);
+  });
+
+  describe("the repeat stop", () => {
+    const repeated = (tests: string[], over: Record<string, unknown> = {}) => ({
+      outcome: "fail" as const,
+      events: [{ at: new Date(0).toISOString(), kind: "economy.guard", payload: { action: "stop", calls: 40, cause: "repeat", failure: "aaaaaaaaaa", ...(tests.length ? { tests } : {}) } }],
+      detail: { error: `${LOOP_STUCK}: repeat, the same failure 5 times over 40 calls`, testsStep: { scenarioTests: [{ scenario: "S1", file: "web/cart.test.ts" }] }, ...over },
+    });
+
+    it("raises a test change, with no model asked and no retry, when the repeated failure is in locked tests", async () => {
+      const asked: unknown[] = [];
+      const ran: number[] = [];
+      const p = build(noEconomy(), async () => (ran.push(1), repeated(["web/cart.test.ts"])), async (...a: unknown[]) => (asked.push(a), { reason: { choice: "flaky_tests", confidence: 0.9 } }));
+      const id = await approvedCard(p);
+      expect(ran).toHaveLength(1);
+      expect(asked).toEqual([]);
+      const events = await p.events(id);
+      expect(events.some((e) => e.kind === "transition" && e.payload.to === "test_design" && e.payload.outcome === "test_change")).toBe(true);
+      expect(events.find((e) => e.kind === "build.test_change_request")?.payload).toMatchObject({ files: ["web/cart.test.ts"], request: expect.stringContaining("web/cart.test.ts") });
+    });
+
+    it("takes the too-complex path, as a fact with the evidence, when the repeated failure is not in locked tests", async () => {
+      const asked: unknown[] = [];
+      const p = build(noEconomy(), async () => repeated(["web/other.test.ts"]), async (...a: unknown[]) => (asked.push(a), { reason: { choice: "flaky_tests", confidence: 0.9 } }));
+      const id = await approvedCard(p);
+      expect(asked).toEqual([]);
+      expect((await p.get(id)).state).toBe("escalated");
+      const gate = (await p.approvals(id)).find((a) => a.kind === "escalated")!;
+      expect(gate.requested).toMatchObject({ escalation: "too_complex", escalationDecision: { reason: "too_complex", source: "fact" } });
+    });
   });
 
   it("tells the economy each card that closes, with its repository's config and the proposer; with no proposer it tells nothing", async () => {
@@ -3234,6 +3407,64 @@ describe("budgets", () => {
     expect(await stagesRun(task.id)).toEqual(["triage"]);
   });
 
+  describe("the card's ceiling: an approve grants one more, a request sets or lifts it (RFC 0014)", () => {
+    const openBudgetGate = async (id: string) => (await pipeline.approvals(id)).find((a) => a.kind === "escalated" && a.decision === null);
+
+    it("is never answered by the machine: the gate has no automatic answer", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      const task = await newTask();
+      await pipeline.start(task.id);
+      const gate = await openBudgetGate(task.id);
+      expect(gate?.requested.auto).toBeNull();
+      expect(gate?.requested.autoOff).toMatch(/budget/);
+    });
+
+    it("grants one more ceiling's worth on an approve, records it on the card, and asks again when that is spent too", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      stubs.plan("test_design", costly(0.5));
+      const task = await newTask();
+      expect(await pipeline.start(task.id)).toMatchObject({ state: "escalated", reason: "budget: task spent $3.00 of $2.00" });
+
+      const moved = await pipeline.decide(task.id, "approved");
+      // The stage that was held runs: spent $3.50 is under the $4.00 the grant makes the ceiling.
+      expect(await stagesRun(task.id)).toContain("test_design");
+      expect(moved.card?.ceiling?.grants).toEqual([{ at: expect.any(String), usd: 2, spentUsd: 3, by: "person" }]);
+      expect((await pipeline.events(task.id)).find((e) => e.kind === "budget.granted")?.payload).toMatchObject({ usd: 2, ceilingUsd: 4, spentUsd: 3 });
+
+    });
+
+    it("is not unlimited: once the spend passes the raised ceiling the card asks again, with the new number", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      stubs.plan("test_design", costly(5));
+      const task = await newTask();
+      await pipeline.start(task.id);
+      await pipeline.decide(task.id, "approved");
+      let now = await pipeline.get(task.id);
+      // A gate between the stages is answered like any: the next stage is the one held.
+      if (now.state !== "escalated") now = await pipeline.decide(task.id, "approved");
+      expect(now).toMatchObject({ state: "escalated", reason: "budget: task spent $8.00 of $4.00" });
+    });
+
+    it("lets a card be exempt, or have a ceiling of its own, by a request", async () => {
+      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      stubs.plan("triage", costly(3));
+      const exempt = await newTask();
+      await pipeline.setBudget(exempt.id, { exempt: true });
+      expect(await pipeline.start(exempt.id)).toMatchObject({ state: "awaiting_approval" });
+      expect((await pipeline.events(exempt.id)).find((e) => e.kind === "budget.set")?.payload).toMatchObject({ exempt: true });
+
+      const own = await newTask();
+      await pipeline.setBudget(own.id, { ceilingUsd: 1 });
+      stubs.plan("triage", costly(1.5));
+      expect(await pipeline.start(own.id)).toMatchObject({ state: "escalated", reason: "budget: task spent $1.50 of $1.00" });
+      expect((await pipeline.get(own.id)).card?.ceiling).toEqual({ ceilingUsd: 1 });
+      expect(pipeline.budgetOf(await pipeline.get(own.id))).toEqual({ ceilingUsd: 1, exempt: false, grantedUsd: 0 });
+    });
+  });
+
   it("holds the queue while the day's spend is over the ceiling, and drains it once it is not", async () => {
     pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { dailyUsd: 2 } });
     stubs.plan("triage", costly(3));
@@ -3290,8 +3521,10 @@ describe("a repo's monthly budget and the alerts", () => {
     expect(await pipeline.get(a.id)).toMatchObject({ state: "test_design", queued: true });
     expect(await pipeline.get(a2.id)).toMatchObject({ state: "triage", queued: true });
 
-    // Last month's spend does not count.
-    await db.query("update stage_runs set started_at = date_trunc('month', now()) - interval '1 day'");
+    // Last month's spend does not count. The month is the machine's own (its local clock, as `monthStart` reads it), not the database's:
+    // in the hours when the two disagree, a date the database calls last month is still this month to the machine.
+    const lastMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 0, 12);
+    await db.query("update stage_runs set started_at = $1", [lastMonth]);
     await pipeline.tick();
     expect(await pipeline.get(a.id)).toMatchObject({ state: "awaiting_approval", queued: false });
     expect(await pipeline.get(a2.id)).toMatchObject({ state: "awaiting_approval", queued: false });
@@ -3884,6 +4117,7 @@ describe("re-attaching to a container after a restart", () => {
     const task = await newTask();
     await running(task.id, "hardness-c1");
     const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async () => {}, sweepRunSecrets: async () => { throw new Error("EACCES"); } });
+    for (const attempt of [1, 2]) await restarted.record(task.id, "stage.retry", { stage: "implementing", attempt, of: 2 });
     expect(await restarted.recover()).toBe(1);
   });
 
@@ -3940,10 +4174,11 @@ describe("re-attaching to a container after a restart", () => {
     expect(removed.sort()).toEqual(["hardness-c1", "hardness-ok"]);
   });
 
-  it("still escalates when the container is gone", async () => {
+  it("still escalates when the container is gone and the stage was already run again twice after restarts", async () => {
     const task = await newTask();
     await running(task.id, "hardness-c1");
     const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async () => {} });
+    for (const attempt of [1, 2]) await restarted.record(task.id, "stage.retry", { stage: "implementing", attempt, of: 2, line: "ran the stage again after the machine restarted" });
     expect(await restarted.recover()).toBe(1);
     expect(await restarted.get(task.id)).toMatchObject({ state: "escalated", resumeTo: "implementing" });
     expect((await restarted.stageRuns(task.id))[0]).toMatchObject({ status: "aborted" });
@@ -5054,13 +5289,13 @@ describe("a big plan built a few slices a run", () => {
     const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push(stage), stubs.runnerFor(stage)(ctx));
     pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
     const size = (done: number) => ({ outcome: "escalated", workspace: { branch: "task/x", worktreePath: "/wt/x" }, detail: { escalation: "too_complex", reason: "a size problem: the rest needs another session", slices: { done, total: 5 } } }) as const;
-    // Two runs that each commit slices, then one that commits none, then the stronger engine's one shot, which commits none either.
+    // Two runs that each commit slices, then one that commits none.
     stubs.plan("implementing", size(2), size(4), size(4), size(4));
     const task = await newTask();
     const ended = await startAndApprove(task.id);
     const builds = seen.filter((s) => s === "implementing").length;
-    // 2 slices, then 4: both went on; the third run committed none, so the stronger engine's one shot ran (4 again) and a person is asked.
-    expect(builds).toBe(4);
+    // 2 slices, then 4: both went on; the third run committed none and the ledger shows no attempts, so no stronger engine is tried and a person is asked.
+    expect(builds).toBe(3);
     expect(ended.state).toBe("escalated");
     expect((await pipeline.get(task.id)).retries).toMatchObject({ continued: 2 });
   });

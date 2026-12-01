@@ -336,8 +336,15 @@ export function removeClone(path: string): void {
   rmSync(machineGitDir(path), { recursive: true, force: true });
 }
 
-/** The folders the machine makes beside a card's own, `<card>.base-<sha>` (kept across rounds) and `<card>.verify-<run>` (kept on an escalation),
- *  removed with their repositories when the card ends. Another card's folders, even one whose name starts with this one's, are never touched. */
+/** The names, after `<card>.`, of every folder the machine makes beside a card's own, now or in an older version:
+ *  `base-<sha>` (kept across rounds), `verify-<run>` (Verify's clone, kept on an escalation; a merge round's and a fix round's carry their label in the run part),
+ *  the base clone an older version named inside a Verify clone's name (`verify-<run>.base-<sha>`), a helper's clone and an agent's scratch repository. */
+const SIBLING = /^(?:(?:base-[0-9a-f]+|verify-[A-Za-z0-9]+)(?:\.base-[0-9a-f]+)?|helper-\d+-\d+|scratch|moving)$/;
+/** The base clone an older version made inside a Verify clone's name: no current code makes it, so one found at boot is never in use. */
+const LEGACY_BASE_CLONE = /\.verify-[A-Za-z0-9]+\.base-[0-9a-f]+$/;
+
+/** The folders the machine makes beside a card's own (`SIBLING`), removed with their repositories when the card ends.
+ *  Another card's folders, even one whose name starts with this one's, are never touched. */
 export async function removeCardSiblings(cardPath: string): Promise<void> {
   const dir = dirname(cardPath);
   const prefix = `${basename(cardPath)}.`;
@@ -350,7 +357,7 @@ export async function removeCardSiblings(cardPath: string): Promise<void> {
   for (const name of names) {
     if (!name.startsWith(prefix)) continue;
     const rest = name.slice(prefix.length);
-    if (/^(base|verify)-[A-Za-z0-9]+$/.test(rest)) removeClone(join(dir, name));
+    if (SIBLING.test(rest)) removeClone(join(dir, name));
   }
 }
 
@@ -407,6 +414,37 @@ export async function bringBack(cardPath: string, freshPath: string, branch: str
   }
 }
 
+const KEPT_REF = /^refs\/luna\/merge\/[0-9a-f]{40,64}$/;
+const STAGING_REF = "refs/luna/kept-merge";
+
+/**
+ * Keeps a merge commit of a fresh workspace in the card's repository under `refs/luna/merge/<base>`: the fresh repository's ref is set by the
+ * machine, then fetched with every object checked, as `bringBack` fetches. Nothing of the card's branch changes. False when it could not be kept.
+ */
+export async function keepResolution(cardPath: string, freshPath: string, sha: string, ref: string): Promise<boolean> {
+  if (!/^[0-9a-f]{40,64}$/.test(sha) || !KEPT_REF.test(ref)) return false;
+  const staged = await exec("git", [...HOST_GIT, ...at(freshPath), "update-ref", STAGING_REF, sha]);
+  if (staged.code !== 0) return false;
+  try {
+    const fetched = await exec("git", [...HOST_GIT, ...at(cardPath), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", machineGitDir(freshPath), `+${STAGING_REF}:${ref}`], { timeoutMs: CLONE_TIMEOUT_MS });
+    return fetched.code === 0;
+  } finally {
+    await exec("git", [...HOST_GIT, ...at(freshPath), "update-ref", "-d", STAGING_REF]);
+  }
+}
+
+/** The reverse: the commit `ref` names in the card's repository, brought into the fresh workspace's (never checked out); null when the card has none. */
+export async function takeResolution(cardPath: string, freshPath: string, ref: string): Promise<string | null> {
+  if (!KEPT_REF.test(ref)) return null;
+  const named = await exec("git", [...HOST_GIT, ...at(cardPath), "rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+  const sha = named.code === 0 ? named.stdout.trim() : "";
+  if (!/^[0-9a-f]{40,64}$/.test(sha)) return null;
+  const fetched = await exec("git", [...HOST_GIT, ...at(freshPath), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--end-of-options", machineGitDir(cardPath), `+${ref}:${STAGING_REF}`], { timeoutMs: CLONE_TIMEOUT_MS });
+  if (fetched.code !== 0) return null;
+  await exec("git", [...HOST_GIT, ...at(freshPath), "update-ref", "-d", STAGING_REF]);
+  return sha;
+}
+
 /** The fresh workspace Verify runs on, beside the card's as `<card>.verify-<run>`: made at the card's head, brought back as a fast-forward, removed with its repository. */
 export const hostFreshWorkspace = {
   async make(cardPath: string, branch: string, runId: string, options?: { reuse?: boolean }): Promise<{ path: string; commit: string }> {
@@ -422,6 +460,8 @@ export const hostFreshWorkspace = {
     return { path, commit };
   },
   bringBack: (cardPath: string, freshPath: string, branch: string, from: string) => bringBack(cardPath, freshPath, branch, from),
+  keepResolution,
+  takeResolution,
   async remove(path: string): Promise<void> {
     removeClone(path);
   },
@@ -474,6 +514,10 @@ export async function removeLeftovers(workspacesDir: string): Promise<string[]> 
         if (name.endsWith(".scratch")) drop(path);
         // A ui-designer helper's clone (and its repository) a crash left; one a run of this process holds is not a leftover.
         else if (HELPER_CLONE.test(name) && !inUseClones.has(path)) {
+          removeClone(path);
+          removed.push(path);
+        } else if (LEGACY_BASE_CLONE.test(name)) {
+          // A base clone an older version made under a name no later round would ever find again (gigabytes, one per Verify run).
           removeClone(path);
           removed.push(path);
         }

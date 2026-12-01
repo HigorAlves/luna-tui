@@ -6,8 +6,12 @@ import { approvedPlan, sizeLinesOf } from "../../domain/stage-input.ts";
 import { appendFile, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { alsoOnBase } from "./sweep-baseline.ts";
+import { seconds } from "./sweep.ts";
+import { baseAnswerStore } from "../../adapters/fs/base-answer-store.ts";
+import { type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "../../domain/base-answers.ts";
 
-import { branchBase, branchDiffStat, changedPaths as hostChangedPaths, diffText, gitIdentity as hostGitIdentity } from "../../adapters/git/worktree.ts";
+import { branchBase, branchDiffStat, changedPaths as hostChangedPaths, diffText, gitIdentity as hostGitIdentity, headCommit } from "../../adapters/git/worktree.ts";
+import { type Early, STEADY_GRACE_MS, type SteadyRun, startSteady } from "./verify-steady.ts";
 import { RepoImageError } from "../repo-images.ts";
 import { EgressUnsupportedError } from "../../adapters/docker/egress.ts";
 import { SeccompUnavailableError } from "../../adapters/docker/seccomp.ts";
@@ -18,14 +22,15 @@ import { InstallFailedError } from "../install.ts";
 import { SecretsMissingError } from "../../adapters/docker/docker.ts";
 import type { ExecResult } from "../../adapters/process/exec.ts";
 import { type GraphJson, blastRadius } from "../../domain/blast-radius.ts";
-import { failingTestFiles, narrowedArgv } from "../../domain/base-rerun.ts";
-import { checkCommand, selectChecks, skippedReason } from "../../domain/checks.ts";
+import { failingTestFiles, narrowedArgv, touchesChange } from "../../domain/base-rerun.ts";
+import { checkCommand, reachOf, selectChecks, skippedReason } from "../../domain/checks.ts";
 import { type Trust, trustOf } from "../../domain/trust.ts";
 import { addedLineNumbers, coverageFinding, mutationFinding, parseLcov, parseMutationScore, patchCoverage } from "../../domain/coverage.ts";
 import { type EnvRecord, compareEnv } from "../../domain/env-hash.ts";
 import { type ComplianceDeps, runCompliance } from "./compliance-review.ts";
 import { type DocsDriftDeps, runDocsDrift } from "./docs-drift.ts";
 import { verifySteps } from "../../domain/verify-order.ts";
+import { type CheckStatus, tieToChecks } from "../../domain/machine-proof.ts";
 import { type DetectedChecks, detectChecks } from "../../domain/detect.ts";
 import { noIdentityDetail } from "../env-broken.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
@@ -44,8 +49,10 @@ export interface VerifyDeps {
   exec: SessionExec<(
     command: string,
     args: string[],
-    options: { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; image?: string; trust?: Trust },
+    options: { verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" }; env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; image?: string; trust?: Trust; share?: { cpu: number; memory: number } },
   ) => Promise<ExecResult>> | null;
+  /** The commit a clone is at now; default: git's. Read after the review, to tell whether the reviewer committed. */
+  headOf?: (path: string) => Promise<string>;
   /** Runs the verifying review pack; null when agents are off, which skips the review. */
   runPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) => Promise<StageResult>) | null;
   /** The compliance review beside the review pack, when the repo declares regimes (`slugOf` names the repo's GitHub slug for its wiki); its findings join the review's. */
@@ -72,7 +79,7 @@ export interface VerifyDeps {
   gitIdentity?: (repoPath: string) => Promise<{ name: string; email: string } | null>;
   /** The repo's luna.yaml: its own checks (null means detect them from the tree) and the
    *  services to run beside each one. */
-  policy?: (repoPath: string | null) => Promise<{ checks: CheckSpec[] | null; services: Record<string, ServiceSpec>; decisions?: Record<string, DecisionOverrides>; /** The repository's `size` section (the hard limit). */ size?: FactoryConfig["size"]; /** The repository's `verify` section: the coverage bar and the mutation hook; the defaults of `FACTORY_DEFAULTS.verify` when absent. */ verify?: { coverage_drop_max?: number; mutation?: { command: string | null; min_score: number } } }>;
+  policy?: (repoPath: string | null) => Promise<{ checks: CheckSpec[] | null; services: Record<string, ServiceSpec>; decisions?: Record<string, DecisionOverrides>; /** The repository's `size` section (the hard limit). */ size?: FactoryConfig["size"]; /** The repository's `verify` section: the coverage bar and the mutation hook; the defaults of `FACTORY_DEFAULTS.verify` when absent. */ verify?: { coverage_drop_max?: number; cache_env?: string[]; mutation?: { command: string | null; min_score: number } } }>;
   /** The files the branch changed, worktree-relative; null when unknown (then every check runs). */
   changedPaths?: (worktreePath: string, repoPath: string) => Promise<string[] | null>;
   /** The machine's code graphs: when the repo has one, the files that depend on the change widen the checks and steer the review. */
@@ -92,8 +99,9 @@ export interface VerifyDeps {
     /** A throwaway clone of the card's repository at `sha`, on `branch`: made like the fresh clone Verify runs in, never the card's own folder. */
     clone: (cardPath: string, branch: string, runId: string, sha: string) => Promise<{ path: string }>;
     remove: (path: string) => Promise<void>;
-    /** What was asked, by (base, image, check, files); one for the process by default, so a second card on the same base asks nothing. */
-    cache?: Map<string, BaseAnswer>;
+    /** What was asked, by (base, image, check, command, files). Default: the machine's own store on disk (`<state>/base-answers`), shared with Build's
+     *  comparison and kept across restarts, so a second round or a second card on the same base asks nothing. */
+    cache?: BaseAnswerCache;
   };
   /** Runs finding_classify on a check context; null (or absent) leaves the review's severities unclassified. Read at call time. */
   decide?: Decide | null;
@@ -116,42 +124,22 @@ interface CheckReport {
   cmd?: string;
   ok?: boolean;
   tail?: string;
+  /** Wall time of the check's command, in milliseconds. */
+  ms?: number;
   note?: string;
   /** A luna.yaml check the change did not call for. */
   skipped?: string;
 }
 
-/** Whether a check fails on the base too, and when that was asked. */
-export interface BaseAnswer {
-  /** The check failed on that commit. */
-  red: boolean;
-  at: number;
-  /** What it printed when it failed (capped), so each card compares its own failing lines with it. */
-  output?: string;
-  /** A check that reads only the code (lint, types, format): its answer lasts `STEADY_TTL_MS`. */
-  steady?: boolean;
-}
+export type { BaseAnswer };
 const SHA = /^[0-9a-f]{40,64}$/;
-const BASE_CACHE_CAP = 500;
 const BASE_CHECK_TIMEOUT_MS = 15 * MINUTE;
-/** A green answer holds for a while (a base commit does not change). A red one is short-lived: the environment it names (a service that was down) is fixed without the image or the commit changing, and the retry must ask again. */
-const GREEN_TTL_MS = 30 * MINUTE;
-const RED_TTL_MS = 2 * MINUTE;
-/** A lint, type or format check reads only the code: no service or network it could be waiting on, so its answer for a (base, image) holds for
- *  hours, red or green, and a merge round's later checks ask nothing again (DISC-53 cloned, installed and linted develop once per round). */
-const STEADY_TTL_MS = 6 * 60 * MINUTE;
-const STEADY_CHECK = /lint|type-?check|check-types|tsc|format|fmt|prettier|eslint|biome/i;
+/** How many times failing files the change does not touch run again, alone, before they are blamed on anyone. */
+const UNTOUCHED_RERUNS = 2;
 /** How much of a failing base run is kept to compare against: the end of it, where runners print what failed. */
 const BASE_OUTPUT_CAP = 200_000;
 /** A test file without the turbo package `failingTestFiles` put before it. */
 const unqualified = (file: string): string => file.replace(/^@?[\w.-]+(?:\/[\w.-]+)?:/, "");
-const baseCache = new Map<string, BaseAnswer>();
-const remember = (cache: Map<string, BaseAnswer>, key: string, answer: BaseAnswer): void => {
-  if (cache.size >= BASE_CACHE_CAP) cache.delete(cache.keys().next().value!);
-  cache.set(key, answer);
-};
-const stillFresh = (answer: BaseAnswer | undefined): answer is BaseAnswer => !!answer && Date.now() - answer.at < (answer.steady ? STEADY_TTL_MS : answer.red ? RED_TTL_MS : GREEN_TTL_MS);
-
 /** How much code finding_classify gets around each finding. */
 const EXCERPT_RADIUS = 8;
 const EXCERPT_CAP = 2000;
@@ -237,7 +225,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       return [];
     }
   };
-  const verify = async (context: StageContext, state: { radius: string[]; image?: string }): Promise<StageResult> => {
+  const verify = async (context: StageContext, state: { radius: string[]; image?: string; /** The card's own folder, when the stage runs in a clone of it. */ card?: string; /** Set when steady checks run beside the review: removes their clone and stops them, whatever way the stage ends. */ cleanup?: () => Promise<void> }): Promise<StageResult> => {
     const { task, signal } = context;
     // No worktree means implementing was stubbed (agents off): behave like the stub, not an escalation.
     if (!task.worktreePath) return { outcome: "pass", detail: { note: "no worktree; implementer was stubbed" } };
@@ -271,16 +259,21 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     let selectedChecks: CheckSpec[] = [];
     let noTests: boolean;
     const skipped: CheckReport[] = [];
+    /** The files the change touched, repository-relative; null when unknown. */
+    let changedFiles: string[] | null = null;
     if (declared) {
-      const changedFiles = task.repoPath ? await changed(cwd, task.repoPath) : null;
+      changedFiles = task.repoPath ? await changed(cwd, task.repoPath) : null;
       state.radius = task.repoPath ? await radiusOf(task.repoPath, changedFiles) : [];
-      const selected = selectChecks(declared, changedFiles ? [...changedFiles, ...state.radius] : null);
+      const selected = selectChecks(declared, reachOf(changedFiles, state.radius));
       selectedChecks = selected;
       commands = selected.map(checkCommand);
       for (const check of declared) if (!selected.includes(check)) skipped.push({ name: check.name, skipped: skippedReason(check) });
       noTests = declared.length === 0;
     } else {
-      if (task.repoPath) state.radius = await radiusOf(task.repoPath, await changed(cwd, task.repoPath));
+      if (task.repoPath) {
+        changedFiles = await changed(cwd, task.repoPath);
+        state.radius = await radiusOf(task.repoPath, changedFiles);
+      }
       const found = await detect(cwd);
       commands = CHECK_NAMES.flatMap((name) => (found[name] ? [{ name, cmd: found[name]!.join(" "), argv: found[name]! }] : []));
       noTests = !found.test;
@@ -328,8 +321,51 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     let pack: StageResult | null = null;
     let reviewed: Finding[] = [];
     let classification: Record<string, unknown> = {};
+    // The checks that read only the code (lint, types, format) start in a clean clone and a container of their own once the reviewer's container runs, and
+    // their answers are used when the review ends with the clone's head where it was; the test checks stay after the review (verify-steady.ts).
+    // Verify's own cache for its checks: the variable names luna.yaml lists, a volume of this card and this role. Only the checks below carry it; the review pack never does.
+    const cacheNames = state.card && task.repoPath ? ((await repoPolicy(task.repoPath).catch(() => null))?.verify?.cache_env ?? []) : [];
+    const cacheFor = (role: "change" | "base"): { verifyCache?: { names: readonly string[]; card: string; role: "change" | "base" } } => (state.card && cacheNames.length > 0 ? { verifyCache: { names: cacheNames, card: state.card, role } } : {});
+    const steadyCommands = commands.filter((c) => isSteadyCheck(c.name, c.argv));
+    let steady: SteadyRun | null = null;
+    let reviewContext = context;
+    if (deps.runPack && deps.fresh && state.card && task.branch && steadyCommands.length > 0) {
+      const { fresh } = deps;
+      const [card, branch] = [state.card, task.branch];
+      const run = startSteady({
+        commands: steadyCommands,
+        exec: checkExec,
+        make: () => fresh.make(card, branch, `${context.runId}-steady`),
+        remove: fresh.remove,
+        signal,
+        budgetMs: (deps.checksBudgetMs ?? checksBudgetOf)(context.approvals),
+        env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+        trust: trustOf(task),
+        ...(cacheFor("change").verifyCache ? { verifyCache: cacheFor("change").verifyCache! } : {}),
+        ...(task.repoPath ? { repoPath: task.repoPath } : {}),
+        ...(state.image ? { image: state.image } : {}),
+        blocked: async (rows) => {
+          for (const payload of blockedPayloads(rows as Parameters<typeof blockedPayloads>[0], "check")) await Promise.resolve(context.emit?.("sandbox.egress_blocked", payload)).catch(() => {});
+        },
+      });
+      steady = run;
+      state.cleanup = () => run.dispose();
+      reviewContext = { ...context, started: async (facts) => { run.go(); await context.started?.(facts); } };
+    }
+    /** What the steady checks had answered when the review found a blocker, so the report still carries them; they get a short grace to finish. */
+    const steadyReport = async (): Promise<Record<string, unknown>> => {
+      if (!steady?.began) return {};
+      const done = await steady.result(STEADY_GRACE_MS);
+      const rows = steadyCommands.flatMap((c) => {
+        const e = done?.early.get(c.name);
+        if (!e) return [];
+        const text = `${e.result.stdout}${e.result.stderr ? `\n${e.result.stderr}` : ""}`;
+        return [{ name: c.name, cmd: c.cmd, ok: e.result.code === 0, tail: tailOf(text) }];
+      });
+      return { checks: rows, ...(rows.length === steadyCommands.length ? {} : { note: "the steady checks had not all finished when the review found a blocker" }) };
+    };
     if (deps.runPack) {
-      pack = await deps.runPack(context, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}) });
+      pack = await deps.runPack(reviewContext, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}) });
       if (signal.aborted) return aborted();
       // A deliberate escalation is the pack's own answer, verbatim: it has no findings to compute a verdict from.
       if (pack.outcome === "escalated") return { ...pack, detail: { ...pack.detail, step: "review" } };
@@ -351,7 +387,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       const reflowed = context.testsCommit && deps.reformattedTests ? new Set(await deps.reformattedTests(cwd, context.testsCommit).catch(() => [] as string[])) : null;
       if (reflowed && reflowed.size > 0) reviewed = reviewed.filter((f) => !reflowed.has(f.path));
       classification = { ...classification, ...(await classify(reviewed)) };
-      if (pack.outcome === "fail") return { ...pack, detail: { ...pack.detail, step: "review", ...classification } };
+      if (pack.outcome === "fail") return { ...pack, detail: { ...pack.detail, step: "review", ...classification, ...(await steadyReport()) } };
       // The docs-keeper names the doc sections the change made stale: nits after the classification, so no check or verdict reads them.
       if (deps.docsDrift && task.repoPath) {
         const slug = (await deps.docsDrift.slugOf(task.repoPath).catch(() => null)) ?? `local/${basename(task.repoPath).replace(/[^A-Za-z0-9_.-]/g, "-") || "repo"}`;
@@ -364,7 +400,17 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       }
       const standing = assemble(pack, reviewed, classification);
       const blockers = standing.outcome === "fail" ? 1 : 0;
-      if (verifySteps({ env: "matched", review: "done", blockers, checks: null }) === "fail") return standing;
+      if (verifySteps({ env: "matched", review: "done", blockers, checks: null }) === "fail") return { ...standing, detail: { ...standing.detail, ...(await steadyReport()) } };
+    }
+    // The steady checks' answers, when they finished and the review left its clone's head where the checks' clone was made: a reviewer that committed
+    // tests has them linted too, in its own clone, as before.
+    let reuse = new Map<string, Early>();
+    if (steady) {
+      steady.go();
+      const done = await steady.result();
+      if (signal.aborted) return aborted();
+      const head = await (deps.headOf ?? headCommit)(cwd).catch(() => null);
+      if (done && head && head === done.commit) reuse = done.early;
     }
 
     const log: string[] = [];
@@ -384,11 +430,15 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     try {
       for (const { name, cmd, argv, secrets: declaredSecrets } of commands) {
-        const began = Date.now();
+        const early = reuse.get(name);
+        // A check the steady run already answered takes the time it took (the answer is read as if it ran here).
+        const began = Date.now() - (early?.ms ?? 0);
         const remaining = deadline - Date.now();
         let result: ExecResult;
         let timedOut = false;
-        if (remaining <= 0) {
+        if (early) {
+          result = early.result;
+        } else if (remaining <= 0) {
           result = { code: 1, stdout: "", stderr: `skipped: the ${budgetSaid} checks budget ran out` };
           timedOut = true;
         } else {
@@ -400,6 +450,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
               services,
               trust: trustOf(task),
+              ...cacheFor("change"),
               ...(task.repoPath ? { repoPath: task.repoPath } : {}),
               ...(declaredSecrets && declaredSecrets.length > 0 ? { secrets: declaredSecrets } : {}),
               ...(state.image ? { image: state.image } : {}),
@@ -427,9 +478,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         }
         const text = `${result.stdout}${result.stderr ? `\n${result.stderr}` : ""}`;
         const tail = tailOf(timedOut ? `${text}\ntimed out: the ${budgetSaid} checks budget ran out` : text);
-        log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n`);
-        reports.push({ name, cmd, ok: result.code === 0, tail });
-        attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut, ms: Date.now() - began });
+        const ms = Math.max(0, Date.now() - began);
+        log.push(`$ ${cmd}\n(exit ${result.code})\n${text}\n(took ${seconds(ms)})\n`);
+        reports.push({ name, cmd, ok: result.code === 0, tail, ms });
+        attempts.set(name, { argv, secrets: declaredSecrets ?? [], text, timedOut, ms });
       }
     } finally {
       await pass.close();
@@ -453,42 +505,54 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     let baseSha: string | null = null;
     // A failing check whose failing test files can be named and narrowed runs once more on the change, for those files alone: one that passes the
     // second time is a flake, noted in `flaky` and never sent to Build (DISC-53: a mock-order flake in a develop test sent a finished card back).
-    const flaky: Array<{ name: string; tests: string[] }> = [];
+    // When every failing file is one the change does not touch (nor anything that depends on it), they run again up to twice, alone: the change cannot have
+    // caused a load-dependent failure there, and a rerun that passes is the answer. A file the change touches, or one that cannot be placed (the change's files
+    // unknown), runs again once, as the change may have broken it.
+    const flaky: Array<{ name: string; tests: string[]; reruns: number; outsideChange: boolean }> = [];
+    const reach = changedFiles ? [...changedFiles, ...state.radius] : null;
     for (const r of failed) {
       const attempt = attempts.get(r.name ?? "");
       if (!attempt || attempt.timedOut) continue;
       const files = failingTestFiles(attempt.text);
       const narrowed = narrowedArgv(attempt.argv, files);
       if (!narrowed) continue;
-      let again: ExecResult;
-      try {
-        again = await checkExec(narrowed[0]!, narrowed.slice(1), {
-          cwd,
-          signal,
-          timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
-          env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
-          services,
-          ...(task.repoPath ? { repoPath: task.repoPath } : {}),
-          trust: trustOf(task),
-          ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
-          ...(state.image ? { image: state.image } : {}),
-        });
-      } catch {
+      const folder = selectedChecks.find((c) => c.name === r.name)?.cwd;
+      const outsideChange = files.every((f) => !touchesChange(f, reach, folder));
+      const most = outsideChange ? UNTOUCHED_RERUNS : 1;
+      let passedOn = 0;
+      let ran = 0;
+      for (; ran < most && passedOn === 0; ran++) {
+        let again: ExecResult;
+        try {
+          again = await checkExec(narrowed[0]!, narrowed.slice(1), {
+            cwd,
+            signal,
+            timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
+            env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+            services,
+            ...(task.repoPath ? { repoPath: task.repoPath } : {}),
+            trust: trustOf(task),
+            ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
+            ...(state.image ? { image: state.image } : {}),
+          });
+        } catch {
+          if (signal.aborted) return aborted();
+          break;
+        }
         if (signal.aborted) return aborted();
-        continue;
+        if (again.code === 0) passedOn = ran + 1;
       }
-      if (signal.aborted) return aborted();
-      if (again.code === 0) {
-        flaky.push({ name: r.name ?? "", tests: files });
-        baseLog.push(`${r.name}: ${files.join(", ")} passed when run again on the change, so it is a flake, not the change's`);
-      } else baseLog.push(`${r.name}: ${files.join(", ")} failed again when run again on the change`);
+      if (passedOn > 0) {
+        flaky.push({ name: r.name ?? "", tests: files, reruns: passedOn, outsideChange });
+        baseLog.push(`${r.name}: ${files.join(", ")} passed on run ${passedOn} of ${most} when run again on the change${outsideChange ? " (files the change does not touch)" : ""}, so it is a flake, not the change's`);
+      } else if (ran > 0) baseLog.push(`${r.name}: ${files.join(", ")} failed again when run again on the change (${ran} run${ran === 1 ? "" : "s"})${outsideChange ? ", in files the change does not touch" : ""}`);
     }
     failed = failed.filter((r) => !flaky.some((f) => f.name === r.name));
     if (failed.length > 0 && baseline && task.repoPath && task.branch) {
       const base = await (baseline.base ?? branchBase)(cwd, task.repoPath).catch(() => null);
       if (base && SHA.test(base)) {
         baseSha = base;
-        const cache = baseline.cache ?? baseCache;
+        const cache: BaseAnswerCache = baseline.cache ?? baseAnswerStore(deps.stateDir).forRepo(task.repoPath);
         {
           const also = baseline.also ? await baseline.also().catch(() => null) : null;
           const commits = [base, ...(also && SHA.test(also) && also !== base ? [also] : [])];
@@ -504,8 +568,11 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
               // has never hides behind a base whose lint is red (DISC-53's develop had 24 lint errors of its own).
               const seen: string[] = [];
               for (const commit of commits) {
-                const key = [commit, state.image ?? "", r.name, narrowed ? "files" : "whole", files.join(",")].join("\0");
-                let answer = cache.get(key);
+                // A whole check's answer is the same whatever files the change failed on; a narrowed one is the answer for those files.
+                const key = baseAnswerKey({ commit, ...(state.image ? { image: state.image } : {}), name: r.name ?? "", command: attempt.argv.join(" "), files: narrowed ? files : [] });
+                let answer = await cache.get(key);
+                const kept = stillFresh(answer);
+                const said = (result: "hit" | "miss", red?: boolean) => Promise.resolve(context.emit?.("verify.base_answer", { check: r.name ?? "", base: commit, result, ...(red === undefined ? { answered: false } : { red }) })).catch(() => {});
                 // The base run's own time: as long as the check took here, with room, and never less than BASE_CHECK_TIMEOUT_MS (DISC-53: develop's
                 // whole backend suite takes about an hour, and could never answer in 15 minutes).
                 const limit = Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5));
@@ -516,7 +583,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                   try {
                     let clone = clones.get(commit);
                     if (!clone) {
-                      clone = await baseline.clone(cwd, task.branch, `${context.runId}-${commit === base ? "base" : "also"}`, commit);
+                      // Made from the card's own folder, not Verify's clone of it: the base clone is the card's `<card>.base-<sha>`, one per base commit,
+                      // reused by every later round with its install, and removed with the card.
+                      clone = await baseline.clone(state.card ?? cwd, task.branch, `${context.runId}-${commit === base ? "base" : "also"}`, commit);
                       clones.set(commit, clone);
                     }
                     // The clock starts once the clone is installed: its install is not the check's time (DISC-53: a 15-minute install made develop's
@@ -531,6 +600,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                       services,
                       repoPath: task.repoPath,
                       trust: trustOf(task),
+                      ...cacheFor("base"),
                       ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
                       ...(state.image ? { image: state.image } : {}),
                     });
@@ -538,17 +608,20 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                     // The commit could not be asked (no clone, no sandbox): the answer is unknown, so it accounts for nothing.
                     if (signal.aborted) return aborted();
                     baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} could not be asked (${String((error as Error)?.message ?? error).slice(0, 200)}), so it stays the change's`);
+                    await said("miss");
                     continue;
                   }
                   if (signal.aborted) return aborted();
                   // A run that timed out or could not start says nothing.
                   if (ran.code === 127 || (ran.code !== 0 && Date.now() - started >= limit)) {
                     baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} ${ran.code === 127 ? "could not start (exit 127)" : `ran out of its ${Math.round(limit / MINUTE)} minutes`}, so it stays the change's`);
+                    await said("miss");
                     continue;
                   }
-                  answer = { red: ran.code !== 0, at: Date.now(), ...(STEADY_CHECK.test(`${r.name ?? ""} ${attempt.argv.join(" ")}`) ? { steady: true } : {}), ...(ran.code !== 0 ? { output: `${ran.stdout}\n${ran.stderr}`.slice(-BASE_OUTPUT_CAP) } : {}) };
-                  remember(cache, key, answer);
+                  answer = { red: ran.code !== 0, at: Date.now(), ...(isSteadyCheck(r.name ?? "", attempt.argv) ? { steady: true } : {}), ...(ran.code !== 0 ? { output: `${ran.stdout}\n${ran.stderr}`.slice(-BASE_OUTPUT_CAP) } : {}) };
+                  await cache.set(key, answer);
                 }
+                await said(kept ? "hit" : "miss", answer.red);
                 if (!answer.red || !answer.output) {
                   baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} passed there, so its failure is the change's`);
                   continue;
@@ -601,6 +674,18 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       }
     }
     const notRunNote = notRun.length > 0 ? { notRun } : {};
+    // A criterion the reviewer left to the machine's checks is tied to what its check did: a failed check is a failed criterion.
+    const statusOf = (name: string): CheckStatus => {
+      const is = (other?: string) => (other ?? "").toLowerCase() === name.toLowerCase();
+      if (reports.some((r) => is(r.name) && r.skipped) || notRun.some(is)) return "not_run";
+      if (failed.some((r) => is(r.name))) return "failed";
+      if (flaky.some((f) => is(f.name))) return "flaky";
+      if (redOnBase.some((f) => is(f.name))) return "base";
+      return reports.some((r) => is(r.name) && r.ok === true) ? "passed" : "unknown";
+    };
+    const reviewResults = pack ? answerOf(pack.detail)?.results : undefined;
+    const tie = Array.isArray(reviewResults) ? tieToChecks(reviewResults, statusOf) : null;
+    const proofNote = tie && tie.proof.length > 0 ? { machineProof: tie.proof } : {};
     if (failed.length > 0) {
       const checkFindings: Finding[] = failed.map((r) => ({
         path: "",
@@ -613,7 +698,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         suggestion_code: null,
         confidence: 1,
       }));
-      const findings = [...reviewed, ...checkFindings];
+      const findings = [...reviewed, ...checkFindings, ...(tie?.findings ?? [])];
       const list = failed.map((r) => ({ name: r.name, cmd: r.cmd, tail: r.tail }));
       return {
         outcome: "fail",
@@ -626,6 +711,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           checks: reports,
           ...(redOnBase.length > 0 ? { redOnBase, base: baseSha } : {}),
           ...notRunNote,
+          ...(tie && tie.proof.length > 0 ? { results: tie.results } : {}),
+          ...proofNote,
         },
         findings,
         run: { transcriptPath },
@@ -685,7 +772,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     if (!pack) {
       return { outcome: "pass", detail: { step: "checks", note: "review: skipped (agents off)", checks: reports, ...coverageDetail, ...baseNote }, ...(coverageFindings.length > 0 ? { findings: coverageFindings } : {}), run: { transcriptPath } };
     }
-    return assemble(pack, [...reviewed, ...coverageFindings], { checks: reports, ...coverageDetail, ...classification, ...noTestsNote, ...baseNote });
+    // The review's results with the machine-proved ones tied to their checks: the verdict below reads these.
+    const tiedPack = tie && tie.proof.length > 0 ? { ...pack, detail: { ...pack.detail, answer: { ...answerOf(pack.detail), results: tie.results } } } : pack;
+    return assemble(tiedPack, [...reviewed, ...coverageFindings, ...(tie?.findings ?? [])], { checks: reports, ...coverageDetail, ...classification, ...noTestsNote, ...baseNote, ...proofNote });
   };
   /** One should_fix finding when the counted diff is over `size.hard_limit_loc`, unless an approved plan gate carries `keepWhole` (a person's recorded override). */
   const sizeFinding = async (context: StageContext, worktreePath: string | null | undefined, repoPath: string | null): Promise<Finding | null> => {
@@ -698,8 +787,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     return { path: "", line: 0, start_line: null, severity: "should_fix", category: "size", title: `the change is ${counted.added + counted.removed} lines, over the limit of ${limit}`, body: `${counted.added} lines added and ${counted.removed} removed; the limit is ${limit}. A change this size is hard to review as one pull request.`, suggestion_code: null, confidence: 1 };
   };
   return async (context) => {
-    const state: { radius: string[]; image?: string } = { radius: [] };
     const { task } = context;
+    const state: { radius: string[]; image?: string; card?: string; cleanup?: () => Promise<void> } = { radius: [], ...(task.worktreePath ? { card: task.worktreePath } : {}) };
     // The repository's image is chosen once here: the environment compared below, the checks and the review run in this one, so what is recorded
     // is what ran even when a floating base moves meanwhile. One that cannot be built is an environment problem with the reason.
     if (deps.imageOf && task.repoPath) {
@@ -712,7 +801,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     // A resumed run (the machine restarted, the stage's container still running) reuses the clone that container works in: making it again would
     // wipe the folder under it (DISC-53: a reattached review's /work was deleted mid-run).
+    const cloning = Date.now();
     const fresh = deps.fresh && task.worktreePath && task.branch ? await deps.fresh.make(task.worktreePath, task.branch, context.runId, context.resume ? { reuse: true } : undefined) : null;
+    const cloneMs = Math.max(0, Date.now() - cloning);
     // Whatever the stage reads and runs is the fresh clone's; the card's folder is only touched to take a fast-forward back.
     const inFresh: StageContext = fresh ? { ...context, task: { ...task, worktreePath: fresh.path } } : context;
     // The environment Verify has, against the one Build recorded: a lockfile that differs at the same commit is a blocker. A different image is a note.
@@ -729,13 +820,19 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         }
       }
     }
-    let result = verifySteps({ env: envFinding ? "mismatch" : "matched", review: null, blockers: 0, checks: null }) === "fail" && envFinding
-      ? ({ outcome: "fail", detail: { step: "env", error: envFinding.body, summary: envFinding.title, findings: [envFinding] }, findings: [envFinding] } as StageResult)
-      : await verify(inFresh, state);
+    let result: StageResult;
+    try {
+      result = verifySteps({ env: envFinding ? "mismatch" : "matched", review: null, blockers: 0, checks: null }) === "fail" && envFinding
+        ? ({ outcome: "fail", detail: { step: "env", error: envFinding.body, summary: envFinding.title, findings: [envFinding] }, findings: [envFinding] } as StageResult)
+        : await verify(inFresh, state);
+    } finally {
+      // Steady checks beside the review, if any: stopped and their clone removed however the stage ended.
+      await state.cleanup?.().catch(() => {});
+    }
     if (fresh) {
       // The fresh folder is never the task's workspace.
       const { workspace: _fresh, ...rest } = result;
-      result = { ...rest, detail: { ...result.detail, freshClone: { commit: fresh.commit }, ...(envReproduction ? { envReproduction } : {}) } };
+      result = { ...rest, detail: { ...result.detail, freshClone: { commit: fresh.commit, ms: cloneMs }, ...(envReproduction ? { envReproduction } : {}) } };
       if (result.outcome === "pass") {
         const back = await deps.fresh!.bringBack(task.worktreePath!, fresh.path, task.branch!, fresh.commit);
         if (!back.ok) result = { ...result, outcome: "fail", detail: { ...result.detail, error: `what the verifying stage added could not be brought back: ${back.reason ?? "unknown"}` } };

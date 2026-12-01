@@ -4,7 +4,7 @@
 import { type FactoryConfig, type BuildProgress, type BuildReport, type HelperState, CoverageSummary, DiffSummary, Finding, VerifyDesignReport, type VerifyReport, credentialOwner, mergeDuplicateFindings, normaliseFinding, severityOf } from "@hardness/contracts";
 
 import { safe } from "../domain/evidence-markdown.ts";
-import { budgetRowsOf, buildBudget } from "../domain/build-budget.ts";
+import { type BuildLimits, budgetRowsOf, buildBudget } from "../domain/build-budget.ts";
 import type { ApprovalRow, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
 
 const REPORT_VERSION = 2;
@@ -30,7 +30,7 @@ function finishes(events: readonly EventRow[]): Finish[] {
 const durationOf = (r: StageRunRow): number | null => (r.endedAt ? r.endedAt.getTime() - r.startedAt.getTime() : null);
 
 /** What Build hands to Verify; null until an implementing run has passed. */
-type BuildLimits = FactoryConfig["build"];
+
 
 /** The iteration log: each red or green the ledger reported (a commit fills the sha of its slice's green) and each failed sweep, in order. */
 function iterationsOf(events: readonly EventRow[]): NonNullable<BuildReport["iterations"]> {

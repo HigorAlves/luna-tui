@@ -301,6 +301,8 @@ export const Slice = z.object({
   est_loc: z.number().int(),
   touchpoints: z.array(z.string()),
   acceptance: z.array(z.string()),
+  /** The numbers (1-based) of earlier slices this one needs finished first (RFC 0014). Absent on a slice from before it: no statement. */
+  needs: z.array(z.number().int().min(1)).optional(),
 });
 export type Slice = z.infer<typeof Slice>;
 
@@ -317,7 +319,13 @@ const LegacyTestCase = z.object({
 });
 
 /** One scenario verifying proved (or didn't), alongside its code review. */
-export const VerifyResult = TestCase.extend({ outcome: z.enum(["pass", "fail"]) });
+export const VerifyResult = TestCase.extend({
+  outcome: z.enum(["pass", "fail"]),
+  /** A criterion a whole-repository command satisfies is proved by the machine's own check of that kind, which runs after the review: the reviewer says so and names the check, and the machine ties the result to what that check did. */
+  proved_by: z.literal("machine_checks").optional(),
+  /** The name of the machine's check (as the repository's luna.yaml names it) that proves this result, with `proved_by`. */
+  check: z.string().optional(),
+});
 export type VerifyResult = z.infer<typeof VerifyResult>;
 
 /** The PR, its checks and the failed run's log tail, as ci_watch receives them. */
@@ -1006,8 +1014,8 @@ export type ArchiveReason = z.infer<typeof ArchiveReason>;
 /** Why a stage stopped on purpose: `plan_wrong` the plan cannot be built as written (the planner runs again with the evidence),
  *  `env_broken` the sandbox or toolchain is, `flaky_tests` the tests do not hold still, `too_complex`
  *  the work is bigger than one stage, `undeclared_scope` it needs files or packages the plan did not name, `head_moved` the PR head moved after
- *  the evidence pack was made (Evidence runs again), `design_budget` the card's design budget is spent, `merge_conflict` the ui-designer's commits conflicted with the implementer's twice. */
-export const EscalationReason = z.enum(["plan_wrong", "env_broken", "flaky_tests", "too_complex", "undeclared_scope", "head_moved", "design_budget", "merge_conflict", "other"]);
+ *  the evidence pack was made (Evidence runs again), `design_budget` the card's design budget is spent, `budget` Build's minutes, iterations or tokens are spent (a fact the machine decides, never the agent), `merge_conflict` the ui-designer's commits conflicted with the implementer's twice. */
+export const EscalationReason = z.enum(["plan_wrong", "env_broken", "flaky_tests", "too_complex", "undeclared_scope", "head_moved", "design_budget", "budget", "merge_conflict", "other"]);
 export type EscalationReason = z.infer<typeof EscalationReason>;
 
 /** How risky a change or a ticket reads: on one scale for the triage record and the evidence pack. */
@@ -1119,6 +1127,15 @@ export type QuestionsContext = z.infer<typeof QuestionsContext>;
 export const CouncilTurn = z.object({ member: z.enum(["security", "second"]), round: z.union([z.literal(1), z.literal(2)]), summary: z.string(), findings: z.array(Finding) });
 export type CouncilTurn = z.infer<typeof CouncilTurn>;
 
+/** The locked tests a test-change request names, as the test designer is told: the files, the scenarios they hold, the implementer's reason, and that nothing else may change. */
+export const OnlyTests = z.object({
+  tests: z.array(z.string()),
+  scenarios: z.array(z.object({ id: z.string(), criterion_ref: z.string().nullable(), type: z.string().nullable(), given: z.string().nullable(), when: z.string().nullable(), then: z.string().nullable(), layer: z.string().nullable() })),
+  reason: z.string(),
+  locked: z.string(),
+});
+export type OnlyTests = z.infer<typeof OnlyTests>;
+
 export const PlanContext = z.object({
   /** The machine's fact that every file the plan touches is documentation (or a test): the test designer writes reading checks, no test. */
   docsOnly: z.boolean().optional(),
@@ -1140,7 +1157,19 @@ export const PlanContext = z.object({
   /** The risk scored before the plan, which the planner writes for. */
   risk: PlanRisk.optional(),
   /** A plan found wrong in Build, Verify or review is back with the planner: who raised it, why and the evidence (all data: flattened and capped by the machine). */
-  replan: z.object({ raised_by: z.string(), reason: z.string(), output: z.string().optional(), findings: z.array(z.string()).optional(), thread: z.string().optional() }).optional(),
+  replan: z
+    .object({
+      raised_by: z.string(),
+      reason: z.string(),
+      output: z.string().optional(),
+      findings: z.array(z.string()).optional(),
+      thread: z.string().optional(),
+      /** A whole review found the plan wrong: every request of it (the thread's words and the reader's summary), each flattened and capped by itself. */
+      requests: z.array(z.string()).optional(),
+      /** A narrow test change: Build named locked tests, and the test designer answers only for these scenarios (`replaces` names the one each answer takes the place of). Everything else is locked. */
+      only_tests: OnlyTests.optional(),
+    })
+    .optional(),
   /** For the code mapper: where the graph says the goal lives (the machine's lexical match), to confirm and give roles to. */
   shortlist: z.object({ files: z.array(z.string()), symbols: z.array(z.string()), components: z.array(z.string()), owners: z.array(z.string()) }).optional(),
   /** For the council packs: the plan under review as text, its criteria, the round and what the members said so far. */
@@ -1640,6 +1669,8 @@ export const StageInput = z.object({
       decision: z.string(),
       reason: z.string().nullable(),
       answers: z.record(z.string(), z.string()),
+      /** Who made it, when it was the machine (an escalated gate it answered itself, after the wait `gates.escalated` allows); absent means a person. */
+      by: z.enum(["person", "machine"]).optional(),
     }),
   ),
   /** The MCP tools the machine bridged for this run (RFC 0013): served as luna tools; each call goes through the checks mailbox. */
@@ -1662,6 +1693,8 @@ export const StageInput = z.object({
         conflict: z.object({ files: z.array(z.string()) }).optional(),
       })
       .optional(),
+    /** For implementing: this run is one of Build's parallel writers (RFC 0014): the plan's step numbers that are its own, and the files other writers hold. The machine's own composition. */
+    writer: z.object({ steps: z.array(z.number().int().min(1)).min(1), locked: z.array(z.string()) }).optional(),
     /** For a11y_audit: the WCAG level the repo audits at; the machine's own value. */
     a11y: A11yContext.nullable().optional(),
     /** For design_parity: what the browser run captured for each cited frame, the plan it followed, and the approved spec. The machine's own composition. */
@@ -1670,6 +1703,8 @@ export const StageInput = z.object({
     parityPlan: CapturePlan.optional(),
     /** What the token economy hands this run (RFC 0007): the loop guard's settings, the facts learned in this repository, the approved tool mask. Absent with `MACHINE_ECONOMY=off`. */
     economy: EconomyInput.optional(),
+    /** implementing and build_tests: the machine answers run slot requests over the `/out/checks` mailbox (RFC 0014), so the factory asks before a shell command that tests, builds or installs. Absent, it never asks. */
+    runSlots: z.boolean().optional(),
     /** For fact_propose: the repository's name, the digests of its last runs and the texts of the facts it holds. */
     propose: ProposeContext.nullable().optional(),
     /** For reviewing_memory: the learned facts the machine would let the retro promote, by id. Data, never instructions. */

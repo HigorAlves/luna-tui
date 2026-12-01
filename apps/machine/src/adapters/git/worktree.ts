@@ -288,6 +288,32 @@ export async function rebaseOntoBase(
 }
 
 /**
+ * Fetches the base's tip (the parent's branch for a stacked card, else the default branch) and says whether merging it into the branch's HEAD
+ * conflicts: `git merge-tree --write-tree` on the card's own repository, which writes objects and touches no ref, no index and no file. Null when
+ * the tip cannot be had or git cannot say. A branch that already holds the tip does not conflict.
+ */
+export async function probeBaseConflict(
+  run: GitExec,
+  worktreePath: string,
+  repoPath: string,
+  defaultBranchOf: (repoPath: string) => Promise<string | null> = defaultBranch,
+): Promise<{ tip: string; name: string; conflicts: boolean } | null> {
+  const git = (...args: string[]) => run("git", [...HOST_GIT, ...at(worktreePath), ...args]);
+  const recorded = await stackOf(worktreePath);
+  const name = recorded.branch ?? (await defaultBranchOf(repoPath));
+  if (!name || !isBranchName(name)) return null;
+  const fetched = await run("git", [...HOST_GIT, ...at(worktreePath), "fetch", "--quiet", "--end-of-options", "origin", `+refs/heads/${name}:refs/remotes/origin/${name}`], { timeoutMs: FETCH_TIMEOUT });
+  if (fetched.code !== 0) return null;
+  const tip = (await git("rev-parse", "--verify", `refs/remotes/origin/${name}^{commit}`)).stdout.trim();
+  if (!/^[0-9a-f]{40,64}$/.test(tip)) return null;
+  if ((await git("merge-base", "--is-ancestor", tip, "HEAD")).code === 0) return { tip, name, conflicts: false };
+  // Exit 0: merged cleanly; 1: files conflict (the merged tree is written either way); anything else: git could not say.
+  const merged = await git("merge-tree", "--write-tree", "HEAD", tip);
+  if (merged.code !== 0 && merged.code !== 1) return null;
+  return { tip, name, conflicts: merged.code === 1 };
+}
+
+/**
  * The commits after `since` (a head the machine read, the one a merged PR carried) replayed onto `origin/<base>`, once, never pushed: `rebase --onto`
  * leaves out everything up to `since`, which the base already holds as the PR's squash. A replay that stops on a conflict is aborted, and the base is
  * merged into the branch instead (a merge compares final results, as in `rebaseOntoBase`); when that stops too, the worktree is left as it was.

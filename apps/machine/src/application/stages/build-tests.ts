@@ -2,6 +2,7 @@
 // The machine checks the diff by script (`scenarioTags`), makes the commit itself, and only then runs the implementer. The feature route only.
 import { type CheckContext, Plan, type PlanContext } from "@hardness/contracts";
 
+import { workingNow } from "../../domain/build-budget.ts";
 import { approvedScenarios } from "../../domain/stage-input.ts";
 import { isCommandCheck } from "../../domain/command-check.ts";
 import { plannedMissingModule } from "../../domain/planned-module.ts";
@@ -13,7 +14,7 @@ import { type ScenarioTagFacts, scenarioTags } from "../../domain/scenario-tags.
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
 import { voteRed } from "./red-vote.ts";
 import { addUsage } from "./usage.ts";
-import type { SweepOutcome } from "./sweep.ts";
+import { type SweepOutcome, environmentDetail } from "./sweep.ts";
 
 /** A tree the writer left, or a commit the step made earlier: what git says changed, and the diff. */
 export interface TestsDiff {
@@ -86,13 +87,13 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
     const { task } = context;
     // One absolute deadline for the whole step: the minutes the card had left when it began. Every sub-run (a writer round, the implementer, a sweep fix) is
     // handed what is left of that and of the budget the store counts now, whichever is smaller; none is handed more than remains.
-    const began = (deps.now ?? Date.now)();
+    const began = (deps.now ?? workingNow)();
     const deadlineMinutes = context.budgetMinutes;
     const spentResult = (): StageResult => ({ outcome: "escalated", detail: { escalation: "other", reason: "Build's budget is spent: the card has no minutes left for the next run; a person decides", budgetSpent: true } });
     /** The context for the next sub-run with its minutes clamped, or null when the budget is spent. */
     const budgeted = async (): Promise<StageContext | null> => {
       const state = await deps.budget?.(context);
-      const own = deadlineMinutes === undefined ? undefined : deadlineMinutes - ((deps.now ?? Date.now)() - began) / 60_000;
+      const own = deadlineMinutes === undefined ? undefined : deadlineMinutes - ((deps.now ?? workingNow)() - began) / 60_000;
       if (state?.spent || (own !== undefined && own <= 0)) return null;
       const minutes = [state?.minutesLeft, own].filter((m): m is number => m !== undefined);
       return minutes.length > 0 ? { ...context, budgetMinutes: Math.min(...minutes) } : context;
@@ -108,20 +109,35 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
         // A fix run that fails still returns what every run before it spent.
         if (result.outcome !== "pass") return { ...result, ...(usage ? { usage } : {}) };
         const sweep = await deps.sweep(context);
-        const summary = { status: sweep.status, ran: sweep.ran, ...(sweep.note ? { note: sweep.note } : {}), ...(sweep.failed.length ? { failed: sweep.failed.map((f) => f.name) } : {}) };
+        const summary = { status: sweep.status, ran: sweep.ran, ...(sweep.note ? { note: sweep.note } : {}), ...(sweep.failed.length ? { failed: sweep.failed.map((f) => f.name) } : {}), ...(sweep.environmental?.length ? { environmental: true, environmentalChecks: sweep.environmental.map((e) => e.name) } : {}), ...(sweep.reused ? { reused: true } : {}), ...(sweep.timings?.length ? { timings: sweep.timings } : {}), ...(sweep.memoryRetry?.length ? { memoryRetry: sweep.memoryRetry } : {}) };
+        // A sweep already done for this commit and these checks is not run again; the row says it was answered from the earlier one.
+        if (sweep.reused) await context.emit?.("build.sweep_reused", { status: sweep.status, checks: sweep.ran.map((n) => safe(n).slice(0, 60)) });
         const done = (outcome: StageResult): StageResult => ({ ...outcome, ...(usage ? { usage } : {}), detail: { ...outcome.detail, sweep: summary } });
         if (sweep.aborted) return done({ outcome: "fail", detail: { error: "aborted" } });
         if (sweep.escalated) return done({ outcome: "escalated", detail: sweep.escalated });
-        if (sweep.missingTool) return done({ outcome: "escalated", detail: { envBroken: true, reason: `\`${safe(sweep.missingTool.cmd).slice(0, 200)}\` cannot run: the runner image lacks the tool (${safe(sweep.missingTool.tail).slice(0, 200)})` } });
+        if (sweep.missingTool) {
+          // The command was run twice by the sweep: a tool the image lacks does not appear on the second try. Same contract as any environment stop.
+          const missing = sweep.environmental?.find((e) => sweep.missingTool!.cmd.includes(e.cmd) || e.cmd.includes(sweep.missingTool!.cmd)) ?? { name: sweep.missingTool.cmd, signature: "the command or a tool was not found (exit 127)", tail: sweep.missingTool.tail, tries: 2 };
+          const detail = environmentDetail({ ...missing, name: safe(missing.name).slice(0, 80), tail: safe(missing.tail), signature: safe(missing.signature) }, true);
+          return done({ outcome: "escalated", detail: { ...detail, reason: `\`${safe(sweep.missingTool.cmd).slice(0, 200)}\` cannot run: the runner image lacks the tool (${safe(sweep.missingTool.tail).slice(0, 200)})` } });
+        }
+        // Checks the environment ended, twice: the person or the next run sees the fault, the implementer is never handed it as a finding. Real failures beside them still go to the implementer.
+        if (sweep.status === "failed" && sweep.failed.length === 0 && sweep.environmental?.length) {
+          const first = sweep.environmental[0]!;
+          const more = sweep.environmental.length - 1;
+          const detail = environmentDetail({ ...first, name: safe(first.name).slice(0, 80), tail: safe(first.tail), signature: safe(first.signature) });
+          return done({ outcome: "escalated", detail: { ...detail, ...(more > 0 ? { reason: `${detail.reason} ${more} other check${more === 1 ? "" : "s"} failed the same way.` } : {}) } });
+        }
         if (sweep.status !== "failed") {
           // The build is green and swept: each scenario's test is green (the implementer runs the full suite before it commits a slice).
           for (const t of extra.scenarioTests ?? []) await context.emit?.("scenario.green", { scenario: t.scenario });
           return done(result);
         }
         const names = sweep.failed.map((f) => safe(f.name).slice(0, 60));
-        await context.emit?.("build.sweep_failed", { checks: names });
-        // The budget is read before each fix run, and the run gets the minutes that are left.
-        const next = fixes >= MAX_SWEEP_FIXES ? null : await budgeted();
+        if (!sweep.reused) await context.emit?.("build.sweep_failed", { checks: names });
+        // The budget is read before each fix run, and the run gets the minutes that are left. A failure found again on the same commit means the fix round
+        // changed nothing: another run would only repeat it.
+        const next = fixes >= MAX_SWEEP_FIXES || sweep.reused ? null : await budgeted();
         if (!next) {
           // Each failing check, with its output, is a finding: the next Build run (a person's retry, a stronger engine) starts from what failed
           // (DISC-53: the run after a spent budget was handed "Prior findings: (none)").
@@ -198,12 +214,14 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
 
     const approved = context.approvals.findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
     const plan = Plan.safeParse(approved?.requested.plan);
-    const escalate = async (where: string, base: string, problems: string[], redChecks?: { scenario: string; verdict: string }[]): Promise<StageResult> => {
-      await deps.git.reset(where, base);
+    const escalate = async (where: string, base: string, problems: string[], redChecks?: { scenario: string; verdict: string }[], keep = false): Promise<StageResult> => {
+      // Tests that are only not finished stay in the folder: the next run's writer adds to them.
+      if (!keep) await deps.git.reset(where, base);
       return { outcome: "escalated", ...(writerUsage ? { usage: writerUsage } : {}), detail: { escalation: "other", reason: `the tests step could not make a tagged test that fails for the right reason for every scenario: ${problems.join("; ")}`, testsStep: { status: "failed", problems, ...(redChecks ? { redChecks } : {}) } } };
     };
-    // A missing tag is sent back once; a red that is missing or wrong, twice.
+    // A missing tag is sent back once, and again while fewer are missing; a red that is missing or wrong, twice.
     let tagMisses = 0;
+    let lastMissing = Number.POSITIVE_INFINITY;
     let redMisses = 0;
     /** Scenarios the last round flagged: a round that flags fewer earns another, up to RED_ROUNDS_MAX. */
     let lastFlagged = Number.POSITIVE_INFINITY;
@@ -234,12 +252,18 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       if (written.workspace?.branch && (await deps.git.branch(where)) !== written.workspace.branch) return headMoved("the worktree is not on the task's branch: the branch was moved");
       const pending = await deps.git.pending(where, base);
       // What the writer says already holds before the change (with its reason) gets no red: no test can fail for it yet. Verify judges it later.
-      holdsToday = holdsTodayOf(written.detail?.answer, scenarios);
+      // A round answers for what it changed: what an earlier one said holds stays said, until a test is tagged for it.
+      const said = new Map([...holdsToday, ...holdsTodayOf(written.detail?.answer, scenarios)].map((h) => [h.scenario, h]));
+      const taggedNow = scenarioTags({ ...pending, scenarios }).tagged;
+      holdsToday = [...said.values()].filter((h) => !(h.scenario in taggedNow));
       const required = scenarios.filter((s) => !holdsToday.some((h) => h.scenario === s.id));
       const facts = scenarioTags({ ...pending, scenarios: required });
       if (!facts.ok) {
         review = problemsOf(facts);
-        if (tagMisses >= 1) return escalate(where, base, review);
+        // Another round while each leaves fewer scenarios untested than the one before (a 50-scenario card adds some each round), once otherwise.
+        const fewer = facts.missing.length < lastMissing;
+        lastMissing = facts.missing.length;
+        if (tagMisses >= TAG_ROUNDS_MAX || (tagMisses >= 1 && !fewer)) return escalate(where, base, review, undefined, facts.nonTest.length === 0 && facts.removed.length === 0);
         tagMisses += 1;
         continue;
       }
@@ -299,6 +323,8 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
 const RED_JUDGES_AT_ONCE = 2;
 /** Writer rounds when every round flags fewer scenarios than the last; three when one does not. */
 const RED_ROUNDS_MAX = 5;
+/** Times a writer is sent back for scenarios with no test, while each time fewer are left. */
+const TAG_ROUNDS_MAX = 6;
 /** What a runner's failure prints, in any common runner: a summary the writer wrote has none of it. */
 const RUNNER_LINE = /error|fail|expected|assert|panic|traceback|exception|cannot|not found|no such|undefined|exit(?:ed)? (?:with )?(?:code|status)|✗|×|✕|thrown|timed? ?out|!==|===|!=|does not match|does not (?:equal|contain|include)|to (?:be|equal|match|contain|have)|received|actual|deepStrictEqual|not ok/i;
 

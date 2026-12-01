@@ -65,6 +65,8 @@ export const AnswerScenario = z.object({
   layer: ScenarioLayer,
   /** The spec frame this scenario checks, by Figma node id (RFC 0013). */
   frame_ref: z.string().regex(FIGMA_NODE_ID).optional(),
+  /** The id of the earlier scenario this one takes the place of (in a narrow test change, the locked one). The machine reads it and numbers nothing from it. */
+  replaces: z.string().optional(),
 });
 export type AnswerScenario = z.infer<typeof AnswerScenario>;
 
@@ -169,6 +171,10 @@ export const PlanStep = z.object({
   /** Paths the planner named that were not plain repo-relative paths (a glob, an absolute path, `..`): dropped from `files`, kept by name for the plan check. */
   dropped_files: z.array(z.string()).optional(),
   done_when: z.array(z.string()).optional(),
+  /** The numbers (1, 2, ...) of earlier steps this one needs finished first (RFC 0014). Absent: the planner did not say; [] : it needs none. */
+  needs: z.array(z.number().int().min(1)).optional(),
+  /** What the planner named in `needs` that is not an earlier step (the step's own number, a later one, one that does not exist): dropped from `needs`, kept for the plan check. */
+  dropped_needs: z.array(z.number().int().min(1)).optional(),
 });
 export type PlanStep = z.infer<typeof PlanStep>;
 
@@ -193,13 +199,14 @@ export const AnswerStep = z.object({
   files: z.array(z.union([z.string(), z.object({ path: z.string(), new: z.boolean().optional() })])),
   done_when: z.array(z.string()),
   est_loc: z.number().int(),
+  needs: z.array(z.number().int().min(1)).optional(),
 });
 export type AnswerStep = z.infer<typeof AnswerStep>;
 
 /** The planner's steps as plan steps (`files`, `new_files`, `done_when`) that also carry the slice fields (`title`, `touchpoints`, `acceptance`)
  *  Build, the test designer and the scope check read, and as those slices. A step's files are its touchpoints; a path is listed once. Pure. */
 export function stepsOfAnswer(answer: readonly AnswerStep[]): { steps: PlanStep[]; slices: Slice[] } {
-  const steps = answer.map((a): PlanStep => {
+  const steps = answer.map((a, index): PlanStep => {
     const named = a.files.map((f) => (typeof f === "string" ? { path: f, created: false } : { path: f.path, created: f.new === true }));
     const plain = named.filter((f) => isPlainRepoPath(f.path));
     const dropped = [...new Set(named.filter((f) => !isPlainRepoPath(f.path)).map((f) => oneLine(f.path, 100)))];
@@ -207,9 +214,15 @@ export function stepsOfAnswer(answer: readonly AnswerStep[]): { steps: PlanStep[
     const created = [...new Set(plain.filter((f) => f.created).map((f) => f.path))];
     const description = oneLine(a.description, STEP_TEXT_MAX);
     const doneWhen = a.done_when.map((line) => oneLine(line, STEP_TEXT_MAX));
-    return { title: a.title ? oneLine(a.title, STEP_TEXT_MAX) : description, description, est_loc: a.est_loc, files: paths, new_files: created, ...(dropped.length ? { dropped_files: dropped } : {}), done_when: doneWhen, touchpoints: paths, acceptance: doneWhen };
+    const namedNeeds = [...new Set(a.needs ?? [])];
+    const needs = namedNeeds.filter((n) => n < index + 1);
+    const droppedNeeds = namedNeeds.filter((n) => n >= index + 1);
+    return {
+      title: a.title ? oneLine(a.title, STEP_TEXT_MAX) : description, description, est_loc: a.est_loc, files: paths, new_files: created, ...(dropped.length ? { dropped_files: dropped } : {}), done_when: doneWhen, touchpoints: paths, acceptance: doneWhen,
+      ...(a.needs ? { needs } : {}), ...(droppedNeeds.length ? { dropped_needs: droppedNeeds } : {}),
+    };
   });
-  return { steps, slices: steps.map((s) => ({ title: s.title, est_loc: s.est_loc, touchpoints: s.touchpoints, acceptance: s.acceptance })) };
+  return { steps, slices: steps.map((s) => ({ title: s.title, est_loc: s.est_loc, touchpoints: s.touchpoints, acceptance: s.acceptance, ...(s.needs ? { needs: s.needs } : {}) })) };
 }
 
 /** A slice as a plan step: `P1`... by position, `files` from `touchpoints`, `done_when` from `acceptance`. */

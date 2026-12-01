@@ -577,3 +577,32 @@ describe("the capacity_check decision pack", () => {
     expect(CapacityContext.safeParse({ ...ok, throughput: { ...ok.throughput, closedPerWeek: [1, 2, 3, 4, 5] } }).success).toBe(false);
   });
 });
+
+describe("ci_failure_class's wording", () => {
+  const question = PACKS.ci_failure_class.questions.class as { type: "choice"; instructions: string; criteria: Record<string, string> };
+
+  it("offers real, flake, infra, drift and unclear", () => {
+    expect(Object.keys(question.criteria).sort()).toEqual(["drift", "flake", "infra", "real", "unclear"]);
+  });
+
+  it("never calls a threshold a quota: infrastructure is the runner, a registry, the network or a service the job needs, and a limit the repository sets is real", () => {
+    expect(question.criteria.infra).not.toMatch(/quota/i);
+    expect(question.criteria.infra).toMatch(/runner/);
+    expect(question.criteria.infra).toMatch(/registry/);
+    expect(question.criteria.infra).toMatch(/network/);
+    expect(question.criteria.infra).toMatch(/service the job needs/);
+    expect(question.criteria.real).toMatch(/coverage threshold/);
+    expect(question.criteria.real).toMatch(/size/);
+    expect(question.criteria.real).toMatch(/lint/);
+  });
+
+  it("calls a timing or ordering failure in a file the change does not touch a flake, and asks for unclear when the log tail shows no failure", () => {
+    expect(question.criteria.flake).toMatch(/does not touch/);
+    expect(question.criteria.flake).toMatch(/time limit|timing/);
+    expect(question.criteria.flake).toMatch(/teardown|ordering/);
+    expect(question.criteria.unclear).toMatch(/no line/);
+    expect(question.instructions).toMatch(/Summary|Gate/);
+    expect(question.instructions).toMatch(/unclear/);
+  });
+});
+

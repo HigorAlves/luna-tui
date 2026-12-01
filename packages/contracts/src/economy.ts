@@ -65,6 +65,8 @@ export const GuardInput = z.object({
   judgeConfidence: z.number(),
   redirects: z.number().int(),
   backstopMult: z.number(),
+  /** The same failure this many times on one slice stops the run, whatever the mode; absent or 0, never. */
+  repeatStop: z.number().int().min(0).max(50).optional(),
 });
 export type GuardInput = z.infer<typeof GuardInput>;
 
@@ -88,7 +90,7 @@ export interface EconomyConfig {
   tool_prune: "propose" | "off";
   propose_every: number;
   promote_cards: number;
-  guard: { judge_confidence: number; redirects: number; backstop_mult: number; envelope_min_samples: number };
+  guard: { judge_confidence: number; redirects: number; backstop_mult: number; envelope_min_samples: number; /** The same failure this many times on one slice stops the run, with or without an envelope; 0 turns it off. */ repeat_stop: number };
   prune: { runs: number; min_cards: number; cards: number };
 }
 
@@ -146,6 +148,8 @@ export const EconomyGuardEvent = z.object({
   calls: z.number().int().min(0).max(1_000_000),
   cause: z.string().max(60).regex(/^[a-z0-9_ ,.:-]*$/i).optional(),
   failure: z.string().regex(/^[0-9a-f]{10}$/).optional(),
+  /** The test files the failing runs were given (at most five), for a stop on a repeated failure. */
+  tests: z.array(z.string().max(120).regex(TEST_LABEL)).max(5).optional(),
 });
 export type EconomyGuardEvent = z.infer<typeof EconomyGuardEvent>;
 

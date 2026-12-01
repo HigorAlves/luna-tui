@@ -796,6 +796,7 @@ describe("the question council pack", () => {
 
 it("knows the design budget as an escalation reason and accessibility as a finding category", () => {
   expect(EscalationReason.parse("design_budget")).toBe("design_budget");
+  expect(EscalationReason.parse("budget")).toBe("budget");
   expect(Finding.parse({ path: "/checkout", line: 0, severity: "blocker", title: "t", body: "b", confidence: 0.9, category: "accessibility" }).category).toBe("accessibility");
 });
 

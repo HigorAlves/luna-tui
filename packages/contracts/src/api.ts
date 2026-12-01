@@ -278,6 +278,8 @@ export const DecisionInput = z.object({
   untestable: z.array(z.string().max(40)).max(100).optional(),
   /** At a `design_budget` escalation: `off` approves and turns the designer agents off for this card (RFC 0013, D10). Dropped anywhere else. */
   design: z.literal("off").optional(),
+  /** The id of the gate the person was looking at. When it is not the card's open gate the machine answers 409 `stale_gate` and changes nothing; left out, the decision answers whatever gate is open (older clients). */
+  approval: z.string().min(1).max(100).optional(),
   /** Who is deciding, by name. A plan of High risk needs two distinct names; any decision keeps its own. */
   approver: z
     .string()
@@ -330,7 +332,17 @@ export interface Retries {
   continued?: number;
 }
 
+/** The ceiling in money in force for a card: null when nothing limits it (no ceiling, or exempt). */
+export interface TaskBudget {
+  ceilingUsd: number | null;
+  exempt: boolean;
+  /** What approves at the budget gate added to the ceiling. */
+  grantedUsd: number;
+}
+
 export interface Task extends CardFields {
+  /** The ceiling in force, with what was granted; absent from machines that predate it. */
+  budget?: TaskBudget;
   id: string;
   title: string;
   description: string;

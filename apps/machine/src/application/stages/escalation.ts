@@ -84,6 +84,8 @@ export async function decideEscalation(input: EscalationInput): Promise<DecidedE
   if (input.facts.mergeConflict) return { reason: "merge_conflict", confidence: 1, source: "fact", ...kept };
   if (input.facts.designBudget) return { reason: "design_budget", confidence: 1, source: "fact", ...kept };
   if (input.facts.envBroken) return { reason: "env_broken", confidence: 1, source: "fact", ...kept };
+  // The guard's own repeat stop (the same failure again and again on one slice, not a judge's verdict) is the run not getting anywhere: too complex, with its evidence.
+  if (input.facts.loopGuard?.cause === "repeat") return { reason: "too_complex", confidence: 1, source: "fact", ...kept };
   const word = flat(input.agent?.text);
   const { verdict, answer, recordId } = await judgeCheck(
     input.decide,

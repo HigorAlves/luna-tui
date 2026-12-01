@@ -206,6 +206,16 @@ fn feature_route() -> String {
     "feature".to_string()
 }
 
+/// The card's ceiling in money: `ceiling_usd` is None when nothing limits it (no ceiling, or exempt).
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskBudget {
+    #[serde(default)]
+    pub ceiling_usd: Option<f64>,
+    #[serde(default)]
+    pub exempt: bool,
+}
+
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
@@ -241,6 +251,9 @@ pub struct Task {
     /// What every stage run of this ticket has cost so far; None when unknown.
     #[serde(default)]
     pub spent_usd: Option<f64>,
+    /// The ceiling in money in force for the card (the machine's or its own, with what approves granted); absent from machines that predate it.
+    #[serde(default)]
+    pub budget: Option<TaskBudget>,
     /// Wall time its stage runs took; the branch's diff against its base; verifying's results.
     #[serde(default)]
     pub worked_ms: Option<f64>,
@@ -978,6 +991,20 @@ pub struct ShipEvent {
     pub at: String,
 }
 
+impl Task {
+    /// A card's cost where the board shows it: `$3.20 of $100.00` against its ceiling, `$3.20, exempt` when lifted, plain `$3.20` with no ceiling.
+    pub fn cost_text(&self, spent: f64) -> String {
+        match &self.budget {
+            Some(b) if b.exempt => format!("${spent:.2}, exempt"),
+            Some(TaskBudget {
+                ceiling_usd: Some(ceiling),
+                ..
+            }) => format!("${spent:.2} of ${ceiling:.2}"),
+            _ => format!("${spent:.2}"),
+        }
+    }
+}
+
 impl TaskDetail {
     /// What every run of this ticket cost so far; None when no run reported a cost.
     pub fn spent_usd(&self) -> Option<f64> {
@@ -1271,6 +1298,9 @@ pub fn plan_history(detail: &TaskDetail) -> Vec<String> {
         }
         if let (Some(decision), Some(at)) = (&approval.decision, approval.decided_at.as_deref()) {
             let what = match (decision.as_str(), &approval.reason) {
+                _ if crate::gate::machine_answer(approval).is_some() => {
+                    crate::gate::machine_answer(approval).unwrap_or_default()
+                }
                 ("sent_back", Some(reason)) => format!("sent back · {reason}"),
                 ("sent_back", None) => "sent back".to_string(),
                 ("rejected", Some(reason)) => format!("rejected · {reason}"),
@@ -3366,6 +3396,35 @@ pub(crate) mod tests {
         let bare: StageRun =
             serde_json::from_str(r#"{"stage":"triage","attempt":1,"status":"passed"}"#).unwrap();
         assert_eq!(bare.cost_usd, None);
+    }
+
+    #[test]
+    fn a_cards_cost_reads_as_spent_of_its_ceiling_or_exempt_and_is_plain_without_one() {
+        let with = |budget: &str| -> Task {
+            let extra = if budget.is_empty() {
+                String::new()
+            } else {
+                format!(r#","budget":{budget}"#)
+            };
+            serde_json::from_str(&task_json(&extra)).unwrap()
+        };
+        assert_eq!(with("").cost_text(3.2), "$3.20");
+        assert_eq!(
+            with(r#"{"ceilingUsd":100,"exempt":false,"grantedUsd":0}"#).cost_text(3.2),
+            "$3.20 of $100.00"
+        );
+        assert_eq!(
+            with(r#"{"ceilingUsd":200,"exempt":false,"grantedUsd":100}"#).cost_text(103.2),
+            "$103.20 of $200.00"
+        );
+        assert_eq!(
+            with(r#"{"ceilingUsd":null,"exempt":true,"grantedUsd":0}"#).cost_text(3.2),
+            "$3.20, exempt"
+        );
+        assert_eq!(
+            with(r#"{"ceilingUsd":null,"exempt":false,"grantedUsd":0}"#).cost_text(3.2),
+            "$3.20"
+        );
     }
 
     #[test]

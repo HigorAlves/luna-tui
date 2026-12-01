@@ -5,6 +5,13 @@ import { loopStop } from "./stop.ts";
 
 const error = `${LOOP_STUCK}: the same test fails after each edit, the same failure 4 times over 31 calls`;
 
+describe("loopStop and the repeat stop", () => {
+  it("carries the test files the repeated failure was in, from the stop event", () => {
+    const payload = { action: "stop", calls: 40, cause: "repeat", failure: "aaaaaaaaaa", tests: ["web/cart.test.ts"] };
+    expect(loopStop(`${LOOP_STUCK}: repeat, the same failure 5 times over 40 calls`, [{ kind: "stage.economy.guard", payload }])).toEqual({ cause: "repeat", failure: "aaaaaaaaaa", calls: 40, tests: ["web/cart.test.ts"] });
+  });
+});
+
 describe("loopStop", () => {
   it("is null for a failure the guard did not cause", () => {
     expect(loopStop("timed out after 30 minutes", [])).toBeNull();

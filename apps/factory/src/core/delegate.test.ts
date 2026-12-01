@@ -1,7 +1,7 @@
 // The delegate tool apart from any runtime: which helpers it serves, what it refuses before a child
 // starts, and the budget a child gets. The table (runtimes/conformance/) runs it through each runtime.
-import { type EconomyInput, PACKS, type RunEvent, StageInput } from "@hardness/contracts";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { type EconomyInput, HELPER_LIMITS, PACKS, type RunEvent, StageInput } from "@hardness/contracts";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -96,12 +96,12 @@ describe("delegate", () => {
     expect(missingCredential("openai:sol", {})).toBe("no OpenAI key in this stage");
   });
 
-  it("runs each call as the next child, in its own folder, within what the parent has left", async () => {
-    const { d, given, events } = delegating({ turnsUsed: 30 });
+  it("runs each call as the next child, in its own folder, on the helper's own turns, whatever the parent has used", async () => {
+    // The parent has used every turn it was given (it spends them reading before it asks): a helper still gets its own budget.
+    const { d, given, events } = delegating({ turnsUsed: 40 });
     expect(await d.call({ helper: HELPER.role, message: "first" })).toEqual({ answer: "ok 1" });
     expect(await d.call({ helper: HELPER.role, message: "second" })).toEqual({ answer: "ok 2" });
-    // 40 turns, 30 used: the first child gets 9 (one is the parent's to answer), the second 6.
-    expect(given.map((c) => c.input.limits.maxTurns)).toEqual([9, 6]);
+    expect(given.map((c) => c.input.limits.maxTurns)).toEqual([HELPER_LIMITS.maxTurns, HELPER_LIMITS.maxTurns]);
     expect(given[0]!.input.limits.timeoutMs).toBe(10 * 60_000);
     expect(given.map((c) => c.paths.out)).toEqual([join(root, "out", "children", "1"), join(root, "out", "children", "2")]);
     expect(readFileSync(join(root, "out", "children", "2", "prompt.md"), "utf8")).toContain("second");
@@ -125,14 +125,33 @@ describe("delegate", () => {
     expect(given[0]!.judge).toBeUndefined();
   });
 
-  it("starts no child without the turns or the time for one, or for a helper the pack does not have", async () => {
-    expect(await delegating({ turnsUsed: 38 }).d.call({ helper: HELPER.role, message: "m" })).toEqual({ error: expect.stringMatching(/gave no answer: the stage has 2 turns left, not enough for a helper/) });
+  it("starts no child without the time for one, says what to do, and answers every later request at once with the same refusal and nothing written", async () => {
     const late = delegating({ limits: { maxTurns: 40, timeoutMs: 5 * 60_000 }, startedAt: Date.now() - 4 * 60_000 });
-    expect(await late.d.call({ helper: HELPER.role, message: "m" })).toEqual({ error: expect.stringMatching(/s left, not enough for a helper/) });
+    const refusal = await late.d.call({ helper: HELPER.role, message: "m" });
+    expect(refusal).toEqual({ error: expect.stringMatching(/s left, not enough for a helper.*do not ask again/s) });
     expect(late.given).toEqual([]);
     expect(JSON.parse(readFileSync(join(root, "out", "children", "1", "result.json"), "utf8"))).toMatchObject({ ok: false, error: expect.stringMatching(/not enough/) });
+    const eventsBefore = late.events.length;
+    expect(await late.d.call({ helper: HELPER.role, message: "again" })).toEqual(refusal);
+    expect(await late.d.call({ helper: HELPER.role, message: "and again" })).toEqual(refusal);
+    expect(late.events).toHaveLength(eventsBefore);
+    expect(existsSync(join(root, "out", "children", "2"))).toBe(false);
+  });
+
+  it("starts at most HELPER_LIMITS.maxCount helpers in a stage: the next is refused with what to do, and the refusal is remembered", async () => {
+    const { d, given } = delegating({ turnsUsed: 500 });
+    for (let i = 1; i <= HELPER_LIMITS.maxCount; i++) expect(await d.call({ helper: HELPER.role, message: `ask ${i}` })).toEqual({ answer: `ok ${i}` });
+    const refusal = await d.call({ helper: HELPER.role, message: "one more" });
+    expect(refusal).toEqual({ error: expect.stringMatching(new RegExp(`already started ${HELPER_LIMITS.maxCount} helpers.*do not ask again`, "s")) });
+    expect(given).toHaveLength(HELPER_LIMITS.maxCount);
+    expect(await d.call({ helper: HELPER.role, message: "please" })).toEqual(refusal);
+  });
+
+  it("does not count a refused start against the helpers a stage may start, and keeps refusing for a helper the pack does not have or an empty message without remembering it", async () => {
     expect(await delegating().d.call({ helper: "reply-drafter", message: "m" })).toEqual({ error: expect.stringMatching(/^helper: /) });
-    expect(await delegating().d.call({ helper: HELPER.role, message: "" })).toEqual({ error: expect.stringMatching(/^message: /) });
+    const { d } = delegating();
+    expect(await d.call({ helper: HELPER.role, message: "" })).toEqual({ error: expect.stringMatching(/^message: /) });
+    expect(await d.call({ helper: HELPER.role, message: "now a real one" })).toEqual({ answer: "ok 1" });
   });
 
   it("routes only `delegate` to the delegation", async () => {

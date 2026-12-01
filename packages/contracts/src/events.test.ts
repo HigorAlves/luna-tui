@@ -24,6 +24,13 @@ describe("RunEvent", () => {
     expect(RunEvent.safeParse(event).error).toBeUndefined();
   });
 
+  it("keeps the time an event happened (`at`, ISO) when it has one and reads the old rows that have none", () => {
+    const stamped = RunEvent.parse({ kind: "step", at: "2026-11-30T10:00:00.000Z", payload: { label: "x", n: 1, of: 2 } });
+    expect(stamped.at).toBe("2026-11-30T10:00:00.000Z");
+    expect(RunEvent.parse({ kind: "step", payload: { label: "x", n: 1, of: 2 } }).at).toBeUndefined();
+    expect(RunEvent.parse({ kind: "note", at: "2026-11-30T10:00:00.000Z", payload: { phase: "stage_end" } }).at).toBe("2026-11-30T10:00:00.000Z");
+  });
+
   it("refuses a tool call without the guard's decision, and a kind it does not know", () => {
     expect(RunEvent.safeParse({ kind: "tool_call", payload: { tool: "Bash", target: "ls" } }).success).toBe(false);
     expect(RunEvent.safeParse({ kind: "tool_output", payload: {} }).success).toBe(false);

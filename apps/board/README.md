@@ -102,6 +102,7 @@ generates the tables below. A test fails when they drift from the registry.
 | `N` | reject the plan, with a comment; reject the split, with a comment; reject the proposal, archive the card; reject the release, archive the card |
 | `u` | open to excuse untestable criteria |
 | `r` | send back, or re-run a watched PR |
+| `H` | hold or release Luna's answer at a stop |
 | `x` then `S` | ship: approve and open the PR |
 
 **Ticket**
@@ -276,6 +277,7 @@ These are the popup's keys. `?` inside it lists them with the ticket's state.
 | `N` | reject the plan, with a comment; reject the split, with a comment; reject the proposal, archive the card; reject the release, archive the card |
 | `u` | approve, excusing untestable criteria |
 | `r` | send back, or re-run a watched PR |
+| `H` | hold or release Luna's answer at a stop |
 | `S` | ship: approve and open the PR |
 
 **Ticket**
@@ -755,6 +757,7 @@ The plan review page has a council section when the plan had a council. It says 
 | `N` | reject the plan, with a comment; reject the split, with a comment; reject the proposal, archive the card; reject the release, archive the card |
 | `u` | approve, excusing untestable criteria |
 | `r` | send back, or re-run a watched PR |
+| `H` | hold or release Luna's answer at a stop |
 | `S` | ship: approve and open the PR |
 
 **Ticket**

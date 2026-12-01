@@ -457,11 +457,15 @@ pub enum Mode {
         id: String,
         approve: bool,
         text: String,
+        /// The gate that was on screen when the box opened: the decision names it, so it cannot land on a later stop.
+        approval: Option<String>,
     },
     /// `N` at the plan gate: the comment a rejection carries (required: the card ends, archived as rejected).
     Reject {
         id: String,
         text: String,
+        /// The gate that was on screen when the box opened.
+        approval: Option<String>,
     },
     /// `n` on a card with an Evidence Pack: why it was not useful (a note is optional).
     EvidenceNote {
@@ -494,6 +498,8 @@ pub enum Mode {
     DesignBudget {
         id: String,
         guidance: Option<String>,
+        /// The gate that was on screen when the box opened.
+        approval: Option<String>,
     },
     /// `m`: ask the foreman, then walk the actions it suggests. Each runs on its own `y`.
     Foreman(crate::foreman::State),
@@ -721,6 +727,12 @@ pub struct Toast {
     at: Instant,
 }
 
+/// What the list knows of a stopped card's gate: the card's `updatedAt` it was read at, and what the gate says.
+pub struct Stop {
+    pub updated_at: String,
+    pub view: crate::gate::GateView,
+}
+
 pub struct App {
     pub(crate) machine: Machine,
     stream: Receiver<Incoming>,
@@ -728,6 +740,11 @@ pub struct App {
     tx: Sender<Incoming>,
     /// The ticket whose detail is being fetched right now, if any.
     pub detail_pending: Option<String>,
+    /// What each stopped card's gate says about the machine's automatic answer, for the list rows: learned from a detail that
+    /// landed, else read in the background (`ensure_stops`), once per change of the card.
+    pub stops: std::collections::HashMap<String, Stop>,
+    /// The stopped card being read for `stops` right now, if any.
+    stops_pending: Option<String>,
     /// When the last detail fetch started: a burst of events coalesces into one refetch.
     detail_fetched_at: Option<Instant>,
     /// `indices()` per column for the current tasks, filter and order; see `order_key`.
@@ -903,6 +920,8 @@ impl App {
             stream: rx,
             tx,
             detail_pending: None,
+            stops: std::collections::HashMap::new(),
+            stops_pending: None,
             detail_fetched_at: None,
             order_cache: RefCell::new(None),
             tasks: Vec::new(),
@@ -1103,6 +1122,25 @@ impl App {
                 Incoming::Detail { id, detail } => {
                     if self.detail_pending.as_deref() == Some(id.as_str()) {
                         self.detail_pending = None;
+                    }
+                    if self.stops_pending.as_deref() == Some(id.as_str()) {
+                        self.stops_pending = None;
+                    }
+                    match &detail {
+                        Some(d) => self.note_stop(d),
+                        // Unreadable: remember the card as it is, so it is not asked again every frame.
+                        None => {
+                            if let Some(t) = self.task(&id) {
+                                let updated_at = t.updated_at.clone();
+                                self.stops.insert(
+                                    id.clone(),
+                                    Stop {
+                                        updated_at,
+                                        view: crate::gate::GateView::default(),
+                                    },
+                                );
+                            }
+                        }
                     }
                     let wanted = match &self.mode {
                         Mode::Detail(open) => open == &id,
@@ -1804,6 +1842,72 @@ impl App {
         self.detail_stale = false;
     }
 
+    /// Learns what a stopped card's open gate says about the automatic answer from a detail that landed; a card that is not
+    /// stopped is forgotten.
+    pub(crate) fn note_stop(&mut self, detail: &TaskDetail) {
+        let id = &detail.task.id;
+        let gate = detail
+            .approvals
+            .iter()
+            .rev()
+            .find(|a| a.kind_or_guess() == "escalated" && a.decision.is_none());
+        if detail.task.state != "escalated" {
+            self.stops.remove(id);
+            return;
+        }
+        // A stopped card with no open gate (just answered) is remembered empty, so it is not read again until it changes.
+        self.stops.insert(
+            id.clone(),
+            Stop {
+                updated_at: detail.task.updated_at.clone(),
+                view: gate
+                    .map(|g| crate::gate::GateView::from_requested(&g.requested))
+                    .unwrap_or_default(),
+            },
+        );
+    }
+
+    /// Reads, off the UI thread and one at a time, the gate of a stopped card the list has not learned yet (or learned before
+    /// it last changed), so its row can say when the machine acts.
+    pub fn ensure_stops(&mut self) {
+        if !self.online || self.stops_pending.is_some() {
+            return;
+        }
+        let Some(id) = self
+            .tasks
+            .iter()
+            .find(|t| {
+                t.state == "escalated"
+                    && self
+                        .stops
+                        .get(&t.id)
+                        .is_none_or(|s| s.updated_at != t.updated_at)
+            })
+            .map(|t| t.id.clone())
+        else {
+            return;
+        };
+        let machine = self.machine.clone();
+        let tx = self.tx.clone();
+        let fetching = id.clone();
+        thread::spawn(move || {
+            let detail = machine.detail(&fetching).ok();
+            let _ = tx.send(Incoming::Detail {
+                id: fetching,
+                detail,
+            });
+        });
+        self.stops_pending = Some(id);
+    }
+
+    /// The list row's note for a stopped card: when the machine acts, or that it waits for a person.
+    pub(crate) fn stop_note(&self, task: &Task) -> Option<String> {
+        if task.state != "escalated" {
+            return None;
+        }
+        crate::gate::row_note(&self.stops.get(&task.id)?.view, now_secs())
+    }
+
     /// Fetches the open ticket's diff while its Diff section shows: the file list first, then
     /// the selected file's patch, one request at a time, off the UI thread.
     pub fn ensure_diff(&mut self) {
@@ -2286,7 +2390,13 @@ impl App {
                 self.detail_stale = true;
                 self.notify(done, false);
             }
-            Err(error) => self.notify(error, true),
+            Err(error) => {
+                // A decision that named a gate the machine had already answered: the card has a new stop, so read it again.
+                if self.machine.take_stale() {
+                    self.detail_stale = true;
+                }
+                self.notify(error, true);
+            }
         }
     }
 
@@ -2581,6 +2691,7 @@ impl App {
                     id: id.to_string(),
                     approve: true,
                     text: String::new(),
+                    approval: self.open_approval_id(id),
                 }
             }
             "paused_rate_limit" => self.act(|m| m.resume(id), "resumed"),
@@ -2686,6 +2797,7 @@ impl App {
                     self.mode = Mode::Reject {
                         id: id.to_string(),
                         text: String::new(),
+                        approval: self.open_approval_id(id),
                     };
                 } else {
                     self.notify(
@@ -2703,6 +2815,7 @@ impl App {
                         id: id.to_string(),
                         approve: false,
                         text: String::new(),
+                        approval: self.open_approval_id(id),
                     };
                 } else {
                     self.notify(
@@ -2740,6 +2853,7 @@ impl App {
                     };
                 }
             }
+            'H' => self.hold_gate(&task),
             'C' => {
                 if task.state == "escalated" {
                     self.mode = Mode::EscalationReason {
@@ -3435,7 +3549,7 @@ impl App {
     #[cfg(test)]
     pub(crate) const HANDLED_INBOX: &[&str] = &[
         "esc", "I", "q", "?", "j", "k", "l", "h", "1-5", "enter", "A", "a", "S", "e", "R", "r",
-        "N", "u", "X", "w", "Z", "C", "d", "f", "o", "J", "T", "p", "m",
+        "N", "u", "X", "w", "Z", "C", "H", "d", "f", "o", "J", "T", "p", "m",
     ];
 
     /// The Inbox's keys: move, switch split, act in place, open, approve the split.
@@ -5386,7 +5500,7 @@ impl App {
                 .is_some_and(|t| self.committing_kind(t) == Some(*kind))
             {
                 moved += 1;
-            } else if self.machine.decide(id, true, None).is_ok() {
+            } else if self.machine.decide(id, true, None, None).is_ok() {
                 done += 1;
             } else {
                 failed += 1;
@@ -5456,6 +5570,7 @@ impl App {
         "w",
         "Z",
         "C",
+        "H",
         "d",
         "f",
         "o",
@@ -5824,7 +5939,7 @@ impl App {
     pub(crate) const HANDLED_DETAIL: &[&str] = &[
         "esc", "enter", "q", "j", "k", "J", "K", "ctrl+d", "ctrl+u", "l", "h", "tab", "space",
         "1-9", "+", "?", ":", "o", "O", "i", "a", "A", "S", "e", "E", "R", "r", "N", "u", "X", "w",
-        "Z", "C", "d", "f", "T", "p", "M", "U", "y", "n",
+        "Z", "C", "H", "d", "f", "T", "p", "M", "U", "y", "n",
     ];
 
     fn handle_detail(&mut self, key: KeyEvent, id: &str) -> Outcome {
@@ -6755,22 +6870,92 @@ impl App {
         Outcome::Continue
     }
 
-    /// Whether the open escalation of `id` was decided with `design_budget`: from the loaded detail, else a read of the card.
-    fn escalation_is_design_budget(&self, id: &str) -> Result<bool, String> {
-        if self.shows_detail_of(id) {
-            return Ok(
-                crate::detail::escalation_reason(self.detail.as_ref()) == Some("design_budget")
-            );
+    /// The open escalation of `id`, as the loaded detail has it, else as a read of the card has it: whether it was decided with
+    /// `design_budget`, and what the machine suggests for it.
+    fn open_escalation(
+        &self,
+        id: &str,
+    ) -> Result<(bool, crate::gate::GateView), String> {
+        let read;
+        let detail = if self.shows_detail_of(id) {
+            self.detail.as_ref()
+        } else {
+            read = self
+                .machine
+                .detail(id)
+                .map_err(|e| format!("could not read the card to learn why it escalated: {e}"))?;
+            Some(&read)
+        };
+        let view = detail
+            .and_then(|d| {
+                d.approvals
+                    .iter()
+                    .rev()
+                    .find(|a| a.kind_or_guess() == "escalated" && a.decision.is_none())
+            })
+            .map(|a| crate::gate::GateView::from_requested(&a.requested))
+            .unwrap_or_default();
+        Ok((
+            crate::detail::escalation_reason(detail) == Some("design_budget"),
+            view,
+        ))
+    }
+
+    /// What the machine suggests at the open stop of `id`, from the loaded detail only (a prompt draws every frame and must not
+    /// ask the machine).
+    pub(crate) fn loaded_suggestion(&self, id: &str) -> Option<String> {
+        let gate = self
+            .detail
+            .as_ref()
+            .filter(|d| d.task.id == id)?
+            .approvals
+            .iter()
+            .rev()
+            .find(|a| a.kind_or_guess() == "escalated" && a.decision.is_none())?;
+        crate::gate::GateView::from_requested(&gate.requested)
+            .suggestion()
+            .map(str::to_string)
+    }
+
+    /// `H` at a stop: holds the machine's automatic answer, or releases it when it is held. A stop the machine will not answer
+    /// by itself has nothing to hold; a machine that does not know the route says so in one line.
+    fn hold_gate(&mut self, task: &Task) {
+        if task.state != "escalated" {
+            return self.notify("this ticket is not stopped", false);
         }
-        let detail = self
-            .machine
-            .detail(id)
-            .map_err(|e| format!("could not read the card to learn why it escalated: {e}"))?;
-        Ok(crate::detail::escalation_reason(Some(&detail)) == Some("design_budget"))
+        let view = match self.open_escalation(&task.id) {
+            Ok((_, view)) => view,
+            Err(error) => return self.notify(error, true),
+        };
+        let Some(auto) = view.auto.as_ref() else {
+            return self.notify("nothing to hold: Luna will not answer this stop by itself", false);
+        };
+        let hold = !auto.held;
+        match self.machine.hold_gate(&task.id, hold) {
+            Ok(()) => {
+                self.detail_stale = true;
+                self.stops.remove(&task.id);
+                self.notify(
+                    if hold {
+                        "on hold: Luna waits for you"
+                    } else {
+                        "released: Luna acts when the time is up"
+                    },
+                    false,
+                );
+            }
+            Err(error) => self.notify(crate::model::plain(&error, 90), true),
+        }
     }
 
     fn handle_reason(&mut self, key: KeyEvent) -> Outcome {
-        let Mode::Reason { id, approve, text } = &mut self.mode else {
+        let Mode::Reason {
+            id,
+            approve,
+            text,
+            approval,
+        } = &mut self.mode
+        else {
             return Outcome::Continue;
         };
         match key.code {
@@ -6780,7 +6965,8 @@ impl App {
             }
             KeyCode::Esc => self.mode = Mode::Normal,
             KeyCode::Enter => {
-                let (id, approve, reason) = (id.clone(), *approve, text.trim().to_string());
+                let (id, approve, reason, approval) =
+                    (id.clone(), *approve, text.trim().to_string(), approval.clone());
                 let again = self.task(&id).is_some_and(crate::keys::unposted_review);
                 if !approve && reason.is_empty() && !again {
                     self.notify("say why it goes back; the stage reads your reason", true);
@@ -6791,12 +6977,19 @@ impl App {
                     self.notify(MOVED_ON_UNSENT, true);
                     return Outcome::Continue;
                 }
-                let reason = (!reason.is_empty()).then_some(reason);
+                let mut reason = (!reason.is_empty()).then_some(reason);
                 // A spent design budget asks once: a fresh budget, or design off for this card. The reason is read from
                 // the card's detail; a card whose detail is not loaded is read first, so the person is never given a default.
+                // An approve with no note of the person's carries the machine's suggestion as its note: "approve" means
+                // "do what you suggested".
                 let asks = if approve {
-                    match self.escalation_is_design_budget(&id) {
-                        Ok(asks) => asks,
+                    match self.open_escalation(&id) {
+                        Ok((asks, view)) => {
+                            if reason.is_none() {
+                                reason = view.suggestion().map(str::to_string);
+                            }
+                            asks
+                        }
                         Err(error) => {
                             self.notify(error, true);
                             return Outcome::Continue;
@@ -6809,6 +7002,7 @@ impl App {
                     self.mode = Mode::DesignBudget {
                         id,
                         guidance: reason,
+                        approval,
                     };
                     return Outcome::Continue;
                 }
@@ -6820,7 +7014,10 @@ impl App {
                 } else {
                     "sent back"
                 };
-                self.act(|m| m.decide(&id, approve, reason.as_deref()), done);
+                self.act(
+                    |m| m.decide(&id, approve, reason.as_deref(), approval.as_deref()),
+                    done,
+                );
             }
             _ => {}
         }
@@ -7261,22 +7458,27 @@ impl App {
     }
 
     fn handle_design_budget(&mut self, key: KeyEvent) -> Outcome {
-        let Mode::DesignBudget { id, guidance } = &self.mode else {
+        let Mode::DesignBudget {
+            id,
+            guidance,
+            approval,
+        } = &self.mode
+        else {
             return Outcome::Continue;
         };
-        let (id, guidance) = (id.clone(), guidance.clone());
+        let (id, guidance, approval) = (id.clone(), guidance.clone(), approval.clone());
         match key.code {
             KeyCode::Char('y') => {
                 self.mode = Mode::Normal;
                 self.act(
-                    |m| m.decide(&id, true, guidance.as_deref()),
+                    |m| m.decide(&id, true, guidance.as_deref(), approval.as_deref()),
                     "continuing with a fresh design budget",
                 );
             }
             KeyCode::Char('o') => {
                 self.mode = Mode::Normal;
                 self.act(
-                    |m| m.decide_design_off(&id, guidance.as_deref()),
+                    |m| m.decide_design_off(&id, guidance.as_deref(), approval.as_deref()),
                     "continuing with design off for this card",
                 );
             }
@@ -7304,7 +7506,7 @@ impl App {
     }
 
     fn handle_reject(&mut self, key: KeyEvent) -> Outcome {
-        let Mode::Reject { id, text } = &mut self.mode else {
+        let Mode::Reject { id, text, approval } = &mut self.mode else {
             return Outcome::Continue;
         };
         match key.code {
@@ -7314,7 +7516,7 @@ impl App {
             }
             KeyCode::Esc => self.mode = Mode::Normal,
             KeyCode::Enter => {
-                let (id, comment) = (id.clone(), text.trim().to_string());
+                let (id, comment, approval) = (id.clone(), text.trim().to_string(), approval.clone());
                 if comment.is_empty() {
                     self.notify(
                         "say why it is rejected; the card ends and the comment is kept",
@@ -7323,7 +7525,7 @@ impl App {
                     return Outcome::Continue;
                 }
                 self.mode = Mode::Normal;
-                self.act(|m| m.reject(&id, &comment), "rejected");
+                self.act(|m| m.reject(&id, &comment, approval.as_deref()), "rejected");
             }
             _ => {}
         }
@@ -7509,12 +7711,12 @@ impl App {
             self.notify(MOVED_ON, true);
         } else if held.skip_rules {
             self.act(
-                |m| m.approve_skipping_rules(&held.id),
+                |m| m.approve_skipping_rules(&held.id, held.approval.as_deref()),
                 "approved, rules skipped",
             );
         } else if held.keep_whole {
             self.act(
-                |m| m.keep_whole(&held.id),
+                |m| m.keep_whole(&held.id, held.approval.as_deref()),
                 "kept as one card: recorded, and flagged at every later gate",
             );
         } else {
@@ -7525,7 +7727,10 @@ impl App {
     /// Approves `id`, excusing `untestable` criteria. A plan whose coverage has gaps answers 409: the board opens the picker over
     /// them (keeping what was already ticked) instead of only showing the error.
     fn approve_excusing(&mut self, id: &str, approval: Option<String>, untestable: &[String]) {
-        match self.machine.approve_excusing(id, untestable) {
+        match self
+            .machine
+            .approve_excusing(id, untestable, approval.as_deref())
+        {
             Ok(task) => self.settle(Ok(task), "approved"),
             Err(Refused::CoverageGaps(left)) => {
                 let mut gaps = self.open_gaps(id);
@@ -7540,7 +7745,7 @@ impl App {
                 }
                 self.mode = Mode::CoveragePicker(choice);
                 self.notify(
-                    "criteria with no scenario block the plan: tick the ones to excuse as untestable, enter approves",
+                    "criteria with no scenario block the plan: r sends it back for scenarios; tick only what no test can prove, enter approves",
                     true,
                 );
             }
@@ -16077,7 +16282,7 @@ mod coverage_picker_tests {
             "the text comes from the plan, the machine sends ids only"
         );
         assert!(
-            toast(&app).contains("tick the ones to excuse"),
+            toast(&app).contains("tick only what no test can prove"),
             "{}",
             toast(&app)
         );
@@ -16981,6 +17186,7 @@ mod design_tests {
             id: id.clone(),
             approve: true,
             text: String::new(),
+            approval: None,
         };
         press(&mut app, KeyCode::Enter);
         assert!(matches!(&app.mode, Mode::DesignBudget { id: asked, .. } if *asked == id));
@@ -17006,6 +17212,7 @@ mod design_tests {
             id: id.clone(),
             approve: true,
             text: String::new(),
+            approval: None,
         };
         press(&mut app, KeyCode::Enter);
         assert!(
@@ -17026,6 +17233,7 @@ mod design_tests {
             id,
             approve: true,
             text: String::new(),
+            approval: None,
         };
         press(&mut app, KeyCode::Enter);
         std::thread::sleep(std::time::Duration::from_millis(100));
@@ -17046,6 +17254,7 @@ mod design_tests {
             id: id.clone(),
             approve: true,
             text: "carry on".into(),
+            approval: None,
         };
         press(&mut app, KeyCode::Enter);
         press(&mut app, KeyCode::Char('y'));
@@ -17060,8 +17269,430 @@ mod design_tests {
             id,
             approve: true,
             text: String::new(),
+            approval: None,
         };
         press(&mut other, KeyCode::Enter);
         assert!(matches!(other.mode, Mode::Normal));
+    }
+}
+
+#[cfg(test)]
+mod gate_key_tests {
+    use super::confirm_tests::body_recording_machine;
+    use super::*;
+    use crate::testkit::escalated_app;
+    use serde_json::json;
+
+    fn press(app: &mut App, code: KeyCode) {
+        app.handle_key(KeyEvent::from(code));
+    }
+
+    fn toast(app: &App) -> String {
+        app.toast
+            .as_ref()
+            .map(|t| t.text.clone())
+            .unwrap_or_default()
+    }
+
+    /// The paths POSTed so far, once at least `count` have arrived (the call runs on its own thread).
+    fn posted(
+        seen: &super::confirm_tests::PostBodies,
+        count: usize,
+    ) -> Vec<(String, serde_json::Value)> {
+        for _ in 0..200 {
+            if seen.lock().unwrap().len() >= count {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        seen.lock().unwrap().clone()
+    }
+
+    /// An escalated card whose gate carries `fields`, on a machine that records what it is sent.
+    fn stopped(fields: serde_json::Value) -> (App, super::confirm_tests::PostBodies, String) {
+        let (machine, seen) = body_recording_machine();
+        let mut app = escalated_app();
+        app.machine = machine;
+        let id = app.tasks[0].id.clone();
+        let gate = app
+            .detail
+            .as_mut()
+            .unwrap()
+            .approvals
+            .iter_mut()
+            .find(|a| a.kind.as_deref() == Some("escalated"))
+            .unwrap();
+        for (key, value) in fields.as_object().unwrap() {
+            gate.requested[key] = value.clone();
+        }
+        (app, seen, id)
+    }
+
+    fn approve_with(app: &mut App, id: &str, note: &str) {
+        app.mode = Mode::Reason {
+            id: id.to_string(),
+            approve: true,
+            text: note.to_string(),
+            approval: None,
+        };
+        press(app, KeyCode::Enter);
+    }
+
+    /// A machine that answers every POST with `status` and `reply`, and records each path and body it is sent.
+    fn machine_replying(
+        status: &'static str,
+        reply: String,
+    ) -> (Machine, super::confirm_tests::PostBodies) {
+        use std::io::{BufRead, BufReader, Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let seen: super::confirm_tests::PostBodies = Default::default();
+        let record = seen.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let mut reader = BufReader::new(stream);
+                let mut request = String::new();
+                let mut length = 0usize;
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                        break;
+                    }
+                    if let Some(value) = line.to_lowercase().strip_prefix("content-length:") {
+                        length = value.trim().parse().unwrap_or(0);
+                    }
+                    request.push_str(&line);
+                }
+                let mut raw = vec![0; length];
+                let _ = reader.read_exact(&mut raw);
+                let body: serde_json::Value = serde_json::from_slice(&raw).unwrap_or_default();
+                let mut parts = request.split_whitespace();
+                if let (Some("POST"), Some(path)) = (parts.next(), parts.next()) {
+                    record.lock().unwrap().push((path.to_string(), body));
+                }
+                let _ = reader.into_inner().write_all(
+                    format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+                        reply.len()
+                    )
+                    .as_bytes(),
+                );
+            }
+        });
+        (Machine::at(&format!("http://{addr}")), seen)
+    }
+
+    /// Opens the approve box the way `a` does at a stop (the gate on screen is read then) and sends it with enter.
+    fn approve_from_the_stop(app: &mut App) {
+        app.mode = Mode::Normal;
+        let id = app.tasks[0].id.clone();
+        app.select(&id, true);
+        press(app, KeyCode::Char('a'));
+        assert!(matches!(&app.mode, Mode::Reason { approve: true, .. }));
+        press(app, KeyCode::Enter);
+    }
+
+    #[test]
+    fn an_approve_at_a_stop_names_the_gate_that_was_on_screen() {
+        let (mut app, seen, id) = stopped(json!({"options": ["run the install again"]}));
+        approve_from_the_stop(&mut app);
+        let calls = posted(&seen, 1);
+        assert_eq!(calls[0].0, format!("/tasks/{id}/decision"));
+        assert_eq!(calls[0].1["approval"], "e1");
+    }
+
+    #[test]
+    fn a_send_back_and_a_rejection_name_their_gate_too() {
+        let (mut app, seen, id) = stopped(json!({}));
+        app.mode = Mode::Reason {
+            id: id.clone(),
+            approve: false,
+            text: "again".into(),
+            approval: Some("e1".into()),
+        };
+        press(&mut app, KeyCode::Enter);
+        app.mode = Mode::Reject {
+            id,
+            text: "no".into(),
+            approval: Some("e1".into()),
+        };
+        press(&mut app, KeyCode::Enter);
+        let calls = posted(&seen, 2);
+        assert_eq!(calls[0].1["decision"], "sent_back");
+        assert_eq!(calls[0].1["approval"], "e1");
+        assert_eq!(calls[1].1["decision"], "rejected");
+        assert_eq!(calls[1].1["approval"], "e1");
+    }
+
+    #[test]
+    fn a_decision_refused_as_stale_shows_the_machine_s_words_and_reads_the_card_again_without_retrying() {
+        let reply = json!({"error": "stale_gate", "message": "this stop was already answered; the card has a new one"}).to_string();
+        let (machine, seen) = machine_replying("409 Conflict", reply);
+        let (mut app, _unused, _id) = stopped(json!({}));
+        app.machine = machine;
+        app.detail_stale = false;
+        approve_from_the_stop(&mut app);
+        let toast = app.toast.as_ref().expect("the refusal is shown");
+        assert_eq!(toast.text, "this stop was already answered; the card has a new one");
+        assert!(toast.error);
+        assert!(app.detail_stale, "the card is read again");
+        assert!(matches!(app.mode, Mode::Normal));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        assert_eq!(posted(&seen, 1).len(), 1, "no retry");
+    }
+
+    #[test]
+    fn a_machine_that_ignores_the_gate_it_is_named_decides_as_it_always_did() {
+        let task = crate::testkit::task_json("cccccccc3333", "t", "implementing", "Build", json!({}));
+        let (machine, seen) = machine_replying("200 OK", task.to_string());
+        let (mut app, _unused, _id) = stopped(json!({}));
+        app.machine = machine;
+        approve_from_the_stop(&mut app);
+        assert_eq!(posted(&seen, 1)[0].1["approval"], "e1");
+        let toast = app.toast.as_ref().unwrap();
+        assert!(!toast.error, "{}", toast.text);
+        assert_eq!(app.tasks[0].state, "implementing");
+    }
+
+    #[test]
+    fn approving_without_a_note_carries_the_suggestion_as_the_note() {
+        let (mut app, seen, id) = stopped(json!({"options": ["run the install again", "ask"]}));
+        approve_with(&mut app, &id, "");
+        let calls = posted(&seen, 1);
+        assert_eq!(calls[0].0, format!("/tasks/{id}/decision"));
+        assert_eq!(calls[0].1["decision"], "approved");
+        assert_eq!(calls[0].1["reason"], "run the install again");
+    }
+
+    #[test]
+    fn the_approve_prompt_says_what_enter_alone_does() {
+        let (mut app, _seen, id) = stopped(json!({"options": ["run the install again"]}));
+        app.toast = None;
+        app.mode = Mode::Reason {
+            id,
+            approve: true,
+            text: String::new(),
+            approval: None,
+        };
+        let screen = crate::testkit::render(&mut app, 160, 50);
+        assert!(
+            screen.contains("enter alone: run the install again"),
+            "{screen}"
+        );
+        if let Mode::Reason { text, .. } = &mut app.mode {
+            text.push_str("my own words");
+        }
+        let screen = crate::testkit::render(&mut app, 160, 50);
+        assert!(!screen.contains("enter alone"), "{screen}");
+    }
+
+    /// The board's text with the stopped card's row, for `app` after its stops were learned.
+    fn board_text(app: &mut App) -> String {
+        app.toast = None;
+        app.mode = Mode::Normal;
+        app.detail = None;
+        crate::testkit::render(app, 200, 30)
+    }
+
+    fn learn(app: &mut App, fields: serde_json::Value) {
+        let gate = app
+            .detail
+            .as_mut()
+            .unwrap()
+            .approvals
+            .iter_mut()
+            .find(|a| a.kind.as_deref() == Some("escalated"))
+            .unwrap();
+        for (key, value) in fields.as_object().unwrap() {
+            gate.requested[key] = value.clone();
+        }
+        let detail = app.detail.clone().unwrap();
+        app.note_stop(&detail);
+    }
+
+    #[test]
+    fn a_stopped_card_s_row_counts_down_to_the_machine_acting() {
+        let (mut app, _seen, _id) = stopped(json!({}));
+        let at = crate::model::iso_of(crate::model::now_secs() + 195);
+        learn(
+            &mut app,
+            json!({"options": ["go on"], "auto": {"at": at, "action": "suggestion", "attempt": 1, "of": 3}}),
+        );
+        let text = board_text(&mut app);
+        assert!(text.contains("acts in 3:"), "{text}");
+    }
+
+    #[test]
+    fn a_stopped_card_the_machine_will_not_answer_says_it_waits_for_you() {
+        let (mut app, _seen, _id) = stopped(json!({}));
+        learn(&mut app, json!({"auto": null, "autoOff": "a person decides"}));
+        let text = board_text(&mut app);
+        assert!(text.contains("waiting for you"), "{text}");
+        assert!(!text.contains("acts in"), "{text}");
+    }
+
+    #[test]
+    fn an_old_gate_with_none_of_the_fields_leaves_the_row_as_it_was() {
+        let (mut app, _seen, _id) = stopped(json!({}));
+        learn(&mut app, json!({}));
+        let text = board_text(&mut app);
+        assert!(!text.contains("acts in") && !text.contains("waiting for you"), "{text}");
+    }
+
+    #[test]
+    fn a_held_stop_is_waiting_for_you_on_the_row() {
+        let (mut app, _seen, _id) = stopped(json!({}));
+        let at = crate::model::iso_of(crate::model::now_secs() + 195);
+        learn(
+            &mut app,
+            json!({"auto": {"at": at, "action": "suggestion", "attempt": 1, "of": 3, "held": true}}),
+        );
+        assert!(board_text(&mut app).contains("waiting for you"));
+    }
+
+    #[test]
+    fn a_stopped_card_nobody_has_opened_is_read_in_the_background_and_lands_on_its_row() {
+        let at = crate::model::iso_of(crate::model::now_secs() + 195);
+        let mut app = escalated_app();
+        let id = app.tasks[0].id.clone();
+        let detail = json!({"task": crate::testkit::task_json(&id, "t", "escalated", "Build", json!({})),
+            "stageRuns": [], "events": [], "artifacts": [],
+            "approvals": [{"id": "e1", "kind": "escalated", "decision": null, "requested": {"options": ["go on"], "auto": {"at": at, "action": "suggestion", "attempt": 1, "of": 3}}}]});
+        app.machine = super::confirm_tests::machine_answering(detail);
+        app.online = true;
+        app.detail = None;
+        app.mode = Mode::Normal;
+        app.ensure_stops();
+        assert_eq!(app.stops_pending.as_deref(), Some(id.as_str()));
+        loop {
+            let incoming = app
+                .stream
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("the background read answers");
+            let is_detail = matches!(&incoming, Incoming::Detail { .. });
+            app.take_incoming(incoming);
+            if is_detail {
+                break;
+            }
+        }
+        assert!(app.stops_pending.is_none());
+        assert!(board_text(&mut app).contains("acts in 3:"));
+        // Learned once: the same card is not read again until it changes.
+        app.ensure_stops();
+        assert!(app.stops_pending.is_none());
+    }
+
+    #[test]
+    fn a_stop_that_cannot_be_read_is_not_asked_again_every_frame() {
+        let mut app = escalated_app();
+        app.machine = crate::testkit::dead_machine();
+        app.online = true;
+        app.detail = None;
+        app.mode = Mode::Normal;
+        app.ensure_stops();
+        loop {
+            let incoming = app
+                .stream
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("the background read answers");
+            let is_detail = matches!(&incoming, Incoming::Detail { .. });
+            app.take_incoming(incoming);
+            if is_detail {
+                break;
+            }
+        }
+        app.ensure_stops();
+        assert!(app.stops_pending.is_none());
+    }
+
+    #[test]
+    fn a_blank_note_counts_as_none() {
+        let (mut app, seen, id) = stopped(json!({"options": ["run the install again"]}));
+        approve_with(&mut app, &id, "   ");
+        assert_eq!(posted(&seen, 1)[0].1["reason"], "run the install again");
+    }
+
+    #[test]
+    fn a_note_of_the_persons_own_is_never_overwritten() {
+        let (mut app, seen, id) = stopped(json!({"options": ["run the install again"]}));
+        approve_with(&mut app, &id, "use the mirror instead");
+        assert_eq!(posted(&seen, 1)[0].1["reason"], "use the mirror instead");
+    }
+
+    #[test]
+    fn a_gate_without_a_suggestion_approves_with_no_note_as_before() {
+        let (mut app, seen, id) = stopped(json!({}));
+        approve_with(&mut app, &id, "");
+        assert_eq!(posted(&seen, 1)[0].1["reason"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn a_suggestion_goes_with_the_design_budget_answer_too() {
+        let (mut app, seen, id) = stopped(json!({"options": ["go on without design"]}));
+        app.detail.as_mut().unwrap().approvals[0].requested["escalationDecision"]["reason"] =
+            "design_budget".into();
+        approve_with(&mut app, &id, "");
+        press(&mut app, KeyCode::Char('y'));
+        let calls = posted(&seen, 1);
+        assert_eq!(calls[0].1["reason"], "go on without design");
+    }
+
+    #[test]
+    fn h_holds_a_gate_that_will_act_and_releases_one_on_hold() {
+        let future = crate::model::iso_of(crate::model::now_secs() + 300);
+        let (mut app, seen, id) = stopped(json!({"options": ["go on"], "auto": {"at": future, "action": "suggestion", "attempt": 1, "of": 3}}));
+        press(&mut app, KeyCode::Char('H'));
+        let calls = posted(&seen, 1);
+        assert_eq!(calls[0].0, format!("/tasks/{id}/gate/hold"));
+        assert_eq!(calls[0].1, json!({"hold": true}));
+        assert!(toast(&app).contains("on hold"), "{}", toast(&app));
+
+        let (mut app, seen, id) = stopped(json!({"options": ["go on"], "auto": {"at": future, "action": "suggestion", "attempt": 1, "of": 3, "held": true}}));
+        press(&mut app, KeyCode::Char('H'));
+        let calls = posted(&seen, 1);
+        assert_eq!(calls[0].0, format!("/tasks/{id}/gate/hold"));
+        assert_eq!(calls[0].1, json!({"hold": false}));
+        assert!(toast(&app).contains("released"), "{}", toast(&app));
+    }
+
+    #[test]
+    fn h_on_a_stop_nothing_will_answer_asks_nothing_of_the_machine() {
+        let (mut app, seen, _id) = stopped(json!({"auto": null, "autoOff": "a person decides"}));
+        press(&mut app, KeyCode::Char('H'));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(seen.lock().unwrap().is_empty());
+        assert!(toast(&app).contains("nothing to hold"), "{}", toast(&app));
+
+        let (mut old, seen, _id) = stopped(json!({}));
+        press(&mut old, KeyCode::Char('H'));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn h_on_a_machine_that_does_not_know_the_route_says_so_in_one_short_line() {
+        let future = crate::model::iso_of(crate::model::now_secs() + 300);
+        let (mut app, _seen, _id) = stopped(json!({"options": ["go on"], "auto": {"at": future, "action": "suggestion", "attempt": 1, "of": 3}}));
+        app.machine = crate::testkit::dead_machine();
+        press(&mut app, KeyCode::Char('H'));
+        let said = toast(&app);
+        assert!(app.toast.as_ref().is_some_and(|t| t.error), "{said}");
+        assert!(!said.is_empty() && said.chars().count() < 100, "{said}");
+        assert!(matches!(app.mode, Mode::Detail(_)), "the view stays where it was");
+    }
+
+    #[test]
+    fn h_is_in_the_key_tables_for_a_stopped_card_and_only_then() {
+        let (app, _seen, _id) = stopped(json!({}));
+        let on = crate::keys::bindings_for(&app, crate::keys::Scope::Detail)
+            .into_iter()
+            .any(|(b, avail)| b.keys == "H" && avail.is_on());
+        assert!(on, "H is offered at a stop");
+        let mut running = crate::testkit::running_build_app();
+        running.mode = Mode::Normal;
+        let on = crate::keys::bindings_for(&running, crate::keys::Scope::Detail)
+            .into_iter()
+            .any(|(b, avail)| b.keys == "H" && avail.is_on());
+        assert!(!on, "H is not offered on a running card");
     }
 }

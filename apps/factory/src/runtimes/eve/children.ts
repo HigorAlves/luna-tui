@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { type ChildOptions, type PreparedChild, prepareChild } from "../../core/delegate.ts";
-import type { Emit } from "../../core/events.ts";
+import { type Emit, stamped } from "../../core/events.ts";
 import { runInfo } from "../../core/fingerprint.ts";
 import { lunaHandlers } from "../../core/luna-tools.ts";
 import { EMPTY_RUN, type RunOutcome, finish, settle, timeRanOut } from "../../core/output.ts";
@@ -114,7 +114,7 @@ export class SubagentChildren {
       helper,
       prepared,
       events,
-      emit: (event) => events.push(event),
+      emit: (event) => events.push(stamped(event)),
       session: null,
       cancel: null,
       timedOut: false,

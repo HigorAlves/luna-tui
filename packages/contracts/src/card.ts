@@ -67,8 +67,17 @@ export interface ReviewLinks {
   suggestion?: { kind: "jira" | "card"; id: string; title: string; confidence: number; url?: string };
 }
 
+/** What a card keeps of its ceiling in money (RFC 0014): its own ceiling, whether it is exempt, and each approve at the budget gate (one more ceiling's worth each). */
+export interface CardCeiling {
+  exempt?: boolean;
+  ceilingUsd?: number;
+  grants?: { at: string; usd: number; spentUsd: number; by: "person" }[];
+}
+
 /** What a card keeps of the entry contract (`cardFieldsOf`). A row written before wave 14 reads as one source and empty lists. */
 export interface CardFields {
+  /** The card's own ceiling in money and what an approve at the budget gate granted; absent: the machine's ceiling applies. */
+  ceiling?: CardCeiling;
   /** Every report of the card; the first is the card's own `source`, kept for every reader that knows one, and never changes. */
   sources: (TaskSource | CardSource)[];
   reporter: Reporter | null;

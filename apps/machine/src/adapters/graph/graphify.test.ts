@@ -52,11 +52,12 @@ function setup(exitCode = 0, extra: Partial<Parameters<typeof graphifyGraph>[0]>
 
 describe("graphifyGraph.build on the machine policy's size", () => {
   it("runs the build on the limits the repo's bounded policy gives, and on none without them", async () => {
-    const size = { cpu: 1, memoryGb: 2, pids: 200, seccomp: "/etc/luna/s.json", cacheTrust: "trusted" as const };
+    const size = { cpu: 8, memoryGb: 12, pids: 200, seccomp: "/etc/luna/s.json", cacheTrust: "trusted" as const };
     const asked: string[] = [];
     const sized = setup(0, { limitsOf: async (repoPath) => (asked.push(repoPath), size) });
     await sized.graph.build(sized.repo);
-    expect(sized.seen[0]!.limits).toEqual(size);
+    // A share of the repository's size, not all of it: a check runs beside the build, and the two caps together could be more than the host has.
+    expect(sized.seen[0]!.limits).toEqual({ ...size, cpu: 2, memoryGb: 6 });
     expect(asked).toEqual([sized.repo]);
     const plain = setup();
     await plain.graph.build(plain.repo);

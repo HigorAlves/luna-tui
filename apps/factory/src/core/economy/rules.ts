@@ -51,6 +51,14 @@ function actionOf(call: { tool: string; target: string }): string {
   return call.target ? `${tool} ${baseName(call.target).slice(0, 40)}` : tool;
 }
 
+/** What was run, whatever its flags, redirections and what it was piped into: two runs of it that differ only there are the same command. */
+export const commandOf = (call: { tool: string; target: string }): string =>
+  call.target
+    .split("|")[0]!
+    .split(/\s+/)
+    .filter((word) => word !== "" && !word.startsWith("-") && !/[<>]/.test(word))
+    .join(" ");
+
 /** Folds one finished call into the state. A call with an empty observation still counts as a call. */
 export function foldSpiral(s: Spiral, o: Observation, call: { tool: string; target: string }): void {
   s.turns++;
@@ -61,11 +69,13 @@ export function foldSpiral(s: Spiral, o: Observation, call: { tool: string; targ
   if (o.errorClass !== undefined || o.failure !== undefined) {
     s.errorOutputs++;
     if (o.failure !== undefined) {
-      if (s.failSigs.has(o.failure)) {
+      // The fingerprint alone is coarse (a runner's first failing line reads the same in two packages): a repeat is the same failure of the same command.
+      const key = `${o.failure} ${commandOf(call)}`;
+      if (s.failSigs.has(key)) {
         s.repeatedFailures++;
         s.lastRepeat = o.failure;
       }
-      s.failSigs.set(o.failure, (s.failSigs.get(o.failure) ?? 0) + 1);
+      s.failSigs.set(key, (s.failSigs.get(key) ?? 0) + 1);
     }
     tag = `  [${o.errorClass ?? "error"}${o.failure ? `#${o.failure}` : ""}]`;
   }

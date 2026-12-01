@@ -4,7 +4,7 @@
 // It reads classes and counts, never output text, and it never throws.
 import { LOOP_STUCK, type GuardInput, type Observation, type RunEvent } from "@hardness/contracts";
 
-import { backstopHit, editChurn, foldSpiral, gateOpen, newSpiral, redirectText, stagnation, type Spiral } from "./rules.ts";
+import { backstopHit, editChurn, foldSpiral, gateOpen, newSpiral, redirectText, stagnation, type Spiral, commandOf } from "./rules.ts";
 
 export type GuardStep =
   | { kind: "none" }
@@ -107,10 +107,17 @@ export class LoopGuard {
 
   private step(o: Observation, call: { tool: string; target: string }): GuardStep {
     if (this.stopped) return this.stopped;
+    // A slice committed or green, or a scenario reported red, is progress: what came before it says nothing about being stuck now, and the backstop's
+    // rope is counted from here (a run that committed fifteen of twenty steps was stopped for its length).
+    if (/scenario_red$/.test(call.tool) || (/slice_set$/.test(call.tool) && /"status":"(?:committed|green)"/.test(call.target))) this.startAgain();
     foldSpiral(this.segment, o, call);
     foldSpiral(this.run, o, call);
     this.trackVerification(o);
     const s = this.segment;
+
+    // The repeat stop acts with no envelope and in record mode: the same failure again and again on one slice is a loop whatever a judge would say.
+    const repeated = this.repeatStop(o, call);
+    if (repeated) return repeated;
 
     const acting = this.input.mode === "on" && this.input.envelope !== null;
     const open = gateOpen(s);
@@ -147,6 +154,16 @@ export class LoopGuard {
     return NONE;
   }
 
+  /** Progress: a new segment and a new count of the run's calls; the redirects already given stay given. */
+  private startAgain(): void {
+    this.segment = newSpiral();
+    this.run = newSpiral();
+    this.lastAsk = -999;
+    this.gap = BASE_GAP;
+    this.gateSeen = false;
+    this.calmAt = -1;
+  }
+
   /** A stuck verdict: a redirect while any are left, then the stop. */
   private act(v: Verdict): GuardStep {
     const s = this.segment;
@@ -168,6 +185,33 @@ export class LoopGuard {
     }
     this.emit({ kind: "economy.guard", payload: { action: "stop", ...payload } });
     this.stopped = { kind: "stop", reason: `${LOOP_STUCK}: ${cause}, the same failure ${this.run.repeatedFailures} times over ${this.run.turns} calls` };
+    return this.stopped;
+  }
+
+  /** How often each failure has shown since the slice last moved, and the test files the failing runs were given. */
+  private readonly sliceFailures = new Map<string, { n: number; tests: Set<string> }>();
+
+  /** Counts a failure on the current slice; the Nth time of the same one ends the run. A slice committed or turned green, or a test run that passes, starts the count again. */
+  private repeatStop(o: Observation, call: { tool: string; target: string }): GuardStep | null {
+    const limit = this.input.repeatStop ?? 0;
+    if (limit <= 0) return null;
+    // A test that fails as it should, reported red, is progress: the scenario tests are written to fail.
+    if (/scenario_red$/.test(call.tool)) this.sliceFailures.clear();
+    if (/slice_set$/.test(call.tool) && /"status":"(?:committed|green)"/.test(call.target)) this.sliceFailures.clear();
+    if (o.failure === undefined) {
+      if ((o.testsRan === true || o.intent === "test") && o.errorClass === undefined) this.sliceFailures.clear();
+      return null;
+    }
+    // The fingerprint alone is coarse (a runner's first failing line reads the same in two packages): it is one failure only from one command.
+    const key = `${o.failure} ${commandOf(call)}`;
+    const seen = this.sliceFailures.get(key) ?? { n: 0, tests: new Set<string>() };
+    seen.n++;
+    for (const label of o.labels ?? []) if (seen.tests.size < 5) seen.tests.add(label);
+    this.sliceFailures.set(key, seen);
+    if (seen.n < limit) return null;
+    const tests = [...seen.tests];
+    this.emit({ kind: "economy.guard", payload: { action: "stop", calls: this.run.turns, cause: "repeat", confidence: 1, failure: o.failure, ...(tests.length ? { tests } : {}) } });
+    this.stopped = { kind: "stop", reason: `${LOOP_STUCK}: repeat, the same failure ${seen.n} times over ${this.run.turns} calls` };
     return this.stopped;
   }
 

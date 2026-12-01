@@ -85,6 +85,32 @@ export function boundSandbox(sandbox: RepoSandbox, policy: MachinePolicy): { san
 /** Why the machine's policy refused the repo's base image, or null; `POST /repos/base/approve` refuses the same base. */
 export const baseRefusal = (policy: { bounds?: Pick<SandboxBounds, "image"> | undefined }): string | null => policy.bounds?.image[0] ?? null;
 
+/** What the Docker host has: its CPUs and its memory in gigabytes (`docker info`). */
+export interface HostCapacity {
+  cpus: number;
+  memoryGb: number;
+}
+
+/** What a container is asked for against what it is given, and the host's capacity, when the two differ. */
+export interface SizeClamp {
+  asked: { cpu: number; memoryGb: number };
+  given: { cpu: number; memoryGb: number };
+  host: HostCapacity;
+}
+
+/** Left to the host's own processes and the daemon: one CPU, and a tenth of the memory (one gigabyte at least). */
+const hostReserve = (host: HostCapacity): HostCapacity => ({ cpus: 1, memoryGb: Math.max(1, host.memoryGb * 0.1) });
+
+/** A size held to what the host can give, leaving a small reserve; one CPU and one gigabyte at least. The size as it was, and no clamp, when the host could not be read. */
+export function fitToHost<T extends { cpu: number; memoryGb: number }>(size: T, host: HostCapacity | null): { size: T; clamped: SizeClamp | null } {
+  if (!host) return { size, clamped: null };
+  const reserve = hostReserve(host);
+  const cpu = Math.min(size.cpu, Math.max(1, Math.floor(host.cpus - reserve.cpus)));
+  const memoryGb = Math.min(size.memoryGb, Math.max(1, Math.floor(host.memoryGb - reserve.memoryGb)));
+  if (cpu === size.cpu && memoryGb === size.memoryGb) return { size, clamped: null };
+  return { size: { ...size, cpu, memoryGb }, clamped: { asked: { cpu: size.cpu, memoryGb: size.memoryGb }, given: { cpu, memoryGb }, host } };
+}
+
 /** A container's size: the repo's bounded cpu and memory, the policy's process limit, its seccomp profile when it names one, its runtime for the card's trust when that is not runc,
  *  and the trust the cache volume is split by (`trusted` when the policy does not split). */
 export function sandboxSizeOf(policy: { factory: { sandbox: { cpu: number; memory_gb: number } }; bounds?: SandboxBounds }, trust: Trust = "trusted"): { cpu: number; memoryGb: number; pids: number; cacheTrust: Trust; seccomp?: string; runtime?: string } {

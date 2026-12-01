@@ -3,6 +3,15 @@
 import type { CheckSpec } from "@hardness/contracts";
 import picomatch from "picomatch";
 
+import { isDocPath } from "./docs-only.ts";
+
+/** The files a change reaches: the changed files and the files the code graph names for them. A change that is only documentation reaches only itself:
+ *  the graph ties a README to every source file that mentions it, which is no reason to run those files' suites. Unknown (null) stays unknown. */
+export function reachOf(changed: readonly string[] | null, impact: readonly string[]): string[] | null {
+  if (changed === null) return null;
+  return changed.length > 0 && changed.every(isDocPath) ? [...changed] : [...changed, ...impact];
+}
+
 /** The checks a change calls for: one with `paths` only when a changed file matches one of
  *  them, one without always. An unknown change (null) keeps every check, never skipping by accident. */
 export function selectChecks(checks: CheckSpec[], changedPaths: string[] | null): CheckSpec[] {

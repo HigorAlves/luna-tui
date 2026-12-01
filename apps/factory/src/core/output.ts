@@ -6,6 +6,8 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 
+import { stamped } from "./events.ts";
+
 /** What the run leaves for the result besides its outcome: the luna tools' slice ledger and every
  *  event the run emitted, in order. */
 export interface RunRecord {
@@ -173,7 +175,7 @@ export function finish(outDir: string, pack: Pack, run: RunOutcome, state: RunRe
     run: state.run ?? null,
   };
   writeFileSync(join(outDir, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
-  const lines: RunEvent[] = [...state.events, { kind: "note", payload: { phase: "stage_end", outcome, pack: pack.id } }];
+  const lines: RunEvent[] = [...state.events, stamped({ kind: "note", payload: { phase: "stage_end", outcome, pack: pack.id } })];
   writeFileSync(join(outDir, "events.jsonl"), `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
   return result;
 }

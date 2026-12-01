@@ -1,0 +1,35 @@
+{
+  "schema": 3,
+  "stage": "ci_failure_class",
+  "pack": "ci_failure_class",
+  "attempt": 1,
+  "task": {
+    "id": "total-assertion-plain-log",
+    "title": "CI failure: unit (1/4)",
+    "description": "",
+    "criteria": [],
+    "repoPath": "",
+    "branch": "",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "check": {
+      "kind": "ci",
+      "ci": {
+        "job": "unit (1/4)",
+        "log": "Run test --shard=1/4\n Test Files  71 passed (71)\n Tests  604 passed (604)\n Errors  7 errors\nUnhandled error: ReferenceError: window is not defined\n This error originated in \"src/uploads/modal.test.tsx\" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.\nProcess completed with exit code 1."
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 1,
+    "timeoutMs": 60000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

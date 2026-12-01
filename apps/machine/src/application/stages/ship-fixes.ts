@@ -14,6 +14,7 @@ import {
   PACKS,
   PrAddressAnswer,
   type ShipContext,
+  type GateFault,
   type ThreadsContext,
   applyPolicy,
 } from "@hardness/contracts";
@@ -26,6 +27,7 @@ import { refreshPackText } from "../../domain/evidence-refresh.ts";
 import { affectedScenarios } from "../../domain/affected-scenarios.ts";
 import { type FixGuardResult, fixGuard } from "../../domain/fix-guard.ts";
 import { carriesSecret, postable } from "../../domain/postable.ts";
+import { transientError } from "../../domain/transient.ts";
 import type { PublishEvidence } from "../evidence-publish.ts";
 import { type GitHub, messageOf } from "../github.ts";
 import type { StageContext, StageResult } from "../ports.ts";
@@ -64,6 +66,10 @@ export interface ReviewLoop {
     bringBack: (cardPath: string, freshPath: string, branch: string, from: string) => Promise<{ ok: boolean; reason?: string }>;
     remove: (path: string) => Promise<void>;
     keep?: (path: string, taskId: string, runId: string) => Promise<void>;
+    /** Keeps `sha` (a merge commit of the fresh clone) in the card's repository as `ref`, so a later round can start from it; false when it could not. */
+    keepResolution?: (cardPath: string, freshPath: string, sha: string, ref: string) => Promise<boolean>;
+    /** Brings `ref` from the card's repository into the fresh clone; the commit it names, or null when there is none. */
+    takeResolution?: (cardPath: string, freshPath: string, ref: string) => Promise<string | null>;
   };
   /** Runs git (default: the real one); tests inject a recorder. */
   exec?: GitExec;
@@ -100,13 +106,16 @@ const defaultBranchDiff = async (wt: string, repoPath: string | null) => {
 
 const KEY: Record<ShipDecisionPack, string> = { event_class: "event", comment_intent: "intent", fix_scope: "scope", evidence_valid: "validity", worth_learning: "worth" };
 
-/** Asks a ship decision and applies its policy and the repo's overrides; never throws. A failed or unsure answer is `ok: false` with why. */
+/** What a ship decision came to: its choice (and the record of the answer), or why it did not: `broken` when the pack did not run, else `leaned` is what an unsure pack still chose (absent when it gave no choice). */
+export type Judged = { ok: true; choice: string; recordId?: string } | { ok: false; reason: string; broken?: true; leaned?: { choice: string; recordId?: string } };
+
+/** Asks a ship decision and applies its policy and the repo's overrides; never throws. A failed or unsure answer is `ok: false` with why, and what an unsure one leaned to. */
 export async function judgeShip(
   deps: { loop: Pick<ReviewLoop, "decide">; policies: Pick<FixDeps["policies"], "for"> },
   pack: ShipDecisionPack,
   ship: ShipContext,
   repoPath: string | null,
-): Promise<{ ok: true; choice: string; recordId?: string } | { ok: false; reason: string }> {
+): Promise<Judged> {
   const decide = deps.loop.decide;
   if (!decide) return { ok: false, reason: `no model is available for ${pack}` };
   try {
@@ -116,16 +125,65 @@ export async function judgeShip(
     const choice = (answer[KEY[pack]] as { choice?: unknown } | undefined)?.choice;
     const recordId = recordIdOf(answer);
     if ((overall === "proceed" || overall === "flag") && typeof choice === "string") return { ok: true, choice, ...(recordId ? { recordId } : {}) };
-    return { ok: false, reason: `${pack} was not sure enough (${overall})` };
+    return { ok: false, reason: `${pack} was not sure enough (${overall})`, ...(typeof choice === "string" ? { leaned: { choice, ...(recordId ? { recordId } : {}) } } : {}) };
   } catch (error) {
-    return { ok: false, reason: `${pack} failed: ${messageOf(error)}` };
+    // The pack did not run (the sandbox, its image, the network): nothing was decided, which is not the same as a decision that was not sure.
+    return { ok: false, reason: `${pack} failed: ${messageOf(error)}`, broken: true };
   }
 }
 
+/** Whose problem a stop of a typed escalation usually is, when the stop does not say. */
+const FAULT_OF: Partial<Record<EscalationReason, GateFault>> = { head_moved: "change", plan_wrong: "change", env_broken: "environment", merge_conflict: "base" };
+
+/** A stop of the watch. `options` is empty unless the machine has something to do (the first entry is its suggestion), and then the reason says why only a person can help; `fault` says whose problem it is. */
 export const escalated = (reason: string, escalation: EscalationReason = "other", extra: Record<string, unknown> = {}): StageResult => ({
   outcome: "escalated",
-  detail: { escalation, reason, options: [], ...extra },
+  detail: { escalation, reason, options: [], ...(FAULT_OF[escalation] ? { fault: FAULT_OF[escalation] } : {}), ...extra },
 });
+
+/** A failure that says nothing about the item being handled: GitHub or the network failed for a moment (a 5xx, a rate limit, a closed connection, a timeout). */
+const NOT_ABOUT_THE_ITEM = /\((?:408|429|5\d\d)\)|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EPIPE|UND_ERR|socket hang up|fetch failed|rate limit|abuse detection|timed? ?out|network|Bad Gateway|Service Unavailable|Gateway Time-?out/i;
+
+/** Whether a thrown error is one a later poll may not meet again, with no word about the item: then the item is not consumed. */
+export function transientThrow(error: unknown): boolean {
+  const message = messageOf(error);
+  return NOT_ABOUT_THE_ITEM.test(message) || transientError(message) !== null;
+}
+
+/** The stop when a call about the PR failed for a moment: the environment's, the item left unread, run the watch again. */
+export function transientStop(error: unknown, about: string): StageResult {
+  const message = postable(messageOf(error), 300);
+  return escalated(`a call about the PR failed for a moment, so nothing was decided about it: ${message}`, "env_broken", {
+    envBroken: true,
+    fault: "environment",
+    step: "github",
+    watchRetry: true,
+    about,
+    failing: message.slice(0, 200),
+    options: ["run the watch again: what was not read is read again"],
+  });
+}
+
+/** A sandbox image that is not on the Docker host: waiting does not bring it back. */
+const NO_IMAGE = /Unable to find image|No such image|pull access denied/i;
+
+/**
+ * The stop when a decision pack could not run at all: the environment's, with what to do about it, never "this needs a person's judgment".
+ * `about` names what was being decided. A missing sandbox image is left to a person (step `runtime`); anything else may be run again.
+ */
+export function packBroken(reason: string, about: string): StageResult {
+  const noImage = NO_IMAGE.test(reason);
+  const failing = reason.split("\n").map((line) => line.trim()).find((line) => line !== "");
+  return escalated(`a decision about the PR could not be made because its pack did not run: ${postable(reason, 300)}`, "env_broken", {
+    envBroken: true,
+    fault: "environment",
+    step: noImage ? "runtime" : "pack",
+    watchRetry: true,
+    about,
+    ...(failing ? { failing: failing.slice(0, 200) } : {}),
+    options: [noImage ? "rebuild the stage images (`make up`), then approve: what was not read is read again" : "run the watch again: what was not read is read again"],
+  });
+}
 
 /** A sub-run's context: a derived run id, nothing that ties it to the stage's own container or engine. */
 export const subContext = (context: StageContext, suffix: string): StageContext => ({ ...context, runId: `${context.runId}-${suffix}`, started: undefined, resume: undefined, engine: undefined });
@@ -140,7 +198,7 @@ export async function resetTo(run: GitExec, worktreePath: string, ref: string): 
 /**
  * What the fix changed, read by the host from git and checked by the guard. Fails closed: a diff git cannot give is a refusal.
  */
-export async function guardFix(run: GitExec, work: string, before: string, after: string, input: { scope: "in_place" | "re_verify_partial"; prFiles: string[] }): Promise<FixGuardResult> {
+export async function guardFix(run: GitExec, work: string, before: string, after: string, input: { scope: "in_place" | "re_verify_partial"; prFiles: string[]; requests?: number }): Promise<FixGuardResult> {
   // No rename detection, NUL-separated: a moved file shows both its names (as a deletion and an addition), and no name is quoted or cut at a newline.
   const names = await run("git", [...HOST_GIT, ...at(work), "diff", "--no-renames", "-z", "--name-only", before, after]);
   const numstat = await run("git", [...HOST_GIT, ...at(work), "diff", "--no-renames", "-z", "--numstat", before, after]);
@@ -154,7 +212,7 @@ export async function guardFix(run: GitExec, work: string, before: string, after
     added += Number(a) || 0;
     removed += Number(r) || 0;
   }
-  return fixGuard({ scope: input.scope, changed: names.stdout.split("\0").filter(Boolean), prFiles: input.prFiles, added, removed, binary });
+  return fixGuard({ scope: input.scope, changed: names.stdout.split("\0").filter(Boolean), prFiles: input.prFiles, added, removed, binary, ...(input.requests ? { requests: input.requests } : {}) });
 }
 
 /**
@@ -202,6 +260,8 @@ export interface FixInput {
   number: number;
   /** What the fix answers: a review's threads, or one synthetic thread carrying a red CI's findings. */
   threads: ThreadsContext["threads"];
+  /** The thread ids a reply may be posted to (default: every thread of the round): a top-level comment or a review's summary has no thread to reply in. */
+  replyable?: string[];
   scope: "in_place" | "re_verify_partial";
   /** One line for the pack's summary and the evidence_valid decision. */
   threadSummary: string;
@@ -224,17 +284,64 @@ const reasonOf = (result: StageResult): string => {
   return typeof text === "string" && text ? postable(text, 400) : result.outcome;
 };
 
+/** The line of an install's or a tool's output that says what went wrong: the first that names an error, else the last. */
+const tellingLine = (tail: string): string | undefined => {
+  const lines = tail.split("\n").map((line) => line.trim()).filter(Boolean);
+  return lines.find((line) => /\berr(or)?\b|\bE[A-Z]{4,}\b|failed|denied|not found|timed? ?out/i.test(line)) ?? lines.at(-1);
+};
+
+/**
+ * The stop when a fix round's pack never ran because its environment broke: it keeps what the environment said (the step, the tool, the log's tail),
+ * names the failing line, and says no fix was attempted (`noFix`), so the watch gives the round back and leaves the review unread. `watchRetry`
+ * lets the machine run the watch again when waiting can fix it (see `gate-auto.ts`). Null when the pack ran.
+ */
+function notAttempted(result: StageResult): StageResult | null {
+  const d = result.detail ?? {};
+  if (d.envBroken !== true && d.escalation !== "env_broken") return null;
+  const failing = typeof d.logTail === "string" ? tellingLine(d.logTail) : undefined;
+  const own = Array.isArray(d.options) ? d.options.filter((o): o is string => typeof o === "string" && o !== "") : [];
+  return {
+    outcome: "escalated",
+    detail: {
+      ...d,
+      escalation: "env_broken",
+      envBroken: true,
+      fault: "environment",
+      noFix: true,
+      watchRetry: true,
+      reason: `the fix was not attempted: ${reasonOf(result)}`,
+      ...(failing ? { failing: postable(failing, 200) } : {}),
+      options: own.length > 0 ? own : ["run the watch again: the review is read and the fix is tried again"],
+    },
+  };
+}
+
+/**
+ * The stop when the fix pack used up its turns or its time before it answered: nothing was pushed, so nothing was fixed (`noFix`: the watch gives the
+ * round back and leaves the review unread). Its limits grow with the requests of a round (`limitsFor`), so this says they were still too small. Null otherwise.
+ */
+function outOfLimits(result: StageResult): StageResult | null {
+  const why = reasonOf(result);
+  const what = /maximum number of turns|max(imum)? turns/i.test(why) ? "turns" : /timed? ?out|time limit/i.test(why) ? "time" : null;
+  if (!what) return null;
+  return escalated(`the fix ran out of its ${what} before it answered, and nothing was pushed: ${why}`, "other", {
+    noFix: true,
+    fault: "harness",
+    options: ["raise the addressing pack's limits in luna.yaml (`limits.addressing`), then approve: the review is read and fixed again"],
+  });
+}
+
 /** One fix round on the task's worktree. A red anywhere resets to the head it started from and escalates with why. */
 export async function fixRound(deps: FixDeps, context: StageContext, input: FixInput): Promise<FixOutcome> {
   const { task } = context;
   const wt = task.worktreePath;
   const branch = task.branch;
-  if (!wt || !branch) return { ok: false, result: escalated("the task has no worktree to fix in") };
+  if (!wt || !branch) return { ok: false, result: escalated("the task has no worktree to fix in", "other", { fault: "harness" }) };
   const run = deps.loop.exec ?? realExec;
   const before = await headOfWorktree(run, wt);
   if (!before) return { ok: false, result: escalated("the worktree's head could not be read") };
   const remote = await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
-  if (remote && remote !== before) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the fix would start from an old head`, "head_moved") };
+  if (remote && remote !== before) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the fix would start from an old head`, "head_moved", { options: ["run the watch again: the review is read again at the PR's new head"] }) };
   // The fix is made on a fresh clone at the head the PR has, never in the folder Build or an earlier fix used.
   const fresh = deps.loop.fresh ? await deps.loop.fresh.make(wt, branch, `${context.runId}-fix-${input.label}`) : null;
   const work = fresh?.path ?? wt;
@@ -253,10 +360,12 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   try {
     pr = await gatherPr(deps.github, input.slug, input.number);
   } catch (error) {
-    return { ok: false, result: escalated(`the PR could not be read: ${messageOf(error)}`) };
+    if (transientThrow(error)) return { ok: false, result: transientStop(error, "the PR") };
+    return { ok: false, result: escalated(`the PR could not be read: ${postable(messageOf(error), 300)}`, "other", { fault: "environment", options: ["run the watch again: the PR is read again"] }) };
   }
   const addressed = await deps.loop.runPack("addressing", subContext(ctxWork, `address-${input.label}`), { threads: { pr, threads: input.threads } });
-  if (addressed.outcome !== "pass") return stop(escalated(`the fix could not be made: ${reasonOf(addressed)}`));
+  // A pack that never ran because its environment broke (an install, the sandbox) attempted no fix: that is the environment's stop, with what it said.
+  if (addressed.outcome !== "pass") return stop(notAttempted(addressed) ?? outOfLimits(addressed) ?? escalated(`the fix could not be made: ${reasonOf(addressed)}`));
   const parsed = PrAddressAnswer.safeParse(addressed.detail?.answer);
   if (!parsed.success) return stop(escalated("the addressing pack gave no usable answer"));
   const answer = parsed.data;
@@ -266,7 +375,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   if (!after) return stop(escalated("the worktree's head could not be read after the fix"));
   // A reply or summary that needed redacting is not posted, pushed or published: a person answers.
   if (carriesSecret(answer.summary) || answer.replies.some((r) => carriesSecret(r.body))) return stop(escalated(SECRET_REASON));
-  const known = new Set(input.threads.map((t) => t.id));
+  const known = new Set(input.replyable ?? input.threads.map((t) => t.id));
   const replies = input.postReplies
     ? answer.replies.filter((r) => known.has(r.threadId)).map((r) => ({ threadId: r.threadId, body: postable(r.body), resolve: r.resolve })).filter((r) => r.body)
     : [];
@@ -274,7 +383,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   if (after !== before) {
     // The guard runs on what was committed, before any check: only the PR's own files and test files, no control-plane path, within the size of the scope.
     const prFiles = (await deps.github.prFiles(input.slug, input.number).catch(() => [])).flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path]));
-    const guarded = await guardFix(run, work, before, after, { scope: input.scope, prFiles });
+    const guarded = await guardFix(run, work, before, after, { scope: input.scope, prFiles, requests: input.threads.length });
     if (!guarded.ok) return stop(escalated(`${postable(guarded.reason, 400)}; nothing was pushed`, "other", { paths: guarded.paths.slice(0, 10) }));
   }
 
@@ -290,10 +399,10 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   // The checks run on exactly what will be pushed: the committed head, with whatever the pack left uncommitted gone.
   await resetTo(run, work, after);
   const checked = deps.loop.checks ? await deps.loop.checks(subContext(ctxWork, `checks-${input.label}`), before) : null;
-  if (!checked) return stop(escalated("no checks runner is wired to prove the fix"));
+  if (!checked) return stop(escalated("no checks runner is wired to prove the fix", "other", { fault: "harness" }));
   if (checked.outcome !== "pass") {
     // `checksFailed` is a fact the caller may teach fix_scope with: the fix was not as local as it was judged.
-    const stopped = await stop(escalated(`the checks failed after the fix: ${reasonOf(checked)}`, "other", { findings: (checked.detail?.findings as Finding[] | undefined) ?? checked.findings ?? [] }));
+    const stopped = await stop(escalated(`the checks failed after the fix: ${reasonOf(checked)}`, "other", { fault: "change", failing: reasonOf(checked).slice(0, 200), findings: (checked.detail?.findings as Finding[] | undefined) ?? checked.findings ?? [] }));
     return stopped.ok ? stopped : { ...stopped, checksFailed: true };
   }
   let reviewedFindings: unknown[] | undefined;
@@ -314,7 +423,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   const tip = await run("git", [...HOST_GIT, ...at(work), "rev-parse", `refs/heads/${branch}`]);
   if (onBranch.stdout.trim() !== `refs/heads/${branch}` || tip.stdout.trim() !== after) return stop(escalated("the branch ref is not the checked commit; nothing was pushed"));
   const remoteNow = await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
-  if (remoteNow && remoteNow !== before) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the fix was checked; nothing was pushed`, "head_moved"));
+  if (remoteNow && remoteNow !== before) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the fix was checked; nothing was pushed`, "head_moved", { options: ["run the watch again: the review is read again at the PR's new head"] }));
   if (fresh) {
     const back = await deps.loop.fresh!.bringBack(wt, fresh.path, branch, before);
     if (!back.ok) return stop(escalated(`what the fix committed could not be brought back to the card: ${postable(back.reason ?? "unknown", 300)}; nothing was pushed`));

@@ -62,6 +62,9 @@ export interface Check {
   name: string;
   state: string;
   link: string | null;
+  /** When the check began and ended (ISO), where the host reports it; a status has neither. CI watch sizes the wait for a re-run from them. */
+  startedAt?: string | null;
+  completedAt?: string | null;
 }
 
 export interface GhIssue {
@@ -109,6 +112,8 @@ export interface PrActivity {
   state: string | null;
   at: string;
   url: string | null;
+  /** The review this belongs to: a review's own id, a review comment's `pull_request_review_id`; null for a conversation comment (and absent when GitHub does not say). */
+  reviewId?: string | null;
 }
 
 /** A submitted review: who, its state, the commit it was given on (when GitHub says) and when. */

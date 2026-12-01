@@ -2,11 +2,12 @@
 // transaction that locks the task row, so two requests cannot move one task at once, and
 // a rejected event leaves no trace. Stages run in a background loop per task, so requests
 // return as soon as the transition is stored.
+import { foldLanded, landedOutOfMap } from "../domain/writer-ledger.ts";
 import { looksLikeTestPath } from "../domain/locked-files.ts";
 import { trustOf } from "../domain/trust.ts";
 import { z } from "zod";
 
-import { type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
+import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
 import type { RestartPolicy } from "../config.ts";
@@ -15,7 +16,7 @@ import type { NewTaskRow, TaskChange, TaskStore } from "./task-store.ts";
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
 import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
-import { type CardFields, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
+import { type BudgetInput, type CardFields, type TaskBudget, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
 import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.ts";
 import { type DedupAnswer, checkDuplicates } from "./intake-dedup.ts";
 import type { Candidate } from "../domain/similarity.ts";
@@ -56,16 +57,25 @@ import { CONFIG_FILE, POLICY_FILE, PolicyStore } from "./policy.ts";
 
 import { type CommitFact, type PriorityTruthEntry, truthName } from "./ground-truth.ts";
 import { safe } from "../domain/evidence-markdown.ts";
+import { strongerVerdict } from "../domain/stronger-engine.ts";
 import { type BuildLimits, budgetRowsOf, buildBudget, rateLimitWaitMs, scaledBuildLimits } from "../domain/build-budget.ts";
 import { type DesignBudget, designBudget } from "../domain/design-budget.ts";
 import { DECIDED_REASONS, type DecidedEscalation, decideEscalation } from "./stages/escalation.ts";
 import { type Economy, type Propose, noEconomy } from "./economy.ts";
+import { NO_PROGRESS } from "../domain/build-progress.ts";
+import { applyCeilingInput, grantOf, limitOf, viewOf } from "../domain/task-budget.ts";
 import { type LoopStop, loopStop } from "../domain/economy/stop.ts";
 import { type Decide } from "./stages/check-decide.ts";
 import { withTask } from "./task-scope.ts";
 import { buildEntryOf } from "../domain/build-entry.ts";
 import { replanOf } from "../domain/replan.ts";
+import { type LockedTest, onlyTestsOf } from "../domain/test-change.ts";
+import { approvedScenarios } from "../domain/stage-input.ts";
 import { controlPlaneFiles } from "../domain/control-plane.ts";
+import { NoGateToHoldError, type StopFacts, autoAnswerRecord, autoPlan, clockOf, machineAnswers, openGate, stopSignature, suggestionOf } from "../domain/gate-auto.ts";
+export { NoGateToHoldError };
+import { TRANSIENT_BACKOFF_MS, TRANSIENT_RETRIES, transientCause, transientError } from "../domain/transient.ts";
+import { wait } from "../domain/backoff.ts";
 import { type OwnersFound, type OwnersState, applyRiskOverride, approvalRule, outsideSatisfied, ownersStateOf, ruleFiles, sameName } from "../domain/approvers.ts";
 import { bareLink } from "../domain/jira-link.ts";
 import { findJiraKey, issueUrl } from "./jira.ts";
@@ -257,6 +267,9 @@ export interface PipelineOptions {
   headOf?: (worktreePath: string) => Promise<string>;
   /** Runs the `escalation_reason` decision on a Build escalation; its `decide` is bound late and read at call time (null: the agent's own word stands). */
   escalationDecide?: { decide: Decide | null };
+  /** The wait before each retry of a transient environment failure (`TRANSIENT_BACKOFF_MS`), and the timer that waits it; tests shorten both. */
+  transientBackoffMs?: readonly number[];
+  transientSleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   /** The token economy: folds each finished stage run into the repository's envelope and ledger; absent, nothing is kept. */
   economy?: Economy;
   /** Runs the fact_propose pack when a card closes; bound late (once PackRuns exists). Absent or null, no card asks for facts. */
@@ -481,6 +494,8 @@ export class Pipeline {
   private readonly boardUrl: string | null;
   private readonly knownRepos: (() => Promise<string[]>) | null;
   private readonly escalationDecide: { decide: Decide | null };
+  private readonly transientBackoff: readonly number[];
+  private readonly transientSleep: (ms: number, signal: AbortSignal) => Promise<void>;
   private readonly economy: Economy;
   private readonly proposer: { run: Propose | null } | undefined;
   private readonly escalationTruth: NonNullable<PipelineOptions["escalationTruth"]> | undefined;
@@ -546,6 +561,8 @@ export class Pipeline {
     this.store = new PgTaskStore(db);
     this.onEvent = options.onEvent ?? (() => {});
     this.escalationDecide = options.escalationDecide ?? { decide: null };
+    this.transientBackoff = options.transientBackoffMs ?? TRANSIENT_BACKOFF_MS;
+    this.transientSleep = options.transientSleep ?? ((ms, signal) => wait(ms, signal));
     this.economy = options.economy ?? noEconomy();
     this.proposer = options.proposer;
     this.escalationTruth = options.escalationTruth;
@@ -1887,7 +1904,19 @@ export class Pipeline {
     }
     // The design sign-off: what a person answered there (and what they left open) is ground truth, written once the decision has gone through.
     const signoff = before.state === "awaiting_design" && !options.auto ? (await this.approvals(id)).find((a) => a.kind === "awaiting_design" && a.decision === null) : undefined;
-    const moved = await this.decideNow(id, wanted, reason, response, { ...options, ...(designRows.length > 0 ? { record: designRows } : {}) });
+    // A person's approve at the card's budget gate grants one more ceiling's worth, written on the card before the held stage starts: not one free stage, and not unlimited.
+    const held = escalated?.requested.taskCeiling as { spentUsd?: unknown } | undefined;
+    const granted = escalated && wanted === "approved" && held && typeof held.spentUsd === "number" ? grantOf(this.budget.taskUsd, cardOf(before).ceiling, held.spentUsd, new Date()) : null;
+    if (granted) {
+      const card = cardOf(before);
+      await this.store.updateTask(id, { card: { ...card, ceiling: { ...(card.ceiling ?? {}), grants: [...(card.ceiling?.grants ?? []), granted] } } });
+      await this.log(id, "budget.granted", { usd: granted.usd, spentUsd: granted.spentUsd, ceilingUsd: limitOf(this.budget.taskUsd, { ...(cardOf(before).ceiling ?? {}), grants: [...(cardOf(before).ceiling?.grants ?? []), granted] }).limitUsd, by: "person" });
+    }
+    const moved = await this.decideNow(id, wanted, reason, response, { ...options, ...(designRows.length > 0 ? { record: designRows } : {}) }).catch(async (error) => {
+      // The decision did not go through (a stale gate): the grant goes with it.
+      if (granted) await this.store.updateTask(id, { card: cardOf(before) });
+      throw error;
+    });
     if (signoff) await this.keepDesignSignoff(moved, signoff, wanted === "changes_requested" ? "sent_back" : wanted, reason);
     if (escalated) await this.keepEscalationTruth(moved, escalated.id);
     if (escalated) await this.confirmEscalationReason(id, escalated);
@@ -2524,6 +2553,7 @@ export class Pipeline {
     }
     await this.rearmPaused();
     await this.autoApprovePlans();
+    await this.answerEscalations();
     await this.releaseHeld();
     await this.probeShipGates();
     await this.fillSlots();
@@ -2693,9 +2723,21 @@ export class Pipeline {
         const loop = this.startLoop(task.id, task.state, controller);
         if (this.inline) await loop;
       } else {
-        const dead = (await this.store.listStageRuns(task.id)).findLast((r) => r.stage === task.state && r.containerId);
+        const runs = await this.store.listStageRuns(task.id);
+        const dead = runs.findLast((r) => r.stage === task.state && r.containerId);
         if (dead?.containerId) await this.removeRun(dead.containerId);
-        await this.apply(task.id, { type: "abort" }, { detail: { note: "the machine restarted mid-stage" } });
+        // A stage a restart cut off is run again, twice, before a person is asked: nothing the card did is lost, and a restart is not the card's fault.
+        const tried = await this.retriesSinceMove(task.id);
+        if (tried.length < TRANSIENT_RETRIES) {
+          const cut = runs.findLast((r) => r.status === "running" && r.stage === task.state);
+          if (cut) await this.store.markRunningStageRunsAborted([cut.id]);
+          await this.log(task.id, "stage.retry", { stage: task.state, cause: "the machine restarted while the stage ran", attempt: tried.length + 1, of: TRANSIENT_RETRIES, afterMs: 0, line: "ran the stage again after the machine restarted" }, cut?.id);
+          const controller = this.reserveSlot(task.id, task.state);
+          const loop = this.startLoop(task.id, task.state, controller);
+          if (this.inline) await loop;
+          continue;
+        }
+        await this.apply(task.id, { type: "abort" }, { detail: { note: "the machine restarted mid-stage", fault: "environment", tried } });
         escalated++;
       }
     }
@@ -3135,6 +3177,13 @@ export class Pipeline {
         fallback = undefined;
         // An abort already moved the task on; this stage's result no longer applies.
         if (controller.signal.aborted) return;
+        // A transient environment failure is not a gate yet: the stage runs again, twice, after a wait; then the stop says what was tried.
+        const retried = await this.retryTransient(id, stage, result, controller.signal);
+        if (retried === "again") {
+          if (controller.signal.aborted) return;
+          continue;
+        }
+        result = retried;
         // GitHub shows the PR closed and not merged (the stage read GitHub's own state, never a comment): the card is archived `pr_closed` here, by the loop
         // that is driving it (`archive()` waits for the loop to end, which would be this one), and the close step runs.
         if ((stage === "shipping" || stage === "awaiting_ship") && result.outcome === "fail" && result.detail?.prClosed === true) {
@@ -3159,18 +3208,26 @@ export class Pipeline {
         tried.clear();
         // A second scope red on the same card escalates with the reason the machine knows (undeclared_scope); the first got one fix pass.
         const secondScopeRed = stage === "implementing" && result.outcome === "fail" && result.detail?.scopeRed === true && (await this.scopeReds(id)) >= 2;
-        const stuck = result.outcome === "fail" && !secondScopeRed ? await this.stuckReason(id, stage) : null;
+        // The watch ended the run for want of progress (RFC 0014): like the loop guard's stop, a retry would be the same run again, so it goes to the gate now, with its own suggestion.
+        const stalled = result.outcome === "fail" && typeof result.detail?.error === "string" && result.detail.error.startsWith(NO_PROGRESS) ? result.detail.error : null;
+        const stuck = result.outcome === "fail" && !secondScopeRed && !stalled ? await this.stuckReason(id, stage) : null;
         // The loop guard ended the run: the same failure again would be the same loop, so it goes to a person (or the planner) now, not to a retry.
         const stopped = result.outcome === "fail" ? loopStop(result.detail?.error, result.events ?? []) : null;
         // A test_change sends the task back to test_design; verifying's tests, the ones
         // implementing says are wrong, must not stay locked in the branch meanwhile.
-        const revertFailed = stage === "implementing" && result.outcome === "test_change" ? await this.undoVerifyingTests(id) : null;
+        // The guard stopped the run on the same failure again and again, and the failing tests are locked ones: that is a request to change them, not a run that failed.
+        const lockedStop = stage === "implementing" && stopped?.cause === "repeat" && stopped.tests?.length ? await this.lockedTestsHit(id, stopped.tests) : [];
+        const lockedRequest = lockedStop.length > 0 ? `The loop guard saw the same failure ${stopped?.calls ? `over ${stopped.calls} calls ` : ""}in locked tests that cannot pass as they stand: ${lockedStop.join(", ")}. Only these tests need to change; every other test stays locked.` : "";
+        if (lockedStop.length > 0) await this.log(id, "build.test_change_request", { files: lockedStop, request: lockedRequest, by: "loop guard" }, null);
+        const revertFailed = stage === "implementing" && (result.outcome === "test_change" || lockedStop.length > 0) ? await this.undoVerifyingTests(id) : null;
         const planned: PipelineEvent = result.rateLimited
           ? { type: "rate_limited" }
+          : lockedStop.length > 0 && !revertFailed
+            ? { type: "stage_done", outcome: "test_change", reason: lockedRequest }
           : secondScopeRed
             ? { type: "stage_done", outcome: "escalated", reason: `the scope check failed twice on this card: ${typeof result.detail?.error === "string" ? result.detail.error.slice(0, 300) : "files or tests outside the plan"}`, escalation: "undeclared_scope" }
-          : (stuck ?? stopped ?? revertFailed)
-            ? { type: "stage_done", outcome: "escalated", reason: stuck ?? (stopped ? String(result.detail!.error) : revertFailed)! }
+          : (stuck ?? stalled ?? stopped ?? revertFailed)
+            ? { type: "stage_done", outcome: "escalated", reason: stuck ?? stalled ?? (stopped ? String(result.detail!.error) : revertFailed)! }
             : {
                 type: "stage_done",
                 outcome: result.outcome,
@@ -3193,16 +3250,20 @@ export class Pipeline {
                 ...(stage === "evidence" ? { preview: (await this.policyFor((await this.get(id)).repoPath)).factory.ship.preview === "on" } : {}),
               };
         // An escalation from Build, the machine's own included, carries a decided reason: a fact where one decides, else the typed decision.
-        const decided = stage === "implementing" ? await this.decideBuildEscalation(id, result, planned, { secondScopeRed, stuck: stuck ?? null, loopGuard: stopped }) : null;
+        const decided = stage === "implementing" && !stalled ? await this.decideBuildEscalation(id, result, planned, { secondScopeRed, stuck: stuck ?? null, loopGuard: stopped }) : null;
         const headSha = decided && this.headOf ? await this.headOf((await this.get(id)).worktreePath ?? "").catch(() => null) : null;
-        const chosen: PipelineEvent = decided ? { type: "stage_done", outcome: "escalated", reason: decided.reasonText, escalation: decided.decision.reason } : planned;
+        const chosen: PipelineEvent = decided ? { type: "stage_done", outcome: "escalated", reason: decided.reasonText, escalation: decided.decision.reason, ...(decided.budgetSpent ? { budgetSpent: true as const } : {}) } : planned;
         // A Build escalation says whether its run committed slices: a big plan that needs another run goes on (transition's CONTINUE_CAP).
-        const next: PipelineEvent = stage === "implementing" && chosen.type === "stage_done" && chosen.outcome === "escalated" && (await this.buildProgressed(id)) ? { ...chosen, progressed: true } : chosen;
+        const progressed = stage === "implementing" && chosen.type === "stage_done" && chosen.outcome === "escalated" && (await this.buildProgressed(id));
+        const grown: PipelineEvent = progressed && chosen.type === "stage_done" ? { ...chosen, progressed: true } : chosen;
+        // The stronger engine is for difficulty the ledger shows, never for a budget reached while slices landed or a failure of the environment.
+        const noStronger = stage === "implementing" && grown.type === "stage_done" && grown.outcome === "escalated" && grown.escalation === "too_complex" ? await this.strongerSkipped(id, result, progressed) : null;
+        const next: PipelineEvent = noStronger !== null && grown.type === "stage_done" ? { ...grown, noStronger: true } : grown;
         const detail =
           result.needsInput?.length || result.requested?.length || decided
             ? {
                 ...result.detail,
-                ...(decided ? { escalationDecision: { reason: decided.decision.reason, confidence: decided.decision.confidence, source: decided.decision.source, agentReason: decided.decision.agentReason, ...(decided.decision.recordId ? { recordId: decided.decision.recordId } : {}) }, summary: decided.decision.summary, outputTail: decided.decision.outputTail, ...(headSha ? { headSha } : {}) } : {}),
+                ...(decided ? { escalationDecision: { reason: decided.budgetSpent ? ("budget" as const) : decided.decision.reason, confidence: decided.decision.confidence, source: decided.decision.source, agentReason: decided.decision.agentReason, ...(decided.decision.recordId ? { recordId: decided.decision.recordId } : {}) }, summary: decided.decision.summary, outputTail: decided.decision.outputTail, ...(headSha ? { headSha } : {}) } : {}),
                 ...(result.needsInput?.length ? { questions: result.needsInput } : {}),
                 ...(result.requested?.length ? { actions: result.requested } : {}),
               }
@@ -3255,14 +3316,17 @@ export class Pipeline {
    *  in the queue, state kept, for the supervisor to pick up once the window has moved on.
    *  True when the stage must not run. */
   private async holdForBudget(id: string, stage: TaskState): Promise<boolean> {
-    const { taskUsd, dailyUsd } = this.budget;
+    // The card's ceiling: the machine's, or the card's own, plus what each approve at this gate granted; none when the card is exempt (RFC 0014).
+    const { limitUsd: taskUsd } = limitOf(this.budget.taskUsd, cardOf(await this.get(id)).ceiling);
     if (taskUsd !== null) {
       const spent = await this.store.taskSpendUsd(id);
       if (spent >= taskUsd) {
-        await this.apply(id, { type: "over_budget", reason: `budget: task spent ${usd(spent)} of ${usd(taskUsd)}` }, {});
+        // `taskCeiling` types the gate: an approve at it grants one more ceiling (`decide`), whatever words the reason uses.
+        await this.apply(id, { type: "over_budget", reason: `budget: task spent ${usd(spent)} of ${usd(taskUsd)}` }, { detail: { taskCeiling: { spentUsd: spent, ceilingUsd: taskUsd } } });
         return true;
       }
     }
+    const { dailyUsd } = this.budget;
     if (await this.heldForRepoMonth(id, stage)) return true;
     return this.heldForDay(id, stage);
   }
@@ -3295,7 +3359,7 @@ export class Pipeline {
       this.alerted.set(key, highest);
       this.onAlert({ scope, taskId: id, repo, pct: highest, spentUsd: Math.round(spentUsd * 100) / 100, limitUsd });
     };
-    await raise("task", `task:${id}`, this.budget.taskUsd, () => this.store.taskSpendUsd(id));
+    await raise("task", `task:${id}`, limitOf(this.budget.taskUsd, cardOf(task).ceiling).limitUsd, () => this.store.taskSpendUsd(id));
     if (repo) {
       const { monthlyBudgetUsd } = await this.policies.for(repo);
       await raise("repo", `repo:${repo}:${monthKey()}`, monthlyBudgetUsd, () => this.repoSpentThisMonthUsd(repo));
@@ -3343,6 +3407,9 @@ export class Pipeline {
       // Before the transition: a gate replaced meanwhile is said as stale, not as a move the state refuses.
       if (extra.decision?.gate !== undefined && open?.id !== extra.decision.gate) throw new StaleGateError(id, open !== null);
       const step = transition(task, event);
+      // An escalated gate says what it needs to be answered: the contract's fields, and whether and when the machine will answer it.
+      const opened = step.effect.kind === "wait" && step.effect.gate === "escalated" ? await this.openEscalatedGate(task, step, extra.detail ?? {}) : null;
+      if (opened) step.reason = opened.reason;
       await extra.guard?.(open);
       // Approving the plan adopts triage's criteria: the ticket's, refined and added to.
       const planned = task.state === "awaiting_approval" && event.type === "approved" ? open?.requested.criteria : undefined;
@@ -3383,11 +3450,13 @@ export class Pipeline {
           response: extra.decision.response ?? null,
         });
       }
+      // The ship gate lists what the machine answered by itself on this card, so the person who merges sees it.
+      const shipRecord = step.effect.kind === "wait" && step.effect.gate === "awaiting_ship" ? autoAnswerRecord(await this.store.listApprovals(id)) : null;
       if (step.effect.kind === "wait") {
         await tx.insertApproval({
           taskId: id,
           kind: step.effect.gate,
-          requested: { ...extra.detail, ...(BEFORE_BUILD.has(step.effect.gate as TaskState) && cardOf(task).ticketChanged ? { ticketChanged: cardOf(task).ticketChanged } : {}), ...(step.reason ? { reason: step.reason } : {}), ...(step.escalation ? { escalation: step.escalation } : {}), ...(step.failures ? { failures: step.failures } : {}) },
+          requested: { ...extra.detail, ...(BEFORE_BUILD.has(step.effect.gate as TaskState) && cardOf(task).ticketChanged ? { ticketChanged: cardOf(task).ticketChanged } : {}), ...(step.reason ? { reason: step.reason } : {}), ...(step.escalation ? { escalation: step.escalation } : {}), ...(step.failures ? { failures: step.failures } : {}), ...(opened ? opened.fields : {}), ...(shipRecord ? { autoAnswers: shipRecord } : {}) },
         });
       }
       return { step, logged, recorded };
@@ -3402,6 +3471,141 @@ export class Pipeline {
       await this.postQuestionsOnce(id, asked as Array<{ question: string; recommended: string | null }>, "machine");
     }
     return step;
+  }
+
+  /** The fields an escalated gate opens with, beyond what the stage put in its detail: see `openGate`. */
+  private async openEscalatedGate(task: TaskRow, step: Step, detail: Record<string, unknown>): Promise<{ reason: string; fields: Record<string, unknown> }> {
+    const config = (await this.policyFor(task.repoPath)).factory.gates.escalated;
+    const requested = { ...detail, ...(step.failures ? { failures: step.failures } : {}) };
+    const facts: StopFacts = { escalation: step.escalation ?? (typeof detail.escalation === "string" ? detail.escalation : undefined), reason: step.reason ?? (typeof detail.reason === "string" ? detail.reason : ""), resumeTo: step.resumeTo, route: task.route, requested, untrusted: gateUntrusted(task) };
+    const opened = openGate({ facts, config, approvals: await this.store.listApprovals(task.id), now: new Date() });
+    const { reason, options, fault, failing, tried, auto, autoOff } = opened.requested;
+    return { reason: opened.reason, fields: { reason, options, fault, ...(failing !== undefined ? { failing } : {}), ...(tried !== undefined ? { tried } : {}), auto, ...(autoOff !== undefined ? { autoOff } : {}) } };
+  }
+
+  /** What the machine already tried for this stop: the `stage.retry` rows since the card last moved. */
+  private async retriesSinceMove(id: string): Promise<string[]> {
+    const events = await this.events(id);
+    const moved = events.findLastIndex((e) => e.kind === "transition");
+    return events.slice(moved + 1).filter((e) => e.kind === "stage.retry").map((e) => String(e.payload.line ?? "ran the stage again"));
+  }
+
+  /**
+   * `again` when the result is a transient environment failure that has retries left (a row `stage.retry` records the cause and which retry it is, and the
+   * loop waits the backoff first); the result itself otherwise. When the retries are spent, a transient failure becomes an environment escalation that says
+   * what was tried. What a retry cannot fix (see `transientCause`) is returned untouched, and escalates at once.
+   */
+  private async retryTransient(id: string, stage: TaskState, result: StageResult, signal: AbortSignal): Promise<"again" | StageResult> {
+    const cause = result.outcome === "escalated" ? transientCause(result.detail) : result.outcome === "fail" && typeof result.detail?.transient === "string" ? result.detail.transient : null;
+    if (!cause || result.rateLimited) return result;
+    const tried = await this.retriesSinceMove(id);
+    if (tried.length < TRANSIENT_RETRIES) {
+      const afterMs = this.transientBackoff[tried.length] ?? this.transientBackoff.at(-1) ?? 0;
+      const after = afterMs < 60_000 ? `${Math.round(afterMs / 1000)} s` : `${Math.round(afterMs / 60_000)} min`;
+      await this.log(id, "stage.retry", { stage, cause, attempt: tried.length + 1, of: TRANSIENT_RETRIES, afterMs, line: `ran the stage again after ${after}: ${cause}` });
+      await this.transientSleep(afterMs, signal);
+      return "again";
+    }
+    const reason = typeof result.detail?.reason === "string" && result.outcome === "escalated" ? result.detail.reason : `${stage} failed: ${cause}`;
+    return { ...result, outcome: "escalated", detail: { ...result.detail, escalation: "env_broken", envBroken: true, fault: "environment", reason, tried } };
+  }
+
+  /** The stop an open escalated gate is, and whether and when the machine will answer it, read from the row and the card as they are now. */
+  private async autoVerdict(task: TaskRow, open: ApprovalRow, approvals: ApprovalRow[]): Promise<{ facts: StopFacts; planned: ReturnType<typeof autoPlan>; signature: string }> {
+    const config = (await this.policyFor(task.repoPath)).factory.gates.escalated;
+    const requested = open.requested;
+    const facts: StopFacts = { escalation: typeof requested.escalation === "string" ? requested.escalation : undefined, reason: typeof requested.reason === "string" ? requested.reason : "", resumeTo: task.resumeTo, route: task.route, requested, untrusted: gateUntrusted(task) };
+    const signature = stopSignature(facts);
+    const history = machineAnswers(approvals);
+    // The wait counts from the row: when the gate opened, or when a person last took a hold off it. Nothing is kept in memory.
+    const from = typeof requested.autoFrom === "string" && !Number.isNaN(Date.parse(requested.autoFrom)) ? new Date(requested.autoFrom) : open.createdAt;
+    const held = (requested.auto as { held?: unknown } | null | undefined)?.held === true;
+    return { facts, signature, planned: autoPlan({ facts, openedAt: from, config: clockOf(config), sameStop: history.bySignature.get(signature) ?? 0, onCard: history.total, held }) };
+  }
+
+  /**
+   * The supervisor's pass over the escalated gates nobody answered: each one that is due is answered by the machine (see `answerEscalation`). Returns how
+   * many it answered. `now` is the clock; a gate's due time comes from its row, so a restart loses nothing.
+   */
+  async answerEscalations(now: Date = new Date()): Promise<number> {
+    let answered = 0;
+    for (const task of await this.store.findStuckTasks(new Set<TaskState>(["escalated"]))) {
+      const open = (await this.store.listApprovals(task.id)).find((a) => a.kind === "escalated" && a.decision === null);
+      if (!open) continue;
+      if (await this.answerEscalation(task.id, open.id, now).catch((error: unknown) => (console.error(`could not answer the escalation of task ${task.id}`, error), false))) answered++;
+    }
+    return answered;
+  }
+
+  /**
+   * Answers one escalated gate as the machine, when it is due and the machine may: the card resumes exactly as it does on a person's approve, with the
+   * suggestion as the decision's reason (which is how a person's note reaches the next run). It is a compare-and-set under the card's row lock: the gate
+   * must still be the open one, still escalated, still not held; a person's answer that landed first leaves it false, and one that lands after finds the
+   * card moved. Never grants what an approve by a person grants beyond a retry: see `STOPS`, and `lastGoAhead`, which skips these answers.
+   */
+  async answerEscalation(id: string, approvalId: string, now: Date = new Date()): Promise<boolean> {
+    const task = await this.store.getTask(id);
+    if (!task || task.state !== "escalated") return false;
+    const approvals = await this.store.listApprovals(id);
+    const open = approvals.find((a) => a.id === approvalId && a.kind === "escalated" && a.decision === null);
+    if (!open) return false;
+    const { facts, planned, signature } = await this.autoVerdict(task, open, approvals);
+    if (!("auto" in planned) || planned.auto.held === true || now.getTime() < Date.parse(planned.auto.at)) return false;
+    const { auto } = planned;
+    const suggestion = suggestionOf(facts);
+    const payload = { approval: approvalId, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature };
+    try {
+      await this.dispatch(id, { type: "approved" }, {
+        decision: { decision: "approved", ...(suggestion ? { reason: suggestion } : {}), response: { by: "machine", auto: true, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature } },
+        onlyFrom: new Set<TaskState>(["escalated"]),
+        guard: async (gate) => {
+          const held = (gate?.requested.auto as { held?: unknown } | null | undefined)?.held === true;
+          if (!gate || gate.id !== approvalId || gate.kind !== "escalated" || gate.decision !== null || held) throw new TaskMovedError(id, "escalated", ["escalated"]);
+        },
+        record: [{ kind: "gate.auto_answered", payload }],
+      });
+      return true;
+    } catch (error) {
+      // A person's answer won: nothing was answered twice.
+      if (error instanceof TaskMovedError || error instanceof TransitionError) return false;
+      throw error;
+    }
+  }
+
+  /** The ceiling in money in force for a card: the machine's, or its own, with what approves granted; exempt when lifted. */
+  budgetOf(task: TaskRow): TaskBudget {
+    return viewOf(this.budget.taskUsd, cardOf(task).ceiling);
+  }
+
+  /** A person exempts a card from the machine's ceiling, or gives it a ceiling of its own (`ceilingUsd: null` takes it away). Stored on the card; the grants of earlier approves stay. A card already at its budget gate stays there until a person approves. */
+  async setBudget(id: string, input: BudgetInput): Promise<TaskRow> {
+    const task = await this.get(id);
+    const card = cardOf(task);
+    const next = applyCeilingInput(card.ceiling, input);
+    const { ceiling: _was, ...rest } = card;
+    const empty = next.exempt === undefined && next.ceilingUsd === undefined && (next.grants?.length ?? 0) === 0;
+    await this.store.updateTask(id, { card: empty ? rest : { ...rest, ceiling: next } });
+    await this.log(id, "budget.set", { exempt: next.exempt === true, ceilingUsd: next.ceilingUsd ?? null, request: input });
+    return this.get(id);
+  }
+
+  /** A person asks the open escalated gate to wait (`hold`), or to go back to the clock, which then counts its wait afresh. A gate with no automatic answer has nothing to hold. */
+  async holdGate(id: string, hold: boolean): Promise<TaskRow> {
+    const before = await this.get(id);
+    const afterMinutes = (await this.policyFor(before.repoPath)).factory.gates.escalated.auto_after_minutes;
+    const recorded = await this.store.withTaskLock(id, async (task, tx) => {
+      const open = task.state === "escalated" ? await tx.findOpenApproval(id) : null;
+      if (!open || open.kind !== "escalated") throw new NoGateToHoldError(id);
+      const auto = open.requested.auto as (Record<string, unknown> & { held?: boolean }) | null | undefined;
+      if (!auto || (auto.held === true) === hold) return null;
+      const now = new Date();
+      const { held: _was, ...rest } = auto;
+      const next = hold ? { ...auto, held: true } : { ...rest, at: new Date(now.getTime() + afterMinutes * 60_000).toISOString() };
+      await tx.updateApprovalRequested(open, { ...open.requested, auto: next, ...(hold ? {} : { autoFrom: now.toISOString() }) });
+      return tx.recordEvent({ taskId: id, kind: hold ? "gate.held" : "gate.released", stageRunId: null, payload: { approval: open.id } });
+    });
+    if (recorded) this.onEvent(recorded);
+    return this.get(id);
   }
 
   /** Logs the `task.questions` row for these questions unless the task already has one for the same texts (a triage re-run after a crash asks the same). */
@@ -3435,6 +3639,22 @@ export class Pipeline {
       runId: latest.stageRunId,
       ...(detail && typeof detail === "object" ? { detail: detail as Record<string, unknown> } : {}),
     };
+  }
+
+  /** The newest slice ledger any implementing run of the task left on its finish row. A run that ended before it had one (a head-moved stop, a tests step that
+   *  failed) leaves none, and a resumed run must not start empty because the newest row is such a run. */
+  async latestLedger(id: string): Promise<Ledger | null> {
+    for (const event of await this.store.findFinishedEvents(id)) {
+      if (event.payload.stage !== "implementing") continue;
+      const ledger = Ledger.safeParse(objectOf(event.payload.detail)?.ledger);
+      if (ledger.success) return foldLanded(ledger.data, await this.landedRows(id, event.at));
+    }
+    return foldLanded(null, await this.landedRows(id));
+  }
+
+  /** The machine's rows of what parallel writers landed on the card's branch (RFC 0014), oldest first; `since` keeps those after a run's finish row, whose ledger already holds the earlier ones. */
+  private async landedRows(id: string, since?: Date): Promise<Record<string, unknown>[]> {
+    return (await this.store.listEvents(id)).filter((e) => e.kind === "build.writer" && (since === undefined || e.at > since)).map((e) => e.payload);
   }
 
   /** The card's numbers: the branch's diff after a writable pass, tests passed/total after verifying. */
@@ -3497,6 +3717,20 @@ export class Pipeline {
     if (!now) return false;
     const before = slicesOf(rows[1]);
     return now.done > (before && before.total === now.total ? before.done : 0);
+  }
+
+  /** Why a too_complex stop does not earn the stronger engine's one run, or null when it does (`strongerVerdict`). Logs the reason as a `build.stronger_skipped` row. */
+  private async strongerSkipped(id: string, result: StageResult, progressed: boolean): Promise<string | null> {
+    const task = await this.get(id);
+    const { runs, events } = await this.budgetRows(id);
+    const budget = buildBudget(runs, events, await this.buildLimitsOf(id, task.repoPath));
+    // A spent budget replaces the run's result with its own, so the run's own finish row is read too: what the run found is on it.
+    const last = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing");
+    const environmental = [result.detail ?? {}, objectOf(last?.payload.detail) ?? {}].some((detail) => detail.envBroken === true || detail.fault === "environment" || objectOf(detail.sweep)?.environmental === true);
+    const verdict = strongerVerdict({ consecutiveReds: budget.consecutiveReds, progressed, environmental, budgetSpent: budget.spent });
+    if (verdict.warranted) return null;
+    await this.log(id, "build.stronger_skipped", { why: verdict.why, consecutiveReds: budget.consecutiveReds, progressed, environmental, ...(budget.spent ? { budget: budget.spent } : {}) });
+    return verdict.why;
   }
 
   private async loopCap(id: string, stage: TaskState, result: StageResult): Promise<{ loopCap?: number }> {
@@ -3567,7 +3801,7 @@ export class Pipeline {
 
   /** The decided reason of a Build escalation, or null when this move is not one. The move is previewed through the pure `transition` so that
    *  an escalation the machine makes (the run cap, the loop cap) is decided too. */
-  private async decideBuildEscalation(id: string, result: StageResult, planned: PipelineEvent, why: { secondScopeRed: boolean; stuck: string | null; loopGuard: LoopStop | null }): Promise<{ decision: DecidedEscalation; reasonText: string } | null> {
+  private async decideBuildEscalation(id: string, result: StageResult, planned: PipelineEvent, why: { secondScopeRed: boolean; stuck: string | null; loopGuard: LoopStop | null }): Promise<{ decision: DecidedEscalation; reasonText: string; budgetSpent: boolean } | null> {
     if (planned.type !== "stage_done" || result.rateLimited) return null;
     const task = await this.get(id);
     if (task.route !== "feature") return null;
@@ -3606,7 +3840,8 @@ export class Pipeline {
       repoPath: task.repoPath,
       overrides: (await this.policyFor(task.repoPath)).decisions,
     }));
-    return { decision, reasonText };
+    // Build's own budget flag (the pipeline's `budget`, or the tests step's `budgetSpent`): the gate this ends at is labelled `budget`, not by the decision.
+    return { decision, reasonText, budgetSpent: budget !== undefined || detail.budgetSpent === true };
   }
 
   /** How many implementing runs of the card ended in a scope red (a blocker the scope check found). */
@@ -3619,7 +3854,8 @@ export class Pipeline {
 
   /** When a person last approved an escalation of this card (epoch ms; 0 for never): the loop guards count from there, since the approval asks for a retry. */
   private async lastGoAhead(id: string): Promise<number> {
-    const approved = (await this.store.listApprovals(id)).filter((a) => a.kind === "escalated" && a.decision === "approved" && a.decidedAt !== null).map((a) => a.decidedAt!.getTime());
+    // The machine's own answers are no go-ahead: only a person's approve gives the guards their fresh start.
+    const approved = (await this.store.listApprovals(id)).filter((a) => a.kind === "escalated" && a.decision === "approved" && a.decidedAt !== null && a.response?.by !== "machine").map((a) => a.decidedAt!.getTime());
     return approved.length > 0 ? Math.max(...approved) : 0;
   }
 
@@ -3659,7 +3895,20 @@ export class Pipeline {
         if (typeof path === "string" && path) paths.add(path);
       }
     }
+    // What a parallel writer declared, when its commits landed: no finish row of its own carries it.
+    for (const payload of await this.landedRows(id)) for (const path of landedOutOfMap(payload)) paths.add(path);
     return [...paths];
+  }
+
+  /** Of the test files the loop guard named, those that are locked (the tests commit's files) and not unlocked since: the ones a person would have to approve changing. */
+  private async lockedTestsHit(id: string, named: readonly string[]): Promise<string[]> {
+    const events = await this.events(id);
+    const locked = new Set(events.filter((e) => e.kind === "stage.finished" && e.payload.stage === "implementing").flatMap((row) => {
+      const testsStep = objectOf(objectOf(row.payload.detail)?.testsStep);
+      return Array.isArray(testsStep?.scenarioTests) ? testsStep.scenarioTests.map((t) => String(objectOf(t)?.file ?? "")) : [];
+    }).filter(Boolean));
+    const unlocked = new Set(await this.unlockedTestsOf(id));
+    return [...new Set(named)].filter((file) => locked.has(file) && !unlocked.has(file));
   }
 
   private async unlockedTestsOf(id: string): Promise<string[]> {
@@ -3671,6 +3920,7 @@ export class Pipeline {
       const testsStep = objectOf(objectOf(row.payload.detail)?.testsStep);
       return Array.isArray(testsStep?.scenarioTests) ? testsStep.scenarioTests.map((t) => String(objectOf(t)?.file ?? "")) : [];
     }).filter(Boolean))];
+    const pairs = lockedPairsOf(events);
     const unlocked = new Set<string>();
     // Event ids are bigints as strings: order by position in the stream, never by comparing the ids as text.
     events.forEach((e, at) => {
@@ -3678,8 +3928,13 @@ export class Pipeline {
       const approvedAfter = events.slice(at + 1).some((x) => x.kind === "transition" && x.payload.from === "awaiting_approval" && x.payload.event === "approved");
       if (!approvedAfter) return;
       // The request is on the Build finish row just before this move.
-      const finished = events.slice(0, at).findLast((x) => isFinishedBuild(x) && typeof objectOf(x.payload.detail)?.request === "string");
-      for (const path of testPathsIn(String(objectOf(finished?.payload.detail)?.request ?? ""), locked)) unlocked.add(path);
+      // A request the loop guard raised on locked tests is a row of its own, logged after the finish row.
+      const finished = events.slice(0, at).findLast((x) => (isFinishedBuild(x) && typeof objectOf(x.payload.detail)?.request === "string") || (x.kind === "build.test_change_request" && typeof x.payload.request === "string"));
+      const request = finished?.kind === "build.test_change_request" ? finished.payload.request : objectOf(finished?.payload.detail)?.request;
+      const named = testPathsIn(String(request ?? ""), locked);
+      for (const path of named) unlocked.add(path);
+      // A request that names scenarios and no file: the tests the tests commit tagged for those scenarios (a scenario named next to a file is only context).
+      if (named.length === 0) for (const id of scenarioIdsIn(String(request ?? ""))) for (const t of pairs) if (t.scenario === id) unlocked.add(t.file);
     });
     const approved = (await this.store.listApprovals(id)).findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
     const plan = Plan.safeParse(approved?.requested.plan);
@@ -3774,19 +4029,26 @@ export class Pipeline {
     const numbers = { iterations: budget.iterations, tokens: budget.tokens, minutes: budget.minutes, consecutiveReds: budget.consecutiveReds, limits };
     await this.log(id, "build.budget", { spent: budget.spent, ...numbers });
     const said = { iterations: `${budget.iterations} of ${limits.max_iterations} iterations`, tokens: `${budget.tokens} of ${limits.max_tokens} tokens`, minutes: `${budget.minutes} of ${limits.max_minutes} minutes` }[budget.spent];
-    return { outcome: "escalated", detail: { reason: `Build's budget is spent: ${said} (${budget.spent}); ${budget.tokensCounted ? "" : "tokens not counted; "}a person decides`, budget: { spent: budget.spent, ...numbers } } };
+    return { outcome: "escalated", detail: { reason: `Build's budget is spent: ${said} (${budget.spent}); ${budget.tokensCounted ? "" : "tokens not counted; "}a limit that was reached, not a sign the card is too complex; approving gives Build a fresh budget`, budget: { spent: budget.spent, ...numbers } } };
   }
 
   /** When the plan stage runs because a plan was found wrong (the last move into it was a `plan_wrong`): who raised it, why, and what the raising
    *  stage's last run said, flattened and capped (`replanOf`). Null for any other run of the plan stage. */
   private async replanEvidence(id: string): Promise<ReturnType<typeof replanOf> | null> {
-    // A person retrying an escalated plan stage moves it in from `escalated`: the move that brought the replan in is the one before.
-    const entry = (await this.events(id)).findLast((e) => e.kind === "transition" && e.payload.to === "test_design" && e.payload.from !== "escalated");
+    // A person retrying an escalated plan stage moves it in from `escalated`, and one sending a re-plan back moves it in from its gate: the move that
+    // brought the replan in is the one before, and its evidence still holds.
+    const entry = (await this.events(id)).findLast((e) => e.kind === "transition" && e.payload.to === "test_design" && e.payload.from !== "escalated" && e.payload.from !== "awaiting_approval");
     // A test change the implementer asked for is evidence too: the planner and the person at the plan gate read the request.
     if (entry && entry.payload.outcome === "test_change") {
       const finished = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing");
-      const request = objectOf(finished?.payload.detail)?.request;
-      return replanOf({ raisedBy: "implementing (a test change)", reason: typeof request === "string" ? `The implementer asks to change a locked test: ${request}` : "the implementer asks to change a locked test", finished: null });
+      const guardRequest = (await this.events(id)).findLast((e) => e.kind === "build.test_change_request")?.payload.request;
+      const request = objectOf(finished?.payload.detail)?.request ?? guardRequest;
+      const replan = replanOf({ raisedBy: "implementing (a test change)", reason: typeof request === "string" ? `The implementer asks to change a locked test: ${request}` : "the implementer asks to change a locked test", finished: null });
+      // A request that names locked tests or scenarios that resolve against the approved plan is a narrow change: the designer answers for those scenarios only.
+      const events = await this.events(id);
+      const pairs = lockedPairsOf(events);
+      const only = typeof request === "string" ? onlyTestsOf({ request, paths: testPathsIn(request, [...new Set(pairs.map((t) => t.file))]), locked: pairs, approved: approvedScenarios(await this.approvals(id)) }) : null;
+      return only ? { ...replan, only_tests: only } : replan;
     }
     if (!entry || entry.payload.escalation !== "plan_wrong" || typeof entry.payload.from !== "string") return null;
     const from = entry.payload.from;
@@ -3832,6 +4094,7 @@ export class Pipeline {
       const planChangedSinceTests = testsCommit && stage === "implementing" ? await this.planChangedSinceTestsOf(id) : false;
       const unlockedTests = stage === "implementing" ? await this.unlockedTestsOf(id) : [];
       const acceptedOutOfMap = stage === "implementing" ? await this.acceptedOutOfMapOf(id) : [];
+      const passedBuildCommit = stage === "implementing" ? (await this.store.listStageRuns(id)).findLast((r) => r.stage === "implementing" && r.outcome === "pass" && r.outputCommit)?.outputCommit : undefined;
       const firstInputCommit = stage === "implementing" && task.route === "feature" ? await this.firstInputCommitOf(id) : undefined;
       // The entry contract of Build: the feature route builds only from what Plan hands over; what is missing goes back to the planner (once per card), then to a person.
       const entry = stage === "implementing" && task.route === "feature" && !resume ? buildEntryOf(approvals, task.record) : null;
@@ -3855,6 +4118,7 @@ export class Pipeline {
         ...(planChangedSinceTests ? { planChangedSinceTests } : {}),
         ...(unlockedTests.length ? { unlockedTests } : {}),
         ...(acceptedOutOfMap.length ? { acceptedOutOfMap } : {}),
+        ...(passedBuildCommit ? { passedBuildCommit } : {}),
         ...(firstInputCommit ? { firstInputCommit } : {}),
         signal,
         ...(resume ? { resume: { container: resume.container, inputCommit: resume.inputCommit, engine: resume.engine } } : {}),
@@ -3876,7 +4140,9 @@ export class Pipeline {
     } catch (thrown) {
       error = thrown instanceof Error ? thrown.message : String(thrown);
       // A service that never became ready is the environment's fault, a fact the escalation reason does not ask a model about.
-      result = { outcome: "fail", ...(thrown instanceof Error && thrown.name === "ServiceNotReadyError" ? { detail: { envBroken: true } } : {}) };
+      // A container name still taken, the egress proxy's protocol error: the environment hiccuped, and the loop runs the stage again before it counts a failure.
+      const transient = transientError(error);
+      result = { outcome: "fail", ...(thrown instanceof Error && thrown.name === "ServiceNotReadyError" ? { detail: { envBroken: true } } : transient ? { detail: { transient, error: safe(error).slice(0, 500) } } : {}) };
     }
 
     const status = signal.aborted
@@ -3996,10 +4262,33 @@ export class Pipeline {
   }
 }
 
+/** A card whose text came from a stranger or from the notch: the machine never answers its stops. */
+function gateUntrusted(task: TaskRow): boolean {
+  return trustOf(task) === "untrusted" || task.source?.kind === "notch";
+}
+
 /** Whether an escalation's gate is Build's spent budget: the pipeline's own check (`budget.spent`) or the tests step's (`budgetSpent`). */
 function budgetWasSpent(requested: Record<string, unknown>): boolean {
   const budget = requested.budget as { spent?: unknown } | undefined;
-  return requested.budgetSpent === true || (typeof budget?.spent === "string" && budget.spent !== "");
+  const decided = (requested.escalationDecision as { reason?: unknown } | undefined)?.reason;
+  return requested.escalation === "budget" || decided === "budget" || requested.budgetSpent === true || (typeof budget?.spent === "string" && budget.spent !== "");
+}
+
+/** The scenario ids a request names (`S12`), each once. */
+function scenarioIdsIn(request: string): string[] {
+  return [...new Set(request.match(/(?<![A-Za-z0-9_])S\d+(?![A-Za-z0-9_])/g) ?? [])];
+}
+
+/** Each locked test's file with the scenario its tag names, from every Build finish: the tests commit's own record. */
+function lockedPairsOf(events: readonly EventRow[]): LockedTest[] {
+  const seen = new Set<string>();
+  return events
+    .filter((e) => e.kind === "stage.finished" && e.payload.stage === "implementing")
+    .flatMap((row) => {
+      const tests = objectOf(objectOf(row.payload.detail)?.testsStep)?.scenarioTests;
+      return Array.isArray(tests) ? tests.map((t) => ({ scenario: String(objectOf(t)?.scenario ?? ""), file: String(objectOf(t)?.file ?? "") })) : [];
+    })
+    .filter((t) => t.scenario && t.file && !seen.has(`${t.scenario}\u0000${t.file}`) && !!seen.add(`${t.scenario}\u0000${t.file}`));
 }
 
 /** The test files a test-change request names (repo-relative paths that look like tests), each once. */

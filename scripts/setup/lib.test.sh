@@ -55,6 +55,13 @@ check "a healthy answer lists none" "" "$(health_problems '{"ok":true,"slots":{"
 check "each problem on its own line" $'no GitHub token: a, b\ngit has no identity' "$(health_problems '{"ok":false,"problems":["no GitHub token: a, b","git has no identity"],"slots":{}}')"
 check "an answer that is not JSON lists none" "" "$(health_problems 'oops')"
 
+echo "health_tracing"
+check "on, with its mode" "on host" "$(health_tracing '{"ok":true,"tracing":{"on":true,"mode":"host","reason":null,"checkedAt":null}}')"
+check "off, with the reason" "off the collector at lmnr-app:8001 does not answer" "$(health_tracing '{"ok":true,"tracing":{"on":false,"mode":"host","reason":"the collector at lmnr-app:8001 does not answer","checkedAt":null}}')"
+check "off without a reason" "off" "$(health_tracing '{"ok":false,"problems":[],"tracing":{"on":false,"mode":"off","reason":null,"checkedAt":null}}')"
+check "an older machine, which does not say, gives nothing" "" "$(health_tracing '{"ok":true}')"
+check "text that is not JSON gives nothing" "" "$(health_tracing 'oops')"
+
 echo "board_link_state"
 plugins=$'1 plugin installed:\n- hardness.board (Luna TUI) enabled [local:/Users/x/luna/apps/board]\n  config: /Users/x/.config/herdr/plugins/config/hardness.board'
 check "linked to this checkout (herdr's output must not break the pipe under pipefail)" linked "$(board_link_state "$plugins" /Users/x/luna)"

@@ -18,7 +18,7 @@
     "evidence_valid": "codex:luna",
     "finding_classify": "codex:luna",
     "finding_confirm": "jev",
-    "fix_scope": "jev",
+    "fix_scope": "codex:luna",
     "frame_privacy": "jev",
     "intake_dedup": "jev",
     "plan_check": "claude:haiku",

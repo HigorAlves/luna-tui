@@ -229,7 +229,7 @@ describe("renderEvidenceSection of a v2.2 pack", () => {
 
   it("prints the results line, the diff summary and each finding with its resolution", () => {
     const text = renderEvidenceSection(rich);
-    expect(text).toContain("**Results** unit 9/10 · integration none · e2e 2/3 (pass) · coverage +20 added, 18 covered");
+    expect(text).toContain("**Results** unit 9/10 · integration not counted · e2e 2/3 (pass) · coverage +20 added, 18 covered");
     expect(text).toContain("**Change** Adds the total. The ticket asks. +40 −6 in 2 files");
     expect(text).toContain("- should_fix: memoise the total (fixed)");
     expect(text).toContain("- nit: naming (open)");

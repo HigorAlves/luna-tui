@@ -31,10 +31,13 @@ import {
   type PlanRisk,
   type PlanStep,
   Risk,
+  type Scenario,
   type TestCase,
   type Verdict,
   applyPolicy,
   type Coverage,
+  type OnlyTests,
+  Plan,
   coverageOf,
   isPlainRepoPath,
   planFacts,
@@ -56,6 +59,9 @@ import { type GraphReadiness, graphEscalation, graphSkipped } from "../graph-rea
 import { type OwnersState, approvalRule, ownersStateOf, ruleFiles, splitApprovalRule } from "../../domain/approvers.ts";
 import { controlPlaneFiles } from "../../domain/control-plane.ts";
 import { approvedScenarios } from "../../domain/stage-input.ts";
+import { approvedBaseline, carryScenarios, foldRound, lostCriteria } from "../../domain/scenario-merge.ts";
+import { mergeTestChange } from "../../domain/test-change.ts";
+import { groupsOf, groupsView } from "../../domain/step-groups.ts";
 import { triageVerdicts } from "../../domain/triage-policy.ts";
 import { recordIdOf } from "../decision-truth.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
@@ -206,6 +212,59 @@ export function planStage(deps: PlanDeps): StageRunner {
     const sub = (suffix: string): StageContext => ({ ...context, runId: `${context.runId}-${suffix}`, started: undefined, resume: undefined, engine: undefined });
     /** The stage ends as the sub-run did (needs_input, a failure, a usage limit), with what ran so far. */
     const ended = (result: StageResult): StageResult => ({ ...result, ...combine([...results, result]) });
+
+    /** The plan gate's own keys an approved plan carries over into a narrow test change; the gate's bookkeeping (approver names, the old reason, decision records) is not one. */
+    const CARRIED = ["brief", "criteria", "assumptions", "slices", "rollback", "plan", "planIssues", "planNotes", "groups", "riskRaised", "risk", "approvalRule", "ruleOwners", "verdicts", "size", "design", "council", "map", "mapNote", "lane", "laneNote", "settledByCouncil"] as const;
+    /** A narrow test change: Build named locked tests, and the designer is asked about their scenarios alone. The answer is merged into the approved scenarios; the plan, its
+     *  steps, every id and every other scenario stay as approved, so the slice ledger and the tests commit still match. `why` when it cannot be done safely: the full re-plan runs. */
+    const narrowChange = async (only: OnlyTests): Promise<{ result: StageResult } | { why: string }> => {
+      const gate = context.approvals.findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
+      const approved = gate && gate.requested.outcome === undefined && Plan.safeParse(gate.requested.plan).success ? approvedScenarios(context.approvals) : [];
+      if (!gate || approved.length === 0) return { why: "the approved plan has no plan document and scenarios to merge into" };
+      const requested = gate.requested;
+      const criteria = strings(requested.criteria);
+      const touchpoints = (Array.isArray(requested.slices) ? (requested.slices as Array<{ touchpoints?: unknown }>) : []).flatMap((sl) => (Array.isArray(sl.touchpoints) ? sl.touchpoints.map(String) : []));
+      testRuns += 1;
+      const designed = await deps.runPack("test_design", sub(`tests-${testRuns}`), { plan: { ...(isDocsOnly(touchpoints) ? { docsOnly: true } : {}), record: task.record ?? null, brief: "", criteria, assumptions: [], slices: [], cases: approved, round: 1, replan: context.replan! } });
+      if (designed.outcome !== "pass") return { result: ended(designed) };
+      results.push(designed);
+      const answered = ((designed.detail?.cases as Scenario[] | undefined) ?? []).filter((c) => c && typeof c === "object");
+      const names = Array.isArray(designed.detail?.replaces) ? designed.detail.replaces : [];
+      const merged = mergeTestChange({ approved, only, replacements: answered.map((scenario, at) => ({ replaces: typeof names[at] === "string" ? (names[at] as string) : null, scenario })) });
+      if (!merged.ok) return { why: merged.why };
+      const untestable = strings((requested.coverageReport as { untestable?: unknown } | undefined)?.untestable);
+      const report = coverageOf(criteriaOf(criteria), merged.cases, { untestable });
+      const bar = repoPlan?.coverage_score_min ?? FACTORY_DEFAULTS.plan.coverage_score_min;
+      const carried = Object.fromEntries(CARRIED.filter((key) => requested[key] !== undefined).map((key) => [key, requested[key]]));
+      const changedCount = merged.change.scenarios.length;
+      return {
+        result: {
+          outcome: "pass",
+          ...combine(results),
+          detail: {
+            ...carried,
+            summary: `test change: ${changedCount} ${changedCount === 1 ? "scenario" : "scenarios"} changed (${merged.change.scenarios.map((c) => c.id).join(", ")}); the plan, its steps and every other scenario are as approved`,
+            cases: merged.cases,
+            coverageReport: { score: report.score, bar, gaps: report.gaps, thin: report.thin, untestable: report.untestable, open: [], per: report.per.map((p) => ({ id: p.criterion.id, text: p.criterion.text, scenarios: p.scenarios, types: p.types })) },
+            // A re-plan keeps its evidence on the gate: it is why a clock never approves this plan.
+            replan: { raised_by: context.replan!.raised_by, reason: context.replan!.reason },
+            testChange: merged.change,
+            decisions: {},
+            flagged: [],
+            rounds: { tests: testRuns, plan: 0 },
+          },
+        },
+      };
+    };
+    let narrowRefused: string | undefined;
+    if (context.replan?.only_tests) {
+      const { only_tests: only, ...rest } = context.replan;
+      const narrow = await narrowChange(only);
+      if ("result" in narrow) return narrow.result;
+      narrowRefused = narrow.why;
+      log(`plan stage: narrow test change refused for task ${task.id}: ${narrow.why}`);
+      context = { ...context, replan: rest };
+    }
 
     const judge = async (pack: DecisionPackName, plan: PlanContext): Promise<Judged> => {
       if (!deps.decide) return { verdict: "skipped", problems: [], answer: null };
@@ -446,6 +505,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     /** What coverage found wrong with the last scenarios, told to the designer's next round and shown at the gate when rounds ran out. */
     let notes: string[] = [];
     let planIssues: string[] = [];
+    let planNotes: string[] = [];
     /** What a re-planned plan says it changed from the one found wrong. */
     let changed: string | undefined;
     let finalPlan: ReturnType<typeof planOf> | undefined;
@@ -453,6 +513,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     let coverage: Judged = { verdict: "skipped", problems: [], answer: null };
     let planCheck: Judged = { verdict: "skipped", problems: [], answer: null };
     const flagged = new Set<string>();
+    if (narrowRefused) flagged.add(`replan: the narrow test change refused (${narrowRefused}); planned in full`);
 
     /** The plan a planner run wrote: what it changed, the v2.2 extras beside the slices, and the plan itself. A re-run for the council keeps the criteria it was given. */
     const adopt = (d: Record<string, unknown>, criteria?: string[]) => {
@@ -480,9 +541,19 @@ export function planStage(deps: PlanDeps): StageRunner {
       const problems = [...facts.issues, ...judgedCheck.problems];
       planCheck = { ...judgedCheck, problems, verdict: judgedCheck.verdict === "proceed" && facts.issues.length > 0 ? "flag" : judgedCheck.verdict };
       planIssues = facts.issues;
+      planNotes = facts.notes;
       finalPlan = planDoc;
     };
 
+    // A re-plan a person sent back at its gate is revised, not written again: the planner reads its own plan and what the person said of it.
+    const backed = context.replan && lastGate?.decision === "sent_back" && lastGate.requested.outcome === undefined && Array.isArray(lastGate.requested.slices) && lastGate.requested.slices.length > 0 ? lastGate.requested : null;
+    const sentBackPlan = backed
+      ? { brief: typeof backed.brief === "string" ? backed.brief : "", criteria: strings(backed.criteria), assumptions: strings(backed.assumptions), slices: backed.slices as PlanContext["slices"] }
+      : null;
+    const sentBackWhy = `A person sent this plan back. Revise it: keep what they did not object to. What they said: ${lastGate?.reason ? flatNote(lastGate.reason) : "(no note)"}`;
+    let designedFor: { cases: TestCase[]; criteria: ReturnType<typeof criteriaOf>; gone: Set<string> } | null = null;
+    /** Criteria with no scenario now that an approved plan of the card had one for: the gate says they were lost, not that they cannot be tested. */
+    let lost: string[] = [];
     for (;;) {
       // The planner: the first run, or a re-run with what plan_check found.
       planRuns += 1;
@@ -490,7 +561,9 @@ export function planStage(deps: PlanDeps): StageRunner {
       const planned = await deps.runPack(lane === "fast" ? "plan_fast" : "plan", sub(planRuns === 1 ? "plan" : `plan-${planRuns}`), {
         ...(plan
           ? { plan: { record: task.record ?? null, ...plan, cases, round: planRuns, ...(review ? { review } : {}), ...mapPart(), ...riskPart, ...replanPart, ...specPart } }
-          : { plan: { record: task.record ?? null, brief: "", criteria: task.criteria, assumptions: [], slices: [], ...mapPart(), ...riskPart, ...replanPart, ...specPart } }),
+          : sentBackPlan
+            ? { plan: { record: task.record ?? null, ...sentBackPlan, round: planRuns, review: [sentBackWhy], ...mapPart(), ...riskPart, ...replanPart, ...specPart } }
+            : { plan: { record: task.record ?? null, brief: "", criteria: task.criteria, assumptions: [], slices: [], ...mapPart(), ...riskPart, ...replanPart, ...specPart } }),
       });
       if (planned.outcome !== "pass") return ended(planned);
       results.push(planned);
@@ -537,8 +610,12 @@ export function planStage(deps: PlanDeps): StageRunner {
       const textOf = (ids: string[]) => ids.map((id) => criteria.find((c) => c.id === id)?.text ?? id);
       // A re-plan starts from the approved scenarios: each one the reason does not touch is kept word for word, so it keeps its id and its
       // written test (an id carries over only on the same when and then; DISC-53's replan reworded every scenario and lost every test).
-      const approvedBefore = context.replan ? approvedScenarios(context.approvals) : [];
-      if (approvedBefore.length > 0) cases = approvedBefore;
+      // Each criterion starts from the newest approved plan that had a scenario for it (a later, shorter plan erases nothing), and a planner's
+      // re-run keeps what was designed for the plan before it: the designer answers with what it adds or changes (`foldRound`).
+      const approvedBefore = context.replan ? approvedBaseline(context.approvals, criteria) : [];
+      const designedBefore = context.replan && designedFor ? carryScenarios(designedFor.cases, designedFor.criteria, criteria).kept : [];
+      cases = designedBefore.length > 0 ? foldRound(approvedBefore.filter((s) => !designedFor!.gone.has(s.id ?? "")), { answered: designedBefore }).cases : approvedBefore;
+      const gone: Set<string> = designedFor?.gone ?? new Set<string>();
       for (;;) {
         roundsOnThisPlan += 1;
         testRuns += 1;
@@ -548,7 +625,16 @@ export function planStage(deps: PlanDeps): StageRunner {
         });
         if (designed.outcome !== "pass") return ended(designed);
         results.push(designed);
-        cases = ((designed.detail?.cases as TestCase[] | undefined) ?? []).filter((c) => c && typeof c === "object");
+        const answered = ((designed.detail?.cases as TestCase[] | undefined) ?? []).filter((c) => c && typeof c === "object");
+        const drops = (Array.isArray(designed.detail?.drops) ? (designed.detail.drops as Array<{ id?: unknown; reason?: unknown }>) : []).flatMap((d) => (typeof d?.id === "string" && typeof d.reason === "string" ? [{ id: d.id, reason: d.reason }] : []));
+        const replaces = Array.isArray(designed.detail?.replaces) ? (designed.detail.replaces as (string | null)[]) : [];
+        const folded = foldRound(cases, { answered, replaces, drops });
+        cases = folded.cases;
+        for (const d of folded.dropped) {
+          gone.add(d.id);
+          flagged.add(`coverage: scenario ${d.id} dropped: ${flatNote(d.reason)}`);
+        }
+        for (const id of replaces) if (id) gone.add(id);
         // A scenario may cite a frame by id; one the spec does not name is dropped, and a person sees that at the gate.
         cases = cases.map((c) => {
           const cited = (c as { frame_ref?: string | null }).frame_ref;
@@ -577,6 +663,10 @@ export function planStage(deps: PlanDeps): StageRunner {
         ];
         if ((notes.length === 0 && report.score >= coverageBar) || roundsOnThisPlan >= coverageRounds) break;
       }
+      designedFor = { cases, criteria, gone };
+      lost = lostCriteria(context.approvals, criteria, report.gaps);
+      for (const f of [...flagged]) if (f.startsWith("coverage: lost")) flagged.delete(f);
+      if (lost.length > 0) flagged.add(`coverage: lost: ${lost.join(", ")} had scenarios in an approved plan and have none here: send the plan back rather than excuse them`);
       const underBar = report.score < coverageBar;
       if (lane === "fast" && report.gaps.length > 0) flagged.add("coverage");
       // What the decision excused as untestable is a person's to see: the verdict is at least `flag` and the gate names each excused criterion.
@@ -727,11 +817,14 @@ export function planStage(deps: PlanDeps): StageRunner {
         plan: finalPlan!,
         // What the plan check's script found wrong with the plan, still open when the planner's re-runs ran out.
         planIssues,
+        ...(planNotes.length ? { planNotes } : {}),
+        // The plan's groups (RFC 0014): the steps that can be built apart. Shown at the gate; approval does not change.
+        groups: groupsView(groupsOf(plan!.slices)),
         ...(riskRaised ? { riskRaised } : {}),
         ...(context.replan ? { replan: context.replan, ...(changed?.trim() ? { changed } : {}) } : {}),
         cases,
         // Coverage by criterion id: what each criterion's scenarios are, the score against the repo's bar, and what is still open.
-        coverageReport: { score: report.score, bar: coverageBar, gaps: report.gaps, thin: report.thin, untestable: report.untestable, open: notes, per: report.per.map((p) => ({ id: p.criterion.id, text: p.criterion.text, scenarios: p.scenarios, types: p.types })) },
+        coverageReport: { score: report.score, bar: coverageBar, gaps: report.gaps, thin: report.thin, untestable: report.untestable, open: notes, ...(lost.length ? { lost } : {}), per: report.per.map((p) => ({ id: p.criterion.id, text: p.criterion.text, scenarios: p.scenarios, types: p.types })) },
         risk,
         // Who may approve, from the repo's `plan.approvers` (the diagram's numbers when it says nothing) and the code map's owners, in the gate's words.
         approvalRule: approvalRule(level, repoPlan?.approvers ?? FACTORY_DEFAULTS.plan.approvers, ruleOwners),

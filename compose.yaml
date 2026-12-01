@@ -1,7 +1,8 @@
 # `docker compose up` (or `pnpm start`) runs Postgres and the machine: local "prod", nothing
 # to keep running on the side. `pnpm dev` starts only Postgres (`docker compose up postgres`)
 # and runs the machine on the host with hot reload, for working on the harness itself.
-# `docker compose --profile observe up -d` adds Laminar, the local trace and eval UI (docs/configuration.md).
+# `pnpm start` also brings up Laminar, the local trace and eval UI, from the `observe` profile (docs/configuration.md);
+# `docker compose up` alone leaves it out, and `LUNA_OBSERVE=off pnpm start` does too.
 name: hardness-dev
 
 services:
@@ -133,8 +134,8 @@ services:
       - ${CODEX_HOME:-${HOME}/.codex}:/root/.codex-host
 
   # Laminar (laminar.sh, Apache 2.0): traces of every stage and pack run, and the replay evals'
-  # scorecards, in a UI at http://localhost:5667. Opt-in: `docker compose --profile observe up -d`,
-  # create a project in the UI, put its API key in ~/.config/hardness/lmnr-project-api-key and
+  # scorecards, in a UI at http://localhost:5667. `pnpm start` brings it up before the machine (and
+  # `docker compose --profile observe up -d` does by hand); it restarts with Docker. Create a project in the UI, put its API key in ~/.config/hardness/lmnr-project-api-key and
   # restart the machine. The lightweight upstream stack, without a queue: for one machine on one
   # computer. Its stores are its own (never the machine's Postgres). Everything binds to localhost;
   # the secrets below are local defaults you may override from .env. No LLM key: Laminar's AI
@@ -142,6 +143,7 @@ services:
   lmnr-postgres:
     image: postgres:16
     profiles: ["observe"]
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${LMNR_POSTGRES_USER:-lmnr}
       POSTGRES_PASSWORD: ${LMNR_POSTGRES_PASSWORD:-lmnr}
@@ -157,14 +159,20 @@ services:
   lmnr-clickhouse:
     image: clickhouse/clickhouse-server:26.5
     profiles: ["observe"]
+    restart: unless-stopped
+    # Inline configs (below), not bind mounts of files in this checkout: a container made from a worktree
+    # that is later removed, or from a checkout that moved, would otherwise never start again.
+    configs:
+      - source: lmnr-clickhouse-profiles
+        target: /etc/clickhouse-server/users.d/lmnr.xml
+      - source: lmnr-clickhouse-server
+        target: /etc/clickhouse-server/config.d/lmnr.xml
     environment:
       CLICKHOUSE_USER: ${LMNR_CLICKHOUSE_USER:-lmnr}
       CLICKHOUSE_PASSWORD: ${LMNR_CLICKHOUSE_PASSWORD:-lmnr}
     volumes:
       - lmnr-clickhouse-data:/var/lib/clickhouse/
       - lmnr-clickhouse-logs:/var/log/clickhouse-server/
-      - ./infra/laminar/clickhouse-profiles.xml:/etc/clickhouse-server/users.d/lmnr.xml:ro
-      - ./infra/laminar/clickhouse-server.xml:/etc/clickhouse-server/config.d/lmnr.xml:ro
     ulimits:
       nofile:
         soft: 262144
@@ -173,6 +181,7 @@ services:
   lmnr-quickwit:
     image: quickwit/quickwit:v0.9.1
     profiles: ["observe"]
+    restart: unless-stopped
     environment:
       QW_DATA_DIR: /quickwit/qwdata
     command: ["run"]
@@ -187,6 +196,7 @@ services:
   lmnr-app:
     image: ghcr.io/lmnr-ai/app-server
     profiles: ["observe"]
+    restart: unless-stopped
     depends_on:
       lmnr-postgres:
         condition: service_healthy
@@ -218,6 +228,7 @@ services:
   lmnr-frontend:
     image: ghcr.io/lmnr-ai/frontend
     profiles: ["observe"]
+    restart: unless-stopped
     depends_on:
       lmnr-postgres:
         condition: service_healthy
@@ -249,6 +260,50 @@ services:
       CLICKHOUSE_POSTGRES_SCHEMA: public
       AEAD_SECRET_KEY: ${LMNR_AEAD_SECRET_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
       QUICKWIT_SEARCH_URL: http://lmnr-quickwit:7280
+
+# What the ClickHouse image reads from users.d and config.d (Laminar's upstream settings: best-effort
+# datetime parsing, its own internal logs off or kept three days).
+configs:
+  lmnr-clickhouse-profiles:
+    content: |
+      <?xml version="1.0"?>
+      <clickhouse>
+          <profiles>
+              <default>
+                  <date_time_input_format replace="replace">best_effort</date_time_input_format>
+              </default>
+          </profiles>
+      </clickhouse>
+  lmnr-clickhouse-server:
+    content: |
+      <?xml version="1.0"?>
+      <clickhouse>
+          <!-- Disable internal telemetry that adds storage and I/O overhead on single-node deployments. -->
+          <trace_log remove="1"/>
+          <text_log remove="1"/>
+          <part_log remove="1"/>
+          <metric_log remove="1"/>
+          <asynchronous_metric_log remove="1"/>
+          <background_schedule_pool_log remove="1"/>
+          <query_metric_log remove="1"/>
+          <query_thread_log remove="1"/>
+          <query_views_log remove="1"/>
+          <session_log remove="1"/>
+          <crash_log remove="1"/>
+          <opentelemetry_span_log remove="1"/>
+          <zookeeper_log remove="1"/>
+          <blob_storage_log remove="1"/>
+          <processors_profile_log remove="1"/>
+          <asynchronous_insert_log remove="1"/>
+
+          <!-- Keep operator-facing logs for troubleshooting, but bound their disk usage. -->
+          <query_log>
+              <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+          </query_log>
+          <error_log>
+              <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+          </error_log>
+      </clickhouse>
 
 volumes:
   pgdata:

@@ -1,5 +1,6 @@
 // One designer run (design_spec, a11y_audit; phase 3 adds design_parity) with the design budget read before and after it, as Build's is (RFC 0013, Budget).
 // A spent budget starts no run: the card escalates `design_budget` and a person decides. Each run leaves one `design.run` row the budget counts.
+import { workingNow } from "../../domain/build-budget.ts";
 import type { DesignBudget } from "../../domain/design-budget.ts";
 import type { StageContext, StageResult } from "../ports.ts";
 
@@ -28,7 +29,7 @@ export function designBudgetEscalation(budget: DesignBudget): StageResult {
 export async function designRun(deps: DesignRunDeps, context: StageContext, pack: DesignPack, run: () => Promise<StageResult>): Promise<{ result: StageResult; spentAfter: boolean }> {
   const before = deps.budget ? await deps.budget(context.task.id) : null;
   if (before?.spent) return { result: designBudgetEscalation(before), spentAfter: true };
-  const now = deps.now ?? Date.now;
+  const now = deps.now ?? workingNow;
   const t0 = now();
   const result = await run();
   const t = result.usage?.tokens;

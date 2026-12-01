@@ -223,6 +223,8 @@ export const TestDesignAnswer = z.object({
   cases: z.array(TestCase).optional(),
   /** v2.2: scenarios from the criteria and the goal, in given/when/then, each tied to its criterion by id. */
   scenarios: z.array(AnswerScenario).optional(),
+  /** Earlier scenarios that no longer hold, by id, each with why. The machine keeps every earlier scenario that is neither here nor replaced. */
+  drops: z.array(z.object({ id: z.string(), reason: z.string() })).optional(),
 });
 
 /** build_tests: the test writer's answer. The machine checks the diff itself (every scenario's tag, only test files); `tests` is the writer's own list, for the board. */
@@ -325,13 +327,18 @@ export const VideoQaAnswer = z.object({
 });
 export type VideoQaAnswer = z.infer<typeof VideoQaAnswer>;
 
+/** How to reproduce a CI failure on the machine, as the investigator read it from the failing job's own steps. The machine validates it before anything runs it. */
+export const CiReproduce = z.object({ command: z.string().min(1).max(300), cwd: z.string().max(200) });
+export type CiReproduce = z.infer<typeof CiReproduce>;
+const CiFinding = Finding.extend({ reproduce: CiReproduce.optional() });
+
 export const CiWatchAnswer = z.object({
   kind: z.enum(["done", "escalated"]).optional(),
   verdict: z.enum(["fixable", "flake", "infra", "needs_debug", "green", "conflict_unresolvable"]),
   classification: z.enum(["test", "lint", "build", "flake", "infra", "drift", "conflict", "none"]),
   summary: z.string(),
   runUrl: z.string().nullable().optional(),
-  findings: z.array(Finding),
+  findings: z.array(CiFinding),
   requested: z.array(Requested).optional(),
   /** Why it escalated, when `kind` is "escalated". */
   escalation: EscalationReason.optional(),
@@ -516,8 +523,9 @@ export type QuestionCouncilAnswer = z.infer<typeof QuestionCouncilAnswer>;
 export const HelperAnswer = z.object({ answer: z.string(), findings: z.array(Finding).optional() });
 export type HelperAnswer = z.infer<typeof HelperAnswer>;
 
-/** What a delegated helper's run as a whole may spend at most; the parent's remaining turns and time cap it further. */
-export const HELPER_LIMITS = { maxTurns: 25, timeoutMs: 10 * MINUTE };
+/** What a delegated helper's run as a whole may spend at most. A helper has its own turns (they are not taken from what the stage's own agent has left,
+ *  which the agent has spent on reading by the time it asks), at most `maxCount` helpers start in one stage, and the stage's remaining time still caps each. */
+export const HELPER_LIMITS = { maxTurns: 25, timeoutMs: 10 * MINUTE, maxCount: 3 };
 
 /** What every pack has, whatever runs it: the machine reads the limits, the runner the rest. */
 interface PackBase {
@@ -829,12 +837,14 @@ const E2E_FAILURE_QUESTIONS: QuestionSet = {
 const CI_FAILURE_QUESTIONS: QuestionSet = {
   class: {
     type: "choice",
-    instructions: "What kind of failure is this red CI job? Judge from the job's name and the tail of its log: did the change break something, did something flaky or timing-dependent fail, did the infrastructure or the environment fail, or did the base branch move under the change?",
+    instructions:
+      "What kind of failure is this red CI job? Judge from the lines of its log that say why it failed, not from the job's name. A job called Summary, Status or Gate only reports other jobs: read the line that says what it checked. Ask in this order. First: does a rule the repository sets for its own code say no to this change: a test assertion, a build, type or lint error, or a quality gate such as a coverage threshold, a size limit or a lint limit? That is real, even when the job exits with a bare error line. Second: did a test hit a time limit or a timing bound, fail in a teardown or ordering race, or fail intermittently, in a file the change does not touch? That is flake. Third: did the machine running the job fail, not the code: a dead runner, no disk or memory, a registry or network error, a missing secret? That is infra. Fourth: did the base branch move? That is drift. If the log shows only that another job failed and no line says why, answer unclear.",
     criteria: {
-      real: "the change broke a test, a build or a lint rule; a fix in the code is needed",
-      flake: "a flaky or timing-dependent failure, likely to pass on a re-run",
-      infra: "the runner, a registry, the network, a quota or a service the job needs failed; nothing in the change can fix it",
+      real: "a rule the repository sets for its code failed: a test assertion, a build, type or lint error, or a quality gate (a coverage threshold, a size limit, a lint limit: 'thresholds not met', 'below minimum'); a fix in the code or the tests clears it",
+      flake: "a time limit or a timing bound ('timed out in 5000ms', 'expected 126 to be less than 100'), a teardown or ordering race (an error after the test environment was torn down: 'window is not defined'), or an intermittent failure in a test the change does not touch; likely to pass on a re-run",
+      infra: "the runner or the network failed, not the code: a dead or full runner (no disk, out of memory), a registry, DNS or 5xx error, a rate limit on the account, a missing secret, a cancelled workflow, a service the job needs that was down. A threshold or limit the repository itself defines is never infra",
       drift: "the base branch moved: a conflict, a stale lockfile or a base commit the change no longer fits",
+      unclear: "the log has no line that says why the job failed (only a summary job's 'failed'): the investigator reads the whole run",
     },
   },
 };

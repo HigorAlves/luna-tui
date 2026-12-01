@@ -1,12 +1,12 @@
 // Wires up which StageRunner serves which TaskState: the real agent packs (when a
 // credential and the runner image are available), the host-only runners that always run
 // for real, and the stub fallback.
-import { FACTORY_DEFAULTS, designSettings, parityBarOf } from "@hardness/contracts";
+import { FACTORY_DEFAULTS, PACKS, credentialOwner, designSettings, parityBarOf } from "@hardness/contracts";
 import { cardOf } from "../domain/card-fields.ts";
 import { designRefOf } from "../domain/design-ref.ts";
 import type { EvidencePack, QuestionsContext, ShipContext, TaskRoute, TaskState } from "@hardness/contracts";
 
-import type { CoverageSummary, Ledger, RunSummary } from "@hardness/contracts";
+import type { CheckSpec, CoverageSummary, Ledger, RunSummary } from "@hardness/contracts";
 
 import type { Config } from "../config.ts";
 import { type Credentials, machineCredentials, removeStaleCodexTemps } from "../adapters/credentials/index.ts";
@@ -38,6 +38,7 @@ import { setupRunner } from "../application/stages/setup.ts";
 import { mergeRunner } from "../application/stages/ship.ts";
 import { shipWatchRunner } from "../application/stages/ship-watch.ts";
 import { type ReviewLoop, type ShipDecide } from "../application/stages/ship-fixes.ts";
+import { withBaseMerge } from "../application/stages/base-merge.ts";
 import { mergeRound } from "../application/stages/ship-merge.ts";
 import type { DeliverDeps } from "../application/stages/deliver.ts";
 import { type ShipMonitorDeps, shipMonitor } from "../application/stages/ship-monitor.ts";
@@ -53,7 +54,10 @@ import { homedir } from "node:os";
 import { repoSecrets } from "../adapters/credentials/repo-secrets.ts";
 import { PACKAGE_MANAGER_CONFIG, configFilesChanged } from "../application/install.ts";
 import { InstallFailedError, type InstallInput, type InstallOutcome, ensureInstalled } from "../application/install.ts";
-import { checkGit } from "../adapters/git/helper.ts";
+import { checkGit, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "../adapters/git/helper.ts";
+import { pickEngine } from "../application/engine.ts";
+import { type Grouping, withWriters, writerRoom } from "../application/stages/parallel-build.ts";
+import { groupsOf, independent, remaining } from "../domain/step-groups.ts";
 import { removeNestedRepositories } from "../adapters/git/machine-repo.ts";
 import { removeDiffFiles, writeDiffFiles } from "../application/stages/review-diff-files.ts";
 import { ensureClone, inUseClones, isClone, localPrDiff, ownCommitsSince, removeClone, reviewClone, syncPrHead } from "../adapters/git/clone.ts";
@@ -65,7 +69,11 @@ import { type Trust, trustOf } from "../domain/trust.ts";
 import { runtimeChecker } from "../adapters/docker/runtimes.ts";
 import { seccompChecker } from "../adapters/docker/seccomp.ts";
 import { randomUUID } from "node:crypto";
-import { execInSandbox, imageExists, imageId, imageLabel, removeLeftoverContainers, runSandbox, sandboxExecutor, setSecretsRoot } from "../adapters/docker/docker.ts";
+import { resizeContainer } from "../adapters/docker/resize.ts";
+import { holdingSlot } from "../application/checks-slots.ts";
+import { runSlots } from "../application/run-slots.ts";
+import { execInSandbox, imageExists, imageId, imageLabel, readHostCapacity, hostCapacity, removeLeftoverContainers, removeVerifyCacheVolumes, runSandbox, sandboxExecutor, setHostCapacity, setSecretsRoot } from "../adapters/docker/docker.ts";
+import { setCardCacheRemover } from "../application/worktree-release.ts";
 import { removeLeftoverApps } from "../adapters/docker/app.ts";
 import { openCardNetwork, openPlainNetwork, removeLeftoverNetworks } from "../adapters/docker/egress.ts";
 import { startServices } from "../adapters/docker/services.ts";
@@ -78,11 +86,13 @@ import { keepFolder } from "../application/kept-sandboxes.ts";
 import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "../adapters/git/clone.ts";
 import { at } from "../adapters/git/machine-repo.ts";
 import { repoPrivateOf } from "../application/design-publish.ts";
-import { HOST_GIT, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "../adapters/git/worktree.ts";
+import { HOST_GIT, probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "../adapters/git/worktree.ts";
 import { checkpointPush } from "../application/stages/checkpoint.ts";
 import { judgeRedCheck } from "../application/stages/build-watch.ts";
-import { runChecks, runSweep } from "../application/stages/sweep.ts";
+import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "../application/stages/sweep.ts";
 import { confirmOnBase } from "../application/stages/sweep-baseline.ts";
+import { baseAnswerStore } from "../adapters/fs/base-answer-store.ts";
+import { ensurePrepared, withPrepare } from "../application/prepare.ts";
 import { noIdentityDetail } from "../application/env-broken.ts";
 import { rmSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
@@ -90,6 +100,7 @@ import { basename, join, resolve, sep } from "node:path";
 import { readRegularFile } from "../adapters/fs/bounded.ts";
 import { testExcerpt } from "../domain/test-excerpt.ts";
 import { readRepoCommands } from "../application/repo-commands.ts";
+import { reproduceChecksOf, withReproduce } from "../application/reproduce-checks.ts";
 import { buildTestsStep } from "../application/stages/build-tests.ts";
 import { exec } from "../adapters/process/exec.ts";
 import { type GitHub, noTokenGitHub } from "../application/github.ts";
@@ -117,6 +128,8 @@ export interface RealStagesResult {
   /** The verifying stage's review pack, or null when agents are off; `main.ts` passes this
    *  straight into `verifyRunner({ runPack: verifyPack, ... })`. */
   verifyPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) => Promise<StageResult>) | null;
+  /** The card's CI-reproduce checks (`reproduceChecksOf`), which `main.ts` adds to Verify's list for each run; none when stages are stubs. */
+  reproduceChecks: (context: StageContext) => Promise<CheckSpec[]>;
   /** Runs a project's checks inside the runner image; null when stages are stubs. */
   checksExec: ReturnType<typeof sandboxExecutor> | null;
   /** Where a luna.yaml is proven: a throwaway clone and the browser run's app start; null when stages are stubs. */
@@ -146,7 +159,7 @@ export interface ImageEventSink {
 }
 
 /** Every stage a stub: what `buildRealStages` returns when it cannot run agents, with the reason (null for `MACHINE_AGENTS=off`, which is a choice). */
-const stubbed = (stubReason: string | null): RealStagesResult => ({ stubReason, real: {}, verifyPack: null, checksExec: null, proofRig: null, agentDeps: null, shipGateProbe: null, compliance: null, docsDrift: null });
+const stubbed = (stubReason: string | null): RealStagesResult => ({ stubReason, real: {}, verifyPack: null, reproduceChecks: async () => [], checksExec: null, proofRig: null, agentDeps: null, shipGateProbe: null, compliance: null, docsDrift: null });
 
 /** Real agents for Triage and Implementer when everything they need is there; stubs otherwise. */
 export async function buildRealStages(
@@ -253,6 +266,10 @@ export async function buildRealStages(
   const secrets = repoSecrets({ home: homedir() });
   // The secret files of a check, a seed, a deploy and the app live under the state dir (the host daemon mounts them, also when the machine is a container); a killed machine leaves none behind.
   setSecretsRoot(join(config.stateDir, "run-secrets"));
+  // What the Docker host has, read once: no container is asked for more than it can give (docker.ts `sandboxLimits`). Unread, every size stays as asked.
+  setHostCapacity(await readHostCapacity());
+  // Verify's own check cache volumes go with their card's workspace.
+  setCardCacheRemover((cardPath) => removeVerifyCacheVolumes(cardPath));
   rmSync(join(config.stateDir, "run-secrets"), { recursive: true, force: true });
   // ... the real token or a secret file a killed run left in its own folder goes too, but in recover(), which knows which runs still have a container.
   const sandboxChecks = sandboxExecutor({
@@ -267,28 +284,36 @@ export async function buildRealStages(
     },
   });
   // The machine installs from the lockfile before a stage that writes, and before a check on a card's workspace (Verify's fresh one included).
-  const install = (input: InstallInput): Promise<InstallOutcome> =>
+  const installOnly = (input: InstallInput): Promise<InstallOutcome> =>
     ensureInstalled({ stateDir: config.stateDir, policies, containerEnvOf, repoImages, imageId, lockfilesAt, nestedLockfilesAt, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles, configChanged: (i) => configFilesChanged({ cardBlobs: (w, c, names) => lockfilesAt(w, c, names), userBlobs: (r, c, names) => blobsAtRepo(r, c, names), baseOf: (w, r) => branchBase(w, r) }, i) }, input);
+  // After a successful install, the repository's own `sandbox.prepare` commands run once in the same clone (application/prepare.ts); none set, nothing runs.
+  const install = withPrepare(installOnly, (input) => ensurePrepared({ stateDir: config.stateDir, policies, containerEnvOf, repoImages, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles }, input));
   const installFor = async (options: { repoPath?: string; cwd?: string; trust?: Trust; signal?: AbortSignal }): Promise<void> => {
     if (options.repoPath && options.cwd && isClone(options.cwd)) {
       const installed = await install({ taskId: "_checks", repoPath: options.repoPath, workspace: options.cwd, commit: await headCommit(options.cwd), ...(options.trust ? { trust: options.trust } : {}), ...(options.signal ? { signal: options.signal } : {}) });
       if (!installed.ok) throw new InstallFailedError(installed.detail);
     }
   };
+  // The host's run slots (RFC 0014, `MACHINE_RUN_SLOTS`): one keeper for every Build container and every command of the machine's own checks.
+  const slotKeeper = runSlots({ slots: config.runSlots });
+  const slotOf = (options: { cwd?: string; repoPath?: string; timeoutMs?: number; signal?: AbortSignal }) => ({ card: options.cwd ?? options.repoPath ?? "checks", ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}), ...(options.signal ? { signal: options.signal } : {}) });
   const checksExec: typeof sandboxChecks = Object.assign(
-    async (command: string, args: string[], options: Parameters<typeof sandboxChecks>[2] = {}) => {
-      await installFor(options);
-      return sandboxChecks(command, args, options);
-    },
+    // Each command of the machine's own checks (a sweep step, a Verify check, the base comparison, the merge round's check, an install in a clean copy) holds one slot, install included.
+    (command: string, args: string[], options: Parameters<typeof sandboxChecks>[2] = {}) =>
+      holdingSlot(slotKeeper, slotOf(options), async () => {
+        await installFor(options);
+        return sandboxChecks(command, args, options);
+      }),
     {
       // A pass of checks shares one set of services; each check still installs first, as above.
       session: async (opened: Parameters<typeof sandboxChecks.session>[0]) => {
         const session = await sandboxChecks.session(opened);
         return {
-          exec: async (command: string, args: string[], options: Parameters<typeof session.exec>[2] = {}) => {
-            await installFor(options);
-            return session.exec(command, args, options);
-          },
+          exec: (command: string, args: string[], options: Parameters<typeof session.exec>[2] = {}) =>
+            holdingSlot(slotKeeper, slotOf(options), async () => {
+              await installFor(options);
+              return session.exec(command, args, options);
+            }),
           close: session.close,
         };
       },
@@ -352,6 +377,9 @@ export async function buildRealStages(
     image: config.runnerImage,
     ...(egress ? { egress } : {}),
     install,
+    hostCapacity,
+    // A Build container's commands hold a lease in the same keeper, and the container is raised and lowered by `docker update` through the id this machine recorded for it.
+    runSlots: { keeper: slotKeeper, resize: (container: string, size: { cpu: number; memoryGb: number }) => resizeContainer(container, size, { host: hostCapacity() }) },
     secrets,
     repoImages,
     imageId,
@@ -387,6 +415,13 @@ export async function buildRealStages(
   const publishByPolicy = publishChosen(async (repoPath) => (await policies.for(repoPath)).factory.evidence.storage);
   const saveEvidence = (taskId: string, pack: EvidencePack) => evidenceDeps.save(taskId, { evidence: pack });
   const evidenceStore = new EvidenceStore(config.stateDir);
+  /** The card's CI-reproduce checks (`reproduceChecksOf`): from the machine's stored ci_watch result, checked again against the repository's own commands, one `ci.reproduce_dropped` event for each that no longer validates. */
+  const reproduceFor = (context: StageContext) =>
+    reproduceChecksOf(
+      { latest: (taskId) => evidenceDeps.latestFinish(taskId, "ci_watch"), commands: async (repoPath) => readRepoCommands(repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)) },
+      context.task,
+      async (kind, payload) => void (await context.emit?.(kind, payload).catch(() => {})),
+    );
   /** The project's checks over what changed since `since` (a commit the machine read): luna.yaml's list, no review pack. */
   const deltaChecks = (context: StageContext, since: string, base?: string) =>
     verifyRunner({
@@ -423,11 +458,45 @@ export async function buildRealStages(
   };
   // The docs-drift note runs beside Verify's review, on every repo that has docs.
   const docsDrift: DocsDriftDeps = { run: (subContext, drift) => runAgent(deps, subContext, "docs_drift", { docsDrift: drift }) };
+  // How a plan's steps fall into groups (RFC 0014).
+  const stepGrouping: Grouping = { groupsOf, remaining, independent };
+  // Build's parallel phase (parallel-build.ts) around the ordinary implementing run.
+  const buildWithWriters = (implement: Parameters<typeof withWriters>[0]) =>
+    withWriters(implement, {
+      settings: async (repoPath) => {
+        const { build } = (await policies.for(repoPath)).factory;
+        return { writers: build.writers, parallelMinSteps: build.parallel_min_steps };
+      },
+      grouping: stepGrouping,
+      room: async ({ task, engine }, writers) => {
+        if (await deps.gitProblem?.().catch(() => "unknown")) return { writers: 1, why: "git_too_old" };
+        const policy = await policies.for(task.repoPath);
+        const runs = engine ?? (await pickEngine(deps.credentials, PACKS.implementing, task.stages ?? null, policy.engines, task.repoPath)).engine;
+        const { writing } = policy.factory.sandbox;
+        // A Codex login is held by one run at a time: a second writer would wait for the first.
+        return writerRoom({ writers, size: sandboxSizeOf(policy, trustOf(task)), host: hostCapacity(), writing: writing.cpu !== null || writing.memory_gb !== null, exclusiveLogin: credentialOwner(runs) === "codex" });
+      },
+      ledger: async (taskId) => (await history?.(taskId))?.ledger ?? null,
+      identity: gitIdentity,
+      runWriter: (context, extra) => runAgent(deps, context, "implementing", extra),
+      workspaces: helperWorkspace,
+      git: { tip: headCommit, dirty: dirtyFiles, isAncestor, takeHelperCommits, pickOnto, landPicked, settleLanding, dropHelperRefs },
+      landed: async (context) => {
+        const { repoPath, worktreePath, branch } = context.task;
+        if (!repoPath || !worktreePath || !branch) return;
+        const shown = await publishBranch(repoPath, worktreePath, branch);
+        if (!shown.ok) await context.note?.(shown.note).catch(() => {});
+        await checkpointPush({ exec, branch, cwd: worktreePath, follows: "green", signal: context.signal, tip: () => headCommit(worktreePath), ...(context.emit ? { emit: context.emit } : {}), ...(context.note ? { note: context.note } : {}) });
+      },
+    });
+  // What each card's sweeps found, by commit and check set: a round that ends on a commit already swept is answered from it.
+  const sweepMemories = sweepMemoriesOf();
   const real: Partial<Record<TaskState, StageRunner>> = {
     ...agents,
     // Build: a tests step (one failing, tagged test per scenario, committed by the machine) runs before the implementer.
     implementing: buildTestsStep({
-      implement: (context, extra) => runAgent(deps, context, "implementing", extra),
+      // The command a CI finding of this card reproduced with is one more check of its Build: it failed in CI and must pass (listed in Build's input, run by the sweep).
+      implement: buildWithWriters(async (context, extra) => runAgent(deps, context, "implementing", { ...extra, ...(await reproduceFor(context).then((checks) => (checks.length > 0 ? { reproduceChecks: checks } : {}))) })),
       runWriter: (context, extra) => runAgent(deps, context, "build_tests", extra.plan ? { plan: extra.plan } : {}),
       judgeRed: async (check, repoPath, waive) => {
         const policy = repoPath ? await policies.for(repoPath) : null;
@@ -445,10 +514,13 @@ export async function buildRealStages(
       sweep: async (context) => {
         const { task } = context;
         if (!task.worktreePath || !task.repoPath) return { status: "skipped", ran: [], failed: [], note: "there was no worktree to sweep" };
+        // Read once per sweep from the machine's stored ci_watch result and checked again now: the sweep and its base comparison see the same list.
+        const reproduced = await reproduceFor(context);
         const onBlocked = (_check: string, rows: Parameters<typeof blockedPayloads>[0]) => void Promise.all(blockedPayloads(rows, "check").map((payload) => context.emit?.("sandbox.egress_blocked", payload))).catch(() => {});
         const swept = await runSweep(
           {
             exec: checksExec,
+            host: hostCapacity,
             gitIdentity,
             changedPaths: changedPaths,
             impact: async (repoPath, files) => {
@@ -457,11 +529,17 @@ export async function buildRealStages(
             },
             policy: async (repoPath) => {
               const policy = await policies.for(repoPath);
-              return { checks: policy.checks, services: policy.services, wholeSuiteMinutes: policy.factory.build.regression_full_suite_minutes };
+              return { checks: withReproduce(policy.checks, reproduced), services: policy.services, wholeSuiteMinutes: policy.factory.build.regression_full_suite_minutes };
             },
           },
-          { worktree: task.worktreePath, repoPath: task.repoPath, trust: trustOf(task), signal: context.signal, env: process.env, onBlocked },
+          { worktree: task.worktreePath, repoPath: task.repoPath, trust: trustOf(task), signal: context.signal, env: process.env, onBlocked, reuse: { head: await headCommit(task.worktreePath).catch(() => `unknown-${Date.now()}`), memory: sweepMemories.for(task.id), run: context.runId } },
         );
+        // What the sweep ends as for this commit is remembered below, after the base comparison; a sweep that was only answered from memory is not run or remembered again.
+        const remember = (outcome: SweepOutcome): SweepOutcome => {
+          if (swept.key && !swept.reused && outcome.status !== "skipped" && !outcome.aborted && !outcome.escalated && !outcome.missingTool && !outcome.environmental?.length) sweepMemories.for(task.id).remember(swept.key, outcome, context.runId);
+          return outcome;
+        };
+        if (swept.reused) return swept;
         // The sweep's full log (each command, its exit and output) goes in the run's folder: a failure Build cannot read is still on record (DISC-53).
         if (swept.log?.length) {
           const dir = join(config.stateDir, "runs", context.runId);
@@ -469,20 +547,26 @@ export async function buildRealStages(
         }
         // A failing check is asked again on the base, in a fresh clone the machine installs: one that fails there the same way is the repository's
         // own and does not block Build (sweep-baseline.ts).
-        if (swept.status !== "failed" || !task.branch) return swept;
+        if (swept.status !== "failed" || !task.branch) return remember(swept);
         const policy = await policies.for(task.repoPath);
         const worktree = task.worktreePath;
         const repoPath = task.repoPath;
         const branch = task.branch;
         const confirmed = await confirmOnBase(swept, {
-          checks: policy.checks ?? [],
+          checks: withReproduce(policy.checks, reproduced) ?? [],
+          // What the base answered is kept on the machine's disk and shared with Verify's comparison (adapters/fs/base-answer-store.ts).
+          answers: {
+            cache: baseAnswerStore(config.stateDir).forRepo(repoPath),
+            image: (await repoImages.ensure(repoPath, undefined, task.id).catch(() => null))?.image ?? "",
+            onAnswer: (answer) => void context.emit?.("build.base_answer", answer).catch(() => {}),
+          },
           base: () => branchBase(worktree, repoPath),
           clone: (sha) => hostBaselineWorkspace.clone(worktree, branch, `${context.runId}-sweepbase`, sha),
           remove: (path) => hostBaselineWorkspace.remove(path),
           run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: process.env, services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
         });
         if ("redOnBase" in confirmed && confirmed.redOnBase?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase, base: confirmed.base ?? null }).catch(() => {});
-        return confirmed;
+        return remember(confirmed);
       },
       checkpoint: async (context, worktree, follows) => {
         if (!context.task.branch) return;
@@ -559,6 +643,8 @@ export async function buildRealStages(
       runPack: (context, ci) => runAgent(deps, context, "ci_watch", { ci }),
       // A conflict the rebase cannot settle goes to the same merge round Deliver uses (declared below, called later).
       resolveConflicts: (context, input) => resolveConflicts!(context, input),
+      // A finding's `reproduce` is checked against the repository's own commands, read from the user's checkout (never the card's folder).
+      reproduceCommands: async (repoPath) => readRepoCommands(repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)),
       // What kind of red it is is a typed decision (ci_failure_class), bound late like the other decisions; the investigator is asked for the fix only for a real failure.
       get decide() {
         return verifyDecisions?.decide ?? null;
@@ -775,7 +861,19 @@ export async function buildRealStages(
   };
   const resolveConflicts: DeliverDeps["resolveConflicts"] = (context, input) =>
     mergeRound({ github, loop: reviewLoop, policies, evidence: { load: evidenceDeps.load, save: saveEvidence, publish: publishByPolicy, store: evidenceStore }, stateDir: config.stateDir }, context, input);
-  return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, checksExec, proofRig, shipGateProbe: shipGateProbe({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
+  // The end of Build: a branch that conflicts with its base is merged now, so Verify proves the merged tree (`withBaseMerge`). The default branch is GitHub's answer for the slug.
+  if (real.implementing) {
+    real.implementing = withBaseMerge(real.implementing, {
+      probe: async (context) => {
+        const { worktreePath, repoPath } = context.task;
+        const slug = worktreePath ? await originSlugOf(worktreePath) : null;
+        if (!worktreePath || !slug) return null;
+        return probeBaseConflict(exec, worktreePath, repoPath ?? worktreePath, () => github.defaultBranch(slug).catch(() => null));
+      },
+      mergeRound: (context, input) => resolveConflicts!(context, { ...input, slug: input.slug }),
+    });
+  }
+  return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, reproduceChecks: reproduceFor, checksExec, proofRig, shipGateProbe: shipGateProbe({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
 }
 
 /** Packs on demand (`POST /runs`): on whenever agents are, off (undefined, the route's 503) only

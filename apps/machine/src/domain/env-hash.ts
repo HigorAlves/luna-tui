@@ -5,6 +5,10 @@ import { createHash } from "node:crypto";
 /** The lockfile names the machine reads (npm, pnpm, yarn, bun, Cargo, Go, Poetry, uv, Pipfile, Gemfile, composer). */
 export const LOCKFILES = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock", "Cargo.lock", "go.sum", "poetry.lock", "uv.lock", "Pipfile.lock", "Gemfile.lock", "composer.lock"] as const;
 
+/** The files a dependency install reads: a lockfile, a package manifest or a package manager's config. */
+export const MANIFESTS = new Set<string>([...LOCKFILES, "package.json", "pnpm-workspace.yaml", ".yarnrc.yml", ".yarnrc", ".npmrc", "Cargo.toml", "go.mod", "pyproject.toml", "Pipfile", "Gemfile", "composer.json"]);
+export const installReads = (path: string): boolean => MANIFESTS.has(path.split("/").at(-1) ?? "") || /(^|\/)requirements[^/]*\.txt$/.test(path);
+
 export interface EnvInputs {
   image: string;
   lockfiles: Record<string, string>;

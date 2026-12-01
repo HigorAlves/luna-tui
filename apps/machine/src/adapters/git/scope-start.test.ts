@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
 
 import { ensureClone, hostBaselineWorkspace, hostFreshWorkspace, removeCardSiblings } from "./clone.ts";
 import { configureMachineRepos, machineGitDir } from "./machine-repo.ts";
-import { BASE_REF, reformattedSince, scopeStartOf } from "./worktree.ts";
+import { exec } from "../process/exec.ts";
+import { BASE_REF, probeBaseConflict, reformattedSince, scopeStartOf } from "./worktree.ts";
 
 const ID = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...ID, ...args], { encoding: "utf8" }).trim();
@@ -67,6 +68,65 @@ describe("where Build's scope starts once the base was merged into the branch", 
     wgit(c.workspace.path, "rebase", "-q", tip);
     wgit(c.workspace.path, "update-ref", BASE_REF, tip);
     expect(await scopeStartOf(c.workspace.path, c.repo, c.start)).toBe(tip);
+  });
+});
+
+describe("a merge at the end of Build, before Verify", () => {
+  const moveMain = (c: Awaited<ReturnType<typeof card>>, file: string, text: string) => {
+    writeFileSync(join(c.repo, file), text);
+    git(c.repo, "add", "-A");
+    git(c.repo, "commit", "-q", "-m", "main moves");
+    git(c.repo, "push", "-q", "origin", "main");
+  };
+  const probe = (c: Awaited<ReturnType<typeof card>>) => probeBaseConflict(exec, c.workspace.path, c.repo, async () => "main");
+
+  it("finds no conflict when the base moved in other files, and none when the branch already holds the base", async () => {
+    const c = await card();
+    expect(await probe(c)).toMatchObject({ name: "main", conflicts: false });
+    moveMain(c, "elsewhere.txt", "x\n");
+    const moved = await probe(c);
+    expect(moved).toMatchObject({ name: "main", conflicts: false });
+    wgit(c.workspace.path, "merge", "-q", "--no-ff", "-m", "merge", moved!.tip);
+    expect(await probe(c)).toMatchObject({ tip: moved!.tip, conflicts: false });
+  });
+
+  it("finds a conflict with the base's tip without touching the card's folder or branch", async () => {
+    const c = await card();
+    writeFileSync(join(c.workspace.path, "a.txt"), "the card's line\n");
+    wgit(c.workspace.path, "commit", "-q", "-am", "feat: a");
+    const head = wgit(c.workspace.path, "rev-parse", "HEAD");
+    moveMain(c, "a.txt", "the base's line\n");
+    const found = await probe(c);
+    expect(found).toMatchObject({ name: "main", conflicts: true });
+    expect(wgit(c.workspace.path, "rev-parse", "HEAD")).toBe(head);
+    expect(wgit(c.workspace.path, "status", "--porcelain")).toBe("");
+  });
+
+  it("measures the scope from the merge made at the end of Build: the card's later work is its own, the base's files and the resolution of the conflict are not a second change", async () => {
+    const c = await card();
+    writeFileSync(join(c.workspace.path, "a.txt"), "the card's line\n");
+    wgit(c.workspace.path, "commit", "-q", "-am", "feat: a");
+    moveMain(c, "a.txt", "the base's line\n");
+    moveMain(c, "develop-only.txt", "base\n");
+    const found = (await probe(c))!;
+    // The merge round's result: one merge commit with the conflict resolved, and the base recorded; then Build runs again and adds a file.
+    try {
+      wgit(c.workspace.path, "merge", "--no-ff", "--no-commit", found.tip);
+    } catch {
+      // the conflict is what the round resolves
+    }
+    writeFileSync(join(c.workspace.path, "a.txt"), "the card's line, with the base's\n");
+    wgit(c.workspace.path, "add", "-A");
+    wgit(c.workspace.path, "commit", "-q", "-m", `Merge main into card`);
+    wgit(c.workspace.path, "update-ref", BASE_REF, found.tip);
+    writeFileSync(join(c.workspace.path, "later.ts"), "export const y = 2\n");
+    wgit(c.workspace.path, "add", "-A");
+    wgit(c.workspace.path, "commit", "-q", "-m", "feat: later");
+    const from = await scopeStartOf(c.workspace.path, c.repo, c.start);
+    const names = wgit(c.workspace.path, "diff", "--name-only", from, "HEAD").split("\n").filter(Boolean);
+    expect(names).toEqual(["a.txt", "impl.ts", "later.ts"]);
+    expect(names).not.toContain("develop-only.txt");
+    expect(names).not.toContain("scenario.test.ts");
   });
 });
 

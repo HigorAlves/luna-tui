@@ -9,7 +9,7 @@ import { PrAddressAnswer, type CheckSpec, type EvidencePack } from "@hardness/co
 import { at } from "../../adapters/git/machine-repo.ts";
 import { BASE_REF, HOST_GIT, type GitExec } from "../../adapters/git/worktree.ts";
 import { exec as realExec } from "../../adapters/process/exec.ts";
-import { LOCKFILES } from "../../domain/env-hash.ts";
+import { installReads } from "../../domain/env-hash.ts";
 import { postable } from "../../domain/postable.ts";
 import { messageOf } from "../github.ts";
 import type { StageContext, StageResult } from "../ports.ts";
@@ -29,7 +29,8 @@ const GATE_CHECK = /lint|type-?check|tsc|format|fmt|prettier|eslint|biome/i;
 
 export interface MergeInput {
   slug: string;
-  number: number;
+  /** The PR's number; null before the card has one (the end of Build): nothing is read from the PR and nothing is pushed, the merge stays on the card. */
+  number: number | null;
   /** The base's tip, a sha the machine read from its own fetch (never a name from the PR), and how to call it. */
   base: { sha: string; name: string };
   /** Names the sub-runs. */
@@ -41,10 +42,6 @@ export type MergeOutcome =
   | { ok: true; head: string; resolved: string[]; result: StageResult }
   | { ok: false; result: StageResult };
 
-/** The files a dependency install reads: a lockfile, a package manifest or a package manager's config. */
-const MANIFESTS = new Set<string>([...LOCKFILES, "package.json", "pnpm-workspace.yaml", ".yarnrc.yml", ".yarnrc", ".npmrc", "Cargo.toml", "go.mod", "pyproject.toml", "Pipfile", "Gemfile", "composer.json"]);
-const installReads = (path: string): boolean => MANIFESTS.has(path.split("/").at(-1) ?? "") || /(^|\/)requirements[^/]*\.txt$/.test(path);
-
 /** Merges `input.base` into the card's branch, resolving any conflict with the `addressing` pack; see the file's head. */
 export async function mergeRound(deps: FixDeps, context: StageContext, input: MergeInput): Promise<MergeOutcome> {
   const { task } = context;
@@ -55,15 +52,23 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
   const run: GitExec = deps.loop.exec ?? realExec;
   const before = await headOfWorktree(run, wt);
   if (!before) return { ok: false, result: escalated("the worktree's head could not be read") };
-  const remote = await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
+  const remote = input.number === null ? null : await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
   if (remote && remote !== before) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the merge would start from an old head`, "head_moved") };
 
   const fresh = deps.loop.fresh ? await deps.loop.fresh.make(wt, branch, `${context.runId}-merge-${input.label}`) : null;
   const work = fresh?.path ?? wt;
   const git = (...args: string[]) => run("git", [...HOST_GIT, ...at(work), ...args]);
   const ctxWork: StageContext = fresh ? { ...context, task: { ...task, worktreePath: fresh.path } } : context;
+  const keptRef = `refs/luna/merge/${input.base.sha}`;
+  /** The newest merge commit that holds a resolution: kept when the round fails, so the next round starts from it instead of resolving the same conflicts again. */
+  let resolution: string | null = null;
   const stop = async (result: StageResult): Promise<MergeOutcome> => {
     await git("merge", "--abort").catch(() => {});
+    if (resolution) {
+      // Both repositories are the machine's own: the fresh clone's objects come into the card's through a fetch with every object checked, never a folder a container wrote.
+      if (fresh) await deps.loop.fresh!.keepResolution?.(wt, fresh.path, resolution, keptRef).catch(() => false);
+      else await run("git", [...HOST_GIT, ...at(wt), "update-ref", keptRef, resolution]).catch(() => {});
+    }
     if (fresh) await deps.loop.fresh!.keep?.(fresh.path, task.id, context.runId);
     else await resetTo(run, work, before).catch(() => {});
     return { ok: false, result };
@@ -72,6 +77,11 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
   let pr: Awaited<ReturnType<typeof gatherPr>> | null = null;
   const readPr = async (): Promise<StageResult | null> => {
     if (pr) return null;
+    if (input.number === null) {
+      // No PR yet: the pack is told about the branch and its base, nothing more.
+      pr = { repo: input.slug, number: 0, url: "", title: `Merge ${input.base.name} into ${branch}`, body: null, author: "machine", baseRef: input.base.name, headRef: branch };
+      return null;
+    }
     try {
       pr = await gatherPr(deps.github, input.slug, input.number);
       return null;
@@ -105,12 +115,24 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
     return null;
   };
 
+  // A resolution a failed round kept for this head and this base: its merge commit has them as its parents, or it is not this round's.
+  const kept = await (async (): Promise<string | null> => {
+    const sha = fresh ? await deps.loop.fresh!.takeResolution?.(wt, fresh.path, keptRef).catch(() => null) : (await run("git", [...HOST_GIT, ...at(wt), "rev-parse", "--verify", "--quiet", `${keptRef}^{commit}`])).stdout.trim();
+    if (!sha || !SHA.test(sha)) return null;
+    const parents = (await git("rev-list", "--parents", "-n", "1", sha)).stdout.trim().split(" ").slice(1);
+    return parents.length === 2 && parents[0] === before && parents[1] === input.base.sha ? sha : null;
+  })();
+
   const merged = await git("merge", "--no-ff", "--no-commit", "--no-verify", input.base.sha);
   const conflicted = (await git("diff", "--name-only", "-z", "--diff-filter=U")).stdout.split("\0").filter(Boolean);
   if (merged.code !== 0 && conflicted.length === 0) return stop(escalated(`merging ${input.base.name} into the branch failed: ${postable((merged.stderr || merged.stdout).trim(), 300)}`));
 
   let resolvedTree: string;
-  if (conflicted.length === 0) {
+  if (kept) {
+    // The same merge as before: the files it conflicted on are known from the merge above, the resolution is the kept commit's tree.
+    await git("merge", "--abort").catch(() => {});
+    resolvedTree = (await git("rev-parse", `${kept}^{tree}`)).stdout.trim();
+  } else if (conflicted.length === 0) {
     resolvedTree = (await git("write-tree")).stdout.trim();
   } else {
     // The markers are committed on a temporary tip the pack starts from (its own git sees only commits); this commit never ships.
@@ -204,6 +226,7 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
   await git("merge", "--abort").catch(() => {});
   await git("update-ref", `refs/heads/${branch}`, final);
   await git("reset", "--hard", "--quiet", final);
+  resolution = final;
 
   // The project's checks run on exactly what will be pushed.
   // A red check is asked again on the base's own tip and on the branch's head from before the merge: a failure either already had is not the
@@ -219,6 +242,7 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
     const repaired = await repairRound(checked, rounds);
     if ("stop" in repaired) return stop(repaired.stop);
     final = repaired.final;
+    resolution = final;
     checked = repaired.checked;
   }
   if (checked.outcome === "escalated" && checked.detail?.red_on_base === true) {
@@ -226,17 +250,22 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
   }
   if (checked.outcome !== "pass") return stop(escalated(`the checks failed after merging ${input.base.name}${rounds > 0 ? ` and ${rounds} round${rounds === 1 ? "" : "s"} with the pack did not fix them` : ""}: ${failureGist(String(checked.detail?.error ?? checked.detail?.reason ?? checked.detail?.summary ?? checked.outcome), 300)}`, "other", { findings: checked.detail?.findings ?? checked.findings ?? [] }));
 
-  const remoteNow = await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
+  const remoteNow = input.number === null ? null : await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
   if (remoteNow && remoteNow !== before) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the merge was checked; nothing was pushed`, "head_moved"));
   if (fresh) {
     const back = await deps.loop.fresh!.bringBack(wt, fresh.path, branch, before);
     if (!back.ok) return stop(escalated(`the merge could not be brought back to the card: ${postable(back.reason ?? "unknown", 300)}; nothing was pushed`));
   }
-  const pushError = await pushBranch(run, branch, wt);
-  if (pushError) return stop(escalated(pushError));
-  // The merge shows in the user's repository only now, from the card's own workspace: the pack's temporary commit (the markers) never does.
-  await showPushed(context, task.repoPath ?? null, wt, branch);
+  // With no PR yet nothing is pushed: Deliver pushes the branch when it opens one.
+  if (input.number !== null) {
+    const pushError = await pushBranch(run, branch, wt);
+    if (pushError) return stop(escalated(pushError));
+    // The merge shows in the user's repository only now, from the card's own workspace: the pack's temporary commit (the markers) never does.
+    await showPushed(context, task.repoPath ?? null, wt, branch);
+  }
   if (fresh) await deps.loop.fresh!.remove(fresh.path);
+  // The merge landed: what a failed round kept is spent.
+  await run("git", [...HOST_GIT, ...at(wt), "update-ref", "-d", keptRef]).catch(() => {});
   // The card's base is the base it merged: its scope and its diffs are measured from there from now on.
   await run("git", [...HOST_GIT, ...at(wt), "update-ref", BASE_REF, input.base.sha]);
 

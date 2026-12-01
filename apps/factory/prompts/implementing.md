@@ -28,7 +28,7 @@ Slices (in order; seed the ledger from these):
 
 {{context.sweepFailures}}
 
-{{context.delegation}}
+{{context.delegation}}{{context.writer}}{{context.writer.locked}}
 
 {{plan.fallback}}
 
@@ -52,7 +52,7 @@ When it is fresh, follow the `code-discovery` skill: query it with `graphify <ve
 ## Repo checks (from luna.yaml)
 {{context.checks}}
 
-These are the suite: "the full suite" and "lint/type-check if configured" below mean these lines, run from the directory named. A check scoped to paths you did not touch may be skipped.
+These are the suite: "the full suite" and "lint/type-check if configured" below mean these lines, run from the directory named. A check scoped to paths you did not touch may be skipped. A check whose name starts with `ci: ` is a command that failed in CI for this card: it must pass, so run it and fix what it reports; never skip it.
 
 ## What to do
 {{context.docsOnly}}

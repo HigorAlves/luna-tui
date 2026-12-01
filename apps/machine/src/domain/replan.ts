@@ -11,6 +11,8 @@ export const REPLAN_OUTPUT_CAP = 2000;
 const REASON_CAP = 500;
 const FINDING_CAP = 200;
 const MAX_FINDINGS = 10;
+/** A review's requests kept for the planner: each capped like one thread, and at most this many. */
+const MAX_REQUESTS = 60;
 
 type Replan = NonNullable<PlanContext["replan"]>;
 
@@ -35,11 +37,15 @@ export function replanOf(input: { raisedBy: string; reason: string; finished: Fi
       return [safe(`${where}${title}`).slice(0, FINDING_CAP)];
     })
     .slice(0, MAX_FINDINGS);
+  // A run from before `requests` existed kept a whole review as one thread, a block per request with a blank line between: read them back out.
+  const blocks = !Array.isArray(detail.requests) && thread ? thread.split(/\n{2,}/).filter((b) => b.trim() !== "") : [];
+  const requests = (Array.isArray(detail.requests) ? detail.requests : blocks.length > 1 ? blocks : []).flatMap((r) => (text(r) ? [postable(r as string, REPLAN_THREAD_CAP)] : [])).filter(Boolean).slice(0, MAX_REQUESTS);
   return {
     raised_by: input.raisedBy,
     reason: safe(input.reason).slice(0, REASON_CAP),
     ...(raw ? { output: safe(raw.slice(-REPLAN_OUTPUT_CAP)).slice(-REPLAN_OUTPUT_CAP) } : {}),
     ...(findings.length ? { findings } : {}),
     ...(thread ? { thread: postable(thread, REPLAN_THREAD_CAP) } : {}),
+    ...(requests.length ? { requests } : {}),
   };
 }
