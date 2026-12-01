@@ -11,6 +11,7 @@ import { keptSends } from "../../application/jira-sends-kept.ts";
 import { keptSendOnce } from "../../application/send-once-kept.ts";
 import { githubArea } from "./github.ts";
 import { sessionPrReader } from "../../application/session-prs.ts";
+import { inboxOf, opsOf } from "../inbox.ts";
 import { settingsArea } from "./settings.ts";
 import { streamArea } from "./stream.ts";
 import { ticketsArea } from "./tickets.ts";
@@ -60,6 +61,8 @@ export const AREAS: readonly AreaFactory[] = [
       ],
     };
   },
+  inboxOf,
+  opsOf,
   // The planner's entities reach the stream through its change feed; a budget has no row there, and is said at once.
   (m) => ticketsArea({ stores: m.ticketStores, pipeline: m.pipeline, bus: m.bus, serialize: m.serialize, repoOf: m.repoAddressOf, repos: m.addressedRepos, enabled: () => m.settings.enabled("planner"), prReader: sessionPrReader(m.github), prReady: () => m.live.has("github"), send: (message) => void (message.type === "budgets.changed" && m.bus.publish(message)) }),
 ];

@@ -25,6 +25,8 @@ export * from "./card-events.ts";
 export * from "./scoring.ts";
 export * from "./config-v22.ts";
 export * from "./gates.ts";
+export * from "./inbox.ts";
+export * from "./ops.ts";
 export * from "./egress.ts";
 export * from "./machine-policy.ts";
 export * from "./events.ts";

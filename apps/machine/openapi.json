@@ -17440,6 +17440,1517 @@
           "branch"
         ]
       },
+      "Inbox": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            }
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "all": {
+                "type": "integer"
+              },
+              "approve": {
+                "type": "integer"
+              },
+              "review": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "integer"
+              },
+              "stale": {
+                "type": "integer"
+              },
+              "reply": {
+                "type": "integer"
+              },
+              "decide": {
+                "type": "integer"
+              },
+              "pr": {
+                "type": "integer"
+              },
+              "machine": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "all",
+              "approve",
+              "review",
+              "failed",
+              "stale",
+              "reply",
+              "decide",
+              "pr",
+              "machine"
+            ]
+          },
+          "seq": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "counts",
+          "seq"
+        ]
+      },
+      "InboxItem": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ticket",
+              "pr",
+              "slack",
+              "ticket_draft",
+              "compliance_draft",
+              "base",
+              "budget",
+              "jira",
+              "mcp"
+            ]
+          },
+          "taskId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "review",
+              "failed",
+              "stale",
+              "reply",
+              "decide",
+              "pr",
+              "machine"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "P0",
+              "P1",
+              "P2",
+              "P3",
+              null
+            ]
+          },
+          "gate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "auto": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "suggestion",
+                      "retry"
+                    ]
+                  },
+                  "attempt": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "of": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "held": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "at",
+                  "action",
+                  "attempt",
+                  "of"
+                ]
+              },
+              "autoOff": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "together": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "auto",
+              "autoOff",
+              "together"
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "allowed": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "confirm": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "allowed",
+                "reason",
+                "confirm"
+              ]
+            }
+          },
+          "rev": {
+            "type": "integer"
+          },
+          "seenAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snoozedUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "doneAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "taskId",
+          "split",
+          "title",
+          "why",
+          "since",
+          "overdue",
+          "priority",
+          "gate",
+          "actions",
+          "rev",
+          "seenAt",
+          "snoozedUntil",
+          "doneAt"
+        ]
+      },
+      "Digest": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group": {
+                  "type": "string",
+                  "enum": [
+                    "shipped",
+                    "escalated",
+                    "needs_you",
+                    "closed"
+                  ]
+                },
+                "taskIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "group",
+                "taskIds"
+              ]
+            }
+          }
+        },
+        "required": [
+          "since",
+          "groups"
+        ]
+      },
+      "Notice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "needs_you",
+              "escalated",
+              "paused",
+              "gate_overdue",
+              "stage_overdue",
+              "jira_moved",
+              "pr",
+              "slack"
+            ]
+          },
+          "ref": {
+            "type": "object",
+            "properties": {
+              "entity": {
+                "type": "string",
+                "enum": [
+                  "task",
+                  "pr",
+                  "slack"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "entity",
+              "id"
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "seenAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "ref",
+          "at",
+          "seenAt"
+        ]
+      },
+      "Floor": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "repo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slots": {
+            "$ref": "#/components/schemas/Slots"
+          },
+          "running": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FloorTicket"
+            }
+          },
+          "queued": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FloorTicket"
+            }
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FloorTicket"
+            }
+          },
+          "metrics": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "d7": {
+                "$ref": "#/components/schemas/FloorMetrics"
+              },
+              "d30": {
+                "$ref": "#/components/schemas/FloorMetrics"
+              }
+            },
+            "required": [
+              "d7",
+              "d30"
+            ]
+          },
+          "byRepo": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tasks": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "number"
+                    },
+                    "closed": {
+                      "type": "number"
+                    },
+                    "open": {
+                      "type": "number"
+                    },
+                    "waitingOnYou": {
+                      "type": "number"
+                    },
+                    "running": {
+                      "type": "number"
+                    },
+                    "queued": {
+                      "type": "number"
+                    },
+                    "inSession": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "closed",
+                    "open",
+                    "waitingOnYou",
+                    "running",
+                    "queued",
+                    "inSession"
+                  ]
+                },
+                "escalationRate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "firstPassVerifying": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "costUsd": {
+                  "type": "number"
+                },
+                "repo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "`host/owner/name`; null for a checkout with no GitHub remote"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The folder's name"
+                }
+              },
+              "required": [
+                "tasks",
+                "escalationRate",
+                "firstPassVerifying",
+                "costUsd",
+                "repo",
+                "name"
+              ]
+            }
+          },
+          "byEngine": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "engine": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "claude:opus",
+                    "claude:sonnet",
+                    "claude:haiku",
+                    "codex:sol",
+                    "codex:luna",
+                    "openai:sol",
+                    "openai:luna",
+                    "jev",
+                    null
+                  ]
+                },
+                "stageRuns": {
+                  "type": "number"
+                },
+                "firstPassRate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "escalations": {
+                  "type": "number"
+                },
+                "rateLimited": {
+                  "type": "number"
+                },
+                "meanTurns": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "meanDurationMs": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "costUsd": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "engine",
+                "stageRuns",
+                "firstPassRate",
+                "escalations",
+                "rateLimited",
+                "meanTurns",
+                "meanDurationMs",
+                "costUsd"
+              ]
+            }
+          },
+          "engines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineInfo"
+            }
+          },
+          "repos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FloorRepo"
+            }
+          },
+          "economy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "effective": {
+                "type": "object",
+                "properties": {
+                  "exec": {
+                    "type": "number"
+                  },
+                  "overhead": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "exec",
+                  "overhead"
+                ]
+              },
+              "overheadShare": {
+                "type": "number"
+              },
+              "overheadUnpriced": {
+                "type": "number"
+              },
+              "guard": {
+                "type": "object",
+                "properties": {
+                  "redirects": {
+                    "type": "number"
+                  },
+                  "stops": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "redirects",
+                  "stops"
+                ]
+              },
+              "facts": {
+                "type": "object",
+                "properties": {
+                  "active": {
+                    "type": "number"
+                  },
+                  "promoted": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "active",
+                  "promoted"
+                ]
+              },
+              "masked": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "effective",
+              "overheadShare",
+              "overheadUnpriced",
+              "guard",
+              "facts",
+              "masked"
+            ]
+          },
+          "slack": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "d7": {
+                "$ref": "#/components/schemas/SlackMetrics"
+              },
+              "d30": {
+                "$ref": "#/components/schemas/SlackMetrics"
+              }
+            },
+            "required": [
+              "d7",
+              "d30"
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "enum": [
+                    "tickets",
+                    "metrics",
+                    "engines",
+                    "repos",
+                    "economy",
+                    "slack"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "part",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "at",
+          "repo",
+          "slots",
+          "running",
+          "queued",
+          "sessions",
+          "metrics",
+          "byRepo",
+          "byEngine",
+          "engines",
+          "repos",
+          "economy",
+          "slack",
+          "errors"
+        ]
+      },
+      "FloorTicket": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "setup",
+              "awaiting_setup",
+              "triage",
+              "awaiting_answers",
+              "awaiting_approval",
+              "test_design",
+              "awaiting_test_check",
+              "implementing",
+              "escalated",
+              "paused_rate_limit",
+              "verifying",
+              "e2e",
+              "awaiting_design",
+              "delivering",
+              "ci_watch",
+              "evidence",
+              "awaiting_ship",
+              "shipping",
+              "reviewing_memory",
+              "closed",
+              "archived",
+              "reviewing",
+              "addressing",
+              "pr_watch",
+              "in_session"
+            ]
+          },
+          "column": {
+            "type": "string"
+          },
+          "repo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "github.com/acme/app"
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "taskId",
+          "title",
+          "state",
+          "column",
+          "repo",
+          "since"
+        ]
+      },
+      "FloorMetrics": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "object",
+            "properties": {
+              "created": {
+                "type": "number"
+              },
+              "closed": {
+                "type": "number"
+              },
+              "open": {
+                "type": "number"
+              },
+              "waitingOnYou": {
+                "type": "number"
+              },
+              "running": {
+                "type": "number"
+              },
+              "queued": {
+                "type": "number"
+              },
+              "inSession": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "created",
+              "closed",
+              "open",
+              "waitingOnYou",
+              "running",
+              "queued",
+              "inSession"
+            ]
+          },
+          "cycleTimeMs": {
+            "type": "object",
+            "properties": {
+              "task": {
+                "type": "object",
+                "properties": {
+                  "median": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "p90": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "median",
+                  "p90"
+                ]
+              },
+              "perStage": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "median": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "p90": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "runs": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "median",
+                    "p90",
+                    "runs"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "task",
+              "perStage"
+            ]
+          },
+          "gates": {
+            "type": "object",
+            "properties": {
+              "withinSla": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "answered": {
+                "type": "number"
+              },
+              "waitMs": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "median": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "p90": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "median",
+                    "p90"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "withinSla",
+              "answered",
+              "waitMs"
+            ]
+          },
+          "flow": {
+            "type": "object",
+            "properties": {
+              "planCycleMs": {
+                "type": "object",
+                "properties": {
+                  "median": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "p90": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "n": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "median",
+                  "p90",
+                  "n"
+                ]
+              },
+              "coverageRounds": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "n": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "value",
+                  "n"
+                ]
+              },
+              "buildRuns": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "n": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "value",
+                  "n"
+                ]
+              },
+              "leadTimeMs": {
+                "type": "object",
+                "properties": {
+                  "median": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "p90": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "n": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "median",
+                  "p90",
+                  "n"
+                ]
+              },
+              "mergesPerWeek": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "n": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "value",
+                  "n"
+                ]
+              },
+              "changeFailureRate": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "n": {
+                    "type": "number"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "n",
+                  "reason"
+                ]
+              },
+              "timeToRestoreMs": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "n": {
+                    "type": "number"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "n",
+                  "reason"
+                ]
+              }
+            },
+            "required": [
+              "planCycleMs",
+              "coverageRounds",
+              "buildRuns",
+              "leadTimeMs",
+              "mergesPerWeek",
+              "changeFailureRate",
+              "timeToRestoreMs"
+            ]
+          },
+          "firstPassRate": {
+            "type": "object",
+            "properties": {
+              "verifying": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ci_watch": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "implementing": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "verifying",
+              "ci_watch",
+              "implementing"
+            ]
+          },
+          "escalations": {
+            "type": "object",
+            "properties": {
+              "rate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "topReasons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "reason": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "count"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "rate",
+              "topReasons"
+            ]
+          },
+          "retries": {
+            "type": "object",
+            "properties": {
+              "perTask": {
+                "type": "object",
+                "properties": {
+                  "median": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "p90": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "median",
+                  "p90"
+                ]
+              },
+              "byLoop": {
+                "type": "object",
+                "properties": {
+                  "verify": {
+                    "type": "number"
+                  },
+                  "e2e": {
+                    "type": "number"
+                  },
+                  "ci": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "verify",
+                  "e2e",
+                  "ci"
+                ]
+              }
+            },
+            "required": [
+              "perTask",
+              "byLoop"
+            ]
+          },
+          "cost": {
+            "type": "object",
+            "properties": {
+              "totalUsd": {
+                "type": "number"
+              },
+              "perTaskUsd": {
+                "type": "object",
+                "properties": {
+                  "median": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "p90": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "median",
+                  "p90"
+                ]
+              },
+              "byStage": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "totalUsd",
+              "perTaskUsd",
+              "byStage"
+            ]
+          },
+          "queue": {
+            "type": "object",
+            "properties": {
+              "depth": {
+                "type": "number"
+              },
+              "slots": {
+                "$ref": "#/components/schemas/Slots"
+              },
+              "utilisation": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "depth",
+              "slots",
+              "utilisation"
+            ]
+          },
+          "budget": {
+            "type": "object",
+            "properties": {
+              "taskUsd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "dailyUsd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "spentTodayUsd": {
+                "type": "number"
+              },
+              "remainingTodayUsd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "taskUsd",
+              "dailyUsd",
+              "spentTodayUsd",
+              "remainingTodayUsd"
+            ]
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "tasks",
+          "cycleTimeMs",
+          "gates",
+          "firstPassRate",
+          "escalations",
+          "retries",
+          "cost",
+          "queue",
+          "budget"
+        ]
+      },
+      "FloorRepo": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "object",
+            "properties": {
+              "inUse": {
+                "type": "string"
+              },
+              "base": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "builtAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastFailure": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pendingBase": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pendingDockerfile": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "changed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "path",
+                  "key",
+                  "changed"
+                ]
+              }
+            },
+            "required": [
+              "inUse",
+              "base",
+              "builtAt",
+              "lastFailure",
+              "pendingBase"
+            ]
+          },
+          "bounds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "graph": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "commit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "behind": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "graphify": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "builtAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "building": {
+                "type": "boolean"
+              },
+              "lastFailure": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "on",
+              "commit",
+              "behind",
+              "graphify",
+              "builtAt",
+              "building",
+              "lastFailure"
+            ]
+          },
+          "repo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`host/owner/name`; null for a checkout with no GitHub remote"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The folder's name"
+          }
+        },
+        "required": [
+          "image",
+          "graph",
+          "repo",
+          "name"
+        ]
+      },
+      "Job": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "release_notes",
+              "change_evidence",
+              "status_report",
+              "access_review",
+              "design_spec",
+              "design_audit",
+              "economy_import"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "error": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "error",
+              "message"
+            ],
+            "description": "Why it failed, as the route of the same name would have said it; `interrupted` when the backend stopped while it ran"
+          },
+          "result": {
+            "description": "What that route answers; null until it is done"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "createdAt",
+          "startedAt",
+          "finishedAt",
+          "error"
+        ]
+      },
       "PlannerItem": {
         "type": "object",
         "properties": {
@@ -19799,10 +21310,10 @@
           {
             "schema": {
               "type": "string",
-              "description": "A repository's path; empty for tasks with no repository"
+              "description": "A repository's `owner/name`, `host/owner/name` or path; empty for tasks with no repository"
             },
             "required": false,
-            "description": "A repository's path; empty for tasks with no repository",
+            "description": "A repository's `owner/name`, `host/owner/name` or path; empty for tasks with no repository",
             "name": "repo",
             "in": "query"
           }
@@ -26470,11 +27981,11 @@
           {
             "schema": {
               "type": "string",
-              "description": "Absolute path of a repository the machine knows",
+              "description": "`owner/name`, `host/owner/name` or the absolute path of a repository the machine knows",
               "example": "/Users/me/shop"
             },
             "required": false,
-            "description": "Absolute path of a repository the machine knows",
+            "description": "`owner/name`, `host/owner/name` or the absolute path of a repository the machine knows",
             "name": "repo",
             "in": "query"
           }
@@ -47344,6 +48855,1245 @@
           },
           "403": {
             "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inbox": {
+      "get": {
+        "operationId": "getInbox",
+        "tags": [
+          "Inbox"
+        ],
+        "summary": "What needs a person",
+        "description": "Every item that waits, oldest first: tickets at a gate, escalated, silent or paused; PRs, Slack items and drafts that wait on you; and what the machine itself waits for (a base image, a budget, a Jira transition, an MCP login). `split` keeps one split; `counts` are of everything. `taskId` is null for an item that is about no ticket. A ticket that a session holds is in no split. `gate.auto` says when the machine answers the gate by itself. Items a person snoozed or marked done are left out until they are something else (a new gate, a thread that moved). The client merges in what only it knows: the requests of its own local sessions, and Teams. Neither is here. `inbox.changed` on the stream says when to read it again.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "approve",
+                "review",
+                "failed",
+                "stale",
+                "reply",
+                "decide",
+                "pr",
+                "machine"
+              ],
+              "description": "One split; `all` and nothing are every item"
+            },
+            "required": false,
+            "description": "One split; `all` and nothing are every item",
+            "name": "split",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The items, the counts and the stream's last `seq`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inbox"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inbox/{key}": {
+      "patch": {
+        "operationId": "patchInboxItem",
+        "tags": [
+          "Inbox"
+        ],
+        "summary": "Snooze an item, mark it done or seen",
+        "description": "`If-Match` is the item's `rev` (0 before any mark). Without it: 428 `precondition_required`. A stale one: 409 `stale_rev` with `current`. A mark holds for the item as it stands (its gate, its last message); it answers nothing at the service the item came from.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The item's `key`, percent-encoded"
+            },
+            "required": true,
+            "description": "The item's `key`, percent-encoded",
+            "name": "key",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The item's `rev`, a bare decimal",
+              "example": "0"
+            },
+            "required": false,
+            "description": "The item's `rev`, a bare decimal",
+            "name": "if-match",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "snoozedUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "done": {
+                    "type": "boolean"
+                  },
+                  "seen": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The item with its marks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/inbox/approve-all": {
+      "post": {
+        "operationId": "approveInboxGates",
+        "tags": [
+          "Inbox"
+        ],
+        "summary": "Approve several gates",
+        "description": "Each gate is approved in turn if it is still the open one, its ticket is in `split` and a plain yes answers it (`gate.together`: a plan, a split, a ship, a release, a design). Approving a release merges its PR: the client says so first. A row that is not approved says why: `not_in_split`, `stale_gate`, `not_together`, or the code `POST /tasks/{id}/decision` answers with (`approver_required`, `coverage_gaps`…).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "split": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "review",
+                      "failed",
+                      "stale",
+                      "reply",
+                      "decide",
+                      "pr",
+                      "machine"
+                    ]
+                  },
+                  "gates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "taskId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "gate": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "taskId",
+                        "gate"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "split",
+                  "gates"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One row for each gate, in order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "taskId": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "error": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "taskId",
+                          "ok"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "results"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/digest": {
+      "get": {
+        "operationId": "getDigest",
+        "tags": [
+          "Inbox"
+        ],
+        "summary": "What changed since you looked",
+        "description": "The tickets that changed, by group, newest first within one; a group with none is left out. Without `since` it is since `POST /digest/seen`, and before any of those every ticket with a group.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "An ISO time: only the changes after it",
+              "example": "2026-12-01T09:00:00.000Z"
+            },
+            "required": false,
+            "description": "An ISO time: only the changes after it",
+            "name": "since",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The groups",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Digest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/digest/seen": {
+      "post": {
+        "operationId": "markDigestSeen",
+        "tags": [
+          "Inbox"
+        ],
+        "summary": "The digest was looked at",
+        "description": "Never moves back, and never past now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "at"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept"
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notices": {
+      "get": {
+        "operationId": "getNotices",
+        "tags": [
+          "Inbox"
+        ],
+        "summary": "What was worth saying out loud",
+        "description": "Ids and a kind, oldest first, 500 at most: ask again with the last one's `at` as `since` and its `id` as `after`. Each was made once, for the moment its item entered the condition, and lives 30 days. The client builds the sentence from the item. `notices.changed` on the stream says there are new ones. What already waited when a part was first read is not said. Made only while `settings/inbox` is enabled.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "An ISO time: only the notices made after it",
+              "example": "2026-12-01T09:00:00.000Z"
+            },
+            "required": false,
+            "description": "An ISO time: only the notices made after it",
+            "name": "since",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "With `since`: the id of the last notice read, so several of one moment are never skipped"
+            },
+            "required": false,
+            "description": "With `since`: the id of the last notice read, so several of one moment are never skipped",
+            "name": "after",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notice"
+                      }
+                    }
+                  },
+                  "required": [
+                    "notices"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notices/seen": {
+      "post": {
+        "operationId": "markNoticesSeen",
+        "tags": [
+          "Inbox"
+        ],
+        "summary": "Notices were said",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1,
+                    "maxItems": 500
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept"
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/floor": {
+      "get": {
+        "operationId": "getFloor",
+        "tags": [
+          "Floor"
+        ],
+        "summary": "The machine at work, in one answer",
+        "description": "The slots, the tickets that run, wait for a slot or are worked by a session, the metrics of 7 and 30 days, the engines, the repositories, the economy and how fast you answer on Slack, each as its own route gives it. It carries no host path. A part that could not be read is null or empty and named in `errors`. `repo` (`host/owner/name`) limits the tickets and the numbers to one repository; `byRepo` and `repos` stay whole. `floor.changed` on the stream says when to read it again.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "`host/owner/name` or `owner/name`",
+              "example": "github.com/acme/app"
+            },
+            "required": false,
+            "description": "`host/owner/name` or `owner/name`",
+            "name": "repo",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The floor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Floor"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs": {
+      "post": {
+        "operationId": "startJob",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Start slow work",
+        "description": "`input` is the body of the synchronous route of the same name (`design_spec` is `POST /design/spec`, `design_audit` `POST /design/audit`, `economy_import` `POST /economy/import`, `release_notes`, `change_evidence`, `status_report` and `access_review` the `/compliance` runs), with `repo` as `host/owner/name` in place of a path. `Idempotency-Key` is required: the same key and body is the same job. `job.changed` on the stream, and `GET /jobs/{id}`, say how it stands. Those routes stay beside the jobs until B8. `POST /repos/config/prove` already answers 202 and is not a job here.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "1 to 200 characters. Without it: 428 `precondition_required`"
+            },
+            "required": false,
+            "description": "1 to 200 characters. Without it: 428 `precondition_required`",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "release_notes",
+                      "change_evidence",
+                      "status_report",
+                      "access_review",
+                      "design_spec",
+                      "design_audit",
+                      "economy_import"
+                    ]
+                  },
+                  "input": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "default": {}
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The feature is off on this machine (no agents, no sandbox, no compliance…)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listJobs",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "The last day's jobs",
+        "responses": {
+          "200": {
+            "description": "The jobs, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Job"
+                      }
+                    }
+                  },
+                  "required": [
+                    "jobs"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/jobs/{id}": {
+      "get": {
+        "operationId": "getJob",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "How a job stands",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The job's id"
+            },
+            "required": true,
+            "description": "The job's id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "stopJob",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Ask a job to stop",
+        "description": "One that waits is cancelled. One that runs is told, and ends as its work does: `cancelled` when it stopped, `done` when what it made was made first. One that ended stays as it ended.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The job's id"
+            },
+            "required": true,
+            "description": "The job's id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The job as it stands now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
             "content": {
               "application/json": {
                 "schema": {

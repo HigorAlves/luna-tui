@@ -17,6 +17,8 @@ import type { DedupAnswer } from "../application/intake-dedup.ts";
 import { expireKept } from "../application/kept-sandboxes.ts";
 import { ownCalls } from "../application/pack-runs.ts";
 import { Pipeline } from "../application/pipeline.ts";
+import { repoRefs } from "../application/repo-refs.ts";
+import { inboxValues } from "../application/inbox-values.ts";
 import { jiraValues } from "../application/jira-values.ts";
 import { plannerSettingsOf, plannerValues } from "../application/planner-settings.ts";
 import { shippedStream } from "../application/ship-loop.ts";
@@ -34,7 +36,7 @@ import type { Machine } from "./machine.ts";
 const ADDRESS_MS = 60_000;
 
 /** Sets `pipeline`, `replies`, `jira` and `slaClocks` on the machine as it goes: what it recovers is already streamed and answered by them. */
-export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "serialize" | "ticketStores" | "repoAddressOf" | "checkoutOf" | "addressedRepos">> {
+export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "serialize" | "ticketStores" | "repoAddressOf" | "checkoutOf" | "addressedRepos" | "repoRefs">> {
   const { config, db, policies, telemetry, decisionTruth, github, bus, watcher, factProposer, economy, graph, raiseAlert, engineBudgets, buildDecisions, repoMap, agentDeps, shipGateProbe, runnerFor } = m;
 
   const METRICS_DEBOUNCE_MS = 2_000;
@@ -89,6 +91,7 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
 
   m.settings.define("planner", plannerValues);
   m.settings.define("jira", jiraValues);
+  m.settings.define("inbox", inboxValues);
   m.settings.define("slack", { read: (values) => (SlackSettings.safeParse(values).data ?? values) as Record<string, unknown>, patch: (current, part) => patchSlackSettings(SlackSettings.parse(current), part) });
   const stores = ticketStores({ db, changes: streamChangeLog(), settings: async () => plannerSettingsOf(m.settings.get("planner").values) });
   for (const entity of ENTITY_NAMES) registerEntity(db, entity, (manager, ids) => stores.planner.values(manager, entity, ids));
@@ -212,5 +215,5 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   if (recovered > 0) console.log(`escalated ${recovered} task(s) left mid-stage by the last run`);
   m.pipeline.startSupervisor(SUPERVISOR_MS);
   const serialize: Machine["serialize"] = async (row) => toTask(row, await m.pipeline.taskUsage(row.id), await m.slaClocks.for(row), await m.pipeline.glance(row.id), m.pipeline.budgetOf(row));
-  return { channelClaims, serialize, ticketStores: stores, repoAddressOf, checkoutOf, addressedRepos };
+  return { channelClaims, serialize, ticketStores: stores, repoAddressOf, checkoutOf, addressedRepos, repoRefs: repoRefs({ resolve: (slug) => repoMap.resolve(slug), originOf: originSlugOf }) };
 }

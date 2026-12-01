@@ -13,10 +13,10 @@ import { RunCredentialBusyError, RunFailedError } from "../../../application/pac
 import { InvalidSince, parseSince } from "../metrics.ts";
 import { createOpenApiRouter } from "../openapi/router.ts";
 import { devStubsRoute, drainRoute, enginesRoute, foremanRoute, healthRoute, metricsRoute, packsRoute, resumeRoute, runsRoute, setSlotsRoute, ticketChatRoute } from "./machine.openapi.ts";
-import { ROUTE_ONLY_PACKS, ROUTE_OF, realOrNull, BadRequest, fail, CLIENT_NAME, type RouteDeps } from "./kit.ts";
+import { ROUTE_ONLY_PACKS, ROUTE_OF, checkoutOf, realOrNull, BadRequest, fail, CLIENT_NAME, type RouteDeps } from "./kit.ts";
 
 export function machineRoutes(deps: RouteDeps) {
-  const { repoHealth, economy, db, pipeline, stubs, credentials, engineBudgets, runs, knownRepos, chatRepos, problemsOf, sandboxPolicy, tracing, reposDir, about, notes: notesOf } = deps;
+  const { repoHealth, economy, db, pipeline, stubs, credentials, engineBudgets, runs, knownRepos, chatRepos, problemsOf, sandboxPolicy, tracing, reposDir, about, notes: notesOf, resolveRepo } = deps;
   const app = createOpenApiRouter();
   app.openapi(healthRoute, async (c) => {
     const problems = (await problemsOf?.()) ?? [];
@@ -137,7 +137,8 @@ export function machineRoutes(deps: RouteDeps) {
     const budget = { ...pipeline.budget, spentTodayUsd: await pipeline.spentTodayUsd() };
     const groupBy = c.req.query("groupBy");
     if (groupBy !== undefined && !(METRICS_GROUP_BY as readonly string[]).includes(groupBy)) throw new BadRequest(`groupBy must be one of ${METRICS_GROUP_BY.join(", ")}, got "${groupBy}"`);
-    const repo = c.req.query("repo");
+    const named = c.req.query("repo");
+    const repo = named === undefined ? undefined : await checkoutOf(resolveRepo, named);
     const metrics = await computeMetrics(db, {
       since,
       slots: pipeline.slots,

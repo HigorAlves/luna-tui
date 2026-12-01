@@ -11,14 +11,15 @@ import { exec } from "../adapters/process/exec.ts";
 import { approveRepoBase } from "../application/approve-base.ts";
 import { ConfigProofs } from "../application/config-proofs.ts";
 import { readinessProblems } from "../application/readiness.ts";
-import { repoHealthOf } from "../application/repo-health.ts";
 import { loadCursor } from "../application/ship-cursor.ts";
 import { shipViewOf } from "../application/ship-view.ts";
 import { tracingOf } from "../application/telemetry.ts";
 import type { Machine } from "./machine.ts";
+import { economyOf, repoHealth } from "./repo-health.ts";
 
 export function buildApp(m: Machine): ReturnType<typeof createApp> {
-  const { config, db, policies, telemetry, bus, stubs, watcher, economy, graph, engineBudgets, credentials, repoMap, stubReason, checksExec, proofRig, agentDeps, pulls, prDesk, prTasks, packRuns, qaImageReady, mcpClients, jiraTasks, backlog, ticketMachine, knownRepos, compliance } = m;
+  const { config, db, policies, telemetry, bus, stubs, watcher, engineBudgets, credentials, repoMap, stubReason, checksExec, proofRig, agentDeps, pulls, prDesk, prTasks, packRuns, qaImageReady, mcpClients, jiraTasks, backlog, ticketMachine, knownRepos, compliance } = m;
+  const economy = economyOf(m);
   /** A person approves the exact base the repository's luna.yaml (on the user's checkout) names now, or the exact key of the Dockerfile its devcontainer builds now; any other is refused. */
   const approveBase = async (repo: string, base: string): Promise<{ ok: true } | { ok: false; reason: string }> => {
     if (!agentDeps) return { ok: false, reason: "repository images are off on this machine" };
@@ -48,19 +49,9 @@ export function buildApp(m: Machine): ReturnType<typeof createApp> {
     tracing: () => tracingOf(telemetry),
     problems: async () => readinessProblems({ github: m.serviceCredentials.primary("github")?.source ?? null, githubUndecided: m.settings.undecided().includes("github"), identity: await gitIdentity(process.cwd()), stubReason }),
     approveBase,
-    ...(config.economy ? { economy: { port: economy, knownRepos, configOf: async (repo: string) => (await policies.for(repo)).factory.economy } } : {}),
-    repoHealth: () =>
-      repoHealthOf({
-        repos: [],
-        knownRepos,
-        policy: (repoPath) => policies.for(repoPath),
-        ...(agentDeps?.egress?.bounds ? { egressBounds: (repoPath: string) => agentDeps.egress!.bounds!(repoPath) } : {}),
-        ...(agentDeps ? { source: agentDeps.imageSource } : {}),
-        machineImage: config.runnerImage,
-        images: { warnings: (repoPath) => agentDeps?.repoImages.warnings(repoPath) ?? [], status: (repoPath) => agentDeps?.repoImages.status(repoPath) ?? null, pending: async (repoPath) => (await agentDeps?.repoImages.pending(repoPath)) ?? null, pendingDockerfile: async (repoPath) => (await agentDeps?.repoImages.pendingDockerfile(repoPath)) ?? null },
-        graph,
-        watch: { health: (repoPath) => m.graphWatch?.health(repoPath) ?? { building: false, lastFailure: null } },
-      }),
+    ...(economy ? { economy } : {}),
+    repoHealth: repoHealth(m),
+    resolveRepo: (given) => m.repoRefs.pathOf(given),
     db,
     pipeline: m.pipeline,
     bus,

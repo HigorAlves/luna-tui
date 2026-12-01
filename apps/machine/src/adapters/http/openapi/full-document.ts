@@ -25,7 +25,7 @@ export async function fullOpenApiDocument(): Promise<Record<string, unknown>> {
     watcher: unused, reposDir: unused, policies: unused, qaImage: true, sla: unused, shipView: unused, slaAll: unused, credentials: unused, engineBudgets: unused,
     repoSignals: unused, knownRepos: unused, chatRepos: unused, clock: unused, problems: unused, sandboxPolicy: unused, tracing: unused,
     about: unused, notes: unused,
-    areas: buildAreas(unusedMachine()), idempotency: unusedMachine().idempotency,
+    areas: buildAreas(unusedMachine()), idempotency: unusedMachine().idempotency, resolveRepo: async () => null,
   };
   const app = createApp(everything);
   const response = await app.request("/openapi.json", { headers: { host: SERVER } });

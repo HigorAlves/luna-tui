@@ -16,4 +16,4 @@ import { tasksRoutes } from "./tasks.routes.ts";
 import { ticketsRoutes } from "./tickets.routes.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: a router of any schema
-export const CORE_ROUTES: ReadonlyArray<(deps: RouteDeps) => Hono<any, any, any>> = [(deps) => designRoutes({ runs: deps.runs, chatRepos: deps.chatRepos, policies: deps.policies, qaImage: deps.qaImage ?? false }), machineRoutes, eventsRoutes, reposRoutes, economyRoutes, tasksRoutes, backlogRoutes, complianceRoutes, ticketsRoutes, githubRoutes, slackRoutes, jiraRoutes];
+export const CORE_ROUTES: ReadonlyArray<(deps: RouteDeps) => Hono<any, any, any>> = [(deps) => designRoutes({ runs: deps.runs, chatRepos: deps.chatRepos, policies: deps.policies, qaImage: deps.qaImage ?? false, resolveRepo: deps.resolveRepo }), machineRoutes, eventsRoutes, reposRoutes, economyRoutes, tasksRoutes, backlogRoutes, complianceRoutes, ticketsRoutes, githubRoutes, slackRoutes, jiraRoutes];

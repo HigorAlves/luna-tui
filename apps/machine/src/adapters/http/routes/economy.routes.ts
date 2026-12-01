@@ -3,14 +3,15 @@ import { EconomyRepoInput } from "@hardness/contracts";
 import { isAbsolute } from "node:path";
 import { createOpenApiRouter } from "../openapi/router.ts";
 import { approveMaskRoute, dropFactRoute, economyStatusRoute, importRunsRoute, restoreMaskRoute } from "./economy.openapi.ts";
-import { BadRequest, type RouteDeps } from "./kit.ts";
+import { BadRequest, checkoutOf, type RouteDeps } from "./kit.ts";
 
 export function economyRoutes(deps: RouteDeps) {
-  const { economy, runs } = deps;
+  const { economy, runs, resolveRepo } = deps;
   const app = createOpenApiRouter();
   if (economy) {
-    /** A checkout the machine knows, named by its absolute path: anything else is a 400. */
-    const known = async (repo: string): Promise<string> => {
+    /** A checkout the machine knows, named by `owner/name` or its absolute path: anything else is a 400. */
+    const known = async (named: string): Promise<string> => {
+      const repo = await checkoutOf(resolveRepo, named);
       if (!isAbsolute(repo)) throw new BadRequest("repo must be an absolute path");
       if (!(await economy.knownRepos()).includes(repo)) throw new BadRequest("the machine does not know that repository");
       return repo;
@@ -33,8 +34,7 @@ export function economyRoutes(deps: RouteDeps) {
     });
     // The runs already on disk are folded once; a second call finds none.
     app.openapi(importRunsRoute, async (c) => {
-      const { repo } = c.req.valid("json");
-      await known(repo);
+      const repo = await known(c.req.valid("json").repo);
       return c.json({ runs: await economy.port.importRuns(repo, await economy.configOf(repo)) }, 200);
     });
   }

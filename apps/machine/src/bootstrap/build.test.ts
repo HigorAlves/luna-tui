@@ -449,3 +449,35 @@ describe("a card and the switches", () => {
     expect(await notes(m, id)).toHaveLength(3);
   });
 });
+
+describe("the inbox, the floor and the jobs", () => {
+  it("every area is mounted, each with routes of its own or loops", async () => {
+    const { m } = await machine();
+    expect(m.areas.map((area) => area.id)).toEqual(["settings", "stream", "github", "jira", "slack", "inbox", "ops", "tickets"]);
+  });
+
+  it("are served over the machine's own parts, with what a ticket can be asked, and name a repository by its name", async () => {
+    const { m, call } = await machine();
+    const said: string[] = [];
+    const off = m.bus.subscribe((message) => void said.push(message.type));
+    const { id } = await m.pipeline.createTask({ title: "Login", repoPath: "/r/a" });
+    await m.db.query("update tasks set state = 'awaiting_approval' where id = $1", [id]);
+    await m.db.query("insert into approvals (task_id, kind, requested) values ($1, 'awaiting_approval', '{}')", [id]);
+    const { rev } = m.settings.get("inbox");
+    expect(await call("PATCH", "/settings/inbox", { enabled: true, values: { muted: ["pr"] } }, { "if-match": String(rev) })).toMatchObject({ status: 200, body: { values: { muted: ["pr"] } } });
+    await vi.waitFor(async () => {
+      const { items } = (await call("GET", "/inbox")).body as unknown as { items: Array<{ key: string; taskId: string; split: string; actions: Array<{ id: string; allowed: boolean }> }> };
+      const item = items.find((one) => one.taskId === id);
+      expect(item).toMatchObject({ key: `task:${id}`, split: "approve" });
+      expect(item!.actions).toEqual((await m.serialize(await m.pipeline.get(id))).actions);
+    });
+    expect((await call("GET", "/digest")).status).toBe(200);
+    expect((await call("GET", "/notices")).status).toBe(200);
+    expect((await call("GET", "/floor")).body).toMatchObject({ slots: expect.anything(), running: [], errors: expect.anything() });
+    // A key is required, and a name no checkout has is refused before anything starts.
+    expect(await call("POST", "/jobs", { kind: "design_audit", input: { repo: "github.com/acme/none" } })).toMatchObject({ status: 428 });
+    expect((await call("POST", "/jobs", { kind: "design_audit", input: { repo: "github.com/acme/none" } }, { "idempotency-key": "j" })).status).toBeGreaterThanOrEqual(400);
+    await vi.waitFor(() => expect(said).toEqual(expect.arrayContaining(["inbox.changed"])));
+    off();
+  });
+});

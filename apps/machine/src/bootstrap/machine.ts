@@ -34,6 +34,7 @@ import type { PrDesk } from "../application/pr-desk.ts";
 import type { PrWatch } from "../application/pr-watch.ts";
 import type { GitHubPulls } from "../application/pulls.ts";
 import type { Questionnaires } from "../application/questionnaires.ts";
+import type { RepoRefs } from "../application/repo-refs.ts";
 import type { RepoMap } from "../application/repo-map.ts";
 import type { ServiceCredentials } from "../application/service-credentials.ts";
 import type { Settings } from "../application/settings.ts";
@@ -137,6 +138,8 @@ export interface Machine {
   ticketStores: ReturnType<typeof ticketStores>;
   /** `host/owner/name` of a checkout; null when its origin is not on GitHub. */
   repoAddressOf: (repoPath: string) => Promise<string | null>;
+  /** A repository as a client names it, and as the wire names it. */
+  repoRefs: RepoRefs;
   /** The checkout of `host/owner/name`; null when the machine has none. */
   checkoutOf: (repo: string) => Promise<string | null>;
   /** Every checkout the machine knows that has an address. */
