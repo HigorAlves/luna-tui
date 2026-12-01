@@ -8,6 +8,7 @@ import type { GateAuto, GateFault, GatePayload, TaskRoute, TaskState } from "@ha
 
 import { LOOP_STUCK } from "@hardness/contracts";
 
+import { NO_PROGRESS } from "./build-progress.ts";
 import { transientCause } from "./transient.ts";
 
 export type StopKind =
@@ -19,6 +20,7 @@ export type StopKind =
   | "stage_failed"
   | "crash"
   | "loop_guard"
+  | "no_progress"
   | "too_complex"
   | "plan_wrong"
   | "head_moved"
@@ -53,6 +55,7 @@ export const STOPS: Record<StopKind, Stop> = {
   stage_failed: { auto: "retry", suggest: "run the stage again", fault: "unknown" },
   crash: { auto: "retry", suggest: "run the stage again", fault: "harness" },
   loop_guard: { auto: "suggestion", suggest: "run Build again, and do not repeat what failed: take another way to it, build what a test needs before running it, or name the locked tests that cannot pass as they stand", fault: "unknown" },
+  no_progress: { auto: "suggestion", suggest: "run Build again, and take another way to it: read the last failing line first, change what it names before running anything again, or name the locked tests that cannot pass as they stand", fault: "unknown" },
   too_complex: { auto: null, suggest: "", fault: "change", person: "too big for the engine: a person splits the card or raises the limits" },
   plan_wrong: { auto: null, suggest: "", fault: "change", person: "a plan found wrong: only a person approves a plan" },
   head_moved: { auto: null, suggest: "", fault: "change", person: "the branch moved after the evidence was made: a person looks first" },
@@ -102,6 +105,8 @@ export function stopKindOf(facts: StopFacts): StopKind {
   if (facts.resumeTo === "shipping" || facts.resumeTo === "awaiting_ship") return "ship";
   // The guard ended a run that repeated one failure. That says what the run did, not that the card is too big for its engine.
   if (facts.reason.trim().startsWith(LOOP_STUCK)) return "loop_guard";
+  // The watch ended a run that went the limit's minutes without improving anything (RFC 0014): what the run did, not that the card is too big.
+  if (facts.reason.trim().startsWith(NO_PROGRESS)) return "no_progress";
   // `other` is what Build's decision calls a stop it has no type for, the machine's own caps included: their sentence says what they are.
   if (facts.escalation && facts.escalation !== "other" && facts.escalation in STOPS) return facts.escalation as StopKind;
   const reason = facts.reason.trim();
