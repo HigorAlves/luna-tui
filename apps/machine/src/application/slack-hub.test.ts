@@ -482,3 +482,20 @@ describe("a repository's claim on a channel", () => {
     several.hub.stop();
   });
 });
+
+describe("a credential whose first call hangs", () => {
+  it("does not hold the others' first call", async () => {
+    const teams: Record<string, Team> = { "xoxp-one": { team: "T1", messages: [] }, "xoxp-two": { team: "T2", messages: [] } };
+    const w = await world({ credentials: [], teams });
+    let give: () => void = () => {};
+    w.client("xoxp-one").me.mockImplementation(() => new Promise((_resolve, reject) => (give = () => reject(new Error("timed out")))));
+    quiet();
+    w.rows.value = [credential("c1", "xoxp-one"), credential("c2", "xoxp-two")];
+    const done = w.hub.reconcile();
+    await vi.waitFor(() => expect(w.client("xoxp-two").me).toHaveBeenCalled());
+    give();
+    await done;
+    expect(w.hub.snapshot.workspaces?.map((x) => x.id)).toEqual(["T2", null]);
+    w.hub.stop();
+  });
+});

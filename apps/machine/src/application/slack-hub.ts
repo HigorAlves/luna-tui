@@ -129,8 +129,6 @@ const through = (current: () => Slack): Slack => new Proxy({} as Slack, { get: (
 const sameTokens = (a: SlackCredentialRow, b: SlackCredentialRow): boolean => a.userToken === b.userToken && a.appToken === b.appToken && a.botToken === b.botToken;
 
 export class SlackHub implements SlackInboxPort {
-  snapshot: SlackSnapshot;
-
   private readonly runtimes = new Map<string, Runtime>();
   /** Credentials with no workspace: what their first call said, or that another credential reads theirs. */
   private pending = new Map<string, string>();
@@ -146,7 +144,6 @@ export class SlackHub implements SlackInboxPort {
   constructor(private readonly options: SlackHubOptions) {
     this.now = options.now ?? (() => new Date());
     this.old = this.inboxOf("", noTokenSlack(), new WorkspaceClaims(options.claims, () => false));
-    this.snapshot = this.compose();
     this.unsubscribe.push(options.credentials.onChange(() => void this.reconcile().catch((error: unknown) => console.warn(`slack: ${messageOf(error)}`))));
     this.unsubscribe.push(options.settings.onChange(() => void this.serially(() => this.apply()).catch((error: unknown) => console.warn(`slack: ${messageOf(error)}`))));
   }
@@ -208,27 +205,33 @@ export class SlackHub implements SlackInboxPort {
         console.warn(`slack: the credentials could not be read: ${messageOf(error)}`);
         return;
       }
+      const held = (row: SlackCredentialRow) => [...this.runtimes.values()].find((r) => r.credential?.id === row.id);
+      const settled = (row: SlackCredentialRow): Runtime | null => {
+        const runtime = held(row);
+        return runtime?.confirmed && sameTokens(runtime.credential!, row) ? runtime : null;
+      };
+      // Asked side by side: a credential whose call hangs delays no other workspace by more than its own time-out.
+      const asked = await Promise.all(
+        rows.map(async (row) => {
+          const token = row.userToken ?? row.botToken;
+          if (token === null || settled(row)) return null;
+          const client = this.options.client(token);
+          return { client, ...(await client.me().then((me) => ({ me, error: null }), (error: unknown) => ({ me: null, error }))) };
+        }),
+      );
+      if (this.stopped) return;
       const taken = new Map<string, string>();
       const pending = new Map<string, string>();
       let unknown = false;
-      for (const row of rows) {
-        const token = row.userToken ?? row.botToken;
-        if (token === null) continue;
-        const held = [...this.runtimes.values()].find((r) => r.credential?.id === row.id);
-        if (held?.confirmed && sameTokens(held.credential!, row)) {
-          taken.set(held.id, row.id);
-          continue;
-        }
-        const client = this.options.client(token);
-        let identity: SlackIdentity | null = null;
-        let problem: string | null = null;
-        try {
-          identity = identityOf(await client.me());
-          if (!identity) problem = "Slack did not say which workspace the token is for";
-        } catch (error) {
-          problem = messageOf(error);
-          await this.options.credentials.report(row.id, { problem: problemOf(error) }).catch(() => {});
-        }
+      for (const [i, row] of rows.entries()) {
+        const same = settled(row);
+        if (same) taken.set(same.id, row.id);
+        const answer = asked[i];
+        if (same || !answer) continue;
+        const { client } = answer;
+        const identity = answer.me ? identityOf(answer.me) : null;
+        const problem = answer.me ? (identity ? null : "Slack did not say which workspace the token is for") : messageOf(answer.error);
+        if (answer.error !== null) await this.options.credentials.report(row.id, { problem: problemOf(answer.error) }).catch(() => {});
         const known = identity ?? row.identity;
         if (!known) {
           pending.set(row.id, problem ?? "unknown");
@@ -467,7 +470,7 @@ export class SlackHub implements SlackInboxPort {
     };
   }
 
-  private compose(): SlackSnapshot {
+  get snapshot(): SlackSnapshot {
     const runtimes = [...this.runtimes.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     const settings = this.options.settings.current();
     const base = this.old.snapshot;
@@ -496,10 +499,9 @@ export class SlackHub implements SlackInboxPort {
   private republish(workspace: string | null): void {
     // An inbox may speak while the hub is being built.
     if (!this.old) return;
-    this.snapshot = this.compose();
     this.options.publish(this.snapshot);
-    if (workspace !== null) this.options.changed(workspace);
-    else for (const id of this.runtimes.keys()) this.options.changed(id);
+    if (workspace) this.options.changed(workspace);
+    else if (workspace === null) for (const id of this.runtimes.keys()) this.options.changed(id);
   }
 
   // ── The routes ──
@@ -522,9 +524,7 @@ export class SlackHub implements SlackInboxPort {
   async pollOnce(force = false, workspace?: string): Promise<SlackSnapshot> {
     const targets = workspace === undefined ? [...this.runtimes.values()] : [this.named(workspace)];
     if (this.enabled) await Promise.allSettled(targets.filter((r) => r.credential?.userToken).map((r) => r.inbox.pollOnce(force)));
-    if (this.runtimes.size === 0 && this.pending.size === 0) this.snapshot = { ...this.compose(), error: new NoSlackTokenError().message };
-    else this.snapshot = this.compose();
-    return this.snapshot;
+    return this.runtimes.size === 0 && this.pending.size === 0 ? { ...this.snapshot, error: new NoSlackTokenError().message } : this.snapshot;
   }
 
   async patch(id: string, { workspace, ...patch }: SlackItemPatch, tap: Tap): Promise<SlackItem> {
