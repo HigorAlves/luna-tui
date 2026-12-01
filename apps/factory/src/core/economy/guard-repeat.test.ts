@@ -49,6 +49,32 @@ describe("the repeat stop", () => {
     expect(guard.fold(fail(), BASH).kind).toBe("stop");
   });
 
+  it("does not count one fingerprint across different commands: two packages that fail alike are not one loop", () => {
+    const { guard } = setup({ repeatStop: 5 });
+    const run = (target: string) => guard.fold(fail(), { tool: "bash", target }).kind;
+    expect([
+      run("pm workspace app vitest run src/calibration --reporter=dot"),
+      run("pm workspace app vitest run src/calibration --reporter=dot --coverage.enabled=false"),
+      run("pm workspace app vitest run src/calibration/useCases.test.ts --reporter=dot"),
+      run("pm workspace app vitest run src/calibration/useCases.test.ts --reporter=dot"),
+      run("pm workspace domain vitest run src/Calibration --reporter=dot"),
+    ]).toEqual(["none", "none", "none", "none", "none"]);
+  });
+
+  it("counts the same command together whatever its flags, redirections and pipes", () => {
+    const { guard } = setup();
+    const run = (target: string) => guard.fold(fail(), { tool: "bash", target }).kind;
+    expect([run("pm test web/cart.test.ts"), run("pm test web/cart.test.ts --bail 2>&1 | tail -20"), run("pm  test web/cart.test.ts --reporter=dot")]).toEqual(["none", "none", "stop"]);
+  });
+
+  it("starts counting again when a scenario is reported red: a test that fails as it should is progress", () => {
+    const { guard } = setup();
+    guard.fold(fail(), BASH);
+    guard.fold(fail(), BASH);
+    guard.fold({}, { tool: "mcp__luna__scenario_red", target: "S6" });
+    expect(guard.fold(fail(), BASH).kind).toBe("none");
+  });
+
   it("is off when repeatStop is 0 or absent, and then only records as before", () => {
     for (const repeatStop of [0, undefined]) {
       const { guard } = setup({ repeatStop });

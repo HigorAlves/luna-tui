@@ -323,7 +323,7 @@ economy:
 | `guard.redirects` | 1 | whole number, 0 to 3 | The notes a run gets before the stop. `0` stops the run at the first stuck verdict. |
 | `guard.backstop_mult` | 2.5 | 1 to 10 | A stuck segment past the envelope times this number is stopped with no judge. |
 | `guard.envelope_min_samples` | 5 | whole number, 1 to 100 | The passing runs of a pack that the guard needs before it acts. Under it, the guard only records (the repeat stop below still acts). |
-| `guard.repeat_stop` | 5 | whole number, 0 to 50 | The same failure this many times on one slice ends the run, with or without an envelope. A slice committed or a passing test run starts the count again. If the failing tests are locked ones, Build asks to change them (a test change); otherwise the card stops as too complex with the evidence. `0` turns it off. |
+| `guard.repeat_stop` | 5 | whole number, 0 to 50 | The same failure of the same command (its flags aside) this many times on one slice ends the run, with or without an envelope. A slice committed, a scenario reported red or a passing test run starts the count again. The step that writes the failing tests has no repeat stop. If the failing tests are locked ones, Build asks to change them (a test change); otherwise the card stops with the evidence, and the machine may run it again by itself. `0` turns it off. |
 | `prune.runs` | 10 | whole number, 1 to 500 | The runs a tool must go unused over, across at least `prune.min_cards` cards, before the machine proposes it. |
 | `prune.min_cards` | 2 | whole number, 1 to 100 | The distinct cards that go with `prune.runs`. |
 | `prune.cards` | 5 | whole number, 1 to 100 | The machine also proposes a tool that went unused over this many distinct cards. |

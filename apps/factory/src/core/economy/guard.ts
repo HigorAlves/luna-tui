@@ -33,6 +33,14 @@ const causeOf = (s: string): string => oneLine(s.replace(/[^A-Za-z0-9_ ,.:-]/g, 
 /** Python's `{x:.0f}`: halves go to the even neighbour. */
 const whole = (x: number): string => (x % 1 === 0.5 ? String(2 * Math.round(x / 2)) : String(Math.round(x)));
 
+/** What was run, whatever its flags, redirections and what it was piped into: two runs of it that differ only there are the same command. */
+const commandOf = (call: { tool: string; target: string }): string =>
+  call.target
+    .split("|")[0]!
+    .split(/\s+/)
+    .filter((word) => word !== "" && !word.startsWith("-") && !/[<>]/.test(word))
+    .join(" ");
+
 export class LoopGuard {
   private segment: Spiral = newSpiral();
   private run: Spiral = newSpiral();
@@ -182,15 +190,19 @@ export class LoopGuard {
   private repeatStop(o: Observation, call: { tool: string; target: string }): GuardStep | null {
     const limit = this.input.repeatStop ?? 0;
     if (limit <= 0) return null;
+    // A test that fails as it should, reported red, is progress: the scenario tests are written to fail.
+    if (/scenario_red$/.test(call.tool)) this.sliceFailures.clear();
     if (/slice_set$/.test(call.tool) && /"status":"(?:committed|green)"/.test(call.target)) this.sliceFailures.clear();
     if (o.failure === undefined) {
       if ((o.testsRan === true || o.intent === "test") && o.errorClass === undefined) this.sliceFailures.clear();
       return null;
     }
-    const seen = this.sliceFailures.get(o.failure) ?? { n: 0, tests: new Set<string>() };
+    // The fingerprint alone is coarse (a runner's first failing line reads the same in two packages): it is one failure only from one command.
+    const key = `${o.failure} ${commandOf(call)}`;
+    const seen = this.sliceFailures.get(key) ?? { n: 0, tests: new Set<string>() };
     seen.n++;
     for (const label of o.labels ?? []) if (seen.tests.size < 5) seen.tests.add(label);
-    this.sliceFailures.set(o.failure, seen);
+    this.sliceFailures.set(key, seen);
     if (seen.n < limit) return null;
     const tests = [...seen.tests];
     this.emit({ kind: "economy.guard", payload: { action: "stop", calls: this.run.turns, cause: "repeat", confidence: 1, failure: o.failure, ...(tests.length ? { tests } : {}) } });

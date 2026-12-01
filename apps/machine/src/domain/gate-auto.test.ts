@@ -7,6 +7,21 @@ const CONFIG = { afterMinutes: 5, max: 2, cardMax: 10 };
 const OPENED = new Date("2026-12-01T10:00:00.000Z");
 const plan = (over: Partial<Parameters<typeof autoPlan>[0]> = {}) => autoPlan({ facts: facts({ escalation: "merge_conflict" }), openedAt: OPENED, config: CONFIG, sameStop: 0, onCard: 0, held: false, ...over });
 
+describe("a run the loop guard stopped", () => {
+  const stopped = facts({ escalation: "too_complex", resumeTo: "implementing", reason: "the loop guard stopped the run: repeat, the same failure 5 times over 62 calls" });
+
+  it("is a stop of its own, not a card too big for its engine, and the machine runs it again with what to do differently", () => {
+    expect(stopKindOf(stopped)).toBe("loop_guard");
+    expect(plan({ facts: stopped })).toMatchObject({ auto: { action: "suggestion", attempt: 1, of: 2 } });
+    expect(plan({ facts: stopped, sameStop: 2 })).toMatchObject({ autoOff: expect.any(String) });
+  });
+
+  it("leaves a spent budget and a real too_complex to a person", () => {
+    expect(stopKindOf({ ...stopped, requested: { budgetSpent: true } })).toBe("budget");
+    expect(stopKindOf(facts({ escalation: "too_complex", resumeTo: "implementing", reason: "the slice is too big" }))).toBe("too_complex");
+  });
+});
+
 describe("the Ship stops the machine may answer: only an unsure reading of a review comment", () => {
   const unsure = (over: Partial<StopFacts> = {}) => facts({ resumeTo: "awaiting_ship", requested: { unsureDecision: true, options: ["go on as the machine read it: treat it as a change request and fix it"] }, ...over });
 
@@ -95,7 +110,7 @@ describe("the kind of a stop", () => {
 describe("the one table of stops", () => {
   it("has a kind for every stop and says, for each, whether the machine may answer", () => {
     const answers = Object.entries(STOPS).filter(([, stop]) => stop.auto !== null).map(([kind]) => kind).sort();
-    expect(answers).toEqual(["crash", "env_broken", "flaky_tests", "merge_conflict", "other", "ship_unsure", "stage_failed", "undeclared_scope"]);
+    expect(answers).toEqual(["crash", "env_broken", "flaky_tests", "loop_guard", "merge_conflict", "other", "ship_unsure", "stage_failed", "undeclared_scope"]);
   });
 
   it("keeps for people everything an approve grants: a budget, a plan, a design, more Build runs, a fresh loop, a merge, someone else's PR", () => {

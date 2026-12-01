@@ -104,6 +104,10 @@ describe("economy.inputFor", () => {
     expect(guard).toMatchObject({ mode: "record", envelope: null, repeatStop: 4 });
   });
 
+  it("sends no repeat stop to the test writer, whose tests must fail", async () => {
+    expect((await economy(fakeStore().store).inputFor("/r", "build_tests", config, "t"))?.guard?.repeatStop).toBe(0);
+  });
+
   it("is undefined with the guard off and for a decision pack", async () => {
     const eco = economy(fakeStore().store);
     expect(await eco.inputFor("/r", "implementing", { ...config, loop_guard: "off" }, "t")).toBeUndefined();
