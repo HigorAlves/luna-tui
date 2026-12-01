@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { fakeGitHub } from "../test/github.ts";
 import { DomainLoops } from "./domain-loops.ts";
+import { Fence } from "./fence.ts";
 import { hotPort } from "./hot-port.ts";
 import { GitHubIntake } from "./intake.ts";
 import { JiraIntake } from "./jira-intake.ts";
@@ -66,6 +67,19 @@ describe("JiraIntake", () => {
     await tick(40);
     intake.stop();
     expect([made, comments]).toEqual([["PLAT-1"], ["PLAT-1"]]);
+  });
+
+  it("stopped while the card is made: the card is there, and the issue hears nothing from a loop that is off", async () => {
+    const { intake, slow, made, comments } = jiraIntake();
+    const options = (intake as unknown as { options: { pipeline: { createTask: (input: unknown) => Promise<unknown> } } }).options;
+    const createTask = options.pipeline.createTask;
+    options.pipeline.createTask = async (input) => (slow.hold(), await slow.wait(), createTask(input));
+    intake.start();
+    await tick();
+    intake.stop();
+    slow.release();
+    await intake.settled();
+    expect([made, comments]).toEqual([["PLAT-1"], []]);
   });
 
   it("declines an issue once, however often it is turned off and on", async () => {
@@ -283,6 +297,21 @@ describe("GitHubPulls", () => {
   });
 });
 
+describe("GitHubPulls, the list of all", () => {
+  it("stopped while every PR is read: the list is neither kept nor told", async () => {
+    const slow = gate();
+    const published: string[] = [];
+    const pulls = new GitHubPulls({ github: fakeGitHub({ viewer: async () => ({ login: "ada", teams: [] }), searchMyPrs: async () => [], listOpenPrs: async () => (await slow.wait(), { prs: [], capped: [], calls: 1 }) }), intervalMs: 60_000, allIntervalMs: 60_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => {}, publishAll: () => void published.push("all") });
+    slow.hold();
+    pulls.start();
+    await tick();
+    pulls.stop();
+    slow.release();
+    await pulls.settled();
+    expect([pulls.all.polledAt, published]).toEqual([null, []]);
+  });
+});
+
 describe("SlackInbox", () => {
   function inbox(over: Record<string, unknown> = {}) {
     const slow = gate();
@@ -322,24 +351,51 @@ describe("SlackInbox", () => {
     expect(armed.soon).toBeUndefined();
   });
 
-  it("stopped while a triage run is under way: its answer is not stored, and no action runs", async () => {
+  it("stopped while channels are listed: what was read until then is not stored either", async () => {
     const slow = gate();
-    const did: string[] = [];
-    const row = { id: "C1:1.1", triage: null, channel: { id: "C1", name: "c", kind: "channel" }, linked: {}, conversation: null, author: { id: "U2", name: "bo" }, text: "x" };
-    const { inbox: subject, saved } = inbox({
-      store: { items: async () => [], watches: async () => [], latestTs: async () => "1.0", save: async () => void did.push("save"), item: async () => row, untriaged: async () => [row], addWatch: async () => ({}), prune: async () => ({ items: 0, runs: 0 }) },
-      triager: { triage: async () => (await slow.wait(), []) }, onTriaged: () => void did.push("triaged"),
+    const kept: string[] = [];
+    const message = { ts: "2.0", user: "U2", botId: null, text: "<@U1> hi", subtype: null, threadTs: null, replyCount: 0, latestReply: null };
+    const { inbox: subject } = inbox({
+      store: { items: async () => [], watches: async () => [], latestTs: async () => "1.0", save: async (rows: unknown[]) => void (rows.length > 0 && kept.push("save")), item: async () => null, untriaged: async () => [], addWatch: async () => ({}), prune: async () => (kept.push("prune"), { items: 0, runs: 0 }) },
+      slack: { me: async () => ({ id: "U1", name: "ada" }), searchMentions: async () => ({ hits: [], nextCursor: null }), usergroups: async () => [], conversations: async (types: string[]) => (types.includes("im") ? [{ id: "D1", name: "bo", kind: "dm" }] : (await slow.wait(), [])), history: async () => [message], userInfo: async (id: string) => ({ id, name: id, isBot: false }), channelInfo: async (id: string) => ({ id, name: id, kind: "dm" }), permalink: async () => "", replies: async () => [] },
     });
     slow.hold();
     subject.start();
-    (subject as unknown as { triageQueue: Map<string, unknown> }).triageQueue.set(row.id, { floor: null, failures: 0, notBefore: 0 });
+    await tick(30);
+    subject.stop();
+    slow.release();
+    await subject.settled();
+    expect(kept).toEqual([]);
+    subject.start();
+    await tick(30);
+    subject.stop();
+    expect(kept).toEqual(["save", "prune"]);
+  });
+
+  it.each([true, false])("a triage run whose loop was stopped (%s) stores nothing, and one that was not stores its answer", async (stopped) => {
+    const slow = gate();
+    const did: string[] = [];
+    let asked = 0;
+    const row = { id: "C1:1.1", ts: "2026-01-01T00:00:00Z", slackTs: "1.1", triage: null, doneAt: null, snoozedUntil: null, kind: "mention", channel: { id: "C1", name: "c", kind: "channel" }, linked: {}, conversation: null, author: { id: "U2", name: "bo", isBot: false }, text: "x", context: [], matched: [], replies: 0, count: 1 };
+    const { inbox: subject } = inbox({
+      store: { items: async () => [], watches: async () => [], latestTs: async () => "1.0", save: async (rows: unknown[]) => void (rows.length > 0 && did.push("save")), item: async () => row, untriaged: async () => [], addWatch: async () => ({}), prune: async () => ({ items: 0, runs: 0 }) },
+      triager: { triage: async () => (asked++, await slow.wait(), new Map()) },
+    });
+    subject.start();
+    await tick(30);
+    slow.hold();
+    const queue = (subject as unknown as { triageQueue: Map<string, unknown> }).triageQueue;
+    queue.set(row.id, { floor: null, failures: 0, notBefore: 0 });
     subject.tick();
     await tick();
-    subject.stop();
-    did.length = 0;
+    expect(asked).toBe(1);
+    if (stopped) subject.stop();
     slow.release();
-    await tick();
-    expect([did, saved]).toEqual([[], []]);
+    await tick(30);
+    expect(did).toEqual(stopped ? [] : ["save"]);
+    // Asked again by the next run.
+    if (stopped) expect([...queue.keys()]).toEqual([row.id]);
+    subject.stop();
   });
 });
 
@@ -366,11 +422,26 @@ describe("DomainLoops", () => {
     await loops.reconcile();
     slow.hold();
     enabled = false;
-    const off = loops.reconcile();
-    await tick();
+    let answered = false;
+    const off = loops.reconcile().then(() => void (answered = true));
+    await tick(30);
+    expect(answered).toBe(false);
     slow.release();
     await off;
     expect(ended).toBe(true);
+  });
+
+  it("fences a loop at its stop, though the loop does not do so itself, and starts it again without waiting for ever", async () => {
+    const fence = new Fence();
+    const wrote: string[] = [];
+    const loops = new DomainLoops({ name: "x", enabled: () => true, settleMs: 5, loops: [{ name: "poll", fence, start: () => {}, stop: () => {}, settled: () => new Promise(() => {}) }] });
+    await loops.reconcile();
+    const before = fence.pass().guard({ write: async () => void wrote.push("old") });
+    await loops.swap(() => {});
+    await before.write().catch(() => {});
+    await fence.pass().guard({ write: async () => void wrote.push("new") }).write();
+    expect([wrote, loops.names]).toEqual([["new"], ["poll"]]);
+    await loops.close();
   });
 
   it("closing cuts the wait for a pass short", async () => {

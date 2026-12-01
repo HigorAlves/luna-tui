@@ -142,6 +142,13 @@ describe("the machine", () => {
     expect(m.github).toBe(m.live.github);
   });
 
+  it("with its credential deleted watches no PR, and lists them only to say why not", async () => {
+    const { domains, call } = await machine({ GITHUB_TOKEN: OLD });
+    expect(domains.running().github).toEqual(["pull requests", "PR watch"]);
+    expect((await call("DELETE", "/settings/credentials/env-github")).status).toBe(204);
+    expect(domains.running().github).toEqual(["pull requests"]);
+  });
+
   it("reads no incident from a service whose area is off", async () => {
     const { m } = await machine({ MACHINE_INCIDENT_SLACK_CHANNEL: "C0123", MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789", ...JIRA });
     expect([m.incidentSources.jira !== undefined, m.incidentSources.slack !== undefined]).toEqual([true, true]);
