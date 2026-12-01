@@ -1,6 +1,7 @@
 // Settings, credentials and capabilities. What a credential holds never leaves through here: the service answers views only.
 import { type Capabilities, type CapabilityArea, SETTINGS_AREAS, SettingsArea } from "@hardness/contracts";
 import type { Context, MiddlewareHandler } from "hono";
+import { ZodError } from "zod";
 
 import { CredentialKindError, IdentityTakenError, NoCredential, NoSecretError, type ServiceCredentials } from "../../../application/service-credentials.ts";
 import { type Settings, StaleRevError } from "../../../application/settings.ts";
@@ -59,8 +60,15 @@ export function settingsRoutes({ settings, credentials, tokenConfigured }: Setti
   return app;
 }
 
+/** What is wrong with a credential's body, in the schema's own words: a value is never there, and neither is the name of a field it does not know, which a
+ *  client could have put a secret in. */
+function bodyProblem(error: ZodError): string {
+  return error.issues.map((issue) => (issue.code === "unrecognized_keys" ? "a field this kind does not have" : `${issue.path.map(String).join(".") || "body"}: ${issue.message}`)).join("; ");
+}
+
 /** The area's own errors. A refusal names what is wrong and never the value. */
 export function settingsErrors(error: Error, c: Context): Response | null {
+  if (error instanceof ZodError && c.req.path.startsWith("/settings/credentials")) return fail(c, 400, "invalid_request", bodyProblem(error));
   if (error instanceof StaleRevError) return fail(c, 409, "stale_rev", error.message, { current: error.current });
   if (error instanceof UnsupportedHostError) return fail(c, 400, "unsupported_host", error.message);
   if (error instanceof CredentialKindError) return fail(c, 400, "kind_mismatch", error.message);

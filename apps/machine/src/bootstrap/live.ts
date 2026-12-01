@@ -38,14 +38,13 @@ export function environmentCredentials(config: Given): ServiceCredential[] {
   return found;
 }
 
-/** The areas a first boot turns on: those whose loops and writes ran before there were settings. */
-export function ranBefore(config: Given, area: SettingsArea): boolean {
-  const github = config.githubToken !== null;
-  const jira = config.jira !== null;
-  if (area === "github") return github;
-  if (area === "jira") return jira;
-  if (area === "slack") return config.slackInbox.userToken !== null || config.slack !== null;
-  return area === "tickets" && (github || jira);
+/** What an area that is not there yet starts as: on where the environment's credential served it before there were settings, off where nothing ran, and
+ *  undecided (null) while its credential is not there. A kind a person stored or deleted a credential of is that person's to turn on. */
+export function decided(credentials: Pick<ServiceCredentials, "all">, area: SettingsArea): boolean | null {
+  const ran = (kind: CredentialKind): boolean => credentials.all().some((credential) => credential.kind === kind && credential.source !== "store" && Object.keys(credential.secrets).length > 0);
+  if (area === "github" || area === "jira" || area === "slack") return ran(area) || null;
+  if (area === "tickets") return ran("github") || ran("jira") || null;
+  return false;
 }
 
 /** What a client needs to be built again: another one of these is another client. */
@@ -74,6 +73,10 @@ export function livePorts(credentials: ServiceCredentials, options: LiveOptions 
   const hot = { github: hotPort(github()), jira: hotPort(jira()), slack: hotPort(slack()) };
   const built: Record<CredentialKind, string> = { github: clientOf(credentials.primary("github")), jira: clientOf(credentials.primary("jira")), slack: clientOf(credentials.primary("slack")) };
   const expiry = new TokenExpiry(credentials.primary("jira")?.expiresAt ?? null);
+  // The expiry is no part of the client: it is followed by itself.
+  credentials.onChange(({ kind }) => {
+    if (kind === "jira") expiry.at = credentials.primary("jira")?.expiresAt ?? null;
+  });
   return {
     github: hot.github.port,
     jira: hot.jira.port,
@@ -103,8 +106,8 @@ export type LivePorts = ReturnType<typeof livePorts>;
 
 export async function buildLive(m: Machine): Promise<Pick<Machine, "settings" | "serviceCredentials" | "live">> {
   const { config, db } = m;
-  const settings = new Settings(pgSettings(db));
-  await settings.open((area) => ranBefore(config, area));
   const serviceCredentials = new ServiceCredentials({ store: credentialFiles(config.credentialsDir), given: environmentCredentials(config), identify: identify(), mint: randomUUID });
+  const settings = new Settings(pgSettings(db));
+  await settings.open((area) => decided(serviceCredentials, area));
   return { settings, serviceCredentials, live: livePorts(serviceCredentials) };
 }

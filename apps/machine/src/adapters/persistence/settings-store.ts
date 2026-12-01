@@ -19,6 +19,10 @@ export function pgSettings(db: Pick<DataSource, "query">): SettingsStore {
       for (const { area, enabled } of areas) await db.query(`insert into settings (area, enabled) values ($1, $2) on conflict (area) do nothing`, [area, enabled]);
     },
     write: async (area, rev, next) => {
+      if (rev === 0) {
+        const made = (await db.query(`insert into settings (area, enabled, "values") values ($1, $2, $3) on conflict (area) do nothing returning area, rev, enabled, "values"`, [area, next.enabled, JSON.stringify(next.values)])) as Row[];
+        return made[0] ? toArea(made[0]) : null;
+      }
       const [rows] = (await db.query(`update settings set rev = rev + 1, enabled = $3, "values" = $4, updated_at = now() where area = $1 and rev = $2 returning area, rev, enabled, "values"`, [area, rev, next.enabled, JSON.stringify(next.values)])) as [Row[], number];
       return rows[0] ? toArea(rows[0]) : null;
     },

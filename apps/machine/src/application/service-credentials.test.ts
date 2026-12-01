@@ -30,7 +30,8 @@ describe("precedence and tombstones", () => {
     expect(credentials.primary("github")?.secrets.token).toBe(A);
     const stored = await credentials.create({ kind: "github", host: "github.com", token: B });
     expect(credentials.primary("github")?.id).toBe(stored.id);
-    expect(credentials.active("github").map((c) => c.id)).toEqual([stored.id, "env-github", "file-github"]);
+    expect(credentials.active("github").map((c) => c.id)).toEqual([stored.id]);
+    expect(credentials.list().map((c) => c.id)).toEqual([stored.id]);
   });
 
   it("stores a PUT on a fixed id under that id, and a restart keeps it over the environment", async () => {
@@ -53,12 +54,38 @@ describe("precedence and tombstones", () => {
     }
   });
 
-  it("leaves the environment's own credential while another stored one is left", async () => {
-    const { credentials } = setup({ given: [givenCredential("github", { token: A })] });
+  it("a stored credential of a kind blocks the environment's, with a secret or without one, and after a restart", async () => {
+    const given = [givenCredential("jira", { token: "env-token-0123456789" })];
+    const { credentials, store } = setup({ given });
+    const { id } = await credentials.create(jira("other.atlassian.net", "stored-0123456789"));
+    await credentials.replace(id, jira("third.atlassian.net"));
+    expect(credentials.list().map((c) => [c.id, c.set])).toEqual([[id, false]]);
+    expect(credentials.primary("jira")).toBeNull();
+    expect(setup({ given, store }).credentials.primary("jira")).toBeNull();
+    expect(setup({ given: [givenCredential("github", { token: A })], store }).credentials.primary("github")?.id).toBe("env-github");
+  });
+
+  it("deleting one of two stored ones leaves the other, and the environment stays away after the last one too", async () => {
+    const given = [givenCredential("github", { token: A })];
+    const { credentials, store } = setup({ given });
     const first = await credentials.create({ kind: "github", host: "github.com", token: B });
-    await credentials.create({ kind: "github", host: "github.com", token: `${B}2` });
+    const second = await credentials.create({ kind: "github", host: "github.com", token: `${B}2` });
     await credentials.remove(first.id);
-    expect(credentials.list().map((c) => c.id)).toEqual(["c2", "env-github"]);
+    expect(credentials.list().map((c) => c.id)).toEqual([second.id]);
+    await credentials.remove(second.id);
+    expect(setup({ given, store }).credentials.list()).toEqual([]);
+  });
+
+  it("a delete that stops half-way leaves the credential stored and in use, never one the environment replaced", async () => {
+    const given = [givenCredential("github", { token: A })];
+    const { credentials, store } = setup({ given });
+    const { id } = await credentials.create({ kind: "github", host: "github.com", token: B });
+    store.remove = () => {
+      throw new Error("EIO");
+    };
+    await expect(credentials.remove(id)).rejects.toThrow("EIO");
+    const again = setup({ given, store }).credentials;
+    expect(again.primary("github")?.id).toBe(id);
   });
 
   it("takes a deleted fixed id back on a PUT, and knows no other id", async () => {
@@ -101,6 +128,24 @@ describe("a host change", () => {
     await expect(credentials.replace(id, { kind: "github", host: "ghe.acme.com", token: B })).rejects.toBeInstanceOf(UnsupportedHostError);
     await expect(credentials.replace(id, jira("acme.atlassian.net", B))).rejects.toBeInstanceOf(CredentialKindError);
     expect(credentials.primary("github")?.secrets.token).toBe(A);
+  });
+
+  it("another Slack user token drops the two other tokens unless they come with it: they were of the workspace before", async () => {
+    const { credentials } = setup();
+    const { id } = await credentials.create({ kind: "slack", userToken: "xoxp-0123456789", appToken: "xapp-0123456789", botToken: "xoxb-0123456789" });
+    await credentials.replace(id, { kind: "slack", userToken: "xoxp-another-0123" });
+    expect(credentials.primary("slack")?.secrets).toEqual({ userToken: "xoxp-another-0123" });
+    await credentials.replace(id, { kind: "slack", userToken: "xoxp-third-01234", appToken: "xapp-third-01234", botToken: null });
+    expect(credentials.primary("slack")?.secrets).toEqual({ userToken: "xoxp-third-01234", appToken: "xapp-third-01234" });
+  });
+
+  it("another Jira token does not keep the expiry of the one before", async () => {
+    const { credentials } = setup();
+    const { id } = await credentials.create({ ...jira("acme.atlassian.net", "tok-acme-0123456789"), expiresAt: "2026-02-01" });
+    await credentials.replace(id, jira("acme.atlassian.net"));
+    expect(credentials.primary("jira")?.expiresAt).toBe("2026-02-01");
+    await credentials.replace(id, jira("acme.atlassian.net", "tok-next-0123456789"));
+    expect(credentials.primary("jira")?.expiresAt).toBeNull();
   });
 
   it("keeps, replaces or drops Slack's two other tokens by themselves", async () => {
@@ -169,5 +214,46 @@ describe("a change", () => {
     await credentials.replace(id, { kind: "github", host: "github.com", token: B });
     await credentials.remove(id);
     expect(seen).toEqual([{ id, kind: "github", token: A }, { id, kind: "github", token: B }, { id, kind: "github", token: undefined }]);
+  });
+});
+
+describe("who a credential belongs to", () => {
+  it("is filled by itself when nobody tested it, told once, and not asked again", async () => {
+    let asked = 0;
+    const { credentials } = setup({ identify: async () => (asked++, { identity: { id: 1, login: "ada" }, scopes: ["repo"], expiresAt: null }) });
+    const told: unknown[] = [];
+    const { id } = await credentials.create({ kind: "github", host: "github.com", token: A });
+    credentials.onChange((change) => void told.push(change));
+    await credentials.fill("github");
+    await credentials.fill("github");
+    expect(asked).toBe(1);
+    expect(credentials.list()[0]).toMatchObject({ identity: { login: "ada" }, scopes: ["repo"] });
+    expect(told).toEqual([{ id, kind: "github" }]);
+  });
+
+  it("that cannot be asked now is a problem on it, and no error", async () => {
+    const { credentials } = setup({ identify: async () => Promise.reject(new CredentialRefused("unreachable", "no")) });
+    await credentials.create({ kind: "github", host: "github.com", token: A });
+    await credentials.fill("github");
+    expect(credentials.list()[0]?.problem).toEqual({ code: "unreachable", message: "no" });
+  });
+
+  it("is told after a test as well", async () => {
+    const { credentials } = setup();
+    const { id } = await credentials.create({ kind: "github", host: "github.com", token: A });
+    const told: unknown[] = [];
+    credentials.onChange((change) => void told.push(change));
+    await credentials.test(id);
+    expect(told).toEqual([{ id, kind: "github" }]);
+  });
+
+  it("a listener may ask the credentials again: the change it hears of is over", async () => {
+    const { credentials } = setup();
+    let heard = 0;
+    credentials.onChange(async ({ kind }) => {
+      if (heard++ === 0) await credentials.fill(kind);
+    });
+    await credentials.create({ kind: "github", host: "github.com", token: A });
+    expect(credentials.list()[0]?.identity).not.toBeNull();
   });
 });

@@ -56,25 +56,6 @@ describe("credentialsFor", () => {
     expect(await jev({}).check()).toEqual({ available: true });
   });
 
-  it("reads the credential store before the environment, and the environment before the files", async () => {
-    const store = join(home, "store");
-    mkdirSync(store);
-    const stored = (file: string, value: string) => writeFileSync(join(store, file), `${value}\n`);
-    secret("claude-oauth-token", "file-token");
-    const env = { CLAUDE_CODE_OAUTH_TOKEN: "env-token", OPENAI_API_KEY: "sk-env", AI_GATEWAY_API_KEY: "gw-env" };
-    const given = async (engine: EngineId) => (await credentialsFor(engine, { env, home, store }).prepare(home)).env;
-    expect(await given("claude:haiku")).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: "env-token" });
-    stored("anthropic-api-key", "sk-stored");
-    stored("openai-api-key", "sk-stored");
-    stored("typesafe-api-key", "ts-stored");
-    expect(await given("claude:haiku")).toEqual({ ANTHROPIC_API_KEY: "sk-stored" });
-    stored("claude-oauth-token", "stored-token");
-    expect(await given("claude:haiku")).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: "stored-token" });
-    expect(await given("openai:luna")).toEqual({ OPENAI_API_KEY: "sk-stored" });
-    expect(await given("jev")).toEqual({ TYPESAFE_API_KEY: "ts-stored" });
-    expect((await credentialsFor("openai:luna", { env, home }).prepare(home)).env).toEqual({ OPENAI_API_KEY: "sk-env" });
-  });
-
   it("refuses a jev stage with neither key, naming both", async () => {
     await expect(credentialsFor("jev", { env: {}, home }).prepare(home)).rejects.toThrow(/no Jev credential: set AI_GATEWAY_API_KEY.*TYPESAFE_API_KEY/);
   });

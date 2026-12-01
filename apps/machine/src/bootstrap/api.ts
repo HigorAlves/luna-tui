@@ -46,7 +46,7 @@ export function serveApi(m: Machine, areas: readonly Area[]): ReturnType<typeof 
     // The identity is read on each call, so a machine fixed in place turns healthy without a restart; the stub reason is fixed at boot.
     sandboxPolicy: config.sandboxPolicy,
     tracing: () => tracingOf(telemetry),
-    problems: async () => readinessProblems({ githubToken: m.serviceCredentials.primary("github")?.secrets.token ?? null, identity: await gitIdentity(process.cwd()), stubReason }),
+    problems: async () => readinessProblems({ gitToken: config.githubToken, github: m.serviceCredentials.primary("github")?.source ?? null, githubUndecided: m.settings.undecided().includes("github"), identity: await gitIdentity(process.cwd()), stubReason }),
     approveBase,
     ...(config.economy ? { economy: { port: economy, knownRepos, configOf: async (repo: string) => (await policies.for(repo)).factory.economy } } : {}),
     repoHealth: () =>

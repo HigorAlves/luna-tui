@@ -7,7 +7,7 @@ export interface SettingsStore {
   all(): Promise<AreaSettings[]>;
   /** Makes the areas that are not there yet, at rev 1; one that is there stays as it is. */
   seed(areas: Array<{ area: SettingsArea; enabled: boolean }>): Promise<void>;
-  /** Writes only when the area is still at `rev`, and answers it at the next one; null when it moved. */
+  /** Writes only when the area is still at `rev`, and answers it at the next one; null when it moved. An area that is not there yet is at rev 0. */
   write(area: SettingsArea, rev: number, next: { enabled: boolean; values: Record<string, unknown> }): Promise<AreaSettings | null>;
 }
 
@@ -42,6 +42,8 @@ export interface SettingsPort {
   onChange(listener: () => void): () => void;
 }
 
+const undecided = (area: SettingsArea): AreaSettings => ({ area, rev: 0, enabled: false, values: {} });
+
 export class Settings {
   private readonly areas = new Map<SettingsArea, AreaSettings>();
   private readonly shapes = new Map<SettingsArea, AreaValues>();
@@ -49,10 +51,20 @@ export class Settings {
 
   constructor(private readonly store: SettingsStore) {}
 
-  /** Reads every area. `enabled` says which areas a first boot turns on: those whose loops ran before there were settings. */
-  async open(enabled: (area: SettingsArea) => boolean): Promise<void> {
-    await this.store.seed(SETTINGS_AREAS.map((area) => ({ area, enabled: enabled(area) })));
+  /** Reads every area. `decide` says what an area that is not there yet starts as: on or off, or null while it cannot be told, and then it is asked again
+   *  at the next boot. An undecided area is off, at rev 0; a person's PATCH decides it. */
+  async open(decide: (area: SettingsArea) => boolean | null): Promise<void> {
+    const decided = SETTINGS_AREAS.flatMap((area) => {
+      const enabled = decide(area);
+      return enabled === null ? [] : [{ area, enabled }];
+    });
+    await this.store.seed(decided);
     for (const area of await this.store.all()) this.areas.set(area.area, area);
+  }
+
+  /** The areas that nobody has decided yet. */
+  undecided(): SettingsArea[] {
+    return SETTINGS_AREAS.filter((area) => !this.areas.has(area));
   }
 
   /** Said once by the area's own factory, before the API serves. */
@@ -71,14 +83,14 @@ export class Settings {
   }
 
   get(area: SettingsArea): AreaSettings {
-    const stored = this.areas.get(area) ?? { area, rev: 1, enabled: false, values: {} };
+    const stored = this.areas.get(area) ?? undecided(area);
     const read = this.shapes.get(area)?.read;
     return read ? { ...stored, values: read(stored.values) } : stored;
   }
 
   async patch(area: SettingsArea, rev: number, part: { enabled?: boolean | undefined; values?: unknown }): Promise<AreaSettings> {
-    const now = this.areas.get(area);
-    if (!now || now.rev !== rev) throw new StaleRevError(this.get(area));
+    const now = this.areas.get(area) ?? undecided(area);
+    if (now.rev !== rev) throw new StaleRevError(this.get(area));
     const values = part.values === undefined ? now.values : (this.shapes.get(area) ?? NO_VALUES).patch(now.values, part.values);
     await this.put(area, rev, { enabled: part.enabled ?? now.enabled, values });
     return this.get(area);
@@ -110,7 +122,7 @@ export class Settings {
     this.areas.set(area, written);
     for (const listener of this.listeners) {
       try {
-        await listener({ area, rev: written.rev, enabledChanged: before?.enabled !== written.enabled });
+        await listener({ area, rev: written.rev, enabledChanged: (before?.enabled ?? false) !== written.enabled });
       } catch (error) {
         console.error(`settings: a listener of ${area} failed`, error);
       }

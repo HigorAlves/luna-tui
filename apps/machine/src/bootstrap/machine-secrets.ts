@@ -2,11 +2,10 @@
 // shapes they always match. A pack call has no run secrets of its own; these are the ones the machine itself holds: its tokens (GitHub, API, Slack bot, user and
 // app, Jira, the trace key), the provider keys, the Claude subscription token, the Codex login, and the database password inside DATABASE_URL. A repository's
 // own deploy and check secrets pass through the run's own redactor, not this one. A value is never printed here. Reads two small files at most. Pure otherwise.
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { engineStore } from "../adapters/credentials/index.ts";
 import { resolvedRefSecrets, storedMcpSecrets } from "../adapters/mcp/tokens.ts";
 import type { Config } from "../config.ts";
 
@@ -16,7 +15,7 @@ const CLAUDE_FILES = [["CLAUDE_OAUTH_TOKEN_FILE", "claude-oauth-token"], ["ANTHR
 /** A value shorter than this is not a secret worth hunting for: redacting it would mangle ordinary text. */
 const MIN_LENGTH = 8;
 
-type Source = Pick<Config, "githubToken" | "apiToken" | "slack" | "jira" | "traces"> & Partial<Pick<Config, "slackInbox" | "databaseUrl" | "stateDir" | "credentialsDir">>;
+type Source = Pick<Config, "githubToken" | "apiToken" | "slack" | "jira" | "traces"> & Partial<Pick<Config, "slackInbox" | "databaseUrl" | "stateDir">>;
 
 const readText = (path: string): string | null => {
   try {
@@ -54,15 +53,6 @@ function codexTokens(home: string, env: NodeJS.ProcessEnv): Record<string, strin
   return found;
 }
 
-/** Every engine key in the credential store, by its file's name. */
-function engineKeys(dir: string): Record<string, string | null> {
-  try {
-    return Object.fromEntries(readdirSync(dir).map((file) => [`ENGINE_${file.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`, readText(join(dir, file))]));
-  } catch {
-    return {};
-  }
-}
-
 export function machineSecrets(config: Source, env: NodeJS.ProcessEnv, home: string = homedir(), /** What the credential store holds and has held (`ServiceCredentials.secrets`), asked at each call: a new one is redacted at once. */ stored: Record<string, string> = {}): Record<string, string> {
   const found: Record<string, string | null | undefined> = {
     GITHUB_TOKEN: config.githubToken,
@@ -78,7 +68,6 @@ export function machineSecrets(config: Source, env: NodeJS.ProcessEnv, home: str
     ...codexTokens(home, env),
     ...(config.stateDir ? storedMcpSecrets(config.stateDir) : {}),
     ...resolvedRefSecrets(),
-    ...(config.credentialsDir ? engineKeys(engineStore(config.credentialsDir)) : {}),
     ...stored,
   };
   return Object.fromEntries(Object.entries(found).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].length >= MIN_LENGTH));

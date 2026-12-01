@@ -58,6 +58,8 @@ describe("no secret leaves", () => {
       answers.push(answer.text);
       return answer;
     };
+    await say("GET", "/settings/credentials");
+    await say("POST", "/settings/credentials/env-github/test");
     const github = await say("POST", "/settings/credentials", { kind: "github", host: "github.com", token: GITHUB });
     await say("POST", "/settings/credentials", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: JIRA });
     await say("POST", "/settings/credentials", { kind: "slack", userToken: SLACK[0], appToken: SLACK[1], botToken: SLACK[2] });
@@ -65,7 +67,8 @@ describe("no secret leaves", () => {
       { kind: "github", host: "evil.com", token: GITHUB },
       { kind: "github", token: GITHUB },
       { kind: "github", host: "github.com", token: `${GITHUB} with space` },
-      { kind: "github", host: "github.com", token: GITHUB, [GITHUB]: 1 },
+      { kind: "github", host: "github.com", token: GITHUB, [JIRA]: 1 },
+      { kind: "github", host: "github.com", token: GITHUB, nested: { [SLACK[0]]: GITHUB } },
       { kind: GITHUB, host: "github.com", token: GITHUB },
       { kind: "jira", site: `https://${JIRA}@evil.com`, email: "me@acme.com", token: JIRA },
       { kind: "jira", site: "acme.atlassian.net", email: JIRA, token: JIRA },
@@ -84,9 +87,8 @@ describe("no secret leaves", () => {
     await say("GET", "/capabilities");
     await say("DELETE", "/settings/credentials/c1");
     await say("GET", "/settings/credentials");
-    // A wrong body's own key names may be said back; what is under them never is.
-    const said = [...answers, ...printed].map((text) => text.replaceAll(`"${GITHUB}"`, ""));
-    for (const secret of SECRETS) for (const text of said) expect(text.replace(`\\"${GITHUB}\\"`, "")).not.toContain(secret);
+    for (const secret of SECRETS) for (const text of [...answers, ...printed]) expect(text).not.toContain(secret);
+    expect(answers.filter((text) => text.includes("invalid_request")).length).toBeGreaterThan(5);
   });
 
   it("and the answers are not kept by a cache", async () => {
@@ -121,11 +123,12 @@ describe("with no machine token", () => {
 describe("the credentials routes", () => {
   it("store, show, replace and delete one", async () => {
     const { call, credentials } = await setup();
+    expect((await call("GET", "/settings/credentials")).body.credentials).toMatchObject([{ id: "env-github", source: "env", last4: "ENVV", updatedAt: null }]);
     const made = await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token: ` ${GITHUB}\n` });
     expect(made.status).toBe(201);
     expect(made.body).toEqual({ id: "c1", kind: "github", set: true, last4: "WXYZ", source: "store", host: "github.com", identity: null, scopes: null, updatedAt: expect.any(String), problem: null });
     expect(credentials.primary("github")?.secrets.token).toBe(GITHUB);
-    expect((await call("GET", "/settings/credentials")).body.credentials).toMatchObject([{ id: "c1" }, { id: "env-github", source: "env", last4: "ENVV", updatedAt: null }]);
+    expect((await call("GET", "/settings/credentials")).body.credentials).toMatchObject([{ id: "c1" }]);
     expect(await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: GITHUB })).toMatchObject({ status: 200, body: { id: "env-github", source: "store" } });
     expect(await call("PUT", "/settings/credentials/c1", { kind: "slack", userToken: SLACK[0] })).toMatchObject({ status: 400, body: { error: "kind_mismatch" } });
     expect((await call("DELETE", "/settings/credentials/c1")).status).toBe(204);
@@ -143,10 +146,11 @@ describe("the credentials routes", () => {
     const { call } = await setup();
     await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token: GITHUB });
     expect(await call("POST", "/settings/credentials/c1/test")).toMatchObject({ status: 200, body: { ok: true, identity: { id: 1, login: "ada" }, scopes: ["repo"], expiresAt: null } });
-    expect(await call("POST", "/settings/credentials/env-github/test")).toMatchObject({ status: 409, body: { error: "identity_taken", message: expect.stringContaining("c1") } });
+    await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token: `${GITHUB}2` });
+    expect(await call("POST", "/settings/credentials/c2/test")).toMatchObject({ status: 409, body: { error: "identity_taken", message: expect.stringContaining("c1") } });
     await call("POST", "/settings/credentials", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: JIRA });
-    await call("PUT", "/settings/credentials/c2", { kind: "jira", site: "other.atlassian.net", email: "me@acme.com" });
-    expect(await call("POST", "/settings/credentials/c2/test")).toMatchObject({ status: 409, body: { error: "no_secret" } });
+    await call("PUT", "/settings/credentials/c3", { kind: "jira", site: "other.atlassian.net", email: "me@acme.com" });
+    expect(await call("POST", "/settings/credentials/c3/test")).toMatchObject({ status: 409, body: { error: "no_secret" } });
     const refused = await setup({ identify: async () => Promise.reject(new CredentialRefused("missing_scope", "no")) });
     expect(await refused.call("POST", "/settings/credentials/env-github/test")).toMatchObject({ status: 200, body: { ok: false, error: "missing_scope", message: "no" } });
   });

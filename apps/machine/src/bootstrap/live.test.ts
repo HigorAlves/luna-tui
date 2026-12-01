@@ -11,7 +11,7 @@ import type { Config } from "../config.ts";
 import { memoryCredentials } from "../test/credentials.ts";
 import { testSettings } from "../test/settings.ts";
 import { hotSwap } from "./hot-swap.ts";
-import { environmentCredentials, livePorts, ranBefore } from "./live.ts";
+import { decided, environmentCredentials, livePorts } from "./live.ts";
 import { machineSecrets } from "./machine-secrets.ts";
 
 const A = "ghp_aaaaaaaaaaaaaaaaAAAA";
@@ -53,12 +53,21 @@ describe("what the environment gives", () => {
     ]);
   });
 
-  it("turns on, at a first boot, the areas whose loops ran with it", () => {
-    const on = (given: Given) => (["github", "jira", "slack", "tickets", "planner", "budgets", "inbox"] as const).filter((area) => ranBefore(given, area));
-    expect(on(NONE)).toEqual([]);
-    expect(on(ALL)).toEqual(["github", "jira", "slack", "tickets"]);
-    expect(on({ ...NONE, githubToken: A })).toEqual(["github", "tickets"]);
-    expect(on({ ...NONE, slack: ALL.slack })).toEqual(["slack"]);
+  it("decides, at a first boot, only the areas whose credential is there: the others wait, and the ones that never ran are off", () => {
+    const decide = (given: Given, credentials = credentialsOf(given)) => Object.fromEntries((["github", "jira", "slack", "tickets", "planner"] as const).map((area) => [area, decided(credentials, area)]));
+    expect(decide(NONE)).toEqual({ github: null, jira: null, slack: null, tickets: null, planner: false });
+    expect(decide(ALL)).toEqual({ github: true, jira: true, slack: true, tickets: true, planner: false });
+    expect(decide({ ...NONE, githubToken: A })).toEqual({ github: true, jira: null, slack: null, tickets: true, planner: false });
+    expect(decide({ ...NONE, slack: ALL.slack })).toMatchObject({ slack: true, tickets: null });
+  });
+
+  it("decides nothing by itself for a kind a person stored or deleted a credential of", async () => {
+    const stored = credentialsOf({ ...NONE, githubToken: A });
+    await stored.create({ kind: "github", host: "github.com", token: B });
+    expect(decided(stored, "github")).toBeNull();
+    const deleted = credentialsOf({ ...NONE, githubToken: A });
+    await deleted.remove("env-github");
+    expect(decided(deleted, "github")).toBeNull();
   });
 });
 
@@ -91,6 +100,15 @@ describe("livePorts", () => {
     expect((await jira.me()).accountId).toBe("a");
     expect((await slack.me()).id).toBe("U1");
     expect([live.jiraSite(), live.jiraExpiry.at, live.appToken(), live.botToken()]).toEqual(["https://acme.atlassian.net", "2027-01-31", "xapp-0123456789abcdef", null]);
+  });
+
+  it("knows a new expiry of the same Jira token, with no other client", async () => {
+    const credentials = credentialsOf(NONE);
+    const { id } = await credentials.create({ kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: "jira-0123456789abcdef", expiresAt: "2027-01-31" });
+    const live = livePorts(credentials, { fetch: fake().doFetch });
+    await credentials.replace(id, { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", expiresAt: "2027-06-30" });
+    expect(live.stale("jira")).toBe(false);
+    expect(live.jiraExpiry.at).toBe("2027-06-30");
   });
 
   it("does not follow a redirect with a token, and follows none at all for Jira and Slack", async () => {

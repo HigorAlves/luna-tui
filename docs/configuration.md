@@ -35,22 +35,26 @@ Jev is the decision model behind `triage_signals`. It is opt-in and metered, unl
 
 `POST /settings/credentials` stores a GitHub, Jira or Slack credential. The machine uses it at once, with no restart. No answer, log line or event contains a secret.
 
-- The machine looks in the store first, then in the environment, then in a legacy file.
+- A stored credential of a kind blocks the environment's credential of that kind. It does so with or without a secret.
+- The environment comes before a legacy file.
 - A deleted credential leaves a tombstone. The environment never takes its place.
-- The machine sends a secret only to its own host, over https. It never follows a redirect with a secret.
+- The machine sends a secret only to the hosts of its kind, over https. It never follows a redirect with a secret.
 - A change of the host with no new secret clears the secret.
+- A new Slack user token drops the app token and the bot token. Send them again in the same request to keep them.
 - These routes answer 401 `token_required` on a machine with no API token.
+
+Until the git credential helper uses the store, git pushes with `GH_TOKEN`. `/health` says when the two can be different accounts.
 
 Under compose the store is the Docker volume `credentials`. Only the machine container mounts it. `make down` and `pnpm stop` keep it. `docker compose down -v` and a volume prune delete it.
 
-Under `pnpm dev` the store is `$MACHINE_STATE_DIR/credentials`. Each file has mode 0600. The two stores are separate.
+Under `pnpm dev` the store is `$MACHINE_STATE_DIR/credentials`. The folder has mode 0700 and each file has mode 0600. The two stores are separate.
 
-The machine also reads an engine's key from `engines/` in the store, before the environment. The file has the same name as in `~/.config/hardness`.
+The machine does not start when the folder is there and it cannot read it. A file that it cannot read counts as a stored credential with no secret. Replace that credential or delete it.
 
-To back up the volume:
+To back up the volume, run this from a folder that only you can read. Compose names the volume after its project (`hardness-dev`).
 
 ```sh
-docker run --rm -v hardness-dev_credentials:/from:ro -v "$PWD":/to alpine tar -C /from -cf /to/luna-credentials.tar .
+docker run --rm -v hardness-dev_credentials:/from:ro alpine tar -C /from -c . | (umask 077 && cat > luna-credentials.tar)
 ```
 
 The archive holds the secrets in the clear. Keep it in a safe place.
@@ -58,14 +62,16 @@ The archive holds the secrets in the clear. Keep it in a safe place.
 To restore the volume, stop the machine first:
 
 ```sh
-docker run --rm -v hardness-dev_credentials:/to -v "$PWD":/from:ro alpine tar -C /to -xpf /from/luna-credentials.tar
+docker run --rm -i -v hardness-dev_credentials:/to alpine tar -C /to -xp < luna-credentials.tar
 ```
 
 ### Settings areas
 
 Each domain has a settings area: `github`, `jira`, `slack`, `tickets`, `planner`, `budgets` and `inbox`. The loops of a domain run only while its area is on.
 
-The first boot turns on the areas that a credential in the environment already served. `github` and `jira` each also turn on `tickets`. All other areas start off. To turn one on, send `PATCH /settings/<area>` with `{"enabled": true}` and `If-Match: <rev>`.
+A boot turns on the areas that a credential in the environment served before. `github` and `jira` each also turn on `tickets`. Without that credential the area stays undecided. An undecided area is off, and the next boot looks again. `planner`, `budgets` and `inbox` start off.
+
+A credential that you store over the API turns nothing on. To turn an area on, send `PATCH /settings/<area>` with `{"enabled": true}` and `If-Match: <rev>`. The `rev` of an undecided area is 0.
 
 ## Environment
 

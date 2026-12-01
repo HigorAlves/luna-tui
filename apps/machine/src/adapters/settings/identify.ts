@@ -18,6 +18,14 @@ export const JIRA_MEDIA_HOSTS = ["api.media.atlassian.com"] as const;
 
 const GitHubUser = z.object({ id: z.number().int(), login: z.string() });
 const JiraMyself = z.object({ accountId: z.string(), displayName: z.string().default(""), timeZone: z.string().nullish() });
+const JiraServer = z.object({ baseUrl: z.string() });
+const hostIn = (address: string): string | null => {
+  try {
+    return new URL(address).host;
+  } catch {
+    return null;
+  }
+};
 const SlackAuth = z.object({ ok: z.literal(true), team_id: z.string(), team: z.string().default(""), user_id: z.string(), user: z.string().default("") });
 const SlackRefusal = z.object({ ok: z.literal(false), error: z.string().default("unknown_error") });
 
@@ -57,7 +65,14 @@ export function identify(options: { fetch?: typeof fetch; now?: () => Date } = {
     }
     if (credential.kind === "jira") {
       const base = credential.cloudId ? `https://${ATLASSIAN_API_HOST}/ex/jira/${credential.cloudId}` : credential.site;
-      const { json } = await ask(`${base}/rest/api/3/myself`, { headers: { Authorization: `Basic ${Buffer.from(`${credential.email}:${secret}`).toString("base64")}`, Accept: "application/json" } });
+      const headers = { Authorization: `Basic ${Buffer.from(`${credential.email}:${secret}`).toString("base64")}`, Accept: "application/json" };
+      if (credential.cloudId) {
+        // The site was typed and the secret goes to another host: only Atlassian says whose the cloud id is.
+        const info = read(JiraServer, (await ask(`${base}/rest/api/3/serverInfo`, { headers })).json);
+        const site = hostIn(info.baseUrl);
+        if (site !== credential.host) throw new CredentialRefused("unauthorized", `the cloud id is of ${site ?? "another site"}, not of ${credential.host}`);
+      }
+      const { json } = await ask(`${base}/rest/api/3/myself`, { headers });
       const me = read(JiraMyself, json);
       return { identity: { site: credential.site ?? "", accountId: me.accountId, displayName: me.displayName, timeZone: me.timeZone ?? null } satisfies CredentialIdentity, scopes: null, expiresAt: credential.expiresAt };
     }

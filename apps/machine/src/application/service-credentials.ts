@@ -1,6 +1,7 @@
 // The GitHub, Jira and Slack credentials: what is stored, what the environment or a legacy file gives, and which of them is used. A secret goes in
 // through `create` and `replace`, and out only to the adapter built for its host and to the redactor; every view of one holds four characters at most.
-// The store comes before the environment, which comes before a legacy file; a deleted credential leaves a tombstone, so neither takes its place.
+// The store comes before the environment, which comes before a legacy file: a stored credential of a kind, with a secret or without one, blocks what the
+// environment gives of that kind, and a deleted one leaves a tombstone that does the same.
 import type { CredentialIdentity, CredentialInput, CredentialKind, CredentialProblem, CredentialReplace, CredentialTest, CredentialView } from "@hardness/contracts";
 
 import { GITHUB_HOST, SLACK_HOST, githubHost, hostOfSite, jiraSite } from "../domain/credential-host.ts";
@@ -117,6 +118,8 @@ export class ServiceCredentials {
   private readonly listeners = new Set<Listener>();
   /** Every secret this process has held: one that was replaced or deleted may still be in a log's text. */
   private readonly known = new Map<string, string>();
+  /** Being asked about now. */
+  private readonly filling = new Set<ServiceCredential>();
   private readonly now: () => Date;
   private tail: Promise<unknown> = Promise.resolve();
 
@@ -129,16 +132,18 @@ export class ServiceCredentials {
     for (const credential of [...this.stored.values(), ...this.given.values()]) this.learn(credential);
   }
 
-  /** Called after each change that a running client must take: a new secret, a cleared or deleted one. */
+  /** Called after each change of a credential: a new secret, a cleared or deleted one, and what was learned of it (its identity, a problem). It may ask the
+   *  credentials again: the change is over by then. */
   onChange(listener: Listener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  /** The stored ones by age, then the environment's, then the legacy files'. */
+  /** The stored ones by age, then the environment's, then the legacy files': of each kind only the first source that has any. */
   all(): ServiceCredential[] {
     const stored = [...this.stored.values()].sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id));
-    const rest = [...this.given.values()].filter((credential) => !this.stored.has(credential.id) && !this.buried.has(credential.id));
+    const kinds = new Set(stored.map((credential) => credential.kind));
+    const rest = [...this.given.values()].filter((credential) => !kinds.has(credential.kind) && !this.buried.has(credential.id));
     return [...stored, ...rest.filter((c) => c.source === "env"), ...rest.filter((c) => c.source === "file")];
   }
 
@@ -160,37 +165,37 @@ export class ServiceCredentials {
     return Object.fromEntries([...this.known].map(([value, name]) => [name, value]));
   }
 
-  create(input: CredentialInput): Promise<CredentialView> {
-    return this.inLine(async () => {
+  async create(input: CredentialInput): Promise<CredentialView> {
+    return this.told(async () => {
       const at = this.now().toISOString();
       const id = this.options.mint();
       return this.keep({ ...merged({ ...blank(id, input.kind), createdAt: at }, input), updatedAt: at });
     });
   }
 
-  replace(id: string, input: CredentialReplace): Promise<CredentialView> {
-    return this.inLine(async () => {
-      const kind = this.find(id)?.kind ?? (this.buried.has(id) ? this.given.get(id)?.kind : undefined);
+  async replace(id: string, input: CredentialReplace): Promise<CredentialView> {
+    return this.told(async () => {
+      // A fixed id of the environment is known though another stored credential blocks it, or it was deleted.
+      const kind = (this.find(id) ?? this.given.get(id))?.kind;
       if (!kind) throw new NoCredential();
       if (kind !== input.kind) throw new CredentialKindError(kind);
       const before = this.find(id) ?? blank(id, kind);
       const at = this.now().toISOString();
-      const view = await this.keep({ ...merged(before, input), source: "store", createdAt: before.createdAt ?? at, updatedAt: at });
-      return view;
+      return this.keep({ ...merged(before, input), source: "store", createdAt: before.createdAt ?? at, updatedAt: at });
     });
   }
 
-  remove(id: string): Promise<void> {
-    return this.inLine(async () => {
+  async remove(id: string): Promise<void> {
+    await this.told(async () => {
       const credential = this.find(id);
       if (!credential) throw new NoCredential();
-      const others = this.active(credential.kind).some((other) => other.id !== id && other.source === "store");
-      // The tombstones come first: a stop between the two leaves a credential that is off, never one the environment replaced.
-      if (this.given.has(id) || FALLBACK_IDS(credential.kind).includes(id)) this.bury(id);
-      if (!others) for (const fallback of FALLBACK_IDS(credential.kind)) if (id !== fallback && !this.stored.has(fallback)) this.bury(fallback);
+      // The tombstones come first: a stop between the two leaves the credential stored and in use, and the environment out of its place either way. They
+      // are written though the environment gives nothing now: it may tomorrow.
+      const another = [...this.stored.values()].some((other) => other.kind === credential.kind && other.id !== id);
+      for (const fixed of FALLBACK_IDS(credential.kind)) if (fixed === id || (!another && !this.buried.has(fixed))) this.bury(fixed);
       this.options.store.remove(id);
       this.stored.delete(id);
-      await this.tell(credential);
+      return [credential, undefined];
     });
   }
 
@@ -206,29 +211,48 @@ export class ServiceCredentials {
       await this.note(credential, { problem });
       return { ok: false, error: problem.code, message: problem.message };
     }
-    return this.inLine(async () => {
-      const taken = this.takenBy(credential, found.identity);
-      if (taken) {
-        const message = `the credential ${taken.id} already has this ${credential.kind === "github" ? "account" : credential.kind === "jira" ? "site" : "workspace"}`;
-        this.write(credential, { identity: null, problem: { code: "identity_taken", message } });
-        throw new IdentityTakenError(message);
-      }
-      this.write(credential, { identity: found.identity, scopes: found.scopes, problem: null, ...(found.expiresAt ? { expiresAt: found.expiresAt } : {}) });
-      return { ok: true as const, identity: found.identity, scopes: found.scopes, expiresAt: found.expiresAt ?? credential.expiresAt };
-    });
+    const taken = await this.told(async () => [credential, this.learned(credential, found)]);
+    if (taken) throw new IdentityTakenError(taken);
+    return { ok: true, identity: found.identity, scopes: found.scopes, expiresAt: found.expiresAt ?? credential.expiresAt };
   }
 
-  /** A first call told who a credential belongs to; ignored once another holds that identity, or when the secret has changed since. */
-  noteIdentity(credential: ServiceCredential, identity: CredentialIdentity): Promise<void> {
-    return this.inLine(async () => {
-      const taken = this.takenBy(credential, identity);
-      this.write(credential, taken ? { identity: null, problem: { code: "identity_taken", message: `the credential ${taken.id} already has this identity` } } : { identity, problem: null });
-    });
+  /** Asks who the credential to use belongs to, when nobody has: once for a secret, whatever the answer. Never throws. */
+  async fill(kind: CredentialKind): Promise<void> {
+    const credential = this.primary(kind);
+    if (!credential || credential.identity !== null || credential.problem !== null || this.filling.has(credential)) return;
+    this.filling.add(credential);
+    try {
+      const found = await this.options.identify(credential).catch((error: unknown) => problemOf(error, (text) => this.redact(text)));
+      await this.told(async () => {
+        if ("identity" in found) this.learned(credential, found);
+        else this.write(credential, { problem: found });
+        return [credential, undefined];
+      });
+    } finally {
+      this.filling.delete(credential);
+    }
+  }
+
+  /** A first call told who a credential belongs to. Nothing is kept once another holds that identity, or when the secret has changed since. */
+  async noteIdentity(credential: ServiceCredential, identity: CredentialIdentity): Promise<void> {
+    await this.told(async () => [credential, void this.learned(credential, { identity, scopes: credential.scopes, expiresAt: null })]);
   }
 
   /** A call was refused, or went well again (null). */
-  note(credential: ServiceCredential, patch: { problem: CredentialProblem | null }): Promise<void> {
-    return this.inLine(async () => this.write(credential, patch));
+  async note(credential: ServiceCredential, patch: { problem: CredentialProblem | null }): Promise<void> {
+    await this.told(async () => [credential, this.write(credential, patch)]);
+  }
+
+  /** Keeps what a service said of a credential; the sentence to answer when another one has that identity, else null. */
+  private learned(credential: ServiceCredential, found: Awaited<ReturnType<Identify>>): string | null {
+    const taken = this.takenBy(credential, found.identity);
+    if (taken) {
+      const message = `the credential ${taken.id} already has this ${credential.kind === "github" ? "account" : credential.kind === "jira" ? "site" : "workspace"}`;
+      this.write(credential, { identity: null, problem: { code: "identity_taken", message } });
+      return message;
+    }
+    this.write(credential, { identity: found.identity, scopes: found.scopes, problem: null, ...(found.expiresAt ? { expiresAt: found.expiresAt } : {}) });
+    return null;
   }
 
   private find(id: string): ServiceCredential | null {
@@ -251,13 +275,12 @@ export class ServiceCredentials {
     } else this.given.set(next.id, next);
   }
 
-  private async keep(credential: ServiceCredential): Promise<CredentialView> {
+  private keep(credential: ServiceCredential): [ServiceCredential, CredentialView] {
     this.learn(credential);
     this.options.store.save(credential);
     this.stored.set(credential.id, credential);
     if (this.buried.delete(credential.id)) this.options.store.unbury(credential.id);
-    await this.tell(credential);
-    return viewOf(this.stored.get(credential.id) ?? credential);
+    return [credential, viewOf(credential)];
   }
 
   private bury(id: string): void {
@@ -283,6 +306,13 @@ export class ServiceCredentials {
         console.error(`credentials: a listener failed on ${credential.kind}`, error instanceof Error ? this.redact(error.message) : "");
       }
     }
+  }
+
+  /** One change, in line, and then told: the listeners run once it is over, so one that asks the credentials again does not wait for itself. */
+  private async told<T>(change: () => Promise<[ServiceCredential, T]>): Promise<T> {
+    const [credential, answer] = await this.inLine(change);
+    await this.tell(credential);
+    return answer;
   }
 
   /** One change after another: a test that ends during a PUT writes before or after it, never over it. */
@@ -311,7 +341,8 @@ function merged(before: ServiceCredential, input: CredentialInput | CredentialRe
   const given = secretsOf(input);
   const main = given[MAIN_SECRET[input.kind]];
   const hostMoved = before.host !== "" && before.host !== next.host;
-  if (hostMoved) next.secrets = {};
+  // Another Slack user token may be of another workspace: the two tokens beside it were of the one before.
+  if (hostMoved || (input.kind === "slack" && main !== undefined)) next.secrets = {};
   for (const [name, value] of Object.entries(given) as Array<[keyof Secrets, string | null | undefined]>) {
     if (value === null) delete next.secrets[name];
     else if (value !== undefined) next.secrets[name] = value;
@@ -321,7 +352,8 @@ function merged(before: ServiceCredential, input: CredentialInput | CredentialRe
     next.identity = null;
     next.scopes = null;
     next.problem = null;
-    if (input.kind !== "jira") next.expiresAt = null;
+    // The expiry was the old token's, unless one came with the new.
+    if (main !== undefined && (input.kind !== "jira" || input.expiresAt === undefined)) next.expiresAt = null;
   }
   return next;
 }

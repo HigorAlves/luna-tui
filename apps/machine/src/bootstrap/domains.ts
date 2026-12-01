@@ -130,13 +130,15 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
     site = m.live.jiraSite();
     m.jiraSync.fence.renew();
   };
-  const off = hotSwap({ settings: m.settings, credentials: m.serviceCredentials, live: { stale: m.live.stale, apply }, loops, publish: (message) => m.bus.publish(message) });
+  const fill = (kind: CredentialKind) => void m.serviceCredentials.fill(kind).catch((error: unknown) => console.warn(`credentials: ${kind} could not be asked who it is`, error));
+  const off = hotSwap({ settings: m.settings, credentials: m.serviceCredentials, live: { stale: m.live.stale, apply }, loops, publish: (message) => m.bus.publish(message), fill });
   const all = Object.entries(loops);
   return {
     start: async () => {
       for (const [kind, domain] of all) {
         await domain.reconcile();
-        const why = m.settings.enabled(kind as CredentialKind) ? "no credential, or turned off in the environment" : `off in its settings (PATCH /settings/${kind})`;
+        if (m.settings.enabled(kind as CredentialKind)) fill(kind as CredentialKind);
+        const why = m.settings.enabled(kind as CredentialKind) ? "no credential, or turned off in the environment" : m.settings.undecided().includes(kind as CredentialKind) ? `undecided until a credential is there, or PATCH /settings/${kind}` : `off in its settings (PATCH /settings/${kind})`;
         console.log(domain.names.length > 0 ? `${kind}: ${domain.names.join(", ")} running` : `${kind}: no loop runs, ${why}`);
       }
       if (m.settings.enabled("github") && m.config.githubPrs.enabled) console.log(`github prs: polling every open PR involving you every ${m.config.githubPrs.intervalMs / 1000}s, every open PR in your repos every ${m.config.githubPrs.allIntervalMs / 1000}s`);

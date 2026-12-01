@@ -30,9 +30,18 @@ describe("identify", () => {
     const one = ask(json({ accountId: "a1", displayName: "Ada", timeZone: "America/Sao_Paulo" }), jira);
     expect(await one.result).toEqual({ identity: { site: "https://acme.atlassian.net", accountId: "a1", displayName: "Ada", timeZone: "America/Sao_Paulo" }, scopes: null, expiresAt: null });
     expect(one.calls[0]?.url).toBe("https://acme.atlassian.net/rest/api/3/myself");
-    const scoped = ask(json({ accountId: "a1" }), { ...jira, cloudId: "c-1" });
-    await scoped.result;
-    expect(scoped.calls[0]?.url).toBe("https://api.atlassian.com/ex/jira/c-1/rest/api/3/myself");
+  });
+
+  it("believes a cloud id only when Atlassian says it is the site's", async () => {
+    const scoped = (baseUrl: string) => {
+      const urls: string[] = [];
+      const fake = (async (url: string) => (urls.push(url), json(url.endsWith("/serverInfo") ? { baseUrl } : { accountId: "a1" }))) as unknown as typeof fetch;
+      return { urls, result: identify({ fetch: fake })({ ...jira, cloudId: "c-1" }) };
+    };
+    const good = scoped("https://acme.atlassian.net/");
+    expect((await good.result).identity).toMatchObject({ site: "https://acme.atlassian.net", accountId: "a1" });
+    expect(good.urls).toEqual(["https://api.atlassian.com/ex/jira/c-1/rest/api/3/serverInfo", "https://api.atlassian.com/ex/jira/c-1/rest/api/3/myself"]);
+    await expect(scoped("https://other.atlassian.net").result).rejects.toMatchObject({ code: "unauthorized", message: expect.stringContaining("other.atlassian.net") });
   });
 
   it("reads a Slack workspace", async () => {

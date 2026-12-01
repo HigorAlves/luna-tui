@@ -8,7 +8,7 @@ export type SettingsArea = z.infer<typeof SettingsArea>;
 
 export const AreaSettings = z.object({
   area: SettingsArea,
-  /** Goes up by one on each change; `If-Match` of the next PATCH. */
+  /** Goes up by one on each change; `If-Match` of the next PATCH. 0 while nobody has decided the area: it is off, and a boot may still turn it on. */
   rev: z.number().int(),
   /** The area's loops and automatic writes run only while true. */
   enabled: z.boolean(),

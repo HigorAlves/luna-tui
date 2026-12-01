@@ -68,10 +68,10 @@ export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "
     sentry: config.sentry ? createSentry(config.sentry) : undefined,
     datadog: config.datadog.apiKey ? { port: createDatadog(config.datadog), scope: config.datadog.scope } : undefined,
     get jira() {
-      return m.live.has("jira") ? { port: jiraApi, jql: config.incidents.jiraJql } : undefined;
+      return m.live.has("jira") && m.settings.enabled("jira") ? { port: jiraApi, jql: config.incidents.jiraJql } : undefined;
     },
     get slack() {
-      return config.incidents.slackChannel && m.live.has("slack") ? { port: slackApi, channel: config.incidents.slackChannel } : undefined;
+      return config.incidents.slackChannel && m.live.has("slack") && m.settings.enabled("slack") ? { port: slackApi, channel: config.incidents.slackChannel } : undefined;
     },
   };
   /** The breach assessment runs when an incident starts and again when it resolves, the answer may change; a failed one is kept on the incident as its error. */

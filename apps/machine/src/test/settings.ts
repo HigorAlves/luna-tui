@@ -11,8 +11,7 @@ export function memorySettings(): SettingsStore {
       for (const { area, enabled } of given) if (!areas.has(area)) areas.set(area, { area, rev: 1, enabled, values: {} });
     },
     write: async (area, rev, next) => {
-      const now = areas.get(area);
-      if (!now || now.rev !== rev) return null;
+      if ((areas.get(area)?.rev ?? 0) !== rev) return null;
       const written = { area, rev: rev + 1, ...next };
       areas.set(area, written);
       return { ...written };

@@ -17,9 +17,9 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("delete from settings");
 });
-const open = async (on: string[] = []) => {
+const open = async (on: string[] = [], undecided: string[] = []) => {
   const settings = new Settings(pgSettings(db));
-  await settings.open((area) => on.includes(area));
+  await settings.open((area) => (undecided.includes(area) ? null : on.includes(area)));
   return settings;
 };
 
@@ -31,6 +31,23 @@ describe("Settings", () => {
     await first.patch("github", 1, { enabled: false });
     const second = await open(["github", "jira"]);
     expect(SETTINGS_AREAS.filter((area) => second.enabled(area))).toEqual([]);
+  });
+
+  it("leaves an area undecided until it can be decided: off, at rev 0, and decided at a later boot", async () => {
+    const first = await open(["github"], ["jira"]);
+    expect(first.get("jira")).toEqual({ area: "jira", rev: 0, enabled: false, values: {} });
+    expect(first.undecided()).toEqual(["jira"]);
+    expect((await open([], ["jira"])).undecided()).toEqual(["jira"]);
+    const later = await open(["jira"]);
+    expect(later.get("jira")).toMatchObject({ rev: 1, enabled: true });
+    expect((await open()).enabled("jira")).toBe(true);
+  });
+
+  it("takes a person's word on an undecided area, made on rev 0, and lets one of two such words through", async () => {
+    const [one, two] = [await open([], ["jira"]), await open([], ["jira"])];
+    expect(await one.patch("jira", 0, { enabled: false })).toMatchObject({ rev: 1, enabled: false });
+    await expect(two.patch("jira", 0, { enabled: true })).rejects.toBeInstanceOf(StaleRevError);
+    expect((await open(["jira"])).enabled("jira")).toBe(false);
   });
 
   it("goes up one rev for each change, and refuses one made on an older rev with the area as it is", async () => {
