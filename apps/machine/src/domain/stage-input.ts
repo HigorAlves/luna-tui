@@ -276,7 +276,7 @@ export function buildStageInput(opts: {
   const plan = approved && spec ? { ...approved, designSpec: spec } : approved;
   // The test designer is never shown the slices, but its budget still reads their size.
   const sized = opts.plan?.slices ?? plan?.slices;
-  const scaled = limitsFor({ pack, ...(sized ? { slices: sized } : {}), approvals, ...(opts.limitsConfig ? { repo: opts.limitsConfig } : {}), ...(opts.threads ? { requests: opts.threads.threads.length } : opts.plan?.replan?.requests?.length ? { requests: opts.plan.replan.requests.length } : {}) });
+  const scaled = limitsFor({ pack, ...(sized ? { slices: sized } : {}), approvals, ...(opts.limitsConfig ? { repo: opts.limitsConfig } : {}), requests: Math.max(opts.threads?.threads.length ?? 0, opts.plan?.replan?.requests?.length ?? 0, 1) });
   const { maxTurns } = scaled;
   // Build's budget: a run never outlives the minutes the card has left.
   const timeoutMs = opts.budgetMinutes !== undefined && (pack === "implementing" || pack === "build_tests" || pack === "ui_design") ? Math.floor(Math.min(scaled.timeoutMs, Math.max(1, opts.budgetMinutes) * MINUTE)) : scaled.timeoutMs;

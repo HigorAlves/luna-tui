@@ -91,6 +91,16 @@ describe("buildStageInput's pack and plan", () => {
     expect(buildStageInput({ task, stage: "test_design", attempt: 1, approvals: [], priorFindings: [] }).pack).toBe("test_design");
   });
 
+  it("gives the planner of a re-plan that carries a review the limits for its requests, in the stage input itself", () => {
+    const requests = Array.from({ length: 17 }, (_, i) => `a.ts:${i}: bo: request ${i}`);
+    const replanned = { record: null, brief: "", criteria: ["a"], assumptions: [], slices: [], replan: { raised_by: "awaiting_ship", reason: "the review says the plan is wrong", requests } };
+    const input = buildStageInput({ task, stage: "test_design", pack: "plan", attempt: 1, approvals: [], priorFindings: [], plan: replanned as never });
+    expect(input.limits).toEqual({ maxTurns: PACK_LIMITS.plan.maxTurns * 6, timeoutMs: PACK_LIMITS.plan.timeoutMs * 6 });
+    // The same when the caller also passes an empty set of threads.
+    const withThreads = buildStageInput({ task, stage: "test_design", pack: "plan", attempt: 1, approvals: [], priorFindings: [], plan: replanned as never, threads: { pr: {} as never, threads: [] } });
+    expect(withThreads.limits.maxTurns).toBe(PACK_LIMITS.plan.maxTurns * 6);
+  });
+
   it("hands a plan under review to the stage: context.plan as given, and the plan every stage reads rebuilt from it before any approval", () => {
     const input = buildStageInput({ task, stage: "test_design", pack: "plan", attempt: 1, approvals: [], priorFindings: [], plan: planContext });
     expect(input.context.plan).toEqual(planContext);
