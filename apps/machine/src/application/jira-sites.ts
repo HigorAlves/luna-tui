@@ -147,8 +147,9 @@ export class JiraSite {
     this.deps.changed();
   }
 
-  /** The site answered: whatever kept it from being used is over. */
+  /** The site answered: whatever kept it from being used is over. A rate limit is not: a call sent before it may answer after it. */
   private answered(): void {
+    if (this.until?.limited && !this.ready()) return;
     this.until = null;
     this.set(null);
   }

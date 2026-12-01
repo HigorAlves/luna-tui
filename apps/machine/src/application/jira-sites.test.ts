@@ -111,6 +111,21 @@ describe("JiraSites", () => {
     expect(sites.statuses()[0]).toMatchObject({ problem: null, error: null, backoffUntil: null });
   });
 
+  it("keeps a rate limit that came while another call of the site was answered", async () => {
+    const jira = fakeJira({ site: `https://${ACME}`, issues: [{ key: "A-1" }], failing: { issue: new JiraRateLimitError("slow", 60_000) } });
+    let answer: () => void = () => {};
+    const me = jira.me;
+    jira.me = () => new Promise((resolve) => (answer = () => resolve(me())));
+    const { sites } = wire([credential(ACME)], { [ACME]: jira });
+    const acme = sites.resolve();
+    const slow = acme.jira.me();
+    await expect(acme.jira.issue("A-1")).rejects.toBeInstanceOf(JiraRateLimitError);
+    answer();
+    await slow;
+    expect(acme.ready()).toBe(false);
+    expect(acme.status().problem?.code).toBe("rate_limited");
+  });
+
   it("lets a loop rest after a refused token while a person's call still goes out", async () => {
     const refused = fakeJira({ site: `https://${ACME}`, failing: { me: new JiraAuthError("no") } });
     const { sites, later } = wire([credential(ACME)], { [ACME]: refused });
