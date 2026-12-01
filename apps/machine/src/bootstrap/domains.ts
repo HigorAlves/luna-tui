@@ -157,9 +157,7 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
   };
   const off = hotSwap({ settings: m.settings, credentials: m.serviceCredentials, live: { stale: m.live.stale, apply }, loops, publish: (message) => m.bus.publish(message), fill });
   const offTickets = m.settings.onChange(({ area }) => {
-    if (area !== "tickets" || m.settings.enabled("tickets")) return;
-    m.githubFence.renew();
-    m.replies.renew();
+    if (area === "tickets" && !m.settings.enabled("tickets")) m.replies.renew();
   });
   const all = Object.entries(loops);
   return {

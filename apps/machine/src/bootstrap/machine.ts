@@ -84,7 +84,7 @@ export interface Machine {
 
   /** Git's credentials by repository. */
   gitCredentials: GitCredentials;
-  /** Renewed when a GitHub account changes and when settings/tickets goes off: the ship watch and the CI watch under way write nothing more. */
+  /** Renewed when a GitHub account changes: the pass of the ship watch or the CI watch under way writes nothing more, and the next one begins. */
   githubFence: Fence;
 
   /** One table of keys for every route that makes or sends something (RFC 0015). */

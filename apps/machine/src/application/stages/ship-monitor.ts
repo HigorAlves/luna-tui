@@ -65,10 +65,8 @@ const TEAM_TTL_MS = 10 * 60_000;
 
 export interface ShipMonitorDeps {
   github: GitHub;
-  /** Renewed when the account changes or the writes are turned off: a poll under way does nothing more, and the next one starts afresh. Absent, the watch's own. */
+  /** Renewed when the account changes: a poll under way does nothing more, and the next one starts afresh. Absent, the watch's own. */
   fence?: Fence;
-  /** Whether the watch may act now (its settings area); while it is off nothing is read or written. Absent: yes. */
-  enabled?: () => boolean;
   /** A stacked card's parent, and the default branch: what the checklist's `stack` item reads. Absent, the item is always ok (a card read before the stack existed). */
   stack?: {
     facts: (slug: string, task: StageContext["task"]) => Promise<StackFacts | null>;
@@ -1158,11 +1156,6 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       if (now().getTime() - Date.parse(cursor.startedAt!) > maxWaitMs) {
         const days = Math.round(maxWaitMs / DAY_MS);
         return { outcome: "escalated", detail: { escalation: "other", reason: `the PR has waited ${days} days`, options: [] } };
-      }
-      if (deps.enabled && !deps.enabled()) {
-        // Nothing is read or written while the writes are off; an abort still ends the watch.
-        await sleep(deps.pollMs ?? 60_000);
-        continue;
       }
       begin();
       const was = structuredClone(cursor);

@@ -21,6 +21,9 @@ import { LOCKFILES, type EnvRecord, envOf } from "../domain/env-hash.ts";
 import { buildRealStages, buildRunnerFor } from "./stages.ts";
 import type { Machine } from "./machine.ts";
 
+/** What the ship watch and the CI watch are given of the machine: they belong to a run under way, so no settings area stops them; another account ends a pass. */
+export const githubWatchOf = (m: Pick<Machine, "githubFence">) => ({ fence: m.githubFence });
+
 export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReason" | "real" | "checksExec" | "proofRig" | "agentDeps" | "shipGateProbe" | "runnerFor" | "retroFactsFor">> {
   const { config, policies, decisionTruth, github, stubs, watcher, economy, graph, engineSpend, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps, jiraApi } = m;
   const { stubReason, real, resolveConflicts, verifyPack, reproduceChecks, checksExec, proofRig, agentDeps, shipGateProbe, compliance: complianceReview, docsDrift: docsDriftReview } = await buildRealStages(
@@ -80,7 +83,7 @@ export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReaso
       record: (taskId, links, pr) => m.pipeline.recordReview(taskId, links, pr),
     },
     designDecisions,
-    { fence: m.githubFence, enabled: () => m.settings.enabled("tickets") },
+    githubWatchOf(m),
   );
   /** The retro's facts for a task, from the machine's own records. */
   async function retroFactsFor(taskId: string) {

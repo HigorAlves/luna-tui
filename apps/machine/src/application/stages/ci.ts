@@ -41,10 +41,8 @@ const BOT_COMMENT_CHARS = 4_000;
 
 export interface CiDeps {
   github: GitHub;
-  /** Renewed when the account changes or the writes are turned off: the watch does nothing more with what it read, and begins again. Absent, its own. */
+  /** Renewed when the account changes: the watch does nothing more with what it read, and begins again. Absent, its own. */
   fence?: Fence;
-  /** Whether the watch may act now (its settings area); while it is off nothing is read or written. Absent: yes. */
-  enabled?: () => boolean;
   /** Runs the ci_watch pack with what the host fetched about the red run. */
   runPack: (context: StageContext, ci: CiContext) => Promise<StageResult>;
   /** The `owner/name` of a worktree; tests inject one. */
@@ -550,15 +548,13 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
     const result = await (async (): Promise<StageResult> => {
       for (;;) {
         if (context.signal.aborted) return { outcome: "fail", detail: { error: "aborted" } };
-        if (!deps.enabled || deps.enabled()) {
-          const tracked = new TrackedPass(fence.pass());
-          try {
-            const result = await watch(context, carried, tracked, soFar);
-            // A refused call may have been read as "nothing there": what came of it is not believed, and the watch begins again.
-            if (tracked.refused === 0) return result;
-          } catch (error) {
-            if (!isFenced(error)) throw error;
-          }
+        const tracked = new TrackedPass(fence.pass());
+        try {
+          const result = await watch(context, carried, tracked, soFar);
+          // A refused call may have been read as "nothing there": what came of it is not believed, and the watch begins again.
+          if (tracked.refused === 0) return result;
+        } catch (error) {
+          if (!isFenced(error)) throw error;
         }
         await sleep(pollMs);
       }

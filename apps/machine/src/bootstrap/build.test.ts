@@ -10,6 +10,8 @@ import { type Config, loadConfig } from "../config.ts";
 import { TEST_DATABASE_URL, freshTestDatabase } from "../test/database.ts";
 import { buildApp } from "./api.ts";
 import { buildMachine } from "./build.ts";
+import { ciWatchRunner } from "../application/stages/ci.ts";
+import { githubWatchOf } from "./runners.ts";
 import { startMachine } from "./start.ts";
 
 const API = "machine-token-0123456789";
@@ -46,6 +48,8 @@ function world() {
     if (url.host === "slack.com") return json({ ok: true, user_id: "U1", user: "ada", team_id: "T1", team: "Acme", channels: [], usergroups: [], messages: { matches: [] } });
     if (url.host.endsWith("atlassian.net")) return json({ accountId: "a1", displayName: "Ada", timeZone: null, issues: [] });
     if (url.pathname === "/graphql") return json({ data: { viewer: { login: "ada", organizations: { nodes: [] } }, search: { nodes: [], issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } });
+    if (/\/commits\/.*\/check-runs$/.test(url.pathname)) return json({ total_count: 1, check_runs: [{ name: "test", status: "completed", conclusion: "success", html_url: "https://github.com/acme/web/runs/1" }] });
+    if (/\/commits\/.*\/status$/.test(url.pathname)) return json({ state: "success", statuses: [] });
     return json(url.pathname === "/user" ? { id: 7, login: "ada" } : url.pathname.startsWith("/search") ? { total_count: 0, incomplete_results: false, items: [] } : []);
   }) as unknown as typeof fetch;
   return { calls, doFetch };
@@ -273,7 +277,7 @@ describe("the GitHub accounts", () => {
     expect(JSON.stringify(process.env)).not.toContain(NEW);
   });
 
-  it("stop the watches' passes when one changes, and when settings/tickets goes off", async () => {
+  it("stop the watches' passes when one changes, and not when an area goes off: they belong to a run under way", async () => {
     const { m, call } = await machine({ GITHUB_TOKEN: OLD });
     const first = m.githubFence.pass();
     await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW });
@@ -281,6 +285,63 @@ describe("the GitHub accounts", () => {
     const second = m.githubFence.pass();
     const { rev } = m.settings.get("tickets");
     expect(await call("PATCH", "/settings/tickets", { enabled: false }, { "if-match": String(rev) })).toMatchObject({ status: 200 });
-    expect(second.ended).toBe(true);
+    expect(second.ended).toBe(false);
+  });
+});
+
+describe("a card and the switches", () => {
+  /** A card as it stands in `state`, in the queue of the slots. */
+  async function cardAt(m: Awaited<ReturnType<typeof machine>>["m"], state: string): Promise<string> {
+    const { id } = await m.pipeline.createTask({ title: "Login", repoPath: "/r/a", ...(state === "pr_watch" ? { route: "review" as const, source: { kind: "github_pr" as const, repo: "acme/web", number: 7, url: "https://github.com/acme/web/pull/7", headRef: "luna/login", baseRef: "main" } as never } : {}) });
+    await m.db.query("update tasks set state = $2, queued = $3, queued_at = now(), branch = 'luna/login', worktree_path = '/w/login' where id = $1", [id, state, state === "ci_watch"]);
+    return id;
+  }
+  /** The machine's CI watch over its own GitHub port and fence, as `stages.ts` builds it (agents are off here, so it is a stub otherwise). */
+  const watchCi = (m: Awaited<ReturnType<typeof machine>>["m"]) =>
+    void (m.real.ci_watch = ciWatchRunner({ github: m.github, ...githubWatchOf(m), slugOf: async () => "acme/web", parentRef: async () => null, pollMs: 5, graceMs: 0, runPack: async () => ({ outcome: "fail" }) }));
+  const off = (m: Awaited<ReturnType<typeof machine>>["m"], call: Awaited<ReturnType<typeof machine>>["call"], area: "github" | "tickets", enabled = false) => call("PATCH", `/settings/${area}`, { enabled }, { "if-match": String(m.settings.get(area).rev) });
+  const notes = async (m: Awaited<ReturnType<typeof machine>>["m"], id: string) => (await m.pipeline.events(id)).filter((e) => e.kind === "stage.note").map((e) => String(e.payload.note));
+
+  it("at ci_watch goes on with every area off", async () => {
+    const { m, call } = await machine({ GITHUB_TOKEN: OLD });
+    watchCi(m);
+    for (const area of ["tickets", "github"] as const) expect(await off(m, call, area)).toMatchObject({ status: 200 });
+    const id = await cardAt(m, "ci_watch");
+    await m.pipeline.budgetsChanged();
+    await vi.waitFor(async () => expect((await m.pipeline.stageRuns(id)).filter((run) => run.stage === "ci_watch")).toMatchObject([{ outcome: "pass" }]));
+    expect((await m.pipeline.get(id)).state).not.toBe("ci_watch");
+  });
+
+  it.each([
+    ["none", {}, /no GitHub token/],
+    ["two and none chosen", { second: true }, /no GitHub account is chosen/],
+  ])("at ci_watch that needs an account (%s) stops and says why", async (_, given: { second?: boolean }, why) => {
+    const { m, call } = await machine({ GITHUB_TOKEN: OLD });
+    if (given.second) for (const token of [NEW, "ghp_third0123456789abcdef"]) await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token });
+    else expect((await call("DELETE", "/settings/credentials/env-github")).status).toBe(204);
+    watchCi(m);
+    const id = await cardAt(m, "ci_watch");
+    await m.pipeline.budgetsChanged();
+    await vi.waitFor(async () => expect((await m.pipeline.get(id)).state).toBe("escalated"));
+    expect(JSON.stringify((await m.pipeline.approvals(id)).at(-1)?.requested)).toMatch(why);
+  });
+
+  it("at pr_watch says on itself that nobody watches its PR, once, and that the watch is back", async () => {
+    const { m, call } = await machine({ GITHUB_TOKEN: OLD });
+    const id = await cardAt(m, "pr_watch");
+    await off(m, call, "github");
+    await vi.waitFor(async () => expect(await notes(m, id)).toEqual([expect.stringMatching(/^paused: .*settings\/github/)]));
+    await off(m, call, "tickets");
+    expect(await notes(m, id)).toHaveLength(1);
+    // One that comes to wait while it is off says so too.
+    const later = await cardAt(m, "pr_watch");
+    await m.pipeline.record(later, "transition", { from: "shipping", to: "pr_watch" });
+    await vi.waitFor(async () => expect(await notes(m, later)).toEqual([expect.stringMatching(/^paused: /)]));
+    await off(m, call, "github", true);
+    await vi.waitFor(async () => expect((await notes(m, id)).at(-1)).toMatch(/^the PR watch is on again/));
+    // Another reason is another note.
+    await call("DELETE", "/settings/credentials/env-github");
+    await vi.waitFor(async () => expect((await notes(m, id)).at(-1)).toMatch(/^paused: .*no GitHub account/));
+    expect(await notes(m, id)).toHaveLength(3);
   });
 });

@@ -207,8 +207,8 @@ export async function buildRealStages(
   reviewLinks?: PrReviewDeps["links"],
   /** The designer agents' budget and a card's "design off" (RFC 0013), bound once the pipeline exists; absent, no budget applies and design stays on. */
   designDecisions?: DesignDecisions,
-  /** What the ship watch and the CI watch go by: the fence that ends a pass, and whether they may act (`settings/tickets`). */
-  githubWatch?: Pick<ShipMonitorDeps, "fence" | "enabled">,
+  /** What ends a pass of the ship watch and of the CI watch. */
+  githubWatch?: Pick<ShipMonitorDeps, "fence">,
 ): Promise<RealStagesResult> {
   if (!config.agents) {
     console.log("agents off (MACHINE_AGENTS=off): every stage is a stub");

@@ -70,7 +70,7 @@ function policyWith(over: (Partial<Policy> & { autoMerge?: "off" | "low" | "medi
 
 function setup(
   answers: Partial<Given> = {},
-  over: { policy?: Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }; pack?: EvidencePack | null; approvals?: StageContext["approvals"]; maxWaitMs?: number; pollMs?: number | null; codeowners?: string | null; abort?: AbortController; loop?: ShipMonitorDeps["loop"]; truth?: ShipMonitorDeps["truth"]; evidence?: Partial<ShipMonitorDeps["evidence"]>; viewer?: boolean; latestFinish?: ShipMonitorDeps["latestFinish"]; freezeSource?: ShipMonitorDeps["freeze"]; buildTests?: ShipMonitorDeps["buildTests"]; onMerged?: ShipMonitorDeps["onMerged"]; stack?: ShipMonitorDeps["stack"]; task?: Record<string, unknown>; fence?: Fence; enabled?: () => boolean } = {},
+  over: { policy?: Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }; pack?: EvidencePack | null; approvals?: StageContext["approvals"]; maxWaitMs?: number; pollMs?: number | null; codeowners?: string | null; abort?: AbortController; loop?: ShipMonitorDeps["loop"]; truth?: ShipMonitorDeps["truth"]; evidence?: Partial<ShipMonitorDeps["evidence"]>; viewer?: boolean; latestFinish?: ShipMonitorDeps["latestFinish"]; freezeSource?: ShipMonitorDeps["freeze"]; buildTests?: ShipMonitorDeps["buildTests"]; onMerged?: ShipMonitorDeps["onMerged"]; stack?: ShipMonitorDeps["stack"]; task?: Record<string, unknown>; fence?: Fence } = {},
 ) {
   const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: false }), prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }], prMerged: async () => open, prFacts: async () => node(), prHeadSha: async () => HEAD, prActivity: async () => [], prFiles: async () => [], mergePr: async () => ({ merged: true as const, sha: null }), ...answers });
   let clock = START.getTime();
@@ -99,7 +99,6 @@ function setup(
     ...(over.buildTests ? { buildTests: over.buildTests } : {}),
     ...(over.stack ? { stack: over.stack } : {}),
     ...(over.fence ? { fence: over.fence } : {}),
-    ...(over.enabled ? { enabled: over.enabled } : {}),
   };
   const context = {
     task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1", ...over.task },
@@ -2129,22 +2128,5 @@ describe("the watch, stopped during a poll (another account, or turned off)", ()
     expect(await watch.run()).toMatchObject({ outcome: "pass" });
     expect(sleptAt).toEqual([1]);
     expect((await loadCursor(stateDir, "t1"))!.ciReruns).toBe(1);
-  });
-
-  it("does nothing at all while it is off, and goes on where it was once it is on", async () => {
-    let on = false;
-    let waits = 0;
-    const run = review(world(asQuestion(new Fence(), null)), activity, [], { enabled: () => on || (++waits >= 3 && (on = true)) });
-    await run.run();
-    expect(waits).toBe(3);
-    expect(run.slept.length).toBeGreaterThanOrEqual(2);
-    expect(answered(run.github)).toBe(1);
-  });
-
-  it("ends when the card is aborted while it is off", async () => {
-    const abort = new AbortController();
-    const run = review(world(asQuestion(new Fence(), null)), activity, [], { abort, enabled: () => (abort.abort(), false) });
-    expect(await run.run()).toMatchObject({ outcome: "fail", detail: { error: "aborted" } });
-    expect(run.github.calls).toEqual([]);
   });
 });
