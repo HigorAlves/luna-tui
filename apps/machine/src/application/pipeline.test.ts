@@ -3408,8 +3408,10 @@ describe("a repo's monthly budget and the alerts", () => {
     expect(await pipeline.get(a.id)).toMatchObject({ state: "test_design", queued: true });
     expect(await pipeline.get(a2.id)).toMatchObject({ state: "triage", queued: true });
 
-    // Last month's spend does not count.
-    await db.query("update stage_runs set started_at = date_trunc('month', now()) - interval '1 day'");
+    // Last month's spend does not count. The month is the machine's own (its local clock, as `monthStart` reads it), not the database's:
+    // in the hours when the two disagree, a date the database calls last month is still this month to the machine.
+    const lastMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 0, 12);
+    await db.query("update stage_runs set started_at = $1", [lastMonth]);
     await pipeline.tick();
     expect(await pipeline.get(a.id)).toMatchObject({ state: "awaiting_approval", queued: false });
     expect(await pipeline.get(a2.id)).toMatchObject({ state: "awaiting_approval", queued: false });
