@@ -1,10 +1,15 @@
 // Postgres implementation of the TaskStore port. Pure code motion from pipeline.ts: every
 // query here is the same TypeORM call pipeline.ts used to make directly.
-import type { EngineId, TaskState } from "@hardness/contracts";
-import type { DataSource } from "typeorm";
+import type { EngineId, PlanFields, TaskState } from "@hardness/contracts";
+import type { DataSource, EntityManager } from "typeorm";
 import { In, IsNull, Not } from "typeorm";
 
+import { randomUUID } from "node:crypto";
+
+import { type ChangeLog, type Tx, noChangeLog } from "../../application/changes.ts";
+import { Refusal, idTaken } from "../../application/refusal.ts";
 import type {
+  BatchRow,
   ClaimOptions,
   TaskChange,
   TaskUsage,
@@ -20,6 +25,9 @@ import type {
 import { type ApprovalRow, type ArtifactRow, type EventRow, type StageRunRow, type TaskRow, TaskNotFoundError } from "../../domain/task.ts";
 import { NO_RETRIES } from "../../domain/transition.ts";
 import { ApprovalEntity, ArtifactEntity, EventEntity, StageRunEntity, TaskEntity } from "./schemas.ts";
+import { deleteChildren } from "./planner-store.ts";
+import { lockCounter, lockNamed, nextNumber, planOfRow, type PlanRowSql, writePlan } from "./task-plan.ts";
+import { setBudgetIn } from "./budget-store.ts";
 
 /** Per task: dollars spent and milliseconds the stage runs took (a running one counts to now). */
 const USAGE_SELECT =
@@ -27,26 +35,110 @@ const USAGE_SELECT =
 const USAGE_SQL = `select task_id, ${USAGE_SELECT} from stage_runs group by task_id`;
 const USAGE_SQL_ONE = `select ${USAGE_SELECT} from stage_runs where task_id = $1`;
 
+/** A unique index refused the row: which one. */
+const violated = (error: unknown): string | null => {
+  const driver = error as { code?: unknown; constraint?: unknown } | null;
+  return driver?.code === "23505" && typeof driver.constraint === "string" ? driver.constraint : null;
+};
+const KEY_INDEX = "IDX_tasks_idempotency_key";
+
 export class PgTaskStore implements TaskStore {
-  constructor(private readonly db: DataSource) {}
+  private readonly changes: ChangeLog;
+
+  constructor(
+    private readonly db: DataSource,
+    options: { changes?: ChangeLog } = {},
+  ) {
+    this.changes = options.changes ?? noChangeLog();
+  }
 
   async createTask(input: NewTaskRow): Promise<TaskRow> {
-    return this.db.getRepository(TaskEntity).save(this.newRow(input));
+    return this.db.transaction((tx) => this.insertIn(tx, input));
   }
 
   async createTaskOnce(input: NewTaskRow, key: string, requestHash: string): Promise<{ task: TaskRow; created: boolean }> {
-    // The unique index decides between racing calls: the loser inserts nothing and reads the winner's row.
-    const inserted = await this.db
-      .getRepository(TaskEntity)
-      .createQueryBuilder()
-      .insert()
-      .values({ ...this.newRow(input), idempotencyKey: key, requestHash })
-      .orIgnore()
-      .returning("id")
-      .execute();
-    const created = inserted.raw.length > 0;
-    const task = await this.db.getRepository(TaskEntity).findOneByOrFail({ idempotencyKey: key });
-    return { task, created };
+    const byKey = (tx: EntityManager) => tx.getRepository(TaskEntity).findOneBy({ idempotencyKey: key });
+    try {
+      return await this.db.transaction(async (tx) => {
+        // The key is looked at before the id: a retry of the order that made the task answers it.
+        const made = await byKey(tx);
+        return made ? { task: made, created: false } : { task: await this.insertIn(tx, input, { key, requestHash }), created: true };
+      });
+    } catch (error) {
+      // The unique index decides between racing calls: the loser keeps nothing (its project number included) and reads the winner's row.
+      const winner = violated(error) === KEY_INDEX || (error instanceof Refusal && error.code === "id_taken") ? await byKey(this.db.manager) : null;
+      if (winner) return { task: winner, created: false };
+      throw error;
+    }
+  }
+
+  async createBatch(rows: readonly BatchRow[]): Promise<Array<{ task: TaskRow; created: boolean }>> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.db.transaction((tx) => this.batchIn(tx, rows));
+      } catch (error) {
+        // The same batch at the same time made a row of this one first: read again, its tickets are answered.
+        if (violated(error) !== KEY_INDEX || attempt >= 3) throw error;
+      }
+    }
+  }
+
+  private async batchIn(tx: EntityManager, rows: readonly BatchRow[]): Promise<Array<{ task: TaskRow; created: boolean }>> {
+    const repo = tx.getRepository(TaskEntity);
+    const found = new Map((await repo.findBy({ idempotencyKey: In(rows.map((r) => r.key)) })).map((t) => [t.idempotencyKey!, t]));
+    for (const row of rows) {
+      const made = found.get(row.key);
+      if (made && made.requestHash !== row.hash) throw new Refusal(409, "idempotency_conflict", `${row.ref}: its idempotencyKey already made task ${made.id} from another body`, { taskId: made.id, ref: row.ref });
+    }
+    const idOf = new Map(rows.map((row) => [row.ref, found.get(row.key)?.id ?? row.id]));
+    // A row that is made already keeps what it was made with; only a new one's references are looked up.
+    const outside = [...new Set(rows.filter((row) => !found.has(row.key)).flatMap((row) => row.refs.filter((ref) => !idOf.has(ref))))];
+    const before = new Map((outside.length > 0 ? await repo.findBy({ idempotencyKey: In(outside) }) : []).map((t) => [t.idempotencyKey!, t.id]));
+    const made = rows.map((row) => {
+      if (found.has(row.key)) return null;
+      const dependsOn = row.refs.map((ref) => {
+        const id = idOf.get(ref) ?? before.get(ref);
+        if (id === undefined) throw new Refusal(400, "unknown_ref", `${row.ref}: ${ref} is neither a ref of this batch nor the key of a ticket made before`, { ref: row.ref });
+        return id;
+      });
+      return { ...row.make(dependsOn), id: row.id };
+    });
+    // What the rows name, then every project's counter in one order, before the first row takes the sequence: two batches never wait for each other.
+    for (const input of made) if (input?.plan) await lockNamed(tx, input.plan);
+    for (const id of [...new Set(made.flatMap((input) => (input?.plan?.projectId ? [input.plan.projectId] : [])))].sort()) await lockCounter(tx, id);
+    const out: Array<{ task: TaskRow; created: boolean }> = [];
+    for (const [i, row] of rows.entries()) {
+      const input = made[i];
+      out.push(input ? { task: await this.insertIn(tx, input, { key: row.key, requestHash: row.hash }, row.ref), created: true } : { task: found.get(row.key)!, created: false });
+    }
+    return out;
+  }
+
+  /** The one way a task's row is made: its id is free, its project gives the number, and its plan starts with what came. */
+  private async insertIn(tx: EntityManager, input: NewTaskRow, once?: { key: string; requestHash: string }, ref?: string): Promise<TaskRow> {
+    const id = input.id ?? randomUUID();
+    const named = ref === undefined ? "" : `${ref}: `;
+    const projectId = input.plan?.projectId ?? null;
+    if (input.plan && ref === undefined) await lockNamed(tx, input.plan);
+    if (input.id !== undefined) {
+      const used = (await tx.query("select 1 from tasks where id = $1 union all select 1 from task_tombstones where id = $1", [id])) as unknown[];
+      if (used.length > 0) throw new Refusal(409, "id_taken", `${named}${idTaken(id).message}`, ref === undefined ? {} : { ref });
+    }
+    const number = projectId ? await nextNumber(tx, projectId) : null;
+    try {
+      await tx.getRepository(TaskEntity).insert({ ...this.newRow(input), id, number, ...(once ? { idempotencyKey: once.key, requestHash: once.requestHash } : {}) });
+    } catch (error) {
+      if (input.id !== undefined && violated(error) !== null && violated(error) !== KEY_INDEX) throw new Refusal(409, "id_taken", `${named}${idTaken(id).message}`, ref === undefined ? {} : { ref });
+      throw error;
+    }
+    if (input.plan) await writePlan(tx, id, input.plan);
+    return tx.getRepository(TaskEntity).findOneByOrFail({ id });
+  }
+
+  async planRows(ids: readonly string[]): Promise<Map<string, PlanFields>> {
+    if (ids.length === 0) return new Map();
+    const rows = (await this.db.query("select * from task_plan where task_id = any($1::uuid[])", [ids])) as PlanRowSql[];
+    return new Map(rows.map((row) => [row.task_id, planOfRow(row)]));
   }
 
   async taskByKey(key: string): Promise<TaskRow | null> {
@@ -74,6 +166,7 @@ export class PgTaskStore implements TaskStore {
       record: input.record ?? null,
       evidence: input.evidence ?? null,
       card: input.card ?? null,
+      repo: input.repo ?? null,
       stateSince: new Date(),
     };
   }
@@ -127,7 +220,12 @@ export class PgTaskStore implements TaskStore {
   }
 
   async deleteTask(id: string): Promise<number> {
-    await this.db.getRepository(TaskEntity).delete({ id });
+    await this.db.transaction(async (tx) => {
+      // The row first, then what hangs on it: its comments and subtasks leave their own deletions in the stream.
+      await tx.query("select 1 from tasks where id = $1 for update", [id]);
+      await deleteChildren(tx as Tx, id, this.changes);
+      await tx.getRepository(TaskEntity).delete({ id });
+    });
     const [row] = (await this.db.query("select seq from task_tombstones where id = $1", [id])) as { seq: string }[];
     return Number(row?.seq ?? 0);
   }
@@ -254,6 +352,13 @@ export class PgTaskStore implements TaskStore {
         },
         listStageRuns(taskId) {
           return manager.find(StageRunEntity, { where: { taskId }, order: { startedAt: "ASC" } });
+        },
+        async noteSessionReport(taskId, sessionId, key) {
+          const rows = (await manager.query("insert into session_reports (task_id, session_id, report_key) values ($1, $2, $3) on conflict do nothing returning 1", [taskId, sessionId, key])) as unknown[];
+          return rows.length > 0;
+        },
+        setBudget(scope, id, limitUsd) {
+          return setBudgetIn(manager, scope, id, limitUsd);
         },
         listApprovals(taskId) {
           return manager.find(ApprovalEntity, { where: { taskId }, order: { createdAt: "ASC" } });

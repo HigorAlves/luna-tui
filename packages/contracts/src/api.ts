@@ -13,9 +13,12 @@ import type { JiraLink, TaskSla } from "./jira.ts";
 import type { AgentPack, AgentRole, Pack } from "./packs.ts";
 import { type CredentialOwner, EngineId } from "./engines.ts";
 import { EffortId, type ModelEntry, type RuntimeId } from "./models.ts";
+import type { TaskHold } from "./budgets.ts";
 import { type CardFields, CardEntryFields } from "./card.ts";
 import type { CardEventName } from "./card-events.ts";
+import { type ItemAction, type PlanFields, PlanFieldsInput } from "./planner.ts";
 import type { TaskReports } from "./reports.ts";
+import { RepoAddress, type TaskExecution, type TaskSession } from "./session.ts";
 import { type ArtifactKind, type Finding, PackId, StageEngines, StageOutcome, type TaskClassification, type TaskRoute, TaskSource, TestCase, ArchiveReason, type EvidencePack, type TriageRecord } from "./stage.ts";
 
 export const NewTaskInput = z.object({
@@ -28,9 +31,47 @@ export const NewTaskInput = z.object({
   start: z.boolean().optional(),
   /** The engine per pack for this task, over the repo's luna.yaml and the pack's default. */
   stages: StageEngines.optional(),
+  /** The ticket's id, chosen by the client (RFC 0014). One that is in use, or was, is 409 `id_taken`. */
+  id: z.uuid().optional(),
+  /** `host/owner/name`; the machine finds its checkout. */
+  repo: RepoAddress.nullable().optional(),
+  // The planner's fields (planner.ts), kept beside the card.
+  ...PlanFieldsInput.shape,
   // The v2.2 entry contract (card.ts). Accepted and ignored in wave 8; wave 14 stores them.
   ...CardEntryFields,
 });
+
+/** One row of `POST /tasks/batch`. */
+export const BatchTicketInput = NewTaskInput.extend({
+  ref: z.string().min(1).max(200),
+  idempotencyKey: z.string().min(1).max(200),
+  /** Refs of this body, or keys of tickets made before: the new card depends on them. */
+  dependsOnRefs: z.array(z.string().min(1).max(200)).max(20).optional(),
+});
+export type BatchTicketInput = z.infer<typeof BatchTicketInput>;
+export const BatchInput = z.strictObject({ tickets: z.array(BatchTicketInput).min(1).max(50) });
+export type BatchInput = z.infer<typeof BatchInput>;
+export interface BatchResult {
+  tickets: Array<{ ref: string; id: string; number: number | null; created: boolean; start: { ok: true; state: TaskState } | { ok: false; error: string; message: string } | null }>;
+}
+
+/** `POST /tasks/:id/move`: the column a drag ends in, and what it decides. */
+export const MoveInput = z.strictObject({
+  to: z.string().max(20),
+  gate: z.string().max(100).optional(),
+  confirm: z.boolean().optional(),
+  reason: z.string().trim().min(1).max(2000).optional(),
+  approver: z.string().trim().min(1).max(100).optional(),
+});
+export type MoveInput = z.infer<typeof MoveInput>;
+
+/** Where a ticket may be moved, and why not. */
+export interface TaskMove {
+  to: Column;
+  allowed: boolean;
+  reason: string | null;
+  confirm: string | null;
+}
 
 /** The `create_card` entry contract of the v2.2 diagram: `NewTaskInput` with its optional sources,
  *  reporter, hints, origin machine and attachments. One schema, so a task created today parses as a card. */
@@ -151,6 +192,7 @@ export const UpdateTaskInput = z.object({
   description: z.string().optional(),
   criteria: z.array(z.string().trim().min(1)).optional(),
   repoPath: z.string().nullable().optional(),
+  repo: RepoAddress.nullable().optional(),
   source: TaskSource.nullable().optional(),
 });
 export type UpdateTaskInput = z.infer<typeof UpdateTaskInput>;
@@ -332,7 +374,7 @@ export interface Retries {
   continued?: number;
 }
 
-export interface Task extends CardFields {
+export interface Task extends CardFields, PlanFields {
   id: string;
   title: string;
   description: string;
@@ -383,6 +425,19 @@ export interface Task extends CardFields {
   lastRun: TaskLastRun | null;
   /** The gate the task waits at, with what it asks (the open approval's `requested`); null when it waits at none. */
   gate: TaskGate | null;
+  /** Its number in its planner project (`<prefix>-<number>`); null with no project. Only the machine gives one, and never twice. */
+  number: number | null;
+  /** The repository as `host/owner/name`; null when the machine does not know it by one. */
+  repo: string | null;
+  execution: TaskExecution;
+  session: TaskSession | null;
+  /** Why it is paused for money; null when it is not. */
+  hold: TaskHold | null;
+  /** When it ended. */
+  completedAt: string | null;
+  /** What it can be asked now, and where a drag may take it; each with why not. */
+  actions: ItemAction[];
+  moves: TaskMove[];
   createdAt: string;
   updatedAt: string;
 }
@@ -605,7 +660,9 @@ export interface TaskShipped {
 /** A spend passing a threshold of a ceiling; raised once per scope and threshold. */
 export interface BudgetAlert {
   /** `engine`: a monthly cap per engine or credential (MACHINE_ENGINE_BUDGETS; with `repo`, that repo's luna.yaml `budget.engines`). */
-  scope: "task" | "repo" | "day" | "engine";
+  scope: "task" | "project" | "repo" | "day" | "engine";
+  /** The planner project's id; only on `project` alerts. */
+  project?: string;
   /** The task whose run crossed the line; null for a `POST /runs` call, which has none. */
   taskId: string | null;
   repo: string | null;

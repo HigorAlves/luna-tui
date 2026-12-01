@@ -11,7 +11,8 @@ import { TaskEventSchema } from "./tasks.openapi.ts";
 
 export const BudgetAlertSchema = z
   .object({
-    scope: z.enum(["task", "repo", "day", "engine"]),
+    scope: z.enum(["task", "project", "repo", "day", "engine"]),
+    project: z.string().optional(),
     taskId: z.string().nullable(),
     repo: z.string().nullable(),
     engine: z.string().optional(),

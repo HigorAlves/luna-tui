@@ -47,6 +47,13 @@ export const TaskEntity = new EntitySchema<TaskRow>({
     record: { type: "jsonb", nullable: true },
     evidence: { type: "jsonb", nullable: true },
     card: { type: "jsonb", nullable: true },
+    number: { type: "integer", nullable: true },
+    repo: { type: "text", nullable: true },
+    execution: { type: "text", default: "pipeline" },
+    session: { type: "jsonb", nullable: true },
+    handoff: { type: "jsonb", nullable: true },
+    // Filled by the `tasks_zz_field_seq` trigger; never written from here.
+    fieldSeq: { name: "field_seq", type: "jsonb", insert: false, update: false },
     // Stamped by the `tasks_seq` trigger on every insert and update; never written from here.
     seq: { type: "bigint", insert: false, update: false },
     createdAt: { name: "created_at", type: "timestamptz", createDate: true },
