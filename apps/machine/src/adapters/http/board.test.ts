@@ -284,6 +284,17 @@ describe("the clocks and a ticket a session wrote", () => {
   });
 });
 
+describe("a ticket made in Luna Notch", () => {
+  it("is the operator's own for the duplicate check, as one typed in the TUI, and a held ticket is a candidate", async () => {
+    const asked: string[][] = [];
+    const a = ticketsWorld(db, { pipeline: { dedup: { decide: async (context) => (asked.push(context.candidates.map((c) => c.title)), { answer: {} as never }) } } });
+    const open = await a.ticket({ title: "Cart totals show the wrong price", repoPath: "/repos/app" });
+    await a.call("POST", `/tasks/${open.id}/session`, { sessionId: S, agent: "codex", client: "luna-notch" });
+    await a.ticket({ title: "Cart totals show the wrong price again", repoPath: "/repos/app", start: true });
+    expect(asked).toEqual([["Cart totals show the wrong price"]]);
+  });
+});
+
 describe("POST /tasks/{id}/move", () => {
   const move = (t: { id: string; seq: number }, body: object) => w.call("POST", `/tasks/${t.id}/move`, body, w.at(t.seq));
 

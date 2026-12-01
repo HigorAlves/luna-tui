@@ -1858,9 +1858,9 @@ export class Pipeline {
   /** The cards a new card could be a report of: those of the same repository only, open ones, closed ones (not merged duplicates) and the backlog's items. */
   private async dedupCandidates(task: TaskRow): Promise<Candidate[]> {
     if (!task.repoPath) return [];
-    // A card typed in the TUI has no source and is the operator's own: it sees everything of its repository. Any other card sees only what its reporter could already see.
+    // A card typed in the TUI has no source, and one made in Luna Notch says so: both are the operator's own: it sees everything of its repository. Any other card sees only what its reporter could already see.
     const sources = cardOf(task).audience ?? cardOf(task).sources;
-    return this.candidatesFor({ repoPath: task.repoPath, sources, operator: sources.length === 0 && !task.jira && (!cardOf(task).splitFrom || cardOf(task).audience !== undefined), excludeId: task.id });
+    return this.candidatesFor({ repoPath: task.repoPath, sources, operator: operatorsOwn(sources) && !task.jira && (!cardOf(task).splitFrom || cardOf(task).audience !== undefined), excludeId: task.id });
   }
 
   /**
@@ -1872,7 +1872,7 @@ export class Pipeline {
     try {
       const sources = cardOf(task).audience ?? cardOf(task).sources;
       // A child of a split has no source of its own: it is the operator's only when its origin was.
-      const operator = sources.length === 0 && !task.jira && (!cardOf(task).splitFrom || cardOf(task).audience !== undefined);
+      const operator = operatorsOwn(sources) && !task.jira && (!cardOf(task).splitFrom || cardOf(task).audience !== undefined);
       const self = { repoPath: task.repoPath, sources };
       return (await this.store.listTasks())
         .filter((r) => r.id !== task.id && r.repoPath === task.repoPath && r.state === "closed" && !cardOf(r).mergedInto && r.diffAdded !== null && r.diffRemoved !== null)
@@ -4463,6 +4463,9 @@ export class Pipeline {
 function gateUntrusted(task: TaskRow): boolean {
   return trustOf(task) === "untrusted" || task.source?.kind === "notch" || bySession(task);
 }
+
+/** No source, or only Luna's own: nobody outside reported the card. */
+const operatorsOwn = (sources: readonly object[]): boolean => sources.every((source) => (source as { kind?: unknown }).kind === "luna");
 
 /** A ticket a session wrote (`luna`, by the session): no clock answers its gates. */
 const bySession = (task: { source: TaskSource | null }): boolean => task.source?.kind === "luna" && task.source.by === "session";

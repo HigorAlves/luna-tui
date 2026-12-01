@@ -5,7 +5,6 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { freshTestDatabase } from "../../test/database.ts";
 
 let db: DataSource;
-const OURS = 5;
 const ADDED = ["task_plan", "session_reports", "planner_items", "project_counters", "budgets"];
 const tables = async () => ((await db.query("select table_name as name from information_schema.tables where table_schema = 'public'")) as Array<{ name: string }>).map((r) => r.name);
 const columns = async () => ((await db.query("select column_name as name from information_schema.columns where table_name = 'tasks'")) as Array<{ name: string }>).map((r) => r.name);
@@ -19,7 +18,8 @@ afterAll(async () => {
 
 it("come off and go on again, and give every ticket that was there a plan", async () => {
   expect(await tables()).toEqual(expect.arrayContaining(ADDED));
-  for (let i = 0; i < OURS; i++) await db.undoLastMigration();
+  // Later ones come off first, whoever made them.
+  while ((await tables()).includes("task_plan")) await db.undoLastMigration();
   expect((await tables()).filter((name) => ADDED.includes(name))).toEqual([]);
   expect((await columns()).filter((name) => ["number", "repo", "session", "execution", "handoff", "field_seq", "plan_rev", "gate_rev"].includes(name))).toEqual([]);
   // A ticket of before, and the sequence still works with every trigger gone.
