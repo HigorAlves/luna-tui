@@ -128,6 +128,9 @@ export interface SlotRelease {
   /** The request this ends, and whether the factory gave up waiting for it (a grant that came late is then given back). */
   request?: number;
   cancel?: boolean;
+  /** How the command that used it went: its line as a hash, and whether it passed. A claim of the container's, used for nothing but the no-progress clock. */
+  command?: string;
+  ok?: boolean;
 }
 
 /** What `slice_delegate` leaves for the machine. */
@@ -635,7 +638,15 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     cap: MAX_SLOT_REQUESTS,
     consume: true,
     parse: (body, nonce, n) => (hasN(body) && typeof body.intent === "string" ? { nonce, n, intent: body.intent.slice(0, 40) } : null),
-    handle: (r) => options.onSlotRequest!(r),
+    // The minutes a run waits for its slot are not the run's: the no-progress clock leaves them out.
+    handle: async (r) => {
+      fact({ kind: "slot_waiting" });
+      try {
+        return await options.onSlotRequest!(r);
+      } finally {
+        fact({ kind: "slot_granted" });
+      }
+    },
     capped: () => {
       const refused: SlotAnswer = { ok: false, reason: "too many slot requests in this run" };
       return refused;
@@ -648,8 +659,9 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
     answer: "slot-done",
     cap: MAX_SLOT_REQUESTS,
     consume: true,
-    parse: (body, nonce, n) => (hasN(body) ? { nonce, n, ...(typeof body.request === "number" ? { request: body.request } : {}), ...(body.cancel === true ? { cancel: true } : {}) } : null),
+    parse: (body, nonce, n) => (hasN(body) ? { nonce, n, ...(typeof body.request === "number" ? { request: body.request } : {}), ...(body.cancel === true ? { cancel: true } : {}), ...(typeof body.command === "string" && /^[0-9a-f]{10}$/.test(body.command) && typeof body.ok === "boolean" ? { command: body.command, ok: body.ok } : {}) } : null),
     handle: async (r) => {
+      if (r.command !== undefined && r.ok !== undefined) fact({ kind: "command", command: r.command, ok: r.ok });
       await options.onSlotRelease!(r);
       return { ok: true };
     },

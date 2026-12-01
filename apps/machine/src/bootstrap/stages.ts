@@ -57,6 +57,7 @@ import { InstallFailedError, type InstallInput, type InstallOutcome, ensureInsta
 import { checkGit, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "../adapters/git/helper.ts";
 import { pickEngine } from "../application/engine.ts";
 import { type Grouping, withWriters, writerRoom } from "../application/stages/parallel-build.ts";
+import { groupsOf, independent, remaining } from "../domain/step-groups.ts";
 import { removeNestedRepositories } from "../adapters/git/machine-repo.ts";
 import { removeDiffFiles, writeDiffFiles } from "../application/stages/review-diff-files.ts";
 import { ensureClone, inUseClones, isClone, localPrDiff, ownCommitsSince, removeClone, reviewClone, syncPrHead } from "../adapters/git/clone.ts";
@@ -457,8 +458,8 @@ export async function buildRealStages(
   };
   // The docs-drift note runs beside Verify's review, on every repo that has docs.
   const docsDrift: DocsDriftDeps = { run: (subContext, drift) => runAgent(deps, subContext, "docs_drift", { docsDrift: drift }) };
-  // How a plan's steps fall into groups (RFC 0014): `{ groupsOf, remaining, independent }` of domain/step-groups.ts. Null: no grouping is known and Build's parallel phase never runs.
-  const stepGrouping: Grouping | null = null;
+  // How a plan's steps fall into groups (RFC 0014).
+  const stepGrouping: Grouping = { groupsOf, remaining, independent };
   // Build's parallel phase (parallel-build.ts) around the ordinary implementing run.
   const buildWithWriters = (implement: Parameters<typeof withWriters>[0]) =>
     withWriters(implement, {

@@ -13,6 +13,8 @@ export type ProgressFact =
   | { at: number; kind: "commit"; sha: string }
   | { at: number; kind: "scenario_red"; key: string }
   | { at: number; kind: "failing"; command: string; count: number }
+  /** A command that held a run slot ended, and whether it passed. */
+  | { at: number; kind: "command"; command: string; ok: boolean }
   | { at: number; kind: "files"; files: readonly string[] }
   /** The run asked for a run slot and has none yet / was granted one: the minutes between are not the run's. */
   | { at: number; kind: "slot_waiting" }
@@ -20,6 +22,8 @@ export type ProgressFact =
 
 const MINUTE = 60_000;
 const MOVED = new Set(["red", "green", "committed"]);
+/** How often one command turning from failing to passing counts as progress. */
+const MAX_TURNS = 3;
 
 /** The time of the last progress, or `since` when there was none. */
 export function lastProgressAt(since: number, facts: readonly ProgressFact[]): number {
@@ -28,6 +32,8 @@ export function lastProgressAt(since: number, facts: readonly ProgressFact[]): n
   const reds = new Set<string>();
   const lowest = new Map<string, number>();
   const files = new Set<string>();
+  const passing = new Map<string, boolean>();
+  const turned = new Map<string, number>();
   let last = since;
   for (const fact of [...facts].sort((a, b) => a.at - b.at)) {
     let progressed = false;
@@ -44,6 +50,12 @@ export function lastProgressAt(since: number, facts: readonly ProgressFact[]): n
       const before = lowest.get(fact.command);
       progressed = before !== undefined && fact.count < before;
       if (before === undefined || fact.count < before) lowest.set(fact.command, fact.count);
+    } else if (fact.kind === "command") {
+      // A command that failed and now passes; only so often, or one that flips back and forth would never stop.
+      const turns = turned.get(fact.command) ?? 0;
+      progressed = fact.ok && passing.get(fact.command) === false && turns < MAX_TURNS;
+      if (progressed) turned.set(fact.command, turns + 1);
+      passing.set(fact.command, fact.ok);
     } else if (fact.kind === "files") {
       for (const file of fact.files) {
         if (!files.has(file)) progressed = true;
@@ -99,7 +111,7 @@ export function noProgressStop(input: ProgressInput & { limitMinutes: number; do
   const minutes = minutesSinceProgress(input);
   if (minutes < input.limitMinutes) return null;
   const doing = input.doing?.trim();
-  const reason = `${NO_PROGRESS}: nothing turned red, green or committed, no new file was touched and no failing count fell in ${input.limitMinutes} minutes of work${doing ? `; it was last doing: ${doing.slice(0, 160)}` : ""}`;
+  const reason = `${NO_PROGRESS}: nothing turned red, green or committed, no new file was touched, no failing command came to pass and no failing count fell in ${input.limitMinutes} minutes of work${doing ? `; it was last doing: ${doing.slice(0, 160)}` : ""}`;
   return {
     reason,
     ...(input.failing?.trim() ? { failing: input.failing.trim().slice(0, 300) } : {}),

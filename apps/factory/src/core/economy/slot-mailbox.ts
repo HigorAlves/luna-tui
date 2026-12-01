@@ -5,10 +5,11 @@
 // It never throws and never blocks a run for good: no mailbox, no answer within `waitMs` (a request is then cancelled, so a late grant is given
 // back), or an answer that is not a grant, and the command runs as it would without slots. The answer file is the machine's, but /out is writable
 // by the container, so it is read as untrusted: only `{ ok: true }` is a grant, and nothing else in it is used.
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { commandOf } from "./guard.ts";
 import { slotIntentOf } from "./observe.ts";
 
 /** The longest a command waits for a slot before it runs as today. The wait is neither working time nor the agent's: the machine's own beat is a quarter second. */
@@ -54,9 +55,11 @@ export function slotClient(o: { checksDir: string | undefined; work: string; wai
       return false;
     }
   };
-  const give = (request: number, cancel: boolean): void => {
+  /** `ended`: how the command went, its line as a hash (flags aside): a command that failed and now passes is progress (the machine's build-progress). */
+  const give = (request: number, cancel: boolean, ended?: { command: string; ok: boolean }): void => {
     releases += 1;
-    write(`slot-release-${nonce}-${releases}.json`, { n: releases, request, ...(cancel ? { cancel: true } : {}) });
+    const said = ended ? { command: createHash("sha256").update(commandOf({ tool: "bash", target: ended.command })).digest("hex").slice(0, 10), ok: ended.ok } : {};
+    write(`slot-release-${nonce}-${releases}.json`, { n: releases, request, ...(cancel ? { cancel: true } : {}), ...said });
   };
   /** The machine's answer to request `n`: true for a grant, false for a refusal it wrote, null while there is none. */
   const answerOf = (n: number): boolean | null => {
@@ -109,7 +112,7 @@ export function slotClient(o: { checksDir: string | undefined; work: string; wai
         const n = held.get(id);
         if (n !== undefined) {
           held.delete(id);
-          give(n, false);
+          give(n, false, { command: call.command, ok: call.ok });
           return null;
         }
         const key = call.command.trim();

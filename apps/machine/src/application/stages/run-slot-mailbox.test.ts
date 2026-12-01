@@ -29,6 +29,24 @@ function setup(over: { writing?: typeof WRITING | null; resize?: (name: string, 
 }
 
 describe("a container's run slot mailbox", () => {
+  it("lets two writers of one card hold the one slot in turn, each with its own lease and size", async () => {
+    const slots = runSlots({ slots: 1 });
+    const a = setup({ slots, container: "writer-a" });
+    const b = setup({ slots, container: "writer-b" });
+    await a.box.onSlotRequest(ask());
+    const waiting = b.box.onSlotRequest(ask());
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(slots.snapshot().held).toEqual(["container:writer-a"]);
+    expect(b.sizes).toEqual([]);
+    await a.box.onSlotRelease({ nonce: "aaaaaaaa", n: 1, request: 1 });
+    await expect(waiting).resolves.toMatchObject({ ok: true });
+    expect(slots.snapshot().held).toEqual(["container:writer-b"]);
+    expect(a.sizes.at(-1)).toEqual(WRITING);
+    expect(b.sizes).toEqual([FULL]);
+    b.box.end();
+    expect(slots.snapshot().held).toEqual([]);
+  });
+
   it("raises the container to the sandbox's size when the slot is granted, and lowers it when it is given back", async () => {
     const { box, sizes } = setup();
     await expect(box.onSlotRequest(ask())).resolves.toEqual({ ok: true, waitedMs: 0 });

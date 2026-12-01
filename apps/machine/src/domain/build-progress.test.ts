@@ -38,6 +38,14 @@ describe("minutesSinceProgress", () => {
     expect(since([run(5, 3), { at: at(9), kind: "failing", command: "lint", count: 9 }, { at: at(22), kind: "failing", command: "lint", count: 8 }], 30)).toBe(8);
   });
 
+  it("restarts when a command that failed passes, three times at most for one command, and never on a first pass", () => {
+    const run = (...oks: boolean[]) => minutesSinceProgress({ since: 0, now: 100 * 60_000, facts: oks.map((ok, i) => ({ at: (i + 1) * 60_000, kind: "command" as const, command: "c", ok })) });
+    expect(run(true)).toBe(100);
+    expect(run(false, false)).toBe(100);
+    expect(run(false, true)).toBe(98);
+    expect(run(false, true, false, true, false, true, false, true)).toBe(94);
+  });
+
   it("counts a file only the first time it is touched", () => {
     expect(since([{ at: at(4), kind: "files", files: ["a.ts"] }, { at: at(15), kind: "files", files: ["a.ts"] }], 30)).toBe(26);
     expect(since([{ at: at(4), kind: "files", files: ["a.ts"] }, { at: at(15), kind: "files", files: ["a.ts", "b.ts"] }], 30)).toBe(15);

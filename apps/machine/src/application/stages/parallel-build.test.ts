@@ -1,4 +1,5 @@
 // The parallel phase of Build (RFC 0014), with every dependency a fake: no Docker, no git, no Postgres. The git part is in parallel-build.git.test.ts.
+import { groupsOf, independent, remaining } from "../../domain/step-groups.ts";
 import type { Ledger, Slice } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
@@ -439,6 +440,34 @@ describe("the parallel phase: groups that need others", () => {
     expect(everTwoReady([g([1], [2]), g([2], [1])], none)).toBe(false);
     expect(everTwoReady([g([1])], none)).toBe(false);
     expect(everTwoReady([], none)).toBe(false);
+  });
+});
+
+describe("the parallel phase with the real grouping", () => {
+  const plan: Slice[] = [
+    { ...slice(1), needs: [] },
+    ...Array.from({ length: 8 }, (_, i) => ({ ...slice(i + 2), needs: [1] })),
+    { title: "Docs and the whole-branch checks", est_loc: 10, touchpoints: [], acceptance: [], needs: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  ];
+
+  it("builds the foundation, then its leaves two at a time, then the step that needs them all", async () => {
+    const r = await run({
+      over: () => ({ grouping: { groupsOf, remaining, independent } }),
+      context: { approvals: [{ kind: "awaiting_approval", decision: "approved", requested: { brief: "b", criteria: [], assumptions: [], slices: plan } }] as never },
+      answer: async (w) => (await new Promise((d) => setTimeout(d, 5)), passed(w.steps)),
+    });
+    const order = r.writers.map((w) => w.steps);
+    expect(order[0]).toEqual([1]);
+    expect(order.at(-1)).toEqual([10]);
+    expect(order).toHaveLength(10);
+    expect(r.most).toBe(2);
+    expect(r.phase.at(-1)).toMatchObject({ why: "done", landed: 10 });
+  });
+
+  it("leaves a plan from before `needs` to the ordinary run", async () => {
+    const r = await run({ over: () => ({ grouping: { groupsOf, remaining, independent } }) });
+    expect(r.writers).toEqual([]);
+    expect(r.ordinary).toHaveLength(1);
   });
 });
 

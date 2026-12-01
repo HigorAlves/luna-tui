@@ -81,6 +81,36 @@ describe("the watch's no-progress stop", () => {
     expect(stops[0]!.options).toHaveLength(1);
   });
 
+  it("does not count the minutes a command waits for its run slot, and takes a failing command that passes as progress", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-watch-"));
+    mkdirSync(join(out, "checks"), { recursive: true });
+    const time = clock();
+    const stops: unknown[] = [];
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const watch = buildWatch({ outDir: out, every: 5, onCommitted: async () => {}, onSlotRequest: async () => (await gate, { ok: true, waitedMs: 0 }), onSlotRelease: async () => {}, noProgress: { minutes: 45, clock: time.now, onStop: (stop) => void stops.push(stop) } });
+    const put = (name: string, body: object) => writeFileSync(join(out, "checks", name), JSON.stringify(body));
+    put("slot-request-abcdef01-1.json", { n: 1, intent: "test" });
+    await settle(60);
+    time.advance(60);
+    await settle(40);
+    expect(stops).toEqual([]);
+    open();
+    await settle(40);
+    put("slot-release-abcdef01-1.json", { n: 1, request: 1, command: "0123456789", ok: false });
+    await settle(60);
+    time.advance(40);
+    put("slot-release-abcdef01-2.json", { n: 2, request: 2, command: "0123456789", ok: true });
+    await settle(60);
+    time.advance(40);
+    await settle(40);
+    expect(stops).toEqual([]);
+    time.advance(6);
+    await settle(40);
+    await watch.stop();
+    expect(stops).toHaveLength(1);
+  });
+
   it("does not stop a run that committed, touched a new file or lowered a failing count within the limit", async () => {
     const out = mkdtempSync(join(tmpdir(), "build-watch-"));
     writeFileSync(join(out, "ledger.json"), ledger([{ id: 1, status: "red" }]));

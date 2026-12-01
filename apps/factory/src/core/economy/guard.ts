@@ -34,7 +34,7 @@ const causeOf = (s: string): string => oneLine(s.replace(/[^A-Za-z0-9_ ,.:-]/g, 
 const whole = (x: number): string => (x % 1 === 0.5 ? String(2 * Math.round(x / 2)) : String(Math.round(x)));
 
 /** What was run, whatever its flags, redirections and what it was piped into: two runs of it that differ only there are the same command. */
-const commandOf = (call: { tool: string; target: string }): string =>
+export const commandOf = (call: { tool: string; target: string }): string =>
   call.target
     .split("|")[0]!
     .split(/\s+/)
