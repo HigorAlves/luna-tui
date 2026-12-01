@@ -87,6 +87,19 @@ describe("POST /tasks/batch", () => {
     expect(numbers).toEqual([1, 2]);
   });
 
+  it("never waits for another batch that names the same projects in another order", async () => {
+    const [p, q] = [await w.project(), await w.project("APP")];
+    const batch = (n: number) => {
+      const rows = [row(`p${n}`, { projectId: p.id }), row(`q${n}`, { projectId: q.id }), row(`r${n}`, { projectId: p.id })];
+      return w.call("POST", "/tasks/batch", { tickets: n % 2 ? rows : rows.reverse() });
+    };
+    const answers = await Promise.all(Array.from({ length: 10 }, (_, n) => batch(n)));
+    expect(answers.map((a) => a.status)).toEqual(Array(10).fill(201));
+    const numbers = async (id: string) => ((await db.query("select number from tasks t join task_plan p on p.task_id = t.id where p.project_id = $1 order by number", [id])) as Array<{ number: number }>).map((r) => r.number);
+    expect(await numbers(p.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(await numbers(q.id)).toEqual(Array.from({ length: 10 }, (_, i) => i + 1));
+  });
+
   it("is the same row POST /tasks takes under the same key", async () => {
     const { ref: _ref, idempotencyKey, ...order } = row("a");
     const alone = await w.call("POST", "/tasks", order, { "idempotency-key": idempotencyKey });
@@ -483,6 +496,15 @@ describe("the day's turn, over Postgres", () => {
     expect(await w.task(open.id)).toMatchObject({ day: "2026-03-08", startMinute: null, rolledCount: 1, lastRoll: { from: "2026-03-07", onto: "2026-03-08" }, updatedAt: open.updatedAt });
     expect((await w.task(closed.id)).day).toBe("2026-03-07");
     expect(await w.task(held.id)).toMatchObject({ day: "2026-03-08", state: "in_session" });
+  });
+
+  it("leaves a ticket that was moved or rolled since the pass read it", async () => {
+    const [a, b] = [await w.ticket({ day: "2026-03-07" }), await w.ticket({ day: "2026-03-07" })];
+    const roll = (id: string) => ({ id, day: "2026-03-08", dayOrder: 1, startMinute: null, rolledCount: 1, lastRoll: { from: "2026-03-07", onto: "2026-03-08" } });
+    await w.call("PATCH", `/tasks/${b.id}/plan-fields`, { day: "2026-03-20" }, w.at(b.seq));
+    expect(await w.stores.planner.roll([roll(a.id), roll(b.id)])).toEqual([a.id]);
+    expect(await w.stores.planner.roll([roll(a.id)])).toEqual([]);
+    expect((await w.task(b.id)).day).toBe("2026-03-20");
   });
 
   it("makes a recurrence's copies once, whoever makes them at the same time, and not again after one is deleted", async () => {
