@@ -135,6 +135,17 @@ export class PgTaskStore implements TaskStore {
     return tx.getRepository(TaskEntity).findOneByOrFail({ id });
   }
 
+  /** The address of a checkout on the rows that have none yet. Plain SQL: `updated_at` stays. */
+  async addressRepo(repoPath: string, repo: string): Promise<void> {
+    await this.db.query("update tasks set repo = $2 where repo_path = $1 and repo is null", [repoPath, repo]);
+  }
+
+  /** The checkouts whose rows have no address. */
+  async unaddressedRepos(): Promise<string[]> {
+    const rows = (await this.db.query("select distinct repo_path as path from tasks where repo is null and repo_path is not null")) as Array<{ path: string }>;
+    return rows.map((r) => r.path);
+  }
+
   async planRows(ids: readonly string[]): Promise<Map<string, PlanFields>> {
     if (ids.length === 0) return new Map();
     const rows = (await this.db.query("select * from task_plan where task_id = any($1::uuid[])", [ids])) as PlanRowSql[];

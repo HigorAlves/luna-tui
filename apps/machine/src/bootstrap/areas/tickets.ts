@@ -41,6 +41,7 @@ export function ticketStores({ db, changes = noChangeLog(), settings = defaultPl
   const budgets = new PgBudgetStore(db, changes);
   const recipes = new Recipes(planner, async (id) => (await tasks.planRows([id])).get(id) ?? null, async (id) => (await tasks.getTask(id))?.number ?? null);
   const pipelineOptions = {
+    changes,
     budgets: { store: budgets, monthStart: async (now: Date) => monthStartIn((await settings()).timeZone, now) },
     recipes,
   } satisfies Partial<PipelineOptions>;
@@ -56,6 +57,8 @@ export interface TicketsAreaDeps {
   prReader?: SessionPrReader;
   prIntervalMs?: number;
   repos?: () => Promise<Array<{ path: string; repo: string }>>;
+  /** The address of a checkout, for the rows from before `task.repo`. */
+  repoOf?: (repoPath: string) => Promise<string | null>;
   /** Carries the planner's messages until the stream knows them; by default they go on the bus as they are. */
   send?: (message: PlannerMessage) => void;
   now?: () => Date;
@@ -70,7 +73,7 @@ const DAY_MS = 86_400_000;
 /** How long a deleted id and an idempotency answer are kept. */
 const KEEP_DAYS = 30;
 
-export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prIntervalMs = 60_000, repos, send, now }: TicketsAreaDeps): { routes: Hono[]; loops: Loop[]; sessions: Sessions; planner: Planner; budgets: Budgets; clock: PlannerClock } {
+export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prIntervalMs = 60_000, repos, repoOf, send, now }: TicketsAreaDeps): { routes: Hono[]; loops: Loop[]; sessions: Sessions; planner: Planner; budgets: Budgets; clock: PlannerClock } {
   const news: PlannerNews = {
     send: send ?? ((message) => bus.publish(message as unknown as StreamMessage)),
     task: async (id) => {
@@ -85,10 +88,20 @@ export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prInte
   const planner = new Planner(stores.planner, news, () => void clock.pass());
   const budgets = new Budgets({ store: stores.budgets, pipeline, planner: stores.planner, news, ...(repos ? { repos } : {}) });
   const prune = new Ticker(() => void stores.planner.prune(KEEP_DAYS).catch((error: unknown) => console.error("could not prune the planner", error)), DAY_MS);
+  /** Once at boot: rows from before `task.repo` take their checkout's address. */
+  const addressed: Loop = {
+    start: () => void (async () => {
+      for (const path of repoOf ? await stores.tasks.unaddressedRepos() : []) {
+        const repo = await repoOf!(path).catch(() => null);
+        if (repo) await stores.tasks.addressRepo(path, repo);
+      }
+    })().catch((error: unknown) => console.error("could not address the tasks' repositories", error)),
+    stop: () => {},
+  };
   const prs = prReader ? new SessionPrs({ reader: prReader, held: async () => (await pipeline.list()).filter((t) => t.state === "in_session"), sessions, changed: news.task, intervalMs: prIntervalMs }) : null;
   return {
     routes: [plannerRoutes({ planner, pipeline, serialize }), boardRoutes({ pipeline, sessions, budgets, news, serialize })] as unknown as Hono[],
-    loops: [clock, prune, ...(prs ? [prs] : [])],
+    loops: [addressed, clock, prune, ...(prs ? [prs] : [])],
     sessions,
     planner,
     budgets,

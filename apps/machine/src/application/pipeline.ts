@@ -12,6 +12,7 @@ import type { DataSource } from "typeorm";
 import type { RestartPolicy } from "../config.ts";
 import type { ShipGateProbe } from "./ship-gate-probe.ts";
 import { type BudgetStore, TODAY } from "./budget-store.ts";
+import type { ChangeLog } from "./changes.ts";
 import type { RecipeSource } from "./recipes.ts";
 import { recipeStages, recipeText } from "../domain/recipe.ts";
 import { Refusal, checkFresh } from "./refusal.ts";
@@ -253,6 +254,8 @@ export interface PipelineOptions {
     knows(task: TaskRow): Promise<{ tool: string; key: string } | null>;
     create(task: TaskRow, children: SplitChild[], gateId: string, floor: "low" | "medium" | "high"): Promise<{ keys: string[] }>;
   };
+  /** The stream's log of entity changes, for what a deleted task takes with it. */
+  changes?: ChangeLog;
   /** A person's budgets over the environment's (RFC 0014), and when a project's month began; absent, only the environment's and luna.yaml's ceilings hold. */
   budgets?: { store: BudgetStore; monthStart(now: Date): Promise<Date> };
   /** The recipe a ticket, or its project, names; absent, none does. */
@@ -577,7 +580,7 @@ export class Pipeline {
     private readonly runnerFor: (stage: TaskState) => StageRunner,
     options: PipelineOptions = {},
   ) {
-    this.store = new PgTaskStore(db);
+    this.store = new PgTaskStore(db, options.changes ? { changes: options.changes } : {});
     this.onEvent = options.onEvent ?? (() => {});
     this.escalationDecide = options.escalationDecide ?? { decide: null };
     this.transientBackoff = options.transientBackoffMs ?? TRANSIENT_BACKOFF_MS;
@@ -743,8 +746,13 @@ export class Pipeline {
   /** The order with both names of its repository, where the machine knows the other one. */
   private async placed<T extends NewTask>(input: T): Promise<T> {
     const repoPath = input.repoPath ?? (input.repo ? await this.checkoutOf(input.repo).catch(() => null) : null);
-    const repo = input.repo ?? (input.repoPath ? await this.repoOf(input.repoPath).catch(() => null) : null);
+    const repo = input.repo ?? (input.repoPath ? await this.addressOf(input.repoPath) : null);
     return { ...input, repoPath, repo };
+  }
+
+  /** `host/owner/name` of a checkout; null when it has no such remote. */
+  private addressOf(repoPath: string): Promise<string | null> {
+    return this.repoOf(repoPath).catch(() => null);
   }
 
   private newRow(input: NewTask): NewTaskRow {
@@ -1593,7 +1601,7 @@ export class Pipeline {
     if (!out) return;
     const card = cardOf(task);
     await this.store.updateTask(id, {
-      ...(out.repoPath && !task.repoPath ? { repoPath: out.repoPath } : {}),
+      ...(out.repoPath && !task.repoPath ? { repoPath: out.repoPath, repo: await this.addressOf(out.repoPath) } : {}),
       card: {
         ...card,
         project: out.project ?? card.project,
@@ -1637,7 +1645,7 @@ export class Pipeline {
     const channel = given.reporterChannel ? channelOf(given.reporterChannel) : "";
     const reporter = card.reporter && channel ? { ...card.reporter, channel } : null;
     await this.store.updateTask(id, {
-      ...(given.repoPath ? { repoPath: given.repoPath } : {}),
+      ...(given.repoPath ? { repoPath: given.repoPath, repo: await this.addressOf(given.repoPath) } : {}),
       ...(text ? { description: task.description ? `${task.description}\n\n${text}` : text } : {}),
       card: { ...card, project, ...(reporter ? { reporter } : {}) },
     });
