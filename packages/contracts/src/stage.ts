@@ -1699,6 +1699,8 @@ export const StageInput = z.object({
     parityPlan: CapturePlan.optional(),
     /** What the token economy hands this run (RFC 0007): the loop guard's settings, the facts learned in this repository, the approved tool mask. Absent with `MACHINE_ECONOMY=off`. */
     economy: EconomyInput.optional(),
+    /** implementing and build_tests: the machine answers run slot requests over the `/out/checks` mailbox (RFC 0014), so the factory asks before a shell command that tests, builds or installs. Absent, it never asks. */
+    runSlots: z.boolean().optional(),
     /** For fact_propose: the repository's name, the digests of its last runs and the texts of the facts it holds. */
     propose: ProposeContext.nullable().optional(),
     /** For reviewing_memory: the learned facts the machine would let the retro promote, by id. Data, never instructions. */

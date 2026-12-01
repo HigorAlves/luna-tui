@@ -25,6 +25,7 @@ import { RuntimeUnavailableError } from "../../adapters/docker/runtimes.ts";
 import { SeccompUnavailableError } from "../../adapters/docker/seccomp.ts";
 import type { SecretStore } from "../secrets.ts";
 import { noEconomy } from "../economy.ts";
+import { runSlots } from "../run-slots.ts";
 import { type AgentDeps, agentRunners, runAgent } from "./pack-runner.ts";
 import type { StageContext } from "../ports.ts";
 import type { Graph, GraphStamp } from "../graph.ts";
@@ -1843,6 +1844,40 @@ describe("the sandbox size against the Docker host", () => {
     const plain = await runAgent(deps(fakeSandbox(output())), context("triage"), "triage");
     const roomy = await runAgent({ ...deps(fakeSandbox(output())), hostCapacity: () => ({ cpus: 64, memoryGb: 256 }) }, context("triage"), "triage");
     for (const result of [plain, roomy]) expect(result.events?.some((e) => e.kind === "limits" && e.payload.sandbox)).toBe(false);
+  });
+});
+
+describe("run slots and the writing size (RFC 0014)", () => {
+  const writingPolicy = (writing: { cpu: number | null; memory_gb: number | null }) => ({ policies: { for: async () => ({ ...DEFAULT_POLICY, factory: { ...FACTORY_DEFAULTS, sandbox: { ...FACTORY_DEFAULTS.sandbox, cpu: 4, memory_gb: 12, writing } } }) } as never });
+  const keeper = () => ({ keeper: runSlots({ slots: 1 }), resize: async () => ({ ok: true }) });
+
+  it("starts the container at the writing size, tells the factory to ask for slots and keeps the sandbox's size for /tmp and services", async () => {
+    const seen: SandboxRun[] = [];
+    const d: AgentDeps = { ...deps(async (run) => (seen.push(run), fakeSandbox(output())(run))), ...writingPolicy({ cpu: 1, memory_gb: 3 }), runSlots: keeper() };
+    await runAgent(d, context("implementing"), "implementing");
+    expect(seen[0]?.limits).toMatchObject({ cpu: 1, memoryGb: 3 });
+    expect(seen[0]?.fullSize).toMatchObject({ cpu: 4, memoryGb: 12 });
+    expect((seen[0]?.input as { context: { runSlots?: boolean } }).context.runSlots).toBe(true);
+  });
+
+  it("changes nothing when the repository sets no writing size: the sandbox's size, no resize, and the factory still orders its commands", async () => {
+    const seen: SandboxRun[] = [];
+    const d: AgentDeps = { ...deps(async (run) => (seen.push(run), fakeSandbox(output())(run))), ...writingPolicy({ cpu: null, memory_gb: null }), runSlots: keeper() };
+    await runAgent(d, context("implementing"), "implementing");
+    expect(seen[0]?.limits).toMatchObject({ cpu: 4, memoryGb: 12 });
+    expect(seen[0]?.fullSize).toBeUndefined();
+  });
+
+  it("is off without the keeper, and for a pack that has no build watch to answer", async () => {
+    const seen: SandboxRun[] = [];
+    const sandbox = async (run: SandboxRun) => (seen.push(run), fakeSandbox(output())(run));
+    await runAgent({ ...deps(sandbox), ...writingPolicy({ cpu: 1, memory_gb: 3 }) }, context("implementing"), "implementing");
+    await runAgent({ ...deps(sandbox), ...writingPolicy({ cpu: 1, memory_gb: 3 }), runSlots: keeper() }, context("triage"), "triage");
+    for (const run of seen) {
+      expect(run.fullSize).toBeUndefined();
+      expect((run.input as { context: { runSlots?: boolean } }).context.runSlots).toBeUndefined();
+    }
+    expect(seen[0]?.limits).toMatchObject({ cpu: 4, memoryGb: 12 });
   });
 });
 

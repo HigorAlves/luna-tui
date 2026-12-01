@@ -327,6 +327,8 @@ export function buildStageInput(opts: {
   factCandidates?: Array<{ id: string; text: string }>;
   /** What the token economy hands the run: the loop guard's settings, learned facts, the approved tool mask. Absent with the economy off. */
   economy?: EconomyInput;
+  /** The machine answers run slot requests for this run (RFC 0014). */
+  runSlots?: boolean;
 }): StageInput {
   const { task, stage, attempt, approvals } = opts;
   const pack = opts.pack ?? (stage as PackId);
@@ -427,6 +429,7 @@ export function buildStageInput(opts: {
       // A retry continues the ledger the last attempt left: committed slices are not redone.
       ...(pack === "implementing" && opts.history?.ledger ? { ledger: opts.history.ledger } : {}),
       ...(opts.economy ? { economy: opts.economy } : {}),
+      ...(opts.runSlots ? { runSlots: true } : {}),
       ...(pack === "reviewing_memory" && opts.factCandidates?.length ? { factCandidates: opts.factCandidates } : {}),
     },
     limits: { maxTurns, timeoutMs },

@@ -411,7 +411,7 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
     // A re-attached run's services are still up from before; they are torn down with it below.
     const services = run.attach
       ? { network: null, env: {}, hosts: [], teardown: async () => void (await Promise.all(Object.keys(run.services ?? {}).map((key) => deps.exec("docker", ["rm", "-f", serviceName(run.name, key)])))) }
-      : await deps.startServices(run.name, run.services ?? {}, { harden: serviceHardeningOf(run.limits), ...(card ? { network: { name: card.name, dns: card.dns } } : {}) });
+      : await deps.startServices(run.name, run.services ?? {}, { harden: serviceHardeningOf(run.fullSize ?? run.limits), ...(card ? { network: { name: card.name, dns: card.dns } } : {}) });
     try {
       if (!run.attach) {
         const inDir = join(run.runDir, "in");

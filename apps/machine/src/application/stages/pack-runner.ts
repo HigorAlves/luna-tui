@@ -55,6 +55,9 @@ import { saveKept } from "../kept-sandboxes.ts";
 import { LOCKFILES, envOf } from "../../domain/env-hash.ts";
 import { safe } from "../../domain/evidence-markdown.ts";
 import { type HostCapacity, fitToHost, sandboxSizeOf } from "../../domain/sandbox-bounds.ts";
+import { writingSizeOf } from "../../domain/writing-size.ts";
+import type { RunSlots } from "../run-slots.ts";
+import { SLOT_LEASE_MS, slotMailbox } from "./run-slot-mailbox.ts";
 import { trustOf, untrustedNote } from "../../domain/trust.ts";
 import { envBrokenDetail } from "../env-broken.ts";
 import { type DetectedChecks, detectChecks } from "../../domain/detect.ts";
@@ -127,6 +130,8 @@ export interface AgentDeps {
   policies?: PolicyStore;
   /** What the Docker host has (read once at boot); absent or null, no size is compared with it. */
   hostCapacity?: () => HostCapacity | null;
+  /** The run slots (RFC 0014): the host's lease keeper, how long a container's lease may last, and how a container this machine started is resized. Absent, no run asks for a slot and no container is resized. */
+  runSlots?: { keeper: RunSlots; limitMs?: number; resize: (container: string, size: { cpu: number; memoryGb: number }) => Promise<{ ok: boolean; reason?: string }> };
   /** The task's record (last implementing ledger, every run): implementing resumes its ledger from it, the retro reads it. */
   history?: (taskId: string) => Promise<{ ledger: Ledger | null; runs: RunSummary[] }>;
   /** The machine's code graphs: a repo's current one is mounted read-only at /graph in every stage. */
@@ -567,6 +572,9 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // What the economy hands this run; a run with no repository, or an economy that fails, starts without it.
   const economyInput = task.repoPath ? await deps.economy?.inputFor(task.repoPath, pack, policy.factory.economy, context.runId).catch(() => undefined) : undefined;
   const history = extra.history ?? ((pack === "implementing" || pack === "reviewing_memory") && deps.history ? await deps.history(task.id) : null);
+  // Run slots (RFC 0014): the packs with a build watch ask the machine before a command that tests, builds or installs; the container starts at the writing size when the repository sets one.
+  const slotted = deps.runSlots !== undefined && (pack === "implementing" || pack === "build_tests") && !helperRun && !extra.checkout && limits.writable;
+  const writingSize = slotted ? writingSizeOf(size, policy.factory.sandbox.writing) : null;
   const input = buildStageInput({
     task: { ...task, branch: workspace.branch },
     stage: context.stage,
@@ -606,6 +614,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     ...(extra.video ? { video: extra.video } : {}),
     checks: pack === "implementing" && extra.reproduceChecks?.length ? withReproduce(policy.checks, extra.reproduceChecks) : policy.checks,
     ...(economyInput ? { economy: economyInput } : {}),
+    ...(slotted ? { runSlots: true } : {}),
     ...(extra.factCandidates?.length ? { factCandidates: extra.factCandidates } : {}),
     history,
   });
@@ -819,8 +828,12 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const noProgressMinutes = (pack === "implementing" && !helperRun) || pack === "build_tests" ? (policy.factory.build.no_progress_minutes ?? 0) : 0;
   const stall = new AbortController();
   let stalled: NoProgressStop | null = null;
+  const slotBox =
+    slotted && deps.runSlots
+      ? slotMailbox({ slots: deps.runSlots.keeper, container, card: task.id, full: size, writing: writingSize, resize: deps.runSlots.resize, limitMs: deps.runSlots.limitMs ?? SLOT_LEASE_MS, emit: (kind, payload) => void Promise.resolve(context.emit?.(kind, payload)).catch(() => {}) })
+      : null;
   const startWatch = (): void => {
-    if ((!checks && !cardSearch && !loopJudge && !design && noProgressMinutes <= 0) || watch) return;
+    if ((!checks && !cardSearch && !loopJudge && !design && noProgressMinutes <= 0 && !slotBox) || watch) return;
     const hostExec = deps.hostExec;
     watch = buildWatch({
       outDir: join(runDir, "out"),
@@ -831,6 +844,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       ...(pack === "implementing" && !helperRun ? { onAlive: () => void Promise.resolve(context.emit?.("build.alive", {})).catch(() => {}), aliveEvery: ALIVE_EVERY_MS } : {}),
       ...(checks ? { onRed: async (...a: Parameters<typeof checks.onRed>) => (await importer?.sync(), checks.onRed(...a)), onScopeRequest: async (...a: Parameters<typeof checks.onScopeRequest>) => (await importer?.sync(), checks.onScopeRequest(...a)) } : {}),
       ...(cardSearch ? { onCardSearch: cardSearch.onCardSearch } : {}),
+      ...(slotBox ? { onSlotRequest: slotBox.onSlotRequest, onSlotRelease: slotBox.onSlotRelease } : {}),
       ...(loopJudge ? { onLoopRequest: loopJudge.onLoopRequest } : {}),
       ...(helperCoordinator ? { onHelperRequest: helperCoordinator.onHelperRequest, onPickRequest: helperCoordinator.onPickRequest, onPickAck: helperCoordinator.onPickAck } : {}),
       ...(design ? { onMcpRequest: design.answer, onMcpCapped: (request: Parameters<typeof cappedRow>[0]) => void design!.log(cappedRow(request)) } : {}),
@@ -962,7 +976,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     worktree: workspace.path,
     writable: limits.writable,
     gitDir,
-    limits: size,
+    limits: writingSize ? { ...size, cpu: writingSize.cpu, memoryGb: writingSize.memoryGb } : size,
+    ...(writingSize ? { fullSize: size } : {}),
     gitIdentity: identity,
     // The repo's services run beside every stage that runs its code; a read-only stage only reads.
     services: limits.writable ? policy.services : {},
@@ -1000,6 +1015,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     // A fake or resumed sandbox may never call onStarted; the watch still covers its run.
     startWatch();
     await (watch as ReturnType<typeof buildWatch> | null)?.stop();
+    // The container is gone: its lease and its place in the queue go with it.
+    slotBox?.end();
     await pushing;
     await (design as { mcp: Mcp } | null)?.mcp.close().catch(() => {});
     credential.release();
