@@ -558,7 +558,15 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
      * one that needs a new plan sends the whole piece of work back to the planner with every request.
      */
     const fixChanges = async (changes: Change[], pack: EvidencePack | null): Promise<Outcome> => {
-      if (changes.some((c) => c.scope === "re_plan")) return { result: replan(changes) };
+      if (changes.some((c) => c.scope === "re_plan")) {
+        // The planner answers nobody: each comment is owed a reply once the card is at its PR again (`answerOwed`).
+        for (const c of changes) {
+          if (!c.topLevel) await bump(c.thread.id, {});
+          else cursor.owedComments = [...(cursor.owedComments ?? []).filter((o) => o.id !== c.item.id), { id: c.item.id, author: c.item.actor ?? "ghost", body: c.item.body.slice(0, 4000), at: c.item.at }].slice(-20);
+        }
+        await saveCursor(deps.stateDir, task.id, cursor);
+        return { result: replan(changes) };
+      }
       const scope = changes.some((c) => c.scope === "re_verify_partial") ? "re_verify_partial" : "in_place";
       const real = changes.filter((c) => !c.topLevel);
       const summaries = changes.map((c) => `${c.thread.path ?? "the PR"}: ${plain(c.item.body, 120)}`);
@@ -580,6 +588,56 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       );
       if (fixed.moved) for (const c of changes) if (c.intentRecord) cursor.decisions = [...(cursor.decisions ?? []), { pack: "comment_intent", recordId: c.intentRecord, choice: "change_request", threadId: c.thread.id }];
       return fixed;
+    };
+
+    /**
+     * A comment that was acted on is always answered: a review that went back to the planner, or a fix whose reply was left out or could not be posted, has
+     * its threads here. They are answered in one round of the addressing pack, which reads what the branch does now; a thread it still leaves out is a
+     * person's, said once. A thread someone answered or resolved meanwhile is left, and so is one the watch never acted on.
+     */
+    const answerOwed = async (pack: EvidencePack | null): Promise<Outcome> => {
+      const candidates = Object.entries(cursor.threads).filter(([id, t]) => t.replies === 0 && !(cursor.forPerson ?? []).includes(id)).map(([id]) => id);
+      const comments = cursor.owedComments ?? [];
+      if (candidates.length === 0 && comments.length === 0) return {};
+      const mine = await login();
+      const trusted = (c: { author: string; association?: string | null }) => c.author.toLowerCase() === mine || TRUSTED.has(c.association ?? "");
+      const open = candidates.length > 0 ? await deps.github.prThreads(slug, number) : [];
+      const owed = open
+        .filter((t) => candidates.includes(t.id) && t.comments.some(trusted) && !t.comments.some((c) => c.author.toLowerCase() === mine))
+        .map((t) => ({ ...t, comments: t.comments.filter(trusted) }));
+      const tries = cursor.answerTries ?? {};
+      const left = owed.filter((t) => (tries[t.id] ?? 0) > 0);
+      if (left.length > 0) {
+        cursor.forPerson = [...new Set([...(cursor.forPerson ?? []), ...left.map((t) => t.id)])];
+        await saveCursor(deps.stateDir, task.id, cursor);
+        const each = left.map((t) => `${t.path ?? "the PR"}${t.line ? `:${t.line}` : ""}: "${plain(t.comments[0]!.body, 120)}"`);
+        return { result: escalated(`${left.length} review comment${left.length === 1 ? " has" : "s have"} no reply: ${each.join("; ")}`.slice(0, 2000), "other", { fault: "change", options: [BY_HAND] }) };
+      }
+      if (owed.length === 0 && comments.length === 0) return {};
+      cursor.answerTries = { ...tries, ...Object.fromEntries(owed.map((t) => [t.id, 1])) };
+      await saveCursor(deps.stateDir, task.id, cursor);
+      const conversation = comments.map((c) => ({ id: c.id, path: null, line: null, comments: [{ author: c.author, body: c.body, at: c.at }] }));
+      const count = owed.length + comments.length;
+      const out = await fix(
+        {
+          ids: owed.map((t) => t.id),
+          threads: [...owed, ...conversation],
+          replyable: owed.map((t) => t.id),
+          scope: "in_place",
+          summary: `answering ${count} review comment${count === 1 ? "" : "s"} that had no reply`,
+          // A conversation comment is answered with the round's summary, and needs no change either.
+          postReplies: true,
+          quote: `${count} review comment${count === 1 ? "" : "s"} with no reply`,
+          topLevel: comments.length > 0,
+          named: [],
+        },
+        pack,
+      );
+      // Nothing was tried: the try is given back with the round.
+      if (out.unread) cursor.answerTries = tries;
+      else if (!out.result) cursor.owedComments = [];
+      await saveCursor(deps.stateDir, task.id, cursor);
+      return { ...out, moved: true };
     };
 
     /** One review event: classified, then acted on. */
@@ -1005,6 +1063,12 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
                 moved = true;
                 break;
               }
+            }
+            // Only once everything new was read: a thread with a new comment is that comment's to answer.
+            if (!moved && !handled && head) {
+              const out = await answerOwed(pack);
+              if (out.result) return out.result;
+              moved = out.moved ?? false;
             }
             if (!moved && facts.stack && deps.stack && head) {
               const out = await watchStack(facts.stack, pr.baseRef, head, pack, classes);
