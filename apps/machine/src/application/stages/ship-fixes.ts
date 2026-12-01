@@ -22,6 +22,7 @@ import {
 import { publishBranch } from "../../adapters/git/clone.ts";
 import { at } from "../../adapters/git/machine-repo.ts";
 import { HOST_GIT, type GitExec, type RebaseResult } from "../../adapters/git/worktree.ts";
+import type { ThreadSettled } from "./thread-settled.ts";
 import { exec as realExec } from "../../adapters/process/exec.ts";
 import { refreshPackText } from "../../domain/evidence-refresh.ts";
 import { affectedScenarios } from "../../domain/affected-scenarios.ts";
@@ -71,6 +72,8 @@ export interface ReviewLoop {
     /** Brings `ref` from the card's repository into the fresh clone; the commit it names, or null when there is none. */
     takeResolution?: (cardPath: string, freshPath: string, ref: string) => Promise<string | null>;
   };
+  /** Whether a thread is really fixed, asked before the machine resolves it (`thread-settled.ts`); absent, the fix pack's own word is taken. */
+  settled?: ThreadSettled;
   /** Runs git (default: the real one); tests inject a recorder. */
   exec?: GitExec;
   /** Rebases the worktree onto the default branch (default: `rebaseOntoDefault`); tests inject a fake. */
@@ -331,6 +334,19 @@ function outOfLimits(result: StageResult): StageResult | null {
   });
 }
 
+/** The replies with `resolve` kept only where the code shows the thread is fixed: one the judge does not confirm is answered and left open. */
+async function confirmResolved<R extends { threadId: string; body: string; resolve: boolean }>(deps: FixDeps, input: FixInput, replies: R[], worktree: string, repoPath: string | null): Promise<R[]> {
+  const { settled } = deps.loop;
+  if (!settled || !replies.some((r) => r.resolve)) return replies;
+  const me = await deps.github.viewer().then((v) => v.login, () => "");
+  return Promise.all(
+    replies.map(async (r) => {
+      const thread = input.threads.find((t) => t.id === r.threadId);
+      return r.resolve && !(thread && (await settled({ worktree, repoPath, thread, reply: r.body, me }).catch(() => false))) ? { ...r, resolve: false } : r;
+    }),
+  );
+}
+
 /** One fix round on the task's worktree. A red anywhere resets to the head it started from and escalates with why. */
 export async function fixRound(deps: FixDeps, context: StageContext, input: FixInput): Promise<FixOutcome> {
   const { task } = context;
@@ -392,8 +408,9 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
     if (!input.postReplies) return stop(escalated("the addressing pack made no change for the failing check"));
     await resetTo(run, work, before).catch(() => {});
     await finish();
-    const posted = await followUp(deps.github, replies);
-    return { ok: true, head: before, changed: false, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: replies.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(posted.ok ? {} : { note: posted.error }) };
+    const checked = await confirmResolved(deps, input, replies, wt, task.repoPath ?? null);
+    const posted = await followUp(deps.github, checked);
+    return { ok: true, head: before, changed: false, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: checked.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(posted.ok ? {} : { note: posted.error }) };
   }
 
   // The checks run on exactly what will be pushed: the committed head, with whatever the pack left uncommitted gone.
@@ -434,8 +451,9 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   await finish();
 
   // From here the commit is on the PR: no reset, whatever else goes wrong.
-  const posted = replies.length > 0 ? await followUp(deps.github, replies) : { ok: true as const, replied: 0, resolved: 0, skipped: [] as string[] };
-  const out = { ok: true as const, head: after, changed: true, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: replies.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(posted.ok ? {} : { note: posted.error }) };
+  const confirmed = await confirmResolved(deps, input, replies, wt, task.repoPath ?? null);
+  const posted = replies.length > 0 ? await followUp(deps.github, confirmed) : { ok: true as const, replied: 0, resolved: 0, skipped: [] as string[] };
+  const out = { ok: true as const, head: after, changed: true, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: confirmed.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(posted.ok ? {} : { note: posted.error }) };
 
   const pack = input.pack;
   if (!pack) return out;
