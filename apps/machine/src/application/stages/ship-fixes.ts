@@ -284,6 +284,38 @@ const reasonOf = (result: StageResult): string => {
   return typeof text === "string" && text ? postable(text, 400) : result.outcome;
 };
 
+/** The line of an install's or a tool's output that says what went wrong: the first that names an error, else the last. */
+const tellingLine = (tail: string): string | undefined => {
+  const lines = tail.split("\n").map((line) => line.trim()).filter(Boolean);
+  return lines.find((line) => /\berr(or)?\b|\bE[A-Z]{4,}\b|failed|denied|not found|timed? ?out/i.test(line)) ?? lines.at(-1);
+};
+
+/**
+ * The stop when a fix round's pack never ran because its environment broke: it keeps what the environment said (the step, the tool, the log's tail),
+ * names the failing line, and says no fix was attempted (`noFix`), so the watch gives the round back and leaves the review unread. `watchRetry`
+ * lets the machine run the watch again when waiting can fix it (see `gate-auto.ts`). Null when the pack ran.
+ */
+function notAttempted(result: StageResult): StageResult | null {
+  const d = result.detail ?? {};
+  if (d.envBroken !== true && d.escalation !== "env_broken") return null;
+  const failing = typeof d.logTail === "string" ? tellingLine(d.logTail) : undefined;
+  const own = Array.isArray(d.options) ? d.options.filter((o): o is string => typeof o === "string" && o !== "") : [];
+  return {
+    outcome: "escalated",
+    detail: {
+      ...d,
+      escalation: "env_broken",
+      envBroken: true,
+      fault: "environment",
+      noFix: true,
+      watchRetry: true,
+      reason: `the fix was not attempted: ${reasonOf(result)}`,
+      ...(failing ? { failing: postable(failing, 200) } : {}),
+      options: own.length > 0 ? own : ["run the watch again: the review is read and the fix is tried again"],
+    },
+  };
+}
+
 /** One fix round on the task's worktree. A red anywhere resets to the head it started from and escalates with why. */
 export async function fixRound(deps: FixDeps, context: StageContext, input: FixInput): Promise<FixOutcome> {
   const { task } = context;
@@ -317,7 +349,8 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
     return { ok: false, result: escalated(`the PR could not be read: ${postable(messageOf(error), 300)}`, "other", { fault: "environment", options: ["run the watch again: the PR is read again"] }) };
   }
   const addressed = await deps.loop.runPack("addressing", subContext(ctxWork, `address-${input.label}`), { threads: { pr, threads: input.threads } });
-  if (addressed.outcome !== "pass") return stop(escalated(`the fix could not be made: ${reasonOf(addressed)}`));
+  // A pack that never ran because its environment broke (an install, the sandbox) attempted no fix: that is the environment's stop, with what it said.
+  if (addressed.outcome !== "pass") return stop(notAttempted(addressed) ?? escalated(`the fix could not be made: ${reasonOf(addressed)}`));
   const parsed = PrAddressAnswer.safeParse(addressed.detail?.answer);
   if (!parsed.success) return stop(escalated("the addressing pack gave no usable answer"));
   const answer = parsed.data;

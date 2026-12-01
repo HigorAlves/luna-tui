@@ -958,6 +958,26 @@ describe("the watch's stops follow the escalation contract", () => {
 
 
 describe("the review loop: fixes", () => {
+  it("gives the round back and leaves the review unread when the fix was never attempted because its environment broke", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request" } });
+    const ran = world.runPack.getMockImplementation()!;
+    world.runPack.mockImplementation(async (pack: string, context: unknown, extra: unknown) =>
+      pack === "addressing"
+        ? ({ outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, step: "install", tool: "pm", reason: "`pm install` failed (exit 1), installing from the lockfile", logTail: "fetching packages\nError: socket hang up (ECONNRESET)\n    at node:internal" } } as never)
+        : ran(pack, context, extra),
+    );
+    const { run } = review(world);
+    const stopped = await run();
+    expect(stopped).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, fault: "environment", step: "install", noFix: true, watchRetry: true, failing: expect.stringContaining("ECONNRESET"), logTail: expect.stringContaining("socket hang up"), options: [expect.stringContaining("again")] } });
+    expect(String(stopped.detail?.reason)).toContain("was not attempted");
+    // No fix was made: the round and the thread's trip are not spent, and the comment is read again when the card goes on.
+    const cursor = (await loadCursor(stateDir, "t1"))!;
+    expect(cursor.fixRounds).toBe(0);
+    expect(cursor.threads.T1?.fixRounds ?? 0).toBe(0);
+    expect(cursor.seen).not.toContain("review_comment:1");
+    expect(world.pushes()).toEqual([]);
+  });
+
   it("fixes a change request in place: addressing, checks, push, reply and resolve, the pack re-stamped and republished", async () => {
     const world = loopWorld({ choices: { comment_intent: "change_request" } });
     const { run, github } = review(world);
