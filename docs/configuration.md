@@ -71,7 +71,7 @@ Each domain has a settings area: `github`, `jira`, `slack`, `tickets`, `planner`
 
 A boot turns on the areas that a credential in the environment served before. `github` and `jira` each also turn on `tickets`. Without that credential the area stays undecided. An undecided area is off, and the next boot looks again. `planner`, `budgets` and `inbox` start off.
 
-A credential that you store over the API turns nothing on. To turn an area on, send `PATCH /settings/<area>` with `{"enabled": true}` and `If-Match: <rev>`. The `rev` of an undecided area is 0 until its values are written. Values alone decide nothing.
+A credential that you store over the API turns nothing on. To turn an area on, send `PATCH /settings/<area>` with `{"enabled": true}` and `If-Match: <rev>`. Each change raises `rev` by one. `decided` is false while an area is undecided. Values alone decide nothing.
 
 ## Environment
 

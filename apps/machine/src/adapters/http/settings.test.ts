@@ -159,7 +159,7 @@ describe("the credentials routes", () => {
 describe("the settings routes", () => {
   it("need If-Match, and answer a stale one with the area as it is", async () => {
     const { call } = await setup();
-    expect(await call("GET", "/settings/github")).toMatchObject({ status: 200, body: { area: "github", rev: 1, enabled: true, values: {} } });
+    expect(await call("GET", "/settings/github")).toMatchObject({ status: 200, body: { area: "github", rev: 1, enabled: true, decided: true, values: {} } });
     expect(await call("PATCH", "/settings/github", { enabled: false })).toMatchObject({ status: 428, body: { error: "precondition_required" } });
     for (const wrong of ['"1"', "W/1", "-1", "x"]) expect(await call("PATCH", "/settings/github", { enabled: false }, { "if-match": wrong }), wrong).toMatchObject({ status: 400 });
     expect(await call("PATCH", "/settings/github", { enabled: false }, { "if-match": "1" })).toMatchObject({ status: 200, body: { rev: 2, enabled: false } });

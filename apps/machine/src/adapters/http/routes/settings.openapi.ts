@@ -24,7 +24,7 @@ export const getSettingsRoute = createRoute({
   path: "/settings/{area}",
   tags: TAGS,
   summary: "One area's settings",
-  description: "`rev` goes up by one on each change. `enabled` says whether the area's loops and automatic writes run; a write from a person's click does not need it.",
+  description: "`rev` goes up by one on each change, of the switch or of the values, and is 0 while nothing was written; send the one that was read as `If-Match`. `enabled` says whether the area's loops and automatic writes run; a write from a person's click does not need it. `decided` is false while neither a PATCH of `enabled` nor a boot that found the environment's credential decided it: the area is off then, and a later boot may turn it on. `rev` does not say that: values may be written to an undecided area.",
   request: { params: AreaParams },
   responses: { 200: jsonContent(AreaSettingsSchema, "The area"), ...errorResponses(404) },
 });

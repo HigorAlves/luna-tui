@@ -27,7 +27,7 @@ describe("Settings", () => {
   it("turns on, at the first boot only, the areas that ran before", async () => {
     const first = await open(["github"]);
     expect(SETTINGS_AREAS.filter((area) => first.enabled(area))).toEqual(["github"]);
-    expect(first.get("github")).toEqual({ area: "github", rev: 1, enabled: true, values: {} });
+    expect(first.get("github")).toEqual({ area: "github", rev: 1, enabled: true, decided: true, values: {} });
     await first.patch("github", 1, { enabled: false });
     const second = await open(["github", "jira"]);
     expect(SETTINGS_AREAS.filter((area) => second.enabled(area))).toEqual([]);
@@ -35,7 +35,7 @@ describe("Settings", () => {
 
   it("leaves an area undecided until it can be decided: off, at rev 0, and decided at a later boot", async () => {
     const first = await open(["github"], ["jira"]);
-    expect(first.get("jira")).toEqual({ area: "jira", rev: 0, enabled: false, values: {} });
+    expect(first.get("jira")).toEqual({ area: "jira", rev: 0, enabled: false, decided: false, values: {} });
     expect(first.undecided()).toEqual(["jira"]);
     expect((await open([], ["jira"])).undecided()).toEqual(["jira"]);
     const later = await open(["jira"]);
@@ -47,11 +47,11 @@ describe("Settings", () => {
     const settings = await open([], ["slack", "jira"]);
     settings.define("slack", { patch: (current, part) => ({ ...current, ...(part as object) }) });
     expect(await settings.port("slack").write({ imported: true }, 0)).toBe(true);
-    expect(settings.get("slack")).toEqual({ area: "slack", rev: 1, enabled: false, values: { imported: true } });
-    expect(await settings.patch("slack", 1, { values: { notes: "x" } })).toMatchObject({ rev: 2, enabled: false });
+    expect(settings.get("slack")).toEqual({ area: "slack", rev: 1, enabled: false, decided: false, values: { imported: true } });
+    expect(await settings.patch("slack", 1, { values: { notes: "x" } })).toMatchObject({ rev: 2, enabled: false, decided: false });
     expect(settings.undecided()).toContain("slack");
     const later = await open(["slack"], ["jira"]);
-    expect(later.get("slack")).toEqual({ area: "slack", rev: 3, enabled: true, values: { imported: true, notes: "x" } });
+    expect(later.get("slack")).toEqual({ area: "slack", rev: 3, enabled: true, decided: true, values: { imported: true, notes: "x" } });
     expect(later.undecided()).not.toContain("slack");
     const off = await open([], ["jira"]);
     await off.patch("jira", 0, { values: {} });
@@ -61,7 +61,7 @@ describe("Settings", () => {
 
   it("takes a person's word on an undecided area, made on rev 0, and lets one of two such words through", async () => {
     const [one, two] = [await open([], ["jira"]), await open([], ["jira"])];
-    expect(await one.patch("jira", 0, { enabled: false })).toMatchObject({ rev: 1, enabled: false });
+    expect(await one.patch("jira", 0, { enabled: false })).toMatchObject({ rev: 1, enabled: false, decided: true });
     await expect(two.patch("jira", 0, { enabled: true })).rejects.toBeInstanceOf(StaleRevError);
     expect((await open(["jira"])).enabled("jira")).toBe(false);
   });

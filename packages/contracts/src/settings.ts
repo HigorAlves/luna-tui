@@ -8,10 +8,14 @@ export type SettingsArea = z.infer<typeof SettingsArea>;
 
 export const AreaSettings = z.object({
   area: SettingsArea,
-  /** Goes up by one on each change; `If-Match` of the next PATCH. 0 while nobody has decided the area: it is off, and a boot may still turn it on. */
+  /** Goes up by one on each change, of the switch or of the values: the `If-Match` of the next PATCH. 0 while nothing was ever written. It says nothing of
+   *  whether the area is decided: values may be written before anybody decides it. */
   rev: z.number().int(),
   /** The area's loops and automatic writes run only while true. */
   enabled: z.boolean(),
+  /** Whether the switch was decided, by a PATCH of `enabled` or by a boot that found the environment's credential. While false the area is off, and a later boot
+   *  may still turn it on. */
+  decided: z.boolean(),
   values: z.record(z.string(), z.unknown()),
 });
 export type AreaSettings = z.infer<typeof AreaSettings>;

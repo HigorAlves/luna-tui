@@ -4,7 +4,7 @@ import { type AreaSettings, SETTINGS_AREAS, type SettingsArea } from "@hardness/
 import { z } from "zod";
 
 /** An area as it is kept: `enabled` is null while nobody has decided it. */
-export type StoredArea = Omit<AreaSettings, "enabled"> & { enabled: boolean | null };
+export type StoredArea = Omit<AreaSettings, "enabled" | "decided"> & { enabled: boolean | null };
 
 export interface SettingsStore {
   all(): Promise<StoredArea[]>;
@@ -87,7 +87,7 @@ export class Settings {
 
   get(area: SettingsArea): AreaSettings {
     const kept = this.areas.get(area) ?? undecided(area);
-    const stored: AreaSettings = { ...kept, enabled: kept.enabled ?? false };
+    const stored: AreaSettings = { ...kept, enabled: kept.enabled ?? false, decided: kept.enabled !== null };
     const read = this.shapes.get(area)?.read;
     return read ? { ...stored, values: read(stored.values) } : stored;
   }
