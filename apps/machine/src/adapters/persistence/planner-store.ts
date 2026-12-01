@@ -1,12 +1,12 @@
 // Postgres implementation of the planner's store: `planner_items`, one row per entity with its fields in `value`; `task_plan` for what a ticket carries.
 // Lock order, everywhere: the project, then the task's row, then (by the triggers) the advisory lock of the change sequence. A row that hangs on a
 // task locks the task's row before it is written, or it would wait for it with the sequence in hand.
-import type { NewCommentInput, PlanFieldsInput, PlannerEntity, StreamEntity } from "@hardness/contracts";
+import type { NewCommentInput, NewSubtaskInput, PlanFieldsInput, PlannerEntity, StreamEntity } from "@hardness/contracts";
 import { NO_PLAN, TERMINAL } from "@hardness/contracts";
 import type { DataSource, EntityManager } from "typeorm";
 
 import { type ChangeLog, type Tx, noChangeLog } from "../../application/changes.ts";
-import type { PlannerRow, PlannerStore, PlannerTicket, Removed } from "../../application/planner-store.ts";
+import type { FocusValue, Made, Once, PlannerRow, PlannerStore, PlannerTicket, Removed } from "../../application/planner-store.ts";
 import { Refusal, checkFresh, idTaken, notFound } from "../../application/refusal.ts";
 import type { Rolled } from "../../domain/planner-days.ts";
 import { type PlanRowSql, lockNamed, nextNumber, planOfRow, writePlan } from "./task-plan.ts";
@@ -62,8 +62,24 @@ export class PgPlannerStore implements PlannerStore {
     return (await rows(this.db.manager, `select ${COLUMNS} from planner_items where entity = $1 and id = $2 and deleted_at is null`, [entity, id]))[0] ?? null;
   }
 
-  create(entity: PlannerEntity, id: string, value: Record<string, unknown>): Promise<PlannerRow> {
-    return this.write((tx) => this.insert(tx, entity, id, value, null));
+  create(entity: PlannerEntity, id: string, value: Record<string, unknown>, once: Once): Promise<Made> {
+    return this.writeOnce(once, (tx) => this.insert(tx, entity, id, value, null));
+  }
+
+  /** The key is claimed first: a request under the same key at the same time waits for this one's answer. */
+  private writeOnce(once: Once, work: (tx: EntityManager) => Promise<PlannerRow>): Promise<Made> {
+    return this.write(async (tx) => {
+      const claimed = (await tx.query("insert into idempotency_keys (route, key, request_hash) values ($1, $2, $3) on conflict do nothing returning 1", [once.route, once.key, once.hash])) as unknown[];
+      if (claimed.length === 0) {
+        const [kept] = (await tx.query("select request_hash, status, response from idempotency_keys where route = $1 and key = $2", [once.route, once.key])) as Array<{ request_hash: string; status: number | null; response: Record<string, unknown> | null }>;
+        if (kept && kept.request_hash !== once.hash) throw new Refusal(409, "idempotency_conflict", `Idempotency-Key "${once.key}" came with another body`);
+        if (!kept?.response) throw new Refusal(409, "idempotency_pending", `the first request under Idempotency-Key "${once.key}" has no recorded answer`);
+        return { row: null, replay: kept.response };
+      }
+      const row = await work(tx);
+      await tx.query("update idempotency_keys set status = 201, response = $3 where route = $1 and key = $2", [once.route, once.key, JSON.stringify(once.answer(row))]);
+      return { row, replay: null };
+    });
   }
 
   private async insert(tx: Tx, entity: StreamEntity, id: string, value: Record<string, unknown>, taskId: string | null): Promise<PlannerRow> {
@@ -131,26 +147,33 @@ export class PgPlannerStore implements PlannerStore {
     return changed;
   }
 
-  addComment(taskId: string, id: string, input: Omit<NewCommentInput, "id">): Promise<PlannerRow> {
-    return this.write(async (tx) => {
+  addComment(taskId: string, id: string, input: Omit<NewCommentInput, "id">, once: Once): Promise<Made> {
+    return this.writeOnce(once, async (tx) => {
       await lockTask(tx, taskId, "key share");
       return this.insert(tx, "comment", id, { author: input.author, name: input.name, body: input.body, kind: input.kind, at: new Date().toISOString() }, taskId);
     });
   }
 
-  addSubtasks(taskId: string, inputs: Array<{ id: string; text: string; order?: number }>): Promise<PlannerRow[]> {
-    return this.write(async (tx) => {
-      await lockTask(tx, taskId, "update");
-      const [last] = (await tx.query("select max((value->>'order')::float8) as place from planner_items where entity = 'subtask' and task_id = $1 and deleted_at is null", [taskId])) as Array<{ place: number | null }>;
-      let place = last?.place ?? 0;
-      const made: PlannerRow[] = [];
-      for (const { id, text, order } of inputs) made.push(await this.insert(tx, "subtask", id, { text, done: false, order: order ?? ++place }, taskId));
-      return made;
-    });
+  addSubtask(taskId: string, id: string, input: Omit<NewSubtaskInput, "id">, once: Once): Promise<Made> {
+    return this.writeOnce(once, async (tx) => (await this.subtasksIn(tx, taskId, [{ id, text: input.text, ...(input.order !== undefined ? { order: input.order } : {}) }]))[0]!);
   }
 
-  addFocus(id: string, value: { taskId: string | null; day: string; seconds: number; at: string }): Promise<PlannerRow> {
-    return this.write(async (tx) => {
+  addSubtasks(taskId: string, inputs: Array<{ id: string; text: string }>): Promise<PlannerRow[]> {
+    return this.write((tx) => this.subtasksIn(tx, taskId, inputs));
+  }
+
+  /** After the ticket's last one, unless it says where. */
+  private async subtasksIn(tx: Tx, taskId: string, inputs: Array<{ id: string; text: string; order?: number }>): Promise<PlannerRow[]> {
+    await lockTask(tx, taskId, "update");
+    const [last] = (await tx.query("select max((value->>'order')::float8) as place from planner_items where entity = 'subtask' and task_id = $1 and deleted_at is null", [taskId])) as Array<{ place: number | null }>;
+    let place = last?.place ?? 0;
+    const made: PlannerRow[] = [];
+    for (const { id, text, order } of inputs) made.push(await this.insert(tx, "subtask", id, { text, done: false, order: order ?? ++place }, taskId));
+    return made;
+  }
+
+  addFocus(id: string, value: FocusValue, once: Once): Promise<Made> {
+    return this.writeOnce(once, async (tx) => {
       if (value.taskId) await lockTask(tx, value.taskId, "update");
       const row = await this.insert(tx, "focus", id, value, null);
       if (value.taskId) await tx.query("update task_plan set actual_seconds = actual_seconds + $2 where task_id = $1", [value.taskId, value.seconds]);

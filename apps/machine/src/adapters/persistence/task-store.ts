@@ -224,6 +224,7 @@ export class PgTaskStore implements TaskStore {
       // The row first, then what hangs on it: its comments and subtasks leave their own deletions in the stream.
       await tx.query("select 1 from tasks where id = $1 for update", [id]);
       await deleteChildren(tx as Tx, id, this.changes);
+      await tx.query("delete from budgets where scope = 'ticket' and id = $1", [id]);
       await tx.getRepository(TaskEntity).delete({ id });
     });
     const [row] = (await this.db.query("select seq from task_tombstones where id = $1", [id])) as { seq: string }[];

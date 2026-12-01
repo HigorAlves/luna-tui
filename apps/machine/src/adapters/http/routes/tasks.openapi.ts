@@ -11,6 +11,7 @@ import { errorResponses, expectSame, jsonBody, jsonContent, type Same, TaskIdPar
 import { TaskSchema } from "../openapi/task.schema.ts";
 
 const TAGS = ["Tasks"];
+const OptionalIfMatch = z.object({ "if-match": z.string().optional().openapi({ description: "The `seq` the edit was made on, a bare decimal", example: "4182" }) });
 
 export const StageRunSchema = z
   .object({
@@ -163,7 +164,7 @@ export const createTaskRoute = createRoute({
   path: "/tasks",
   tags: TAGS,
   summary: "Create a work order",
-  description: "With an `Idempotency-Key`, a retry answers the task already made (200); `start` starts it too. The same key with another body is 409 `idempotency_conflict`.",
+  description: "With an `Idempotency-Key`, a retry answers the task already made (200); `start` starts it too. The same key with another body is 409 `idempotency_conflict`; a client `id` that is in use, or was, is 409 `id_taken` (the key is looked at first). 409 `no_checkout` for a `start` of a `repo` the machine has no checkout of: the ticket is made, and `taskId` names it.",
   request: {
     ...jsonBody(NewTaskInput),
     headers: z.object({
@@ -194,7 +195,8 @@ export const updateTaskRoute = createRoute({
   path: "/tasks/{id}",
   tags: TAGS,
   summary: "Edit a task",
-  request: { params: TaskIdParams, ...jsonBody(UpdateTaskInput) },
+  description: "`If-Match` (optional) is the `seq` the edit was made on: 409 `stale_seq`, with the task as `current`, when a field the body names changed since.",
+  request: { params: TaskIdParams, headers: OptionalIfMatch, ...jsonBody(UpdateTaskInput) },
   responses: { 200: taskResponse("The task after the edit"), ...changes },
 });
 

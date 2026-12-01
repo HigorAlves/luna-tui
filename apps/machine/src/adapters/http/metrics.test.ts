@@ -83,7 +83,7 @@ describe("GET /metrics for a card at a state that holds a stage or a gate", () =
 describe("GET /metrics", () => {
   it("is all zeros and nulls on an empty database", async () => {
     const m = await getMetrics();
-    expect(m.tasks).toEqual({ created: 0, closed: 0, open: 0, waitingOnYou: 0, running: 0, queued: 0 });
+    expect(m.tasks).toEqual({ created: 0, closed: 0, open: 0, waitingOnYou: 0, running: 0, queued: 0, inSession: 0 });
     expect(m.cycleTimeMs.task).toEqual({ median: null, p90: null });
     expect(m.firstPassRate).toEqual({ verifying: null, ci_watch: null, implementing: null });
     expect(m.escalations).toEqual({ rate: null, topReasons: [] });

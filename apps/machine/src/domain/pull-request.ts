@@ -1,6 +1,6 @@
 // A pull request as the inbox shows it: the GraphQL node the host fetched, mapped to the
 // board's shape and placed in one split. Pure: no I/O, so every rule is unit tested.
-import type { ChecksState, PrActionState, PrCheck, PrFacts, PrMenuAction, PrSplit, PullRequest, TaskState } from "@hardness/contracts";
+import type { ChecksState, PrActionState, PrCheck, PrFacts, PrMenuAction, PrSplit, PullRequest } from "@hardness/contracts";
 
 export type { PrFacts };
 
@@ -231,9 +231,9 @@ function mergeBlocker(pr: Omit<PullRequest, "actions">): string {
 }
 
 /** Whether a task in this state works on its PR here: a card only watching it (`pr_watch`) runs nothing and blocks nothing, nor does a ticket a session holds (`in_session`; the client knows whether its own session is busy). */
-export const worksOnPr = (state: TaskState): boolean => state !== "pr_watch" && state !== "in_session";
+export const worksOnPr = (state: string): boolean => state !== "pr_watch" && state !== "in_session";
 /** The open task a PR's row shows: one at work before one that only watches or that a session holds, so the row says what a key will do. */
-export const firstOnPr = <T extends { state: TaskState }>(open: readonly T[]): T | undefined => open.find((t) => worksOnPr(t.state)) ?? open[0];
+export const firstOnPr = <T extends { state: string }>(open: readonly T[]): T | undefined => open.find((t) => worksOnPr(t.state)) ?? open[0];
 const busy = (pr: Omit<PullRequest, "actions">): boolean => pr.task !== null && worksOnPr(pr.task.state);
 
 /**

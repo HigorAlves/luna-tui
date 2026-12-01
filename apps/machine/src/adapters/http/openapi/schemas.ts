@@ -27,6 +27,7 @@ const ERROR_DESCRIPTIONS = {
   409: "The card or item is not in a state that allows this",
   415: "A body that is not `application/json` (`unsupported_media_type`)",
   422: "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+  428: "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
   429: "Too many runs: the queue is full, a budget is spent, the engine is rate limited, or GitHub is (`github_rate_limited`)",
   499: "The client closed the request before the run ended (`client_closed`)",
   500: "The machine failed (`internal`)",
