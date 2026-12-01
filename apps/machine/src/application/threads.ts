@@ -364,7 +364,7 @@ export class ThreadReplies {
     if (!source || source.kind !== "github") return;
     if (pass && !this.may("issue")) return;
     try {
-      const github = pass ? pass.guard(onePassOf(this.options.github)) : this.options.github;
+      const github = pass ? pass.guard(onePassOf(this.options.github, pass)) : this.options.github;
       await github.commentOnIssue(source.repo, source.number, body);
     } catch (error) {
       if (isFenced(error)) return;

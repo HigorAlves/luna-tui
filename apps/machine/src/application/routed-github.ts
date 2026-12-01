@@ -3,14 +3,15 @@
 // picks are read on every call, so a swap counts from the next one on. A client lives as long as its token.
 import { GITHUB_HOST, type Route, routeOf } from "../domain/github-routing.ts";
 import type { ConnectedAccount, GitHubAccount, GitHubAccountStore, GitHubPicks } from "./github-accounts.ts";
+import type { Pass } from "./fence.ts";
 import { capture } from "./hot-port.ts";
 import { type GitHub, GitHubError, NoAccountError, type OpenPrs, type PrSearchHit, messageOf, noTokenGitHub, refusingGitHub } from "./github.ts";
 
 export interface RoutedGitHubOptions {
   store: GitHubAccountStore;
   picks: GitHubPicks;
-  /** A client for a token (the Octokit adapter); tests pass fakes. */
-  connect: (token: string) => GitHub;
+  /** A client for a token (the Octokit adapter); tests pass fakes. With `alive`, one that sends nothing once it says no, whatever waits its turn. */
+  connect: (token: string, alive?: () => boolean) => GitHub;
 }
 
 /** The methods whose first argument says which repository or organisation they are about: all but the ones over every account. */
@@ -20,17 +21,15 @@ const ROUTED = Object.keys(noTokenGitHub()).filter((m): m is Routed => !["selfLo
 interface Client {
   token: string;
   github: GitHub;
-  /** The login GitHub gave for this token, once asked. */
-  login?: Promise<string[]>;
 }
 
 const ROUTERS = new WeakMap<GitHub, RoutedGitHub>();
 
 /** The port as it stands now, for a pass of a loop: the accounts, the picks and the tokens are read once and kept, so the pass never changes account half-way.
  *  A port that is not routed (one behind a hot port is looked through) is itself. */
-export function onePassOf(github: GitHub): GitHub {
+export function onePassOf(github: GitHub, pass: Pick<Pass, "ended">): GitHub {
   const port = capture(github);
-  return ROUTERS.get(port)?.frozen() ?? port;
+  return ROUTERS.get(port)?.frozen(pass) ?? port;
 }
 
 const once = <T>(read: () => T | Promise<T>): (() => Promise<T>) => {
@@ -43,6 +42,8 @@ const prKey = (repo: string, number: number): string => `${repo.toLowerCase()}#$
 export class RoutedGitHub {
   readonly github: GitHub;
   private clients = new Map<string, Client>();
+  /** The login GitHub gave for a token, once asked; shared with the ports of the passes. */
+  private logins = new Map<string, Promise<string[]>>();
 
   constructor(private readonly options: RoutedGitHubOptions) {
     const routed = Object.fromEntries(
@@ -62,13 +63,13 @@ export class RoutedGitHub {
     ROUTERS.set(this.github, this);
   }
 
-  /** A port over the accounts, picks and tokens of one moment (the first call's). */
-  frozen(): GitHub {
+  /** A port over the accounts, picks and tokens of one moment (the first call's), whose clients send nothing once the pass has ended. */
+  frozen(pass: Pick<Pass, "ended">): GitHub {
     const { store, picks, connect } = this.options;
     const all = once(() => picks.all());
     const list = once(async () => (await store.list()).map((account) => ({ ...account, token: once(() => account.token()) })));
-    const frozen = new RoutedGitHub({ store: { list }, picks: { all, setOwner: (...args) => picks.setOwner(...args), setRepo: (...args) => picks.setRepo(...args) }, connect });
-    frozen.clients = new Map(this.clients);
+    const frozen = new RoutedGitHub({ store: { list }, picks: { all, setOwner: (...args) => picks.setOwner(...args), setRepo: (...args) => picks.setRepo(...args) }, connect: (token) => connect(token, () => !pass.ended) });
+    frozen.logins = this.logins;
     return frozen.github;
   }
 
@@ -138,12 +139,15 @@ export class RoutedGitHub {
   }
 
   private async loginOf(account: GitHubAccount): Promise<string[]> {
-    const client = await this.connected(account);
-    client.login ??= client.github.selfLogins().catch((error: unknown) => {
-      delete client.login;
+    const { token, github } = await this.connected(account);
+    const kept = this.logins.get(token);
+    if (kept) return kept;
+    const asked = github.selfLogins().catch((error: unknown) => {
+      this.logins.delete(token);
       throw error;
     });
-    return client.login;
+    this.logins.set(token, asked);
+    return asked;
   }
 
   private async searchMyPrs(): Promise<PrSearchHit[]> {

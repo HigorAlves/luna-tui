@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { Fence } from "./fence.ts";
+import { Fence, FencedError } from "./fence.ts";
 import { TrackedPass } from "./tracked-pass.ts";
 
 describe("TrackedPass", () => {
@@ -27,6 +27,14 @@ describe("TrackedPass", () => {
     expect(await git("git", ["reset", "--hard", "abc"])).toMatchObject({ code: 0 });
     expect(ran).toEqual([["push", "origin", "b"], ["reset", "--hard", "abc"]]);
     expect([tracked.did("push"), tracked.refused]).toEqual([1, 1]);
+  });
+
+  it("takes a call the fence refused later, as it waited its turn, for refused: it never went out", async () => {
+    const tracked = new TrackedPass(new Fence().pass());
+    const port = tracked.guard({ write: async () => Promise.reject(new FencedError()), fail: async () => Promise.reject(new Error("502")) });
+    await port.write().catch(() => {});
+    await port.fail().catch(() => {});
+    expect([tracked.did("write"), tracked.did("fail"), tracked.refused]).toEqual([0, 1, 1]);
   });
 
   it("does not count a push git itself refused", async () => {

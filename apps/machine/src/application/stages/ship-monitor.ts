@@ -306,7 +306,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     let loop: ReviewLoop | undefined;
     const begin = () => {
       tracked = new TrackedPass(fence.pass());
-      gh = tracked.guard(onePassOf(deps.github));
+      gh = tracked.guard(onePassOf(deps.github, tracked.pass));
       const given = deps.loop;
       loop = given && {
         ...given,

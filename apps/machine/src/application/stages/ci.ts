@@ -193,7 +193,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
 
   /** The watch itself. `carried` collects the events of a follow-up PR it opened on the way, for the stage's final result. */
   const watch = async (context: StageContext, carried: NonNullable<StageResult["events"]>, tracked: TrackedPass, soFar: SoFar): Promise<StageResult> => {
-    const github = tracked.guard(onePassOf(deps.github));
+    const github = tracked.guard(onePassOf(deps.github, tracked.pass));
     const run = tracked.git(hostGit);
     const runPack = tracked.call("runPack", deps.runPack);
     const resolveConflicts = deps.resolveConflicts ? tracked.call("resolveConflicts", deps.resolveConflicts) : undefined;

@@ -118,7 +118,7 @@ export class PrWatch {
   private async pass(pass: Pass): Promise<void> {
     const { options } = this;
     const through: Through = {
-      github: pass.guard(onePassOf(options.github as GitHub)),
+      github: pass.guard(onePassOf(options.github as GitHub, pass)),
       send: pass.call(options.send),
       ...(options.sync ? { sync: pass.call(options.sync) } : {}),
       ...(options.onMerged ? { onMerged: pass.call(options.onMerged) } : {}),

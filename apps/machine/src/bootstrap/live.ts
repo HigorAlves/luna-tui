@@ -66,7 +66,7 @@ export function livePorts(credentials: ServiceCredentials, options: LiveOptions 
     store: accounts,
     picks,
     // GitHub's logs and release files are elsewhere, behind a redirect (`githubFetch`): read there without the token.
-    connect: (token) => createGitHub(token, boundFetch({ hosts: hostsOf({ kind: "github", host: GITHUB_HOST, cloudId: null }), redirects: "answer", ...(options.fetch ? { fetch: options.fetch } : {}) }), options.fetch ?? fetch),
+    connect: (token, alive) => createGitHub(token, boundFetch({ hosts: hostsOf({ kind: "github", host: GITHUB_HOST, cloudId: null }), redirects: "answer", ...(options.fetch ? { fetch: options.fetch } : {}) }), options.fetch ?? fetch, alive ? { alive } : {}),
   });
   /** Any account, site or workspace, its secret or its place in the order. */
   const all = (kind: CredentialKind): string => JSON.stringify(credentials.active(kind).map(clientOf));

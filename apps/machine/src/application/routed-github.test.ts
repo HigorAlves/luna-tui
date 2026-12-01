@@ -4,7 +4,8 @@ import { type FakeGitHub, fakeGitHub } from "../test/github.ts";
 import { type GitHub, GitHubError, NoAccountError, noTokenGitHub } from "./github.ts";
 import type { GitHubAccount } from "./github-accounts.ts";
 import { memoryPicks } from "./github-accounts.ts";
-import { RoutedGitHub } from "./routed-github.ts";
+import { Fence } from "./fence.ts";
+import { RoutedGitHub, onePassOf } from "./routed-github.ts";
 
 const account = (id: string, token = `token-${id}`, login: string | null = id): GitHubAccount => ({ id, host: "github.com", login, token: () => token });
 
@@ -199,5 +200,26 @@ describe("RoutedGitHub.require", () => {
     await w.picks.setRepo("github.com", "o", "a", "b");
     expect(await w.routed.require("o/a")).toBe("b");
     await expect(world([], {}).routed.require("o/a")).rejects.toBeInstanceOf(NoAccountError);
+  });
+});
+
+describe("RoutedGitHub for one pass", () => {
+  it("gives the pass clients of its own that stop with it, and asks an account's login once for all of them", async () => {
+    const alive: Array<(() => boolean) | undefined> = [];
+    const asked: string[] = [];
+    const routed = new RoutedGitHub({ store: { list: () => [account("a", "t", null)] }, picks: memoryPicks(), connect: (token, live) => (alive.push(live), fakeGitHub({ prDiff: async () => "d", selfLogins: async () => (asked.push(token), ["me"]) })) });
+    const fence = new Fence();
+    const pass = fence.pass();
+    const port = onePassOf(routed.github, pass);
+    await port.prDiff("o/a", 1);
+    await routed.github.prDiff("o/a", 1);
+    expect(alive).toHaveLength(2);
+    expect([alive[0]!(), alive[1]]).toEqual([true, undefined]);
+    fence.renew();
+    expect(alive[0]!()).toBe(false);
+    await onePassOf(routed.github, fence.pass()).selfLogins();
+    await onePassOf(routed.github, fence.pass()).selfLogins();
+    await routed.github.selfLogins();
+    expect(asked).toEqual(["t"]);
   });
 });
