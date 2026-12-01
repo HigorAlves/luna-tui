@@ -841,7 +841,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       log: (line) => void context.note?.(line).catch(() => {}),
       // Build's minutes count working time: the heartbeat's gaps are where the host slept or the run waited (domain/build-budget.ts).
       ...(noProgressMinutes > 0 ? { noProgress: { minutes: noProgressMinutes, ...(deps.progressClock ? { clock: deps.progressClock } : {}), onStop: (stop: NoProgressStop) => ((stalled = stop), stall.abort()) } } : {}),
-      ...(pack === "implementing" && !helperRun ? { onAlive: () => void Promise.resolve(context.emit?.("build.alive", {})).catch(() => {}), aliveEvery: ALIVE_EVERY_MS } : {}),
+      ...(pack === "implementing" && !helperRun ? { onAlive: () => { if (!slotBox?.waiting()) void Promise.resolve(context.emit?.("build.alive", {})).catch(() => {}); }, aliveEvery: ALIVE_EVERY_MS } : {}),
       ...(checks ? { onRed: async (...a: Parameters<typeof checks.onRed>) => (await importer?.sync(), checks.onRed(...a)), onScopeRequest: async (...a: Parameters<typeof checks.onScopeRequest>) => (await importer?.sync(), checks.onScopeRequest(...a)) } : {}),
       ...(cardSearch ? { onCardSearch: cardSearch.onCardSearch } : {}),
       ...(slotBox ? { onSlotRequest: slotBox.onSlotRequest, onSlotRelease: slotBox.onSlotRelease } : {}),

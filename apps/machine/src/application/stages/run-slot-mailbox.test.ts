@@ -109,6 +109,19 @@ describe("a container's run slot mailbox", () => {
     expect(slots.snapshot().held).toEqual([]);
   });
 
+  it("says it is waiting only while a request waits for its slot (Build's working time does not count that wait)", async () => {
+    const slots = runSlots({ slots: 1 });
+    const holder = setup({ slots, container: "stage-1" });
+    const other = setup({ slots, container: "stage-2" });
+    await holder.box.onSlotRequest(ask(1));
+    expect(other.box.waiting()).toBe(false);
+    const late = other.box.onSlotRequest(ask(2));
+    expect(other.box.waiting()).toBe(true);
+    await holder.box.onSlotRelease({ nonce: "aaaaaaaa", n: 1, request: 1 });
+    await late;
+    expect(other.box.waiting()).toBe(false);
+  });
+
   it("a request after the run's end is refused", async () => {
     const { box } = setup();
     box.end();

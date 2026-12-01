@@ -38,6 +38,8 @@ export interface SlotMailboxOptions {
 export interface SlotMailbox {
   onSlotRequest(request: SlotRequest): Promise<SlotAnswer>;
   onSlotRelease(request: SlotRelease): Promise<void>;
+  /** Whether a request is waiting for its slot now. */
+  waiting(): boolean;
   /** The run is over: the lease and any place in the queue end. The container is gone, so nothing is lowered. */
   end(): void;
 }
@@ -48,6 +50,7 @@ export function slotMailbox(options: SlotMailboxOptions): SlotMailbox {
   let ended = false;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let generation = 0;
+  let inQueue = 0;
   /** The requests that hold a lease use, and those the factory cancelled before they were granted. Request numbers are the factory's; the mailbox is one container's. */
   const granted = new Set<number>();
   const cancelled = new Set<number>();
@@ -69,6 +72,7 @@ export function slotMailbox(options: SlotMailboxOptions): SlotMailbox {
   return {
     async onSlotRequest(request) {
       if (ended) return { ok: false, reason: "the run has ended" };
+      inQueue += 1;
       const granted_ = await options.slots.acquire({
         holder,
         card: options.card,
@@ -80,6 +84,7 @@ export function slotMailbox(options: SlotMailboxOptions): SlotMailbox {
           lower(0, generation);
         },
       });
+      inQueue -= 1;
       if (!granted_.ok) return { ok: false, reason: "no slot: the run ended while waiting" };
       // The factory stopped waiting for this one: the lease it was just given goes straight back.
       if (cancelled.delete(request.n)) {
@@ -101,6 +106,7 @@ export function slotMailbox(options: SlotMailboxOptions): SlotMailbox {
       granted.add(request.n);
       return { ok: true, waitedMs: granted_.waitedMs };
     },
+    waiting: () => inQueue > 0,
     async onSlotRelease(release) {
       if (release.request !== undefined) {
         if (granted.delete(release.request)) options.slots.release(holder);
