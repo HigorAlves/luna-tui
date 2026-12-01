@@ -62,6 +62,19 @@ describe("JiraWatch", () => {
     expect((await pipeline.events(task.id)).filter((e) => e.kind === "jira.moved")).toEqual([]);
   });
 
+  it("writes nothing when only the time it read Jira moved, so the task keeps its seq", async () => {
+    const { pipeline, watch, setNow } = wire();
+    const task = await pipeline.createTask({ title: "PLAT-123 x" });
+    await watch.pollOnce();
+    const before = await pipeline.get(task.id);
+    setNow(new Date("2026-10-28T12:05:00Z"));
+    await watch.pollOnce();
+    const after = await pipeline.get(task.id);
+    expect(after.seq).toBe(before.seq);
+    expect(after.updatedAt).toEqual(before.updatedAt);
+    expect(await pipeline.lastSeq()).toBe(Number(before.seq));
+  });
+
   it("records jira.moved once when the issue reaches Done, Cancelled or Won't Do while the task is open; closed tasks are left alone", async () => {
     const { pipeline, jira, watch } = wire();
     const task = await pipeline.createTask({ title: "PLAT-123 x" });

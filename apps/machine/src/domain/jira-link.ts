@@ -25,6 +25,13 @@ export function branchLinkOf(row: { jira: JiraLink | null; source: TaskSource | 
   return jiraOf(row);
 }
 
+/** Whether two links say the same: every field but `syncedAt`, an absent one being null. A read of Jira that changes nothing else writes nothing. */
+export function sameLink(a: JiraLink | null, b: JiraLink | null): boolean {
+  if (a === null || b === null) return a === b;
+  const said = (link: JiraLink) => JSON.stringify(Object.entries({ ...link, syncedAt: null }).filter(([, value]) => value !== null && value !== undefined).sort(([x], [y]) => (x < y ? -1 : 1)).map(([key, value]) => [key, key === "blocked" ? Object.entries(value as object).sort(([x], [y]) => (x < y ? -1 : 1)) : value]));
+  return said(a) === said(b);
+}
+
 /** Lowercase ascii words joined by `-`. Never empty. */
 export function slug(text: string): string {
   const words = text

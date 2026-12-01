@@ -2,6 +2,7 @@
 import { TransitionError } from "../../../domain/transition.ts";
 import { NoWorktreeError } from "../../git/diff.ts";
 import { toApproval, toArtifact, toEvent, toStageRun, toTask } from "../serialize.ts";
+import { ifMatch, withCurrent } from "../if-match.ts";
 import { createOpenApiRouter } from "../openapi/router.ts";
 import { IDEMPOTENCY_KEY_MAX, RECENT_EVENTS, BadRequest, taskId, checkStages, type RouteDeps } from "./kit.ts";
 import * as r from "./tasks.openapi.ts";
@@ -62,7 +63,8 @@ export function tasksRoutes(deps: RouteDeps) {
   app.openapi(r.updateTaskRoute, async (c) => {
     const id = taskId(c);
     const patch = c.req.valid("json");
-    const task = await serialize(await pipeline.update(id, patch));
+    const edited = await withCurrent(async () => serialize(await pipeline.get(id)), () => pipeline.update(id, patch, ifMatch(c)));
+    const task = await serialize(edited);
     bus.publish({ type: "task.updated", task, seq: task.seq });
     return c.json(task, 200);
   });

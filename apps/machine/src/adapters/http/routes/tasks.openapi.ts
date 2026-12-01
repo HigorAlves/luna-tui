@@ -7,7 +7,7 @@ import {
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
-import { errorResponses, expectSame, jsonBody, jsonContent, type Same, TaskIdParams } from "../openapi/schemas.ts";
+import { IfMatchHeader, errorResponses, expectSame, jsonBody, jsonContent, type Same, TaskIdParams } from "../openapi/schemas.ts";
 import { TaskSchema } from "../openapi/task.schema.ts";
 
 const TAGS = ["Tasks"];
@@ -197,7 +197,8 @@ export const updateTaskRoute = createRoute({
   path: "/tasks/{id}",
   tags: TAGS,
   summary: "Edit a task",
-  request: { params: TaskIdParams, ...jsonBody(UpdateTaskInput) },
+  description: "With `If-Match` (the `seq` the edit was made on, a bare decimal), a field the edit names that changed since is 409 `stale_seq`, with the task as it is now in `current`.",
+  request: { params: TaskIdParams, headers: IfMatchHeader, ...jsonBody(UpdateTaskInput) },
   responses: { 200: taskResponse("The task after the edit"), ...changes },
 });
 

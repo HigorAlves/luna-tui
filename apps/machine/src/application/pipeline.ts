@@ -74,7 +74,8 @@ export { NoGateToHoldError };
 import { TRANSIENT_BACKOFF_MS, TRANSIENT_RETRIES, transientCause, transientError } from "../domain/transient.ts";
 import { wait } from "../domain/backoff.ts";
 import { type OwnersFound, type OwnersState, applyRiskOverride, approvalRule, outsideSatisfied, ownersStateOf, ruleFiles, sameName } from "../domain/approvers.ts";
-import { bareLink } from "../domain/jira-link.ts";
+import { bareLink, sameLink } from "../domain/jira-link.ts";
+import { requireFresh } from "../domain/field-seq.ts";
 import { findJiraKey, issueUrl } from "./jira.ts";
 
 export { ApproverRequiredError, CoverageGapsError, FindingNotFoundError, NoEvidenceError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, WorktreeUnpushedError } from "../domain/task.ts";
@@ -806,9 +807,10 @@ export class Pipeline {
     return this.store.findTaskByJiraKey(key);
   }
 
-  /** Replaces the task's Jira link (null unlinks). The caller logs why. */
+  /** Replaces the task's Jira link (null unlinks). The caller logs why. A link that differs only in when it was read is not written: the row keeps its place in the sequence. */
   async setJira(id: string, jira: JiraLink | null): Promise<TaskRow> {
-    await this.get(id);
+    const task = await this.get(id);
+    if (sameLink(task.jira, jira)) return task;
     await this.store.updateTask(id, { jira });
     return this.get(id);
   }
@@ -1166,8 +1168,11 @@ export class Pipeline {
     patch: { title?: string; description?: string; criteria?: string[]; repoPath?: string | null;
       source?: TaskSource | null;
     },
+    /** The sequence number the edit was made on: a field it names that changed since is a `StaleSeqError`. */
+    ifMatch: number | null = null,
   ): Promise<TaskRow> {
     const fields = await this.store.withTaskLock(id, async (task, tx) => {
+      requireFresh(task, Object.entries(patch).filter(([, value]) => value !== undefined).map(([field]) => field), ifMatch);
       const { source, ...rest } = patch;
       if (source !== undefined && !sameSource(source, task.source)) throw new SourceImmutableError(id);
       const moved = rest.repoPath !== undefined && rest.repoPath !== task.repoPath;
