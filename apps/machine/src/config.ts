@@ -32,6 +32,8 @@ export interface Config {
   egress: { enabled: boolean; engineHosts: string[]; /** `MACHINE_ENGINE_RELAY` (on by default; always off with egress off): the Claude credential stays in the egress proxy, and a stage holds a placeholder. */ relay: boolean };
   /** Tasks that can be driving a stage at once, across every repo. The rest queue. */
   maxConcurrentTasks: number;
+  /** Run slots (`MACHINE_RUN_SLOTS`, 1 to 8, default 1): the commands that test, build or install (an agent's and the machine's own checks) that run at once on this host, RFC 0014. */
+  runSlots: number;
   /** Running tasks one repo may hold at once, so it cannot take every slot; null means no cap. */
   maxPerRepo: number | null;
   /** Tasks that may drive one stage at once, e.g. `{ implementing: 2, e2e: 1 }`; a stage not named has no cap. */
@@ -263,6 +265,9 @@ const repoRoot = (): string => findRepoRoot(dirname(fileURLToPath(import.meta.ur
 export const DEFAULT_DATABASE_URL = "postgres://hardness:hardness@127.0.0.1:5433/hardness";
 export const DEFAULT_PORT = 4317;
 export const DEFAULT_MAX_CONCURRENT_TASKS = 4;
+/** Run slots: how many commands that test, build or install run at once on the host (RFC 0014). */
+export const DEFAULT_RUN_SLOTS = 1;
+export const MAX_RUN_SLOTS = 8;
 export const DEFAULT_RETENTION_DAYS = 90;
 export const DEFAULT_WORKTREE_RETENTION_DAYS = 1;
 
@@ -443,6 +448,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!Number.isInteger(maxConcurrentTasks) || maxConcurrentTasks < 1) {
     throw new Error(`MACHINE_MAX_CONCURRENT must be a positive integer, got "${env.MACHINE_MAX_CONCURRENT}"`);
   }
+  const runSlots = env.MACHINE_RUN_SLOTS === undefined || env.MACHINE_RUN_SLOTS === "" ? DEFAULT_RUN_SLOTS : Number(env.MACHINE_RUN_SLOTS);
+  if (!Number.isInteger(runSlots) || runSlots < 1 || runSlots > MAX_RUN_SLOTS) throw new Error(`MACHINE_RUN_SLOTS must be a whole number from 1 to ${MAX_RUN_SLOTS}, got "${env.MACHINE_RUN_SLOTS}"`);
   const repos = (env.MACHINE_GITHUB_POLL ?? "")
     .split(",")
     .map((repo) => repo.trim())
@@ -595,6 +602,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     agents: env.MACHINE_AGENTS !== "off",
     egress: egressFrom(env),
     maxConcurrentTasks,
+    runSlots,
     runnerImage: env.RUNNER_IMAGE ?? "hardness-runner:dev",
     runnerQaImage: env.RUNNER_QA_IMAGE ?? "hardness-runner-qa:dev",
     runnerVideoImage: env.RUNNER_VIDEO_IMAGE ?? "hardness-runner-video:dev",
