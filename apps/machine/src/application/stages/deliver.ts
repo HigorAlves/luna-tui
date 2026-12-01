@@ -63,9 +63,21 @@ async function recordPushed(exec: ExecFn, cwd: string, name: string, commit: str
 const NO_CREDENTIAL = /could not read (?:Username|Password)|terminal prompts disabled|Authentication failed/i;
 const NO_CREDENTIAL_SAID = "the machine has no GitHub credential: GH_TOKEN is empty in the machine container; restart it with `pnpm start`";
 
+/** What the machine's own credential helper says when it stops git: no account is chosen for the repository, or it could not be read. */
+const REFUSED = /^luna: (.+)$/m;
+const REFUSED_SAID = "git was refused a GitHub credential";
+
+/** What a push failed with, as the card says it. */
+function pushError(result: ExecResult): string {
+  const said = describe(result);
+  const refused = /told us to quit/.test(said) ? REFUSED.exec(said)?.[1] : undefined;
+  if (refused) return `${REFUSED_SAID}: ${refused}`;
+  return NO_CREDENTIAL.test(said) ? `${NO_CREDENTIAL_SAID} (git: ${said})` : `git push failed: ${said}`;
+}
+
 /** A push failure as the stage's result: a missing credential is the machine's problem (`env_broken`), not something wrong with the card. */
 export function pushFailure(error: string): StageResult {
-  return { outcome: "fail", detail: error.startsWith(NO_CREDENTIAL_SAID) ? { error, escalation: "env_broken", envBroken: true } : { error } };
+  return { outcome: "fail", detail: error.startsWith(NO_CREDENTIAL_SAID) || error.startsWith(REFUSED_SAID) ? { error, escalation: "env_broken", envBroken: true } : { error } };
 }
 
 /** Pushes the task's branch from its worktree. Returns an error message on failure. */
@@ -75,7 +87,7 @@ export async function pushBranch(exec: ExecFn, branch: string, cwd: string, opti
   if (options.lease !== undefined && !/^[0-9a-f]{40,64}$/.test(options.lease)) return "git push refused: the lease is not a commit sha";
   const force = options.force ? [options.lease ? `--force-with-lease=refs/heads/${branch}:${options.lease}` : "--force-with-lease"] : [];
   const pushed = await exec("git", [...HOST_GIT, ...at(cwd), "push", ...force, "-u", "origin", branch]);
-  if (pushed.code !== 0) return NO_CREDENTIAL.test(describe(pushed)) ? `${NO_CREDENTIAL_SAID} (git: ${describe(pushed)})` : `git push failed: ${describe(pushed)}`;
+  if (pushed.code !== 0) return pushError(pushed);
   await recordPushed(exec, cwd, branch, `refs/heads/${branch}`);
   return null;
 }

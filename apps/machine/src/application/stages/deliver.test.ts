@@ -90,6 +90,16 @@ describe("delivering", () => {
     }
   });
 
+  it("says which account is missing when the machine refused git's credential, as an environment problem, and asks nothing of GitHub", async () => {
+    const stderr = "luna: no GitHub account is chosen for acme/widgets: choose one for it or for acme\nfatal: credential helper '!node x' told us to quit";
+    const github = fakeGitHub();
+    const { run, context } = setup(github, { push: bad(stderr) });
+    const result = await run(context);
+    expect(result).toMatchObject({ outcome: "fail", detail: { escalation: "env_broken", envBroken: true } });
+    expect(String(result.detail?.error)).toBe("git was refused a GitHub credential: no GitHub account is chosen for acme/widgets: choose one for it or for acme");
+    expect(github.calls).toEqual([]);
+  });
+
   it("fails with GitHub's words when opening the PR fails, and when the task has no branch", async () => {
     const github = fakeGitHub({ findPr: async () => null });
     const { run, context } = setup(github);
