@@ -15,6 +15,7 @@ import type {
   SlackItem,
   SlackItemPatch,
   SlackRelationInput,
+  SlackRun,
   SlackMetrics,
   SlackPriority,
   SlackSnapshot,
@@ -56,18 +57,21 @@ import {
   touch,
 } from "../domain/slack-item.ts";
 import { DEFAULT_SLA, LEARNED_TEMPLATE, vipOf, RULES_TEMPLATE, type SlaTargets, type SlackRules, applyRules, firstLine, inQuietHours, learn, learnedPath, parseRules, withFloor } from "../domain/slack-rules.ts";
+import { slackActions } from "../domain/slack-actions.ts";
 import { rootTsOf, slackItemId } from "../domain/slack-ref.ts";
+import { slackRuns } from "../domain/slack-runs.ts";
 import type { WorkspaceRules } from "../domain/slack-settings-rules.ts";
 import type { TaskRow } from "../domain/task.ts";
 import { ChannelClaims } from "./channel-claims.ts";
 import { type Assessed, CATEGORY } from "./conversation-machine.ts";
 import type { ConversationActions } from "./conversation-actions.ts";
 import { type Tap, SlackRefusedError, SlackSender, outcomeUnknown, standingOf } from "./slack-send.ts";
-import { draftHash, type ConversationDrafts } from "./conversation-drafts.ts";
+import { type DraftRow, draftHash, type ConversationDrafts } from "./conversation-drafts.ts";
 import type { ConversationTruth } from "./conversation-truth.ts";
 import { settled as threadQuiet } from "../domain/ticket-scope.ts";
 import type { NewTask } from "./pipeline.ts";
 import { type ChannelInfo, type Conversation, type RawMessage, type Slack, SlackError, type SlackMe, type Usergroup, messageOf } from "./slack.ts";
+import { NoCheckoutError } from "./pr-tasks.ts";
 import type { SlackWorkspaceStore } from "./slack-workspaces.ts";
 import type { SlackMetricRow, SlackStore } from "./slack-store.ts";
 import { type TriageItem, TriageRunError, type Triager } from "./slack-triage.ts";
@@ -139,6 +143,22 @@ export class NothingToUndoError extends Error {
   }
 }
 
+/** The reply went out and only its record failed: it is never sent again by itself (HTTP 502 `sent_not_recorded`). */
+export class SentNotRecordedError extends Error {
+  constructor(message: string) {
+    super(`the reply was sent, and its record failed: ${message}`);
+    this.name = "SentNotRecordedError";
+  }
+}
+
+/** A ticket's repository given twice, by name and by path. */
+export class BadTaskRepoError extends Error {
+  constructor() {
+    super("give the repository as `repo` or as `repoPath`, not both");
+    this.name = "BadTaskRepoError";
+  }
+}
+
 export class AlreadyTaskError extends Error {
   constructor(id: string, taskId: string) {
     super(`${id} already became task ${taskId.slice(0, 8)}`);
@@ -200,6 +220,10 @@ export interface SlackInboxOptions {
   digest?: boolean;
   /** The workspace this inbox reads, with its own cursors, rules and learned priors. Without it: the one inbox from before several workspaces, with the rules file. */
   workspace?: { id: string; states: Pick<SlackWorkspaceStore, "get" | "saveCursors" | "learn" | "unlearn">; rules: () => Promise<WorkspaceRules> };
+  /** Where `owner/name` is checked out here; null when it is not. Absent: nowhere. */
+  resolveRepo?: (slug: string) => Promise<string | null>;
+  /** Why this workspace cannot send; null when it can. Absent: it can. */
+  canSend?: () => string | null;
   /** Another job clears what is past its 30 days (`SlackRetention`): the poll prunes no item. */
   externalRetention?: boolean;
 }
@@ -452,7 +476,10 @@ export class SlackInbox implements SlackInboxPort {
     this.kickTriage();
     if (this.options.drafts) void this.expireDrafts().catch((error: unknown) => console.warn(`slack inbox: draft expiry failed: ${messageOf(error)}`));
     const now = this.now();
-    const items = this.snapshot.items.map((item) => ({ ...item, ...dueOf(item, now, this.sla), split: splitOf(item, now) }));
+    const items = this.snapshot.items.map((item) => {
+      const next = { ...item, ...dueOf(item, now, this.sla), split: splitOf(item, now) };
+      return { ...next, actions: slackActions(next, { send: this.sendReason(), undo: item.actions?.some((a) => a.id === "undo" && a.allowed) ?? false }) };
+    });
     this.publishIfChanged({ ...this.snapshot, items, quiet: this.lastRules ? inQuietHours(this.lastRules, now) : false });
   }
 
@@ -645,7 +672,7 @@ export class SlackInbox implements SlackInboxPort {
       .map((row) => {
         const pr = this.options.linkPr(prUrlsIn(row.text)) ?? row.linked.pr;
         const d = waitingDrafts.get(row.id);
-        return toSlackItem({ ...row, linked: { ...row.linked, pr }, ...(d ? { draft: { id: d.id, kind: d.kind === "reply" || d.kind === "questions" || d.kind === "shipped" || d.kind === "status" ? d.kind : "reply", text: d.text, hash: draftHash(d.text), expiresAt: d.expiresAt.toISOString() } } : {}) }, now, this.sla);
+        return this.wire({ ...row, linked: { ...row.linked, pr }, ...(d ? { draft: { id: d.id, kind: d.kind === "reply" || d.kind === "questions" || d.kind === "shipped" || d.kind === "status" ? d.kind : "reply", text: d.text, hash: draftHash(d.text), expiresAt: d.expiresAt.toISOString() } } : {}) }, now);
       });
     const watches = await this.options.store.watches();
     this.publishIfChanged({
@@ -661,6 +688,16 @@ export class SlackInbox implements SlackInboxPort {
       optedIn: this.opted.size,
     });
     return this.snapshot;
+  }
+
+  private sendReason(): string | null {
+    return this.options.canSend?.() ?? null;
+  }
+
+  /** An item as it goes out: with its split and due time, whether its author is a VIP, and what may be done with it. */
+  private wire(row: SlackItemRow, now: Date): SlackItem {
+    const item = toSlackItem(row, now, this.sla);
+    return { ...item, vip: this.lastRules ? vipOf(this.lastRules, row.author) : false, actions: slackActions(item, { send: this.sendReason(), undo: !!row.undo }) };
   }
 
   /** The one place the snapshot is replaced: the board hears about it only when something it shows changed. */
@@ -1216,6 +1253,14 @@ export class SlackInbox implements SlackInboxPort {
     return screen(toPlainText(text, (id) => this.names.get(id))).text;
   }
 
+  /** The formatting of a raw message whose plain text is `plain`. A message with a secret cut out keeps none: a token split by a mark, or inside an address, must not come back through a run. */
+  private runsOf(raw: string, plain: string): SlackRun[] {
+    const name = (id: string) => this.names.get(id);
+    if (screen(raw).secrets > 0 || toPlainText(raw, name) !== plain) return plain === "" ? [] : [{ text: plain }];
+    const runs = slackRuns(raw, name);
+    return screen(runs.map((r) => r.text).join("")).secrets > 0 || runs.some((r) => r.link !== undefined && screen(r.link).secrets > 0) ? [{ text: plain }] : runs;
+  }
+
   private readonly names = new Map<string, string>();
 
   private async authorOf(user: string | null, botId: string | null): Promise<SlackItem["author"]> {
@@ -1253,7 +1298,7 @@ export class SlackInbox implements SlackInboxPort {
   private async saveAndPublish(row: SlackItemRow): Promise<SlackItem> {
     await this.options.store.save([row]);
     const snapshot = await this.refresh(this.snapshot.polledAt, this.snapshot.error);
-    return snapshot.items.find((i) => i.id === row.id) ?? toSlackItem(row, this.now(), this.sla);
+    return snapshot.items.find((i) => i.id === row.id) ?? this.wire(row, this.now());
   }
 
   /** Keeps what an action taught (the workspace's own priors, or the machine-owned sibling of the rules file); a failure here must not fail the action. */
@@ -1348,13 +1393,14 @@ export class SlackInbox implements SlackInboxPort {
       const messages: SlackThreadMessage[] = [];
       for (const m of shown) {
         const author = await this.authorOf(m.user, m.botId);
-        messages.push({ ts: m.ts, at: slackTsToDate(m.ts).toISOString(), author, text: await this.plain(m.text), files: m.files ?? [], editedAt: m.editedTs ? slackTsToDate(m.editedTs).toISOString() : null, mine: m.user === me.id });
+        const text = await this.plain(m.text);
+        messages.push({ ts: m.ts, at: slackTsToDate(m.ts).toISOString(), author, text, runs: this.runsOf(m.text, text), files: m.files ?? [], editedAt: m.editedTs ? slackTsToDate(m.editedTs).toISOString() : null, mine: m.user === me.id });
       }
       return { ...of, messages, truncated: long || read.more, error: null };
     } catch (error) {
       const held = (row.conversation?.history ?? []).filter((m) => !m.deleted);
       const stored = held.length > 0 ? held : [{ ts: row.slackTs, author: row.author, text: row.text, attachments: [], editedAt: null }];
-      return { ...of, messages: stored.map((m) => ({ ts: m.ts, at: slackTsToDate(m.ts).toISOString(), author: m.author, text: m.text, files: m.attachments, editedAt: m.editedAt, mine: m.author.id === this.me?.id })), truncated: false, error: messageOf(error) };
+      return { ...of, messages: stored.map((m) => ({ ts: m.ts, at: slackTsToDate(m.ts).toISOString(), author: m.author, text: m.text, runs: m.text === "" ? [] : [{ text: m.text }], files: m.attachments, editedAt: m.editedAt, mine: m.author.id === this.me?.id })), truncated: false, error: messageOf(error) };
     }
   }
 
@@ -1386,7 +1432,7 @@ export class SlackInbox implements SlackInboxPort {
   }
 
   async reply(id: string, text: string, tap: Tap, nudge = false, seen?: { id: string; hash: string }): Promise<SlackItem> {
-    let row = await this.get(id);
+    const row = await this.get(id);
     // Nothing that looks like a secret is sent, typed or drafted; a draft sent as drafted must still equal its own `postableDraft()`.
     const waiting = this.options.drafts ? await this.options.drafts.waiting(row.id) : null;
     if (carriesSecret(text)) throw new SlackRefusedError("the text carries something shaped like a secret, so it was not sent");
@@ -1418,8 +1464,15 @@ export class SlackInbox implements SlackInboxPort {
       if (claimed && !outcomeUnknown(error)) await drafts!.release(claimed.id).catch(() => {});
       throw error;
     }
+    // The message went out: it stays posted whatever fails below, and a caller is never told to send it again.
+    return this.settleReply(row, text, claimed).catch((error: unknown) => Promise.reject(new SentNotRecordedError(messageOf(error))));
+  }
+
+  private async settleReply(sent: SlackItemRow, text: string, claimed: DraftRow | null): Promise<SlackItem> {
+    let row = sent;
+    const { drafts } = this.options;
     const now = this.now();
-    // The message went out: it stays posted whatever fails below. The claimed draft is settled by what was sent.
+    // The claimed draft is settled by what was sent.
     if (claimed && drafts) {
       const settled = await drafts.finish(claimed.id, text).catch(() => null);
       if (settled) {
@@ -1434,6 +1487,14 @@ export class SlackInbox implements SlackInboxPort {
   async toTask(id: string, input: SlackTaskInput, _tap: Tap): Promise<TaskRow> {
     const row = await this.get(id);
     if (row.linked.taskId && (await this.options.findTask(row.linked.taskId))) throw new AlreadyTaskError(id, row.linked.taskId);
+    if (input.repo !== undefined && (input.repoPath ?? null) !== null) throw new BadTaskRepoError();
+    let repoPath = input.repoPath ?? null;
+    if (input.repo !== undefined) {
+      const slug = input.repo.replace(/^github\.com\//, "");
+      repoPath = (await this.options.resolveRepo?.(slug)) ?? null;
+      // A ticket in no repository, when one was named, is not what was asked for.
+      if (repoPath === null) throw new NoCheckoutError(slug);
+    }
     const where = row.channel.kind === "dm" ? `DM with @${row.channel.name}` : `#${row.channel.name}`;
     // A conversation the machine classified, or a private one, becomes a card from `candidateOf`: the thread masked and capped, and for a private one no text at all.
     // The card is made here and nowhere else: a relation's action never calls `createTask`.
@@ -1447,7 +1508,7 @@ export class SlackInbox implements SlackInboxPort {
       const task = await this.makeTicket(row, {
         title: input.title ?? candidate.title,
         description: c.private ? candidate.text : `From Slack: @${row.author.name} in ${where}${row.permalink ? ` · ${row.permalink}` : ""}\n\n${candidate.text}`,
-        repoPath: input.repoPath ?? c.repo ?? null,
+        repoPath: repoPath ?? c.repo ?? null,
         source: { kind: "slack", channel: row.channel.id, ts: row.slackTs, permalink: row.permalink, ...(row.workspace ? { workspace: row.workspace } : {}) },
         reporter: { id: row.author.id, name: row.author.name, channel: "slack" },
         originMachine: "conversation",
@@ -1467,7 +1528,7 @@ export class SlackInbox implements SlackInboxPort {
     const task = await this.makeTicket(row, {
       title: input.title ?? maskPii(row.triage?.summary ?? firstLine(row.text)),
       description,
-      repoPath: input.repoPath ?? null,
+      repoPath,
       source: { kind: "slack", channel: row.channel.id, ts: row.slackTs, permalink: row.permalink, ...(row.workspace ? { workspace: row.workspace } : {}) },
       reporter: { id: row.author.id, name: row.author.name, channel: "slack" },
     });

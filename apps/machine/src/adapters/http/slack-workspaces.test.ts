@@ -4,7 +4,9 @@ import type { SlackItem, SlackThread } from "@hardness/contracts";
 
 import { Pipeline } from "../../application/pipeline.ts";
 import { UnknownWorkspaceError, WorkspaceMismatchError, WorkspaceRequiredError } from "../../application/slack-hub.ts";
-import { NothingToUndoError, type SlackInboxPort } from "../../application/slack-inbox.ts";
+import { NoCheckoutError } from "../../application/pr-tasks.ts";
+import { BadTaskRepoError, NothingToUndoError, SentNotRecordedError, type SlackInboxPort } from "../../application/slack-inbox.ts";
+import { SlackError, SlackUnknownError } from "../../application/slack.ts";
 import { StubStages } from "../../application/stages/stubs.ts";
 import { DEFAULT_POLICY } from "../../domain/policy.ts";
 import { createApp } from "./app.ts";
@@ -15,7 +17,7 @@ const item = (workspace: string): SlackItem => ({
   id: `${workspace}:C1:17.5`, workspace, kind: "mention", channel: { id: "C1", name: "eng", kind: "channel" }, author: { id: "U2", name: "marta", isBot: false }, text: "can you?", threadTs: null, context: [], permalink: "", ts: "2026-10-28T10:00:00Z", matched: ["me"], count: 1, replies: 0,
   youReplied: false, seenAt: null, doneAt: null, snoozedUntil: null, reopenedAt: null, dueAt: null, overdue: false, triage: null, split: "fyi", linked: { pr: null, taskId: null },
 });
-const thread: SlackThread = { id: "T1:C1:17.5", workspace: "T1", channel: item("T1").channel, threadTs: "17.5", messages: [{ ts: "17.5", at: "2026-10-28T10:00:00Z", author: item("T1").author, text: "can you?", files: [], editedAt: null, mine: false }], truncated: false, error: null };
+const thread: SlackThread = { id: "T1:C1:17.5", workspace: "T1", channel: item("T1").channel, threadTs: "17.5", messages: [{ ts: "17.5", at: "2026-10-28T10:00:00Z", author: item("T1").author, text: "can you?", runs: [{ text: "can " }, { text: "you?", style: ["bold"] }], files: [], editedAt: null, mine: false }], truncated: false, error: null };
 const sla = { P0: 600, P1: 1800, P2: 3600, P3: 3600 };
 const workspaces = [{ id: "T1", name: "Acme", credential: "c1", me: null, polledAt: null, error: "fetch failed", backoffUntil: null, socket: "off" as const, quiet: false, sla, scope: "opted_in" as const, optedIn: 1 }];
 
@@ -79,6 +81,37 @@ describe("a refusal", () => {
   it("of an undo with nothing to take back", async () => {
     const { send } = setup({ undo: async (id: string) => Promise.reject(new NothingToUndoError(id)) });
     expect(await send("POST", `${ID}/undo`, {})).toMatchObject({ status: 409, body: { error: "nothing_to_undo" } });
+  });
+});
+
+describe("a reply that fails, by what may have happened", () => {
+  // The status decides what the key records: a 4xx frees it, a 502 keeps it pending (`didNothing`, application/idempotency.ts).
+  it.each([
+    [new SlackError("chat.postMessage: channel_not_found"), 409, "slack_failed"],
+    [new SlackError("Slack rate limit on chat.postMessage: retry after 60s"), 429, "slack_rate_limited"],
+    [new SlackUnknownError("timed out"), 502, "slack_unknown"],
+    [new SentNotRecordedError("db down"), 502, "sent_not_recorded"],
+  ])("%s", async (error, status, word) => {
+    const { send } = setup({ reply: async () => Promise.reject(error) });
+    expect(await send("POST", `${ID}/reply`, { text: "hi" })).toMatchObject({ status, body: { error: word } });
+  });
+  it("of a ticket names a repository with no checkout, or two", async () => {
+    for (const [error, status, word] of [[new NoCheckoutError("acme/app"), 409, "no_checkout"], [new BadTaskRepoError(), 400, "invalid_request"]] as const) {
+      const { send } = setup({ toTask: async () => Promise.reject(error) });
+      expect(await send("POST", `${ID}/task`, { repo: "acme/app" })).toMatchObject({ status, body: { error: word } });
+    }
+  });
+  it("of a ticket whose repository is no owner and name is refused before anything", async () => {
+    const toTask = vi.fn();
+    const { send } = setup({ toTask });
+    for (const repo of ["app", "a/b/c", "gitlab.com/a/b", "../x"]) expect((await send("POST", `${ID}/task`, { repo })).status, repo).toBe(400);
+    expect(toTask).not.toHaveBeenCalled();
+  });
+  it("documents what the key records", async () => {
+    const { send } = setup();
+    const doc = (await send("GET", "/openapi.json")).body as { paths: Record<string, Record<string, { description: string }>> };
+    const said = doc.paths["/slack/items/{id}/reply"]!.post!.description;
+    for (const word of ["idempotency_pending", "slack_unknown", "sent_not_recorded", "slack_failed"]) expect(said).toContain(word);
   });
 });
 

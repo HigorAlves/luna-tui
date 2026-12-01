@@ -250,6 +250,8 @@ export function fingerprint(item: SlackItem): string {
     item.count,
     item.youReplied ? 1 : 0,
     item.ts,
+    item.vip ? 1 : 0,
+    (item.actions ?? []).map((a) => a.reason ?? "").join(","),
     item.linked.taskId,
     item.draft ? `${item.draft.id}/${item.draft.text.length}` : "",
     c ? `${c.classification?.kind ?? ""}@${c.classification?.at ?? ""}/${c.relation?.type ?? ""}@${c.relation?.at ?? ""}/${c.history.length}` : "",

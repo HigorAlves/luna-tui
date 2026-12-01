@@ -63,7 +63,7 @@ export class WorkspaceMismatchError extends Error {
 }
 
 /** What one workspace's inbox is built with, beyond what the hub gives it. */
-export type InboxParts = Pick<SlackInboxOptions, "triager" | "findTask" | "linkPr" | "createTask"> & Partial<Pick<SlackInboxOptions, "tickets" | "assessor" | "drafter" | "actions" | "truth" | "drafts" | "onTriaged" | "cardAddress" | "retentionDays">>;
+export type InboxParts = Pick<SlackInboxOptions, "triager" | "findTask" | "linkPr" | "createTask"> & Partial<Pick<SlackInboxOptions, "tickets" | "resolveRepo" | "assessor" | "drafter" | "actions" | "truth" | "drafts" | "onTriaged" | "cardAddress" | "retentionDays">>;
 
 export interface SocketFactoryInput {
   workspace: string;
@@ -188,6 +188,7 @@ export class SlackHub implements SlackInboxPort {
       claims,
       digest: true,
       externalRetention: true,
+      canSend: () => (workspace === "" ? "no workspace has taken this item" : this.runtimes.get(workspace)?.credential?.userToken ? null : "no token for this workspace"),
       workspace: { id: workspace, states, rules },
       ...(sender ? { sender } : {}),
       ...(this.options.now ? { now: this.options.now } : {}),

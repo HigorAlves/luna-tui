@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { SlackSender, standingOf } from "../../application/slack-send.ts";
+import { SlackError } from "../../application/slack.ts";
 import { type SocketLike, SocketMode } from "./socket-mode.ts";
 import { createSlack } from "./web-api.ts";
 
@@ -38,6 +39,19 @@ describe("the Web API", () => {
     await new SlackSender({} as never).botPost(standingOf({ auto: true })!, { token: "xoxb", fetch: botFetch as typeof fetch }, { channel: "C1", text: "x" });
     expect(seen.length).toBe(3);
     for (const init of seen) expect([init.redirect, init.signal instanceof AbortSignal]).toEqual(["manual", true]);
+  });
+
+  it.each([
+    ["an HTTP 500", () => new Response("x", { status: 500 }), true],
+    ["an answer that is not JSON", () => new Response("<html>", { status: 200 }), true],
+    ["`internal_error`, which Slack says may have done it", () => answer({ ok: false, error: "internal_error" }), true],
+    ["`channel_not_found`", () => answer({ ok: false, error: "channel_not_found" }), false],
+    ["a rate limit", () => new Response("{}", { status: 429, headers: { "Retry-After": "60" } }), false],
+    ["a redirect", () => new Response(null, { status: 302 }), false],
+  ])("says of %s whether the post may have gone out", async (_what, response, unknown) => {
+    const error = await createSlack("t", { fetch: async () => response() }).postMessage("C1", "x").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(SlackError);
+    expect((error as SlackError).unknown).toBe(unknown);
   });
 
   it("downloads from no plain-http address", async () => {

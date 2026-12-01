@@ -4,7 +4,7 @@
 //  - a `Standing`, from `standingOf(...)`: only `conversation.auto: on` (a repository's luna.yaml) or the operator's own `MACHINE_SLACK_DIGEST_AT`.
 // A poll, a clock, an event handler and a retry hold none of these and cannot call a writing method. A text that carries a secret-shaped string is refused.
 import { carriesSecret } from "../domain/postable.ts";
-import type { Slack } from "./slack.ts";
+import { type Slack, SlackError, SlackUnknownError } from "./slack.ts";
 
 declare const authority: unique symbol;
 export interface Tap {
@@ -37,8 +37,23 @@ export const tapOfEvent = (event: { kind: string; payload: Record<string, unknow
 /** The two standing switches, each off by default: a repository's `conversation.auto: on`, and the operator's `MACHINE_SLACK_DIGEST_AT`. Called only in `threads.ts` and `slack-inbox.ts`. */
 export const standingOf = (switches: { auto?: boolean; digest?: boolean }): Standing | null => (switches.auto ? ({ reason: "auto" } as Standing) : switches.digest ? ({ reason: "digest" } as Standing) : null);
 
-/** A send that timed out may have gone out: its draft is never offered, or sent, a second time by itself. */
-export const outcomeUnknown = (error: unknown): boolean => error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+/** The network said no before the request left: nothing was sent. */
+const NOT_REACHED = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH"]);
+const codeOf = (error: unknown): unknown => (error as { cause?: { code?: unknown } } | null)?.cause?.code;
+
+/** A send that timed out, or broke on the way, may have gone out: its draft is never offered, or sent, a second time by itself. */
+export function outcomeUnknown(error: unknown): boolean {
+  if (error instanceof SlackError) return error.unknown;
+  if (!(error instanceof Error)) return false;
+  // `fetch` throws a TypeError for every failure of the network.
+  return error.name === "TimeoutError" || error.name === "AbortError" || (error instanceof TypeError && !NOT_REACHED.has(String(codeOf(error))));
+}
+
+/** What a failed post means, as the routes answer it. */
+function postError(error: unknown): unknown {
+  if (outcomeUnknown(error)) return error instanceof SlackUnknownError ? error : new SlackUnknownError(error instanceof Error ? error.message : String(error));
+  return error instanceof TypeError ? new SlackError(`Slack was not reached (${String(codeOf(error))}), so nothing was sent`) : error;
+}
 
 export interface WriteRecord {
   method: "postMessage" | "mark" | "openDm" | "botPost";
@@ -62,7 +77,11 @@ export class SlackSender {
   async postMessage(auth: Authority, channel: string, text: string, ...thread: [] | [threadTs: string | undefined]): Promise<string> {
     if (carriesSecret(text)) throw new SlackRefusedError("the text carries something shaped like a secret, so it was not sent");
     this.record(auth, "postMessage", channel);
-    return this.port.postMessage(channel, text, ...(thread as [string?]));
+    try {
+      return await this.port.postMessage(channel, text, ...(thread as [string?]));
+    } catch (error) {
+      throw postError(error);
+    }
   }
 
   async mark(auth: Authority, channel: string, ts: string): Promise<void> {

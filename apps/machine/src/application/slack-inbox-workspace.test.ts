@@ -5,8 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { rulesOf } from "../domain/slack-settings-rules.ts";
 import { MemorySlackStore, MemorySlackWorkspaces, fakeSlack } from "../test/slack.ts";
 import { ConversationDrafts, MemoryDraftStore, draftHash } from "./conversation-drafts.ts";
-import { NothingToUndoError, SlackInbox, type SlackInboxOptions } from "./slack-inbox.ts";
-import type { RawMessage, SearchHit } from "./slack.ts";
+import { NoCheckoutError } from "./pr-tasks.ts";
+import { BadTaskRepoError, NothingToUndoError, SentNotRecordedError, SlackInbox, type SlackInboxOptions } from "./slack-inbox.ts";
+import { type RawMessage, type SearchHit, SlackError, SlackUnknownError } from "./slack.ts";
 import { tapOf } from "./slack-send.ts";
 
 const HOUR = 3_600_000;
@@ -275,6 +276,9 @@ describe("the thread", () => {
     expect(thread).toMatchObject({ id: item, workspace: "T1", threadTs: tsAt(T0 - HOUR), truncated: false, error: null });
     expect(thread.messages.map((m) => [m.author.name, m.mine])).toEqual([["marta", false], ["higor", true]]);
     expect(thread.messages[0]!.text).toBe("look @higor");
+    expect(thread.messages[0]!.runs).toEqual([{ text: "look " }, { text: "@higor", user: "U1" }]);
+    // A message that held a secret keeps no formatting: a token split by a mark or an address must not come back through a run.
+    expect(thread.messages[1]!.runs).toEqual([{ text: thread.messages[1]!.text }]);
     expect(thread.messages[1]!.text).not.toContain("xoxb-1234567890");
     expect(JSON.stringify([...w.all.rows.values()])).toBe(before);
   });
@@ -284,7 +288,7 @@ describe("the thread", () => {
     w.down.on = true;
     const thread = await w.inbox.thread(item);
     expect(thread.error).toMatch(/rate limit/i);
-    expect(thread.messages.map((m) => m.text)).toEqual(["look @higor"]);
+    expect(thread.messages.map((m) => [m.text, m.runs])).toEqual([["look @higor", [{ text: "look @higor" }]]]);
   });
 
   it("keeps the first and the latest messages of a long one", async () => {
@@ -293,6 +297,138 @@ describe("the thread", () => {
     const thread = await w.inbox.thread(item);
     expect(thread.truncated).toBe(true);
     expect([thread.messages.length, thread.messages[0]!.text, thread.messages.at(-1)!.text]).toEqual([200, "m0", "m299"]);
+  });
+});
+
+describe("an item on the wire", () => {
+  const item = `T1:C1:${tsAt(T0 - HOUR)}`;
+  async function ready(over: Partial<SlackInboxOptions> = {}) {
+    const w = world();
+    await w.know();
+    await watchC1(w.store);
+    w.messages.C1 = [msg(T0 - HOUR)];
+    const inbox = w.build(over);
+    await inbox.pollOnce();
+    return { ...w, inbox };
+  }
+  const may = (i: { actions?: { id: string; reason: string | null }[] }, id: string) => i.actions!.find((a) => a.id === id)!.reason;
+
+  it("says whether its author is a VIP, by the rules of all and of its workspace, as the settings say now", async () => {
+    const w = await ready();
+    expect(w.inbox.snapshot.items[0]!.vip).toBe(false);
+    for (const value of [{ vips: ["@marta"] }, { workspaces: { T1: { vips: ["U2"] } } }]) {
+      w.settings.value = { ...DEFAULT_SLACK_SETTINGS, ...value };
+      await w.inbox.show();
+      expect(w.inbox.snapshot.items[0]!.vip).toBe(true);
+    }
+    w.settings.value = { ...DEFAULT_SLACK_SETTINGS, workspaces: { T2: { vips: ["U2"] } } };
+    await w.inbox.show();
+    expect(w.inbox.snapshot.items[0]!.vip).toBe(false);
+  });
+
+  it("carries its actions, and they follow what is done to it", async () => {
+    const published: unknown[] = [];
+    const w = await ready({ publish: (s) => void published.push(s) });
+    expect([may(w.inbox.snapshot.items[0]!, "done"), may(w.inbox.snapshot.items[0]!, "undo")]).toEqual([null, "nothing to undo"]);
+    const done = await w.inbox.patch(item, { done: true }, TAP);
+    expect([may(done, "done"), may(done, "reopen"), may(done, "undo")]).toEqual(["already done", null, null]);
+    expect(may(await w.inbox.undo(item), "undo")).toBe("nothing to undo");
+  });
+
+  it("cannot be answered where the workspace cannot send, and is published again when that changes", async () => {
+    let why: string | null = "no token for this workspace";
+    const published: unknown[] = [];
+    const w = await ready({ canSend: () => why, publish: (s) => void published.push(s) });
+    expect(may(w.inbox.snapshot.items[0]!, "reply")).toBe("no token for this workspace");
+    const before = published.length;
+    why = null;
+    await w.inbox.show();
+    expect([may(w.inbox.snapshot.items[0]!, "reply"), published.length]).toEqual([null, before + 1]);
+  });
+
+  it("turns waiting on them by the clock alone, its nudge with it", async () => {
+    const w = await ready();
+    const row = (await w.store.item(item))!;
+    await w.store.save([{ ...row, youReplied: true }]);
+    await w.inbox.show();
+    expect(may(w.inbox.snapshot.items[0]!, "nudge")).toBe("only while waiting on them");
+    w.clock.ms += 25 * HOUR;
+    w.inbox.tick();
+    expect(may(w.inbox.snapshot.items[0]!, "nudge")).toBeNull();
+  });
+});
+
+describe("a ticket from an item", () => {
+  const item = `T1:C1:${tsAt(T0 - HOUR)}`;
+  async function ready() {
+    const w = world();
+    await w.know();
+    await watchC1(w.store);
+    w.messages.C1 = [msg(T0 - HOUR)];
+    const made: Array<{ repoPath?: string | null }> = [];
+    const asked: string[] = [];
+    const inbox = w.build({ createTask: async (input) => (made.push(input), { id: "t" }) as never, resolveRepo: async (slug) => (asked.push(slug), slug === "acme/app" ? "/r/app" : null) });
+    await inbox.pollOnce();
+    return { inbox, made, asked };
+  }
+  it("takes the repository by owner and name, with or without its host", async () => {
+    for (const repo of ["acme/app", "github.com/acme/app"]) {
+      const w = await ready();
+      await w.inbox.toTask(item, { repo }, TAP);
+      expect([w.made[0]!.repoPath, w.asked]).toEqual(["/r/app", ["acme/app"]]);
+    }
+  });
+  it("makes none for a repository with no checkout here, nor when both forms are given", async () => {
+    const w = await ready();
+    await expect(w.inbox.toTask(item, { repo: "acme/other" }, TAP)).rejects.toThrow(NoCheckoutError);
+    await expect(w.inbox.toTask(item, { repo: "acme/app", repoPath: "/r/app" }, TAP)).rejects.toThrow(BadTaskRepoError);
+    expect(w.made).toEqual([]);
+  });
+  it("keeps the path form as it was", async () => {
+    const w = await ready();
+    await w.inbox.toTask(item, { repoPath: "/r/other" }, TAP);
+    expect(w.made[0]!.repoPath).toBe("/r/other");
+  });
+});
+
+describe("a reply that fails", () => {
+  const item = `T1:C1:${tsAt(T0 - HOUR)}`;
+  async function ready() {
+    const w = world();
+    await w.know();
+    await watchC1(w.store);
+    w.messages.C1 = [msg(T0 - HOUR)];
+    const inbox = w.build();
+    await inbox.pollOnce();
+    return { ...w, inbox };
+  }
+  it("says that Slack refused it when Slack did", async () => {
+    const w = await ready();
+    w.slack.postMessage.mockRejectedValue(new SlackError("chat.postMessage: channel_not_found"));
+    const error = await w.inbox.reply(item, "x", TAP).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(SlackError);
+    expect(error).not.toBeInstanceOf(SlackUnknownError);
+  });
+  it.each([
+    ["it timed out", Object.assign(new Error("timed out"), { name: "TimeoutError" })],
+    ["the connection broke", Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } })],
+    ["Slack failed while it sent", new SlackError("chat.postMessage answered HTTP 502", true)],
+  ])("says that it may have gone out when %s", async (_why, thrown) => {
+    const w = await ready();
+    w.slack.postMessage.mockRejectedValue(thrown);
+    await expect(w.inbox.reply(item, "x", TAP)).rejects.toThrow(SlackUnknownError);
+  });
+  it("says Slack was not reached when nothing left the machine", async () => {
+    const w = await ready();
+    w.slack.postMessage.mockRejectedValue(Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } }));
+    const error = await w.inbox.reply(item, "x", TAP).catch((e: unknown) => e);
+    expect([error instanceof SlackError, error instanceof SlackUnknownError]).toEqual([true, false]);
+  });
+  it("says that it was sent when only the record of it failed", async () => {
+    const w = await ready();
+    vi.spyOn(w.store, "save").mockRejectedValue(new Error("db down"));
+    await expect(w.inbox.reply(item, "x", TAP)).rejects.toThrow(SentNotRecordedError);
+    expect(w.slack.postMessage).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -308,7 +444,7 @@ describe("a send that timed out", () => {
     const item = `T1:C1:${tsAt(T0 - HOUR)}`;
     const draft = await drafts.open({ workspace: "T1", thread: item, channel: "C1", threadTs: tsAt(T0 - HOUR), kind: "reply", text: "On it.", cardId: null, private: false, records: {} });
     w.slack.postMessage.mockRejectedValue(Object.assign(new Error("timed out"), { name: "TimeoutError" }));
-    await expect(inbox.reply(item, "On it.", TAP, false, { id: draft.id, hash: draftHash("On it.") })).rejects.toThrow("timed out");
+    await expect(inbox.reply(item, "On it.", TAP, false, { id: draft.id, hash: draftHash("On it.") })).rejects.toThrow(SlackUnknownError);
     expect((await drafts.get(draft.id))?.status).toBe("posting");
     w.clock.ms += 10 * 60_000;
     await inbox.expireDrafts();

@@ -3,6 +3,7 @@
 import {
   ChannelKind,
   EngineId,
+  SlackActionId,
   SlackCategory,
   SlackItemKind,
   SlackItemPatch,
@@ -19,6 +20,7 @@ import {
   type SlackItem,
   type SlackMetrics,
   type SlackSnapshot,
+  type SlackRun,
   type SlackThread,
   type SlackTriageRuns,
   type SlackWatch,
@@ -158,6 +160,8 @@ export const SlackItemSchema = z
     triage: SlackTriageSchema.nullable(),
     split: SlackSplit,
     linked: z.object({ pr: z.object({ repo: z.string(), number: z.number(), split: z.string() }).nullable(), taskId: z.string().nullable() }),
+    vip: z.boolean().optional().openapi({ description: "The author is one of the VIPs, of all workspaces or of this one" }),
+    actions: z.array(z.object({ id: SlackActionId, allowed: z.boolean(), reason: z.string().nullable(), confirm: z.string().nullable() }).openapi("SlackAction")).optional().openapi({ description: "What a person may do with the item now; `allowed` is true exactly when `reason` is null" }),
     draft: z
       .object({ id: z.string(), kind: z.enum(["reply", "questions", "shipped", "status"]), text: z.string(), hash: z.string().optional(), expiresAt: z.string() })
       .nullable()
@@ -204,13 +208,26 @@ expectSame<Same<z.infer<typeof SlackSnapshotSchema>, SlackSnapshot>>();
 
 const StatsSchema = z.object({ median: z.number().nullable(), p90: z.number().nullable() });
 
+const SlackRunSchema = z
+  .object({
+    text: z.string(),
+    style: z.array(z.enum(["bold", "italic", "strike", "code", "pre", "quote"])).optional(),
+    link: z.string().optional().openapi({ description: "http, https or mailto" }),
+    user: z.string().optional(),
+    channel: z.string().optional(),
+    usergroup: z.string().optional(),
+    broadcast: z.enum(["here", "channel", "everyone"]).optional(),
+  })
+  .openapi("SlackRun");
+expectSame<Same<z.infer<typeof SlackRunSchema>, SlackRun>>();
+
 export const SlackThreadSchema = z
   .object({
     id: z.string(),
     workspace: z.string().nullable(),
     channel: z.object({ id: z.string(), name: z.string(), kind: ChannelKind }),
     threadTs: z.string().nullable(),
-    messages: z.array(z.object({ ts: z.string(), at: z.string(), author: SlackUserSchema, text: z.string(), files: z.array(z.object({ id: z.string(), name: z.string(), kind: z.string() })), editedAt: z.string().nullable(), mine: z.boolean() })),
+    messages: z.array(z.object({ ts: z.string(), at: z.string(), author: SlackUserSchema, text: z.string(), runs: z.array(SlackRunSchema).openapi({ description: "The same text with its formatting, in order; one plain run for a message that held a secret, or that is shown as it was stored" }), files: z.array(z.object({ id: z.string(), name: z.string(), kind: z.string() })), editedAt: z.string().nullable(), mine: z.boolean() })),
     truncated: z.boolean(),
     error: z.string().nullable(),
   })
@@ -325,9 +342,9 @@ export const replyItemRoute = createRoute({
   path: "/slack/items/{id}/reply",
   tags: TAGS,
   summary: "Reply in the item's thread as you",
-  description: "Posts with your user token in the item's workspace, clears the item and records the response time. The workspace is the one in the id, else `workspace`, else the only one configured: 409 `workspace_required` with several, 404 `no_workspace` for one that is not configured, 400 `workspace_mismatch` when the two differ. 409 `no_token` without a user token; 409 `slack_refused` when the text carries something shaped like a secret or the draft is already being sent.",
+  description: "Posts with your user token in the item's workspace, clears the item and records the response time. The workspace is the one in the id, else `workspace`, else the only one configured: 409 `workspace_required` with several, 404 `no_workspace` for one that is not configured, 400 `workspace_mismatch` when the two differ. 409 `no_token` without a user token; 409 `slack_refused` when the text carries something shaped like a secret or the draft is already being sent. When the post fails, the status says what happened, and with it what an `Idempotency-Key` records. 409 `slack_failed` and 429 `slack_rate_limited`: Slack refused it or was not reached, nothing was sent, and the key is free, so a retry with the same key sends it. 502 `slack_unknown` (a time-out, a broken connection, an error of Slack's own) and any other 5xx: it may have been sent, so the key stays pending. 502 `sent_not_recorded`: it was sent, and only its record failed; the key stays pending. A retry with a pending key is safe: it answers 409 `idempotency_pending` and sends nothing. A person reads the thread, and sends again under a new key if it is not there. A 200 is recorded, and a retry answers it again and sends nothing.",
   request: { params: ItemParams, headers: KeyHeader, ...jsonBody(SlackReplyInput) },
-  responses: { 200: jsonContent(SlackItemSchema, "The item"), ...errorResponses(400, 404, 409) },
+  responses: { 200: jsonContent(SlackItemSchema, "The item"), ...errorResponses(400, 404, 409, 429, 502) },
 });
 
 export const itemTaskRoute = createRoute({
@@ -336,7 +353,7 @@ export const itemTaskRoute = createRoute({
   path: "/slack/items/{id}/task",
   tags: TAGS,
   summary: "Make a Backlog task from an item",
-  description: "A Backlog task from the message and its thread, `source.kind = slack`. 409 `already_task` when the item already became one.",
+  description: "A Backlog task from the message and its thread, `source.kind = slack`. The repository is `repo` (`owner/name`) or `repoPath`, not both; 409 `no_checkout` when `repo` has none here. 409 `already_task` when the item already became one.",
   request: { params: ItemParams, headers: KeyHeader, ...jsonBody(SlackTaskInput) },
   responses: { 201: jsonContent(TaskSchema, "The task"), ...errorResponses(400, 404, 409) },
 });
@@ -446,7 +463,7 @@ export const usergroupsRoute = createRoute({
   summary: "The workspace's usergroups",
   description: "From `usergroups.list`, cached ten minutes, for the watch popup's autocomplete.",
   request: { query: WorkspaceQuery },
-  responses: { 200: jsonContent(UsergroupsSchema, "The usergroups"), ...errorResponses(404, 409) },
+  responses: { 200: jsonContent(UsergroupsSchema, "The usergroups"), ...errorResponses(404, 409, 429) },
 });
 
 export const channelsRoute = createRoute({
@@ -457,5 +474,5 @@ export const channelsRoute = createRoute({
   summary: "The channels you are in",
   description: "Cached ten minutes.",
   request: { query: WorkspaceQuery },
-  responses: { 200: jsonContent(ChannelsSchema, "The channels"), ...errorResponses(404, 409) },
+  responses: { 200: jsonContent(ChannelsSchema, "The channels"), ...errorResponses(404, 409, 429) },
 });

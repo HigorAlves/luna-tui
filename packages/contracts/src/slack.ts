@@ -101,6 +101,16 @@ export interface SlackMessage {
 }
 
 /** One thing in your inbox: a message, or a thread's worth of them collapsed into one. */
+export const SlackActionId = z.enum(["reply", "nudge", "done", "reopen", "snooze", "unsnooze", "undo", "task", "priority", "kind", "relation"]);
+export type SlackActionId = z.infer<typeof SlackActionId>;
+export interface SlackAction {
+  id: SlackActionId;
+  allowed: boolean;
+  reason: string | null;
+  /** A sentence to show first; null for none. */
+  confirm: string | null;
+}
+
 /** A draft waiting for a person: what it is, the text a tap sends, and when it expires. */
 export interface SlackDraft {
   id: string;
@@ -148,6 +158,10 @@ export interface SlackItem {
   triage: SlackTriage | null;
   split: SlackSplit;
   linked: { pr: { repo: string; number: number; split: string } | null; taskId: string | null };
+  /** The author is one of the VIPs, of all workspaces or of this one. Always sent by a machine that knows it. */
+  vip?: boolean;
+  /** What a person may do with it now, and why not. `allowed` is true exactly when `reason` is null. */
+  actions?: SlackAction[];
   /** The draft that waits for a tap on this thread (a reply, a status, questions, the shipped summary); absent when none waits. */
   draft?: SlackDraft | null;
   /** The thread as the conversation machine holds it; absent or null on an item stored before wave 17. */
@@ -194,6 +208,19 @@ export interface SlackWorkspace {
   optedIn: number;
 }
 
+/** A piece of a message's text: its styles, and at most one of a link or a mention. `text` is what to show. */
+export interface SlackRun {
+  text: string;
+  style?: ("bold" | "italic" | "strike" | "code" | "pre" | "quote")[];
+  /** http, https or mailto. */
+  link?: string;
+  /** The user's, the channel's or the usergroup's id. */
+  user?: string;
+  channel?: string;
+  usergroup?: string;
+  broadcast?: "here" | "channel" | "everyone";
+}
+
 /** One message of `GET /slack/items/:id/thread`. */
 export interface SlackThreadMessage {
   ts: string;
@@ -202,6 +229,8 @@ export interface SlackThreadMessage {
   author: SlackUser;
   /** Plain text, with secret-shaped strings cut. */
   text: string;
+  /** The same text with its formatting, in order; one plain run for a message that held a secret, or that is shown as it was stored. */
+  runs: SlackRun[];
   files: { id: string; name: string; kind: string }[];
   /** ISO time of the latest edit. */
   editedAt: string | null;
@@ -258,6 +287,8 @@ export const SlackTaskInput = z.object({
   workspace: Workspace,
   title: z.string().min(1).optional(),
   repoPath: z.string().nullable().optional(),
+  /** `owner/name`, or `github.com/owner/name`: the repository by its name. One of `repo` and `repoPath`. */
+  repo: z.string().regex(/^(?:github\.com\/)?[A-Za-z0-9][\w-]*\/[A-Za-z0-9_][\w.-]*$/, "owner/name, or github.com/owner/name").optional(),
 });
 export type SlackTaskInput = z.infer<typeof SlackTaskInput>;
 

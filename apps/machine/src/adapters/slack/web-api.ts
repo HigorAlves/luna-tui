@@ -30,6 +30,8 @@ const PAGE = 200;
 /** How many pages one listing call walks before giving up on a huge workspace. */
 const MAX_PAGES = 20;
 /** How many pages of one thread are read. */
+/** Slack's own words for a failure after which, it says, some of the call may have been done. */
+const MAY_HAVE_DONE_IT = new Set(["internal_error", "fatal_error", "request_timeout"]);
 const THREAD_PAGES = 5;
 /** A call that hangs is given up: it must not hold its workspace's poll, or the others'. */
 const CALL_TIMEOUT_MS = 30_000;
@@ -120,15 +122,17 @@ export function createSlack(token: string, options: WebApiOptions = {}): Slack {
       response = await request();
       if (response.status === 429) throw new SlackError(`Slack rate limit on ${method}: retry after ${after}s`);
     }
-    if (!response.ok) throw new SlackError(`${method} answered HTTP ${response.status}`);
-    const json: unknown = await response.json();
+    if (!response.ok) throw new SlackError(`${method} answered HTTP ${response.status}`, response.status >= 500);
+    const json: unknown = await response.json().catch(() => {
+      throw new SlackError(`${method}: unexpected answer: not JSON`, true);
+    });
     const failed = Failed.safeParse(json);
     if (failed.success) {
       const word = failed.data.error ?? "unknown_error";
-      throw new SlackError(word === "ratelimited" ? `Slack rate limit on ${method} (ratelimited)` : `${method}: ${word}`);
+      throw new SlackError(word === "ratelimited" ? `Slack rate limit on ${method} (ratelimited)` : `${method}: ${word}`, MAY_HAVE_DONE_IT.has(word));
     }
     const parsed = Ok.and(shape).safeParse(json);
-    if (!parsed.success) throw new SlackError(`${method}: unexpected answer: ${z.prettifyError(parsed.error)}`);
+    if (!parsed.success) throw new SlackError(`${method}: unexpected answer: ${z.prettifyError(parsed.error)}`, true);
     return parsed.data;
   }
 

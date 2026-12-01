@@ -4,9 +4,21 @@
 // rate limit. The task-thread replies in threads.ts keep their own bot token and stay apart.
 
 export class SlackError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** The call may have been done: Slack failed while it did it. False when Slack refused it, or never had it. */
+    readonly unknown = false,
+  ) {
     super(message);
     this.name = "SlackError";
+  }
+}
+
+/** A post whose outcome nobody knows: it is never made a second time by itself (HTTP 502 `slack_unknown`). */
+export class SlackUnknownError extends SlackError {
+  constructor(message: string) {
+    super(`the message may have been sent: ${message}`, true);
+    this.name = "SlackUnknownError";
   }
 }
 
