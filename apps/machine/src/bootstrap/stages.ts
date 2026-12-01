@@ -9,7 +9,7 @@ import type { EvidencePack, QuestionsContext, ShipContext, TaskRoute, TaskState 
 import type { CheckSpec, CoverageSummary, Ledger, RunSummary } from "@hardness/contracts";
 
 import type { Config } from "../config.ts";
-import { type Credentials, machineCredentials, removeStaleCodexTemps } from "../adapters/credentials/index.ts";
+import { type Credentials, engineStore, machineCredentials, removeStaleCodexTemps } from "../adapters/credentials/index.ts";
 import { EvidenceStore } from "../application/evidence-store.ts";
 import { publishChosen } from "../application/evidence-publish.ts";
 import type { Graph } from "../application/graph.ts";
@@ -206,7 +206,7 @@ export async function buildRealStages(
     return stubbed(null);
   }
   // Every pack defaults to a Claude engine, so without Claude's credential nothing runs for real.
-  if (!(await loadCredential())) {
+  if (!(await loadCredential(process.env, undefined, engineStore(config.credentialsDir)))) {
     console.warn("no Claude credential in ~/.config/hardness: every stage is a stub");
     return stubbed("no Claude credential in ~/.config/hardness");
   }

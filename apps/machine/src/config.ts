@@ -437,7 +437,9 @@ function checkSeccompProfile(profile: string, policyFile: string): void {
   }
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
+  // Compose passes a variable you did not set as an empty one: empty is unset, for every variable alike.
+  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined && value.trim() !== ""));
   const port = env.MACHINE_PORT === undefined ? DEFAULT_PORT : Number(env.MACHINE_PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error(`MACHINE_PORT must be a port number, got "${env.MACHINE_PORT}"`);

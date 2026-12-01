@@ -145,3 +145,16 @@ describe("SocketMode", () => {
     expect(sockets.map((s) => s.url)).toEqual(["wss://ok"]);
   });
 });
+
+describe("a socket stopped while its address is asked for", () => {
+  it("is never opened: the address was the old token's", async () => {
+    let answer!: (url: string) => void;
+    const opened: string[] = [];
+    const mode = new SocketMode({ openSocket: () => new Promise((resolve) => (answer = resolve)), onEvent: () => {}, connect: (url) => (opened.push(url), new FakeSocket(url)) });
+    const starting = mode.start();
+    mode.stop();
+    answer("wss://s/old");
+    await starting;
+    expect(opened).toEqual([]);
+  });
+});

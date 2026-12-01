@@ -102,6 +102,8 @@ export class SocketMode {
       void this.reconnect();
       return;
     }
+    // Stopped while the address was asked for: it is the old token's, and nobody would close it.
+    if (this.stopped) return;
     const connect = this.options.connect ?? ((u: string) => new WebSocket(u) as unknown as SocketLike);
     const socket = connect(url);
     this.socket = socket;

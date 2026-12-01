@@ -31,6 +31,8 @@ describe("loadConfig", () => {
       runnerVideoImage: "hardness-runner-video:dev",
       worktreesDir: "/home/me/Developer/worktrees",
       stateDir: "/home/me/.local/state/hardness",
+      credentialsDir: "/home/me/.local/state/hardness/credentials",
+      version: "dev",
       githubPoll: { repos: [], intervalMs: 300_000, label: "ready-for-agent" },
       githubPrs: { enabled: true, intervalMs: 60_000, allIntervalMs: 900_000 },
       shipPoll: { intervalMs: null },
@@ -62,6 +64,7 @@ describe("loadConfig", () => {
       slack: null,
       slackInbox: { enabled: true, userToken: null, appToken: null, intervalMs: 60_000, markRead: false, rulesPath: expect.stringMatching(/\/\.local\/state\/hardness\/slack-triage\.md$/) as string, digestAt: null, scope: "opted_in" },
       jira: null,
+      jiraEnabled: true,
       sentry: null,
       datadog: { apiKey: "", appKey: "", site: "datadoghq.com", scope: "" },
       sla: { gateSecs: 172_800, cycleSecs: null },
@@ -74,6 +77,18 @@ describe("loadConfig", () => {
     expect(loadConfig({ HOME: "/h" }).publicPort).toBeNull();
     expect(loadConfig({ HOME: "/h", MACHINE_PUBLIC_PORT: "4318" }).publicPort).toBe(4318);
     expect(() => loadConfig({ HOME: "/h", MACHINE_PUBLIC_PORT: "http" })).toThrow(/MACHINE_PUBLIC_PORT/);
+  });
+
+  it("reads where credentials are kept, and what the build is called", () => {
+    expect(loadConfig({ HOME: "/h", MACHINE_STATE_DIR: "/var/hardness" }).credentialsDir).toBe("/var/hardness/credentials");
+    expect(loadConfig({ HOME: "/h", MACHINE_CREDENTIALS_DIR: "/var/lib/luna/credentials" }).credentialsDir).toBe("/var/lib/luna/credentials");
+    expect(() => loadConfig({ HOME: "/h", MACHINE_CREDENTIALS_DIR: "credentials" })).toThrow(/MACHINE_CREDENTIALS_DIR/);
+    expect(loadConfig({ HOME: "/h", LUNA_VERSION: "v2.1.0-14-g70c48ac0" }).version).toBe("v2.1.0-14-g70c48ac0");
+    expect(loadConfig({ HOME: "/h", LUNA_VERSION: "a b" }).version).toBe("dev");
+  });
+
+  it("takes an empty variable as an unset one: compose passes each that way", () => {
+    expect(loadConfig({ HOME: "/h", MACHINE_RETENTION_DAYS: "", MACHINE_GITHUB_PRS_INTERVAL: " ", MACHINE_SHIP_POLL_INTERVAL: "" })).toEqual(loadConfig({ HOME: "/h" }));
   });
 
   it("reads the Slack inbox's tokens and knobs", () => {

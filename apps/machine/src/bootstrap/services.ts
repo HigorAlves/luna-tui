@@ -2,7 +2,7 @@
 // decisions that are bound late, once PackRuns exists.
 import type { BudgetAlert, EvidenceContext } from "@hardness/contracts";
 import { join } from "node:path";
-import { machineCredentials } from "../adapters/credentials/index.ts";
+import { engineStore, machineCredentials } from "../adapters/credentials/index.ts";
 import { imageId, imageLabel, removeContainer, runSandbox } from "../adapters/docker/docker.ts";
 import { fileStore as economyStore } from "../adapters/economy/store.ts";
 import { defaultBranchFile } from "../adapters/git/worktree.ts";
@@ -64,7 +64,7 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
   const repoEngineBudgets = async (repo: string) => (await policies.for(repo)).engineBudgets;
   /** The monthly caps per engine: alerts as a run's cost crosses them, and each engine's standing for `GET /engines`. */
   const engineBudgets = new EngineBudgetWatch({ budgets: config.engineBudgets, repoBudgets: repoEngineBudgets, spend: engineSpend, onAlert: raiseAlert });
-  const credentials = gatedCredentials(machineCredentials({ engineRelay: config.egress.relay }), [
+  const credentials = gatedCredentials(machineCredentials({ engineRelay: config.egress.relay, store: engineStore(config.credentialsDir) }), [
     runtimeKillSwitch(config.disabledRuntimes),
     engineBudgetGate({ budgets: config.engineBudgets, repoBudgets: repoEngineBudgets, spend: engineSpend }),
   ]);

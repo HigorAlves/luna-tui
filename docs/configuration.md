@@ -31,6 +31,42 @@ Jev is the decision model behind `triage_signals`. It is opt-in and metered, unl
 | `TYPESAFE_API_KEY` | unset | the key the Jev runtime (`@typesafe-ai/sdk`) calls `systemOne` with when there is no Gateway key; also read from `~/.config/hardness/typesafe-api-key`, and passed only to a `jev` stage. With neither key, Jev is off: `GET /engines` shows `jev` unavailable, `POST /runs` answers 409 `no_credential` for `triage_signals`, and intake classifies nothing |
 | `TYPESAFE_BASE_URL` | `https://api.typesafe.ai` | the TypeSafe API root, for a proxy or a test server |
 
+### Credentials entered over the API
+
+`POST /settings/credentials` stores a GitHub, Jira or Slack credential. The machine uses it at once, with no restart. No answer, log line or event contains a secret.
+
+- The machine looks in the store first, then in the environment, then in a legacy file.
+- A deleted credential leaves a tombstone. The environment never takes its place.
+- The machine sends a secret only to its own host, over https. It never follows a redirect with a secret.
+- A change of the host with no new secret clears the secret.
+- These routes answer 401 `token_required` on a machine with no API token.
+
+Under compose the store is the Docker volume `credentials`. Only the machine container mounts it. `make down` and `pnpm stop` keep it. `docker compose down -v` and a volume prune delete it.
+
+Under `pnpm dev` the store is `$MACHINE_STATE_DIR/credentials`. Each file has mode 0600. The two stores are separate.
+
+The machine also reads an engine's key from `engines/` in the store, before the environment. The file has the same name as in `~/.config/hardness`.
+
+To back up the volume:
+
+```sh
+docker run --rm -v hardness-dev_credentials:/from:ro -v "$PWD":/to alpine tar -C /from -cf /to/luna-credentials.tar .
+```
+
+The archive holds the secrets in the clear. Keep it in a safe place.
+
+To restore the volume, stop the machine first:
+
+```sh
+docker run --rm -v hardness-dev_credentials:/to -v "$PWD":/from:ro alpine tar -C /to -xpf /from/luna-credentials.tar
+```
+
+### Settings areas
+
+Each domain has a settings area: `github`, `jira`, `slack`, `tickets`, `planner`, `budgets` and `inbox`. The loops of a domain run only while its area is on.
+
+The first boot turns on the areas that a credential in the environment already served. `github` and `jira` each also turn on `tickets`. All other areas start off. To turn one on, send `PATCH /settings/<area>` with `{"enabled": true}` and `If-Match: <rev>`.
+
 ## Environment
 
 See `apps/machine/.env.example`. The defaults match `compose.yaml`. You need a `.env` only to change them. `pnpm dev` and `pnpm start` both load it automatically if it exists.
@@ -53,13 +89,13 @@ See `apps/machine/.env.example`. The defaults match `compose.yaml`. You need a `
 | `MACHINE_GITHUB_POLL` | empty, off | comma-separated `owner/name` repos whose open issues labelled `MACHINE_GITHUB_LABEL` land in Intake as tasks; needs `GITHUB_TOKEN` |
 | `MACHINE_GITHUB_POLL_INTERVAL` | `300` | seconds between GitHub polls |
 | `MACHINE_GITHUB_LABEL` | `ready-for-agent` | the issue label GitHub intake looks for |
-| `MACHINE_GITHUB_PRS` | on | `off` stops the PR inbox from polling GitHub; the board's `P` view then shows nothing |
+| `MACHINE_GITHUB_PRS` | on | `off` stops the PR inbox from polling GitHub; the board's `P` view then shows nothing. Cards that watch a PR still read it |
 | `MACHINE_GITHUB_PRS_INTERVAL` | `60` | seconds between PR inbox polls; a rate-limited answer backs the next poll off to five minutes |
 | `MACHINE_GITHUB_PRS_ALL_INTERVAL` | `900` | seconds between polls of every open PR in the repos you can reach (`GET /github/prs/all`); it counts the open PRs of every such repo and reads only the repos that have some (a few dozen points of GitHub's 5,000 an hour a poll), so it runs slower than the inbox. A rate-limited answer backs the next poll off to five minutes. `MACHINE_GITHUB_PRS=off` stops it too |
 | `MACHINE_SHIP_POLL_INTERVAL` | unset: the repository's `ship.poll_minutes` (5 minutes) | seconds between the ship monitor's polls of a watched PR; when set it overrides `ship.poll_minutes` for every repository. It was 60 before wave 13 |
 | `MACHINE_REPO_MAP` | unset | `owner/name=/abs/path` pairs: the checkout an imported issue's task works in. Without a match, the checkouts up to two folders under `MACHINE_REPOS_DIR` (`~/Developer/orc` and `~/Developer/projects/orc`) are matched by their `origin` remote. A folder you pick in the board's clone prompt that already is a checkout is linked instead of cloned, and the link is kept in `<state dir>/repo-links.json`, so a renamed remote needs no setting |
 | `MACHINE_REPOS_DIR` | `~/Developer` | where `MACHINE_REPO_MAP`'s fallback scan looks |
-| `MACHINE_PUBLIC_URL` | unset | the board's public address (http or https). The only address the machine puts in a line it posts outward, and only to a reporter who could already see the card it links (a merged duplicate's notice); unset, such lines carry the card's short id and no link The OAuth login of an MCP server redirects here too (`<address>/mcp/<server>/callback`); unset, it redirects to `http://localhost:<port>` |
+| `MACHINE_PUBLIC_URL` | unset | the board's public address (http or https). The only address the machine puts in a line it posts outward, and only to a reporter who could already see the card it links (a merged duplicate's notice); unset, such lines carry the card's short id and no link The OAuth login of an MCP server redirects here too (`<address>/mcp/<server>/callback`); unset, it redirects to `http://localhost:<port>`, with the port the host publishes |
 | `MACHINE_MCP_SERVERS` | unset: `~/.config/hardness/mcp.yaml` | the file that declares the MCP servers the machine bridges into stages (RFC 0013, see [MCP servers](#mcp-servers-mcpyaml-and-pnpm-mcp)). A missing file means no server; an unreadable or invalid one stops the machine at start, naming the file and the key |
 | `MCP_BRIDGE_MODE` | `live` | `record` calls the servers and writes each tool list and each call under `MCP_FIXTURES`; `replay` answers from those files and never connects, so a design stage runs offline (the evals use it). Any other value stops the machine at start |
 | `MCP_FIXTURES` | unset | the folder of recorded MCP answers, `<server>/tools.json` and `<server>/<tool>/<sha256 of the arguments>.json`; required by `record` and `replay`. Results are stored as the server returned them, images in base64 |
@@ -523,11 +559,13 @@ Every stage and check container mounts a docker volume named `hardness-cache-<re
 | `MACHINE_STATE_DIR` | `~/.local/state/hardness` | run folders, mounted into stage containers |
 | `GITHUB_TOKEN` / `GH_TOKEN` | unset (`pnpm start` passes `gh auth token` as `GH_TOKEN`) | the token every GitHub API call uses (PRs, checks, reviews, the PR inbox). Without one, `/health` answers 503; `GITHUB_TOKEN` wins when both are set. In the container it also lets `git push` reach GitHub over https; `git@github.com:` and `ssh://` remotes are rewritten to https there |
 | `LUNA_GIT_NAME`, `LUNA_GIT_EMAIL` | your `git config` (via `pnpm start`) | identity for every commit the machine makes itself (a card's tests commit, a merge, the approved memory rules) and for the checks that commit in a scratch repo. Without one, `/health` answers 503 |
+| `MACHINE_CREDENTIALS_DIR` | `$MACHINE_STATE_DIR/credentials`; compose sets it to the `credentials` volume | where the credentials entered over the API are kept (0600 files) |
+| `LUNA_VERSION` | `dev` (`pnpm start` passes `git describe`) | what `/health` and `/capabilities` call this build |
 | `LMNR_*`, `MACHINE_TRACES` | unset | passed through to the machine container; `LMNR_BASE_URL` defaults to `http://lmnr-app` there. Laminar's containers (the `observe` profile, which `pnpm start` brings up with the stack) restart with Docker (`restart: unless-stopped`), and their ClickHouse settings are inline compose `configs`, not files of this checkout, so a moved or removed checkout does not stop them from starting. The profile's own secrets (`LMNR_POSTGRES_*`, `LMNR_CLICKHOUSE_*`, `LMNR_SHARED_SECRET_TOKEN`, `LMNR_AEAD_SECRET_KEY`, `LMNR_NEXTAUTH_SECRET`, `LMNR_FRONTEND_PORT`) have local defaults in `compose.yaml`; `make integrations` writes random ones into `.env`, which is what anything beyond one person's laptop should use |
 
-Compose mounts `~/.config/hardness` read-only for the Claude credential and the API token. The container binds `0.0.0.0`. So the machine there asks every call for `machine-api-token`. `pnpm start` writes this file once (`openssl rand -hex 32`, mode 0600), and the board reads it. The other variables in the table above pass through to the container as well.
+Compose mounts `~/.config/hardness` read-only for the Claude credential and the API token. The container binds `0.0.0.0`. So the machine there asks every call for `machine-api-token`. `pnpm start` writes this file once (`openssl rand -hex 32`, mode 0600), and the board reads it. The variables in [Environment](#environment) pass through to the container as well. An empty variable counts as unset. Compose leaves out `GITHUB_TOKEN` (`GH_TOKEN` carries it), `MACHINE_SANDBOX_POLICY` and `MACHINE_MCP_SERVERS` (host paths), and the keys of the engines.
 
-Compose mounts your Codex home (`$CODEX_HOME`, else `~/.codex`) read-write at `/root/.codex-host`, with `CODEX_HOME` pointing there. The `codex:*` engines use it. The machine copies `auth.json` into the folder of each run. It writes a refreshed token back and keeps the file's owner. So a stage container never sees the folder. Without a `codex login` on the host, the folder is empty. Then `codex:*` picks run on the pack's default, with a line on the task that says so. The other variables in the table above pass through to the container as well.
+Compose mounts your Codex home (`$CODEX_HOME`, else `~/.codex`) read-write at `/root/.codex-host`, with `CODEX_HOME` pointing there. The `codex:*` engines use it. The machine copies `auth.json` into the folder of each run. It writes a refreshed token back and keeps the file's owner. So a stage container never sees the folder. Without a `codex login` on the host, the folder is empty. Then `codex:*` picks run on the pack's default, with a line on the task that says so.
 
 ## What the machine keeps for learning (wave 18)
 

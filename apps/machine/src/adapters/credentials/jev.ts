@@ -11,10 +11,12 @@ const MISSING =
 /** `AI_GATEWAY_API_KEY`, else `~/.config/hardness/ai-gateway-api-key`, else `TYPESAFE_API_KEY`, else `~/.config/hardness/typesafe-api-key`. */
 export function jevCredentials(opts: CredentialOptions = {}): CredentialLoader {
   const where = { env: opts.env ?? process.env, home: opts.home ?? homedir() };
-  const keys = [
-    apiKeyCredentials({ name: "AI_GATEWAY_API_KEY", file: "ai-gateway-api-key", what: "Vercel AI Gateway key" }, where),
-    apiKeyCredentials({ name: "TYPESAFE_API_KEY", file: "typesafe-api-key", what: "TypeSafe API key" }, where),
+  const keysOf = (at: { env: NodeJS.ProcessEnv; home: string; store?: string | undefined }) => [
+    apiKeyCredentials({ name: "AI_GATEWAY_API_KEY", file: "ai-gateway-api-key", what: "Vercel AI Gateway key" }, at),
+    apiKeyCredentials({ name: "TYPESAFE_API_KEY", file: "typesafe-api-key", what: "TypeSafe API key" }, at),
   ];
+  // A stored key of either kind comes before any the environment gives.
+  const keys = [...(opts.store ? keysOf({ env: {}, home: "/nonexistent", store: opts.store }) : []), ...keysOf(where)];
   const first = async (): Promise<CredentialLoader | null> => {
     for (const key of keys) if ((await key.check()).available) return key;
     return null;

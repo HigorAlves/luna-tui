@@ -16,10 +16,16 @@ export interface Credential {
 
 const NO_CLAUDE = "no Claude credential: set CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY), or put claude-oauth-token in ~/.config/hardness";
 
-/** Subscription token first, then API key; environment variables win over files. */
-export async function loadCredential(env = process.env, dir = secretsDir(homedir())): Promise<Credential | null> {
+/** The credential store, then the environment, then the files; in each the subscription token first, then the API key. */
+export async function loadCredential(env = process.env, dir = secretsDir(homedir()), store?: string): Promise<Credential | null> {
+  const stored = store ? await fromFiles(store) : null;
+  if (stored) return stored;
   if (env.CLAUDE_CODE_OAUTH_TOKEN) return { name: "CLAUDE_CODE_OAUTH_TOKEN", value: env.CLAUDE_CODE_OAUTH_TOKEN };
   if (env.ANTHROPIC_API_KEY) return { name: "ANTHROPIC_API_KEY", value: env.ANTHROPIC_API_KEY };
+  return fromFiles(dir);
+}
+
+async function fromFiles(dir: string): Promise<Credential | null> {
   const token = await secretFile(dir, "claude-oauth-token");
   if (token) return { name: "CLAUDE_CODE_OAUTH_TOKEN", value: token };
   const key = await secretFile(dir, "anthropic-api-key");
@@ -77,7 +83,7 @@ async function relayed(credential: Credential, runDir: string): Promise<RunCrede
 
 /** The `claude` runtime's loader: the one variable Claude Code reads, nothing else. */
 export function claudeCredentials(opts: CredentialOptions = {}): CredentialLoader {
-  const load = () => loadCredential(opts.env ?? process.env, secretsDir(opts.home ?? homedir()));
+  const load = () => loadCredential(opts.env ?? process.env, secretsDir(opts.home ?? homedir()), opts.store);
   return {
     async check() {
       return (await load()) ? { available: true } : { available: false, reason: NO_CLAUDE };

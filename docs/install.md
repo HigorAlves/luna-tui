@@ -22,6 +22,7 @@ It walks a fresh Mac through everything below, one step at a time. Every step is
 | `make credentials` | each engine's credential into `~/.config/hardness/` (0600): Claude through `claude setup-token`, the Codex login, an OpenAI key and a Jev key (Vercel AI Gateway or TypeSafe) if you use them; the machine's API token; `gh auth login` |
 | `make integrations` | Jira, the Slack inbox and machine settings (where your repos live, engine budgets) into the root `.env` (0600), each tried against its service; `apps/machine/.env` is linked to it for `pnpm dev` |
 | `make up`, `make down` | `pnpm start`, `pnpm stop` |
+| `make update` | the newest commit of this branch (fast-forward only), its packages, then `pnpm start` |
 | `make board` | `pnpm board:link` |
 | `make luna-yaml REPO=<path>` | a repo's `luna.yaml`: Jira (the statuses listed from your project when the Jira keys are set), engines, policy, budgets and SLAs; an existing file keeps its comments, the change is shown as a diff, and nothing is written that the machine would refuse. Checks and services come from the board's `:setup <repo>`, which proves them |
 | `make doctor` | what is installed, set and running, and what is missing; never prints a secret |

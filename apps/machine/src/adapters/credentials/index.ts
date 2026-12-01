@@ -9,7 +9,7 @@ import { jevCredentials } from "./jev.ts";
 import { openaiCredentials } from "./openai.ts";
 
 export type { Availability, CredentialLoader, CredentialMount, CredentialOptions, EngineRelay, PrepareWait, RunCredential } from "./credential.ts";
-export { CredentialWaitError, NoCredentialError, noCredential } from "./credential.ts";
+export { CredentialWaitError, NoCredentialError, engineStore, noCredential } from "./credential.ts";
 export { removeStaleCodexTemps } from "./codex.ts";
 
 /** The loader for what `engine` needs: Claude's token, the Codex login, an OpenAI key or the Jev credential. */

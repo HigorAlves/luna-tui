@@ -64,6 +64,8 @@ export interface CredentialOptions {
   engineRelay?: boolean;
   /** Where `~/.config/hardness` and `~/.codex` are; defaults to the machine user's home. */
   home?: string;
+  /** The engines' folder of the machine's credential store (`engineStore`), read before the environment; absent, there is none. The files have the names they have in `~/.config/hardness`. */
+  store?: string;
   /** One line per notable event (a refreshed token written back, or not); defaults to console.log. */
   log?: (line: string) => void;
 }
@@ -94,6 +96,9 @@ export function noCredential(reason: string): CredentialLoader {
 /** `~/.config/hardness` under `home`: the machine's own secrets folder. */
 export const secretsDir = (home: string): string => join(home, ".config", "hardness");
 
+/** The engines' keys in the credential store. */
+export const engineStore = (credentialsDir: string): string => join(credentialsDir, "engines");
+
 /** A secret file's content with whitespace removed (tokens never hold any; a copy from a terminal can wrap them), or null. */
 export async function secretFile(dir: string, file: string): Promise<string | null> {
   try {
@@ -104,9 +109,9 @@ export async function secretFile(dir: string, file: string): Promise<string | nu
   }
 }
 
-/** An API key from an environment variable, else a file in the secrets folder; it reaches the container as that variable. */
-export function apiKeyCredentials(key: { name: string; file: string; what: string }, opts: { env: NodeJS.ProcessEnv; home: string }): CredentialLoader {
-  const load = async (): Promise<string | null> => opts.env[key.name] || (await secretFile(secretsDir(opts.home), key.file));
+/** An API key from the credential store, else an environment variable, else a file in the secrets folder; it reaches the container as that variable. */
+export function apiKeyCredentials(key: { name: string; file: string; what: string }, opts: { env: NodeJS.ProcessEnv; home: string; store?: string | undefined }): CredentialLoader {
+  const load = async (): Promise<string | null> => (opts.store ? await secretFile(opts.store, key.file) : null) || opts.env[key.name] || (await secretFile(secretsDir(opts.home), key.file));
   const missing = `no ${key.what}: set ${key.name} or put it in ~/.config/hardness/${key.file}`;
   return {
     async check() {
