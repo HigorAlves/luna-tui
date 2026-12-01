@@ -71,6 +71,7 @@ By hand, run `pnpm start`. It builds the stage images, then starts Postgres and 
 | `make luna-yaml` | Write or update a repo's `luna.yaml` (`make luna-yaml REPO=~/Developer/app`) |
 | `make up` | Build the stage images and start Postgres + the machine (pnpm start) |
 | `make down` | Stop the machine and Postgres, keeping their data |
+| `make update` | Take the newest commit of this branch (fast-forward only), then `make up` |
 | `make board` | Build the board and link it into herdr |
 
 ## Docs
