@@ -69,11 +69,11 @@ describe("JiraIntake", () => {
     expect([made, comments]).toEqual([["PLAT-1"], ["PLAT-1"]]);
   });
 
-  it("stopped while the card is made: the card is there, and the issue hears nothing from a loop that is off", async () => {
+  it.each(["createTask", "record"] as const)("stopped during %s: the card is there, and the issue hears nothing from a loop that is off", async (at) => {
     const { intake, slow, made, comments } = jiraIntake();
-    const options = (intake as unknown as { options: { pipeline: { createTask: (input: unknown) => Promise<unknown> } } }).options;
-    const createTask = options.pipeline.createTask;
-    options.pipeline.createTask = async (input) => (slow.hold(), await slow.wait(), createTask(input));
+    const { pipeline } = (intake as unknown as { options: { pipeline: Record<string, (...args: unknown[]) => Promise<unknown>> } }).options;
+    const call = pipeline[at]!;
+    pipeline[at] = async (...args) => (slow.hold(), await slow.wait(), call(...args));
     intake.start();
     await tick();
     intake.stop();
@@ -370,6 +370,27 @@ describe("SlackInbox", () => {
     await tick(30);
     subject.stop();
     expect(kept).toEqual(["save", "prune"]);
+  });
+
+  it("stopped while a triaged row is read again: its answer is not stored", async () => {
+    const slow = gate();
+    const did: string[] = [];
+    let triaged = false;
+    const row = { id: "C1:1.1", ts: "2026-01-01T00:00:00Z", slackTs: "1.1", triage: null, doneAt: null, snoozedUntil: null, kind: "mention", channel: { id: "C1", name: "c", kind: "channel" }, linked: {}, conversation: null, author: { id: "U2", name: "bo", isBot: false }, text: "x", context: [], matched: [], replies: 0, count: 1 };
+    const { inbox: subject } = inbox({
+      store: { items: async () => [], watches: async () => [], latestTs: async () => "1.0", save: async (rows: unknown[]) => void (rows.length > 0 && did.push("save")), item: async () => (triaged && (slow.hold(), await slow.wait()), row), untriaged: async () => [], addWatch: async () => ({}), prune: async () => ({ items: 0, runs: 0 }) },
+      triager: { triage: async () => ((triaged = true), new Map()) },
+    });
+    subject.start();
+    await tick(30);
+    (subject as unknown as { triageQueue: Map<string, unknown> }).triageQueue.set(row.id, { floor: null, failures: 0, notBefore: 0 });
+    subject.tick();
+    await tick();
+    expect(triaged).toBe(true);
+    subject.stop();
+    slow.release();
+    await tick(30);
+    expect(did).toEqual([]);
   });
 
   it.each([true, false])("a triage run whose loop was stopped (%s) stores nothing, and one that was not stores its answer", async (stopped) => {
