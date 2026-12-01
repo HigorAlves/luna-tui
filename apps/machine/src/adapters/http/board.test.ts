@@ -1,0 +1,484 @@
+// The board in the backend over HTTP and Postgres: batches, sessions (and a restart with one), moves, budgets, and the clocks.
+import { randomUUID } from "node:crypto";
+
+import type { DataSource } from "typeorm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { DEFAULT_POLICY } from "../../domain/policy.ts";
+import { freshTestDatabase } from "../../test/database.ts";
+import { emptyPlanner, ticketsWorld } from "../../test/tickets-world.ts";
+
+let db: DataSource;
+let w: ReturnType<typeof ticketsWorld>;
+
+beforeAll(async () => {
+  db = await freshTestDatabase();
+});
+afterAll(async () => {
+  await db.destroy();
+});
+beforeEach(async () => {
+  await emptyPlanner(db);
+  w = ticketsWorld(db);
+});
+
+const S = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const S2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const take = (id: string, sessionId = S) => w.call("POST", `/tasks/${id}/session`, { sessionId, agent: "claude-code", client: "luna-notch" });
+const held = async () => {
+  const t = await w.ticket();
+  return (await take(t.id)).body as Awaited<ReturnType<typeof w.ticket>>;
+};
+const count = async () => Number(((await db.query("select count(*) as n from tasks")) as Array<{ n: string }>)[0]!.n);
+
+describe("POST /tasks/batch", () => {
+  const row = (ref: string, over: object = {}) => ({ ref, idempotencyKey: `key-${ref}`, title: `Ticket ${ref}`, source: { kind: "luna", by: "session" }, ...over });
+
+  it("makes every ticket, numbered in order, each waiting for what it names", async () => {
+    const p = await w.project();
+    const [a, b] = [randomUUID(), randomUUID()];
+    const made = await w.call("POST", "/tasks/batch", { tickets: [row("a", { id: a, projectId: p.id }), row("b", { id: b, projectId: p.id, dependsOnRefs: ["a"] }), row("c")] });
+    expect(made).toMatchObject({ status: 201, body: { tickets: [{ ref: "a", id: a, number: 1, created: true, start: null }, { ref: "b", id: b, number: 2, created: true, start: null }, { ref: "c", number: null, created: true, start: null }] } });
+    expect(await w.task(b)).toMatchObject({ dependsOn: [a], state: "draft", source: { kind: "luna", by: "session" } });
+  });
+
+  it("is all or none", async () => {
+    const taken = (await w.ticket()).id;
+    const before = await count();
+    const p = await w.project();
+    expect(await w.call("POST", "/tasks/batch", { tickets: [row("a", { projectId: p.id }), row("b", { id: taken })] })).toMatchObject({ status: 409, body: { error: "id_taken", ref: "b", message: expect.stringContaining("b:") } });
+    expect(await w.call("POST", "/tasks/batch", { tickets: [row("a"), row("b", { dependsOnRefs: ["nope"] })] })).toMatchObject({ status: 400, body: { error: "unknown_ref", message: expect.stringContaining("nope") } });
+    expect(await w.call("POST", "/tasks/batch", { tickets: [row("a"), row("b", { projectId: randomUUID() })] })).toMatchObject({ status: 400, body: { error: "unknown_project" } });
+    expect(await w.call("POST", "/tasks/batch", { tickets: [row("a", { dependsOnRefs: ["b"] }), row("b", { dependsOnRefs: ["a"] })] })).toMatchObject({ status: 400, body: { message: expect.stringContaining("circle") } });
+    expect((await w.call("POST", "/tasks/batch", { tickets: [row("a"), row("a")] })).status).toBe(400);
+    expect((await w.call("POST", "/tasks/batch", { tickets: Array.from({ length: 51 }, (_, i) => row(`r${i}`)) })).status).toBe(400);
+    expect(await count()).toBe(before);
+    // No number was spent on what was not made.
+    expect((await w.ticket({ projectId: p.id })).number).toBe(1);
+  });
+
+  it("is safe to send again, whole or with fewer rows, and names the row that conflicts", async () => {
+    const p = await w.project();
+    const tickets = [row("a", { projectId: p.id }), row("b", { projectId: p.id, dependsOnRefs: ["a"] })];
+    const first = (await w.call("POST", "/tasks/batch", { tickets })).body.tickets;
+    const again = (await w.call("POST", "/tasks/batch", { tickets })).body.tickets;
+    expect(again.map((t: { id: string; created: boolean; number: number }) => [t.id, t.created, t.number])).toEqual(first.map((t: { id: string; number: number }) => [t.id, false, t.number]));
+    // `a` was made: its row is dropped, and its key is the reference.
+    const rest = (await w.call("POST", "/tasks/batch", { tickets: [row("c", { dependsOnRefs: ["key-a"] })] })).body.tickets;
+    expect((await w.task(rest[0].id)).dependsOn).toEqual([first[0].id]);
+    // A row that was made is answered without its references being looked up again.
+    expect((await w.call("POST", "/tasks/batch", { tickets: [tickets[1]] })).body.tickets[0]).toMatchObject({ id: first[1].id, created: false });
+    expect(await w.call("POST", "/tasks/batch", { tickets: [row("d"), { ...tickets[0], title: "Other" }] })).toMatchObject({ status: 409, body: { error: "idempotency_conflict", ref: "a", taskId: first[0].id } });
+    expect(await count()).toBe(3);
+  });
+
+  it("makes the tickets once when the same batch is sent at the same time", async () => {
+    const p = await w.project();
+    const q = await w.project("APP");
+    const tickets = [row("a", { projectId: p.id }), row("b", { projectId: q.id, dependsOnRefs: ["a"] }), row("c", { projectId: p.id })];
+    const reversed = [...tickets].reverse();
+    const answers = await Promise.all(Array.from({ length: 6 }, (_, i) => w.call("POST", "/tasks/batch", { tickets: i % 2 ? tickets : reversed })));
+    expect(answers.map((a) => a.status)).toEqual(Array(6).fill(201));
+    const idOf = (ref: string) => new Set(answers.map((a) => a.body.tickets.find((t: { ref: string }) => t.ref === ref).id));
+    for (const ref of ["a", "b", "c"]) expect(idOf(ref).size).toBe(1);
+    expect(await count()).toBe(3);
+    expect((await w.task([...idOf("b")][0] as string)).dependsOn).toEqual([...idOf("a")]);
+    const numbers = ((await db.query("select number from tasks t join task_plan p on p.task_id = t.id where p.project_id = $1 order by number", [p.id])) as Array<{ number: number }>).map((r) => r.number);
+    expect(numbers).toEqual([1, 2]);
+  });
+
+  it("is the same row POST /tasks takes under the same key", async () => {
+    const { ref: _ref, idempotencyKey, ...order } = row("a");
+    const alone = await w.call("POST", "/tasks", order, { "idempotency-key": idempotencyKey });
+    expect((await w.call("POST", "/tasks/batch", { tickets: [row("a", { start: false, dependsOnRefs: [] })] })).body.tickets[0]).toMatchObject({ id: alone.body.id, created: false });
+    const made = (await w.call("POST", "/tasks/batch", { tickets: [row("b")] })).body.tickets[0];
+    const { ref: _r, idempotencyKey: key, ...b } = row("b");
+    expect(await w.call("POST", "/tasks", b, { "idempotency-key": key })).toMatchObject({ status: 200, body: { id: made.id } });
+  });
+
+  it("starts after the create, with one outcome a row", async () => {
+    const tickets = [
+      row("a", { start: true }),
+      row("b", { start: true, dependsOnRefs: ["a"] }),
+      row("none", { start: true, repo: "github.com/acme/unknown" }),
+      row("found", { start: true, repo: "github.com/acme/app" }),
+      row("quiet"),
+    ];
+    const out = (await w.call("POST", "/tasks/batch", { tickets })).body.tickets;
+    expect(out.map((t: { start: unknown }) => t.start)).toEqual([
+      { ok: true, state: "awaiting_approval" },
+      { ok: true, state: "draft" },
+      { ok: false, error: "no_checkout", message: expect.stringContaining("acme/unknown") },
+      { ok: true, state: "awaiting_approval" },
+      null,
+    ]);
+    expect(await w.task(out[3].id)).toMatchObject({ repo: "github.com/acme/app", repoPath: "/repos/app" });
+    expect(await w.task(out[2].id)).toMatchObject({ state: "draft", repo: "github.com/acme/unknown", repoPath: null });
+    // Again: what is past draft is started.
+    expect((await w.call("POST", "/tasks/batch", { tickets: [tickets[0]] })).body.tickets[0]).toMatchObject({ created: false, start: { ok: true, state: "awaiting_approval" } });
+  });
+});
+
+describe("a repository's address", () => {
+  it("is found for a checkout, and the checkout for an address", async () => {
+    expect(await w.ticket({ repoPath: "/repos/app" })).toMatchObject({ repo: "github.com/acme/app", repoPath: "/repos/app" });
+    expect(await w.ticket({ repo: "github.com/acme/app" })).toMatchObject({ repo: "github.com/acme/app", repoPath: "/repos/app" });
+    expect((await w.call("POST", "/tasks", { title: "x", repo: "/Users/me/app" })).status).toBe(400);
+    const t = await w.ticket();
+    expect((await w.call("PATCH", `/tasks/${t.id}`, { repo: "github.com/acme/app" })).body).toMatchObject({ repo: "github.com/acme/app", repoPath: "/repos/app" });
+  });
+
+  it("is refused at start when there is no checkout, and the ticket is there", async () => {
+    const order = { title: "x", repo: "github.com/acme/unknown", start: true };
+    const refused = await w.call("POST", "/tasks", order, { "idempotency-key": "k" });
+    expect(refused).toMatchObject({ status: 409, body: { error: "no_checkout", taskId: expect.any(String) } });
+    expect((await w.task(refused.body.taskId)).state).toBe("draft");
+  });
+
+  it("is given once to the rows from before", async () => {
+    await db.query("insert into tasks (title, state, retries, repo_path) values ('old', 'draft', '{}', '/repos/app')");
+    expect(await w.stores.tasks.unaddressedRepos()).toEqual(["/repos/app"]);
+    await w.stores.tasks.addressRepo("/repos/app", "github.com/acme/app");
+    expect(await w.stores.tasks.unaddressedRepos()).toEqual([]);
+  });
+});
+
+describe("a session", () => {
+  it("takes a draft once, and the ticket says where it is", async () => {
+    const t = await w.ticket();
+    const taken = await take(t.id);
+    expect(taken).toMatchObject({ status: 201, body: { state: "in_session", column: "Build", execution: "session", waitingOnYou: false, running: false, queued: false, worktreePath: null, session: { sessionId: S, agent: "claude-code", client: "luna-notch", stage: null, status: "working" } } });
+    expect((await take(t.id)).status).toBe(200);
+    expect(await take(t.id, S2)).toMatchObject({ status: 409, body: { error: "session_held" } });
+    const report = await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "1", stage: "Verify", checks: { state: "passing", passed: 3, total: 4 }, costUsd: 1.2 });
+    expect(report).toMatchObject({ status: 200, body: { state: "in_session", column: "Verify", session: { stage: "Verify", checks: { passed: 3 }, costUsd: 1.2 } } });
+    expect((await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "1", stage: "Ship" })).body.column).toBe("Verify");
+    expect(await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S2, reportKey: "2" })).toMatchObject({ status: 409, body: { error: "session_mismatch" } });
+    expect((await w.call("DELETE", `/tasks/${t.id}/session`, { sessionId: S2 })).body.error).toBe("session_mismatch");
+    expect((await w.call("DELETE", `/tasks/${t.id}/session`, { sessionId: S })).status).toBe(204);
+    expect(await w.task(t.id)).toMatchObject({ state: "draft", execution: "pipeline", session: null });
+    expect((await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "late" })).body.error).toBe("session_mismatch");
+  });
+
+  it("is one of the sessions that race for a ticket, and never one that the pipeline is starting", async () => {
+    const t = await w.ticket();
+    const answers = await Promise.all([S, S2, randomUUID(), randomUUID()].map((id) => take(t.id, id)));
+    expect(answers.map((a) => a.status).sort()).toEqual([201, 409, 409, 409]);
+    const u = await w.ticket();
+    const [session, start] = await Promise.all([take(u.id), w.call("POST", `/tasks/${u.id}/start`)]);
+    const after = await w.task(u.id);
+    if (session.status === 201) expect([start.status, start.body.error, after.state]).toEqual([409, "local_session", "in_session"]);
+    else expect([session.status, session.body.error, after.execution, after.session]).toEqual([409, "invalid_transition", "pipeline", null]);
+  });
+
+  it("is refused a ticket that has started", async () => {
+    const t = await w.ticket({ start: true });
+    expect(await take(t.id)).toMatchObject({ status: 409, body: { error: "invalid_transition" } });
+    expect((await take(randomUUID())).status).toBe(404);
+  });
+
+  it("holds off everything that would reach the ticket behind it", async () => {
+    const t = await held();
+    const other = await w.ticket();
+    const refused = async (method: string, path: string, body: unknown, code: string) => expect(await w.call(method, `/tasks/${t.id}${path}`, body), `${method} ${path}`).toMatchObject({ status: 409, body: { error: code } });
+    await refused("POST", "/start", undefined, "local_session");
+    await refused("POST", "/archive", { reason: "rejected" }, "local_session");
+    await refused("DELETE", "", undefined, "local_session");
+    await refused("POST", "/merge", { into: other.id }, "local_session");
+    await refused("POST", "/abort", undefined, "invalid_transition");
+    await refused("POST", "/resume", undefined, "invalid_transition");
+    await refused("POST", "/answers", { answers: {} }, "invalid_transition");
+    await refused("POST", "/decision", { decision: "approved" }, "invalid_transition");
+    await refused("POST", "/rewatch", undefined, "not_watching");
+    expect(await w.task(t.id)).toMatchObject({ state: "in_session", session: { sessionId: S } });
+    // Another ticket may be merged into it, and its text, plan and engines may change.
+    expect((await w.call("POST", `/tasks/${other.id}/merge`, { into: t.id })).status).toBe(200);
+    expect((await w.call("PATCH", `/tasks/${t.id}`, { title: "New" })).status).toBe(200);
+    expect((await w.call("PATCH", `/tasks/${t.id}/plan-fields`, { day: "2026-12-02" }, w.at((await w.task(t.id)).seq))).status).toBe(200);
+    expect((await w.call("PATCH", `/tasks/${t.id}/stages`, { stages: { implementing: null } })).status).toBe(200);
+  });
+
+  it("survives a restart of the backend, and no pass of the supervisor looks at it", async () => {
+    const t = await held();
+    await db.query("update tasks set updated_at = now() - interval '3 days', state_since = now() - interval '3 days' where id = $1", [t.id]);
+    const before = await w.task(t.id);
+    const restarted = w.rebuild();
+    expect(await restarted.recover()).toBe(0);
+    await restarted.tick();
+    expect(await w.task(t.id)).toEqual(before);
+    expect(restarted.activeCount()).toBe(0);
+    expect((await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "after", stage: "Ship" })).body.column).toBe("Ship");
+  });
+
+  it("takes no slot, and is counted as its own in the metrics", async () => {
+    const one = ticketsWorld(db, { pipeline: { maxConcurrentTasks: 1, maxPerRepo: 1 } });
+    const t = await one.ticket({ repoPath: "/repos/app" });
+    await one.call("POST", `/tasks/${t.id}/session`, { sessionId: S, agent: "codex", client: "luna-notch" });
+    expect(await one.ticket({ repoPath: "/repos/app", start: true })).toMatchObject({ state: "awaiting_approval" });
+    const { tasks, cycleTimeMs } = (await one.call("GET", "/metrics")).body;
+    expect(tasks).toMatchObject({ open: 2, waitingOnYou: 1, running: 0, queued: 0, inSession: 1 });
+    expect(tasks.waitingOnYou + tasks.running + tasks.queued + tasks.inSession).toBe(tasks.open);
+    expect(cycleTimeMs.perStage.in_session).toBeUndefined();
+  });
+
+  it("hands off in one go: the pipeline starts it with what the session left", async () => {
+    const t = await held();
+    const given = await w.call("POST", `/tasks/${t.id}/handoff`, { sessionId: S, branch: "luna/14", note: "half done" });
+    expect(given).toMatchObject({ status: 200, body: { state: "awaiting_approval", execution: "pipeline", session: null } });
+    const [row] = (await db.query("select handoff from tasks where id = $1", [t.id])) as unknown[];
+    expect(row).toMatchObject({ handoff: { branch: "luna/14", note: "half done", pending: false } });
+    expect(await w.call("POST", `/tasks/${t.id}/handoff`, { sessionId: S })).toMatchObject({ status: 409, body: { error: "session_mismatch" } });
+  });
+
+  it("a hand-off cut off before its start is started by the next pass, and no session takes it meanwhile", async () => {
+    const t = await held();
+    // As a machine that stopped after the release committed leaves it.
+    await w.pipeline.sessionEvent(t.id, { type: "session_released" }, async () => ({ execution: "pipeline", session: null, handoff: { branch: null, note: "n", at: "x", pending: true } }));
+    expect((await take(t.id)).status).toBe(409);
+    await w.rebuild().tick();
+    expect(await w.task(t.id)).toMatchObject({ state: "awaiting_approval" });
+  });
+
+  it("a merge the backend saw closes it, and frees what waited for it", async () => {
+    const t = await held();
+    const waits = (await w.call("POST", "/tasks/batch", { tickets: [{ ref: "a", idempotencyKey: "a", title: "after", dependsOnRefs: ["held"], start: true }] })).status;
+    expect(waits).toBe(400); // the held ticket had no key
+    await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "1", pr: { repo: "github.com/acme/app", number: 12, state: "merged" } });
+    expect(await w.task(t.id)).toMatchObject({ state: "in_session", session: { pr: { state: "open" } } });
+    await w.area.sessions.prRead(t.id, { repo: "github.com/acme/app", number: 12, state: "merged" });
+    const closed = await w.task(t.id);
+    expect(closed).toMatchObject({ state: "closed", column: "Done", reason: "the PR was merged", execution: "session", session: { pr: { state: "merged" } } });
+    expect(closed.completedAt).not.toBeNull();
+    expect((await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "2" })).body.error).toBe("session_mismatch");
+  });
+});
+
+describe("the clocks and a ticket a session wrote", () => {
+  const autoApprove = { for: async () => ({ ...DEFAULT_POLICY, autoApprovePlanMinutes: 5 }) };
+  const planned = async (by: "person" | "session") => {
+    const a = ticketsWorld(db, { pipeline: { policies: autoApprove } });
+    a.stubs.plan("test_design", { outcome: "pass", detail: { verdicts: { coverage: "proceed", plan: "proceed", risk: "proceed" } } });
+    const t = await a.ticket({ source: { kind: "luna", by }, start: true });
+    expect(t.state).toBe("awaiting_approval");
+    await db.query("update approvals set created_at = now() - interval '1 hour' where task_id = $1", [t.id]);
+    await a.pipeline.tick();
+    return a.task(t.id);
+  };
+
+  it("no clock approves its plan; a person's is approved as the repository says", async () => {
+    expect((await planned("session")).state).toBe("awaiting_approval");
+    expect((await planned("person")).state).not.toBe("awaiting_approval");
+  });
+
+  it("no clock answers its escalation", async () => {
+    for (const [by, answered] of [["session", false], ["person", true]] as const) {
+      const a = ticketsWorld(db);
+      a.stubs.plan("triage", { outcome: "escalated", detail: { escalation: "flaky_tests", reason: "flaky" } });
+      const t = await a.ticket({ source: { kind: "luna", by }, start: true });
+      expect(t.state).toBe("escalated");
+      const gate = t.gate!.requested as { auto: unknown };
+      expect(gate.auto !== null && gate.auto !== undefined, by).toBe(answered);
+      expect(await a.pipeline.answerEscalations(new Date(Date.now() + 30 * 86_400_000))).toBe(answered ? 1 : 0);
+      await emptyPlanner(db);
+    }
+  });
+});
+
+describe("POST /tasks/{id}/move", () => {
+  const move = (t: { id: string; seq: number }, body: object) => w.call("POST", `/tasks/${t.id}/move`, body, w.at(t.seq));
+
+  it("starts a draft, and says why another column is not a move", async () => {
+    const t = await w.ticket();
+    expect(t.moves.find((m) => m.to === "Triage")).toEqual({ to: "Triage", allowed: true, reason: null, confirm: null });
+    const refused = await move(t, { to: "Build" });
+    expect(refused).toMatchObject({ status: 409, body: { error: "illegal_move", message: t.moves.find((m) => m.to === "Build")!.reason, current: { id: t.id, state: "draft" } } });
+    expect((await move(t, { to: "Nowhere" })).status).toBe(400);
+    expect((await w.call("POST", `/tasks/${t.id}/move`, { to: "Triage" })).status).toBe(428);
+    expect(await move(t, { to: "Triage" })).toMatchObject({ status: 200, body: { state: "awaiting_approval", column: "Plan" } });
+  });
+
+  it("decides the open gate, named by its id", async () => {
+    const t = await w.ticket({ start: true });
+    expect(await move(t, { to: "Build" })).toMatchObject({ status: 428, body: { error: "precondition_required" } });
+    expect(await move(t, { to: "Build", gate: randomUUID() })).toMatchObject({ status: 409, body: { error: "stale_gate", current: { id: t.id } } });
+    const built = await move(t, { to: "Build", gate: t.gate!.id });
+    expect(built.status).toBe(200);
+    expect(built.body.state).not.toBe("awaiting_approval");
+  });
+
+  it("sends back with a reason, and is refused on what changed since", async () => {
+    const t = await w.ticket({ start: true });
+    const ship = (await move(t, { to: "Build", gate: t.gate!.id })).body;
+    expect(ship.state).toBe("awaiting_ship");
+    expect(await move(t, { to: "Evidence", gate: ship.gate.id, reason: "again" })).toMatchObject({ status: 409, body: { error: "stale_seq", current: { state: "awaiting_ship" } } });
+    expect(await move(ship, { to: "Evidence", gate: ship.gate.id })).toMatchObject({ status: 400, body: { error: "reason_required" } });
+    // A plan edit in between does not make a move stale.
+    await w.call("PATCH", `/tasks/${t.id}/plan-fields`, { day: "2026-12-02" }, w.at(ship.seq));
+    expect((await move(ship, { to: "Evidence", gate: ship.gate.id, reason: "a clearer video" })).status).toBe(200);
+  });
+
+  it("ends a session's hold only after its sentence was confirmed", async () => {
+    const t = await held();
+    const done = t.moves.find((m) => m.to === "Done")!;
+    expect(await move(t, { to: "Done" })).toMatchObject({ status: 428, body: { message: done.confirm } });
+    expect(await move(t, { to: "Done", confirm: true })).toMatchObject({ status: 200, body: { state: "closed", column: "Done", session: { sessionId: S } } });
+    const u = await held();
+    expect(await move(u, { to: "Intake", confirm: true })).toMatchObject({ body: { state: "draft", session: null } });
+    const v = await held();
+    expect(await move(v, { to: "Triage", confirm: true })).toMatchObject({ body: { state: "awaiting_approval", execution: "pipeline" } });
+    const x = await held();
+    expect(await move(x, { to: "Verify", confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move" } });
+  });
+});
+
+describe("budgets", () => {
+  const budget = async (scope: string, id: string) => (await w.call("GET", "/budgets")).body.budgets.find((b: { scope: string; id: string }) => b.scope === scope && b.id === id);
+
+  it("leave today's ceilings as they are where nothing is stored", async () => {
+    w = ticketsWorld(db, { pipeline: { budget: { taskUsd: 2, dailyUsd: 100 } } });
+    const t = await w.ticket();
+    await w.spend(t.id, 2);
+    expect((await w.call("POST", `/tasks/${t.id}/start`)).body).toMatchObject({ state: "escalated", reason: "budget: task spent $2.00 of $2.00", hold: { kind: "budget", scope: "ticket", spentUsd: 2, limitUsd: 2 } });
+    expect(await budget("day", "today")).toEqual({ scope: "day", id: "today", limitUsd: 100, spentUsd: 2, window: "day", rev: 0 });
+  });
+
+  it("an approval alone does not raise a ticket's: it stops again at its next stage", async () => {
+    w = ticketsWorld(db, { pipeline: { budget: { taskUsd: 2 } } });
+    const t = await w.ticket();
+    await w.spend(t.id, 2);
+    const held = (await w.call("POST", `/tasks/${t.id}/start`)).body;
+    const approved = (await w.call("POST", `/tasks/${t.id}/decision`, { decision: "approved", gate: held.gate.id })).body;
+    expect(approved).toMatchObject({ state: "escalated", hold: { scope: "ticket" } });
+    expect(approved.gate.id).not.toBe(held.gate.id);
+  });
+
+  it("a raise closes the gate it opened, in one transaction, for the gate that was looked at", async () => {
+    w = ticketsWorld(db, { pipeline: { budget: { taskUsd: 2 } } });
+    const t = await w.ticket();
+    await w.spend(t.id, 2.5);
+    const held = (await w.call("POST", `/tasks/${t.id}/start`)).body;
+    expect(held.actions.find((a: { id: string }) => a.id === "raise").allowed).toBe(true);
+    const raise = (body: object) => w.call("POST", `/budgets/ticket/${t.id}/raise`, body);
+    expect(await raise({ limitUsd: 2.5, gate: held.gate.id })).toMatchObject({ status: 409, body: { error: "limit_too_low" } });
+    expect(await raise({ limitUsd: 5 })).toMatchObject({ status: 428 });
+    expect(await raise({ limitUsd: 5, gate: randomUUID() })).toMatchObject({ status: 409, body: { error: "stale_gate" } });
+    expect(await budget("ticket", t.id)).toBeUndefined();
+    const raised = await raise({ limitUsd: 5, gate: held.gate.id });
+    expect(raised).toMatchObject({ status: 200, body: { budget: { scope: "ticket", id: t.id, limitUsd: 5, spentUsd: 2.5, window: "total", rev: 1 }, task: { state: "awaiting_approval", hold: null } } });
+    expect((await w.pipeline.approvals(t.id))[0]).toMatchObject({ decision: "approved", reason: "budget raised to $5.00" });
+    expect(await raise({ limitUsd: 6, gate: held.gate.id })).toMatchObject({ status: 409, body: { error: "stale_gate" } });
+  });
+
+  it("two raises of one gate: one wins, and the ceiling is the winner's", async () => {
+    w = ticketsWorld(db, { pipeline: { budget: { taskUsd: 1 } } });
+    const t = await w.ticket();
+    await w.spend(t.id, 1);
+    const held = (await w.call("POST", `/tasks/${t.id}/start`)).body;
+    const answers = await Promise.all([3, 4].map((limitUsd) => w.call("POST", `/budgets/ticket/${t.id}/raise`, { limitUsd, gate: held.gate.id })));
+    expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
+    const won = answers.find((a) => a.status === 200)!.body.budget.limitUsd;
+    expect((await budget("ticket", t.id)).limitUsd).toBe(won);
+  });
+
+  it("a project's holds its tickets in the queue for the month, and a raise lets them go", async () => {
+    const p = await w.project();
+    const other = await w.ticket({ projectId: p.id });
+    await w.spend(other.id, 10);
+    await w.spend(other.id, 50, new Date(Date.now() - 40 * 86_400_000));
+    expect(await w.call("PUT", `/budgets/project/${p.id}`, { limitUsd: 10 }, w.at(0))).toMatchObject({ status: 200, body: { limitUsd: 10, spentUsd: 10, window: "month", rev: 1 } });
+    expect((await w.call("GET", "/planner/project")).body.items[0].budgetUsd).toBe(10);
+    const t = await w.ticket({ projectId: p.id, start: true });
+    expect(t).toMatchObject({ queued: true, running: false, hold: { kind: "budget", scope: "project", spentUsd: 10, limitUsd: 10 } });
+    // Nothing but the project's own tickets waits.
+    expect((await w.ticket({ start: true })).queued).toBe(false);
+    await w.pipeline.tick();
+    expect((await w.task(t.id)).queued).toBe(true);
+    expect(await w.call("POST", `/budgets/project/${p.id}/raise`, { limitUsd: 9 })).toMatchObject({ status: 409, body: { error: "limit_too_low" } });
+    expect(await w.call("POST", `/budgets/project/${p.id}/raise`, { limitUsd: 20 })).toMatchObject({ status: 200, body: { budget: { limitUsd: 20, rev: 2 }, task: null } });
+    expect(await w.task(t.id)).toMatchObject({ queued: false, hold: null, state: "awaiting_approval" });
+  });
+
+  it("the day's: a person's wins over the environment's, and clearing it gives that back", async () => {
+    w = ticketsWorld(db, { pipeline: { budget: { dailyUsd: 100 } } });
+    const t = await w.ticket();
+    await w.spend(t.id, 5);
+    expect((await w.call("PUT", "/budgets/day/today", { limitUsd: 5 }, w.at(0))).body).toMatchObject({ limitUsd: 5, rev: 1 });
+    const queued = (await w.call("POST", `/tasks/${t.id}/start`)).body;
+    expect(queued).toMatchObject({ queued: true, hold: { scope: "day", limitUsd: 5 } });
+    expect((await w.call("PUT", "/budgets/day/today", { limitUsd: null }, w.at(1))).body).toMatchObject({ limitUsd: 100, rev: 2 });
+    expect(await w.task(t.id)).toMatchObject({ queued: false, hold: null });
+  });
+
+  it("take If-Match, and are refused where they are not a person's to set", async () => {
+    const p = await w.project();
+    expect((await w.call("PUT", `/budgets/project/${p.id}`, { limitUsd: 5 })).status).toBe(428);
+    await w.call("PUT", `/budgets/project/${p.id}`, { limitUsd: 5 }, w.at(0));
+    expect(await w.call("PUT", `/budgets/project/${p.id}`, { limitUsd: 6 }, w.at(0))).toMatchObject({ status: 409, body: { error: "stale_rev", current: { limitUsd: 5, rev: 1 } } });
+    expect((await w.call("PUT", "/budgets/repo/github.com%2Facme%2Fapp", { limitUsd: 6 }, w.at(0))).status).toBe(400);
+    expect((await w.call("PUT", `/budgets/project/${randomUUID()}`, { limitUsd: 6 }, w.at(0))).status).toBe(404);
+    expect((await w.call("PUT", "/budgets/day/tomorrow", { limitUsd: 6 }, w.at(0))).status).toBe(404);
+    expect((await w.call("PUT", "/budgets/nope/x", { limitUsd: 6 }, w.at(0))).status).toBe(404);
+    expect((await w.call("PATCH", `/planner/project/${p.id}`, { budgetUsd: 9 }, w.at(1e14))).status).toBe(400);
+    const racing = await Promise.all([1, 2, 3, 4].map((limitUsd) => w.call("PUT", "/budgets/day/today", { limitUsd }, w.at(0))));
+    expect(racing.map((a) => a.status).sort()).toEqual([200, 409, 409, 409]);
+  });
+
+  it("a repository's is read from its luna.yaml", async () => {
+    w = ticketsWorld(db, { pipeline: { policies: { for: async (path: string | null) => ({ ...DEFAULT_POLICY, monthlyBudgetUsd: path === "/repos/app" ? 50 : null }) } }, repos: async () => [{ path: "/repos/app", repo: "github.com/acme/app" }] });
+    expect(await budget("repo", "github.com/acme/app")).toMatchObject({ limitUsd: 50, spentUsd: 0, window: "month" });
+  });
+
+  it("a session's own cost holds nothing", async () => {
+    w = ticketsWorld(db, { pipeline: { budget: { taskUsd: 1, dailyUsd: 1 } } });
+    const t = await w.ticket();
+    await take(t.id);
+    expect((await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "1", costUsd: 50 })).body).toMatchObject({ state: "in_session", hold: null });
+    expect((await w.ticket({ start: true })).state).toBe("awaiting_approval");
+  });
+});
+
+describe("a ticket's recipe", () => {
+  it("is its own, else its project's", async () => {
+    const recipe = async (name: string, start: string, model: string | null = null) => (await w.call("POST", "/planner/recipe", { name, start, model }, w.key())).body;
+    const own = await recipe("own", "Own {{task.id}} {{task.title}}", "claude:haiku");
+    const shared = await recipe("shared", "Shared");
+    const p = await w.project("LUNA", { recipeId: shared.id });
+    const t = await w.ticket({ projectId: p.id });
+    expect(await w.stores.pipelineOptions.recipes.of(t.id)).toMatchObject({ name: "shared", project: { prefix: "LUNA" }, number: 1 });
+    await w.call("PATCH", `/tasks/${t.id}/plan-fields`, { recipeId: own.id }, w.at(t.seq));
+    expect(await w.stores.pipelineOptions.recipes.of(t.id)).toMatchObject({ name: "own", model: "claude:haiku" });
+    await w.call("DELETE", `/planner/recipe/${own.id}`);
+    expect(await w.stores.pipelineOptions.recipes.of(t.id)).toMatchObject({ name: "shared" });
+  });
+});
+
+describe("the day's turn, over Postgres", () => {
+  it("rolls open tickets once, in the client's zone, and never their updatedAt", async () => {
+    w = ticketsWorld(db, { settings: { timeZone: "America/New_York" }, now: () => new Date("2026-03-08T12:00:00Z") });
+    const open = await w.ticket({ day: "2026-03-07", startMinute: 60 });
+    const closed = await w.ticket({ day: "2026-03-07" });
+    await db.query("update tasks set state = 'closed' where id = $1", [closed.id]);
+    const held = await w.ticket({ day: "2026-03-07" });
+    await take(held.id);
+    await Promise.all([w.area.clock.pass(), w.area.clock.pass()]);
+    expect(await w.task(open.id)).toMatchObject({ day: "2026-03-08", startMinute: null, rolledCount: 1, lastRoll: { from: "2026-03-07", onto: "2026-03-08" }, updatedAt: open.updatedAt });
+    expect((await w.task(closed.id)).day).toBe("2026-03-07");
+    expect(await w.task(held.id)).toMatchObject({ day: "2026-03-08", state: "in_session" });
+  });
+
+  it("makes a recurrence's copies once, whoever makes them at the same time, and not again after one is deleted", async () => {
+    const now = () => new Date("2026-03-08T12:00:00Z");
+    w = ticketsWorld(db, { settings: { timeZone: "America/New_York" }, now });
+    const other = ticketsWorld(db, { settings: { timeZone: "America/New_York" }, now });
+    const p = await w.project();
+    const template = (await w.call("POST", "/planner/template", { title: "Stand-up", subtasks: ["one"], projectId: p.id }, w.key())).body;
+    const r = (await w.call("POST", "/planner/recurrence", { rule: { kind: "daily" }, startDay: "2026-03-01", atMinute: 540, templateId: template.id }, w.key())).body;
+    await Promise.all([w.area.clock.pass(), other.area.clock.pass()]);
+    const made = (await w.call("GET", "/tasks")).body as Array<{ id: string; day: string; number: number; recurrenceId: string }>;
+    expect(made.map((t) => [t.day, t.number, t.recurrenceId]).sort()).toEqual([["2026-03-08", 1, r.id], ["2026-03-09", 2, r.id]]);
+    for (const t of made) expect((await w.call("GET", `/tasks/${t.id}/subtasks`)).body.subtasks).toHaveLength(1);
+    await w.call("DELETE", `/tasks/${made[0]!.id}`);
+    await w.area.clock.pass();
+    expect((await w.call("GET", "/tasks")).body).toHaveLength(1);
+  });
+});
