@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { planFacts } from "./plan-check.ts";
-import { type Plan, type Scenario, planOf } from "./plan.ts";
+import { type Plan, type PlanStep, type Scenario, planOf } from "./plan.ts";
 import type { CodeMapAnswer } from "./stage.ts";
 
 const map = (files: Array<[string, "change" | "read" | "test"]>): CodeMapAnswer => ({ components: [], files: files.map(([path, role]) => ({ path, role })), entry_points: [], owners: [], confidence: 0.8 });
@@ -23,7 +23,7 @@ const scenario = (ref: string | null): Scenario => ({ id: "S1", title: "t", crit
 
 describe("planFacts", () => {
   it("finds nothing wrong with a plan whose criteria are named, files are mapped or new, and rollback is there", () => {
-    expect(planFacts(plan(), [scenario("C1"), scenario("C2")], theMap)).toEqual({ ok: true, issues: [] });
+    expect(planFacts(plan(), [scenario("C1"), scenario("C2")], theMap)).toEqual({ ok: true, issues: [], notes: [] });
   });
 
   it("names a criterion no step's done_when mentions, by its text or by its id", () => {
@@ -80,6 +80,53 @@ describe("planFacts", () => {
 
   it("reads a plan from a v1 gate: steps from slices carry files and done_when, so the same facts hold", () => {
     const v1 = planOf({ brief: "b", criteria: ["no panic"], slices: [{ title: "guard", est_loc: 5, touchpoints: ["src/cart.ts"], acceptance: ["no panic on empty"] }], rollback: "revert" });
-    expect(planFacts(v1, [], theMap)).toEqual({ ok: true, issues: [] });
+    expect(planFacts(v1, [], theMap)).toEqual({ ok: true, issues: [], notes: [] });
+  });
+
+  describe("needs (RFC 0014)", () => {
+    const step = (title: string, files: string[], over: Partial<PlanStep> = {}): PlanStep => ({ title, description: title, est_loc: 10, touchpoints: files, acceptance: ["C1 C2"], files, done_when: ["C1 C2"], ...over });
+    const withSteps = (steps: PlanStep[]) => planOf({ brief: "b", criteria: ["one", "two"], slices: steps, rollback: "revert" });
+
+    it("is quiet about needs that name earlier steps, and about a plan that states none", () => {
+      expect(planFacts(withSteps([step("a", ["a.ts"], { needs: [] }), step("b", ["b.ts"], { needs: [1] })]), [], null)).toMatchObject({ ok: true, issues: [], notes: [] });
+      expect(planFacts(withSteps([step("a", ["a.ts"]), step("b", ["b.ts"])]), [], null)).toMatchObject({ ok: true, issues: [], notes: [] });
+    });
+
+    it("makes a need that names the step itself, a later step or one that does not exist an issue", () => {
+      const facts = planFacts(withSteps([step("a", ["a.ts"], { needs: [], dropped_needs: [2, 9] }), step("b", ["b.ts"], { needs: [1], dropped_needs: [2] })]), [], null);
+      expect(facts.ok).toBe(false);
+      expect(facts.issues).toEqual([
+        "P1 needs step 2, which is a later step: a step needs earlier steps only",
+        "P1 needs step 9, which is not a step of the plan: a step needs earlier steps only",
+        "P2 needs step 2, which is itself: a step needs earlier steps only",
+      ]);
+    });
+
+    it("also reads a need written straight into a step (a plan edited by hand) that is not an earlier step", () => {
+      const facts = planFacts(withSteps([step("a", ["a.ts"], { needs: [2] }), step("b", ["b.ts"], { needs: [1] })]), [], null);
+      expect(facts.issues).toEqual(["P1 needs step 2, which is a later step: a step needs earlier steps only"]);
+    });
+
+    it("notes, without failing the plan, a done_when that names another step's new file when the step does not need it", () => {
+      const steps = [
+        step("make", ["src/cap.ts"], { new_files: ["src/cap.ts"], needs: [] }),
+        step("use", ["src/cart.ts"], { needs: [], done_when: ["C1 C2: src/cart.ts calls the cap in src/cap.ts"] }),
+      ];
+      const facts = planFacts(withSteps(steps), [], null);
+      expect(facts).toMatchObject({ ok: true, issues: [] });
+      expect(facts.notes).toEqual(["P2's done_when names src/cap.ts, a new file of P1, but P2 does not need P1"]);
+    });
+
+    it("does not note it when the step needs the creator (directly or through another step), creates the file too, or states no needs", () => {
+      const make = step("make", ["src/cap.ts"], { new_files: ["src/cap.ts"], needs: [] });
+      const mid = step("mid", ["src/mid.ts"], { needs: [1] });
+      const use = (needs: number[] | undefined) => step("use", ["src/cart.ts"], { ...(needs ? { needs } : {}), done_when: ["C1 C2: calls src/cap.ts"] });
+      expect(planFacts(withSteps([make, use([1])]), [], null).notes).toEqual([]);
+      expect(planFacts(withSteps([make, mid, use([2])]), [], null).notes).toEqual([]);
+      expect(planFacts(withSteps([make, use(undefined)]), [], null).notes).toEqual([]);
+      expect(planFacts(withSteps([make, { ...use([]), new_files: ["src/cap.ts"] }]), [], null).notes).toEqual([]);
+      // A longer path that only ends the same is not the file.
+      expect(planFacts(withSteps([make, { ...use([]), done_when: ["C1 C2: calls lib/src/cap.ts.bak"] }]), [], null).notes).toEqual([]);
+    });
   });
 });

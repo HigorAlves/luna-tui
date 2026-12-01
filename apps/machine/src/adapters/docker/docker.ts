@@ -18,6 +18,7 @@ import { type BlockedRow, type CardNetwork, findCardNetwork, openCardNetwork } f
 import { runtimeChecker } from "./runtimes.ts";
 import { type ServiceHardening, type ServiceHost, hostArgs, serviceName, startServices } from "./services.ts";
 import { type ExecResult, exec, execOrThrow, OUTPUT_CAP } from "../process/exec.ts";
+import { forgetContainer, recordContainer } from "./resize.ts";
 import { seccompChecker } from "./seccomp.ts";
 
 /** Label on every stage container, so leftovers can be found and removed. */
@@ -232,6 +233,8 @@ export interface SandboxRun {
   gitDir: string | null;
   /** The container's CPUs and memory; absent, the defaults (2 CPUs, 4 GB). */
   limits?: SandboxSize;
+  /** The size the container is raised to while it holds a run slot (RFC 0014), when `limits` is the smaller writing size: /tmp is sized from it, for a tmpfs cannot grow after the start. */
+  fullSize?: SandboxSize;
   /** Who a writable stage commits as. The container has no gitconfig of its own. */
   gitIdentity?: { name: string; email: string } | null;
   input: Record<string, unknown>;
@@ -330,7 +333,7 @@ export function sandboxArgs(run: SandboxRun, inDir: string, outDir: string): str
   // but nothing it does needs write access outside its mounted worktree, /in, /out or /tmp.
   // The tmpfs is `exec`: Docker's default is noexec, and `go test` runs the test binary it
   // builds under TMPDIR. The worktree bind mount is executable anyway, so this hides nothing.
-  args.push(...INIT_ARGS, "--read-only", "--tmpfs", `/tmp:rw,exec,size=${tmpfsSizeMb(run.limits)}m`, "--security-opt", "no-new-privileges", ...HARDEN_ARGS, ...sandboxLimits(run.limits));
+  args.push(...INIT_ARGS, "--read-only", "--tmpfs", `/tmp:rw,exec,size=${tmpfsSizeMb(run.fullSize ?? run.limits)}m`, "--security-opt", "no-new-privileges", ...HARDEN_ARGS, ...sandboxLimits(run.limits));
   const user = run.user === undefined ? hostUser() : run.user;
   if (user) args.push("--user", user);
   args.push(
@@ -408,7 +411,7 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
     // A re-attached run's services are still up from before; they are torn down with it below.
     const services = run.attach
       ? { network: null, env: {}, hosts: [], teardown: async () => void (await Promise.all(Object.keys(run.services ?? {}).map((key) => deps.exec("docker", ["rm", "-f", serviceName(run.name, key)])))) }
-      : await deps.startServices(run.name, run.services ?? {}, { harden: serviceHardeningOf(run.limits), ...(card ? { network: { name: card.name, dns: card.dns } } : {}) });
+      : await deps.startServices(run.name, run.services ?? {}, { harden: serviceHardeningOf(run.fullSize ?? run.limits), ...(card ? { network: { name: card.name, dns: card.dns } } : {}) });
     try {
       if (!run.attach) {
         const inDir = join(run.runDir, "in");
@@ -418,7 +421,8 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
         await writeFile(join(inDir, "stage.json"), JSON.stringify(run.input, null, 2));
         const secrets = stageSecrets(run);
         if (Object.keys(secrets).length > 0) await writeSecretFiles(secretsPath, secrets);
-        await deps.execOrThrow("docker", sandboxArgs({ ...run, ...(card ? { cardNetwork: card } : {}), network: services.network, serviceEnv: services.env, serviceHosts: services.hosts }, inDir, outDir));
+        // `docker run -d` prints the id: the one a later resize goes by (resize.ts).
+        recordContainer(run.name, await deps.execOrThrow("docker", sandboxArgs({ ...run, ...(card ? { cardNetwork: card } : {}), network: services.network, serviceEnv: services.env, serviceHosts: services.hosts }, inDir, outDir)));
       }
       const known = { ...(run.redactValues ?? {}), ...(run.secrets ?? {}) };
       const redact = secretRedactor(known);
@@ -431,6 +435,7 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
       await rm(secretsPath, { recursive: true, force: true });
     }
   } finally {
+    forgetContainer(run.name);
     await own?.teardown();
   }
 }

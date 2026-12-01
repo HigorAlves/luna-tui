@@ -184,6 +184,20 @@ describe("LoopGuard redirect and stop", () => {
   });
 });
 
+describe("LoopGuard and progress", () => {
+  it("starts again when a slice is committed or turned green, or a scenario is reported red: a run that gets on is not stuck, however long", () => {
+    const events: RunEvent[] = [];
+    const guard = new LoopGuard({ ...ON, judge: false, redirects: 0, envelope: 10, backstopMult: 2 }, (e) => events.push(e));
+    let last = "none";
+    for (let step = 1; step <= 12; step++) {
+      for (let i = 0; i < 9; i++) last = guard.fold({ failure: "aaaaaaaaaa", errorClass: "Error", edits: ["a.ts", "b.ts", "c.ts"] }, { tool: "bash", target: "pm test src/a.test.ts" }).kind;
+      expect(last).toBe("none");
+      guard.fold({}, { tool: "mcp__luna__slice_set", target: `{"id":${step},"status":"committed"}` });
+    }
+    expect(guardEvents(events, "stop")).toEqual([]);
+  });
+});
+
 describe("LoopGuard backstop", () => {
   it("redirects without a judge once a stuck segment passes backstopMult times the envelope", () => {
     // envelope 8, 2.5x: 20 calls, as upstream's `>=`.

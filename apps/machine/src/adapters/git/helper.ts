@@ -15,12 +15,15 @@ import { exec } from "../process/exec.ts";
 import { freshClone, inUseClones, removeClone } from "./clone.ts";
 import { machineGitDir } from "./machine-repo.ts";
 import { MANIFEST } from "../../domain/delegation.ts";
-import { HOST_GIT } from "./worktree.ts";
+import { advanceBranch } from "./bundles.ts";
+import { HOST_GIT, resetWorktree } from "./worktree.ts";
 
 export { advanceBranch } from "./bundles.ts";
 
 /** The most commits the machine takes from one helper run. */
 export const MAX_HELPER_COMMITS = 20;
+/** The most commits the machine takes from one parallel writer (RFC 0014): a writer builds a group of a plan's steps, one commit each and their fixes. */
+export const MAX_WRITER_COMMITS = 60;
 /** The oldest git whose `merge-tree --write-tree --merge-base` the pick needs. */
 export const MIN_GIT = { major: 2, minor: 40 } as const;
 
@@ -112,7 +115,7 @@ const dirOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndex
  * file; a manifest, a lockfile, anything under `.github/` and `options.protectedPaths` are refused as `out_of_slice` even when planned.
  * A refusal leaves the helper ref where it was. Never throws for a helper's own doing.
  */
-export async function takeHelperCommits(cardPath: string, helperPath: string, task: string, slice: number, base: string, options: { locked?: readonly string[]; allowed?: readonly string[]; protectedPaths?: readonly string[] } = {}): Promise<TakeResult> {
+export async function takeHelperCommits(cardPath: string, helperPath: string, task: string, slice: number, base: string, options: { locked?: readonly string[]; allowed?: readonly string[]; protectedPaths?: readonly string[]; /** The most commits taken; a helper's cap when absent. */ maxCommits?: number } = {}): Promise<TakeResult> {
   assertNames(task, slice);
   if (!SHA.test(base)) return refuse("fetch_failed", "the base is not a commit id");
   const git = (...args: string[]) => exec("git", [...HOST_GIT, "--git-dir=" + machineGitDir(cardPath), ...args]);
@@ -135,7 +138,8 @@ export async function takeHelperCommits(cardPath: string, helperPath: string, ta
     const listed = await git("rev-list", "--reverse", "--topo-order", range);
     if (listed.code !== 0) return refuse("fetch_failed", "the helper's range could not be read");
     const commits = listed.stdout.split("\n").map((l) => l.trim()).filter(Boolean);
-    if (commits.length > MAX_HELPER_COMMITS) return refuse("too_many", `${commits.length} commits, over the ${MAX_HELPER_COMMITS} the machine takes`);
+    const most = options.maxCommits ?? MAX_HELPER_COMMITS;
+    if (commits.length > most) return refuse("too_many", `${commits.length} commits, over the ${most} the machine takes`);
     // A nested repository would make host git start a child in the folder and read its own configuration: refused in any commit, not only in the net change.
     const raw = await git("log", "--raw", "--no-renames", "--ignore-submodules=none", "--format=", range);
     if (raw.code !== 0 || /^:\d{6} 160000 /m.test(raw.stdout)) return refuse("gitlink", raw.code !== 0 ? "the helper's changes could not be read" : "the helper's commits add or change a nested repository (a gitlink, mode 160000)");
@@ -247,4 +251,32 @@ export async function landInWorktree(cardPath: string, from: string, to: string)
   await git("read-tree", to);
   const files = [...new Set([...merged.stderr.matchAll(/(?:Entry|file) '([^']+)'/g)].map((m) => m[1]!))];
   return { ok: false, files };
+}
+
+/** Where a landing under way on the card's folder is recorded, in the card's repository: the tip before it. */
+const LANDING_REF = "refs/luna/landing";
+
+/**
+ * Puts a writer's picked commits on the card: the branch moves from `from` to `to` (`advanceBranch`, by compare-and-swap and only forward) and the folder `W`
+ * is brought along. For a folder no container is in and that holds no uncommitted work: one that could not be written (an ignored file now tracked) is reset to the
+ * tip. The landing is recorded first, so a machine that ends in between finishes it at its next start (`settleLanding`).
+ */
+export async function landPicked(cardPath: string, branch: string, from: string, to: string): Promise<{ ok: true } | { ok: false; reason: "moved" | "invalid" }> {
+  const git = (...args: string[]) => exec("git", [...HOST_GIT, "--git-dir=" + machineGitDir(cardPath), ...args]);
+  if (!SHA.test(from) || (await git("update-ref", LANDING_REF, from)).code !== 0) return { ok: false, reason: "invalid" };
+  const moved = await advanceBranch(cardPath, branch, from, to);
+  if (moved.ok) {
+    const written = await landInWorktree(cardPath, from, to);
+    if (!written.ok) await resetWorktree(cardPath);
+  }
+  await git("update-ref", "-d", LANDING_REF);
+  return moved;
+}
+
+/** Finishes a landing the machine's end cut in two: the folder is reset to the branch's tip. Nothing recorded: nothing is touched. */
+export async function settleLanding(cardPath: string): Promise<void> {
+  const git = (...args: string[]) => exec("git", [...HOST_GIT, "--git-dir=" + machineGitDir(cardPath), ...args]);
+  if ((await git("rev-parse", "--verify", "--quiet", LANDING_REF)).code !== 0) return;
+  await resetWorktree(cardPath);
+  await git("update-ref", "-d", LANDING_REF);
 }

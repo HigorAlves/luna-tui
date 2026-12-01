@@ -743,6 +743,17 @@ const DELEGATION = `## A UI slice can go to the ui-designer
 - A state of \`refused\`, \`failed\` or \`cancelled\` means the machine gave the slice up: it is yours again, pending, with the machine's summary as its note; build it yourself.
 - A \`merge_conflict\` state means its commits conflicted with yours twice: the slice is yours again in the ledger, but do not build it; finish your own slices and answer, and the machine escalates the card.`;
 
+/** The machine's own words: the step numbers are integers it wrote. */
+const writerText = (steps: readonly number[]): string => `## You are one of several writers
+Other writers build this plan's other steps at the same time, each in a workspace of its own; the machine puts everyone's commits on the branch afterwards. Your steps: ${steps.join(", ")}. The ledger holds only them.
+- Build and commit only your steps, one commit each. Where the rest of this prompt says "every slice" or "the plan's slices", read your steps.
+- A test or scenario that needs another step fails in your workspace: leave it failing and leave it alone. Run your own steps' tests, and the suite only to see that nothing you changed broke what passed before.
+- Do not change a file another writer holds (listed below, when any is): the machine drops a run that does. Do not change a dependency manifest or a lockfile.
+- A step of yours that needs another writer's step, or a locked file, cannot be built here: stop and answer \`kind: "escalated"\` with the reason. Nothing is lost: the run after yours builds it.
+- Answer done when your steps are committed; \`slices\` counts your steps only.
+
+`;
+
 const helperText = (helper: StageInput["context"]["helper"]) => {
   const list = (files: readonly string[]) => (files.length > 0 ? files.map((f) => `- ${f}`).join("\n") : NONE);
   return {
@@ -850,6 +861,8 @@ export function renderPromptReport({ pack, input, template, projectContext }: Re
     "{{context.baseCommit}}": txt(input.context.baseCommit),
     // The machine's fact, from the plan's files: a documentation change is checked by reading it, never by a new test.
     "{{context.delegation}}": input.context.delegation?.available ? DELEGATION : "",
+    "{{context.writer}}": input.context.writer ? writerText(input.context.writer.steps) : "",
+    "{{context.writer.locked}}": input.context.writer?.locked.length ? `Files other writers hold; change none of them, whatever a step seems to need:\n${bullets(input.context.writer.locked)}` : "",
     "{{context.helper.slice}}": helper.slice,
     "{{context.helper.message}}": helper.message,
     "{{context.helper.locks}}": helper.locks,

@@ -41,3 +41,7 @@ export type GatePayload = z.infer<typeof GatePayload>;
 /** `POST /tasks/:id/gate/hold`: a person asks the open escalated gate to wait (`true`) or to go back to the clock (`false`). */
 export const GateHoldInput = z.object({ hold: z.boolean() });
 export type GateHoldInput = z.infer<typeof GateHoldInput>;
+
+/** `POST /tasks/:id/budget` (RFC 0014): exempt the card from the machine's ceiling, or give it a ceiling of its own (`null` takes its own away). */
+export const BudgetInput = z.union([z.object({ exempt: z.boolean() }).strict(), z.object({ ceilingUsd: z.number().positive().max(100_000).nullable() }).strict()]);
+export type BudgetInput = z.infer<typeof BudgetInput>;

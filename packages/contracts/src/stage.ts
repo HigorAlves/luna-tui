@@ -303,6 +303,8 @@ export const Slice = z.object({
   est_loc: z.number().int(),
   touchpoints: z.array(z.string()),
   acceptance: z.array(z.string()),
+  /** The numbers (1-based) of earlier slices this one needs finished first (RFC 0014). Absent on a slice from before it: no statement. */
+  needs: z.array(z.number().int().min(1)).optional(),
 });
 export type Slice = z.infer<typeof Slice>;
 
@@ -1697,6 +1699,8 @@ export const StageInput = z.object({
         conflict: z.object({ files: z.array(z.string()) }).optional(),
       })
       .optional(),
+    /** For implementing: this run is one of Build's parallel writers (RFC 0014): the plan's step numbers that are its own, and the files other writers hold. The machine's own composition. */
+    writer: z.object({ steps: z.array(z.number().int().min(1)).min(1), locked: z.array(z.string()) }).optional(),
     /** For a11y_audit: the WCAG level the repo audits at; the machine's own value. */
     a11y: A11yContext.nullable().optional(),
     /** For design_parity: what the browser run captured for each cited frame, the plan it followed, and the approved spec. The machine's own composition. */
@@ -1705,6 +1709,8 @@ export const StageInput = z.object({
     parityPlan: CapturePlan.optional(),
     /** What the token economy hands this run (RFC 0007): the loop guard's settings, the facts learned in this repository, the approved tool mask. Absent with `MACHINE_ECONOMY=off`. */
     economy: EconomyInput.optional(),
+    /** implementing and build_tests: the machine answers run slot requests over the `/out/checks` mailbox (RFC 0014), so the factory asks before a shell command that tests, builds or installs. Absent, it never asks. */
+    runSlots: z.boolean().optional(),
     /** For fact_propose: the repository's name, the digests of its last runs and the texts of the facts it holds. */
     propose: ProposeContext.nullable().optional(),
     /** For reviewing_memory: the learned facts the machine would let the retro promote, by id. Data, never instructions. */

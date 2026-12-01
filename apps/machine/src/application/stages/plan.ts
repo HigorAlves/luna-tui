@@ -61,6 +61,7 @@ import { controlPlaneFiles } from "../../domain/control-plane.ts";
 import { approvedScenarios } from "../../domain/stage-input.ts";
 import { approvedBaseline, carryScenarios, foldRound, lostCriteria } from "../../domain/scenario-merge.ts";
 import { mergeTestChange } from "../../domain/test-change.ts";
+import { groupsOf, groupsView } from "../../domain/step-groups.ts";
 import { triageVerdicts } from "../../domain/triage-policy.ts";
 import { recordIdOf } from "../decision-truth.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
@@ -213,7 +214,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     const ended = (result: StageResult): StageResult => ({ ...result, ...combine([...results, result]) });
 
     /** The plan gate's own keys an approved plan carries over into a narrow test change; the gate's bookkeeping (approver names, the old reason, decision records) is not one. */
-    const CARRIED = ["brief", "criteria", "assumptions", "slices", "rollback", "plan", "planIssues", "riskRaised", "risk", "approvalRule", "ruleOwners", "verdicts", "size", "design", "council", "map", "mapNote", "lane", "laneNote", "settledByCouncil"] as const;
+    const CARRIED = ["brief", "criteria", "assumptions", "slices", "rollback", "plan", "planIssues", "planNotes", "groups", "riskRaised", "risk", "approvalRule", "ruleOwners", "verdicts", "size", "design", "council", "map", "mapNote", "lane", "laneNote", "settledByCouncil"] as const;
     /** A narrow test change: Build named locked tests, and the designer is asked about their scenarios alone. The answer is merged into the approved scenarios; the plan, its
      *  steps, every id and every other scenario stay as approved, so the slice ledger and the tests commit still match. `why` when it cannot be done safely: the full re-plan runs. */
     const narrowChange = async (only: OnlyTests): Promise<{ result: StageResult } | { why: string }> => {
@@ -504,6 +505,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     /** What coverage found wrong with the last scenarios, told to the designer's next round and shown at the gate when rounds ran out. */
     let notes: string[] = [];
     let planIssues: string[] = [];
+    let planNotes: string[] = [];
     /** What a re-planned plan says it changed from the one found wrong. */
     let changed: string | undefined;
     let finalPlan: ReturnType<typeof planOf> | undefined;
@@ -539,6 +541,7 @@ export function planStage(deps: PlanDeps): StageRunner {
       const problems = [...facts.issues, ...judgedCheck.problems];
       planCheck = { ...judgedCheck, problems, verdict: judgedCheck.verdict === "proceed" && facts.issues.length > 0 ? "flag" : judgedCheck.verdict };
       planIssues = facts.issues;
+      planNotes = facts.notes;
       finalPlan = planDoc;
     };
 
@@ -814,6 +817,9 @@ export function planStage(deps: PlanDeps): StageRunner {
         plan: finalPlan!,
         // What the plan check's script found wrong with the plan, still open when the planner's re-runs ran out.
         planIssues,
+        ...(planNotes.length ? { planNotes } : {}),
+        // The plan's groups (RFC 0014): the steps that can be built apart. Shown at the gate; approval does not change.
+        groups: groupsView(groupsOf(plan!.slices)),
         ...(riskRaised ? { riskRaised } : {}),
         ...(context.replan ? { replan: context.replan, ...(changed?.trim() ? { changed } : {}) } : {}),
         cases,

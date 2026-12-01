@@ -23,7 +23,8 @@ import { NO_TELEMETRY } from "../../core/telemetry.ts";
 import { type Instructions, NO_INSTRUCTIONS, type RunContext, type Runtime, deadlineMs } from "../../core/runtime.ts";
 import { claudeTools } from "./access.ts";
 import { PLUGIN_NAME, agentDefinitions } from "./agents.ts";
-import { branchPrefixFor, isGuarded, postToolUseEconomy, preToolUseGuards } from "./guards.ts";
+import { slotClient } from "../../core/economy/slot-mailbox.ts";
+import { branchPrefixFor, isGuarded, postToolUseEconomy, postToolUseSlots, preToolUseGuards } from "./guards.ts";
 import { lunaServer } from "./luna.ts";
 
 const env = process.env;
@@ -109,6 +110,9 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
         }
       })
     : {};
+  // Run slots (RFC 0014): when the machine answers, a shell command that tests, builds or installs waits for a slot first (bounded) and gives it back when the call ends.
+  const slots = input.context.runSlots ? slotClient({ checksDir: join(paths.out, "checks"), work: paths.work }) : null;
+  const slotPost = slots ? postToolUseSlots(slots) : { PostToolUse: [], PostToolUseFailure: [] };
   // `delegate` rides on the luna server when the pack hands work to a helper on another runtime.
   const { tools, allowedTools } = claudeTools(pack.access, paths.work, bridgeNames(input.bridge));
   const delegating = ctx.delegate ? [`mcp__luna__${DELEGATE}`] : [];
@@ -132,8 +136,9 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
     outputFormat: { type: "json_schema" as const, schema: answerJsonSchema(pack) },
     mcpServers: { luna: lunaServer(luna.call, ctx.delegate ?? null, pack.access.luna, { tools: input.bridge, note: (message) => emit({ kind: "note", payload: { phase: "design.schema", message } }) }) },
     hooks: {
-      PreToolUse: preToolUseGuards(guardPolicy({ ...ctx, pack }), (id, tool, toolInput, decision) => calls.decided(id, tool, toolInput, decision)),
+      PreToolUse: preToolUseGuards(guardPolicy({ ...ctx, pack }), (id, tool, toolInput, decision) => calls.decided(id, tool, toolInput, decision), slots),
       ...economy,
+      ...(slots ? { PostToolUse: [...((economy as Partial<typeof slotPost>).PostToolUse ?? []), ...slotPost.PostToolUse], PostToolUseFailure: [...((economy as Partial<typeof slotPost>).PostToolUseFailure ?? []), ...slotPost.PostToolUseFailure] } : {}),
     },
     // The pinned ID, never an alias: the model does not change under the stage between runs.
     model: engine.modelId,
@@ -148,7 +153,8 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
     return dryRun(ctx, JSON.stringify({ ...printable, env: SDK_ENV, agents: Object.keys(agents), hooks: Object.keys(hooks), mcpServers: ["luna"] }, null, 2));
   }
 
-  return drive(ctx, transport, prompt, options, calls, end);
+  // Whatever ends the run (a finished call, an interrupted one, an abort), no slot stays held.
+  return drive(ctx, transport, prompt, options, calls, end).finally(() => slots?.close());
 }
 
 /** The shell's command list as one more rule line. The SDK refuses an unlisted command with a generic message that names

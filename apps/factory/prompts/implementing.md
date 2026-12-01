@@ -28,7 +28,7 @@ Slices (in order; seed the ledger from these):
 
 {{context.sweepFailures}}
 
-{{context.delegation}}
+{{context.delegation}}{{context.writer}}{{context.writer.locked}}
 
 {{plan.fallback}}
 

@@ -2,6 +2,7 @@
 // transaction that locks the task row, so two requests cannot move one task at once, and
 // a rejected event leaves no trace. Stages run in a background loop per task, so requests
 // return as soon as the transition is stored.
+import { foldLanded, landedOutOfMap } from "../domain/writer-ledger.ts";
 import { looksLikeTestPath } from "../domain/locked-files.ts";
 import { trustOf } from "../domain/trust.ts";
 import { z } from "zod";
@@ -21,7 +22,7 @@ import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
 import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
 import { NO_PLAN, PLAN_FIELDS, type PlanFields, type PlanFieldsInput, type TaskHold } from "@hardness/contracts";
-import { type CardFields, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
+import { type BudgetInput, type CardFields, type TaskBudget, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
 import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.ts";
 import { type DedupAnswer, checkDuplicates } from "./intake-dedup.ts";
 import type { Candidate } from "../domain/similarity.ts";
@@ -67,6 +68,8 @@ import { type BuildLimits, budgetRowsOf, buildBudget, rateLimitWaitMs, scaledBui
 import { type DesignBudget, designBudget } from "../domain/design-budget.ts";
 import { DECIDED_REASONS, type DecidedEscalation, decideEscalation } from "./stages/escalation.ts";
 import { type Economy, type Propose, noEconomy } from "./economy.ts";
+import { NO_PROGRESS } from "../domain/build-progress.ts";
+import { applyCeilingInput, grantOf, limitOf, viewOf } from "../domain/task-budget.ts";
 import { type LoopStop, loopStop } from "../domain/economy/stop.ts";
 import { type Decide } from "./stages/check-decide.ts";
 import { withTask } from "./task-scope.ts";
@@ -2107,7 +2110,19 @@ export class Pipeline {
     }
     // The design sign-off: what a person answered there (and what they left open) is ground truth, written once the decision has gone through.
     const signoff = before.state === "awaiting_design" && !options.auto ? (await this.approvals(id)).find((a) => a.kind === "awaiting_design" && a.decision === null) : undefined;
-    const moved = await this.decideNow(id, wanted, reason, response, { ...options, ...(designRows.length > 0 ? { record: designRows } : {}) });
+    // A person's approve at the card's budget gate grants one more ceiling's worth, written on the card before the held stage starts: not one free stage, and not unlimited.
+    const held = escalated?.requested.taskCeiling as { spentUsd?: unknown } | undefined;
+    const granted = escalated && wanted === "approved" && held && typeof held.spentUsd === "number" ? grantOf(this.budget.taskUsd, cardOf(before).ceiling, held.spentUsd, new Date()) : null;
+    if (granted) {
+      const card = cardOf(before);
+      await this.store.updateTask(id, { card: { ...card, ceiling: { ...(card.ceiling ?? {}), grants: [...(card.ceiling?.grants ?? []), granted] } } });
+      await this.log(id, "budget.granted", { usd: granted.usd, spentUsd: granted.spentUsd, ceilingUsd: limitOf(this.budget.taskUsd, { ...(cardOf(before).ceiling ?? {}), grants: [...(cardOf(before).ceiling?.grants ?? []), granted] }).limitUsd, by: "person" });
+    }
+    const moved = await this.decideNow(id, wanted, reason, response, { ...options, ...(designRows.length > 0 ? { record: designRows } : {}) }).catch(async (error) => {
+      // The decision did not go through (a stale gate): the grant goes with it.
+      if (granted) await this.store.updateTask(id, { card: cardOf(before) });
+      throw error;
+    });
     if (signoff) await this.keepDesignSignoff(moved, signoff, wanted === "changes_requested" ? "sent_back" : wanted, reason);
     if (escalated) await this.keepEscalationTruth(moved, escalated.id);
     if (escalated) await this.confirmEscalationReason(id, escalated);
@@ -3409,7 +3424,9 @@ export class Pipeline {
         tried.clear();
         // A second scope red on the same card escalates with the reason the machine knows (undeclared_scope); the first got one fix pass.
         const secondScopeRed = stage === "implementing" && result.outcome === "fail" && result.detail?.scopeRed === true && (await this.scopeReds(id)) >= 2;
-        const stuck = result.outcome === "fail" && !secondScopeRed ? await this.stuckReason(id, stage) : null;
+        // The watch ended the run for want of progress (RFC 0014): like the loop guard's stop, a retry would be the same run again, so it goes to the gate now, with its own suggestion.
+        const stalled = result.outcome === "fail" && typeof result.detail?.error === "string" && result.detail.error.startsWith(NO_PROGRESS) ? result.detail.error : null;
+        const stuck = result.outcome === "fail" && !secondScopeRed && !stalled ? await this.stuckReason(id, stage) : null;
         // The loop guard ended the run: the same failure again would be the same loop, so it goes to a person (or the planner) now, not to a retry.
         const stopped = result.outcome === "fail" ? loopStop(result.detail?.error, result.events ?? []) : null;
         // A test_change sends the task back to test_design; verifying's tests, the ones
@@ -3425,8 +3442,8 @@ export class Pipeline {
             ? { type: "stage_done", outcome: "test_change", reason: lockedRequest }
           : secondScopeRed
             ? { type: "stage_done", outcome: "escalated", reason: `the scope check failed twice on this card: ${typeof result.detail?.error === "string" ? result.detail.error.slice(0, 300) : "files or tests outside the plan"}`, escalation: "undeclared_scope" }
-          : (stuck ?? stopped ?? revertFailed)
-            ? { type: "stage_done", outcome: "escalated", reason: stuck ?? (stopped ? String(result.detail!.error) : revertFailed)! }
+          : (stuck ?? stalled ?? stopped ?? revertFailed)
+            ? { type: "stage_done", outcome: "escalated", reason: stuck ?? stalled ?? (stopped ? String(result.detail!.error) : revertFailed)! }
             : {
                 type: "stage_done",
                 outcome: result.outcome,
@@ -3449,7 +3466,7 @@ export class Pipeline {
                 ...(stage === "evidence" ? { preview: (await this.policyFor((await this.get(id)).repoPath)).factory.ship.preview === "on" } : {}),
               };
         // An escalation from Build, the machine's own included, carries a decided reason: a fact where one decides, else the typed decision.
-        const decided = stage === "implementing" ? await this.decideBuildEscalation(id, result, planned, { secondScopeRed, stuck: stuck ?? null, loopGuard: stopped }) : null;
+        const decided = stage === "implementing" && !stalled ? await this.decideBuildEscalation(id, result, planned, { secondScopeRed, stuck: stuck ?? null, loopGuard: stopped }) : null;
         const headSha = decided && this.headOf ? await this.headOf((await this.get(id)).worktreePath ?? "").catch(() => null) : null;
         const chosen: PipelineEvent = decided ? { type: "stage_done", outcome: "escalated", reason: decided.reasonText, escalation: decided.decision.reason, ...(decided.budgetSpent ? { budgetSpent: true as const } : {}) } : planned;
         // A Build escalation says whether its run committed slices: a big plan that needs another run goes on (transition's CONTINUE_CAP).
@@ -3515,11 +3532,13 @@ export class Pipeline {
    *  in the queue, state kept, for the supervisor to pick up once the window has moved on.
    *  True when the stage must not run. */
   private async holdForBudget(id: string, stage: TaskState): Promise<boolean> {
-    const taskUsd = await this.taskLimitUsd(id);
+    // The card's ceiling: the machine's, or the card's own, plus what each approve at this gate granted; none when the card is exempt (RFC 0014).
+    const { limitUsd: taskUsd } = limitOf(this.budget.taskUsd, cardOf(await this.get(id)).ceiling);
     if (taskUsd !== null) {
       const spent = await this.store.taskSpendUsd(id);
       if (spent >= taskUsd) {
-        await this.apply(id, { type: "over_budget", reason: `budget: task spent ${usd(spent)} of ${usd(taskUsd)}` }, { detail: { overBudget: { scope: "ticket", spentUsd: spent, limitUsd: taskUsd } } });
+        // `taskCeiling` types the gate: an approve at it grants one more ceiling (`decide`), whatever words the reason uses.
+        await this.apply(id, { type: "over_budget", reason: `budget: task spent ${usd(spent)} of ${usd(taskUsd)}` }, { detail: { taskCeiling: { spentUsd: spent, ceilingUsd: taskUsd } } });
         return true;
       }
     }
@@ -3589,7 +3608,7 @@ export class Pipeline {
       this.alerted.set(key, highest);
       this.onAlert({ scope, ...more, taskId: id, repo, pct: highest, spentUsd: Math.round(spentUsd * 100) / 100, limitUsd });
     };
-    await raise("task", `task:${id}`, await this.taskLimitUsd(id), () => this.store.taskSpendUsd(id));
+    await raise("task", `task:${id}`, limitOf(this.budget.taskUsd, cardOf(task).ceiling).limitUsd, () => this.store.taskSpendUsd(id));
     const project = this.budgets ? await this.budgets.store.projectOf(id) : null;
     if (project) await raise("project", `project:${project}:${monthKey()}`, (await this.projectBudget(project))?.limitUsd ?? null, () => this.projectSpentUsd(project), { project });
     if (repo) {
@@ -3806,6 +3825,23 @@ export class Pipeline {
     }
   }
 
+  /** The ceiling in money in force for a card: the machine's, or its own, with what approves granted; exempt when lifted. */
+  budgetOf(task: TaskRow): TaskBudget {
+    return viewOf(this.budget.taskUsd, cardOf(task).ceiling);
+  }
+
+  /** A person exempts a card from the machine's ceiling, or gives it a ceiling of its own (`ceilingUsd: null` takes it away). Stored on the card; the grants of earlier approves stay. A card already at its budget gate stays there until a person approves. */
+  async setBudget(id: string, input: BudgetInput): Promise<TaskRow> {
+    const task = await this.get(id);
+    const card = cardOf(task);
+    const next = applyCeilingInput(card.ceiling, input);
+    const { ceiling: _was, ...rest } = card;
+    const empty = next.exempt === undefined && next.ceilingUsd === undefined && (next.grants?.length ?? 0) === 0;
+    await this.store.updateTask(id, { card: empty ? rest : { ...rest, ceiling: next } });
+    await this.log(id, "budget.set", { exempt: next.exempt === true, ceilingUsd: next.ceilingUsd ?? null, request: input });
+    return this.get(id);
+  }
+
   /** A person asks the open escalated gate to wait (`hold`), or to go back to the clock, which then counts its wait afresh. A gate with no automatic answer has nothing to hold. */
   async holdGate(id: string, hold: boolean): Promise<TaskRow> {
     const before = await this.get(id);
@@ -3864,9 +3900,14 @@ export class Pipeline {
     for (const event of await this.store.findFinishedEvents(id)) {
       if (event.payload.stage !== "implementing") continue;
       const ledger = Ledger.safeParse(objectOf(event.payload.detail)?.ledger);
-      if (ledger.success) return ledger.data;
+      if (ledger.success) return foldLanded(ledger.data, await this.landedRows(id, event.at));
     }
-    return null;
+    return foldLanded(null, await this.landedRows(id));
+  }
+
+  /** The machine's rows of what parallel writers landed on the card's branch (RFC 0014), oldest first; `since` keeps those after a run's finish row, whose ledger already holds the earlier ones. */
+  private async landedRows(id: string, since?: Date): Promise<Record<string, unknown>[]> {
+    return (await this.store.listEvents(id)).filter((e) => e.kind === "build.writer" && (since === undefined || e.at > since)).map((e) => e.payload);
   }
 
   /** The card's numbers: the branch's diff after a writable pass, tests passed/total after verifying. */
@@ -4107,6 +4148,8 @@ export class Pipeline {
         if (typeof path === "string" && path) paths.add(path);
       }
     }
+    // What a parallel writer declared, when its commits landed: no finish row of its own carries it.
+    for (const payload of await this.landedRows(id)) for (const path of landedOutOfMap(payload)) paths.add(path);
     return [...paths];
   }
 
@@ -4304,6 +4347,7 @@ export class Pipeline {
       const planChangedSinceTests = testsCommit && stage === "implementing" ? await this.planChangedSinceTestsOf(id) : false;
       const unlockedTests = stage === "implementing" ? await this.unlockedTestsOf(id) : [];
       const acceptedOutOfMap = stage === "implementing" ? await this.acceptedOutOfMapOf(id) : [];
+      const passedBuildCommit = stage === "implementing" ? (await this.store.listStageRuns(id)).findLast((r) => r.stage === "implementing" && r.outcome === "pass" && r.outputCommit)?.outputCommit : undefined;
       const firstInputCommit = stage === "implementing" && task.route === "feature" ? await this.firstInputCommitOf(id) : undefined;
       // The entry contract of Build: the feature route builds only from what Plan hands over; what is missing goes back to the planner (once per card), then to a person.
       const entry = stage === "implementing" && task.route === "feature" && !resume ? buildEntryOf(approvals, task.record) : null;
@@ -4327,6 +4371,7 @@ export class Pipeline {
         ...(planChangedSinceTests ? { planChangedSinceTests } : {}),
         ...(unlockedTests.length ? { unlockedTests } : {}),
         ...(acceptedOutOfMap.length ? { acceptedOutOfMap } : {}),
+        ...(passedBuildCommit ? { passedBuildCommit } : {}),
         ...(firstInputCommit ? { firstInputCommit } : {}),
         signal,
         ...(resume ? { resume: { container: resume.container, inputCommit: resume.inputCommit, engine: resume.engine } } : {}),

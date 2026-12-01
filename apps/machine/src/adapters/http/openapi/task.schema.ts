@@ -113,6 +113,13 @@ const CardFieldsShape = {
   dependsOn: z.array(z.string()).optional(),
   startWhenReady: z.boolean().optional(),
   riskFloor: z.enum(["low", "medium", "high"]).optional(),
+  ceiling: z
+    .object({
+      exempt: z.boolean().optional(),
+      ceilingUsd: z.number().optional(),
+      grants: z.array(z.object({ at: z.string(), usd: z.number(), spentUsd: z.number(), by: z.literal("person") })).optional(),
+    })
+    .optional(),
   base: z.object({ card: z.string(), branch: z.string() }).optional(),
   related: z.array(z.string()).optional(),
   reviewLinks: ReviewLinksSchema.optional(),
@@ -144,6 +151,7 @@ export const TaskSchema = z
     reason: z.string().nullable(),
     archiveReason: ArchiveReason.nullable(),
     spentUsd: z.number().nullable(),
+    budget: z.object({ ceilingUsd: z.number().nullable(), exempt: z.boolean(), grantedUsd: z.number() }).optional(),
     workedMs: z.number().nullable(),
     diff: z.object({ added: z.number().int(), removed: z.number().int() }).nullable(),
     tests: z.object({ passed: z.number().int(), total: z.number().int() }).nullable(),

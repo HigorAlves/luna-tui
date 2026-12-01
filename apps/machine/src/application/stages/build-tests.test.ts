@@ -8,6 +8,7 @@ import type { SweepOutcome } from "./sweep.ts";
 
 const gate = (requested: Record<string, unknown>): ApprovalRow =>
   ({ id: "a", taskId: "t", kind: "awaiting_approval", requested, decision: "approved", reason: null, response: null, createdAt: new Date(0), decidedAt: new Date(0) }) as ApprovalRow;
+const plan4 = () => gate({ brief: "b", criteria: ["c1"], slices: [], cases: ["one", "two", "three", "four"].map((title) => ({ title, criterion: "c1", approach: "a" })) });
 const v1 = gate({ brief: "b", criteria: ["c1"], slices: [], cases: [{ title: "one", criterion: "c1", approach: "a" }, { title: "two", criterion: "c1", approach: "b" }] });
 const v2 = gate({
   plan: { goal: "g", steps: [], acceptance_criteria: [{ id: "C1", text: "c1" }], out_of_scope: [], assumptions: [], rollback: "r", version: 3 },
@@ -251,6 +252,17 @@ describe("scenarios no red test can be written for (the site card)", () => {
       { id: "S14", title: "No dependency is added", criterion: "c1", criterion_ref: "C1", when: "site/package.json and pnpm-lock.yaml are compared", then: "neither file adds a dependency", approach: "a", layer: "integration" },
       { id: "S24", title: "Each new section shows its heading", criterion: "c1", criterion_ref: "C1", when: "a browser loads the page", then: "each of the four new sections shows its h2 heading", approach: "a", layer: "e2e" },
     ],
+  });
+
+  it("keeps what an earlier round said already holds when a later round's answer does not repeat it", async () => {
+    let round = 0;
+    const f = fakes([{ ...tagged("S1"), untagged: true } as never, tagged("S1")], {
+      runWriter: async () => ({ outcome: "pass", workspace: { branch: "task/x", worktreePath: "/w" }, run: { inputCommit: "base0" }, detail: { scenarioReds: { S1: "FAIL: no section" }, answer: { kind: "done", summary: "s", ...(round++ === 0 ? { holdsToday: [{ scenario: "S14", reason: "no dependency is added today either" }] } : {}) } } }),
+      judgeRed: async () => (round === 1 ? { verdict: "flag", problems: ["fails for another reason"] } : { verdict: "proceed", problems: [] }),
+    });
+    const result = await buildTestsStep(f.deps)(context([sitePlan]));
+    expect(round).toBeGreaterThan(1);
+    expect(result.detail).toMatchObject({ testsStep: { status: "committed", holdsToday: [{ scenario: "S14" }] } });
   });
 
   it("asks no red for a browser scenario, nor for one the writer says already holds, with its reason", async () => {
@@ -510,10 +522,22 @@ describe("Build's tests step", () => {
     expect(f.reviews[1]!.join(" ")).toMatch(/S2/);
   });
 
-  it("escalates on a second miss, discards the working tree and never runs the implementer", async () => {
+  it("goes on while each round leaves fewer scenarios untested, and stops when one leaves as many", async () => {
+    const plan = plan4();
+    const f = fakes([tagged("S1"), tagged("S1", "S2"), tagged("S1", "S2", "S3"), tagged("S1", "S2", "S3", "S4")], {}, [{ S1: "FAIL: a", S2: "FAIL: b", S3: "FAIL: c", S4: "FAIL: d" }]);
+    await buildTestsStep(f.deps)(context([plan]));
+    expect(f.calls.filter((c) => c === "writer")).toHaveLength(4);
+    expect(f.calls).toContain("commit");
+    const stuck = fakes([tagged("S1"), tagged("S1", "S2"), tagged("S1", "S2")]);
+    const result = await buildTestsStep(stuck.deps)(context([plan]));
+    expect(stuck.calls).toEqual(["writer", "writer", "writer"]);
+    expect(result).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringMatching(/S3, S4/) } });
+  });
+
+  it("escalates on a second miss that is no better, keeps the tests that were written and never runs the implementer", async () => {
     const f = fakes([tagged("S1")]);
     const result = await buildTestsStep(f.deps)(context([v1]));
-    expect(f.calls).toEqual(["writer", "writer", "discard"]);
+    expect(f.calls).toEqual(["writer", "writer"]);
     expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "other", reason: expect.stringMatching(/S2/) } });
   });
 
