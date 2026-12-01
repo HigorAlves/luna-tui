@@ -5,6 +5,7 @@
 import type { TaskRoute } from "@hardness/contracts";
 
 import { summarizeChecks, type CheckRunNode, type StatusContextNode } from "../domain/pull-request.ts";
+import { isSelf, selfOf } from "../domain/self.ts";
 import { type GitHub, messageOf } from "./github.ts";
 
 /** What the watch needs to know about a card at `pr_watch`. */
@@ -26,7 +27,7 @@ export interface PrWatchPolicy {
 }
 
 export interface PrWatchOptions {
-  github: Pick<GitHub, "viewer" | "prMerged" | "prFacts" | "prReviews" | "prThreads">;
+  github: Pick<GitHub, "selfLogins" | "prMerged" | "prFacts" | "prReviews" | "prThreads">;
   /** The cards waiting at `pr_watch`. */
   watching: () => Promise<WatchedCard[]>;
   /** Brings the card's workspace to the PR's current head; it runs before a `responded` is sent. When it throws the card stays at `pr_watch` and the key is not spent. */
@@ -46,13 +47,11 @@ const ms = (iso: string | null | undefined): number | null => {
   const t = iso ? Date.parse(iso) : NaN;
   return Number.isNaN(t) ? null : t;
 };
-const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 export class PrWatch {
   private timer: NodeJS.Timeout | undefined;
   private stopped = false;
   private running: Promise<void> | null = null;
-  private me: string | null = null;
   private readonly now: () => Date;
   private readonly warn: (message: string, error?: unknown) => void;
 
@@ -103,11 +102,6 @@ export class PrWatch {
     }
   }
 
-  private async login(): Promise<string> {
-    if (!this.me) this.me = (await this.options.github.viewer("")).login;
-    return this.me;
-  }
-
   private async watch(card: WatchedCard, source: { repo: string; number: number }): Promise<void> {
     const { github } = this.options;
     const state = await github.prMerged(source.repo, source.number);
@@ -138,20 +132,21 @@ export class PrWatch {
     const { github } = this.options;
     const since = card.since.getTime();
     if (card.route === "ci_fix") return summarizeChecks(pr.rollup).state === "failure" ? (pr.headAt ?? since) : null;
-    const me = await this.login();
+    // Asked on each pass and never kept: an account added or removed while the watch runs counts at once. A set that cannot be read skips the card.
+    const me = selfOf(await this.options.github.selfLogins());
     if (card.route === "address") {
-      const times = (await github.prThreads(source.repo, source.number)).flatMap((t) => t.comments.filter((c) => !same(c.author, me)).map((c) => ms(c.at) ?? 0)).filter((t) => t > since);
+      const times = (await github.prThreads(source.repo, source.number)).flatMap((t) => t.comments.filter((c) => !isSelf(me, c.author)).map((c) => ms(c.at) ?? 0)).filter((t) => t > since);
       return times.length > 0 ? Math.max(...times) : null;
     }
     // review: against our latest review of the PR.
-    const ours = (await github.prReviews(source.repo, source.number)).filter((r) => r.author !== null && same(r.author, me)).sort((a, b) => (ms(a.at) ?? 0) - (ms(b.at) ?? 0)).at(-1);
+    const ours = (await github.prReviews(source.repo, source.number)).filter((r) => isSelf(me, r.author)).sort((a, b) => (ms(a.at) ?? 0) - (ms(b.at) ?? 0)).at(-1);
     if (!ours) return pr.headAt !== null && pr.headAt > since ? pr.headAt : null;
     const reviewedAt = ms(ours.at) ?? since;
     const times: number[] = [];
     if (pr.head && ours.commitId && pr.head !== ours.commitId) times.push(pr.headAt ?? reviewedAt);
     for (const thread of await github.prThreads(source.repo, source.number)) {
-      if (!thread.comments[0] || !same(thread.comments[0].author, me)) continue;
-      for (const c of thread.comments) if (!same(c.author, me) && (ms(c.at) ?? 0) > reviewedAt) times.push(ms(c.at)!);
+      if (!thread.comments[0] || !isSelf(me, thread.comments[0].author)) continue;
+      for (const c of thread.comments) if (!isSelf(me, c.author) && (ms(c.at) ?? 0) > reviewedAt) times.push(ms(c.at)!);
     }
     return times.length > 0 ? Math.max(...times) : null;
   }

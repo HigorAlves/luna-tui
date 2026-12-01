@@ -208,6 +208,16 @@ describe("the ship monitor", () => {
     expect(await stranger.run()).toMatchObject({ detail: { merged: { by: "person" } } });
   });
 
+  it("counts no approval while the set of the machine's own logins cannot be read, nor one by any of its accounts", async () => {
+    const due = (selfLogins: () => Promise<string[]>, author: string) => {
+      const prMerged = vi.fn().mockResolvedValueOnce(open).mockResolvedValue(merged);
+      return setup({ selfLogins, prMerged, prReviews: async () => [{ author, state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }] }, { policy: { autoMerge: "medium_when_review_required" } }).run();
+    };
+    expect(await due(async () => ["me", "me-at-work"], "ana")).toMatchObject({ detail: { ready: { head: HEAD } } });
+    expect(await due(async () => ["me", "me-at-work"], "Me-At-Work")).toMatchObject({ detail: { merged: { by: "person" } } });
+    expect(await due(async () => Promise.reject(new Error("401")), "ana")).toMatchObject({ detail: { merged: { by: "person" } } });
+  });
+
   it("under the default, an unreadable rule is manual, unless GitHub said REVIEW_REQUIRED once for this PR (kept on the cursor)", async () => {
     const unreadable = { reviewRule: async () => ({ source: "unreadable" as const, why: "protection not readable (403)" }) };
     const manual = setup({ ...unreadable, prMerged: vi.fn().mockResolvedValueOnce(open).mockResolvedValueOnce(merged) }, { policy: { autoMerge: "medium_when_review_required" } });

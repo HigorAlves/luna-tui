@@ -18,6 +18,7 @@ import type { TaskRow } from "../domain/task.ts";
 import { COMPLIANCE_DIR, type ComplianceDrafts } from "./compliance-drafts.ts";
 import type { GitHub } from "./github.ts";
 import type { VulnRow } from "./vulns.ts";
+import { isSelf, selfOf } from "../domain/self.ts";
 
 const CursorSchema = z.object({ schema: z.literal(1), done: z.string().nullable() });
 const DAY_MS = 86_400_000;
@@ -52,7 +53,7 @@ export interface StatusReportDeps {
   /** `GET /metrics` for a window: the same numbers, read in-process. */
   metrics(since: Date, until: Date): Promise<Metrics>;
   /** The PRs merged in a window, and who the token is (the person whose reviews are counted). */
-  github: Pick<GitHub, "mergedPrs" | "viewer">;
+  github: Pick<GitHub, "mergedPrs" | "selfLogins">;
   incidents: { list(): Promise<Incident[]> };
   vulns: { list(): Promise<VulnRow[]> };
   /** The backlog, ranked by WSJF, best first. */
@@ -225,17 +226,17 @@ export class StatusReport {
     }
   }
 
-  /** The reviews the token's own login left on merged PRs, per week of the four: the PRs the machine can see are the compliance repos' merged ones. */
+  /** The reviews the machine's own logins left on merged PRs, per week of the four: the PRs the machine can see are the compliance repos' merged ones. */
   private async reviewed(weeks: { from: string; to: string }[], bucket: (at: Date | null) => number): Promise<number[]> {
     const counts = [0, 0, 0, 0];
-    const me = (await this.deps.github.viewer("")).login;
+    const me = selfOf(await this.deps.github.selfLogins());
     const since = local(weeks[0]!.from, 0, 0, 0, 0).toISOString();
     const until = local(weeks[3]!.to, 23, 59, 59, 999).toISOString();
     for (const repo of await this.deps.repos()) {
       try {
         for (const pr of await this.deps.github.mergedPrs(repo, since, until)) {
           for (const r of pr.reviews) {
-            const i = r.author === me && r.state !== "PENDING" && r.submittedAt ? bucket(new Date(r.submittedAt)) : -1;
+            const i = isSelf(me, r.author) && r.state !== "PENDING" && r.submittedAt ? bucket(new Date(r.submittedAt)) : -1;
             if (i >= 0) counts[i]!++;
           }
         }

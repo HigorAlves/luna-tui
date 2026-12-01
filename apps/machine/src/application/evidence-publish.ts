@@ -16,6 +16,7 @@ import { type EvidenceStorage, localStorage } from "./evidence-storage.ts";
 import { truthName, writeTruthFile } from "./ground-truth.ts";
 import { type TruthSink, e2eCompareTruth } from "./decision-truth.ts";
 import { emptyCursor, loadCursor, saveCursor } from "./ship-cursor.ts";
+import { isSelf, readSelf, selfOf } from "../domain/self.ts";
 import { packComplete, repairPack } from "../domain/evidence-pack.ts";
 import { MAX_MEDIA_BYTES } from "./evidence-store.ts";
 import { type GitHub, GitHubError } from "./github.ts";
@@ -53,6 +54,8 @@ export interface PublishInput {
   storage?: EvidenceStorage;
   /** The card's repository: `publishChosen` reads its `evidence.storage`. */
   repoPath?: string | null;
+  /** The comment this card's pack was written to before: found by id even when the account that wrote it is gone. */
+  commentId?: number;
   /** A person approved the preview gate: an image nobody read (`scanned: false`) may then be uploaded. */
   approved?: boolean;
 }
@@ -60,6 +63,8 @@ export interface PublishInput {
 export interface Published {
   pack: EvidencePack;
   comment: "created" | "updated" | "skipped";
+  /** The comment the pack is in now. */
+  commentId?: number;
   /** Whether the PR body got the section; `skipped` when the body left no room for it (the comment still carries the pack). */
   body?: "written" | "skipped";
   assets: number;
@@ -92,7 +97,7 @@ async function uploadable(path: string, localDir: string, kind: string): Promise
   }
 }
 
-export const publishEvidence: PublishEvidence = async ({ github, slug, number, taskId, pack, localDir, storage: chosen, approved = false }) => {
+export const publishEvidence: PublishEvidence = async ({ github, slug, number, taskId, pack, localDir, storage: chosen, approved = false, commentId: knownId }) => {
   const storage = chosen ?? releaseAssetStorage(github);
   const notes: string[] = [];
   const files = new Map<number, { real: string; data?: Buffer }>();
@@ -171,13 +176,27 @@ export const publishEvidence: PublishEvidence = async ({ github, slug, number, t
     body = "written";
   }
 
-  // The comment: ours is the one the token's own user wrote with the marker; anyone else's marker is just text.
+  // The comment: ours is the one with the marker that this card wrote before (its id), or that one of the machine's own logins wrote; anyone else's marker is
+  // just text. The repository may have changed account since, so the account it uses now comes first, then any other of ours.
   const comment = renderEvidenceComment(published);
-  const me = await github.viewer(slug).then((v) => v.login, () => null);
-  const found = me === null ? undefined : (await github.listPrComments(slug, number)).find((c) => c.author === me && c.body.includes(COMMENT_MARKER));
-  if (found) await github.updateComment(slug, found.id, comment);
-  else await github.commentOnIssue(slug, number, comment);
-  return { pack: published, comment: found ? "updated" : "created", body, assets: [...fresh].filter((i) => urls.has(i)).length, notes };
+  const self = await readSelf(github);
+  const marked = self || knownId !== undefined ? (await github.listPrComments(slug, number)).filter((c) => c.body.includes(COMMENT_MARKER)) : [];
+  const account = self ? await github.viewer(slug).then((v) => selfOf([v.login]), () => null) : null;
+  const found = marked.find((c) => account && isSelf(account, c.author)) ?? marked.find((c) => c.id === knownId) ?? marked.find((c) => self && isSelf(self, c.author));
+  let commentId = found?.id;
+  if (found) {
+    try {
+      await github.updateComment(slug, found.id, comment);
+    } catch (error) {
+      // An account may not edit another account's comment: the pack goes into a comment of its own.
+      const another = !(account && isSelf(account, found.author));
+      if (!another || !(error instanceof GitHubError) || (error.status !== 403 && error.status !== 404)) throw error;
+      commentId = undefined;
+    }
+  }
+  const updated = commentId !== undefined;
+  if (!updated) commentId = Number((await github.commentOnIssue(slug, number, comment)).id) || undefined;
+  return { pack: published, comment: updated ? "updated" : "created", ...(commentId !== undefined ? { commentId } : {}), body, assets: [...fresh].filter((i) => urls.has(i)).length, notes };
 };
 
 /** `publishEvidence` on the target the repository chose (`evidence.storage`: `release_asset`, the default, or `local`). */
@@ -227,7 +246,7 @@ export async function publishAndReady(deps: ReadyDeps, input: { task: { id: stri
       edited = { sha, bytes: Math.min(current.length, 60_000) };
     }
   }
-  const done = await deps.publish({ github: deps.github, slug, number, taskId: task.id, pack, localDir: deps.localDir(task.id, pack.commitSha), repoPath: task.repoPath, approved });
+  const done = await deps.publish({ github: deps.github, slug, number, taskId: task.id, pack, localDir: deps.localDir(task.id, pack.commitSha), repoPath: task.repoPath, approved, ...(before?.evidenceComment !== undefined ? { commentId: before.evidenceComment } : {}) });
   // With no token behind the port nothing was published: no cursor, no ready.
   if (done.comment === "skipped") return { published: false, reason: "GitHub is not reachable with a token", pack };
   // The pack carries the fact that it is on the PR: the board reads it, not the media's links (a text-only pack has none).
@@ -237,7 +256,7 @@ export async function publishAndReady(deps: ReadyDeps, input: { task: { id: stri
     const cursor = (await loadCursor(deps.stateDir, task.id)) ?? emptyCursor({ slug, number });
     const section = sectionOf((await deps.github.prFacts(slug, number).catch(() => null))?.body ?? "");
     const { validity, ...rest } = cursor;
-    await saveCursor(deps.stateDir, task.id, { ...rest, pr: { slug, number }, published: { sha: pack.commitSha }, ...(section !== null ? { publishedSection: sha256(section) } : {}) });
+    await saveCursor(deps.stateDir, task.id, { ...rest, pr: { slug, number }, published: { sha: pack.commitSha }, ...(section !== null ? { publishedSection: sha256(section) } : {}), ...(done.commentId !== undefined ? { evidenceComment: done.commentId } : {}) });
     // The browser run was repeated after a fix: did a scenario's result change? Taught once, then forgotten.
     if (validity && deps.truth) {
       const derived = e2eCompareTruth(validity.before, Object.fromEntries(done.pack.scenarios.map((s, i) => [`s${i + 1}`, s.result])));

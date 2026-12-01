@@ -19,6 +19,7 @@ import { shipEvents } from "../../domain/ship-events.ts";
 import { ownerApprovals, parseCodeownersChecked, requiredOwners } from "../../domain/codeowners.ts";
 import { MAX_DEPENDENCIES, type MergeReadinessInput, blockersText, inFreeze, mergeReadiness, parseDependencies } from "../../domain/merge-readiness.ts";
 import { STACK_REBASES_MAX, type StackFacts, mergedIntoOther } from "../stack.ts";
+import { type Self, isSelf, readSelf, selfOf } from "../../domain/self.ts";
 import { type ReviewRequirement, type ReviewRule, approvedOnHead, approversOnHead, objectionOnPr, reviewRequirement } from "../../domain/review-rule.ts";
 import { fromGraphQl } from "../../domain/pull-request.ts";
 import { type GitHub, type PrActivity, type PrReview, messageOf } from "../github.ts";
@@ -209,8 +210,8 @@ export async function readShipFacts(deps: ShipFactsDeps, context: StageContext, 
     codeownersError = messageOf(error);
   }
   const owners = await (codeownersError ? Promise.reject(new Error(codeownersError)) : ownersOf(codeownersText)).catch((error: unknown) => ({ missing: [], unresolved: [`CODEOWNERS could not be checked: ${messageOf(error)}`] }));
-  // The token's own login: an approval or an objection by it is never a look. Unreadable: no approval counts (fail closed).
-  const me = (await deps.github.viewer(slug).catch(() => null))?.login ?? null;
+  // The machine's own logins: an approval or an objection by one of them is never a look. A set that cannot be read: no approval counts (fail closed).
+  const me = await readSelf(deps.github);
   const reviewList = await reviewsOf().catch(() => []);
   const packStale = cursor.unstacked !== undefined && pack !== null && !(Date.parse(pack.at) > Date.parse(cursor.unstacked.at));
   const onHead = approvedOnHead(reviewList, head, me);
@@ -352,8 +353,8 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       };
     };
     type Facts = ReturnType<typeof fromGraphQl>;
-    let me: string | null = null;
-    const login = async () => (me ??= (await deps.github.viewer(slug)).login.toLowerCase());
+    let me: Self | null = null;
+    const self = async () => (me ??= selfOf(await deps.github.selfLogins()));
     const settle = () => settleDecisions(deps, task.id, cursor, slug, number);
     const fixDeps = (): FixDeps => ({ github: deps.github, loop: deps.loop!, policies: deps.policies, evidence: deps.evidence, stateDir: deps.stateDir, ...(deps.buildTests ? { buildTests: deps.buildTests } : {}) });
     const runOf = () => deps.loop?.exec ?? realExec;
@@ -409,7 +410,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
 
     /** A review comment becomes a question to answer, a change to make (handed back, to be fixed with the rest of its review) or a person's call. */
     const handleComment = async (a: PrActivity, pack: EvidencePack | null): Promise<Outcome> => {
-      const mine = await login();
+      const mine = await self();
       const author = (a.actor ?? "ghost").toLowerCase();
       const open = await deps.github.prThreads(slug, number);
       let found = open.find((t) => t.comments.some((c) => c.body === a.body && c.at === a.at && c.author.toLowerCase() === author));
@@ -422,7 +423,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       found ??= { id: a.id, path: null, line: null, comments: [{ author: a.actor ?? "ghost", body: a.body, at: a.at, association: a.association }] };
       // Only the repository's own people (and the machine's own replies) can instruct: a comment from anyone else, or with an association GitHub did
       // not give, never reaches the fix agent or the re-plan, and reaches the reader and the decisions only inside a block marked as untrusted data.
-      const trustedComment = (c: { author: string; association?: string | null }) => c.author.toLowerCase() === mine || TRUSTED.has(c.association ?? "");
+      const trustedComment = (c: { author: string; association?: string | null }) => isSelf(mine, c.author) || TRUSTED.has(c.association ?? "");
       const instructable = { ...found, comments: found.comments.filter(trustedComment) };
       const thread: Thread = { id: found.id, path: found.path, line: found.line, comments: instructable.comments.slice(-50).map((c) => ({ author: c.author, body: c.body.slice(0, 4000), at: c.at })) };
       const shown: Thread = {
@@ -432,7 +433,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const caps = await limits();
       const answered = Object.values(cursor.threads).reduce((sum, t) => sum + t.replies, 0);
       if (answered >= caps.max_replies) return capped(`${caps.max_replies} questions answered on this PR: ${quoted(thread)}`, "max_replies");
-      const myReplies = Math.max(found.comments.filter((c) => c.author.toLowerCase() === mine).length, cursor.threads[thread.id]?.replies ?? 0);
+      const myReplies = Math.max(found.comments.filter((c) => isSelf(mine, c.author)).length, cursor.threads[thread.id]?.replies ?? 0);
       if (myReplies >= 2) return { result: escalated(`third round trip on ${thread.path ?? "the PR"}: ${quoted(thread)}`, "other", { fault: "change", options: [BY_HAND] }), unread: true };
       const reads = cursor.reads ?? 0;
       // An item that comes back with a memo was read once already: its second reading is not another read of the PR.
@@ -584,7 +585,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
 
     /** One review event: classified, then acted on. */
     const handleActivity = async (a: PrActivity, pack: EvidencePack | null): Promise<Outcome> => {
-      if (a.actor !== null && a.actor.toLowerCase() === (await login())) return {};
+      if (isSelf(await self(), a.actor)) return {};
       // Only the repo's own people drive a reply or a fix; a stranger's comment is noted and left, never an escalation (it must not page anyone).
       if (!TRUSTED.has(a.association ?? "")) {
         await note(`skipped a ${a.kind} from ${a.actor ?? "ghost"}: not a collaborator`);
