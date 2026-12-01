@@ -74,8 +74,7 @@ export class PrWatch {
     if (this.started) return;
     this.started = true;
     const generation = ++this.generation;
-    // The account may be another one than at the last stop.
-    this.me = null;
+    this.forget();
     const run = () => {
       void this.tick()
         .catch((error: unknown) => this.warn("pr watch: tick failed", error))
@@ -86,6 +85,11 @@ export class PrWatch {
         });
     };
     run();
+  }
+
+  /** The account may be another one now. */
+  forget(): void {
+    this.me = null;
   }
 
   stop(): void {

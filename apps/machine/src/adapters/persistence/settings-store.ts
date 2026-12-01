@@ -1,22 +1,22 @@
 // The settings areas in Postgres. A write names the rev it was made on, so of two at once one is refused.
-import type { AreaSettings, SettingsArea } from "@hardness/contracts";
+import type { SettingsArea } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import type { SettingsStore } from "../../application/settings.ts";
+import type { SettingsStore, StoredArea } from "../../application/settings.ts";
 
 interface Row {
   area: SettingsArea;
   rev: number;
-  enabled: boolean;
+  enabled: boolean | null;
   values: Record<string, unknown>;
 }
-const toArea = (row: Row): AreaSettings => ({ area: row.area, rev: row.rev, enabled: row.enabled, values: row.values });
+const toArea = (row: Row): StoredArea => ({ area: row.area, rev: row.rev, enabled: row.enabled, values: row.values });
 
 export function pgSettings(db: Pick<DataSource, "query">): SettingsStore {
   return {
     all: async () => ((await db.query(`select area, rev, enabled, "values" from settings order by area`)) as Row[]).map(toArea),
     seed: async (areas) => {
-      for (const { area, enabled } of areas) await db.query(`insert into settings (area, enabled) values ($1, $2) on conflict (area) do nothing`, [area, enabled]);
+      for (const { area, enabled } of areas) await db.query(`insert into settings (area, enabled) values ($1, $2) on conflict (area) do update set enabled = excluded.enabled, rev = settings.rev + 1, updated_at = now() where settings.enabled is null`, [area, enabled]);
     },
     write: async (area, rev, next) => {
       if (rev === 0) {

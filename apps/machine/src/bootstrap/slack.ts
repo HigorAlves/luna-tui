@@ -93,6 +93,8 @@ export function buildSlack(m: Machine): Pick<Machine, "slackStore" | "slackSende
       linkedTo: (id) => slackStore.itemsLinkedTo(id),
     }),
   });
+  // Built stopped: nothing is triaged before its loop starts, though a person refreshes the list of an area that is off.
+  slackInbox.stop();
   // Outbound updates of a card (status, questions, the shipped summary) wait as drafts on the thread it came from; the machine posts by itself only
   // for a repository whose luna.yaml sets `conversation.auto: on`. Built here, once the store and the drafts exist.
   m.replies = new ThreadReplies({

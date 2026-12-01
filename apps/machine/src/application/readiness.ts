@@ -21,11 +21,16 @@ export function readinessProblems(state: Readiness): string[] {
     problems.push("no GitHub token: GH_TOKEN is empty in the machine, so git can push no card. Start it with `pnpm start` (a bare `docker compose up` passes neither the token nor the git identity)");
   }
   if (state.github === null) problems.push("no GitHub credential for the API, so no card can open a PR: set GH_TOKEN, or store one (POST /settings/credentials)");
-  else if (state.github === "store" && state.gitToken) problems.push("git still pushes with GH_TOKEN, while the API uses the stored GitHub credential: they may be two accounts");
   if (state.githubUndecided) problems.push("the github settings area is undecided, so no PR is polled and no issue is taken in: start the machine with GH_TOKEN, or turn it on (PATCH /settings/github with If-Match: 0)");
   if (!state.identity) {
     problems.push("git has no identity: LUNA_GIT_NAME and LUNA_GIT_EMAIL were not passed to the machine, so no card can commit. Start it with `pnpm start`, or set both");
   }
   if (state.stubReason) problems.push(`every stage is a stub: ${state.stubReason}`);
   return problems;
+}
+
+/** What a person should know of a machine that does its job: shown on `GET /health` beside either answer, never a reason for a 503. */
+export function readinessNotes({ gitToken, apiToken }: { gitToken: string | null; apiToken: string | null }): string[] {
+  // Two tokens may still be one account: only that they differ is known.
+  return gitToken && apiToken && gitToken !== apiToken ? ["git pushes with GH_TOKEN and the GitHub API is called with the stored credential: they hold different tokens, so they may be two accounts"] : [];
 }

@@ -24,7 +24,7 @@ export async function fullOpenApiDocument(): Promise<Record<string, unknown>> {
     stubs: new StubStages(), pulls: unused, prDesk: unused, prTasks: unused, taskDiff: unused, slack: unused, jira: unused, mcp: unused, runs: unused, configProofs: unused,
     watcher: unused, reposDir: unused, policies: unused, qaImage: true, sla: unused, shipView: unused, slaAll: unused, credentials: unused, engineBudgets: unused,
     repoSignals: unused, knownRepos: unused, chatRepos: unused, clock: unused, problems: unused, sandboxPolicy: unused, tracing: unused,
-    about: unused,
+    about: unused, notes: unused,
     areas: buildAreas(unusedMachine()),
   };
   const app = createApp(everything);

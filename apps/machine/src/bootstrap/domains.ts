@@ -50,13 +50,17 @@ export function dailyAt({ hour, minute }: { hour: number; minute: number }, post
   return { start: schedule, stop: () => clearTimeout(timer) };
 }
 
+/** How long until a service that could not be reached is asked again who a credential is. */
+const FILL_AGAIN_MS = MINUTE_MS;
+
 /** A poller that is built once and started and stopped as often as its domain is: what it remembers stays. */
-const poller = <T extends { start(): void; stop(): void; settled(): Promise<void>; fence: Fence }>(name: string, loop: T, ready?: () => boolean): DomainLoop => ({
+const poller = <T extends { start(): void; stop(): void; settled(): Promise<void>; fence: Fence; forget?(): void }>(name: string, loop: T, ready?: () => boolean): DomainLoop => ({
   name,
   start: () => loop.start(),
   stop: () => loop.stop(),
   settled: () => loop.settled(),
   fence: loop.fence,
+  forget: () => loop.forget?.(),
   ...(ready ? { ready } : {}),
 });
 
@@ -130,14 +134,29 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
     site = m.live.jiraSite();
     m.jiraSync.fence.renew();
   };
-  const fill = (kind: CredentialKind) => void m.serviceCredentials.fill(kind).catch((error: unknown) => console.warn(`credentials: ${kind} could not be asked who it is`, error));
+  const again = new Map<CredentialKind, NodeJS.Timeout>();
+  let stopped = false;
+  /** Who the credential is: asked again after a while when the service could not be reached, as long as the area is on. */
+  const fill = (kind: CredentialKind): void => {
+    clearTimeout(again.get(kind));
+    if (stopped || !m.settings.enabled(kind)) return;
+    void m.serviceCredentials.fill(kind).then(
+      (asked) => {
+        if (asked !== "again" || stopped) return;
+        const timer = setTimeout(() => fill(kind), FILL_AGAIN_MS);
+        timer.unref();
+        again.set(kind, timer);
+      },
+      (error: unknown) => console.warn(`credentials: ${kind} could not be asked who it is`, error),
+    );
+  };
   const off = hotSwap({ settings: m.settings, credentials: m.serviceCredentials, live: { stale: m.live.stale, apply }, loops, publish: (message) => m.bus.publish(message), fill });
   const all = Object.entries(loops);
   return {
     start: async () => {
       for (const [kind, domain] of all) {
         await domain.reconcile();
-        if (m.settings.enabled(kind as CredentialKind)) fill(kind as CredentialKind);
+        fill(kind as CredentialKind);
         const why = m.settings.enabled(kind as CredentialKind) ? "no credential, or turned off in the environment" : m.settings.undecided().includes(kind as CredentialKind) ? `undecided until a credential is there, or PATCH /settings/${kind}` : `off in its settings (PATCH /settings/${kind})`;
         console.log(domain.names.length > 0 ? `${kind}: ${domain.names.join(", ")} running` : `${kind}: no loop runs, ${why}`);
       }
@@ -145,6 +164,8 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
     },
     running: () => ({ github: loops.github.names, jira: loops.jira.names, slack: loops.slack.names }),
     stop: async () => {
+      stopped = true;
+      for (const timer of again.values()) clearTimeout(timer);
       off();
       await Promise.all(all.map(([, domain]) => domain.close()));
     },

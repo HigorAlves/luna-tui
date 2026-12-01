@@ -3,12 +3,15 @@
 import { type AreaSettings, SETTINGS_AREAS, type SettingsArea } from "@hardness/contracts";
 import { z } from "zod";
 
+/** An area as it is kept: `enabled` is null while nobody has decided it. */
+export type StoredArea = Omit<AreaSettings, "enabled"> & { enabled: boolean | null };
+
 export interface SettingsStore {
-  all(): Promise<AreaSettings[]>;
-  /** Makes the areas that are not there yet, at rev 1; one that is there stays as it is. */
+  all(): Promise<StoredArea[]>;
+  /** Decides the areas that nobody has: one that is not there is made, at rev 1, and one with values alone goes up by one. One that is decided stays as it is. */
   seed(areas: Array<{ area: SettingsArea; enabled: boolean }>): Promise<void>;
   /** Writes only when the area is still at `rev`, and answers it at the next one; null when it moved. An area that is not there yet is at rev 0. */
-  write(area: SettingsArea, rev: number, next: { enabled: boolean; values: Record<string, unknown> }): Promise<AreaSettings | null>;
+  write(area: SettingsArea, rev: number, next: { enabled: boolean | null; values: Record<string, unknown> }): Promise<StoredArea | null>;
 }
 
 /** What an area's values may hold. An area with none registered (B1 freezes the envelope only) takes an empty `values` and nothing else. */
@@ -42,17 +45,17 @@ export interface SettingsPort {
   onChange(listener: () => void): () => void;
 }
 
-const undecided = (area: SettingsArea): AreaSettings => ({ area, rev: 0, enabled: false, values: {} });
+const undecided = (area: SettingsArea): StoredArea => ({ area, rev: 0, enabled: null, values: {} });
 
 export class Settings {
-  private readonly areas = new Map<SettingsArea, AreaSettings>();
+  private readonly areas = new Map<SettingsArea, StoredArea>();
   private readonly shapes = new Map<SettingsArea, AreaValues>();
   private readonly listeners = new Set<Listener>();
 
   constructor(private readonly store: SettingsStore) {}
 
   /** Reads every area. `decide` says what an area that is not there yet starts as: on or off, or null while it cannot be told, and then it is asked again
-   *  at the next boot. An undecided area is off, at rev 0; a person's PATCH decides it. */
+   *  at the next boot. An undecided area is off (at rev 0 while nothing was written to it); a PATCH of `enabled` decides it, and one of `values` does not. */
   async open(decide: (area: SettingsArea) => boolean | null): Promise<void> {
     const decided = SETTINGS_AREAS.flatMap((area) => {
       const enabled = decide(area);
@@ -64,7 +67,7 @@ export class Settings {
 
   /** The areas that nobody has decided yet. */
   undecided(): SettingsArea[] {
-    return SETTINGS_AREAS.filter((area) => !this.areas.has(area));
+    return SETTINGS_AREAS.filter((area) => (this.areas.get(area)?.enabled ?? null) === null);
   }
 
   /** Said once by the area's own factory, before the API serves. */
@@ -83,7 +86,8 @@ export class Settings {
   }
 
   get(area: SettingsArea): AreaSettings {
-    const stored = this.areas.get(area) ?? undecided(area);
+    const kept = this.areas.get(area) ?? undecided(area);
+    const stored: AreaSettings = { ...kept, enabled: kept.enabled ?? false };
     const read = this.shapes.get(area)?.read;
     return read ? { ...stored, values: read(stored.values) } : stored;
   }
@@ -101,7 +105,7 @@ export class Settings {
       read: async () => this.get(area),
       write: async (values, rev) => {
         try {
-          await this.put(area, rev, { enabled: this.enabled(area), values });
+          await this.put(area, rev, { enabled: this.areas.get(area)?.enabled ?? null, values });
           return true;
         } catch (error) {
           if (error instanceof StaleRevError) return false;
@@ -112,7 +116,7 @@ export class Settings {
     };
   }
 
-  private async put(area: SettingsArea, rev: number, next: { enabled: boolean; values: Record<string, unknown> }): Promise<void> {
+  private async put(area: SettingsArea, rev: number, next: { enabled: boolean | null; values: Record<string, unknown> }): Promise<void> {
     const before = this.areas.get(area);
     const written = await this.store.write(area, rev, next);
     if (!written) {
@@ -122,7 +126,7 @@ export class Settings {
     this.areas.set(area, written);
     for (const listener of this.listeners) {
       try {
-        await listener({ area, rev: written.rev, enabledChanged: (before?.enabled ?? false) !== written.enabled });
+        await listener({ area, rev: written.rev, enabledChanged: (before?.enabled ?? false) !== (written.enabled ?? false) });
       } catch (error) {
         console.error(`settings: a listener of ${area} failed`, error);
       }

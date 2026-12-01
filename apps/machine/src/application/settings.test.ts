@@ -43,6 +43,22 @@ describe("Settings", () => {
     expect((await open()).enabled("jira")).toBe(true);
   });
 
+  it("values written to an undecided area decide nothing: it stays undecided, and a later boot still decides it", async () => {
+    const settings = await open([], ["slack", "jira"]);
+    settings.define("slack", { patch: (current, part) => ({ ...current, ...(part as object) }) });
+    expect(await settings.port("slack").write({ imported: true }, 0)).toBe(true);
+    expect(settings.get("slack")).toEqual({ area: "slack", rev: 1, enabled: false, values: { imported: true } });
+    expect(await settings.patch("slack", 1, { values: { notes: "x" } })).toMatchObject({ rev: 2, enabled: false });
+    expect(settings.undecided()).toContain("slack");
+    const later = await open(["slack"], ["jira"]);
+    expect(later.get("slack")).toEqual({ area: "slack", rev: 3, enabled: true, values: { imported: true, notes: "x" } });
+    expect(later.undecided()).not.toContain("slack");
+    const off = await open([], ["jira"]);
+    await off.patch("jira", 0, { values: {} });
+    await off.patch("jira", 1, { enabled: false });
+    expect((await open(["jira"])).enabled("jira")).toBe(false);
+  });
+
   it("takes a person's word on an undecided area, made on rev 0, and lets one of two such words through", async () => {
     const [one, two] = [await open([], ["jira"]), await open([], ["jira"])];
     expect(await one.patch("jira", 0, { enabled: false })).toMatchObject({ rev: 1, enabled: false });

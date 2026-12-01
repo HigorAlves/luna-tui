@@ -126,7 +126,12 @@ describe("livePorts", () => {
 describe("a credential replaced under polling", () => {
   /** A GitHub whose answers name the token they were asked with, over the real client. */
   function running() {
-    const { calls, doFetch } = fake((call) => (call.path === "/graphql" ? gate.then(() => json({ data: { viewer: { login: call.authorization.includes(A) ? "a" : "b", organizations: { nodes: [] } }, search: { nodes: [], issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } })) : json([])));
+    // Every call hangs while held, whichever the pass is at then.
+    const { calls, doFetch } = fake(async (call) => {
+      await gate;
+      if (call.path === "/graphql") return json({ data: { viewer: { login: call.authorization.includes(A) ? "a" : "b", organizations: { nodes: [] } }, search: { nodes: [], issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } });
+      return json(call.path.startsWith("/search") ? { total_count: 0, incomplete_results: false, items: [] } : call.path === "/user" ? { id: 1, login: "a" } : []);
+    });
     let open!: () => void;
     let gate: Promise<void> = Promise.resolve();
     return { calls, doFetch, hold: () => void (gate = new Promise((resolve) => (open = resolve))), release: () => open() };

@@ -19,6 +19,19 @@ describe("startAreaLoops", () => {
     expect(said).toEqual(["a: broken did not start"]);
   });
 
+  it("turns an area's loops off together: one that hangs does not make the others wait", async () => {
+    const { log, loop } = recorder();
+    const settings = await testSettings(["jira"]);
+    const hangs = (name: string) => ({ ...loop(name), gate: "jira" as const, settled: () => new Promise(() => {}) });
+    const running = await startAreaLoops([{ id: "x", loops: [hangs("a"), hangs("b"), { ...loop("c"), gate: "jira" as const }] }], settings, undefined, 200);
+    log.length = 0;
+    const at = Date.now();
+    await settings.patch("jira", 1, { enabled: false });
+    expect(log.sort()).toEqual(["stop a", "stop b", "stop c"]);
+    expect(Date.now() - at).toBeLessThan(390);
+    await running.stop();
+  });
+
   it("runs a gated loop only while its settings area is on, and none once stopped", async () => {
     const { log, loop } = recorder();
     const settings = await testSettings(["jira"]);

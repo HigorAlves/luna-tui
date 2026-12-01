@@ -231,11 +231,24 @@ describe("who a credential belongs to", () => {
     expect(told).toEqual([{ id, kind: "github" }]);
   });
 
-  it("that cannot be asked now is a problem on it, and no error", async () => {
-    const { credentials } = setup({ identify: async () => Promise.reject(new CredentialRefused("unreachable", "no")) });
+  it.each(["unreachable", "rate_limited"] as const)("that cannot be asked now (%s) is no problem of the credential: it is asked again", async (code) => {
+    let down = true;
+    const { credentials } = setup({ identify: async () => (down ? Promise.reject(new CredentialRefused(code, "no")) : { identity: { id: 1, login: "ada" }, scopes: [], expiresAt: null }) });
     await credentials.create({ kind: "github", host: "github.com", token: A });
+    expect(await credentials.fill("github")).toBe("again");
+    expect(credentials.list()[0]).toMatchObject({ problem: null, identity: null });
+    down = false;
+    expect(await credentials.fill("github")).toBe("done");
+    expect(credentials.list()[0]?.identity).toMatchObject({ login: "ada" });
+  });
+
+  it("that the service refused is a problem on it, and is not asked again by itself", async () => {
+    let asked = 0;
+    const { credentials } = setup({ identify: async () => (asked++, Promise.reject(new CredentialRefused("unauthorized", "no"))) });
+    await credentials.create({ kind: "github", host: "github.com", token: A });
+    expect(await credentials.fill("github")).toBe("done");
     await credentials.fill("github");
-    expect(credentials.list()[0]?.problem).toEqual({ code: "unreachable", message: "no" });
+    expect([credentials.list()[0]?.problem?.code, asked]).toEqual(["unauthorized", 1]);
   });
 
   it("is told after a test as well", async () => {

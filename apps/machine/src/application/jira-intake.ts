@@ -77,7 +77,8 @@ export class JiraIntake {
   /** When each repo last polled. */
   private readonly lastPoll = new Map<string, number>();
   readonly fence = new Fence();
-  private running: Promise<void> | null = null;
+  /** Repositories a pass is on now: one that hangs is left to itself, and the others are polled. */
+  private readonly busy = new Map<string, Pass>();
   /** Issues a pass is on now: one that hangs past a stop is not taken up beside it by the next run. By address, as two sites may share a key. */
   private readonly taken = new Set<string>();
   /** Issues answered with a brief or a refusal, by address, with the `updated` stamp they had; a changed issue is read again. Kept while the loop is stopped and started. */
@@ -94,20 +95,23 @@ export class JiraIntake {
   /** Checks every minute which repos are due, polls those. Never throws. May be called again after `stop`. */
   start(): void {
     if (this.timer) return;
-    // The account may be another one than at the last stop, and a repository that waits for its turn is asked at once.
-    this.me = null;
-    this.lastPoll.clear();
+    this.forget();
     const tick = () => void this.tick().catch((error: unknown) => console.warn("jira intake: poll failed", error));
     tick();
     this.timer = setInterval(tick, this.options.tickMs ?? DEFAULT_TICK_MS);
     this.timer.unref();
   }
 
+  /** The account may be another one now, and a repository that waits for its turn is asked at once. */
+  forget(): void {
+    this.me = null;
+    this.lastPoll.clear();
+  }
+
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     this.fence.renew();
-    this.running = null;
   }
 
   /** Resolves once every pass under way has ended, those of a run before included. */
@@ -115,17 +119,11 @@ export class JiraIntake {
     while (this.passes.size > 0) await Promise.allSettled([...this.passes]);
   }
 
-  /** One pass: every repo whose `every` has elapsed since its last poll; a pass already running is shared. */
+  /** One pass: every repo whose `every` has elapsed since its last poll and that no pass is on. */
   tick(): Promise<void> {
-    if (!this.running) {
-      const run: Promise<void> = this.pass(this.on()).finally(() => {
-        this.passes.delete(run);
-        if (this.running === run) this.running = null;
-      });
-      this.running = run;
-      this.passes.add(run);
-    }
-    return this.running;
+    const run: Promise<void> = this.pass(this.on()).finally(() => this.passes.delete(run));
+    this.passes.add(run);
+    return run;
   }
 
   private on(): On {
@@ -155,10 +153,14 @@ export class JiraIntake {
       }
       if (!intake) continue;
       if (on.pass.ended) return;
+      // A pass that was stopped does not hold its repository against the next run: what it does now it may not write.
+      const before = this.busy.get(repoPath);
+      if (before && !before.ended) continue;
       const last = this.lastPoll.get(repoPath);
       const now = this.now().getTime();
       if (last !== undefined && now - last < intake.everySecs * 1000) continue;
       this.lastPoll.set(repoPath, now);
+      this.busy.set(repoPath, on.pass);
       try {
         await this.pollRepo(repoPath, intake.jql, comments, scope, route, on);
       } catch (error) {
@@ -169,6 +171,8 @@ export class JiraIntake {
           return;
         }
         console.warn(`jira intake: ${repoPath}: ${messageOf(error)}`);
+      } finally {
+        if (this.busy.get(repoPath) === on.pass) this.busy.delete(repoPath);
       }
     }
   }
@@ -269,7 +273,8 @@ export class JiraIntake {
         ...(issue.reporter ? { reporter: { ...issue.reporter, channel: "jira" } } : {}),
         // The card's classification is triage's: intake's reading only routed a report (and rode into jira_intake as a hint).
       });
-      await on.pipeline.record(task.id, "jira.intake", { key: issue.key, verdict: "ready", reason: answer.reason });
+      // The card is there: its record is kept though the loop was stopped meanwhile. The comment is not: it would be a write to Jira by an area that is off.
+      await this.options.pipeline.record(task.id, "jira.intake", { key: issue.key, verdict: "ready", reason: answer.reason });
       if (comments !== "none") await this.comment(on, issue, `Picked up as task #${task.id.slice(0, 8)} on the Luna board. ${answer.reason}`.trim());
       this.log(`jira intake: ${issue.key} -> task ${task.id}`);
       return;

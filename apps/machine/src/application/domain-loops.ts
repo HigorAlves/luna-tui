@@ -12,8 +12,11 @@ export interface DomainLoop {
   stop(): void | Promise<void>;
   /** Resolves once every pass under way has ended, those of a run before included. Without it, `stop` itself must be the end of them. */
   settled?: () => Promise<unknown>;
+  /** The credential is another one: drops what is known of the account before. Called at a swap whether the loop runs or not, as a person may refresh it. */
+  forget?: () => void;
   /** The fence the loop's passes are taken from (`application/fence.ts`): renewed here at each stop, so the passes before it write nothing more. A loop
-   *  with no fence is not started again before its last pass has ended. A loop that writes to a service or to the board needs one. */
+   *  with no fence is not started again before its last pass has ended. A loop that writes to a service or to the board needs one. The service clients have
+   *  no timeout of their own everywhere: a call may hang for as long as its connection does, so a pass must be able to be left alone. */
   fence?: Pick<Fence, "renew">;
 }
 
@@ -23,10 +26,13 @@ export interface DomainLoopsOptions {
   loops: readonly DomainLoop[];
   /** How long a stop waits for a pass under way. Past it a fenced loop goes on without it, and one with no fence waits by itself. */
   settleMs?: number;
+  /** The same for `close`. */
+  closeMs?: number;
   warn?: (line: string, error: unknown) => void;
 }
 
 const SETTLE_MS = 10_000;
+const CLOSE_MS = 2_000;
 
 export class DomainLoops {
   private readonly running = new Set<DomainLoop>();
@@ -70,18 +76,26 @@ export class DomainLoops {
       await this.settle(were);
       try {
         await change();
+        // Also of a loop that is off: a pass that a person asked for began on the client before.
+        for (const loop of this.options.loops) {
+          loop.fence?.renew();
+          loop.forget?.();
+        }
       } finally {
         for (const loop of this.options.loops) if (this.wanted(loop)) await this.startOne(loop);
       }
     });
   }
 
-  /** Stops everything for good, and waits for nothing: what is waited for now is cut short. */
+  /** Stops everything for good. What is waited for now is cut short; the passes under way get `closeMs` to end, so nothing is called after a stop. */
   close(): Promise<void> {
     this.closed = true;
     this.closing.abort();
     return this.inLine(async () => {
       for (const loop of [...this.running]) await this.stopOne(loop);
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([Promise.allSettled([...this.ends.values()]), new Promise((resolve) => (timer = setTimeout(resolve, this.options.closeMs ?? CLOSE_MS)))]);
+      clearTimeout(timer);
     });
   }
 

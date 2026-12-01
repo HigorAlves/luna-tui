@@ -43,7 +43,7 @@ Jev is the decision model behind `triage_signals`. It is opt-in and metered, unl
 - A new Slack user token drops the app token and the bot token. Send them again in the same request to keep them.
 - These routes answer 401 `token_required` on a machine with no API token.
 
-Until the git credential helper uses the store, git pushes with `GH_TOKEN`. `/health` says when the two can be different accounts.
+Until the git credential helper uses the store, git pushes with `GH_TOKEN`. `/health` has a note when the two hold different tokens. The note does not change its status.
 
 Under compose the store is the Docker volume `credentials`. Only the machine container mounts it. `make down` and `pnpm stop` keep it. `docker compose down -v` and a volume prune delete it.
 
@@ -71,7 +71,7 @@ Each domain has a settings area: `github`, `jira`, `slack`, `tickets`, `planner`
 
 A boot turns on the areas that a credential in the environment served before. `github` and `jira` each also turn on `tickets`. Without that credential the area stays undecided. An undecided area is off, and the next boot looks again. `planner`, `budgets` and `inbox` start off.
 
-A credential that you store over the API turns nothing on. To turn an area on, send `PATCH /settings/<area>` with `{"enabled": true}` and `If-Match: <rev>`. The `rev` of an undecided area is 0.
+A credential that you store over the API turns nothing on. To turn an area on, send `PATCH /settings/<area>` with `{"enabled": true}` and `If-Match: <rev>`. The `rev` of an undecided area is 0 until its values are written. Values alone decide nothing.
 
 ## Environment
 

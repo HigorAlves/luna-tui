@@ -76,8 +76,7 @@ export class JiraWatch {
     if (this.started) return;
     this.started = true;
     const run = ++this.run;
-    // The site may be another one than at the last stop.
-    this.timeZone = undefined;
+    this.forget();
     const poll = () => {
       void this.pollOnce()
         .catch((error: unknown) => this.warn(`jira watch: poll failed: ${messageOf(error)}`))
@@ -88,6 +87,11 @@ export class JiraWatch {
         });
     };
     poll();
+  }
+
+  /** The site may be another one now. */
+  forget(): void {
+    this.timeZone = undefined;
   }
 
   stop(): void {
@@ -154,12 +158,12 @@ export class JiraWatch {
         const next: JiraLink = { ...link, status: issue.status, priority: issue.priority, dueAt: issue.dueAt, issueType: issue.issueType, syncedAt: this.now().toISOString(), timeZone };
         const changed = next.status !== link.status || next.priority !== link.priority || next.dueAt !== link.dueAt || next.issueType !== link.issueType || timeZone !== (link.timeZone ?? null);
         let updated = await pipeline.setJira(task.id, next);
-        pass.check();
+        // From here the task has what Jira says: that is published and recorded though the loop was stopped meanwhile, or nobody would ever tell it.
         if (changed || !task.jira) this.options.publish?.(updated);
-        await tickets?.handle(canonicalTicketOf({ tool: "jira", issue }), updated).catch((error: unknown) => this.warn(`jira watch: ticket events for ${link.key}: ${messageOf(error)}`));
         if (endedInJira(issue.status, issue.statusCategory) && !endedInJira(link.status, null) && next.status !== link.status) {
-          await pipeline.record(task.id, "jira.moved", { status: issue.status, key: link.key });
+          await this.options.pipeline.record(task.id, "jira.moved", { status: issue.status, key: link.key });
         }
+        await tickets?.handle(canonicalTicketOf({ tool: "jira", issue }), updated).catch((error: unknown) => this.warn(`jira watch: ticket events for ${link.key}: ${messageOf(error)}`));
         // The issue answers again: a transition JiraSync could not make last time may go through now.
         if (next.blocked && retryBlocked) {
           await retryBlocked(updated);

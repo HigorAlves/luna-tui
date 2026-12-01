@@ -56,7 +56,10 @@ const ASKS: Partial<Record<TaskState, string>> = {
 const same = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
 
 /** A reaction's own ports: bound to one client, and shut once the writes are off or the fence is renewed (another site). */
-type On = Pick<JiraSyncOptions, "pipeline" | "jira">;
+type On = Pick<JiraSyncOptions, "pipeline" | "jira"> & {
+  /** For what was sent already: its record is kept though the writes are off by then, or it would be sent again. */
+  kept: JiraSyncOptions["pipeline"];
+};
 
 export class JiraSync {
   readonly fence = new Fence();
@@ -111,7 +114,7 @@ export class JiraSync {
     const run = previous
       .then(async () => {
         pass.check();
-        await fn({ pipeline: pass.guard(this.options.pipeline), jira: pass.guard(this.options.jira) });
+        await fn({ pipeline: pass.guard(this.options.pipeline), jira: pass.guard(this.options.jira), kept: this.options.pipeline });
       })
       .catch((error: unknown) => {
         if (!isFenced(error)) console.warn(`jira sync for task ${taskId} failed: ${messageOf(error)}`);
@@ -144,7 +147,7 @@ export class JiraSync {
       if (!parsed.success || policy.comments === "none") return;
       const events = await on.pipeline.events(task.id);
       if (events.some((e) => e.kind === "jira.commented" && e.payload.kind === "shipped")) return;
-      if (await this.comment(on, link, shippedSummary(parsed.data))) await on.pipeline.record(task.id, "jira.commented", { kind: "shipped", number: parsed.data.number });
+      if (await this.comment(on, link, shippedSummary(parsed.data))) await on.kept.record(task.id, "jira.commented", { kind: "shipped", number: parsed.data.number });
       return;
     }
 
@@ -171,7 +174,7 @@ export class JiraSync {
       // The record, not memory, says whether this url was announced: a restart does not repeat it.
       const events = await on.pipeline.events(task.id);
       if (events.some((e) => e.kind === "jira.commented" && e.payload.url === url)) return;
-      if (await this.comment(on, link, `PR opened: ${url}`)) await on.pipeline.record(task.id, "jira.commented", { url });
+      if (await this.comment(on, link, `PR opened: ${url}`)) await on.kept.record(task.id, "jira.commented", { url });
       return;
     }
 
@@ -210,8 +213,8 @@ export class JiraSync {
       if (latest.state !== state && newer && !same(newer, wanted) && transitions.some((t) => same(t.to.name, newer))) return;
       const fields = await this.fields(on, task, policy.fields[state]);
       await jira.transition(link.key, match.id, fields);
-      await pipeline.record(task.id, "jira.transitioned", { from: current, to: match.to.name, ...(fields ? { fields: Object.keys(fields) } : {}) });
-      await pipeline.setJira(task.id, { ...link, status: match.to.name, syncedAt: this.now().toISOString(), blocked: null });
+      await on.kept.record(task.id, "jira.transitioned", { from: current, to: match.to.name, ...(fields ? { fields: Object.keys(fields) } : {}) });
+      await on.kept.setJira(task.id, { ...link, status: match.to.name, syncedAt: this.now().toISOString(), blocked: null });
     } catch (error) {
       if (isFenced(error)) throw error;
       await this.blocked(on, task, link, wanted, current, messageOf(error));

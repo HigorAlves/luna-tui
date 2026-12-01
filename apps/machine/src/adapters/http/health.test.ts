@@ -57,6 +57,16 @@ describe("GET /health", () => {
     expect((await health()).body).not.toHaveProperty("tracing");
   });
 
+  it("shows notes beside a 200, and has no field for them when there are none", async () => {
+    const ask = async (notes: string[]) => {
+      const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+      const response = await createApp({ db, pipeline, bus: new Bus(), problems: () => [], notes: () => notes }).request("/health");
+      return { status: response.status, body: await response.json() };
+    };
+    expect(await ask(["two accounts"])).toMatchObject({ status: 200, body: { ok: true, notes: ["two accounts"] } });
+    expect((await ask([])).body).not.toHaveProperty("notes");
+  });
+
   it("shows the database's identity and the version, on a 200 and on a 503, and goes on without the identity", async () => {
     const ask = async (about: () => Promise<{ instanceId?: string; version: string }>, problems: string[] = []) => {
       const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });

@@ -36,6 +36,7 @@ const policy = {
   sandboxPolicy: MachinePolicySchema.optional(),
   notInForce: z.array(z.string()).optional(),
   tracing: TracingSchema.optional(),
+  notes: z.array(z.string()).optional().openapi({ description: "What a person should know of a machine that does its job; never a reason for a 503" }),
   instanceId: z.string().optional().openapi({ description: "The database's identity: a client that sees another one drops its cursor. Absent while the database cannot be read" }),
   version: z.string().optional().openapi({ example: "v2.1.0-14-g70c48ac0", description: "What this build calls itself" }),
   reposDir: z.string().optional().openapi({ example: "/Users/me/Developer", description: "The repositories folder the machine sees: a clone or a push outside it is refused (`outside_repos`)" }),

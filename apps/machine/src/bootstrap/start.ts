@@ -1,0 +1,27 @@
+// Starts what `buildMachine` built, and stops all of it: once `stop` resolves, nothing calls the database or a service any more.
+import { startAreaLoops } from "./area-loops.ts";
+import type { buildDomains } from "./domains.ts";
+import { startLoops } from "./loops.ts";
+import type { Machine } from "./machine.ts";
+
+export interface Running {
+  stop(): Promise<void>;
+}
+
+/** `beforeClosing` runs once the loops have stopped and before the pipeline does (the server stops listening). */
+export async function startMachine(m: Machine, domains: ReturnType<typeof buildDomains>, options: { beforeClosing?: () => void } = {}): Promise<Running> {
+  const loops = startLoops(m);
+  await domains.start();
+  const areaLoops = await startAreaLoops(m.areas, m.settings);
+  return {
+    stop: async () => {
+      loops.stop();
+      await Promise.all([domains.stop(), areaLoops.stop()]);
+      m.pipeline.stopSupervisor();
+      options.beforeClosing?.();
+      await m.pipeline.shutdown();
+      await m.telemetry.flush();
+      await m.db.destroy();
+    },
+  };
+}

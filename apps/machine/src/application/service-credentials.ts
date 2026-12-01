@@ -216,18 +216,21 @@ export class ServiceCredentials {
     return { ok: true, identity: found.identity, scopes: found.scopes, expiresAt: found.expiresAt ?? credential.expiresAt };
   }
 
-  /** Asks who the credential to use belongs to, when nobody has: once for a secret, whatever the answer. Never throws. */
-  async fill(kind: CredentialKind): Promise<void> {
+  /** Asks who the credential to use belongs to, when nobody has: once for a secret, unless the service could not be reached, and then `again` is worth a try
+   *  later and nothing is kept of it. Never throws. */
+  async fill(kind: CredentialKind): Promise<"done" | "again"> {
     const credential = this.primary(kind);
-    if (!credential || credential.identity !== null || credential.problem !== null || this.filling.has(credential)) return;
+    if (!credential || credential.identity !== null || credential.problem !== null || this.filling.has(credential)) return "done";
     this.filling.add(credential);
     try {
       const found = await this.options.identify(credential).catch((error: unknown) => problemOf(error, (text) => this.redact(text)));
+      if ("code" in found && (found.code === "unreachable" || found.code === "rate_limited")) return "again";
       await this.told(async () => {
         if ("identity" in found) this.learned(credential, found);
         else this.write(credential, { problem: found });
         return [credential, undefined];
       });
+      return "done";
     } finally {
       this.filling.delete(credential);
     }

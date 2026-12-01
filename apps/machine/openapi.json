@@ -15610,6 +15610,13 @@
                     "tracing": {
                       "$ref": "#/components/schemas/Tracing"
                     },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "What a person should know of a machine that does its job; never a reason for a 503"
+                    },
                     "instanceId": {
                       "type": "string",
                       "description": "The database's identity: a client that sees another one drops its cursor. Absent while the database cannot be read"
@@ -15859,6 +15866,13 @@
                     },
                     "tracing": {
                       "$ref": "#/components/schemas/Tracing"
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "What a person should know of a machine that does its job; never a reason for a 503"
                     },
                     "instanceId": {
                       "type": "string",

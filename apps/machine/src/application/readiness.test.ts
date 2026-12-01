@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readinessProblems } from "./readiness.ts";
+import { readinessNotes, readinessProblems } from "./readiness.ts";
 
 const ready = { gitToken: "t", github: "env" as const, githubUndecided: false, identity: { name: "n", email: "e@x" }, stubReason: null };
 
@@ -11,8 +11,16 @@ describe("what keeps the machine from doing its job", () => {
   it("says apart what git pushes with and what the API is called with", () => {
     expect(readinessProblems({ ...ready, github: null })).toEqual([expect.stringMatching(/no GitHub credential.*API/)]);
     expect(readinessProblems({ ...ready, gitToken: null, github: "store" })).toEqual([expect.stringMatching(/GH_TOKEN is empty.*git/)]);
-    expect(readinessProblems({ ...ready, github: "store" })).toEqual([expect.stringMatching(/git still pushes with GH_TOKEN/)]);
     expect(readinessProblems({ ...ready, gitToken: null, github: null })).toHaveLength(2);
+  });
+
+  it("git and the API being two accounts is a note and no problem, and is said only when they hold different tokens", () => {
+    expect(readinessProblems({ ...ready, github: "store" })).toEqual([]);
+    expect(readinessNotes({ gitToken: "a", apiToken: "b" })).toEqual([expect.stringMatching(/git pushes with GH_TOKEN/)]);
+    expect(readinessNotes({ gitToken: "a", apiToken: "a" })).toEqual([]);
+    expect(readinessNotes({ gitToken: null, apiToken: "b" })).toEqual([]);
+    expect(readinessNotes({ gitToken: "a", apiToken: null })).toEqual([]);
+    expect(readinessNotes({ gitToken: "a", apiToken: "b" }).join()).not.toMatch(/\b[ab]\b\s*(and|,)\s*\b[ab]\b/);
   });
 
   it("says that GitHub waits to be decided, and how", () => {

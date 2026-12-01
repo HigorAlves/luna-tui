@@ -8,9 +8,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { type Config, loadConfig } from "../config.ts";
 import { TEST_DATABASE_URL, freshTestDatabase } from "../test/database.ts";
 import { buildApp } from "./api.ts";
-import { startAreaLoops } from "./area-loops.ts";
 import { buildMachine } from "./build.ts";
-import { startLoops } from "./loops.ts";
+import { startMachine } from "./start.ts";
 
 const API = "machine-token-0123456789";
 const OLD = "ghp_old0123456789abcdef";
@@ -65,20 +64,9 @@ async function machine(env: Record<string, string> = {}, options: { keep?: strin
   const { calls, doFetch } = world();
   const { m, domains } = await buildMachine(config, { seams: { fetch: doFetch } });
   const app = buildApp(m);
-  const loops = startLoops(m);
-  await domains.start();
-  const areaLoops = await startAreaLoops(m.areas, m.settings);
-  let stopped = false;
-  const stop = async () => {
-    if (stopped) return;
-    stopped = true;
-    loops.stop();
-    await domains.stop();
-    await areaLoops.stop();
-    m.pipeline.stopSupervisor();
-    await m.pipeline.shutdown();
-    await m.db.destroy();
-  };
+  const running = await startMachine(m, domains);
+  let stopped: Promise<void> | undefined;
+  const stop = () => (stopped ??= running.stop());
   stops.push(stop);
   const call = async (method: string, at: string, body?: unknown, headers: Record<string, string> = {}) => {
     const response = await app.request(at, { method, headers: { host: "127.0.0.1:4317", authorization: `Bearer ${API}`, ...(body ? { "content-type": "application/json" } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
@@ -167,12 +155,38 @@ describe("the machine", () => {
     expect((await call("GET", "/jira/status")).body).toMatchObject({ configured: true, site: "https://other.atlassian.net" });
   });
 
-  it("mounts every area, and stops though a pass is under way", async () => {
-    const { m, stop } = await machine({ GITHUB_TOKEN: OLD });
+  it("says in a note, and not as a problem, that git and the API hold different tokens", async () => {
+    const { call } = await machine({ GITHUB_TOKEN: OLD });
+    expect((await call("GET", "/health")).text).not.toMatch(/git pushes with/);
+    await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: OLD });
+    expect((await call("GET", "/health")).text).not.toMatch(/git pushes with/);
+    await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW });
+    const { body } = await call("GET", "/health");
+    expect(body).toMatchObject({ notes: [expect.stringMatching(/git pushes with/)] });
+    expect(String((body as { problems?: string[] }).problems ?? "")).not.toMatch(/git pushes with/);
+  });
+
+  it("triages no Slack message while the area is off, though a person refreshes the list", async () => {
+    const { m } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789" });
+    await m.settings.patch("slack", 1, { enabled: false });
+    const off = await machine();
+    const queue = (off.m.slackInbox as unknown as { triageQueue: Map<string, unknown>; triaging: unknown });
+    queue.triageQueue.set("C1:1.1", { floor: null, failures: 0, notBefore: 0 });
+    await off.m.slackInbox.pollOnce(true);
+    expect([queue.triaging, queue.triageQueue.size]).toEqual([null, 1]);
+  });
+
+  it("mounts every area, stops though a pass is under way, and calls neither the database nor a service after that", async () => {
+    const { m, stop, calls } = await machine({ GITHUB_TOKEN: OLD, MACHINE_SLACK_USER_TOKEN: "xoxp-env-0123456789", MACHINE_SLACK_SCOPE: "all", ...JIRA });
     expect(m.areas.map((area) => area.id)).toContain("settings");
+    const query = vi.spyOn(m.db, "query");
     const at = Date.now();
     await stop();
     expect(Date.now() - at).toBeLessThan(5_000);
+    const [asked, called] = [query.mock.calls.length, calls.length];
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect([query.mock.calls.length, calls.length]).toEqual([asked, called]);
+    expect(m.db.isInitialized).toBe(false);
     expect(outside).toEqual([]);
   });
 });

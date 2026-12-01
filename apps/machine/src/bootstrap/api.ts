@@ -10,7 +10,7 @@ import { pgRepoSignals } from "../adapters/persistence/repo-signals.ts";
 import { exec } from "../adapters/process/exec.ts";
 import { approveRepoBase } from "../application/approve-base.ts";
 import { ConfigProofs } from "../application/config-proofs.ts";
-import { readinessProblems } from "../application/readiness.ts";
+import { readinessNotes, readinessProblems } from "../application/readiness.ts";
 import { repoHealthOf } from "../application/repo-health.ts";
 import { loadCursor } from "../application/ship-cursor.ts";
 import { shipViewOf } from "../application/ship-view.ts";
@@ -46,6 +46,7 @@ export function buildApp(m: Machine): ReturnType<typeof createApp> {
     sandboxPolicy: config.sandboxPolicy,
     tracing: () => tracingOf(telemetry),
     problems: async () => readinessProblems({ gitToken: config.githubToken, github: m.serviceCredentials.primary("github")?.source ?? null, githubUndecided: m.settings.undecided().includes("github"), identity: await gitIdentity(process.cwd()), stubReason }),
+    notes: () => readinessNotes({ gitToken: config.githubToken, apiToken: m.serviceCredentials.primary("github")?.secrets.token ?? null }),
     approveBase,
     ...(config.economy ? { economy: { port: economy, knownRepos, configOf: async (repo: string) => (await policies.for(repo)).factory.economy } } : {}),
     repoHealth: () =>

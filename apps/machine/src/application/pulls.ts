@@ -179,10 +179,7 @@ export class GitHubPulls implements PullsPort {
     if (this.started) return;
     this.started = true;
     const run = ++this.run;
-    // The account may be another one than at the last stop: nothing read as it is told or reused.
-    this.me = null;
-    this.told = null;
-    this.facts.clear();
+    this.forget();
     const tick = () => {
       void this.pollOnce()
         .catch((error: unknown) => console.warn("github prs: poll failed", error))
@@ -204,6 +201,13 @@ export class GitHubPulls implements PullsPort {
         });
     };
     tickAll();
+  }
+
+  /** The account may be another one now: nothing read as the old one is told or reused. */
+  forget(): void {
+    this.me = null;
+    this.told = null;
+    this.facts.clear();
   }
 
   stop(): void {
