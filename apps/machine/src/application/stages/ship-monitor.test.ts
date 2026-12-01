@@ -11,6 +11,7 @@ import { buildPr } from "../../domain/prbody.ts";
 import { DEFAULT_POLICY, type Policy } from "../../domain/policy.ts";
 import type { PrNode } from "../../domain/pull-request.ts";
 import { type Given, fakeGitHub } from "../../test/github.ts";
+import { Fence } from "../fence.ts";
 import { GitHubError, type GitHub } from "../github.ts";
 import type { GitExec } from "../../adapters/git/worktree.ts";
 import type { StageContext } from "../ports.ts";
@@ -69,7 +70,7 @@ function policyWith(over: (Partial<Policy> & { autoMerge?: "off" | "low" | "medi
 
 function setup(
   answers: Partial<Given> = {},
-  over: { policy?: Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }; pack?: EvidencePack | null; approvals?: StageContext["approvals"]; maxWaitMs?: number; pollMs?: number | null; codeowners?: string | null; abort?: AbortController; loop?: ShipMonitorDeps["loop"]; truth?: ShipMonitorDeps["truth"]; evidence?: Partial<ShipMonitorDeps["evidence"]>; viewer?: boolean; latestFinish?: ShipMonitorDeps["latestFinish"]; freezeSource?: ShipMonitorDeps["freeze"]; buildTests?: ShipMonitorDeps["buildTests"]; onMerged?: ShipMonitorDeps["onMerged"]; stack?: ShipMonitorDeps["stack"]; task?: Record<string, unknown> } = {},
+  over: { policy?: Partial<Policy> & { autoMerge?: "off" | "low" | "medium_when_review_required" | "medium" }; pack?: EvidencePack | null; approvals?: StageContext["approvals"]; maxWaitMs?: number; pollMs?: number | null; codeowners?: string | null; abort?: AbortController; loop?: ShipMonitorDeps["loop"]; truth?: ShipMonitorDeps["truth"]; evidence?: Partial<ShipMonitorDeps["evidence"]>; viewer?: boolean; latestFinish?: ShipMonitorDeps["latestFinish"]; freezeSource?: ShipMonitorDeps["freeze"]; buildTests?: ShipMonitorDeps["buildTests"]; onMerged?: ShipMonitorDeps["onMerged"]; stack?: ShipMonitorDeps["stack"]; task?: Record<string, unknown>; fence?: Fence; enabled?: () => boolean } = {},
 ) {
   const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: false }), prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }], prMerged: async () => open, prFacts: async () => node(), prHeadSha: async () => HEAD, prActivity: async () => [], prFiles: async () => [], mergePr: async () => ({ merged: true as const, sha: null }), ...answers });
   let clock = START.getTime();
@@ -97,6 +98,8 @@ function setup(
     ...(over.freezeSource ? { freeze: over.freezeSource } : {}),
     ...(over.buildTests ? { buildTests: over.buildTests } : {}),
     ...(over.stack ? { stack: over.stack } : {}),
+    ...(over.fence ? { fence: over.fence } : {}),
+    ...(over.enabled ? { enabled: over.enabled } : {}),
   };
   const context = {
     task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1", ...over.task },
@@ -2051,5 +2054,97 @@ describe("a parent that changed or merged (wave 15)", () => {
     await run();
     expect(emitted.filter(([, p]) => p.kind === "stack")).toEqual([]);
     expect(world.rebase).not.toHaveBeenCalled();
+  });
+});
+
+describe("the watch, stopped during a poll (another account, or turned off)", () => {
+  const asQuestion = (fence: Fence, at: "event_class" | "comment_intent" | null) => {
+    let first = true;
+    const decide = vi.fn(async (pack: string, _ship: unknown, _repo: unknown) => {
+      if (first && pack === at) {
+        first = false;
+        fence.renew();
+      }
+      return pack === "event_class" ? { event: { choice: "comment", confidence: 0.95 } } : { intent: { choice: "question", confidence: 0.9 } };
+    });
+    const runPack = vi.fn(async (_p: string, _c: unknown, _e: unknown) => ({ outcome: "pass" as const, detail: { answer: { reply: "Yes.", resolves: false, confidence: 0.9 } } }));
+    return { ...loopWorld(), decide, runPack };
+  };
+  const world = (w: ReturnType<typeof asQuestion>) => ({ ...w, loop: { ...w.loop, decide: w.decide as never, runPack: w.runPack as never } }) as unknown as ReturnType<typeof loopWorld>;
+  const activity = { prActivity: async () => [commentAct()] };
+  const answered = (github: ReturnType<typeof fakeGitHub>) => calls(github, "replyToThread").length;
+
+  it.each(["event_class", "comment_intent"] as const)("during %s: it answers nothing then, asks nobody, and answers once at the next poll", async (at) => {
+    const fence = new Fence();
+    const sleptAt: number[] = [];
+    const w = asQuestion(fence, at);
+    const run = review(world(w), { ...activity, replyToThread: async () => void sleptAt.push(run.slept.length) }, [], { fence });
+    expect(await run.run()).toMatchObject({ outcome: "pass", detail: { merged: {} } });
+    // Not in the poll that was stopped: in the one after the wait.
+    expect(sleptAt).toEqual([1]);
+    expect(run.emitted.filter(([kind]) => kind === "ship.escalated")).toEqual([]);
+    expect((await loadCursor(stateDir, "t1"))!.seen).toEqual(["review_comment:1"]);
+    expect(run.notes.some((n) => /this pass was stopped/.test(n))).toBe(false);
+  });
+
+  it("while an answer is on its way: it is not sent again", async () => {
+    const fence = new Fence();
+    const run = review(world(asQuestion(fence, null)), { ...activity, replyToThread: async () => void fence.renew() }, [], { fence });
+    await run.run();
+    expect(answered(run.github)).toBe(1);
+    expect((await loadCursor(stateDir, "t1"))!.seen).toEqual(["review_comment:1"]);
+  });
+
+  it("keeps what was settled before the stop: the first question of a review is not answered again with the second", async () => {
+    const fence = new Fence();
+    const two = [commentAct({ reviewId: "9" }), commentAct({ id: "review_comment:2", body: "and y?", reviewId: "9" })];
+    let decided = 0;
+    const w = asQuestion(fence, null);
+    w.decide.mockImplementation(async (pack: string) => {
+      if (pack === "event_class" && ++decided === 2) fence.renew();
+      return (pack === "event_class" ? { event: { choice: "comment", confidence: 0.95 } } : { intent: { choice: "question", confidence: 0.9 } }) as never;
+    });
+    const run = review(world(w), { prActivity: async () => two, prThreads: async () => [threadOf(), threadOf({ id: "T2", comments: [{ author: "bo", body: "and y?", at: ACTIVITY_AT, association: "MEMBER" }] })] }, [], { fence });
+    await run.run();
+    expect(calls(run.github, "replyToThread").map((c) => c[2])).toEqual(["T1", "T2"]);
+  });
+
+  it("before a flaky job is re-run: none is, and the next poll spends the one re-run the repository allows", async () => {
+    const fence = new Fence();
+    let first = true;
+    const w = loopWorld({ ciVerdict: { verdict: "flake", summary: "a 504" }, choices: { event_class: "ci_flaky" } });
+    const decide = vi.fn(async (...args: unknown[]) => {
+      if (first) {
+        first = false;
+        fence.renew();
+      }
+      return (w.loop.decide as (...a: unknown[]) => Promise<unknown>)(...args);
+    });
+    let polls = 0;
+    const sleptAt: number[] = [];
+    const watch = setup(
+      { prMerged: async () => (++polls < 3 ? open : merged), prFacts: async () => redNode(), prChecks: async () => failedCheck(), failedRunLog: async () => "504", findPr: async () => ({ number: 3, url: REF.url, isDraft: false }) as never, rerunFailedJobs: async () => void sleptAt.push(watch.slept.length) },
+      { loop: { ...w.loop, decide: decide as never }, evidence: w.evidence, policy: ONE_RERUN, fence },
+    );
+    expect(await watch.run()).toMatchObject({ outcome: "pass" });
+    expect(sleptAt).toEqual([1]);
+    expect((await loadCursor(stateDir, "t1"))!.ciReruns).toBe(1);
+  });
+
+  it("does nothing at all while it is off, and goes on where it was once it is on", async () => {
+    let on = false;
+    let waits = 0;
+    const run = review(world(asQuestion(new Fence(), null)), activity, [], { enabled: () => on || (++waits >= 3 && (on = true)) });
+    await run.run();
+    expect(waits).toBe(3);
+    expect(run.slept.length).toBeGreaterThanOrEqual(2);
+    expect(answered(run.github)).toBe(1);
+  });
+
+  it("ends when the card is aborted while it is off", async () => {
+    const abort = new AbortController();
+    const run = review(world(asQuestion(new Fence(), null)), activity, [], { abort, enabled: () => (abort.abort(), false) });
+    expect(await run.run()).toMatchObject({ outcome: "fail", detail: { error: "aborted" } });
+    expect(run.github.calls).toEqual([]);
   });
 });

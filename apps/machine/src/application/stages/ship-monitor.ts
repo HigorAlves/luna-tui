@@ -19,6 +19,9 @@ import { shipEvents } from "../../domain/ship-events.ts";
 import { ownerApprovals, parseCodeownersChecked, requiredOwners } from "../../domain/codeowners.ts";
 import { MAX_DEPENDENCIES, type MergeReadinessInput, blockersText, inFreeze, mergeReadiness, parseDependencies } from "../../domain/merge-readiness.ts";
 import { STACK_REBASES_MAX, type StackFacts, mergedIntoOther } from "../stack.ts";
+import { Fence, FencedError, isFenced } from "../fence.ts";
+import { onePassOf } from "../routed-github.ts";
+import { TrackedPass } from "../tracked-pass.ts";
 import { type Self, isSelf, readSelf, selfOf } from "../../domain/self.ts";
 import { type ReviewRequirement, type ReviewRule, approvedOnHead, approversOnHead, objectionOnPr, reviewRequirement } from "../../domain/review-rule.ts";
 import { fromGraphQl } from "../../domain/pull-request.ts";
@@ -62,6 +65,10 @@ const TEAM_TTL_MS = 10 * 60_000;
 
 export interface ShipMonitorDeps {
   github: GitHub;
+  /** Renewed when the account changes or the writes are turned off: a poll under way does nothing more, and the next one starts afresh. Absent, the watch's own. */
+  fence?: Fence;
+  /** Whether the watch may act now (its settings area); while it is off nothing is read or written. Absent: yes. */
+  enabled?: () => boolean;
   /** A stacked card's parent, and the default branch: what the checklist's `stack` item reads. Absent, the item is always ok (a card read before the stack existed). */
   stack?: {
     facts: (slug: string, task: StageContext["task"]) => Promise<StackFacts | null>;
@@ -294,6 +301,26 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       deps.log?.(text);
       await context.note?.(text).catch(() => {});
     };
+    const fence = deps.fence ?? new Fence();
+    /** The poll under way: every call that leaves the machine goes through it, so one that was stopped reaches nothing more. Each poll begins its own. */
+    let tracked = new TrackedPass(fence.pass());
+    let gh: GitHub = deps.github;
+    let loop: ReviewLoop | undefined;
+    const begin = () => {
+      tracked = new TrackedPass(fence.pass());
+      gh = tracked.guard(onePassOf(deps.github));
+      const given = deps.loop;
+      loop = given && {
+        ...given,
+        // Read at call time: `decide` is bound late.
+        get decide() {
+          return given.decide ? tracked.call("decide", given.decide) : null;
+        },
+        runPack: tracked.call("runPack", (...args: Parameters<ReviewLoop["runPack"]>) => given.runPack(...args)),
+        ...(given.checks ? { checks: tracked.call("checks", (...args: Parameters<NonNullable<ReviewLoop["checks"]>>) => given.checks!(...args)) } : {}),
+        exec: tracked.git(given.exec ?? realExec),
+      };
+    };
     // Per run, so a member removed from a team stops counting after the TTL.
     const teamCache = new Map<string, { at: number; members: string[] | null }>();
     let cursor: ShipCursor = (await loadCursor(deps.stateDir, task.id)) ?? emptyCursor({ slug, number });
@@ -302,7 +329,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     cursor.lastActivityAt ??= now().toISOString();
     await saveCursor(deps.stateDir, task.id, cursor);
 
-    // ---- The review loop (only with `deps.loop`): activity judged and answered, fixes in place, CI red and conflicts. ----
+    // ---- The review loop (only with `loop`): activity judged and answered, fixes in place, CI red and conflicts. ----
     /** `unread`: nothing was decided about the item (the pack that reads it did not run), so it is not marked seen and is read again when the card goes on. */
     /** A decision that was not made. A pack that could not run stops the card as the environment's and leaves the item unread; one that ran and was not sure is a person's call. */
     const undecided = (judged: Extract<Judged, { ok: false }>, what: string, about: string): Outcome =>
@@ -354,10 +381,10 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     };
     type Facts = ReturnType<typeof fromGraphQl>;
     let me: Self | null = null;
-    const self = async () => (me ??= selfOf(await deps.github.selfLogins()));
-    const settle = () => settleDecisions(deps, task.id, cursor, slug, number);
-    const fixDeps = (): FixDeps => ({ github: deps.github, loop: deps.loop!, policies: deps.policies, evidence: deps.evidence, stateDir: deps.stateDir, ...(deps.buildTests ? { buildTests: deps.buildTests } : {}) });
-    const runOf = () => deps.loop?.exec ?? realExec;
+    const self = async () => (me ??= selfOf(await gh.selfLogins()));
+    const settle = () => settleDecisions({ ...deps, github: gh, ...(deps.truth ? { truth: tracked.guard(deps.truth) } : {}) }, task.id, cursor, slug, number);
+    const fixDeps = (): FixDeps => ({ github: gh, loop: loop!, policies: deps.policies, evidence: deps.evidence, stateDir: deps.stateDir, ...(deps.buildTests ? { buildTests: deps.buildTests } : {}) });
+    const runOf = () => loop?.exec ?? realExec;
     const plain = (text: string, cap: number) => postable(text, cap);
     const slugId = (id: string) => id.replace(/[^A-Za-z0-9]+/g, "-").slice(0, 40);
     const bump = async (id: string, change: { replies?: number; fixRounds?: number }) => {
@@ -412,7 +439,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     const handleComment = async (a: PrActivity, pack: EvidencePack | null): Promise<Outcome> => {
       const mine = await self();
       const author = (a.actor ?? "ghost").toLowerCase();
-      const open = await deps.github.prThreads(slug, number);
+      const open = await gh.prThreads(slug, number);
       let found = open.find((t) => t.comments.some((c) => c.body === a.body && c.at === a.at && c.author.toLowerCase() === author));
       // A conversation comment, or a review's own summary, has no thread: it is answered on the PR itself.
       const topLevel = !found && (a.kind === "comment" || a.kind === "review");
@@ -446,7 +473,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         comment: { thread: shown, pack: { summary: pack?.summary ?? "", scenarios: (pack?.scenarios ?? []).map((s, i) => ({ id: `s${i + 1}`, text: s.text, result: s.result })), howToVerify: pack?.howToVerify ?? "" }, myReplies },
       };
       // The read step: the pack reads the thread against the pack, the plan and the diff before anything is decided. A failed read leaves the reading out.
-      const ran = await deps.loop!.runPack("pr_reply", subContext(context, `read-${slugId(a.id)}`), ship);
+      const ran = await loop!.runPack("pr_reply", subContext(context, `read-${slugId(a.id)}`), ship);
       const read = ran.outcome === "pass" ? PrReplyAnswer.safeParse(ran.detail?.answer) : null;
       const named = read?.success ? (read.data.scenarios ?? []) : [];
       if (read?.success && (read.data.asks || read.data.proposedFix)) ship.comment!.reading = { asks: plain(read.data.asks ?? "", 300), proposedFix: plain(read.data.proposedFix ?? "", 600) };
@@ -461,9 +488,10 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         if (drafted.data.confidence < REPLY_MIN_CONFIDENCE || !text) return { result: escalated(`a question needs a person: the drafted answer is not confident enough: ${quoted(thread)}`, "other", { fault: "unknown", options: [BY_HAND] }) };
         try {
           // A reply never resolves the thread: the reviewer does.
-          if (topLevel) await deps.github.commentOnIssue(slug, number, text);
-          else await deps.github.replyToThread(slug, thread.id, text);
+          if (topLevel) await gh.commentOnIssue(slug, number, text);
+          else await gh.replyToThread(slug, thread.id, text);
         } catch (error) {
+          if (isFenced(error)) throw error;
           if (transientThrow(error)) return { result: transientStop(error, quoted(thread)), unread: true };
           return { result: escalated(`the answer could not be posted: ${postable(messageOf(error), 300)}`, "other", { fault: "unknown", options: [BY_HAND] }) };
         }
@@ -547,7 +575,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       for (const id of out.repliedTo.slice(0, out.replied)) await bump(id, { replies: 1 });
       if (out.note) await note(`a reply could not be posted: ${out.note}`);
       if (out.textNote) await note(out.textNote);
-      if (round.topLevel && out.summary) await deps.github.commentOnIssue(slug, number, postable(out.summary)).catch(() => {});
+      if (round.topLevel && out.summary) await gh.commentOnIssue(slug, number, postable(out.summary)).catch(() => {});
       cursor.published = { sha: out.head };
       if (out.changed) cursor.fixes = [...(cursor.fixes ?? []), { sha: out.head, scope: round.scope, summary: round.summary.slice(0, 300), affected: out.affected ?? [] }].slice(-20);
       await note(out.changed ? `fixed and pushed ${out.head.slice(0, 7)}: ${round.summary}` : `answered without a change: ${round.summary}`);
@@ -625,15 +653,20 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
      * What is settled is returned, to be marked seen: an item that must stay unread (a decision that stopped the card, a ceiling, a failure that was not about it) is not,
      * and neither are the change requests collected before a stop, nor the items after it: they are read again when the card goes on.
      */
-    const handleBatch = async (items: PrActivity[], pack: EvidencePack | null): Promise<{ result?: StageResult; moved?: boolean; settled: string[] }> => {
+    const handleBatch = async (items: PrActivity[], pack: EvidencePack | null): Promise<{ result?: StageResult; moved?: boolean; settled: string[]; fenced?: true }> => {
       const settled: string[] = [];
       const changes: Change[] = [];
+      /** The poll was stopped on the way and nothing was posted about it: it is read again. What was posted is settled, whatever was refused after: never said twice. */
+      const before = () => ({ refused: tracked.refused, posted: tracked.did("replyToThread", "commentOnIssue") });
+      const cutShort = (was: ReturnType<typeof before>) => tracked.refused > was.refused && tracked.did("replyToThread", "commentOnIssue") === was.posted;
       for (const a of items) {
         // A throw about the item escalates once and the item is marked seen: it is not judged again every poll for two weeks. A failure that is not about
         // the item (GitHub or the network failed for a moment) leaves it unread and stops as the environment's: the watch reads it when the card goes on.
+        const was = before();
         const out = await handleActivity(a, pack).catch(
-          (error: unknown): Outcome => (transientThrow(error) ? { result: transientStop(error, `${a.actor ?? "ghost"} ${a.kind}`), unread: true } : { result: escalated(`a review event could not be handled: ${postable(messageOf(error), 300)}`, "other", { fault: "harness", options: [] }) }),
+          (error: unknown): Outcome => isFenced(error) ? { unread: true } : (transientThrow(error) ? { result: transientStop(error, `${a.actor ?? "ghost"} ${a.kind}`), unread: true } : { result: escalated(`a review event could not be handled: ${postable(messageOf(error), 300)}`, "other", { fault: "harness", options: [] }) }),
         );
+        if (cutShort(was)) return { settled, fenced: true };
         if (out.change) {
           changes.push(out.change);
           continue;
@@ -642,14 +675,16 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         if (out.result) return { result: out.result, settled };
       }
       if (changes.length === 0) return { settled };
+      const was = before();
       const fixed = await fixChanges(changes, pack);
+      if (cutShort(was)) return { settled, fenced: true };
       if (!fixed.unread) settled.push(...changes.map((c) => c.item.id));
       return { ...(fixed.result ? { result: fixed.result } : {}), ...(fixed.moved ? { moved: true } : {}), settled };
     };
 
     /** A red CI on the head: the ci_watch pack says what kind of red, then a fix round, one re-run or a person. */
     const watchCi = async (head: string, pack: EvidencePack | null): Promise<Outcome> => {
-      const checks = await deps.github.prChecks(slug, head);
+      const checks = await gh.prChecks(slug, head);
       const failed = failedChecks(checks);
       const runIds = [...new Set(failed.map(ciRunIdOf).filter((id): id is string => Boolean(id)))].sort();
       if (failed.length === 0 || runIds.length === 0) return {};
@@ -664,7 +699,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       await saveCursor(deps.stateDir, task.id, cursor);
       // What kind of red this is: a typed decision on data (the job and the log's tail, flattened by the machine); only three answers are accepted.
       const flat = (text: string) => text.replace(/\s+/g, " ").trim();
-      const detail = await ciContextOf(deps.github, slug, task.branch ?? "", checks, failed);
+      const detail = await ciContextOf(gh, slug, task.branch ?? "", checks, failed);
       const event: ShipContext = { kind: "event", event: { actor: "ci", isBot: true, isMe: false, kind: "ci", state: "failure", body: plain(failed.map((c) => c.name).join(", "), 500), url: null, job: plain(failed[0]!.name, 200), log: flat(detail.logs ?? "").slice(-4000) } };
       const cls = await judgeShip(fixDeps(), "event_class", event, task.repoPath);
       // A red nothing was decided about is read again when the card goes on: its key is forgotten.
@@ -683,7 +718,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         cursor.ciReruns++;
         await saveCursor(deps.stateDir, task.id, cursor);
         try {
-          await deps.github.rerunFailedJobs(slug, runIds[0]!);
+          await gh.rerunFailedJobs(slug, runIds[0]!);
         } catch (error) {
           return { result: escalated(`CI looks like a flake but the re-run failed: ${postable(messageOf(error), 300)}`, "env_broken", { fault: "environment", options: ["run the watch again: the failed jobs are re-run"] }) };
         }
@@ -693,7 +728,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       if (klass === "base_moved") return baseMoved(head, pack);
       if (klass !== "ci_real") return { result: escalated(`a red CI needs a person: ${plain(failed[0]!.name, 120)}`, "other", { fault: "change", failing: plain(failed[0]!.name, 120) }) };
       // A real failure: ci_watch only describes the fix (its findings); its own verdict is not read.
-      const ran = await deps.loop!.runPack("ci_watch", subContext(context, `ci-${slugId(key.slice(0, 12))}-${runIds[0]}`), { ci: detail });
+      const ran = await loop!.runPack("ci_watch", subContext(context, `ci-${slugId(key.slice(0, 12))}-${runIds[0]}`), { ci: detail });
       const answer = ran.detail?.answer && typeof ran.detail.answer === "object" ? (ran.detail.answer as Record<string, unknown>) : {};
       if (ran.outcome !== "pass") return { result: escalated(`CI is red and its cause could not be read: ${plain(String(ran.detail?.error ?? ran.outcome), 300)}`, "other", { fault: "unknown", options: ["run the watch again: the failing check is read again"] }) };
       const summary = plain(String(answer.summary ?? ""), 400);
@@ -720,7 +755,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
      */
     const mergeInstead = async (baseBranch: string | null, conflicts: string[], pack: EvidencePack | null, why: string): Promise<Outcome | { failed: string } | null> => {
       const wt = task.worktreePath;
-      if (!deps.loop || !wt || !baseBranch || !isBranchName(baseBranch) || conflicts.length === 0) return null;
+      if (!loop || !wt || !baseBranch || !isBranchName(baseBranch) || conflicts.length === 0) return null;
       if ((cursor.merges ?? 0) >= MERGE_ROUNDS_MAX) return null;
       const run = runOf();
       const fetched = await run("git", [...HOST_GIT, ...at(wt), "fetch", "--quiet", "--no-tags", "--end-of-options", "origin", `+refs/heads/${baseBranch}:refs/remotes/origin/${baseBranch}`]);
@@ -794,7 +829,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
           const merged = await mergeInstead(target, moved.conflicts, pack, "the parent merged and moving the branch onto the default branch stopped");
           if (merged && !("failed" in merged)) {
             if (merged.result?.detail?.escalation === "head_moved") {
-              if (target && prBase !== target) await deps.github.retargetPr(slug, number, target).catch(() => {});
+              if (target && prBase !== target) await gh.retargetPr(slug, number, target).catch(() => {});
               // Off the stack, as `unstack` leaves a card: no parent's branch to follow, the merged default branch as its base.
               await leaveStack(runOf(), wt);
               await stack.clearBase?.(task.id);
@@ -807,18 +842,18 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         const done = await settled(run, local, "the branch is moved onto the default branch");
         if (done.result) return done;
         // The PR is retargeted only now that the branch no longer carries the parent's commits on its head: a failed move leaves it aimed at the parent.
-        if (defaultBranch && prBase !== defaultBranch) await deps.github.retargetPr(slug, number, defaultBranch);
+        if (defaultBranch && prBase !== defaultBranch) await gh.retargetPr(slug, number, defaultBranch);
         // The PR's own section, without the stacked line.
-        const current = await deps.github.prFacts(slug, number).catch(() => null);
+        const current = await gh.prFacts(slug, number).catch(() => null);
         if (current) {
           const recordedBase = await (stack.recordedBase ?? (async (path: string) => (await stackOf(path)).sha))(wt).catch(() => null);
           const fresh = buildPr({ task: task as never, plan: approvedPlan(context.approvals), repoSlug: slug, extra: prExtraOf(context, { base: recordedBase, head: done.head ?? null }, await prTemplateOf(task.repoPath ?? null)) }).body;
-          await deps.github.updatePrBody(slug, number, mergePrSection(current.body ?? "", fresh)).catch(() => {});
+          await gh.updatePrBody(slug, number, mergePrSection(current.body ?? "", fresh)).catch(() => {});
         }
         await stack.clearBase?.(task.id);
         // The parent's branch goes only when the repository deletes merged branches and no other open card is stacked on it.
         const config = { ...FACTORY_DEFAULTS.ship.merge, ...((await deps.policies.for(task.repoPath)).factory?.ship?.merge ?? {}) };
-        if (config.delete_branch && !(await (stack.hasChildren?.(sf.parent.id) ?? Promise.resolve(true)).catch(() => true))) await deps.github.deleteBranch(slug, sf.parent.branch).catch(() => {});
+        if (config.delete_branch && !(await (stack.hasChildren?.(sf.parent.id) ?? Promise.resolve(true)).catch(() => true))) await gh.deleteBranch(slug, sf.parent.branch).catch(() => {});
         await note(`the parent merged: the branch is on the default branch${done.head ? ` (${done.head.slice(0, 7)})` : ""} and its PR targets it`);
         return { moved: true };
       }
@@ -858,10 +893,10 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       cursor.rebases++;
       await saveCursor(deps.stateDir, task.id, cursor);
       // The default branch is GitHub's answer for the slug, never the branch the user's checkout is on.
-      const rebase = deps.loop?.rebase ?? ((r, w, repo) => rebaseOntoDefault(r, w, repo, () => deps.github.defaultBranch(slug).catch(() => null)));
+      const rebase = loop?.rebase ?? ((r, w, repo) => rebaseOntoDefault(r, w, repo, () => gh.defaultBranch(slug).catch(() => null)));
       const result = await rebase(run, wt, task.repoPath ?? wt);
       if (!result.ok && result.conflicts.length > 0) {
-        const base = (await deps.github.prFacts(slug, number).catch(() => null))?.baseRefName ?? null;
+        const base = (await gh.prFacts(slug, number).catch(() => null))?.baseRefName ?? null;
         const merged = await mergeInstead(base, result.conflicts, pack, "the default branch moved and the rebase stopped on a conflict");
         if (merged && !("failed" in merged)) return merged;
         return stuck(afterMerge(`the default branch moved and the rebase stops on: ${result.conflicts.join(", ")}`, merged));
@@ -904,11 +939,11 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         const wt = task.worktreePath;
         current = (wt ? await headOfWorktree(runOf(), wt) : null) ?? head;
       }
-      if (!deps.loop!.checks) return stale("no checks runner is wired to prove it");
+      if (!loop!.checks) return stale("no checks runner is wired to prove it");
       // On a fresh workspace made from the card's at the head (wave 11a): never in the card's own folder, which a container may have written. `since` is the head itself, an empty delta, which the runner reads as "every check".
       const wt = task.worktreePath;
       const branch = task.branch;
-      const freshLoop = deps.loop!.fresh;
+      const freshLoop = loop!.fresh;
       const fresh = freshLoop && wt && branch ? await freshLoop.make(wt, branch, `${context.runId}-stale-${current.slice(0, 7)}`).catch(() => null) : null;
       if (freshLoop && !fresh) return stale("a fresh workspace could not be made to prove it");
       if (fresh && fresh.commit !== current) {
@@ -918,7 +953,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const checkContext = fresh ? { ...context, task: { ...task, worktreePath: fresh.path } } : context;
       let checked: StageResult;
       try {
-        checked = await deps.loop!.checks(subContext(checkContext, `stale-${current.slice(0, 7)}`), current);
+        checked = await loop!.checks(subContext(checkContext, `stale-${current.slice(0, 7)}`), current);
       } finally {
         if (fresh) await freshLoop!.remove(fresh.path).catch(() => {});
       }
@@ -933,185 +968,212 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       return { moved: true };
     };
 
+    /** One poll: a result that ends the watch, or null to look again. */
+    const poll = async (): Promise<StageResult | null> => {
+      const state = await gh.prMerged(slug, number);
+      if (state.merged) {
+        const elsewhere = await mergedIntoOther({ ...deps, github: gh }, slug, number, task.repoPath);
+        if (elsewhere) return { outcome: "fail", detail: { prClosed: true, mergedInto: elsewhere } };
+        if (task.repoPath) deps.onMerged?.(task.repoPath);
+        await settle().catch(() => {});
+        return { outcome: "pass", detail: { merged: { sha: state.mergedSha, at: state.mergedAt, by: cursor.mergeRequested || cursor.queued ? "machine" : "person" }, prUrl: url, number } };
+      }
+      if (state.state === "closed") {
+        // GitHub's own `closed` state, never a comment's word: the pipeline archives the card (`pr_closed`).
+        return { outcome: "fail", detail: { prClosed: true } };
+      }
+      const facts = await readShipFacts({ ...deps, github: gh }, context, { slug, number }, cursor, now, teamCache);
+      if (!facts) {
+        await note("GitHub shows no such PR right now; waiting");
+      } else {
+        const { pr, head, pack, readiness } = facts;
+        // The board's view of this poll: the checklist and the merge rule's answer, saved with the cursor below.
+        cursor.view = viewSnapshot(facts, now().toISOString());
+        if (pack && head && pack.commitSha !== head) {
+          return {
+            outcome: "escalated",
+            detail: { escalation: "head_moved", reason: `the PR head moved after the evidence pack (${pack.commitSha.slice(0, 7)} → ${head.slice(0, 7)}): Evidence runs again`, options: [] },
+          };
+        }
+        // The classes facts decide: one `ship.event` per change; freeze and blocked_by_other_pr are items on the checklist and the watch waits.
+        const classes = facts.events;
+        const before = cursor.lastEvents ?? [];
+        for (const c of classes) if (!before.includes(c)) {
+          cursor.lastEvent = { class: c, at: now().toISOString() };
+          await context.emit?.("ship.event", { kind: c === "parent_merged" || c === "parent_changed" ? "stack" : "poll", class: c }).catch(() => {});
+        }
+        cursor.lastEvents = classes;
+        // A checks run that left failure and came back is a new red even under the same run id.
+        if (loop && pr.checks.state !== "failure") cursor.ciCycled = true;
+
+        // Review activity: with the loop, each new item is judged and acted on; without it, recorded and noted.
+        let moved = false;
+        // Readiness was read before the activity: whatever was handled, the merge waits for the next poll.
+        let handled = false;
+        if (loop) {
+          // A failure here ends the poll (and the merge with it): nothing is merged past activity that was not read.
+          const fresh = (await gh.prActivity(slug, number, cursor.since)).filter((a) => !cursor.seen.includes(a.id));
+          handled = fresh.length > 0;
+          const seenNow = new Set<string>();
+          const pieces = new Map<string, PrActivity[]>();
+          for (const a of fresh) pieces.set(pieceOf(a), [...(pieces.get(pieceOf(a)) ?? []), a]);
+          for (const piece of pieces.values()) {
+            const out = await handleBatch(piece, pack);
+            if (out.settled.length > 0) {
+              for (const id of out.settled) seenNow.add(id);
+              cursor.seen = [...cursor.seen, ...out.settled].slice(-SEEN_CAP);
+              // `since` moves only past what is settled from the oldest item on: an item still unread, or one that came after it, is never skipped.
+              let settledUpTo = 0;
+              while (settledUpTo < fresh.length && seenNow.has(fresh[settledUpTo]!.id)) settledUpTo++;
+              const firstOpen = fresh[settledUpTo]?.at;
+              let last = settledUpTo - 1;
+              while (last >= 0 && firstOpen !== undefined && fresh[last]!.at >= firstOpen) last--;
+              if (last >= 0) cursor.since = fresh[last]!.at || cursor.since;
+              await saveCursor(deps.stateDir, task.id, cursor);
+            }
+            if (out.fenced) throw new FencedError();
+            if (out.result) return out.result;
+            if (out.moved) {
+              moved = true;
+              break;
+            }
+          }
+          if (!moved && facts.stack && deps.stack && head) {
+            const out = await watchStack(facts.stack, pr.baseRef, head, pack, classes);
+            if (out.result) return out.result;
+            moved = out.moved ?? false;
+          }
+          if (!moved && classes.includes("conflict") && head) {
+            const out = await watchConflict(head, pack);
+            if (out.result) return out.result;
+            moved = out.moved ?? false;
+          } else if (!moved && classes.includes("base_moved") && head) {
+            const out = await baseMoved(head, pack);
+            if (out.result) return out.result;
+            moved = out.moved ?? false;
+          }
+          if (!moved && pr.checks.state === "failure" && head) {
+            const out = await watchCi(head, pack);
+            if (out.result) return out.result;
+            moved = out.moved ?? false;
+          }
+        } else {
+          const activity = (await gh.prActivity(slug, number, cursor.since).catch(() => [])).filter((a) => !cursor.seen.includes(a.id));
+          if (activity.length > 0) {
+            cursor.seen = [...cursor.seen, ...activity.map((a) => a.id)].slice(-SEEN_CAP);
+            cursor.since = activity.at(-1)!.at || cursor.since;
+            await note(`${activity.length} new item${activity.length === 1 ? "" : "s"} on the PR: ${activity.map((a) => `${a.actor ?? "ghost"} ${a.kind}`).join(", ")}`);
+          }
+        }
+
+        // The quiet clock: anything that happened on the PR starts the period again; a reminder and an escalation are said once per period, with fixed words.
+        {
+          const sig = [head ?? "", pr.checks.state, cursor.fixRounds, cursor.seen.at(-1) ?? ""].join("|");
+          if (cursor.activitySig !== undefined && cursor.activitySig !== sig) {
+            cursor.lastActivityAt = now().toISOString();
+            cursor.remindedAt = null;
+            cursor.escalatedAt = null;
+          }
+          cursor.activitySig = sig;
+          const ship = (await deps.policies.for(task.repoPath)).factory.ship;
+          const due = shipSla({ lastActivityAt: cursor.lastActivityAt!, remindedAt: cursor.remindedAt ?? null, escalatedAt: cursor.escalatedAt ?? null, now: now(), reminderDays: ship.sla.reminder_days, escalateDays: ship.sla.escalate_days });
+          if (due === "remind") {
+            cursor.remindedAt = now().toISOString();
+            await context.emit?.("sla.reminder", { gate: "awaiting_ship", quietDays: quietDays(cursor.lastActivityAt!, now()) }).catch(() => {});
+          } else if (due === "escalate") {
+            cursor.escalatedAt = now().toISOString();
+            await context.emit?.("sla.escalated", { gate: "awaiting_ship", afterDays: ship.sla.escalate_days, to: facts.releaseOwners }).catch(() => {});
+          }
+        }
+        // A head older than `ship.stale_days` is proved again once: the base is brought up if it moved (while rebases last), the project's checks run, and the clock starts over.
+        if (loop && !moved && !handled && head && readiness.checklist.some((i) => i.id === "stale" && !i.ok)) {
+          const out = await reverifyStale(head, pack, classes.includes("base_moved") || classes.includes("conflict"));
+          if (out.result) return out.result;
+          moved = out.moved ?? false;
+        }
+        if (readiness.ready && !cursor.readyNoted) {
+          cursor.readyNoted = true;
+          await context.emit?.("ship.ready", {}).catch(() => {});
+        }
+        if (moved || handled) {
+          // The head moved this poll: what was judged ready is not what is there now. The next poll reads it again.
+        } else if (cursor.queued) {
+          // In the merge queue: the queue merges it; `shipping` waits for it.
+          await saveCursor(deps.stateDir, task.id, cursor);
+          return { outcome: "pass", detail: { queued: true, prUrl: url, number } };
+        } else if (readiness.canAutoMerge && head) {
+          // The watch does not merge: it says the merge is due, at this head. `shipping` reads the facts again and merges.
+          await saveCursor(deps.stateDir, task.id, cursor);
+          return { outcome: "pass", detail: { ready: { head }, prUrl: url, number } };
+        } else if (readiness.needsShipApproval && head && pack) {
+          // Ready, and a person must say "safe to release now?" for this head. The gate opens after review and CI, never before.
+          await saveCursor(deps.stateDir, task.id, cursor);
+          await context.emit?.("ship.approval_needed", {}).catch(() => {});
+          const classified = (await deps.latestFinish?.(task.id, "verifying").catch(() => null))?.detail?.classified;
+          const records = (Array.isArray(classified) ? classified : []).flatMap((row: { recordId?: unknown }) => (typeof row?.recordId === "string" ? [row.recordId] : []));
+          return {
+            outcome: "needs_input",
+            detail: {
+              gate: "ship_approval",
+              head,
+              prUrl: url,
+              number,
+              risk: facts.risk,
+              checklist: readiness.checklist,
+              question: "safe to release now?",
+              releaseOwners: facts.releaseOwners,
+              evidence: { format: pack.format, summary: pack.summary, media: pack.media.map((m) => ({ label: m.label, url: m.url })), commitSha: pack.commitSha, risk: pack.risk, ...(pack.video ? { video: pack.video } : {}) },
+              ...(records.length > 0 ? { decisions: { finding_classify: records } } : {}),
+            },
+          };
+        } else if (!readiness.ready) {
+          const text = blockersText(readiness.blockers);
+          if (text !== cursor.lastBlockers) {
+            cursor.lastBlockers = text;
+            await note(`waiting: ${text}`);
+          }
+        } else if (cursor.lastBlockers !== readiness.reason) {
+          cursor.lastBlockers = readiness.reason;
+          // Ready, but not for the machine to merge: a person has to.
+          await context.emit?.("ship.approval_needed", {}).catch(() => {});
+          await note(readiness.reason);
+        }
+        await saveCursor(deps.stateDir, task.id, cursor);
+      }
+      return null;
+    };
+
+    /** A poll that was stopped is undone where nothing came of it: what it had only meant to do is still to do, and what was settled or went out stays so. */
+    const undo = async (was: ShipCursor): Promise<void> => {
+      const { seen, since } = cursor;
+      if (tracked.did("replyToThread", "commentOnIssue", "resolveThread", "rerunFailedJobs", "push", "retargetPr", "updatePrBody", "updateComment", "markPrReady") === 0) cursor = { ...was, seen, since };
+      if (tracked.did("rerunFailedJobs") === 0) cursor.ciReruns = was.ciReruns;
+      if (tracked.did("push") === 0) Object.assign(cursor, { rebases: was.rebases, merges: was.merges, stackRebases: was.stackRebases });
+      if (tracked.did("rerunFailedJobs", "push") === 0) Object.assign(cursor, { ciKey: was.ciKey, ciCycled: was.ciCycled, stackGone: was.stackGone });
+      await saveCursor(deps.stateDir, task.id, cursor);
+    };
+
     for (;;) {
       if (signal.aborted) return { outcome: "fail", detail: { error: "aborted" } };
       if (now().getTime() - Date.parse(cursor.startedAt!) > maxWaitMs) {
         const days = Math.round(maxWaitMs / DAY_MS);
         return { outcome: "escalated", detail: { escalation: "other", reason: `the PR has waited ${days} days`, options: [] } };
       }
-      try {
-        const state = await deps.github.prMerged(slug, number);
-        if (state.merged) {
-          const elsewhere = await mergedIntoOther(deps, slug, number, task.repoPath);
-          if (elsewhere) return { outcome: "fail", detail: { prClosed: true, mergedInto: elsewhere } };
-          if (task.repoPath) deps.onMerged?.(task.repoPath);
-          await settle().catch(() => {});
-          return { outcome: "pass", detail: { merged: { sha: state.mergedSha, at: state.mergedAt, by: cursor.mergeRequested || cursor.queued ? "machine" : "person" }, prUrl: url, number } };
-        }
-        if (state.state === "closed") {
-          // GitHub's own `closed` state, never a comment's word: the pipeline archives the card (`pr_closed`).
-          return { outcome: "fail", detail: { prClosed: true } };
-        }
-        const facts = await readShipFacts(deps, context, { slug, number }, cursor, now, teamCache);
-        if (!facts) {
-          await note("GitHub shows no such PR right now; waiting");
-        } else {
-          const { pr, head, pack, readiness } = facts;
-          // The board's view of this poll: the checklist and the merge rule's answer, saved with the cursor below.
-          cursor.view = viewSnapshot(facts, now().toISOString());
-          if (pack && head && pack.commitSha !== head) {
-            return {
-              outcome: "escalated",
-              detail: { escalation: "head_moved", reason: `the PR head moved after the evidence pack (${pack.commitSha.slice(0, 7)} → ${head.slice(0, 7)}): Evidence runs again`, options: [] },
-            };
-          }
-          // The classes facts decide: one `ship.event` per change; freeze and blocked_by_other_pr are items on the checklist and the watch waits.
-          const classes = facts.events;
-          const before = cursor.lastEvents ?? [];
-          for (const c of classes) if (!before.includes(c)) {
-            cursor.lastEvent = { class: c, at: now().toISOString() };
-            await context.emit?.("ship.event", { kind: c === "parent_merged" || c === "parent_changed" ? "stack" : "poll", class: c }).catch(() => {});
-          }
-          cursor.lastEvents = classes;
-          // A checks run that left failure and came back is a new red even under the same run id.
-          if (deps.loop && pr.checks.state !== "failure") cursor.ciCycled = true;
-
-          // Review activity: with the loop, each new item is judged and acted on; without it, recorded and noted.
-          let moved = false;
-          // Readiness was read before the activity: whatever was handled, the merge waits for the next poll.
-          let handled = false;
-          if (deps.loop) {
-            // A failure here ends the poll (and the merge with it): nothing is merged past activity that was not read.
-            const fresh = (await deps.github.prActivity(slug, number, cursor.since)).filter((a) => !cursor.seen.includes(a.id));
-            handled = fresh.length > 0;
-            const seenNow = new Set<string>();
-            const pieces = new Map<string, PrActivity[]>();
-            for (const a of fresh) pieces.set(pieceOf(a), [...(pieces.get(pieceOf(a)) ?? []), a]);
-            for (const piece of pieces.values()) {
-              const out = await handleBatch(piece, pack);
-              if (out.settled.length > 0) {
-                for (const id of out.settled) seenNow.add(id);
-                cursor.seen = [...cursor.seen, ...out.settled].slice(-SEEN_CAP);
-                // `since` moves only past what is settled from the oldest item on: an item still unread, or one that came after it, is never skipped.
-                let settledUpTo = 0;
-                while (settledUpTo < fresh.length && seenNow.has(fresh[settledUpTo]!.id)) settledUpTo++;
-                const firstOpen = fresh[settledUpTo]?.at;
-                let last = settledUpTo - 1;
-                while (last >= 0 && firstOpen !== undefined && fresh[last]!.at >= firstOpen) last--;
-                if (last >= 0) cursor.since = fresh[last]!.at || cursor.since;
-                await saveCursor(deps.stateDir, task.id, cursor);
-              }
-              if (out.result) return out.result;
-              if (out.moved) {
-                moved = true;
-                break;
-              }
-            }
-            if (!moved && facts.stack && deps.stack && head) {
-              const out = await watchStack(facts.stack, pr.baseRef, head, pack, classes);
-              if (out.result) return out.result;
-              moved = out.moved ?? false;
-            }
-            if (!moved && classes.includes("conflict") && head) {
-              const out = await watchConflict(head, pack);
-              if (out.result) return out.result;
-              moved = out.moved ?? false;
-            } else if (!moved && classes.includes("base_moved") && head) {
-              const out = await baseMoved(head, pack);
-              if (out.result) return out.result;
-              moved = out.moved ?? false;
-            }
-            if (!moved && pr.checks.state === "failure" && head) {
-              const out = await watchCi(head, pack);
-              if (out.result) return out.result;
-              moved = out.moved ?? false;
-            }
-          } else {
-            const activity = (await deps.github.prActivity(slug, number, cursor.since).catch(() => [])).filter((a) => !cursor.seen.includes(a.id));
-            if (activity.length > 0) {
-              cursor.seen = [...cursor.seen, ...activity.map((a) => a.id)].slice(-SEEN_CAP);
-              cursor.since = activity.at(-1)!.at || cursor.since;
-              await note(`${activity.length} new item${activity.length === 1 ? "" : "s"} on the PR: ${activity.map((a) => `${a.actor ?? "ghost"} ${a.kind}`).join(", ")}`);
-            }
-          }
-
-          // The quiet clock: anything that happened on the PR starts the period again; a reminder and an escalation are said once per period, with fixed words.
-          {
-            const sig = [head ?? "", pr.checks.state, cursor.fixRounds, cursor.seen.at(-1) ?? ""].join("|");
-            if (cursor.activitySig !== undefined && cursor.activitySig !== sig) {
-              cursor.lastActivityAt = now().toISOString();
-              cursor.remindedAt = null;
-              cursor.escalatedAt = null;
-            }
-            cursor.activitySig = sig;
-            const ship = (await deps.policies.for(task.repoPath)).factory.ship;
-            const due = shipSla({ lastActivityAt: cursor.lastActivityAt!, remindedAt: cursor.remindedAt ?? null, escalatedAt: cursor.escalatedAt ?? null, now: now(), reminderDays: ship.sla.reminder_days, escalateDays: ship.sla.escalate_days });
-            if (due === "remind") {
-              cursor.remindedAt = now().toISOString();
-              await context.emit?.("sla.reminder", { gate: "awaiting_ship", quietDays: quietDays(cursor.lastActivityAt!, now()) }).catch(() => {});
-            } else if (due === "escalate") {
-              cursor.escalatedAt = now().toISOString();
-              await context.emit?.("sla.escalated", { gate: "awaiting_ship", afterDays: ship.sla.escalate_days, to: facts.releaseOwners }).catch(() => {});
-            }
-          }
-          // A head older than `ship.stale_days` is proved again once: the base is brought up if it moved (while rebases last), the project's checks run, and the clock starts over.
-          if (deps.loop && !moved && !handled && head && readiness.checklist.some((i) => i.id === "stale" && !i.ok)) {
-            const out = await reverifyStale(head, pack, classes.includes("base_moved") || classes.includes("conflict"));
-            if (out.result) return out.result;
-            moved = out.moved ?? false;
-          }
-          if (readiness.ready && !cursor.readyNoted) {
-            cursor.readyNoted = true;
-            await context.emit?.("ship.ready", {}).catch(() => {});
-          }
-          if (moved || handled) {
-            // The head moved this poll: what was judged ready is not what is there now. The next poll reads it again.
-          } else if (cursor.queued) {
-            // In the merge queue: the queue merges it; `shipping` waits for it.
-            await saveCursor(deps.stateDir, task.id, cursor);
-            return { outcome: "pass", detail: { queued: true, prUrl: url, number } };
-          } else if (readiness.canAutoMerge && head) {
-            // The watch does not merge: it says the merge is due, at this head. `shipping` reads the facts again and merges.
-            await saveCursor(deps.stateDir, task.id, cursor);
-            return { outcome: "pass", detail: { ready: { head }, prUrl: url, number } };
-          } else if (readiness.needsShipApproval && head && pack) {
-            // Ready, and a person must say "safe to release now?" for this head. The gate opens after review and CI, never before.
-            await saveCursor(deps.stateDir, task.id, cursor);
-            await context.emit?.("ship.approval_needed", {}).catch(() => {});
-            const classified = (await deps.latestFinish?.(task.id, "verifying").catch(() => null))?.detail?.classified;
-            const records = (Array.isArray(classified) ? classified : []).flatMap((row: { recordId?: unknown }) => (typeof row?.recordId === "string" ? [row.recordId] : []));
-            return {
-              outcome: "needs_input",
-              detail: {
-                gate: "ship_approval",
-                head,
-                prUrl: url,
-                number,
-                risk: facts.risk,
-                checklist: readiness.checklist,
-                question: "safe to release now?",
-                releaseOwners: facts.releaseOwners,
-                evidence: { format: pack.format, summary: pack.summary, media: pack.media.map((m) => ({ label: m.label, url: m.url })), commitSha: pack.commitSha, risk: pack.risk, ...(pack.video ? { video: pack.video } : {}) },
-                ...(records.length > 0 ? { decisions: { finding_classify: records } } : {}),
-              },
-            };
-          } else if (!readiness.ready) {
-            const text = blockersText(readiness.blockers);
-            if (text !== cursor.lastBlockers) {
-              cursor.lastBlockers = text;
-              await note(`waiting: ${text}`);
-            }
-          } else if (cursor.lastBlockers !== readiness.reason) {
-            cursor.lastBlockers = readiness.reason;
-            // Ready, but not for the machine to merge: a person has to.
-            await context.emit?.("ship.approval_needed", {}).catch(() => {});
-            await note(readiness.reason);
-          }
-          await saveCursor(deps.stateDir, task.id, cursor);
-        }
-      } catch (error) {
-        await note(`could not read the PR: ${messageOf(error)}`);
+      if (deps.enabled && !deps.enabled()) {
+        // Nothing is read or written while the writes are off; an abort still ends the watch.
+        await sleep(deps.pollMs ?? 60_000);
+        continue;
       }
+      begin();
+      const was = structuredClone(cursor);
+      let ended: StageResult | null = null;
+      try {
+        ended = await poll();
+      } catch (error) {
+        if (!isFenced(error)) await note(`could not read the PR: ${messageOf(error)}`);
+      }
+      if (tracked.refused > 0) await undo(was);
+      else if (ended) return ended;
       await sleep(deps.pollMs ?? (await deps.policies.for(task.repoPath)).factory.ship.poll_minutes * 60_000);
     }
   };
