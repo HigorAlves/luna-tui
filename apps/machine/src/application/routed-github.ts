@@ -3,6 +3,7 @@
 // picks are read on every call, so a swap counts from the next one on. A client lives as long as its token.
 import { GITHUB_HOST, type Route, routeOf } from "../domain/github-routing.ts";
 import type { ConnectedAccount, GitHubAccount, GitHubAccountStore, GitHubPicks } from "./github-accounts.ts";
+import { capture } from "./hot-port.ts";
 import { type GitHub, GitHubError, NoAccountError, type OpenPrs, type PrSearchHit, messageOf, noTokenGitHub, refusingGitHub } from "./github.ts";
 
 export interface RoutedGitHubOptions {
@@ -23,11 +24,25 @@ interface Client {
   login?: Promise<string[]>;
 }
 
+const ROUTERS = new WeakMap<GitHub, RoutedGitHub>();
+
+/** The port as it stands now, for a pass of a loop: the accounts, the picks and the tokens are read once and kept, so the pass never changes account half-way.
+ *  A port that is not routed (one behind a hot port is looked through) is itself. */
+export function onePassOf(github: GitHub): GitHub {
+  const port = capture(github);
+  return ROUTERS.get(port)?.frozen() ?? port;
+}
+
+const once = <T>(read: () => T | Promise<T>): (() => Promise<T>) => {
+  let kept: Promise<T> | undefined;
+  return () => (kept ??= Promise.resolve().then(read));
+};
+
 const prKey = (repo: string, number: number): string => `${repo.toLowerCase()}#${number}`;
 
 export class RoutedGitHub {
   readonly github: GitHub;
-  private readonly clients = new Map<string, Client>();
+  private clients = new Map<string, Client>();
 
   constructor(private readonly options: RoutedGitHubOptions) {
     const routed = Object.fromEntries(
@@ -44,6 +59,17 @@ export class RoutedGitHub {
         return github ? github.threadResolved(slug, threadId) : false;
       },
     };
+    ROUTERS.set(this.github, this);
+  }
+
+  /** A port over the accounts, picks and tokens of one moment (the first call's). */
+  frozen(): GitHub {
+    const { store, picks, connect } = this.options;
+    const all = once(() => picks.all());
+    const list = once(async () => (await store.list()).map((account) => ({ ...account, token: once(() => account.token()) })));
+    const frozen = new RoutedGitHub({ store: { list }, picks: { all, setOwner: (...args) => picks.setOwner(...args), setRepo: (...args) => picks.setRepo(...args) }, connect });
+    frozen.clients = new Map(this.clients);
+    return frozen.github;
   }
 
   /** Every github.com account with its client. One whose token cannot be read is there too, and each of its calls says why. */

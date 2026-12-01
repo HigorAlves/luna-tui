@@ -12,6 +12,7 @@ import { type ExecResult, exec as realExec } from "../adapters/process/exec.ts";
 import { activityOf, digestOf, redAfter } from "../domain/pr-activity.ts";
 import { type PrNode, actionsOf, carriedSplit, fromGraphQl, splitOf, summarizeChecks } from "../domain/pull-request.ts";
 import { GITHUB_HOST, type Route } from "../domain/github-routing.ts";
+import { Fence, type Pass, isFenced } from "./fence.ts";
 import type { ConnectedAccount } from "./github-accounts.ts";
 import { type GitHub, GitHubError, type PrSearchHit, messageOf } from "./github.ts";
 import { PrBusyError } from "./pr-tasks.ts";
@@ -182,8 +183,11 @@ export class GitHubPulls implements PullsPort {
   private running = false;
   /** The task lookups in line: each reads, then writes, before the next one reads. */
   private relinking: Promise<void> = Promise.resolve();
-  private polling: Promise<PrSnapshot> | null = null;
-  private pollingAll: Promise<PrSnapshot> | null = null;
+  private readonly fence = new Fence();
+  /** The poll that may be shared, with its pass: one that was stopped is not. */
+  private readonly polling: Record<Feed, { pass: Pass; result: Promise<PrSnapshot> } | null> = { inbox: null, all: null };
+  /** Every poll under way, a stopped one included. */
+  private readonly underWay = new Set<Promise<PrSnapshot>>();
   private warnedAuth = false;
   private warnedCapped = "";
   /** Who each account is, asked once per client. */
@@ -216,6 +220,7 @@ export class GitHubPulls implements PullsPort {
   start(): void {
     if (this.running) return;
     this.running = true;
+    this.fence.renew();
     const generation = ++this.generation;
     const tick = () => {
       void this.pollOnce()
@@ -243,30 +248,40 @@ export class GitHubPulls implements PullsPort {
   stop(): void {
     this.running = false;
     this.generation++;
+    // What a poll under way goes on to read is not kept.
+    this.fence.renew();
     if (this.timer) clearTimeout(this.timer);
     if (this.allTimer) clearTimeout(this.allTimer);
     this.timer = undefined;
     this.allTimer = undefined;
   }
 
+  /** Resolves once the polls under way have ended. */
+  async settled(): Promise<void> {
+    while (this.underWay.size > 0) await Promise.allSettled([...this.underWay]);
+  }
+
   /** One poll; a poll already running is shared rather than doubled. */
   pollOnce(): Promise<PrSnapshot> {
-    if (!this.polling) {
-      this.polling = this.poll("inbox").finally(() => {
-        this.polling = null;
-      });
-    }
-    return this.polling;
+    return this.share("inbox");
   }
 
   /** One poll of the all-list; a poll already running is shared rather than doubled. */
   pollAllOnce(): Promise<PrSnapshot> {
-    if (!this.pollingAll) {
-      this.pollingAll = this.poll("all").finally(() => {
-        this.pollingAll = null;
-      });
-    }
-    return this.pollingAll;
+    return this.share("all");
+  }
+
+  private share(feed: Feed): Promise<PrSnapshot> {
+    const running = this.polling[feed];
+    if (running && !running.pass.ended) return running.result;
+    const pass = this.fence.pass();
+    const result = this.poll(feed, pass).finally(() => {
+      this.underWay.delete(result);
+      if (this.polling[feed]?.result === result) this.polling[feed] = null;
+    });
+    this.underWay.add(result);
+    this.polling[feed] = { pass, result };
+    return result;
   }
 
   /** A refresh from the board: the poll reads every repo and takes a while, so it runs in the background and the list as it stands is the answer. */
@@ -275,9 +290,9 @@ export class GitHubPulls implements PullsPort {
     return this.all;
   }
 
-  /** The accounts or the picks changed: both lists are read again (the all-list only if it ever was), after a poll in flight, which may have read the old ones. */
+  /** The accounts or the picks changed: a poll under way keeps nothing it read, and both lists are read again (the all-list only if it ever was). */
   async accountsChanged(): Promise<void> {
-    await Promise.allSettled([this.polling, this.pollingAll]);
+    this.fence.renew();
     if (this.all.polledAt !== null) void this.pollAllOnce();
     await this.pollOnce();
   }
@@ -294,10 +309,11 @@ export class GitHubPulls implements PullsPort {
     return accounts;
   }
 
-  private async whoIs({ id, github }: ConnectedAccount): Promise<Viewer> {
+  private async whoIs({ id, github }: ConnectedAccount, pass: Pass): Promise<Viewer> {
     const kept = this.viewers.get(id);
     if (kept?.github === github) return kept.me;
-    const me = await github.viewer("");
+    const me = await pass.guard(github).viewer("");
+    pass.check();
     this.viewers.set(id, { github, me });
     return me;
   }
@@ -306,8 +322,9 @@ export class GitHubPulls implements PullsPort {
    * Asks every account for its PRs. One that fails keeps what it saw before and its own error, and one whose budget is spent rests while another can be
    * asked; the poll fails as a whole only when none could be read.
    */
-  private async readAccounts<T>(feed: Feed, ask: (account: ConnectedAccount) => Promise<T[]>): Promise<Array<AccountRead<T>>> {
+  private async readAccounts<T>(feed: Feed, pass: Pass, ask: (account: ConnectedAccount) => Promise<T[]>): Promise<Array<AccountRead<T>>> {
     const accounts = await this.accounts();
+    pass.check();
     const states = this.states[feed];
     const ids = new Set(accounts.map((a) => a.id));
     for (const id of states.keys()) if (!ids.has(id)) states.delete(id);
@@ -327,15 +344,18 @@ export class GitHubPulls implements PullsPort {
         const { id, github } = account;
         if (allRest || !resting(account)) {
           try {
-            const me = await this.whoIs(account);
-            return { id, github, me, fresh: true, found: await ask(account) };
+            const me = await this.whoIs(account, pass);
+            return { id, github: pass.guard(github), me, fresh: true, found: await ask({ ...account, github: pass.guard(github) }) };
           } catch (error) {
+            // A pass that was stopped learned nothing about the account.
+            pass.check();
             this.failed(feed, account, messageOf(error));
           }
         }
         return { id, github, me: this.viewers.get(id)?.me ?? null, fresh: false, found: [] };
       }),
     );
+    pass.check();
     this.refuseIfNone(feed, reads);
     return reads;
   }
@@ -372,8 +392,9 @@ export class GitHubPulls implements PullsPort {
    * The PRs of a poll, once each, with the accounts that see them. A repository's chosen account is the only one its PRs are read as; with none chosen, every
    * account that sees one has a say, and the repository's actions are off with the reason. An account that was not read now still sees what it saw before.
    */
-  private async merged<T>(feed: Feed, reads: Array<AccountRead<T>>, of: (item: T) => { repo: string; number: number }): Promise<Array<Seen<T>>> {
+  private async merged<T>(feed: Feed, pass: Pass, reads: Array<AccountRead<T>>, of: (item: T) => { repo: string; number: number }): Promise<Array<Seen<T>>> {
     const route = await this.options.routing?.();
+    pass.check();
     const found = new Map<string, Seen<T>>();
     const see = (repo: string, number: number, read: AccountRead<T>, item: T | null) => {
       const k = key(repo, number);
@@ -402,15 +423,18 @@ export class GitHubPulls implements PullsPort {
     return out;
   }
 
-  private async poll(feed: Feed): Promise<PrSnapshot> {
+  private async poll(feed: Feed, pass: Pass): Promise<PrSnapshot> {
     const polledAt = this.now().toISOString();
     const label = feed === "inbox" ? "github prs" : "github prs (all)";
     let prs: PullRequest[];
     let error: string | null = null;
     let delay = feed === "inbox" ? this.options.intervalMs : this.options.allIntervalMs;
     try {
-      prs = await (feed === "all" ? this.fetchEvery(polledAt) : this.fetchInbox(polledAt));
+      prs = await (feed === "all" ? this.fetchEvery(polledAt, pass) : this.fetchInbox(polledAt, pass));
+      pass.check();
     } catch (thrown) {
+      // Stopped: the list stays as it stands, and nothing failed.
+      if (isFenced(thrown) || pass.ended) return this.listOf(feed);
       error = messageOf(thrown);
       prs = this.listOf(feed).prs;
       if (/rate limit|RATE_LIMITED|\(403\)/i.test(error)) delay = RATE_LIMIT_BACKOFF_MS;
@@ -488,12 +512,13 @@ export class GitHubPulls implements PullsPort {
   }
 
   /** The PR's node as one account reads it: the cached one while `updatedAt` stands, else read from GitHub (and kept when it has settled). */
-  private async nodeOf(hit: PrSearchHit, reader: Pick<ConnectedAccount, "id" | "github">): Promise<PrNode | null> {
+  private async nodeOf(hit: PrSearchHit, reader: Pick<ConnectedAccount, "id" | "github">, pass: Pass): Promise<PrNode | null> {
     const k = `${reader.id} ${key(hit.repo, hit.number)}`;
     const kept = this.facts.get(k);
     const at = this.now().getTime();
     if (kept && kept.updatedAt === hit.updatedAt && at - kept.at < FACTS_MAX_AGE_MS) return kept.node;
     const node = await reader.github.prFacts(hit.repo, hit.number);
+    pass.check();
     // Running checks and a merge GitHub is still computing change without touching `updatedAt`, so those are read again next time.
     if (node && node.mergeable !== "UNKNOWN" && summarizeChecks(node.commits.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? []).state !== "pending") {
       this.facts.set(k, { node, updatedAt: hit.updatedAt, at });
@@ -524,10 +549,10 @@ export class GitHubPulls implements PullsPort {
   }
 
   /** The all-list: every open PR in the repos you reach, read in bulk (a call covers many PRs), so no PR costs a call of its own. */
-  private async fetchEvery(at: string): Promise<PullRequest[]> {
+  private async fetchEvery(at: string, pass: Pass): Promise<PullRequest[]> {
     const capped = new Map<string, number>();
     let calls = 0;
-    const reads = await this.readAccounts("all", async ({ github }) => {
+    const reads = await this.readAccounts("all", pass, async ({ github }) => {
       const answer = await github.listOpenPrs();
       for (const c of answer.capped) capped.set(c.repo, c.open);
       calls += answer.calls;
@@ -538,7 +563,7 @@ export class GitHubPulls implements PullsPort {
     if (note && note !== this.warnedCapped) console.warn(`github prs (all): ${note}`);
     this.warnedCapped = note;
     const before = new Map(this.all.prs.map((pr) => [key(pr.repo, pr.number), pr]));
-    const seen = await this.merged("all", reads, (p) => ({ repo: p.repo, number: p.node.number }));
+    const seen = await this.merged("all", pass, reads, (p) => ({ repo: p.repo, number: p.node.number }));
     console.log(`github prs (all): ${seen.length} PRs in ${calls} GraphQL calls`);
     const prs = await mapLimit(seen, FETCH_AT_ONCE, async (entry): Promise<PullRequest | null> => {
       const reader = entry.readers.find((r) => r.fresh);
@@ -551,17 +576,18 @@ export class GitHubPulls implements PullsPort {
       const alone = await reader.github.prFacts(entry.repo, node.number).catch(() => null);
       return alone ? this.build(alone, entry) : built;
     });
+    pass.check();
     this.settleAccounts("all", reads, at);
     return prs.filter((pr): pr is PullRequest => pr !== null);
   }
 
-  private async fetchInbox(at: string): Promise<PullRequest[]> {
-    const reads = await this.readAccounts("inbox", ({ github }) => github.searchMyPrs());
+  private async fetchInbox(at: string, pass: Pass): Promise<PullRequest[]> {
+    const reads = await this.readAccounts("inbox", pass, ({ github }) => github.searchMyPrs());
     // One GraphQL call per PR, a few at a time: a long list otherwise takes half a minute.
     const limited = new Map<string, string>();
     const kept = new Map(this.snapshot.prs.map((pr) => [key(pr.repo, pr.number), pr]));
     const unread = new Set<string>();
-    const seen = await this.merged("inbox", reads, (hit) => hit);
+    const seen = await this.merged("inbox", pass, reads, (hit) => hit);
     const found = await mapLimit(seen, FETCH_AT_ONCE, async (entry): Promise<PullRequest | null> => {
       const { repo, number, item: hit } = entry;
       const previous = kept.get(key(repo, number));
@@ -570,8 +596,9 @@ export class GitHubPulls implements PullsPort {
       if (!reader || !hit) return asBefore();
       let node;
       try {
-        node = await this.nodeOf(hit, reader);
+        node = await this.nodeOf(hit, reader, pass);
       } catch (error) {
+        pass.check();
         const said = messageOf(error);
         // A spent GraphQL budget fails every PR of an account alike: that is the account failing (below), not forty PRs gone.
         if (RATE_LIMITED.test(said)) {
@@ -587,6 +614,7 @@ export class GitHubPulls implements PullsPort {
       }
       return node ? this.build(node, entry) : null;
     });
+    pass.check();
     this.dropStaleFacts();
     // An account whose search went through while its facts were refused (the two have separate budgets) failed too: it rests, and what it sees stays. When that
     // was every account, the poll fails as a whole: the last list stays, the snapshot says why, and the next poll waits (`poll`).
@@ -657,7 +685,7 @@ export class GitHubPulls implements PullsPort {
    */
   async taskChanged(change: TaskChange): Promise<void> {
     await this.relinkTask(change);
-    const inFlight = [this.polling, this.pollingAll].filter((poll) => poll !== null);
+    const inFlight = [...this.underWay];
     if (inFlight.length === 0) return;
     await Promise.allSettled(inFlight);
     await this.relinkTask(change);
