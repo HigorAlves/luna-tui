@@ -62,7 +62,7 @@ slack() {
 
 laminar() {
   ui_section "Laminar (local traces and evals)"
-  info "Laminar runs beside the machine: docker compose --profile observe up -d, then http://localhost:5667."
+  info "Laminar starts with the machine (pnpm start; LUNA_OBSERVE=off skips it): http://localhost:5667."
   info "Create a project there and paste its API key; the machine and pnpm eval read it from $CONFIG_DIR/lmnr-project-api-key."
   if cred_present lmnr-project-api-key && ! ui_confirm "Laminar key found. Replace it?"; then success "Laminar keeps its key"; return 0; fi
   local value

@@ -43,6 +43,12 @@ health_problems() {
   node -e 'try { for (const p of JSON.parse(process.argv[1]).problems ?? []) console.log(p); } catch {}' "$1" 2>/dev/null || true
 }
 
+# health_tracing JSON: whether the machine says it is tracing, from /health's `tracing`: `on <mode>`, `off <reason>`,
+# or nothing for an answer without it (an older machine) or text that is not JSON.
+health_tracing() {
+  node -e 'try { const t = JSON.parse(process.argv[1]).tracing; if (t) console.log(t.on ? `on ${t.mode}` : `off${t.reason ? ` ${t.reason}` : ""}`); } catch {}' "$1" 2>/dev/null || true
+}
+
 # board_link_state PLUGIN_LIST ROOT: how `herdr plugin list` shows the board: linked (to ROOT/apps/board), elsewhere (another checkout),
 # disabled or missing. The list is taken as text, not piped: `grep -q` quits at the match, and under pipefail herdr's SIGPIPE
 # on its next line would read as "not linked".

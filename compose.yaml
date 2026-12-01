@@ -1,7 +1,8 @@
 # `docker compose up` (or `pnpm start`) runs Postgres and the machine: local "prod", nothing
 # to keep running on the side. `pnpm dev` starts only Postgres (`docker compose up postgres`)
 # and runs the machine on the host with hot reload, for working on the harness itself.
-# `docker compose --profile observe up -d` adds Laminar, the local trace and eval UI (docs/configuration.md).
+# `pnpm start` also brings up Laminar, the local trace and eval UI, from the `observe` profile (docs/configuration.md);
+# `docker compose up` alone leaves it out, and `LUNA_OBSERVE=off pnpm start` does too.
 name: hardness-dev
 
 services:
@@ -133,8 +134,8 @@ services:
       - ${CODEX_HOME:-${HOME}/.codex}:/root/.codex-host
 
   # Laminar (laminar.sh, Apache 2.0): traces of every stage and pack run, and the replay evals'
-  # scorecards, in a UI at http://localhost:5667. Opt-in: `docker compose --profile observe up -d`,
-  # create a project in the UI, put its API key in ~/.config/hardness/lmnr-project-api-key and
+  # scorecards, in a UI at http://localhost:5667. `pnpm start` brings it up before the machine (and
+  # `docker compose --profile observe up -d` does by hand); it restarts with Docker. Create a project in the UI, put its API key in ~/.config/hardness/lmnr-project-api-key and
   # restart the machine. The lightweight upstream stack, without a queue: for one machine on one
   # computer. Its stores are its own (never the machine's Postgres). Everything binds to localhost;
   # the secrets below are local defaults you may override from .env. No LLM key: Laminar's AI

@@ -67,6 +67,17 @@ case "$health_status" in
     ;;
   *) off "machine" "not answering on :$port (make up)" ;;
 esac
+# Laminar (the trace UI) and whether the machine is tracing into it: the machine says so itself in /health.
+laminar_http="$(env_get LMNR_HTTP_PORT)"; laminar_http="${laminar_http:-8000}"
+laminar_ui="$(env_get LMNR_FRONTEND_PORT)"; laminar_ui="${laminar_ui:-5667}"
+if (exec 3<>"/dev/tcp/127.0.0.1/$laminar_http") 2>/dev/null; then ok "Laminar" "answering on :$laminar_http, UI http://localhost:$laminar_ui"
+elif [ "${LUNA_OBSERVE:-on}" = off ]; then off "Laminar" "off on purpose (LUNA_OBSERVE=off)"
+else off "Laminar" "not answering on :$laminar_http (make up starts it; pnpm observe starts only it)"; fi
+tracing=$(health_tracing "${health%$'\n'*}")
+case "$tracing" in
+  on*) ok "machine traces" "${tracing#on } mode" ;;
+  off*) off "machine traces" "$tracing" ;;
+esac
 if command -v herdr &>/dev/null; then
   # Captured first: `herdr plugin list | grep -q` fails under pipefail when herdr is still writing as grep quits.
   plugins=$(herdr plugin list 2>/dev/null) || plugins=""

@@ -368,10 +368,9 @@ Every JavaScript package is a pnpm workspace member and depends on another with 
 | `config/` | The shared tsconfig and vitest presets (`@hardness/typescript-config`, `@hardness/vitest-config`). |
 | `infra/slack/` | The Slack app manifest for the board's Slack inbox. |
 | `tools/plugins/luna-setup/` | The Claude Code plugin that sets Luna up on a repository (listed by `.claude-plugin/marketplace.json`). |
-| `infra/laminar/` | ClickHouse config for the `observe` compose profile (Laminar, the local trace and eval UI; see [configuration](configuration.md#observability-laminar)). |
 | `docs/` | This folder. |
 | `turbo.json` | The task pipeline over the workspace. |
-| `compose.yaml` | Postgres and the machine (`docker compose up`); `pnpm dev` starts only Postgres; `--profile observe` adds Laminar. |
+| `compose.yaml` | Postgres and the machine (`docker compose up`); `pnpm dev` starts only Postgres; `pnpm start` also brings up Laminar (`--profile observe`, restarting with Docker; `LUNA_OBSERVE=off` skips it). |
 
 ## Layout inside `apps/machine/src`
 
