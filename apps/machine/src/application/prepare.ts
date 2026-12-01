@@ -58,6 +58,7 @@ export async function ensurePrepared(deps: PrepareDeps, input: InstallInput): Pr
   const blocked: BlockedRow[] = [];
   const ran: string[] = [];
   const timings: StepTiming[] = [];
+  let failed: string | null = null;
   for (const command of commands) {
     const began = Date.now();
     const result: ExecResult & { blocked?: BlockedRow[] } = await deps.exec(
@@ -67,27 +68,14 @@ export async function ensurePrepared(deps: PrepareDeps, input: InstallInput): Pr
     blocked.push(...(result.blocked ?? []));
     timings.push({ phase: "prepare", step: command, ms: Math.max(0, Date.now() - began) });
     if (result.code !== 0) {
+      // Never a stop: the card's own change may be what does not build yet, and Build is who makes it build; the checks and the review say what is red.
       const output = `${result.stdout}\n${result.stderr}`;
-      const why = result.code === 127 ? `\`${command}\` cannot run: a tool it needs is not in the repository's image (exit 127)` : `the prepare command \`${command}\` failed (exit ${result.code}) after the install`;
-      return {
-        ok: false,
-        blocked,
-        detail: {
-          escalation: "env_broken",
-          envBroken: true,
-          step: "prepare",
-          fault: "environment",
-          reason: `${why}: the clone has not been built, so a check or the review would fail on what the build makes`,
-          failing: failingLine(output),
-          tried: [`ran \`${command}\` in the sandbox: exit ${result.code}`],
-          logTail: tail(output),
-          options: ["run the prepare commands again", "fix `sandbox.prepare` in luna.yaml, or remove it, then resume"],
-        },
-      };
+      failed = `the prepare command \`${command}\` failed (exit ${result.code}), so the clone is not fully built: ${failingLine(output)}`.slice(0, 600);
+      break;
     }
     ran.push(command);
   }
-  const notes: string[] = [];
+  const notes: string[] = failed ? [failed] : [];
   // As after an install: what the commands left cannot change the card's code. A nested repository is removed, a tracked file they touched is put back.
   const leftRepos = deps.removeNested(input.workspace);
   if (leftRepos.length > 0) notes.push(`the prepare commands left a nested repository (${leftRepos.join(", ")}); it was removed`);
@@ -96,8 +84,11 @@ export async function ensurePrepared(deps: PrepareDeps, input: InstallInput): Pr
     await deps.restoreFiles(input.workspace, input.commit, changed);
     notes.push(`restored tracked files the prepare commands changed (${changed.slice(0, 10).join(", ")})`);
   }
-  await mkdir(join(stamp, ".."), { recursive: true });
-  await writeFile(stamp, JSON.stringify({ ...stamped, prepared: key }));
+  // A failed one leaves no stamp: the next run tries again.
+  if (!failed) {
+    await mkdir(join(stamp, ".."), { recursive: true });
+    await writeFile(stamp, JSON.stringify({ ...stamped, prepared: key }));
+  }
   return { ok: true, ran, notes, blocked, ...(timings.length > 0 ? { timings } : {}) };
 }
 

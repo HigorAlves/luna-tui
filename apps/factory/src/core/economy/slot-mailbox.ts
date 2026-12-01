@@ -9,7 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { commandOf } from "./guard.ts";
+import { commandOf } from "./rules.ts";
 import { slotIntentOf } from "./observe.ts";
 
 /** The longest a command waits for a slot before it runs as today. The wait is neither working time nor the agent's: the machine's own beat is a quarter second. */

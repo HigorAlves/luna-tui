@@ -250,7 +250,10 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       if (written.workspace?.branch && (await deps.git.branch(where)) !== written.workspace.branch) return headMoved("the worktree is not on the task's branch: the branch was moved");
       const pending = await deps.git.pending(where, base);
       // What the writer says already holds before the change (with its reason) gets no red: no test can fail for it yet. Verify judges it later.
-      holdsToday = holdsTodayOf(written.detail?.answer, scenarios);
+      // A round answers for what it changed: what an earlier one said holds stays said, until a test is tagged for it.
+      const said = new Map([...holdsToday, ...holdsTodayOf(written.detail?.answer, scenarios)].map((h) => [h.scenario, h]));
+      const taggedNow = scenarioTags({ ...pending, scenarios }).tagged;
+      holdsToday = [...said.values()].filter((h) => !(h.scenario in taggedNow));
       const required = scenarios.filter((s) => !holdsToday.some((h) => h.scenario === s.id));
       const facts = scenarioTags({ ...pending, scenarios: required });
       if (!facts.ok) {

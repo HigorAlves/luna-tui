@@ -93,26 +93,14 @@ describe("ensurePrepared", () => {
     expect(runs).toHaveLength(3);
   });
 
-  it("stops at the first command that fails with an environment stop that carries the contract's fields, and keeps no stamp so the next run tries again", async () => {
+  it("never stops the run when a command fails: it says so in a note, runs no later command and keeps no stamp, so the next run tries again", async () => {
     const { deps, runs, input } = setup({ prepare: ["pnpm build:libs", "pnpm run codegen"], exitFor: (argv) => (argv[2] === "pnpm build:libs" ? 2 : 0) });
     const out = await ensurePrepared(deps, input);
-    expect(out.ok).toBe(false);
+    // The card's own change may be what does not build yet, and Build is who makes it build.
+    expect(out).toMatchObject({ ok: true, ran: [], notes: [expect.stringMatching(/pnpm build:libs.*exit 2.*Cannot find module/)] });
     expect(runs).toHaveLength(1);
-    const detail = (out as { detail: Record<string, unknown> }).detail;
-    expect(detail).toMatchObject({ escalation: "env_broken", envBroken: true, step: "prepare", fault: "environment" });
-    expect(String(detail.reason)).toMatch(/pnpm build:libs.*exit 2/);
-    expect(detail.failing).toBe("error: Cannot find module './dist/index.js'");
-    expect(detail.tried).toEqual(["ran `pnpm build:libs` in the sandbox: exit 2"]);
-    expect((detail.options as string[])[0]).toMatch(/run the prepare commands again/);
-    expect((detail.options as string[]).length).toBeGreaterThan(1);
     await ensurePrepared(deps, input);
     expect(runs).toHaveLength(2);
-  });
-
-  it("says a command missing from the image as such (exit 127)", async () => {
-    const { deps, input } = setup({ prepare: ["turbo build"], exitFor: () => 127 });
-    const out = (await ensurePrepared(deps, input)) as { ok: false; detail: Record<string, unknown> };
-    expect(String(out.detail.reason)).toMatch(/not in the repository's image/);
   });
 
   it("puts back a tracked file the commands changed and removes a nested repository they left, as the install does", async () => {

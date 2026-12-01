@@ -253,6 +253,17 @@ describe("scenarios no red test can be written for (the site card)", () => {
     ],
   });
 
+  it("keeps what an earlier round said already holds when a later round's answer does not repeat it", async () => {
+    let round = 0;
+    const f = fakes([{ ...tagged("S1"), untagged: true } as never, tagged("S1")], {
+      runWriter: async () => ({ outcome: "pass", workspace: { branch: "task/x", worktreePath: "/w" }, run: { inputCommit: "base0" }, detail: { scenarioReds: { S1: "FAIL: no section" }, answer: { kind: "done", summary: "s", ...(round++ === 0 ? { holdsToday: [{ scenario: "S14", reason: "no dependency is added today either" }] } : {}) } } }),
+      judgeRed: async () => (round === 1 ? { verdict: "flag", problems: ["fails for another reason"] } : { verdict: "proceed", problems: [] }),
+    });
+    const result = await buildTestsStep(f.deps)(context([sitePlan]));
+    expect(round).toBeGreaterThan(1);
+    expect(result.detail).toMatchObject({ testsStep: { status: "committed", holdsToday: [{ scenario: "S14" }] } });
+  });
+
   it("asks no red for a browser scenario, nor for one the writer says already holds, with its reason", async () => {
     const asked: string[] = [];
     const f = fakes([tagged("S1")], {
