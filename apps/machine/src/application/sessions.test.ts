@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { TaskRow } from "../domain/task.ts";
 import { LocalSessionError, NO_RETRIES, TransitionError, transition } from "../domain/transition.ts";
+import { Refusal } from "./refusal.ts";
 import { SessionPrs } from "./session-prs.ts";
 import { Sessions } from "./sessions.ts";
 import type { TaskTx } from "./task-store.ts";
@@ -15,12 +16,14 @@ const take = (sessionId = A) => ({ sessionId, agent: "claude-code" as const, cli
 let row: TaskRow;
 let events: string[];
 let started: number;
+let noCheckout: boolean;
 let sessions: Sessions;
 
 beforeEach(() => {
   row = { id: "t1", state: "draft", route: "feature", retries: { ...NO_RETRIES }, resumeTo: null, queued: false, session: null, handoff: null, execution: "pipeline", card: { startWhenReady: true, dependsOn: ["x"] } } as unknown as TaskRow;
   events = [];
   started = 0;
+  noCheckout = false;
   const keys = new Set<string>();
   const tx = { noteSessionReport: async (_t: string, session: string, key: string) => !keys.has(`${session}/${key}`) && !!keys.add(`${session}/${key}`) } as unknown as TaskTx;
   sessions = new Sessions(
@@ -40,6 +43,9 @@ beforeEach(() => {
           events.push(...change.events.map((e) => e.kind));
         }
         return row;
+      },
+      requireCheckout: async () => {
+        if (noCheckout) throw new Refusal(409, "no_checkout", "none");
       },
       startHandedOff: async () => {
         started++;
@@ -139,6 +145,12 @@ describe("the ends", () => {
     await sessions.handoff("t1", { sessionId: A, branch: "luna/14", note: "half done" });
     expect(started).toBe(1);
     expect(row).toMatchObject({ state: "triage", execution: "pipeline", session: null, handoff: { branch: "luna/14", note: "half done", pending: false } });
+  });
+
+  it("a hand-off that cannot start leaves the session its ticket", async () => {
+    noCheckout = true;
+    await expect(sessions.handoff("t1", { sessionId: A })).rejects.toMatchObject({ code: "no_checkout" });
+    expect(row).toMatchObject({ state: "in_session", session: { sessionId: A } });
   });
 
   it("finish closes and keeps what the session said", async () => {

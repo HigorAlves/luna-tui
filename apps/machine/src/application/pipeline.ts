@@ -1293,6 +1293,7 @@ export class Pipeline {
    */
   async rewatchNow(id: string): Promise<TaskRow> {
     const task = await this.get(id);
+    if (task.state === "in_session") throw new TransitionError(task, { type: "pr_watch", what: "responded" });
     if (task.state !== "pr_watch") throw new NotWatchingError(id, task.state);
     if (task.repoPath && task.worktreePath && task.source?.kind === "github_pr") await this.syncPrHead(task.repoPath, task.source.headRef, task.worktreePath);
     return this.rewatch(id);
@@ -1694,11 +1695,18 @@ export class Pipeline {
 
   /** A draft named by its repository alone takes that repository's checkout now; one with none cannot start (`no_checkout`). */
   private async findCheckout(id: string): Promise<void> {
+    if ((await this.get(id)).state !== "draft") return;
+    const repoPath = await this.requireCheckout(id);
+    if (repoPath) await this.store.updateTask(id, { repoPath });
+  }
+
+  /** The checkout a ticket named by its repository alone would start in; null when it needs none, `no_checkout` when there is none. */
+  async requireCheckout(id: string): Promise<string | null> {
     const task = await this.get(id);
-    if (task.state !== "draft" || !task.repo || task.repoPath) return;
+    if (!task.repo || task.repoPath) return null;
     const repoPath = await this.checkoutOf(task.repo).catch(() => null);
     if (!repoPath) throw new Refusal(409, "no_checkout", `the machine has no checkout of ${task.repo}`);
-    await this.store.updateTask(id, { repoPath });
+    return repoPath;
   }
 
   /** One event of a ticket's session, under its row's lock: `within` checks the holder and answers what else the row takes. Closes the ticket when it ends it. */
@@ -2069,6 +2077,9 @@ export class Pipeline {
     response?: Record<string, unknown>,
     options: { approver?: string; auto?: boolean; gate?: string; within?: Extra["within"] } = {},
   ): Promise<TaskRow> {
+    // A ticket a session holds has no gate, whatever the answer names.
+    const asked = await this.get(id);
+    if (asked.state === "in_session") throw new TransitionError(asked, { type: wanted === "approved" ? "approved" : "sent_back" });
     // First, before anything is written: an answer to a gate that is gone answers nothing.
     if (options.gate !== undefined) {
       await this.get(id);

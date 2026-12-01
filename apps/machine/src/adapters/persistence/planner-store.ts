@@ -129,7 +129,7 @@ export class PgPlannerStore implements PlannerStore {
     const found = (await tx.query(`select t.id from tasks t join task_plan p on p.task_id = t.id where p.${match} order by t.id for update of t`, [id])) as Array<{ id: string }>;
     const ids = found.map((r) => r.id);
     if (ids.length === 0) return [];
-    const set = { project: "project_id = null", label: "labels = labels - $2", recurrence: "recurrence_id = null", recipe: "recipe_id = null" }[entity as string]!;
+    const set = { project: "project_id = null", label: "labels = labels - $2::text", recurrence: "recurrence_id = null", recipe: "recipe_id = null" }[entity as string]!;
     await tx.query(`update task_plan set ${set} where task_id = any($1::uuid[])`, entity === "label" ? [ids, id] : [ids]);
     return ids;
   }
@@ -138,7 +138,7 @@ export class PgPlannerStore implements PlannerStore {
   private async unname(tx: Tx, entity: StreamEntity, id: string): Promise<PlannerRow[]> {
     const sql: Partial<Record<StreamEntity, string>> = {
       project: `update planner_items set value = jsonb_set(value, '{projectId}', 'null') where entity = 'template' and deleted_at is null and value->>'projectId' = $1 returning ${COLUMNS}`,
-      label: `update planner_items set value = jsonb_set(value, '{labels}', (value->'labels') - $1) where entity = 'template' and deleted_at is null and value->'labels' @> to_jsonb($1::text) returning ${COLUMNS}`,
+      label: `update planner_items set value = jsonb_set(value, '{labels}', (value->'labels') - $1::text) where entity = 'template' and deleted_at is null and value->'labels' @> to_jsonb($1::text) returning ${COLUMNS}`,
       recipe: `update planner_items set value = jsonb_set(value, '{recipeId}', 'null') where entity = 'project' and deleted_at is null and value->>'recipeId' = $1 returning ${COLUMNS}`,
     };
     if (!sql[entity]) return [];

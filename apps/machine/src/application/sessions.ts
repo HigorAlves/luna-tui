@@ -23,7 +23,7 @@ const FREE = { execution: "pipeline", session: null } as const;
 
 export class Sessions {
   constructor(
-    private readonly pipeline: Pick<Pipeline, "get" | "sessionEvent" | "sessionReport" | "startHandedOff">,
+    private readonly pipeline: Pick<Pipeline, "get" | "sessionEvent" | "sessionReport" | "requireCheckout" | "startHandedOff">,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -88,6 +88,9 @@ export class Sessions {
   /** The ticket goes to the pipeline, which starts it where a start enters. The release, the note and the promise to start are one transaction. */
   async handoff(id: string, input: HandoffInput): Promise<TaskRow> {
     const { branch, note, ...by } = input;
+    held(await this.pipeline.get(id), by as ReleaseSessionInput);
+    // Nothing to start in is said before the session loses its ticket.
+    await this.pipeline.requireCheckout(id);
     await this.end(id, { type: "session_released" }, by as ReleaseSessionInput, { ...FREE, handoff: { branch: branch ?? null, note: note ?? null, at: this.now().toISOString(), pending: true } }, "session.handed_off");
     return this.pipeline.startHandedOff(id);
   }

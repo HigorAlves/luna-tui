@@ -36,10 +36,12 @@ export class PgBudgetStore implements BudgetStore {
 
   set(scope: StoredBudget["scope"], id: string, limitUsd: number | null, rev: number | null): Promise<StoredBudget> {
     return this.db.transaction(async (tx) => {
+      let projectSeq: string | null = null;
       // The project first (the lock order), then the one advisory lock two first writes of a budget share.
       if (scope === "project") {
-        const [project] = (await tx.query("select 1 from planner_items where entity = 'project' and id = $1 and deleted_at is null for update", [id])) as unknown[];
+        const [project] = (await tx.query("select seq from planner_items where entity = 'project' and id = $1 and deleted_at is null for update", [id])) as Array<{ seq: string }>;
         if (!project) throw notFound(`project ${id}`);
+        projectSeq = project.seq;
       }
       await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`budget:${scope}:${id}`]);
       const [before] = (await tx.query("select scope, id, limit_usd, rev from budgets where scope = $1 and id = $2 for update", [scope, id])) as Raw[];
@@ -47,7 +49,7 @@ export class PgBudgetStore implements BudgetStore {
       await setBudgetIn(tx, scope, id, limitUsd);
       if (scope === "project") {
         const [[item]] = (await tx.query("update planner_items set value = value || jsonb_build_object('budgetUsd', $2::float8) where entity = 'project' and id = $1 returning seq", [id, limitUsd])) as [Array<{ seq: string }>, number];
-        await this.changes.record(tx, { entity: "project", id, op: "updated", seq: Number(item!.seq) });
+        if (item!.seq !== projectSeq) await this.changes.record(tx, { entity: "project", id, op: "updated", seq: Number(item!.seq) });
       }
       const [after] = (await tx.query("select scope, id, limit_usd, rev from budgets where scope = $1 and id = $2", [scope, id])) as Raw[];
       return rowOf(after!);

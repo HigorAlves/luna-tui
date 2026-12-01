@@ -189,7 +189,8 @@ describe("a session", () => {
     await refused("POST", "/resume", undefined, "invalid_transition");
     await refused("POST", "/answers", { answers: {} }, "invalid_transition");
     await refused("POST", "/decision", { decision: "approved" }, "invalid_transition");
-    await refused("POST", "/rewatch", undefined, "not_watching");
+    await refused("POST", "/decision", { decision: "rejected", gate: randomUUID() }, "invalid_transition");
+    await refused("POST", "/rewatch", undefined, "invalid_transition");
     expect(await w.task(t.id)).toMatchObject({ state: "in_session", session: { sessionId: S } });
     // Another ticket may be merged into it, and its text, plan and engines may change.
     expect((await w.call("POST", `/tasks/${other.id}/merge`, { into: t.id })).status).toBe(200);
@@ -228,6 +229,13 @@ describe("a session", () => {
     const [row] = (await db.query("select handoff from tasks where id = $1", [t.id])) as unknown[];
     expect(row).toMatchObject({ handoff: { branch: "luna/14", note: "half done", pending: false } });
     expect(await w.call("POST", `/tasks/${t.id}/handoff`, { sessionId: S })).toMatchObject({ status: 409, body: { error: "session_mismatch" } });
+  });
+
+  it("is kept when the pipeline has no checkout to start in", async () => {
+    const t = await w.ticket({ repo: "github.com/acme/unknown" });
+    await take(t.id);
+    expect(await w.call("POST", `/tasks/${t.id}/handoff`, { sessionId: S })).toMatchObject({ status: 409, body: { error: "no_checkout" } });
+    expect(await w.task(t.id)).toMatchObject({ state: "in_session", session: { sessionId: S } });
   });
 
   it("a hand-off cut off before its start is started by the next pass, and no session takes it meanwhile", async () => {
