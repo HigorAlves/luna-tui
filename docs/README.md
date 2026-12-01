@@ -33,4 +33,4 @@ Design proposals. The numbers follow the order in which the authors wrote them. 
 | [0007](./rfcs/0007-token-economy.md) | Token economy: a loop guard, learned repo facts and tool pruning, ported from TokenEconomizer |
 | [0009](./rfcs/0009-sandbox-state-of-the-art.md) | Sandbox state of the art: dropped capabilities, secrets as files, a credential relay, a machine policy, trust and devcontainer images |
 | [0011](./rfcs/0011-small-agent-teams.md) | Small agent teams: effort per run, config proposals, a plan council, a question council and a foreman |
-| [0014](./rfcs/0014-headless-backend-for-luna-notch.md) | luna-tui as the headless backend for Luna Notch: the machine owns tickets, the planner, GitHub, Jira and Slack; the notch is its client |
+| [0014](./rfcs/0014-headless-backend-for-luna-notch.md) | luna-tui as the headless backend for Luna Notch: the machine owns tickets, the planner, GitHub, Jira and Slack; the notch is its client ([contract](./rfcs/0014-contract.md)) |
