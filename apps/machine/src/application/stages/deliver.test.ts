@@ -1,3 +1,4 @@
+import { NoAccountError, RepositoryMovedError } from "../github.ts";
 import { at } from "../../adapters/git/machine-repo.ts";
 import { HOST_GIT } from "../../adapters/git/worktree.ts";
 import { describe, expect, it, vi } from "vitest";
@@ -98,6 +99,13 @@ describe("delivering", () => {
     expect(result).toMatchObject({ outcome: "fail", detail: { escalation: "env_broken", envBroken: true } });
     expect(String(result.detail?.error)).toBe("git was refused a GitHub credential: no GitHub account is chosen for acme/widgets: choose one for it or for acme");
     expect(github.calls).toEqual([]);
+  });
+
+  it("stops as the environment's, with the reason, when no account is chosen for the repository as the PR is opened, and when it moved", async () => {
+    for (const error of [new NoAccountError("no GitHub account is chosen for acme/widgets: choose one for it or for acme"), new RepositoryMovedError("opening a PR")]) {
+      const { run, context } = setup(fakeGitHub({ findPr: async () => null, openPr: async () => Promise.reject(error) }));
+      expect(await run(context)).toMatchObject({ outcome: "fail", detail: { escalation: "env_broken", envBroken: true, error: error.message } });
+    }
   });
 
   it("fails with GitHub's words when opening the PR fails, and when the task has no branch", async () => {

@@ -109,6 +109,7 @@ export interface ServiceCredentialsOptions {
 
 type Listener = (change: { id: string; kind: CredentialKind }) => void | Promise<void>;
 
+const ENV_GITHUB = "env-github";
 const FALLBACK_IDS = (kind: CredentialKind): string[] => [`env-${kind}`, `file-${kind}`];
 
 export class ServiceCredentials {
@@ -139,11 +140,12 @@ export class ServiceCredentials {
     return () => this.listeners.delete(listener);
   }
 
-  /** The stored ones by age, then the environment's, then the legacy files': of each kind only the first source that has any. */
+  /** The stored ones by age, then the environment's, then the legacy files'. Of Jira and Slack only the first source that has any; GitHub's of the environment is
+   *  one more account and stays beside the stored ones, until its own PUT or its own delete: a first stored account would otherwise take every repository over. */
   all(): ServiceCredential[] {
     const stored = [...this.stored.values()].sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id));
     const kinds = new Set(stored.map((credential) => credential.kind));
-    const rest = [...this.given.values()].filter((credential) => !kinds.has(credential.kind) && !this.buried.has(credential.id));
+    const rest = [...this.given.values()].filter((credential) => !this.stored.has(credential.id) && !this.buried.has(credential.id) && (!kinds.has(credential.kind) || credential.id === ENV_GITHUB));
     return [...stored, ...rest.filter((c) => c.source === "env"), ...rest.filter((c) => c.source === "file")];
   }
 
@@ -192,7 +194,9 @@ export class ServiceCredentials {
       // The tombstones come first: a stop between the two leaves the credential stored and in use, and the environment out of its place either way. They
       // are written though the environment gives nothing now: it may tomorrow.
       const another = [...this.stored.values()].some((other) => other.kind === credential.kind && other.id !== id);
-      for (const fixed of FALLBACK_IDS(credential.kind)) if (fixed === id || (!another && !this.buried.has(fixed))) this.bury(fixed);
+      // The environment's GitHub account was in use beside this one: it takes nobody's place, and its own delete is what ends it.
+      const beside = (fixed: string) => fixed === ENV_GITHUB && this.given.has(fixed);
+      for (const fixed of FALLBACK_IDS(credential.kind)) if (fixed === id || (!another && !this.buried.has(fixed) && !beside(fixed))) this.bury(fixed);
       this.options.store.remove(id);
       this.stored.delete(id);
       return [credential, undefined];
@@ -253,7 +257,12 @@ export class ServiceCredentials {
 
   /** Keeps what a service said of a credential; the sentence to answer when another one has that identity, else null. */
   private learned(credential: ServiceCredential, found: Awaited<ReturnType<Identify>>): string | null {
-    const taken = this.takenBy(credential, found.identity);
+    let taken = this.takenBy(credential, found.identity);
+    // A stored account of the environment's own user is that user: the stored one is theirs to change, so it has the identity and the two are not two to choose from.
+    if (taken?.id === ENV_GITHUB && taken.source === "env" && credential.source === "store") {
+      this.write(taken, { identity: null, problem: { code: "identity_taken", message: `the credential ${credential.id} has this account` } });
+      taken = null;
+    }
     if (taken) {
       const message = `the credential ${taken.id} already has this ${credential.kind === "github" ? "account" : credential.kind === "jira" ? "site" : "workspace"}`;
       this.write(credential, { identity: null, problem: { code: "identity_taken", message } });

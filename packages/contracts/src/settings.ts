@@ -53,6 +53,10 @@ export const CredentialView = z.object({
 });
 export type CredentialView = z.infer<typeof CredentialView>;
 
+/** The answer of `POST /settings/credentials`: the view, and what storing it did when a person has to act on it. */
+export const CredentialCreated = CredentialView.extend({ notice: z.string().optional() });
+export type CredentialCreated = z.infer<typeof CredentialCreated>;
+
 export const CredentialTest = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), identity: CredentialIdentity, scopes: z.array(z.string()).nullable(), expiresAt: z.string().nullable() }),
   z.object({ ok: z.literal(false), error: z.enum(CREDENTIAL_PROBLEMS), message: z.string() }),

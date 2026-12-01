@@ -93,6 +93,32 @@ describe("livePorts", () => {
     expect(credentials.list()[0]?.problem).toBeNull();
   });
 
+  it("a first stored account takes no repository over: with two and none chosen a write is refused, and goes on as before once a person chose", async () => {
+    const { doFetch, calls } = fake(() => json({ id: 1, html_url: "u" }));
+    const credentials = credentialsOf({ ...NONE, githubToken: A });
+    const live = livePorts(credentials, { fetch: doFetch });
+    await live.github.commentOnIssue("o/a", 1, "one");
+    const { id } = await credentials.create({ kind: "github", host: "github.com", token: B });
+    const before = calls.length;
+    await expect(live.github.commentOnIssue("o/a", 1, "two")).rejects.toThrow(/no GitHub account is chosen for o\/a/);
+    await expect(live.routed.tokenOf("o/a")).rejects.toThrow(/no GitHub account is chosen/);
+    expect(calls).toHaveLength(before);
+    await live.picks.setOwner("github.com", "o", "env-github");
+    await live.github.commentOnIssue("o/a", 1, "two");
+    expect(calls.at(-1)!.authorization).toContain(A);
+    await live.picks.setRepo("github.com", "o", "a", id);
+    expect(await live.routed.tokenOf("o/a")).toBe(B);
+  });
+
+  it("counts one user once: a stored account of the environment's own user is the only account", async () => {
+    const credentials = new ServiceCredentials({ store: memoryCredentials(), given: environmentCredentials({ ...NONE, githubToken: A }), identify: async () => ({ identity: { id: 7, login: "ada" }, scopes: [], expiresAt: null }), mint: () => "c1" });
+    const live = livePorts(credentials, { fetch: fake().doFetch });
+    await credentials.create({ kind: "github", host: "github.com", token: B });
+    await credentials.fill("github");
+    expect(await live.routed.require("o/a")).toBe("c1");
+    expect(await live.github.selfLogins()).toEqual(["ada"]);
+  });
+
   it("does not follow a redirect with a token", async () => {
     const { calls, doFetch } = fake(() => new Response(null, { status: 302, headers: { location: "https://evil.example.com/" } }));
     const live = livePorts(credentialsOf(ALL), { fetch: doFetch });

@@ -30,8 +30,43 @@ describe("precedence and tombstones", () => {
     expect(credentials.primary("github")?.secrets.token).toBe(A);
     const stored = await credentials.create({ kind: "github", host: "github.com", token: B });
     expect(credentials.primary("github")?.id).toBe(stored.id);
-    expect(credentials.active("github").map((c) => c.id)).toEqual([stored.id]);
-    expect(credentials.list().map((c) => c.id)).toEqual([stored.id]);
+    // A GitHub account of the environment is one more account, beside the stored ones; it is not put away by another.
+    expect(credentials.active("github").map((c) => c.id)).toEqual([stored.id, "env-github"]);
+  });
+
+  it("the environment's GitHub account stays beside the stored ones, after a restart too; its own PUT and its own delete are what end it", async () => {
+    const given = [givenCredential("github", { token: A })];
+    const { credentials, store } = setup({ given });
+    const { id } = await credentials.create({ kind: "github", host: "github.com", token: B });
+    expect(credentials.list().map((c) => [c.id, c.source])).toEqual([[id, "store"], ["env-github", "env"]]);
+    expect(setup({ given, store }).credentials.list()).toHaveLength(2);
+    await credentials.replace("env-github", { kind: "github", host: "github.com", token: `${A}2` });
+    expect(credentials.list().map((c) => [c.id, c.source])).toEqual([[id, "store"], ["env-github", "store"]]);
+    await credentials.remove("env-github");
+    expect(setup({ given, store }).credentials.list().map((c) => c.id)).toEqual([id]);
+  });
+
+  it("the delete of another account leaves the environment's as it was: it was in use beside it, and takes nobody's place", async () => {
+    const given = [givenCredential("github", { token: A })];
+    const { credentials, store } = setup({ given });
+    const { id } = await credentials.create({ kind: "github", host: "github.com", token: B });
+    await credentials.remove(id);
+    expect(setup({ given, store }).credentials.list().map((c) => c.id)).toEqual(["env-github"]);
+  });
+
+  it("an environment that gave none does not come back in a deleted account's place", async () => {
+    const { credentials, store } = setup();
+    const { id } = await credentials.create({ kind: "github", host: "github.com", token: B });
+    await credentials.remove(id);
+    expect(setup({ given: [givenCredential("github", { token: A })], store }).credentials.list()).toEqual([]);
+  });
+
+  it("a stored account that is the environment's own user takes its identity: the two are one account, not two to choose from", async () => {
+    const { credentials } = setup({ given: [givenCredential("github", { token: A })] });
+    await credentials.fill("github");
+    const { id } = await credentials.create({ kind: "github", host: "github.com", token: B });
+    expect(await credentials.test(id)).toMatchObject({ ok: true });
+    expect(credentials.list().map((c) => [c.id, c.identity !== null, c.problem?.code ?? null])).toEqual([[id, true, null], ["env-github", false, "identity_taken"]]);
   });
 
   it("stores a PUT on a fixed id under that id, and a restart keeps it over the environment", async () => {
@@ -45,13 +80,10 @@ describe("precedence and tombstones", () => {
 
   it("never lets the environment or a file take the place of a deleted one, after a restart too", async () => {
     const given = [givenCredential("github", { token: A }), givenCredential("github", { token: B }, { source: "file" })];
-    for (const which of ["env-github", "stored"]) {
-      const { credentials, store } = setup({ given });
-      const id = which === "stored" ? (await credentials.create({ kind: "github", host: "github.com", token: B })).id : which;
-      await credentials.remove(id);
-      expect(credentials.primary("github"), which).toBeNull();
-      expect(setup({ given, store }).credentials.list(), which).toEqual([]);
-    }
+    const { credentials, store } = setup({ given });
+    await credentials.remove("env-github");
+    expect(credentials.primary("github")).toBeNull();
+    expect(setup({ given, store }).credentials.list()).toEqual([]);
   });
 
   it("a stored credential of a kind blocks the environment's, with a secret or without one, and after a restart", async () => {
@@ -66,10 +98,10 @@ describe("precedence and tombstones", () => {
   });
 
   it("deleting one of two stored ones leaves the other, and the environment stays away after the last one too", async () => {
-    const given = [givenCredential("github", { token: A })];
+    const given = [givenCredential("jira", { token: "env-token-0123456789" })];
     const { credentials, store } = setup({ given });
-    const first = await credentials.create({ kind: "github", host: "github.com", token: B });
-    const second = await credentials.create({ kind: "github", host: "github.com", token: `${B}2` });
+    const first = await credentials.create(jira("one.atlassian.net", "stored-0123456789"));
+    const second = await credentials.create(jira("two.atlassian.net", "stored-0123456780"));
     await credentials.remove(first.id);
     expect(credentials.list().map((c) => c.id)).toEqual([second.id]);
     await credentials.remove(second.id);

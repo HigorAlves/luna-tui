@@ -3,6 +3,7 @@
 // then runs the monitor, which watches the PR until a merge is due, a person is needed or the PR ends. The merge is
 // the next stage's (`shipping`, ship.ts). Git on the host for the push, the GitHub port for the PR. The pack is
 // published only once it is complete and its commit is the PR head: a head that moved sends the task back to Evidence.
+import { githubFailure } from "./github-stop.ts";
 import type { EvidencePack } from "@hardness/contracts";
 
 import { headCommit as worktreeHead, originSlugOf } from "../../adapters/git/worktree.ts";
@@ -90,7 +91,7 @@ export function shipWatchRunner(deps: ShipDeps): StageRunner {
           return { outcome: "fail", detail: { prClosed: true } };
         }
       } catch (error) {
-        return { outcome: "fail", detail: { error: messageOf(error) } };
+        return githubFailure(error);
       }
     }
     // The pack is already published on this very head: nothing new to push or publish.
@@ -124,7 +125,7 @@ export function shipWatchRunner(deps: ShipDeps): StageRunner {
       const watched = await deps.monitor(context, { slug, number: pr.number, url: pr.url });
       return watched.outcome === "pass" ? { ...watched, detail: { ...detail, ...watched.detail } } : watched;
     } catch (error) {
-      return { outcome: "fail", detail: { error: messageOf(error) } };
+      return githubFailure(error);
     }
   };
 }

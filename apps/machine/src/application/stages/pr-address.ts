@@ -2,6 +2,7 @@
 // implementer answers each with a commit and a reply, and after the project's checks pass the
 // follow-up runner (the route's `delivering`) pushes, posts the replies and resolves the
 // threads the agent marked. A thread someone resolved meanwhile is skipped, not re-opened.
+import { githubFailure } from "./github-stop.ts";
 import { PrAddressAnswer, type ThreadsContext } from "@hardness/contracts";
 
 import { type GitHub, messageOf } from "../github.ts";
@@ -28,7 +29,7 @@ export function prAddressRunner(deps: PrAddressDeps): StageRunner {
       const [facts, open] = await Promise.all([gatherPr(github, pr.repo, pr.number), github.prThreads(pr.repo, pr.number)]);
       threads = { pr: facts, threads: open };
     } catch (error) {
-      return { outcome: "fail", detail: { error: messageOf(error) } };
+      return githubFailure(error);
     }
     if (threads.threads.length === 0) return { outcome: "fail", detail: { error: `${pr.repo}#${pr.number} has no unresolved review threads` } };
     return deps.runPack(context, threads);

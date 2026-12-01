@@ -12,7 +12,7 @@ import { DEFAULT_POLICY, type Policy } from "../../domain/policy.ts";
 import type { PrNode } from "../../domain/pull-request.ts";
 import { type Given, fakeGitHub } from "../../test/github.ts";
 import { Fence } from "../fence.ts";
-import { GitHubError, type GitHub } from "../github.ts";
+import { GitHubError, NoAccountError, type GitHub } from "../github.ts";
 import type { GitExec } from "../../adapters/git/worktree.ts";
 import type { StageContext } from "../ports.ts";
 import { emptyCursor, loadCursor, saveCursor } from "../ship-cursor.ts";
@@ -2166,5 +2166,27 @@ describe("who the machine is, when it cannot be read", () => {
     const again = review(world, {});
     expect(await again.run()).toMatchObject({ outcome: "pass" });
     expect(world.decide).toHaveBeenCalled();
+  });
+});
+
+describe("no account chosen for the repository during the watch", () => {
+  it.each([["as the thread is read", { prThreads: async () => Promise.reject(new NoAccountError("no GitHub account is chosen for o/a")) }], ["as the answer is posted", { replyToThread: async () => Promise.reject(new NoAccountError("no GitHub account is chosen for o/a")) }]] as Array<[string, Partial<Given>]>)("%s: the comment stays unread with the reason on the card, and is answered once one is chosen", async (_name, failing) => {
+    const asked = (pack: string) => (pack === "event_class" ? { event: { choice: "comment", confidence: 0.95 } } : { intent: { choice: "question", confidence: 0.9 } });
+    const world = { ...loopWorld(), runPack: vi.fn(async () => ({ outcome: "pass" as const, detail: { answer: { reply: "Yes.", resolves: false, confidence: 0.9 } } })) };
+    world.loop = { ...world.loop, decide: (async (pack: string) => asked(pack)) as never, runPack: world.runPack as never };
+    const said: number[] = [];
+    let chosen = false;
+    let polls = 0;
+    const only = Object.keys(failing)[0] as keyof Given;
+    const run = review(world as never, {
+      prActivity: async () => [commentAct()],
+      prMerged: async () => (++polls < 4 ? ((chosen = polls > 1), open) : merged),
+      replyToThread: async () => void said.push(polls),
+      [only]: async (...args: unknown[]) => (chosen ? (only === "replyToThread" ? void said.push(polls) : [threadOf()]) : (failing[only] as (...a: unknown[]) => Promise<unknown>)(...args)),
+    } as Partial<Given>);
+    expect(await run.run()).toMatchObject({ outcome: "pass" });
+    expect(said).toEqual([2]);
+    expect(run.notes.some((n) => /no GitHub account is chosen for o\/a/.test(n))).toBe(true);
+    expect((await loadCursor(stateDir, "t1"))!.seen).toEqual(["review_comment:1"]);
   });
 });

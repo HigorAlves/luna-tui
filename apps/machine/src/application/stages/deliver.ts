@@ -1,5 +1,6 @@
 // The delivering stage: push the task's branch and open a draft PR on the host, so CI starts
 // early. The push is git with your own credentials; the PR is the GitHub port.
+import { githubFailure } from "./github-stop.ts";
 import { at } from "../../adapters/git/machine-repo.ts";
 import { HOST_GIT, type RebaseResult, branchBase, defaultBranchFile, isBranchName, leaveStack, originSlugOf, rebaseOntoBase, replayAfter, stackOf, unstack as hostUnstack } from "../../adapters/git/worktree.ts";
 import { type ExecResult, exec as realExec } from "../../adapters/process/exec.ts";
@@ -273,7 +274,7 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
       [{ at: new Date().toISOString(), kind: "ship.merged_with_followup", payload: { merged: merged.number, followUp: ref.number, commits: (commits ?? []).slice(0, SHORT_COMMITS) } }],
     );
   } catch (error) {
-    return { outcome: "fail", detail: { error: messageOf(error) } };
+    return githubFailure(error);
   }
 }
 
@@ -323,7 +324,7 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
       try {
         parent = await deps.stacked.facts(stackSlug, task);
       } catch (error) {
-        return { outcome: "fail", detail: { error: messageOf(error) } };
+        return githubFailure(error);
       }
       const defaultOf = defaultFor(stackSlug);
       if (parent?.parent.state === "gone") {
@@ -451,7 +452,7 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
         events: [{ at: new Date().toISOString(), kind: "pr.opened", payload: { url: ref.url, number: ref.number } }],
       };
     } catch (error) {
-      return { outcome: "fail", detail: { error: messageOf(error) } };
+      return githubFailure(error);
     }
   };
 }

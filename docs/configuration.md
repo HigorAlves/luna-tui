@@ -35,7 +35,10 @@ Jev is the decision model behind `triage_signals`. It is opt-in and metered, unl
 
 `POST /settings/credentials` stores a GitHub, Jira or Slack credential. The machine uses it at once, with no restart. No answer, log line or event contains a secret.
 
-- A stored credential of a kind blocks the environment's credential of that kind. It does so with or without a secret.
+- A stored Jira or Slack credential blocks the environment's credential of that kind. It does so with or without a secret.
+- The environment's GitHub account (`env-github`) stays beside the stored accounts. Only a PUT or a DELETE on `env-github` ends it.
+- With more than one GitHub account, a person chooses an account for each repository or for its owner. Without a choice the machine refuses a write with `no_account`. A card that needs the account stops with that reason. It goes on after the choice.
+- Two credentials of one GitHub user are one account. The stored credential has the identity.
 - The environment comes before a legacy file.
 - A deleted credential leaves a tombstone. The environment never takes its place.
 - The machine sends a secret only to the hosts of its kind, over https. It never follows a redirect with a secret.

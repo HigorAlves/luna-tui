@@ -126,14 +126,22 @@ describe("the credentials routes", () => {
     expect((await call("GET", "/settings/credentials")).body.credentials).toMatchObject([{ id: "env-github", source: "env", last4: "ENVV", updatedAt: null }]);
     const made = await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token: ` ${GITHUB}\n` });
     expect(made.status).toBe(201);
-    expect(made.body).toEqual({ id: "c1", kind: "github", set: true, last4: "WXYZ", source: "store", host: "github.com", identity: null, scopes: null, updatedAt: expect.any(String), problem: null });
+    expect(made.body).toEqual({ id: "c1", kind: "github", set: true, last4: "WXYZ", source: "store", host: "github.com", identity: null, scopes: null, updatedAt: expect.any(String), problem: null, notice: expect.stringMatching(/2 GitHub accounts.*choose/) });
     expect(credentials.primary("github")?.secrets.token).toBe(GITHUB);
-    expect((await call("GET", "/settings/credentials")).body.credentials).toMatchObject([{ id: "c1" }]);
+    expect((await call("GET", "/settings/credentials")).body.credentials).toMatchObject([{ id: "c1" }, { id: "env-github" }]);
     expect(await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: GITHUB })).toMatchObject({ status: 200, body: { id: "env-github", source: "store" } });
     expect(await call("PUT", "/settings/credentials/c1", { kind: "slack", userToken: SLACK[0] })).toMatchObject({ status: 400, body: { error: "kind_mismatch" } });
     expect((await call("DELETE", "/settings/credentials/c1")).status).toBe(204);
     expect(await call("DELETE", "/settings/credentials/c1")).toMatchObject({ status: 404, body: { error: "not_found" } });
     for (const [method, path] of [["PUT", "/settings/credentials/nope"], ["POST", "/settings/credentials/nope/test"]] as const) expect((await call(method, path, method === "PUT" ? { kind: "github", host: "github.com", token: GITHUB } : undefined)).status).toBe(404);
+  });
+
+  it("say at once what a second GitHub account does, and say nothing of it for the only one or for another kind", async () => {
+    const alone = await setup({ given: [] });
+    expect((await alone.call("POST", "/settings/credentials", { kind: "github", host: "github.com", token: GITHUB })).body).not.toHaveProperty("notice");
+    expect((await alone.call("POST", "/settings/credentials", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: JIRA })).body).not.toHaveProperty("notice");
+    const two = await alone.call("POST", "/settings/credentials", { kind: "github", host: "github.com", token: ENV });
+    expect(two.body.notice).toMatch(/until an account is chosen.*refused/);
   });
 
   it("refuse a host that is not the kind's own", async () => {

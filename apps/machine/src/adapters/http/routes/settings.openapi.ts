@@ -56,9 +56,9 @@ export const createCredentialRoute = createRoute({
   path: "/settings/credentials",
   tags: TAGS,
   summary: "Store a credential",
-  description: "The server mints the id. A GitHub host other than github.com, and a Jira site that is not an https address, is 400 `unsupported_host`. It is used at once, with no restart.",
+  description: "The server mints the id. A GitHub host other than github.com, and a Jira site that is not an https address, is 400 `unsupported_host`. It is used at once, with no restart. The environment's GitHub account (`env-github`) stays beside the stored ones; with more than one account and none chosen for a repository or its owner, a write to it is 409 `no_account` until a person chooses one (`GET /github/accounts`), and `notice` says so.",
   request: jsonBody(CredentialInput),
-  responses: { 201: jsonContent(CredentialSchema, "The credential, without its secret"), ...errorResponses(400) },
+  responses: { 201: jsonContent(CredentialSchema.extend({ notice: z.string().optional().openapi({ description: "What storing it did, for the person to read: there is more than one GitHub account now" }) }), "The credential, without its secret"), ...errorResponses(400) },
 });
 
 export const replaceCredentialRoute = createRoute({

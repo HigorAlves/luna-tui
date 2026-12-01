@@ -4,6 +4,7 @@
 // the policy's risk. A PR a person merges ends the wait the same way. The cursor file lets a
 // machine restart resume instead of escalate. Review activity and a red CI are recorded and noted
 // here; acting on them is the maintenance loop's.
+import { accountProblem } from "./github-stop.ts";
 import { shipSla, quietDays } from "../../domain/ship-sla.ts";
 import { viewSnapshot } from "../ship-view.ts";
 import { PrReplyAnswer, type EvidencePack, type Risk, type ShipContext, type ShipEventClass, type TaskState, eventClassOf } from "@hardness/contracts";
@@ -491,7 +492,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
           if (topLevel) await gh.commentOnIssue(slug, number, text);
           else await gh.replyToThread(slug, thread.id, text);
         } catch (error) {
-          if (isFenced(error)) throw error;
+          if (isFenced(error) || accountProblem(error)) throw error;
           if (transientThrow(error)) return { result: transientStop(error, quoted(thread)), unread: true };
           return { result: escalated(`the answer could not be posted: ${postable(messageOf(error), 300)}`, "other", { fault: "unknown", options: [BY_HAND] }) };
         }
@@ -659,7 +660,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
      * What is settled is returned, to be marked seen: an item that must stay unread (a decision that stopped the card, a ceiling, a failure that was not about it) is not,
      * and neither are the change requests collected before a stop, nor the items after it: they are read again when the card goes on.
      */
-    const handleBatch = async (items: PrActivity[], pack: EvidencePack | null): Promise<{ result?: StageResult; moved?: boolean; settled: string[]; fenced?: true }> => {
+    const handleBatch = async (items: PrActivity[], pack: EvidencePack | null): Promise<{ result?: StageResult; moved?: boolean; settled: string[]; fenced?: true; failed?: unknown }> => {
       const settled: string[] = [];
       const changes: Change[] = [];
       /** The poll was stopped on the way and nothing was posted about it: it is read again. What was posted is settled, whatever was refused after: never said twice. */
@@ -669,10 +670,13 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         // A throw about the item escalates once and the item is marked seen: it is not judged again every poll for two weeks. A failure that is not about
         // the item (GitHub or the network failed for a moment) leaves it unread and stops as the environment's: the watch reads it when the card goes on.
         const was = before();
+        let failed: unknown;
         const out = await handleActivity(a, pack).catch(
-          (error: unknown): Outcome => isFenced(error) ? { unread: true } : (transientThrow(error) ? { result: transientStop(error, `${a.actor ?? "ghost"} ${a.kind}`), unread: true } : { result: escalated(`a review event could not be handled: ${postable(messageOf(error), 300)}`, "other", { fault: "harness", options: [] }) }),
+          (error: unknown): Outcome => accountProblem(error) ? ((failed = error), { unread: true }) : isFenced(error) ? { unread: true } : (transientThrow(error) ? { result: transientStop(error, `${a.actor ?? "ghost"} ${a.kind}`), unread: true } : { result: escalated(`a review event could not be handled: ${postable(messageOf(error), 300)}`, "other", { fault: "harness", options: [] }) }),
         );
         if (cutShort(was)) return { settled, fenced: true };
+        // No account to act as, or a repository that moved: the item waits, unread, with the reason on the card.
+        if (failed !== undefined) return { settled, failed };
         if (out.change) {
           changes.push(out.change);
           continue;
@@ -1038,6 +1042,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
               await saveCursor(deps.stateDir, task.id, cursor);
             }
             if (out.fenced) throw new FencedError();
+            if (out.failed !== undefined) throw out.failed;
             if (out.result) return out.result;
             if (out.moved) {
               moved = true;

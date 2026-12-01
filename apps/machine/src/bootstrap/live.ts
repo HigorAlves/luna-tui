@@ -40,7 +40,7 @@ export function environmentCredentials(config: Given): ServiceCredential[] {
 /** What an area that is not there yet starts as: on where the environment's credential served it before there were settings, off where nothing ran, and
  *  undecided (null) while its credential is not there. A kind a person stored or deleted a credential of is that person's to turn on. */
 export function decided(credentials: Pick<ServiceCredentials, "all">, area: SettingsArea): boolean | null {
-  const ran = (kind: CredentialKind): boolean => credentials.all().some((credential) => credential.kind === kind && credential.source !== "store" && Object.keys(credential.secrets).length > 0);
+  const ran = (kind: CredentialKind): boolean => !credentials.all().some((c) => c.kind === kind && c.source === "store") && credentials.all().some((credential) => credential.kind === kind && credential.source !== "store" && Object.keys(credential.secrets).length > 0);
   if (area === "github" || area === "jira" || area === "slack") return ran(area) || null;
   if (area === "tickets") return ran("github") || ran("jira") || null;
   return false;
@@ -59,7 +59,8 @@ export interface LiveOptions {
 export function livePorts(credentials: ServiceCredentials, options: LiveOptions = {}) {
   // Every GitHub call goes as its repository's account (`RoutedGitHub`), read at the call: a credential that changes counts from the next one on.
   const accounts: GitHubAccountStore = {
-    list: () => credentials.active("github").map((c) => ({ id: c.id, host: c.host, login: (c.identity as { login?: string } | null)?.login ?? null, token: () => mainSecret(c)! })),
+    // One user is one account, whatever two credentials say so.
+    list: () => credentials.active("github").filter((c) => c.problem?.code !== "identity_taken").map((c) => ({ id: c.id, host: c.host, login: (c.identity as { login?: string } | null)?.login ?? null, token: () => mainSecret(c)! })),
   };
   const picks = options.picks ?? memoryPicks();
   /** What GitHub says of an account's token, kept on its credential; in fixed words, with nothing of the answer. */

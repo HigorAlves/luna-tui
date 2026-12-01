@@ -43,6 +43,13 @@ afterAll(() => {
 function world() {
   const calls: Array<{ host: string; path: string; authorization: string }> = [];
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  // Each token is a user of its own.
+  const users = new Map<string, number>();
+  const userOf = (authorization: string) => {
+    if (!users.has(authorization)) users.set(authorization, 7 + users.size);
+    const id = users.get(authorization)!;
+    return { id, login: id === 7 ? "ada" : `user${id}` };
+  };
   const doFetch = (async (input: string, init: RequestInit = {}) => {
     const url = new URL(input);
     calls.push({ host: url.host, path: url.pathname, authorization: new Headers(init.headers).get("authorization") ?? "" });
@@ -54,7 +61,7 @@ function world() {
     if (url.pathname === "/graphql") return json({ data: { viewer: { login: "ada", organizations: { nodes: [] } }, search: { nodes: [], issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } });
     if (/\/commits\/.*\/check-runs$/.test(url.pathname)) return json({ total_count: 1, check_runs: [{ name: "test", status: "completed", conclusion: "success", html_url: "https://github.com/acme/web/runs/1" }] });
     if (/\/commits\/.*\/status$/.test(url.pathname)) return json({ state: "success", statuses: [] });
-    return json(url.pathname === "/user" ? { id: 7, login: "ada" } : url.pathname.startsWith("/search") ? { total_count: 0, incomplete_results: false, items: [] } : []);
+    return json(url.pathname === "/user" ? userOf(new Headers(init.headers).get("authorization") ?? "") : url.pathname.startsWith("/search") ? { total_count: 0, incomplete_results: false, items: [] } : []);
   }) as unknown as typeof fetch;
   return { calls, doFetch };
 }
@@ -355,7 +362,7 @@ describe("the GitHub accounts", () => {
     expect(calls.findLast((c) => c.path.startsWith("/repos/acme/web/issues/7"))?.authorization).toContain(OLD);
     const ids: string[] = [];
     for (const token of [NEW, "ghp_third0123456789abcdef"]) ids.push(((await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token })).body as unknown as { id: string }).id);
-    expect((await call("GET", "/github/accounts")).body).toMatchObject({ accounts: [{ id: ids[0] }, { id: ids[1] }] });
+    expect((await call("GET", "/github/accounts")).body).toMatchObject({ accounts: [{ id: ids[0] }, { id: ids[1] }, { id: "env-github" }] });
     // Two, and none chosen: not a guess. The core route of another area says the same.
     expect(await call("POST", PR, body, key("b"))).toMatchObject({ status: 409, body: { error: "no_account" } });
     expect(await call("POST", "/github/prs/acme/web/7/ready")).toMatchObject({ status: 409, body: { error: "no_account" } });
