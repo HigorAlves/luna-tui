@@ -66,6 +66,9 @@ import { type Trust, trustOf } from "../domain/trust.ts";
 import { runtimeChecker } from "../adapters/docker/runtimes.ts";
 import { seccompChecker } from "../adapters/docker/seccomp.ts";
 import { randomUUID } from "node:crypto";
+import { resizeContainer } from "../adapters/docker/resize.ts";
+import { holdingSlot } from "../application/checks-slots.ts";
+import { runSlots } from "../application/run-slots.ts";
 import { execInSandbox, imageExists, imageId, imageLabel, readHostCapacity, hostCapacity, removeLeftoverContainers, removeVerifyCacheVolumes, runSandbox, sandboxExecutor, setHostCapacity, setSecretsRoot } from "../adapters/docker/docker.ts";
 import { setCardCacheRemover } from "../application/worktree-release.ts";
 import { removeLeftoverApps } from "../adapters/docker/app.ts";
@@ -288,20 +291,26 @@ export async function buildRealStages(
       if (!installed.ok) throw new InstallFailedError(installed.detail);
     }
   };
+  // The host's run slots (RFC 0014, `MACHINE_RUN_SLOTS`): one keeper for every Build container and every command of the machine's own checks.
+  const slotKeeper = runSlots({ slots: config.runSlots });
+  const slotOf = (options: { cwd?: string; repoPath?: string; timeoutMs?: number; signal?: AbortSignal }) => ({ card: options.cwd ?? options.repoPath ?? "checks", ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}), ...(options.signal ? { signal: options.signal } : {}) });
   const checksExec: typeof sandboxChecks = Object.assign(
-    async (command: string, args: string[], options: Parameters<typeof sandboxChecks>[2] = {}) => {
-      await installFor(options);
-      return sandboxChecks(command, args, options);
-    },
+    // Each command of the machine's own checks (a sweep step, a Verify check, the base comparison, the merge round's check, an install in a clean copy) holds one slot, install included.
+    (command: string, args: string[], options: Parameters<typeof sandboxChecks>[2] = {}) =>
+      holdingSlot(slotKeeper, slotOf(options), async () => {
+        await installFor(options);
+        return sandboxChecks(command, args, options);
+      }),
     {
       // A pass of checks shares one set of services; each check still installs first, as above.
       session: async (opened: Parameters<typeof sandboxChecks.session>[0]) => {
         const session = await sandboxChecks.session(opened);
         return {
-          exec: async (command: string, args: string[], options: Parameters<typeof session.exec>[2] = {}) => {
-            await installFor(options);
-            return session.exec(command, args, options);
-          },
+          exec: (command: string, args: string[], options: Parameters<typeof session.exec>[2] = {}) =>
+            holdingSlot(slotKeeper, slotOf(options), async () => {
+              await installFor(options);
+              return session.exec(command, args, options);
+            }),
           close: session.close,
         };
       },
@@ -366,6 +375,8 @@ export async function buildRealStages(
     ...(egress ? { egress } : {}),
     install,
     hostCapacity,
+    // A Build container's commands hold a lease in the same keeper, and the container is raised and lowered by `docker update` through the id this machine recorded for it.
+    runSlots: { keeper: slotKeeper, resize: (container: string, size: { cpu: number; memoryGb: number }) => resizeContainer(container, size, { host: hostCapacity() }) },
     secrets,
     repoImages,
     imageId,
