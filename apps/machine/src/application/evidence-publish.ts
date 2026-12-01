@@ -173,7 +173,7 @@ export const publishEvidence: PublishEvidence = async ({ github, slug, number, t
 
   // The comment: ours is the one the token's own user wrote with the marker; anyone else's marker is just text.
   const comment = renderEvidenceComment(published);
-  const me = await github.viewer().then((v) => v.login, () => null);
+  const me = await github.viewer(slug).then((v) => v.login, () => null);
   const found = me === null ? undefined : (await github.listPrComments(slug, number)).find((c) => c.author === me && c.body.includes(COMMENT_MARKER));
   if (found) await github.updateComment(slug, found.id, comment);
   else await github.commentOnIssue(slug, number, comment);

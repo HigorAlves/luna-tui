@@ -224,7 +224,7 @@ export class GitHubPulls implements PullsPort {
   }
 
   private async whoAmI(): Promise<{ login: string; teams: string[] }> {
-    if (!this.me) this.me = await this.options.github.viewer();
+    if (!this.me) this.me = await this.options.github.viewer("");
     return this.me;
   }
 

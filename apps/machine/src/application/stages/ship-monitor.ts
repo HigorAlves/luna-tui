@@ -210,7 +210,7 @@ export async function readShipFacts(deps: ShipFactsDeps, context: StageContext, 
   }
   const owners = await (codeownersError ? Promise.reject(new Error(codeownersError)) : ownersOf(codeownersText)).catch((error: unknown) => ({ missing: [], unresolved: [`CODEOWNERS could not be checked: ${messageOf(error)}`] }));
   // The token's own login: an approval or an objection by it is never a look. Unreadable: no approval counts (fail closed).
-  const me = (await deps.github.viewer().catch(() => null))?.login ?? null;
+  const me = (await deps.github.viewer(slug).catch(() => null))?.login ?? null;
   const reviewList = await reviewsOf().catch(() => []);
   const packStale = cursor.unstacked !== undefined && pack !== null && !(Date.parse(pack.at) > Date.parse(cursor.unstacked.at));
   const onHead = approvedOnHead(reviewList, head, me);
@@ -353,7 +353,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     };
     type Facts = ReturnType<typeof fromGraphQl>;
     let me: string | null = null;
-    const login = async () => (me ??= (await deps.github.viewer()).login.toLowerCase());
+    const login = async () => (me ??= (await deps.github.viewer(slug)).login.toLowerCase());
     const settle = () => settleDecisions(deps, task.id, cursor, slug, number);
     const fixDeps = (): FixDeps => ({ github: deps.github, loop: deps.loop!, policies: deps.policies, evidence: deps.evidence, stateDir: deps.stateDir, ...(deps.buildTests ? { buildTests: deps.buildTests } : {}) });
     const runOf = () => deps.loop?.exec ?? realExec;
@@ -461,7 +461,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         try {
           // A reply never resolves the thread: the reviewer does.
           if (topLevel) await deps.github.commentOnIssue(slug, number, text);
-          else await deps.github.replyToThread(thread.id, text);
+          else await deps.github.replyToThread(slug, thread.id, text);
         } catch (error) {
           if (transientThrow(error)) return { result: transientStop(error, quoted(thread)), unread: true };
           return { result: escalated(`the answer could not be posted: ${postable(messageOf(error), 300)}`, "other", { fault: "unknown", options: [BY_HAND] }) };

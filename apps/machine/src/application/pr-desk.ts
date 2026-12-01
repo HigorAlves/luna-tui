@@ -69,7 +69,7 @@ export class PrDesk implements PrDeskPort {
       if (error instanceof GitHubError && error.graphqlType === "NOT_FOUND") return null;
       throw error;
     };
-    const [node, me] = await Promise.all([github.prFacts(repo, number).catch(gone), github.viewer()]);
+    const [node, me] = await Promise.all([github.prFacts(repo, number).catch(gone), github.viewer(repo)]);
     if (!node) throw new NoPullError(repo, number);
     const [merged, threads, reviews, files] = await Promise.all([
       github.prMerged(repo, number),

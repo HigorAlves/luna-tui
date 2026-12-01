@@ -228,7 +228,7 @@ export class StatusReport {
   /** The reviews the token's own login left on merged PRs, per week of the four: the PRs the machine can see are the compliance repos' merged ones. */
   private async reviewed(weeks: { from: string; to: string }[], bucket: (at: Date | null) => number): Promise<number[]> {
     const counts = [0, 0, 0, 0];
-    const me = (await this.deps.github.viewer()).login;
+    const me = (await this.deps.github.viewer("")).login;
     const since = local(weeks[0]!.from, 0, 0, 0, 0).toISOString();
     const until = local(weeks[3]!.to, 23, 59, 59, 999).toISOString();
     for (const repo of await this.deps.repos()) {

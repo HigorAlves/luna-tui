@@ -150,6 +150,17 @@ export interface PrDetail {
   files: Array<{ path: string; additions: number; deletions: number; previousPath?: string }>;
 }
 
+/** `GET /github/prs/{owner}/{name}/{number}/files/patch`: one file's change. */
+export interface PrFilePatch {
+  path: string;
+  /** The name before a rename; null for any other change. */
+  previousPath: string | null;
+  /** Null for a binary file, a pure rename, or a patch GitHub left out. */
+  patch: string | null;
+  /** GitHub left the patch out because it is too large. */
+  truncated: boolean;
+}
+
 /** A PR by its link: what lookup and open answer. */
 export interface PrLink {
   url: string;

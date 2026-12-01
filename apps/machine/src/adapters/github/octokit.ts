@@ -2,7 +2,7 @@
 // The client is injected so a test can hand in a stub shaped like Octokit; `createGitHub`
 // builds the real one from a token.
 import { isShipCommand, type ReviewRule } from "../../domain/review-rule.ts";
-import type { IssueHit, IssueKind } from "@hardness/contracts";
+import type { IssueHit, IssueKind, PrFilePatch } from "@hardness/contracts";
 import { Octokit } from "octokit";
 
 import { PR_QUERY, type PrNode, prFields } from "../../domain/pull-request.ts";
@@ -16,6 +16,7 @@ import {
   type GitHub,
   type MergedPr,
   type NewPr,
+  type Posted,
   type PrActivity,
   type PrRef,
   type PrReview,
@@ -65,7 +66,7 @@ export interface OctokitLike {
     issues: {
       listForRepo: unknown;
       get(params: Record<string, unknown>): Promise<{ data: { author_association?: string | null } }>;
-      createComment(params: Record<string, unknown>): Promise<unknown>;
+      createComment(params: Record<string, unknown>): Promise<{ data?: { id?: number; html_url?: string } }>;
       create(params: Record<string, unknown>): Promise<{ data: { number: number; html_url: string } }>;
       listComments: unknown;
       updateComment(params: Record<string, unknown>): Promise<unknown>;
@@ -91,7 +92,8 @@ const THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:St
     reviewThreads(first:100, after:$after){pageInfo{hasNextPage endCursor} nodes{ id isResolved isOutdated path line originalLine
       comments(first:50){nodes{databaseId author{login} authorAssociation body createdAt originalCommit{oid}}} }} } } }`;
 const REPLY_MUTATION = `mutation($threadId:ID!,$body:String!){
-  addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id}} }`;
+  addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id databaseId url}} }`;
+const THREAD_PR_QUERY = `query($threadId:ID!){ node(id:$threadId){ ... on PullRequestReviewThread{pullRequest{number repository{nameWithOwner}}} } }`;
 const ENQUEUE_MUTATION = `mutation($id:ID!,$sha:GitObjectID){ enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}){ mergeQueueEntry{id} } }`;
 /** A file bigger than this is not read through the contents API (CODEOWNERS is small). */
 export const FILE_AT_REF_MAX_BYTES = 256 * 1024;
@@ -268,7 +270,7 @@ export class OctokitGitHub implements GitHub {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async viewer(): Promise<{ login: string; teams: string[] }> {
+  async viewer(_target?: string): Promise<{ login: string; teams: string[] }> {
     const { data } = await call("reading the token's user", () => this.octokit.rest.users.getAuthenticated());
     let teams: string[] = [];
     try {
@@ -278,6 +280,11 @@ export class OctokitGitHub implements GitHub {
       teams = [];
     }
     return { login: data.login, teams };
+  }
+
+  async selfLogins(): Promise<string[]> {
+    const { data } = await call("reading the token's user", () => this.octokit.rest.users.getAuthenticated());
+    return [data.login];
   }
 
   async searchMyPrs(): Promise<PrSearchHit[]> {
@@ -525,7 +532,7 @@ export class OctokitGitHub implements GitHub {
     } catch (error) {
       const { status, message = "" } = error as { status?: number; message?: string };
       // A repo with a merge queue refuses a direct merge; the queue merges it, and its branch is not ours to delete yet. With `queue: false` the refusal is the answer.
-      if (status === 405 && /merge queue/i.test(message) && pr.node_id && options.queue !== false) return this.enqueuePr(pr.node_id, options.sha);
+      if (status === 405 && /merge queue/i.test(message) && pr.node_id && options.queue !== false) return this.enqueuePr(slug, pr.node_id, options.sha);
       throw new GitHubError(`merging ${slug}#${number} failed${status ? ` (${status})` : ""}: ${message || String(error)}`, status);
     }
     // The branch goes with it, as `gh pr merge --delete-branch` did; a fork's branch is not ours to delete.
@@ -546,7 +553,7 @@ export class OctokitGitHub implements GitHub {
     }
   }
 
-  async enqueuePr(nodeId: string, sha?: string): Promise<{ queued: true }> {
+  async enqueuePr(_slug: string, nodeId: string, sha?: string): Promise<{ queued: true }> {
     await call(`enqueuing ${nodeId}`, () => this.octokit.graphql(ENQUEUE_MUTATION, { id: nodeId, sha: sha ?? null }));
     return { queued: true };
   }
@@ -650,15 +657,32 @@ export class OctokitGitHub implements GitHub {
     );
   }
 
-  async replyToThread(threadId: string, body: string): Promise<void> {
-    await call(`replying to thread ${threadId}`, () => this.octokit.graphql(REPLY_MUTATION, { threadId, body }));
+  async replyToThread(_slug: string, threadId: string, body: string): Promise<Posted> {
+    const data = await call(`replying to thread ${threadId}`, () =>
+      this.octokit.graphql<{ addPullRequestReviewThreadReply?: { comment?: { id?: string; databaseId?: number | null; url?: string } | null } | null } | undefined>(REPLY_MUTATION, { threadId, body }),
+    );
+    const comment = data?.addPullRequestReviewThreadReply?.comment;
+    return { id: String(comment?.databaseId ?? comment?.id ?? ""), url: comment?.url ?? "" };
   }
 
-  async resolveThread(threadId: string): Promise<void> {
+  async threadPr(_slug: string, threadId: string): Promise<{ repo: string; number: number } | null> {
+    try {
+      const data = await call(`reading thread ${threadId}`, () =>
+        this.octokit.graphql<{ node: { pullRequest?: { number: number; repository: { nameWithOwner: string } } } | null }>(THREAD_PR_QUERY, { threadId }),
+      );
+      const pr = data.node?.pullRequest;
+      return pr ? { repo: pr.repository.nameWithOwner, number: pr.number } : null;
+    } catch (error) {
+      if (error instanceof GitHubError && error.graphqlType === "NOT_FOUND") return null;
+      throw error;
+    }
+  }
+
+  async resolveThread(_slug: string, threadId: string): Promise<void> {
     await call(`resolving thread ${threadId}`, () => this.octokit.graphql(RESOLVE_MUTATION, { threadId }));
   }
 
-  async threadResolved(threadId: string): Promise<boolean> {
+  async threadResolved(_slug: string, threadId: string): Promise<boolean> {
     try {
       const data = await this.octokit.graphql<{ node: { isResolved?: boolean } | null }>(RESOLVED_QUERY, { threadId });
       return data.node?.isResolved === true;
@@ -687,10 +711,11 @@ export class OctokitGitHub implements GitHub {
     return data.author_association ? data.author_association : null;
   }
 
-  async commentOnIssue(slug: string, number: number, body: string): Promise<void> {
+  async commentOnIssue(slug: string, number: number, body: string): Promise<Posted> {
     refuseShipCommand(body);
     const { owner, repo } = repoRef(slug);
-    await call(`commenting on ${slug}#${number}`, () => this.octokit.rest.issues.createComment({ owner, repo, issue_number: number, body }));
+    const { data } = await call(`commenting on ${slug}#${number}`, () => this.octokit.rest.issues.createComment({ owner, repo, issue_number: number, body }));
+    return { id: String(data?.id ?? ""), url: data?.html_url ?? "" };
   }
 
   async defaultBranch(slug: string): Promise<string | null> {
@@ -709,6 +734,27 @@ export class OctokitGitHub implements GitHub {
     const { owner, repo } = repoRef(slug);
     const { data } = await call(`creating an issue in ${slug}`, () => this.octokit.rest.issues.create({ owner, repo, title: issue.title, body: issue.body, ...(issue.labels && issue.labels.length > 0 ? { labels: issue.labels } : {}) }));
     return { number: data.number, url: data.html_url };
+  }
+
+  async branchHead(slug: string, branch: string): Promise<string | null> {
+    const { owner, repo } = repoRef(slug);
+    try {
+      const { data } = await call(`reading ${branch} of ${slug}`, () => this.octokit.request("GET /repos/{owner}/{repo}/branches/{branch}", { owner, repo, branch }));
+      return (data as { commit?: { sha?: string } } | null)?.commit?.sha ?? null;
+    } catch (error) {
+      if (error instanceof GitHubError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async prFilePatch(slug: string, number: number, path: string): Promise<PrFilePatch | null> {
+    const { owner, repo } = repoRef(slug);
+    const files = await call(`listing the files of ${slug}#${number}`, () =>
+      this.octokit.paginate<{ filename: string; previous_filename?: string; patch?: string; changes?: number }>(this.octokit.rest.pulls.listFiles, { owner, repo, pull_number: number, per_page: 100 }),
+    );
+    const file = files.find((f) => f.filename === path);
+    // A binary file and a pure rename count no changed line, so a patch left out beside some is one GitHub found too large.
+    return file ? { path, previousPath: file.previous_filename ?? null, patch: file.patch ?? null, truncated: file.patch === undefined && (file.changes ?? 0) > 0 } : null;
   }
 
   async findPr(slug: string, branch: string): Promise<PrRef | null> {

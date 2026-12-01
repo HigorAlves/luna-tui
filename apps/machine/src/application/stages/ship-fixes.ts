@@ -392,7 +392,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
     if (!input.postReplies) return stop(escalated("the addressing pack made no change for the failing check"));
     await resetTo(run, work, before).catch(() => {});
     await finish();
-    const posted = await followUp(deps.github, replies);
+    const posted = await followUp(deps.github, input.slug, replies);
     return { ok: true, head: before, changed: false, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: replies.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(posted.ok ? {} : { note: posted.error }) };
   }
 
@@ -434,7 +434,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   await finish();
 
   // From here the commit is on the PR: no reset, whatever else goes wrong.
-  const posted = replies.length > 0 ? await followUp(deps.github, replies) : { ok: true as const, replied: 0, resolved: 0, skipped: [] as string[] };
+  const posted = replies.length > 0 ? await followUp(deps.github, input.slug, replies) : { ok: true as const, replied: 0, resolved: 0, skipped: [] as string[] };
   const out = { ok: true as const, head: after, changed: true, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: replies.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(posted.ok ? {} : { note: posted.error }) };
 
   const pack = input.pack;

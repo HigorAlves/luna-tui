@@ -136,7 +136,7 @@ export async function prepareRereview(
   github: Pick<GitHub, "viewer" | "prReviews" | "prThreads">,
   opts: { taskId?: string; repo: string; number: number; worktree: string; repoPath: string | null; baseRef?: string; fullDiff: string; log?: (line: string) => void },
 ): Promise<RereviewPlan | null> {
-  const me = (await github.viewer()).login;
+  const me = (await github.viewer(opts.repo)).login;
   const ours = (await github.prReviews(opts.repo, opts.number)).filter((r) => same(r.author, me)).sort((a, b) => ms(a.at) - ms(b.at)).at(-1);
   if (!ours?.commitId) return null;
   const since = ours.commitId;

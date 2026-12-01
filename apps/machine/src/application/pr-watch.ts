@@ -104,7 +104,7 @@ export class PrWatch {
   }
 
   private async login(): Promise<string> {
-    if (!this.me) this.me = (await this.options.github.viewer()).login;
+    if (!this.me) this.me = (await this.options.github.viewer("")).login;
     return this.me;
   }
 

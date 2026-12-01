@@ -493,7 +493,7 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     let reviewed = merged;
     if (deps.helpers && !quiet && merged.findings.length > 0 && review.existingComments.length > 0) {
       const overrides = (await deps.helpers.decisions?.(context.task.repoPath ?? null).catch(() => ({}))) ?? {};
-      const me = (await github.viewer().catch(() => null))?.login ?? null;
+      const me = (await github.viewer(pr.repo).catch(() => null))?.login ?? null;
       const raised = await dropAlreadyRaised({ decide: deps.helpers.decide, repoPath: context.task.repoPath ?? null, decisions: overrides, me, log: (line) => console.warn(`review: ${line}`) }, merged.findings, review.existingComments);
       alreadyRaised = raised.dropped;
       if (alreadyRaised.length > 0) {
@@ -748,7 +748,7 @@ export function postVerdictRunner(deps: { github: GitHub; truth?: TruthSink; /**
       ? (post.payload.threadReplies as Array<Record<string, unknown>>).flatMap((r) => (typeof r.threadId === "string" && typeof r.body === "string" && r.body !== "" ? [{ threadId: r.threadId, body: r.body, resolve: r.resolve === true }] : []))
       : [];
     if (replies.length === 0) return { outcome: "pass", detail: { posted: event, prUrl: pr.url } };
-    const followed = await followUp(deps.github, replies);
+    const followed = await followUp(deps.github, pr.repo, replies);
     // What was decided about the threads is kept only when every answer reached GitHub: a stopped follow-up leaves no certain resolve to judge.
     if (followed.ok && deps.stateDir) await keepThreadDecisions(deps.stateDir, context.task.id, memoryOf(post.payload));
     const threads = { replied: followed.replied, resolved: followed.resolved, skipped: followed.skipped };
