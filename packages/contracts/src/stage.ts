@@ -301,6 +301,8 @@ export const Slice = z.object({
   est_loc: z.number().int(),
   touchpoints: z.array(z.string()),
   acceptance: z.array(z.string()),
+  /** The numbers (1-based) of earlier slices this one needs finished first (RFC 0014). Absent on a slice from before it: no statement. */
+  needs: z.array(z.number().int().min(1)).optional(),
 });
 export type Slice = z.infer<typeof Slice>;
 
