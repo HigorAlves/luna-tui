@@ -87,7 +87,7 @@ export const FactoryConfigInput = {
     regression_full_suite_minutes: minutes(1440).optional(),
     /** A Build run that improves nothing for this many working minutes stops (RFC 0014); 0 turns it off. */
     no_progress_minutes: minutes(1440).optional(),
-    /** How many writers may build a big plan's independent step groups at once; 1 is one writer, as before. */
+    /** How many writers may build a big plan's independent step groups at once; 2 by default, 1 turns it off. */
     writers: count(4).min(1).optional(),
     /** The fewest steps a plan needs before more than one writer is used. */
     parallel_min_steps: count(100).min(2).optional(),
@@ -216,7 +216,7 @@ export const FACTORY_DEFAULTS: FactoryConfig = {
   fast_lane: { max_risk: "low", max_size: "S", excluded_types: ["infra", "data"], cross_team: false },
   plan: { coverage_score_min: 0.85, coverage_rounds: 3, plan_check_retries: 2, approvers: { low: 1, medium: 1, high: 1, outside_owning_team: true }, sla: { reminder_days: 2, escalate_days: 5 }, council: { enabled: true, rounds: 2, on_risk: "high", on_size: ["L", "XL"], counts_as_pass: true } },
   size: { target_loc: [1000, 2000], hard_limit_loc: 2500, max_children: 8, max_rounds: 3, depth: 2 },
-  build: { max_iterations: 15, max_tokens: 2_000_000, max_minutes: 90, backoff_minutes: [1, 30], regression_full_suite_minutes: 10, no_progress_minutes: 45, writers: 1, parallel_min_steps: 8 },
+  build: { max_iterations: 15, max_tokens: 2_000_000, max_minutes: 90, backoff_minutes: [1, 30], regression_full_suite_minutes: 10, no_progress_minutes: 45, writers: 2, parallel_min_steps: 8 },
   sandbox: { cpu: 2, memory_gb: 4, writing: { cpu: null, memory_gb: null }, keep_hours: 24, egress: { allow: [], registries: "always" }, install: { run: "on", scripts: "off" }, image: { base: null }, prepare: [] },
   verify: { coverage_drop_max: 0.5, mutation: { command: null, min_score: 0.6 }, build_rounds: 1, e2e_rounds: 3, ci_rounds: 3, env_flake_retries: 1, ci_flaky_reruns: 2, auto_rebase: 1, cache_env: [], e2e: { deploy: { command: null, url_pattern: null, health_check: "/", timeout_minutes: 15, secrets: [] }, start: { command: null, port: 3000, ready: "/", ready_timeout_s: 120, secrets: [] }, seed: { command: null, secrets: [] } } },
   evidence: { video_budget_s: 240, regenerate: 1, tts: { voice: null, language: null }, storage: "release_asset", retention_days: 180 },

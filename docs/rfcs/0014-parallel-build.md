@@ -24,7 +24,7 @@ Measured on the first big ticket and the one after it: Build is about 80% of a c
 - A card may cost 100 USD before it asks. The running stage finishes first. One card may be exempted by name.
 - The Docker VM does not grow.
 - The agent stays in a sandbox while it writes.
-- Nothing here is specific to a repository or a tool. The default is one writer; a repository opts in.
+- Nothing here is specific to a repository or a tool. Two writers are on by default; `build.writers: 1` turns it off for a repository.
 
 ## Design
 
