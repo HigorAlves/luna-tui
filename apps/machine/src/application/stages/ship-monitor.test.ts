@@ -2130,3 +2130,27 @@ describe("the watch, stopped during a poll (another account, or turned off)", ()
     expect((await loadCursor(stateDir, "t1"))!.ciReruns).toBe(1);
   });
 });
+
+describe("who the machine is, when it cannot be read", () => {
+  it.each(["Bad credentials (401)", "the store is locked"])("leaves every comment unread and stops as the environment's (%s): nothing is judged, posted or dropped", async (said) => {
+    const world = loopWorld();
+    const { run, github } = review(world, { selfLogins: async () => Promise.reject(new GitHubError(said, 401)) });
+    const result = await run();
+    expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, reason: expect.stringContaining("who the machine's GitHub accounts are") } });
+    expect(String(result.detail?.reason)).toContain(said.slice(0, 15));
+    expect(world.decide).not.toHaveBeenCalled();
+    expect([...calls(github, "replyToThread"), ...calls(github, "commentOnIssue")]).toEqual([]);
+    expect((await loadCursor(stateDir, "t1"))?.seen ?? []).toEqual([]);
+  });
+
+  it("reads them once it is known again", async () => {
+    let down = true;
+    const first = review(loopWorld(), { selfLogins: async () => (down ? Promise.reject(new GitHubError("Bad credentials", 401)) : ["me"]) });
+    await first.run();
+    down = false;
+    const world = loopWorld();
+    const again = review(world, {});
+    expect(await again.run()).toMatchObject({ outcome: "pass" });
+    expect(world.decide).toHaveBeenCalled();
+  });
+});

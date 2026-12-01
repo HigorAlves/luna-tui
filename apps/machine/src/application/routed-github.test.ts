@@ -223,3 +223,21 @@ describe("RoutedGitHub for one pass", () => {
     expect(asked).toEqual(["t"]);
   });
 });
+
+describe("a token GitHub refuses", () => {
+  it("is said of its account, by any of its calls, once, and said to be well again by the next call that works", async () => {
+    let down = true;
+    const said: string[] = [];
+    const a = fakeGitHub({ prDiff: async () => (down ? Promise.reject(new GitHubError("Bad credentials", 401)) : "d"), searchMyPrs: async () => Promise.reject(new GitHubError("boom", 502)) });
+    const routed = new RoutedGitHub({ store: { list: () => [account("a")] }, picks: memoryPicks(), connect: () => a, refused: (id, message) => void said.push(`${id}: ${message}`), welcome: (id) => void said.push(`${id}: ok`) });
+    const [connected] = await routed.accounts();
+    await routed.github.prDiff("o/a", 1).catch(() => {});
+    await connected!.github.prDiff("o/a", 1).catch(() => {});
+    await connected!.github.searchMyPrs().catch(() => {});
+    expect(said).toEqual(["a: Bad credentials"]);
+    down = false;
+    await routed.github.prDiff("o/a", 1);
+    await routed.github.prDiff("o/a", 1);
+    expect(said).toEqual(["a: Bad credentials", "a: ok"]);
+  });
+});

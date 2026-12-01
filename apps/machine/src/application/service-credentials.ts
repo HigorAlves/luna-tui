@@ -216,11 +216,16 @@ export class ServiceCredentials {
     return { ok: true, identity: found.identity, scopes: found.scopes, expiresAt: found.expiresAt ?? credential.expiresAt };
   }
 
-  /** Asks who the credential to use belongs to, when nobody has: once for a secret, unless the service could not be reached, and then `again` is worth a try
-   *  later and nothing is kept of it. Never throws. */
+  /** Asks who the credentials in use belong to, when nobody has: every GitHub account, since what one of them writes is the machine's own, and the first of
+   *  another kind. Once for a secret, unless the service could not be reached, and then `again` is worth a try later and nothing is kept of it. Never throws. */
   async fill(kind: CredentialKind): Promise<"done" | "again"> {
-    const credential = this.primary(kind);
-    if (!credential || credential.identity !== null || credential.problem !== null || this.filling.has(credential)) return "done";
+    const used = kind === "github" ? this.active(kind) : this.active(kind).slice(0, 1);
+    const said = await Promise.all(used.map((credential) => this.fillOne(credential)));
+    return said.includes("again") ? "again" : "done";
+  }
+
+  private async fillOne(credential: ServiceCredential): Promise<"done" | "again"> {
+    if (credential.identity !== null || credential.problem !== null || this.filling.has(credential)) return "done";
     this.filling.add(credential);
     try {
       const found = await this.options.identify(credential).catch((error: unknown) => problemOf(error, (text) => this.redact(text)));

@@ -42,7 +42,7 @@ import { approvedPlan } from "../../domain/stage-input.ts";
 import { prExtraOf, prTemplateOf, pushBranch } from "./deliver.ts";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import { type TruthSink, commentIntentTruth, eventClassTruth, fixScopeTruth } from "../decision-truth.ts";
-import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, restampPack, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
+import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, restampPack, selfUnknownStop, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
 
 /** Merge rounds (a conflict the addressing pack resolves) per watch, before a conflict is a person's. */
 export const MERGE_ROUNDS_MAX = 2;
@@ -611,7 +611,13 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
 
     /** One review event: classified, then acted on. */
     const handleActivity = async (a: PrActivity, pack: EvidencePack | null): Promise<Outcome> => {
-      if (isSelf(await self(), a.actor)) return {};
+      // Not knowing who the machine is says nothing about the item: it stays unread, and the card waits for the account to be put right.
+      const mine = await self().catch((error: unknown) => {
+        if (isFenced(error)) throw error;
+        return messageOf(error);
+      });
+      if (typeof mine === "string") return { result: selfUnknownStop(mine, `${a.actor ?? "ghost"} ${a.kind}`), unread: true };
+      if (isSelf(mine, a.actor)) return {};
       // Only the repo's own people drive a reply or a fix; a stranger's comment is noted and left, never an escalation (it must not page anyone).
       if (!TRUSTED.has(a.association ?? "")) {
         await note(`skipped a ${a.kind} from ${a.actor ?? "ghost"}: not a collaborator`);

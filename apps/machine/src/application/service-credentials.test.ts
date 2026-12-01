@@ -251,6 +251,21 @@ describe("who a credential belongs to", () => {
     expect([credentials.list()[0]?.problem?.code, asked]).toEqual(["unauthorized", 1]);
   });
 
+  it("is asked of every GitHub account, not the first alone, and one that is refused keeps none of the others from it", async () => {
+    const C = "ghp_ccccccccccccccccCCCC";
+    const { credentials } = setup({ identify: async (c) => (c.secrets.token === B ? Promise.reject(new CredentialRefused("unauthorized", "no")) : { identity: { id: c.secrets.token === A ? 1 : 3, login: c.secrets.token === A ? "ada" : "cy" }, scopes: [], expiresAt: null }) });
+    for (const token of [A, B, C]) await credentials.create({ kind: "github", host: "github.com", token });
+    expect(await credentials.fill("github")).toBe("done");
+    expect(credentials.list().map((c) => [(c.identity as { login: string } | null)?.login ?? null, c.problem?.code ?? null])).toEqual([["ada", null], [null, "unauthorized"], ["cy", null]]);
+  });
+
+  it("says again when one of them could not be reached, and has filled the others", async () => {
+    const { credentials } = setup({ identify: async (c) => (c.secrets.token === A ? Promise.reject(new CredentialRefused("unreachable", "no")) : { identity: { id: 2, login: "bo" }, scopes: [], expiresAt: null }) });
+    for (const token of [A, B]) await credentials.create({ kind: "github", host: "github.com", token });
+    expect(await credentials.fill("github")).toBe("again");
+    expect(credentials.list()[1]?.identity).toMatchObject({ login: "bo" });
+  });
+
   it("is told after a test as well", async () => {
     const { credentials } = setup();
     const { id } = await credentials.create({ kind: "github", host: "github.com", token: A });

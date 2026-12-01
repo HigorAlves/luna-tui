@@ -62,9 +62,17 @@ export function livePorts(credentials: ServiceCredentials, options: LiveOptions 
     list: () => credentials.active("github").map((c) => ({ id: c.id, host: c.host, login: (c.identity as { login?: string } | null)?.login ?? null, token: () => mainSecret(c)! })),
   };
   const picks = options.picks ?? memoryPicks();
+  /** What GitHub says of an account's token, kept on its credential; in fixed words, with nothing of the answer. */
+  const note = (id: string, refused: boolean) => {
+    const credential = credentials.all().find((c) => c.id === id);
+    if (!credential || (refused ? credential.problem !== null : credential.problem?.code !== "unauthorized")) return;
+    void credentials.note(credential, { problem: refused ? { code: "unauthorized", message: `${GITHUB_HOST} refused the token` } : null }).catch((error: unknown) => console.warn(`credentials: what ${GITHUB_HOST} said of ${id} was not kept`, error));
+  };
   const routed = new RoutedGitHub({
     store: accounts,
     picks,
+    refused: (id) => note(id, true),
+    welcome: (id) => note(id, false),
     // GitHub's logs and release files are elsewhere, behind a redirect (`githubFetch`): read there without the token.
     connect: (token, alive) => createGitHub(token, boundFetch({ hosts: hostsOf({ kind: "github", host: GITHUB_HOST, cloudId: null }), redirects: "answer", ...(options.fetch ? { fetch: options.fetch } : {}) }), options.fetch ?? fetch, alive ? { alive } : {}),
   });

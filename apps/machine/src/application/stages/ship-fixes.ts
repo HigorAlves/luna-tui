@@ -150,6 +150,20 @@ export function transientThrow(error: unknown): boolean {
   return NOT_ABOUT_THE_ITEM.test(message) || transientError(message) !== null;
 }
 
+/** The stop when it is not known who the machine is on GitHub (an account's token refused, say): a comment of its own could be taken for a person's, so none is read. */
+export function selfUnknownStop(why: string, about: string): StageResult {
+  const message = postable(why, 300);
+  return escalated(`who the machine's GitHub accounts are cannot be read, so no review comment is: ${message}`, "env_broken", {
+    envBroken: true,
+    fault: "environment",
+    step: "github",
+    watchRetry: true,
+    about,
+    failing: message.slice(0, 200),
+    options: ["replace or delete the GitHub account that fails in the settings, then run the watch again: what was not read is read again"],
+  });
+}
+
 /** The stop when a call about the PR failed for a moment: the environment's, the item left unread, run the watch again. */
 export function transientStop(error: unknown, about: string): StageResult {
   const message = postable(messageOf(error), 300);

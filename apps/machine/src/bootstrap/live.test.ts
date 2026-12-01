@@ -78,6 +78,21 @@ describe("livePorts", () => {
     expect(calls.filter((c) => c.host !== "api.github.com").some((c) => c.authorization.includes(A))).toBe(false);
   });
 
+  it("notes on a credential that GitHub refused its token, and takes the note away once it works, with the secret in neither", async () => {
+    let status = 401;
+    const { doFetch } = fake(() => new Response(JSON.stringify({ message: `Bad credentials for ${A}`, number: 1, state: "open" }), { status, headers: { "content-type": "application/json" } }));
+    const credentials = credentialsOf({ ...NONE, githubToken: A });
+    const live = livePorts(credentials, { fetch: doFetch });
+    await live.github.prMerged("o/a", 1).catch(() => {});
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(credentials.list()[0]?.problem).toMatchObject({ code: "unauthorized" });
+    expect(JSON.stringify(credentials.list())).not.toContain(A);
+    status = 200;
+    await live.github.prMerged("o/a", 1);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(credentials.list()[0]?.problem).toBeNull();
+  });
+
   it("does not follow a redirect with a token", async () => {
     const { calls, doFetch } = fake(() => new Response(null, { status: 302, headers: { location: "https://evil.example.com/" } }));
     const live = livePorts(credentialsOf(ALL), { fetch: doFetch });
