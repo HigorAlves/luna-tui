@@ -114,9 +114,8 @@ export function boardRoutes({ pipeline, sessions, budgets, news, serialize }: Bo
     return c.json(await budgets.set(scopeOf(c.req.param("scope")), c.req.param("id"), c.req.valid("json").limitUsd, rev), 200);
   });
   app.openapi(r.raiseBudgetRoute, async (c) => {
-    const { limitUsd, gate } = c.req.valid("json");
-    const { budget, task } = await budgets.raise(scopeOf(c.req.param("scope")), c.req.param("id"), limitUsd, gate);
-    return c.json({ budget, task: task ? await serialize(task) : null }, 200);
+    const budget = await budgets.raise(scopeOf(c.req.param("scope")), c.req.param("id"), c.req.valid("json").limitUsd);
+    return c.json({ budget, task: null }, 200);
   });
   return app;
 }

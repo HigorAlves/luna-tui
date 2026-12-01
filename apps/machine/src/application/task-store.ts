@@ -86,8 +86,6 @@ export interface TaskTx {
   listApprovals(taskId: string): Promise<ApprovalRow[]>;
   /** Notes a session's report key; false when it was noted before. */
   noteSessionReport(taskId: string, sessionId: string, key: string): Promise<boolean>;
-  /** Sets a person's ceiling in this transaction. */
-  setBudget(scope: string, id: string, limitUsd: number | null): Promise<void>;
 }
 
 /** One row of a batch: how it is made once every reference has an id. */

@@ -378,42 +378,50 @@ describe("budgets", () => {
     expect(await budget("day", "today")).toEqual({ scope: "day", id: "today", limitUsd: 100, spentUsd: 2, window: "day", rev: 0 });
   });
 
-  it("an approval alone does not raise a ticket's: it stops again at its next stage", async () => {
-    w = ticketsWorld(db, { pipeline: { budget: { taskUsd: 2 } } });
-    const t = await w.ticket();
-    await w.spend(t.id, 2);
-    const held = (await w.call("POST", `/tasks/${t.id}/start`)).body;
-    const approved = (await w.call("POST", `/tasks/${t.id}/decision`, { decision: "approved", gate: held.gate.id })).body;
-    expect(approved).toMatchObject({ state: "escalated", hold: { scope: "ticket" } });
-    expect(approved.gate.id).not.toBe(held.gate.id);
-  });
-
-  it("a raise closes the gate it opened, in one transaction, for the gate that was looked at", async () => {
+  it("a ticket's is its card's own: an approve at its gate grants one more ceiling, and the hold goes with it", async () => {
     w = ticketsWorld(db, { pipeline: { budget: { taskUsd: 2 } } });
     const t = await w.ticket();
     await w.spend(t.id, 2.5);
     const held = (await w.call("POST", `/tasks/${t.id}/start`)).body;
-    expect(held.actions.find((a: { id: string }) => a.id === "raise").allowed).toBe(true);
-    const raise = (body: object) => w.call("POST", `/budgets/ticket/${t.id}/raise`, body);
-    expect(await raise({ limitUsd: 2.5, gate: held.gate.id })).toMatchObject({ status: 409, body: { error: "limit_too_low" } });
-    expect(await raise({ limitUsd: 5 })).toMatchObject({ status: 428 });
-    expect(await raise({ limitUsd: 5, gate: randomUUID() })).toMatchObject({ status: 409, body: { error: "stale_gate" } });
-    expect(await budget("ticket", t.id)).toBeUndefined();
-    const raised = await raise({ limitUsd: 5, gate: held.gate.id });
-    expect(raised).toMatchObject({ status: 200, body: { budget: { scope: "ticket", id: t.id, limitUsd: 5, spentUsd: 2.5, window: "total", rev: 1 }, task: { state: "awaiting_approval", hold: null } } });
-    expect((await w.pipeline.approvals(t.id))[0]).toMatchObject({ decision: "approved", reason: "budget raised to $5.00" });
-    expect(await raise({ limitUsd: 6, gate: held.gate.id })).toMatchObject({ status: 409, body: { error: "stale_gate" } });
+    const action = (id: string) => held.actions.find((a: { id: string }) => a.id === id);
+    expect(action("approve")).toMatchObject({ allowed: true, confirm: expect.stringContaining("ceiling") });
+    expect(action("raise")).toMatchObject({ allowed: false, reason: expect.stringContaining("gate") });
+    expect(await w.call("POST", `/tasks/${t.id}/decision`, { decision: "approved", gate: randomUUID() })).toMatchObject({ status: 409, body: { error: "stale_gate" } });
+    expect((await w.task(t.id)).budget).toMatchObject({ ceilingUsd: 2, grantedUsd: 0 });
+    const approved = (await w.call("POST", `/tasks/${t.id}/decision`, { decision: "approved", gate: held.gate.id })).body;
+    expect(approved).toMatchObject({ state: "awaiting_approval", hold: null });
+    expect(await budget("ticket", t.id)).toEqual({ scope: "ticket", id: t.id, limitUsd: 4, spentUsd: 2.5, window: "total", rev: 0 });
   });
 
-  it("two raises of one gate: one wins, and the ceiling is the winner's", async () => {
+  it("has one writer of a ticket's: POST /tasks/{id}/budget, and none here", async () => {
     w = ticketsWorld(db, { pipeline: { budget: { taskUsd: 1 } } });
     const t = await w.ticket();
     await w.spend(t.id, 1);
     const held = (await w.call("POST", `/tasks/${t.id}/start`)).body;
-    const answers = await Promise.all([3, 4].map((limitUsd) => w.call("POST", `/budgets/ticket/${t.id}/raise`, { limitUsd, gate: held.gate.id })));
-    expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
-    const won = answers.find((a) => a.status === 200)!.body.budget.limitUsd;
-    expect((await budget("ticket", t.id)).limitUsd).toBe(won);
+    expect(held.hold).toMatchObject({ scope: "ticket", limitUsd: 1 });
+    for (const answer of [await w.call("POST", `/budgets/ticket/${t.id}/raise`, { limitUsd: 5, gate: held.gate.id }), await w.call("PUT", `/budgets/ticket/${t.id}`, { limitUsd: 5 }, w.at(0))]) expect(answer).toMatchObject({ status: 404, body: { message: expect.stringContaining("/tasks/{id}/budget") } });
+    expect(await budget("ticket", t.id)).toBeUndefined();
+    const set = await w.call("POST", `/tasks/${t.id}/budget`, { ceilingUsd: 5 });
+    // The card stays at its gate until a person approves; what it spent no longer holds it.
+    expect(set).toMatchObject({ status: 200, body: { state: "escalated", hold: null } });
+    expect(await budget("ticket", t.id)).toMatchObject({ limitUsd: 5, spentUsd: 1 });
+    await w.call("POST", `/tasks/${t.id}/budget`, { exempt: true });
+    expect(await budget("ticket", t.id)).toMatchObject({ limitUsd: null });
+    expect((await w.call("POST", `/tasks/${t.id}/decision`, { decision: "approved", gate: (await w.task(t.id)).gate!.id })).body.state).toBe("awaiting_approval");
+  });
+
+  it("a ticket that stopped for another reason is not held for money, whatever it spent", async () => {
+    w = ticketsWorld(db, { pipeline: { budget: { taskUsd: 5 } } });
+    w.stubs.plan("triage", { outcome: "escalated", detail: { escalation: "other", reason: "a person decides" } });
+    const t = await w.ticket({ start: true });
+    expect(t.state).toBe("escalated");
+    await w.spend(t.id, 9);
+    expect((await w.task(t.id)).hold).toBeNull();
+  });
+
+  it("a held ticket's ceiling may be set, and reaches no session", async () => {
+    const t = await held();
+    expect(await w.call("POST", `/tasks/${t.id}/budget`, { ceilingUsd: 5 })).toMatchObject({ status: 200, body: { state: "in_session", session: { sessionId: S } } });
   });
 
   it("a project's holds its tickets in the queue for the month, and a raise lets them go", async () => {
@@ -425,6 +433,7 @@ describe("budgets", () => {
     expect((await w.call("GET", "/planner/project")).body.items[0].budgetUsd).toBe(10);
     const t = await w.ticket({ projectId: p.id, start: true });
     expect(t).toMatchObject({ queued: true, running: false, hold: { kind: "budget", scope: "project", spentUsd: 10, limitUsd: 10 } });
+    expect(t.actions.find((a) => a.id === "raise")).toMatchObject({ allowed: true });
     // Nothing but the project's own tickets waits.
     expect((await w.ticket({ start: true })).queued).toBe(false);
     await w.pipeline.tick();

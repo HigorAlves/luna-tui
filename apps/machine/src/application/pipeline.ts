@@ -676,11 +676,6 @@ export class Pipeline {
     return (await this.budgets?.store.get("day", TODAY))?.limitUsd ?? this.budget.dailyUsd;
   }
 
-  /** A ticket's ceiling: its own when a person set one, else the environment's. */
-  async taskLimitUsd(id: string): Promise<number | null> {
-    return (await this.budgets?.store.get("ticket", id))?.limitUsd ?? this.budget.taskUsd;
-  }
-
   /** A project's ceiling and what its tickets have spent this calendar month; null when it has none. */
   private async projectBudget(projectId: string): Promise<{ limitUsd: number; spentUsd: number } | null> {
     const limitUsd = (await this.budgets!.store.get("project", projectId))?.limitUsd ?? null;
@@ -1089,8 +1084,10 @@ export class Pipeline {
   private async holds(gates: Awaited<ReturnType<TaskStore["glanceRows"]>>["gates"], queued: Array<{ id: string; repoPath: string | null }>, plans: ReadonlyMap<string, PlanFields>): Promise<Map<string, TaskHold>> {
     const holds = new Map<string, TaskHold>();
     for (const gate of gates) {
-      if (gate.kind !== "escalated" || !isOverBudget(gate.requested)) continue;
-      const [limitUsd, spentUsd] = await Promise.all([this.taskLimitUsd(gate.taskId), this.store.taskSpendUsd(gate.taskId)]);
+      // `taskCeiling` types the gate a ticket's own ceiling opened (RFC 0014); a ceiling set since may hold it no longer.
+      if (gate.kind !== "escalated" || objectOf(gate.requested.taskCeiling) === undefined) continue;
+      const [task, spentUsd] = await Promise.all([this.get(gate.taskId), this.store.taskSpendUsd(gate.taskId)]);
+      const { ceilingUsd: limitUsd } = this.budgetOf(task);
       if (limitUsd !== null && spentUsd >= limitUsd) holds.set(gate.taskId, { kind: "budget", scope: "ticket", spentUsd, limitUsd });
     }
     if (queued.length === 0) return holds;
@@ -2078,7 +2075,7 @@ export class Pipeline {
     wanted: "approved" | "changes_requested" | "rejected" | "sent_back",
     reason?: string,
     response?: Record<string, unknown>,
-    options: { approver?: string; auto?: boolean; gate?: string; within?: Extra["within"] } = {},
+    options: { approver?: string; auto?: boolean; gate?: string } = {},
   ): Promise<TaskRow> {
     // A ticket a session holds has no gate, whatever the answer names.
     const asked = await this.get(id);
@@ -2134,7 +2131,7 @@ export class Pipeline {
     wanted: "approved" | "changes_requested" | "rejected" | "sent_back",
     reason?: string,
     response?: Record<string, unknown>,
-    options: { approver?: string; auto?: boolean; gate?: string; record?: Extra["record"]; within?: Extra["within"] } = {},
+    options: { approver?: string; auto?: boolean; gate?: string; record?: Extra["record"] } = {},
   ): Promise<TaskRow> {
     const { approver } = options;
     const named = options.gate !== undefined ? { gate: options.gate } : {};
@@ -2239,7 +2236,7 @@ export class Pipeline {
     const shipGate = task.state === "awaiting_ship" && (await this.approvals(id)).find((a) => a.kind === "awaiting_ship" && a.decision === null)?.requested.gate === "ship_approval" ? ({ gate: "ship_approval" } as const) : {};
     const note = reason?.trim() ? { note: true } : {};
     const event: PipelineEvent = decision === "approved" ? { type: "approved", ...shipGate } : { type: "sent_back", from: outcome === undefined || isSplitOutcome(outcome) ? "plan" : "triage", ...shipGate, ...note };
-    const moved = await this.dispatch(id, event, { decision: record, ...(guard ? { guard } : {}), ...(options.record ? { record: options.record } : {}), ...(options.within ? { within: options.within } : {}) });
+    const moved = await this.dispatch(id, event, { decision: record, ...(guard ? { guard } : {}), ...(options.record ? { record: options.record } : {}) });
     if (decision === "approved" && open && outcome === undefined) await this.keepGroundTruth(moved, open.id);
     // A split gate sent back leaves no half-made children behind: they were never started and are not wanted.
     if (decision === "sent_back" && open && isSplitOutcome(outcome)) await this.archiveSplitLeftovers(id, open);
@@ -3557,24 +3554,6 @@ export class Pipeline {
     return true;
   }
 
-  /** Raises a ticket's ceiling above what it spent. When the ticket waits at the gate its spent budget opened, the raise is that gate's approval too:
-   *  one transaction sets the ceiling, closes the gate and moves the ticket on. `gate` is the gate a person looked at. */
-  async raiseTicketBudget(id: string, limitUsd: number, gate: string | undefined): Promise<TaskRow> {
-    if (!this.budgets) throw new Error("no budgets are kept");
-    await this.get(id);
-    const spent = await this.store.taskSpendUsd(id);
-    if (limitUsd <= spent) throw new Refusal(409, "limit_too_low", `the ticket spent ${usd(spent)}: raise it above that`);
-    const open = (await this.approvals(id)).find((a) => a.decision === null);
-    const held = open?.kind === "escalated" && isOverBudget(open.requested) ? open : null;
-    if (gate !== undefined && gate !== held?.id) throw new StaleGateError(id, held !== null);
-    if (!held) {
-      await this.budgets.store.set("ticket", id, limitUsd, null);
-      return this.get(id);
-    }
-    if (gate === undefined) throw new Refusal(428, "precondition_required", "the ticket waits at its budget's gate: send its id as `gate`");
-    return this.decide(id, "approved", `budget raised to ${usd(limitUsd)}`, undefined, { gate, within: async (_task, tx) => tx.setBudget("ticket", id, limitUsd) });
-  }
-
   /** A wider budget changed: what waited for it is looked at now. */
   async budgetsChanged(): Promise<void> {
     await this.fillSlots();
@@ -4525,9 +4504,6 @@ const operatorsOwn = (sources: readonly object[]): boolean => sources.every((sou
 
 /** A ticket a session wrote (`luna`, by the session): no clock answers its gates. */
 const bySession = (task: { source: TaskSource | null }): boolean => task.source?.kind === "luna" && task.source.by === "session";
-
-/** Whether an escalated gate is the ticket's own spent budget. */
-const isOverBudget = (requested: Record<string, unknown>): boolean => objectOf(requested.overBudget)?.scope === "ticket";
 
 /** A batch whose rows wait for each other would never start. */
 function refuseCycles(orders: ReadonlyArray<{ ref: string; dependsOnRefs?: string[] }>): void {

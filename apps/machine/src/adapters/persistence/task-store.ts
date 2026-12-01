@@ -27,7 +27,6 @@ import { NO_RETRIES } from "../../domain/transition.ts";
 import { ApprovalEntity, ArtifactEntity, EventEntity, StageRunEntity, TaskEntity } from "./schemas.ts";
 import { deleteChildren } from "./planner-store.ts";
 import { lockCounter, lockNamed, nextNumber, planOfRow, type PlanRowSql, writePlan } from "./task-plan.ts";
-import { setBudgetIn } from "./budget-store.ts";
 
 /** Per task: dollars spent and milliseconds the stage runs took (a running one counts to now). */
 const USAGE_SELECT =
@@ -235,7 +234,6 @@ export class PgTaskStore implements TaskStore {
       // The row first, then what hangs on it: its comments and subtasks leave their own deletions in the stream.
       await tx.query("select 1 from tasks where id = $1 for update", [id]);
       await deleteChildren(tx as Tx, id, this.changes);
-      await tx.query("delete from budgets where scope = 'ticket' and id = $1", [id]);
       await tx.getRepository(TaskEntity).delete({ id });
     });
     const [row] = (await this.db.query("select seq from task_tombstones where id = $1", [id])) as { seq: string }[];
@@ -368,9 +366,6 @@ export class PgTaskStore implements TaskStore {
         async noteSessionReport(taskId, sessionId, key) {
           const rows = (await manager.query("insert into session_reports (task_id, session_id, report_key) values ($1, $2, $3) on conflict do nothing returning 1", [taskId, sessionId, key])) as unknown[];
           return rows.length > 0;
-        },
-        setBudget(scope, id, limitUsd) {
-          return setBudgetIn(manager, scope, id, limitUsd);
         },
         listApprovals(taskId) {
           return manager.find(ApprovalEntity, { where: { taskId }, order: { createdAt: "ASC" } });

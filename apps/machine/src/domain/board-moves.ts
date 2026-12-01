@@ -175,11 +175,26 @@ function rejectable(f: BoardFacts): string | null {
 }
 
 function approveConfirm(f: BoardFacts): string | null {
+  if (f.state === "escalated" && f.gate?.requested.taskCeiling) return "This lets the ticket spend one more ceiling.";
   if (f.state === "awaiting_ship" && isRelease(f)) return MERGES;
   if (f.state === "awaiting_ship" && f.route === "review") return "This posts the review.";
   if (f.state === "awaiting_approval" && f.gate?.requested.outcome === "conversation") return "This sends the reply and closes the ticket.";
   if (f.state === "awaiting_approval" && f.gate?.requested.outcome === "archive") return "This archives the ticket.";
   return null;
+}
+
+/** A project's and the day's budget are raised; a ticket's own ceiling is granted at its gate, and a repository's is its luna.yaml's. */
+function raisable(f: BoardFacts): string | null {
+  switch (f.hold?.scope) {
+    case undefined:
+      return "No budget holds the ticket.";
+    case "ticket":
+      return "Approve the ticket's gate to grant one more ceiling, or set its ceiling.";
+    case "repo":
+      return "The repository's budget is in its luna.yaml.";
+    default:
+      return null;
+  }
 }
 
 /** What a ticket can be asked now. `start` to `raise`: the pipeline; the rest: the ticket itself and its session. */
@@ -201,7 +216,7 @@ export function actionsOf(f: BoardFacts): ItemAction[] {
     item("abort", piped(runs(f) || stopsAtGate || (f.state === "paused_rate_limit" && f.resumeTo !== null) ? null : "No stage is running."), "This stops the stage that runs."),
     item("resume", piped(f.state === "paused_rate_limit" && f.resumeTo !== null ? null : "The ticket is not paused.")),
     item("rewatch", piped(f.state === "pr_watch" ? null : "The ticket does not watch a pull request.")),
-    item("raise", piped(f.hold ? null : "No budget holds the ticket.")),
+    item("raise", piped(raisable(f))),
     item("merge", piped(!BEFORE_BUILD.has(f.state) || f.worktree || f.branch ? "The ticket has reached Build." : null), "This closes the ticket as a duplicate."),
     item("unmerge", f.merged ? null : "The ticket was not merged into another."),
     item("archive", piped(null), "This ends the ticket."),

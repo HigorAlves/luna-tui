@@ -1,8 +1,9 @@
-// A person's ceilings (RFC 0014), as the pipeline and the routes read them. The environment's stand where nothing is stored.
+// A person's ceilings for a project and for the day (RFC 0015), as the pipeline and the routes read them. The environment's stand where nothing is stored.
+// A ticket's own is on its card (`domain/task-budget.ts`, RFC 0014) and has no other writer.
 import type { BudgetScope } from "@hardness/contracts";
 
 export interface StoredBudget {
-  scope: Exclude<BudgetScope, "repo">;
+  scope: Exclude<BudgetScope, "repo" | "ticket">;
   id: string;
   limitUsd: number | null;
   rev: number;

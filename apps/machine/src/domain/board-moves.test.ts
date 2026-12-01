@@ -133,8 +133,15 @@ describe("a ticket's actions", () => {
     expect(action(facts("escalated", { gate: gate("escalated") }), "hold").allowed).toBe(false);
   });
 
-  it("offers a raise only to a ticket a budget holds", () => {
-    expect(action(facts("escalated", { gate: gate("escalated"), hold: { kind: "budget", scope: "ticket", spentUsd: 2, limitUsd: 1 } }), "raise").allowed).toBe(true);
-    expect(action(facts("escalated", { gate: gate("escalated") }), "raise").allowed).toBe(false);
+  it("offers a raise only for a budget a person sets here: the project's and the day's", () => {
+    const hold = (scope: "ticket" | "project" | "day" | "repo") => action(facts("triage", { queued: true, hold: { kind: "budget", scope, spentUsd: 2, limitUsd: 1 } }), "raise");
+    expect([hold("project").allowed, hold("day").allowed, hold("ticket").allowed, hold("repo").allowed]).toEqual([true, true, false, false]);
+    expect(hold("repo").reason).toContain("luna.yaml");
+    expect(action(facts("triage"), "raise").allowed).toBe(false);
+  });
+
+  it("says what an approve at the ticket's spent ceiling grants, and nothing at another escalation", () => {
+    expect(action(facts("escalated", { resumeTo: "triage", gate: gate("escalated", { taskCeiling: { spentUsd: 2, ceilingUsd: 2 } }) }), "approve").confirm).toContain("ceiling");
+    expect(action(facts("escalated", { resumeTo: "triage", gate: gate("escalated") }), "approve").confirm).toBeNull();
   });
 });
