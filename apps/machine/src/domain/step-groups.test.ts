@@ -1,7 +1,7 @@
 import type { Slice } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { groupsOf, independent, remaining, type StepGroup } from "./step-groups.ts";
+import { groupsOf, groupsView, independent, remaining, type StepGroup } from "./step-groups.ts";
 
 const slice = (touchpoints: string[], needs?: number[], estLoc = 10): Slice => ({ title: "t", est_loc: estLoc, touchpoints, acceptance: [], ...(needs ? { needs } : {}) });
 
@@ -126,5 +126,15 @@ describe("remaining and independent", () => {
     expect(independent([], 3)).toEqual([]);
     const tied: StepGroup[] = [{ steps: [1], files: ["a"], estLoc: 5 }, { steps: [2], files: ["b"], estLoc: 5 }, { steps: [3, 4], files: ["c"], estLoc: 5 }];
     expect(independent(tied, 3).map((g) => g.steps)).toEqual([[3, 4], [1], [2]]);
+  });
+});
+
+describe("groupsView: what the plan gate shows", () => {
+  it("counts the groups, sizes them in steps in group order, and names the largest", () => {
+    const groups = groupsOf([slice(["a.ts"], []), slice(["b.ts"], [1]), slice(["c.ts"], []), slice(["d.ts"], [2, 3]), slice(["e.ts"], [])]);
+    expect(groupsView(groups)).toEqual({ count: 2, sizes: [4, 1], largest: 4 });
+    const apart = groupsOf([slice(["a.ts"], []), slice(["b.ts"], [1]), slice(["c.ts"], []), slice(["d.ts"], [3]), slice(["e.ts"], [])]);
+    expect(groupsView(apart)).toEqual({ count: 3, sizes: [2, 2, 1], largest: 2 });
+    expect(groupsView([])).toEqual({ count: 0, sizes: [], largest: 0 });
   });
 });

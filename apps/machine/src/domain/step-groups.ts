@@ -95,6 +95,12 @@ export function groupsOf(slices: Slice[]): StepGroup[] {
   return [...byRoot.values()].sort((a, b) => a.steps[0]! - b.steps[0]!).map((g) => ({ ...g, files: [...g.files].sort() }));
 }
 
+/** What the plan gate shows of the groups: how many, each one's size in steps (in group order) and the most steps in one. */
+export function groupsView(groups: StepGroup[]): { count: number; sizes: number[]; largest: number } {
+  const sizes = groups.map((g) => g.steps.length);
+  return { count: groups.length, sizes, largest: Math.max(0, ...sizes) };
+}
+
 /** The groups that still have steps not in `doneSteps`, each with its undone steps only; its size scales with the share of its steps left. */
 export function remaining(groups: StepGroup[], doneSteps: ReadonlySet<number>): StepGroup[] {
   return groups.flatMap((group) => {
