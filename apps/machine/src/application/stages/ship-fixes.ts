@@ -191,7 +191,7 @@ export async function resetTo(run: GitExec, worktreePath: string, ref: string): 
 /**
  * What the fix changed, read by the host from git and checked by the guard. Fails closed: a diff git cannot give is a refusal.
  */
-export async function guardFix(run: GitExec, work: string, before: string, after: string, input: { scope: "in_place" | "re_verify_partial"; prFiles: string[] }): Promise<FixGuardResult> {
+export async function guardFix(run: GitExec, work: string, before: string, after: string, input: { scope: "in_place" | "re_verify_partial"; prFiles: string[]; requests?: number }): Promise<FixGuardResult> {
   // No rename detection, NUL-separated: a moved file shows both its names (as a deletion and an addition), and no name is quoted or cut at a newline.
   const names = await run("git", [...HOST_GIT, ...at(work), "diff", "--no-renames", "-z", "--name-only", before, after]);
   const numstat = await run("git", [...HOST_GIT, ...at(work), "diff", "--no-renames", "-z", "--numstat", before, after]);
@@ -205,7 +205,7 @@ export async function guardFix(run: GitExec, work: string, before: string, after
     added += Number(a) || 0;
     removed += Number(r) || 0;
   }
-  return fixGuard({ scope: input.scope, changed: names.stdout.split("\0").filter(Boolean), prFiles: input.prFiles, added, removed, binary });
+  return fixGuard({ scope: input.scope, changed: names.stdout.split("\0").filter(Boolean), prFiles: input.prFiles, added, removed, binary, ...(input.requests ? { requests: input.requests } : {}) });
 }
 
 /**
@@ -253,6 +253,8 @@ export interface FixInput {
   number: number;
   /** What the fix answers: a review's threads, or one synthetic thread carrying a red CI's findings. */
   threads: ThreadsContext["threads"];
+  /** The thread ids a reply may be posted to (default: every thread of the round): a top-level comment or a review's summary has no thread to reply in. */
+  replyable?: string[];
   scope: "in_place" | "re_verify_partial";
   /** One line for the pack's summary and the evidence_valid decision. */
   threadSummary: string;
@@ -317,7 +319,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   if (!after) return stop(escalated("the worktree's head could not be read after the fix"));
   // A reply or summary that needed redacting is not posted, pushed or published: a person answers.
   if (carriesSecret(answer.summary) || answer.replies.some((r) => carriesSecret(r.body))) return stop(escalated(SECRET_REASON));
-  const known = new Set(input.threads.map((t) => t.id));
+  const known = new Set(input.replyable ?? input.threads.map((t) => t.id));
   const replies = input.postReplies
     ? answer.replies.filter((r) => known.has(r.threadId)).map((r) => ({ threadId: r.threadId, body: postable(r.body), resolve: r.resolve })).filter((r) => r.body)
     : [];
@@ -325,7 +327,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   if (after !== before) {
     // The guard runs on what was committed, before any check: only the PR's own files and test files, no control-plane path, within the size of the scope.
     const prFiles = (await deps.github.prFiles(input.slug, input.number).catch(() => [])).flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path]));
-    const guarded = await guardFix(run, work, before, after, { scope: input.scope, prFiles });
+    const guarded = await guardFix(run, work, before, after, { scope: input.scope, prFiles, requests: input.threads.length });
     if (!guarded.ok) return stop(escalated(`${postable(guarded.reason, 400)}; nothing was pushed`, "other", { paths: guarded.paths.slice(0, 10) }));
   }
 
