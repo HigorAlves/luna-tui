@@ -1,4 +1,4 @@
-// The budgets a person sees and sets (RFC 0014). What a budget does to a run is the pipeline's; where the limits are kept is the store's.
+// The budgets a person sees and sets (RFC 0015). What a budget does to a run is the pipeline's; where the limits are kept is the store's.
 import { type Budget, type BudgetScope, isTerminal } from "@hardness/contracts";
 
 import { cardOf } from "../domain/card-fields.ts";

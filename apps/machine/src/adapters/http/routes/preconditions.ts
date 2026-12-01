@@ -1,4 +1,4 @@
-// What the new routes require of a request (RFC 0014): `If-Match`, an `Idempotency-Key`; and how a refusal is answered.
+// What the new routes require of a request (RFC 0015): `If-Match`, an `Idempotency-Key`; and how a refusal is answered.
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { z } from "@hono/zod-openapi";
 import type { Context } from "hono";

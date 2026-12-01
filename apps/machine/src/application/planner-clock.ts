@@ -1,4 +1,4 @@
-// The planner's one clock (RFC 0014): when the day turns in the client's time zone, what was left open rolls onto it and the recurrences' copies are made.
+// The planner's one clock (RFC 0015): when the day turns in the client's time zone, what was left open rolls onto it and the recurrences' copies are made.
 // Each pass looks at what is there, so a pass that is missed, run twice or cut off by a restart ends where one pass does.
 import { type PlanFieldsInput, type PlannerSettings, RecurrenceRule } from "@hardness/contracts";
 

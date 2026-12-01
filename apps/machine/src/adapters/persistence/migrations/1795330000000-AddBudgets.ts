@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-/** A person's ceilings, over the environment's: a ticket's, a project's (a calendar month) and the day's (`today`). */
+/** A person's ceilings, over the environment's: a project's (a calendar month) and the day's (`today`). A ticket's is on its card (RFC 0014). */
 export class AddBudgets1795330000000 implements MigrationInterface {
     name = 'AddBudgets1795330000000'
 

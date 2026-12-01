@@ -1,4 +1,4 @@
-// A session (Claude Code, Codex, the on-device model) that works a ticket on someone's Mac and reports to the machine (RFC 0014).
+// A session (Claude Code, Codex, the on-device model) that works a ticket on someone's Mac and reports to the machine (RFC 0015).
 // The machine never sees the session's folder: nothing here carries a path.
 import { z } from "zod";
 

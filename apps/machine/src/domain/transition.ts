@@ -91,7 +91,7 @@ export type PipelineEvent =
   | { type: "crash"; error: string }
   /** The task spent past its ceiling; `reason` is the budget line shown on the board. */
   | { type: "over_budget"; reason: string }
-  /** A session on someone's Mac takes a draft (RFC 0014); it runs no stage here and no gate opens. */
+  /** A session on someone's Mac takes a draft (RFC 0015); it runs no stage here and no gate opens. */
   | { type: "session_taken" }
   /** The session lets go, or a person's click ends its hold: the ticket is a draft again. */
   | { type: "session_released" }

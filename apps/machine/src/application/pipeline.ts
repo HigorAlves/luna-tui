@@ -259,7 +259,7 @@ export interface PipelineOptions {
   };
   /** The stream's log of entity changes, for what a deleted task takes with it. */
   changes?: ChangeLog;
-  /** A person's budgets over the environment's (RFC 0014), and when a project's month began; absent, only the environment's and luna.yaml's ceilings hold. */
+  /** A person's budgets over the environment's (RFC 0015), and when a project's month began; absent, only the environment's and luna.yaml's ceilings hold. */
   budgets?: { store: BudgetStore; monthStart(now: Date): Promise<Date> };
   /** The recipe a ticket, or its project, names; absent, none does. */
   recipes?: RecipeSource;

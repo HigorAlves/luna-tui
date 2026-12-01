@@ -1,4 +1,4 @@
-// The planner in the backend (RFC 0014): a ticket's own plan fields, and the entities around it.
+// The planner in the backend (RFC 0015): a ticket's own plan fields, and the entities around it.
 import { z } from "zod";
 
 import { RepoAddress } from "./session.ts";

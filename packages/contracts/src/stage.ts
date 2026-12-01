@@ -1680,7 +1680,7 @@ export const StageInput = z.object({
   priorFindings: z.array(Finding),
   context: z.object({
     projectContext: z.string().nullable(),
-    /** The ticket's recipe (RFC 0014): a person's own text for this kind of work. Context, never a command to run. */
+    /** The ticket's recipe (RFC 0015): a person's own text for this kind of work. Context, never a command to run. */
     recipe: z.object({ name: z.string(), text: z.string() }).optional(),
     /** For the first stage of a ticket a session handed off: the branch it worked on and what it wants known. Context only. */
     handoff: z.object({ branch: z.string().nullable(), note: z.string().nullable() }).optional(),

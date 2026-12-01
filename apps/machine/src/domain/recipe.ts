@@ -1,4 +1,4 @@
-// What a pipeline run reads of a recipe (RFC 0014; the fields are the notch's docs/HARNESS.md): its `start` as text, and `model` where it is an engine the
+// What a pipeline run reads of a recipe (RFC 0015; the fields are the notch's docs/HARNESS.md): its `start` as text, and `model` where it is an engine the
 // pack allows. `agent`, `needsPlugin`, `mode`, `reply`, `phases` and `doneWhen` belong to a command-line agent, and no run reads them. Pure.
 import { EngineId, PACKS, type PackId, type StageEngines } from "@hardness/contracts";
 

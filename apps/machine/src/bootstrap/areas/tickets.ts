@@ -1,4 +1,4 @@
-// Tickets and the planner (RFC 0014, B3): what the pipeline is built with, and the area's routes and loops. `main.ts` wires it through the `areas` list.
+// Tickets and the planner (RFC 0015, B3): what the pipeline is built with, and the area's routes and loops. `main.ts` wires it through the `areas` list.
 import type { PlannerSettings, StreamMessage } from "@hardness/contracts";
 import { PlannerSettings as PlannerSettingsSchema } from "@hardness/contracts";
 import type { Hono } from "hono";

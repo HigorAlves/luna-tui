@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-/** The answers given under an `Idempotency-Key`, per route, for 30 days (RFC 0014). A row with no status is a request whose answer was never recorded.
+/** The answers given under an `Idempotency-Key`, per route, for 30 days (RFC 0015). A row with no status is a request whose answer was never recorded.
  *  `POST /tasks` keeps its keys on `tasks.idempotency_key`. `IF NOT EXISTS` because every area that takes keys reads this one table. */
 export class EnsureIdempotencyKeys1795340000000 implements MigrationInterface {
     name = 'EnsureIdempotencyKeys1795340000000'

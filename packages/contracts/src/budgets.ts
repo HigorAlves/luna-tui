@@ -1,4 +1,4 @@
-// Budgets a person sets (RFC 0014): a ticket's, a project's and the day's. A repository's is its luna.yaml's and is only read here.
+// Budgets a person sets (RFC 0015): a project's and the day's. A ticket's is its card's ceiling (RFC 0014) and a repository's its luna.yaml's; both are only read here.
 import { z } from "zod";
 
 export const BudgetScope = z.enum(["ticket", "project", "day", "repo"]);

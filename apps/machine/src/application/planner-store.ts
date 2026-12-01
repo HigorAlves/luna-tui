@@ -1,4 +1,4 @@
-// What the planner needs from storage (RFC 0014). Each method is one transaction, and notes what it changed in the stream's log.
+// What the planner needs from storage (RFC 0015). Each method is one transaction, and notes what it changed in the stream's log.
 import type { Comment, NewCommentInput, NewSubtaskInput, PlanFields, PlanFieldsInput, PlannerEntity, PlannerItem, StreamEntity, Subtask, TaskState } from "@hardness/contracts";
 
 import type { Rolled } from "../domain/planner-days.ts";

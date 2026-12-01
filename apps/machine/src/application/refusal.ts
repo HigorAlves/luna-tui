@@ -1,4 +1,4 @@
-// A request the machine refuses, with its HTTP status and a stable code (RFC 0014). Routes answer it as `{ error, message, ...extra }`.
+// A request the machine refuses, with its HTTP status and a stable code (RFC 0015). Routes answer it as `{ error, message, ...extra }`.
 
 export class Refusal extends Error {
   constructor(

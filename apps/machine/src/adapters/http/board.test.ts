@@ -224,6 +224,9 @@ describe("a session", () => {
     await restarted.tick();
     expect(await w.task(t.id)).toEqual(before);
     expect(restarted.activeCount()).toBe(0);
+    // No stage was ever run for it, so it took neither a stage slot nor one of the run slots its container would.
+    expect(await w.pipeline.stageRuns(t.id)).toEqual([]);
+    expect(restarted.slots).toMatchObject({ active: 0 });
     expect((await w.call("PATCH", `/tasks/${t.id}/session`, { sessionId: S, reportKey: "after", stage: "Ship" })).body.column).toBe("Ship");
   });
 
@@ -234,6 +237,7 @@ describe("a session", () => {
     expect(await one.ticket({ repoPath: "/repos/app", start: true })).toMatchObject({ state: "awaiting_approval" });
     const { tasks, cycleTimeMs } = (await one.call("GET", "/metrics")).body;
     expect(tasks).toMatchObject({ open: 2, waitingOnYou: 1, running: 0, queued: 0, inSession: 1 });
+    expect(await one.pipeline.stageRuns(t.id)).toEqual([]);
     expect(tasks.waitingOnYou + tasks.running + tasks.queued + tasks.inSession).toBe(tasks.open);
     expect(cycleTimeMs.perStage.in_session).toBeUndefined();
   });

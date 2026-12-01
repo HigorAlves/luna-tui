@@ -1,4 +1,4 @@
-// A session on someone's Mac that works a ticket and reports here (RFC 0014). One session holds a ticket at a time, and every change is made under the
+// A session on someone's Mac that works a ticket and reports here (RFC 0015). One session holds a ticket at a time, and every change is made under the
 // ticket's row lock, so two sessions never both think they hold it. Nothing here runs a stage, opens a gate or expires by a clock; whether the session's
 // pull request was merged is read from GitHub, never taken from its word.
 import { type HandoffInput, type ReleaseSessionInput, type SessionReportInput, type TakeSessionInput, type TaskSession, columnOf } from "@hardness/contracts";

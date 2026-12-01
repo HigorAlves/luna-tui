@@ -1,4 +1,4 @@
-// The stream's log of entity changes (RFC 0014, "One cursor"): the stream's own area writes it; what the planner needs of it is here.
+// The stream's log of entity changes (RFC 0015, "One cursor"): the stream's own area writes it; what the planner needs of it is here.
 import type { StreamEntity } from "@hardness/contracts";
 
 /** The open transaction a change is written in: TypeORM's EntityManager is one. */

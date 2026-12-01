@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
- * The planner's fields of a ticket, 1:1 with its `tasks` row (RFC 0014). They are beside it, not in it, because any ORM write to `tasks` moves
+ * The planner's fields of a ticket, 1:1 with its `tasks` row (RFC 0015). They are beside it, not in it, because any ORM write to `tasks` moves
  * `updated_at`, which the stale look, the inbox order, the digest and the prune read. A change here touches the row in SQL instead: `seq` is
  * stamped again (`plan_rev` moves, so a trigger that keeps the `seq` of an unchanged row stamps it too) and `updated_at` stays.
  * `field_seq` keeps, per editable field, the `seq` at which it last changed, for `If-Match` per field. Triggers fill all of it, so no writer is missed.

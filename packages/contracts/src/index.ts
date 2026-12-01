@@ -96,7 +96,7 @@ export const TaskState = z.enum([
   "addressing",
   // A PR task's last state: the PR is posted or fixed, and the card waits in Ship until it is merged or closed (the watch loop moves it).
   "pr_watch",
-  // A session on someone's Mac holds the ticket (RFC 0014): no stage runs and no gate is open, so it is in none of the sets below.
+  // A session on someone's Mac holds the ticket (RFC 0015): no stage runs and no gate is open, so it is in none of the sets below.
   "in_session",
 ]);
 export type TaskState = z.infer<typeof TaskState>;

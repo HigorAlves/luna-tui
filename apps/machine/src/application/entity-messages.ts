@@ -1,4 +1,4 @@
-// What the planner tells the stream after a commit (RFC 0014, "Messages"). The stream's area carries them; until it does, nothing is sent.
+// What the planner tells the stream after a commit (RFC 0015, "Messages"). The stream's area carries them; until it does, nothing is sent.
 import type { BudgetScope, PlannerItem, StreamEntity } from "@hardness/contracts";
 
 import { type PlannerRow, type Removed, toItem } from "./planner-store.ts";

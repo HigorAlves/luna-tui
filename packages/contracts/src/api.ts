@@ -31,7 +31,7 @@ export const NewTaskInput = z.object({
   start: z.boolean().optional(),
   /** The engine per pack for this task, over the repo's luna.yaml and the pack's default. */
   stages: StageEngines.optional(),
-  /** The ticket's id, chosen by the client (RFC 0014). One that is in use, or was, is 409 `id_taken`. */
+  /** The ticket's id, chosen by the client (RFC 0015). One that is in use, or was, is 409 `id_taken`. */
   id: z.uuid().optional(),
   /** `host/owner/name`; the machine finds its checkout. */
   repo: RepoAddress.nullable().optional(),

@@ -1,4 +1,4 @@
-// The planner's entities, a ticket's plan, its comments and its subtasks (RFC 0014): what may be written, and who hears of it.
+// The planner's entities, a ticket's plan, its comments and its subtasks (RFC 0015): what may be written, and who hears of it.
 import { createHash, randomUUID } from "node:crypto";
 
 import { type Comment, Day, EditCommentInput, type EditSubtaskInput, NewCommentInput, type NewSubtaskInput, PLANNER_FIELDS, type PlanFieldsInput, PlannerEntity, type PlannerItem, StreamEntity, type Subtask } from "@hardness/contracts";

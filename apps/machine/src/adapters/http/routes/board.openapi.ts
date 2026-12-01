@@ -1,4 +1,4 @@
-// OpenAPI route definitions of the board in the backend (RFC 0014): a batch of tickets, a drag, a ticket's session, and the budgets.
+// OpenAPI route definitions of the board in the backend (RFC 0015): a batch of tickets, a drag, a ticket's session, and the budgets.
 import { BatchInput, Budget, HandoffInput, MoveInput, RaiseBudgetInput, ReleaseSessionInput, SessionReportInput, SetBudgetInput, TakeSessionInput, TaskState, type BatchResult } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 

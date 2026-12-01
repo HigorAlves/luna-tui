@@ -1,4 +1,4 @@
-// What `settings/planner` holds (RFC 0014, frozen by B3), in the shape the settings areas take their values in. `tickets` and `budgets` have no values.
+// What `settings/planner` holds (RFC 0015, frozen by B3), in the shape the settings areas take their values in. `tickets` and `budgets` have no values.
 import { PlannerSettings } from "@hardness/contracts";
 
 const stored = (values: Record<string, unknown>): PlannerSettings => {

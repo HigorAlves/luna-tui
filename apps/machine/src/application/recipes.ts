@@ -1,4 +1,4 @@
-// The recipe of a ticket (RFC 0014): its own, else its project's. Text and a named engine only; a pipeline run starts no CLI for it.
+// The recipe of a ticket (RFC 0015): its own, else its project's. Text and a named engine only; a pipeline run starts no CLI for it.
 import type { PlanFields } from "@hardness/contracts";
 
 import type { TicketRecipe } from "../domain/recipe.ts";
