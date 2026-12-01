@@ -67,17 +67,25 @@ const NO_CREDENTIAL_SAID = "the machine has no GitHub credential: GH_TOKEN is em
 const REFUSED = /^luna: (.+)$/m;
 const REFUSED_SAID = "git was refused a GitHub credential";
 
-/** What a push failed with, as the card says it. */
-function pushError(result: ExecResult): string {
+/** What git says of an answer it was not to follow: the repository was renamed or transferred. */
+const REDIRECTED = /returned error: 30[1278]\b|from redirection/i;
+const MOVED_SAID = "repository moved";
+
+/** What git failed with at `what` (a push, a fetch), as the card says it. */
+function gitError(result: ExecResult, what: string): string {
   const said = describe(result);
+  if (REDIRECTED.test(said)) return `${MOVED_SAID}: GitHub redirects the address of the checkout's origin; set origin to the repository's new one (git: ${said})`;
   const refused = /told us to quit/.test(said) ? REFUSED.exec(said)?.[1] : undefined;
   if (refused) return `${REFUSED_SAID}: ${refused}`;
-  return NO_CREDENTIAL.test(said) ? `${NO_CREDENTIAL_SAID} (git: ${said})` : `git push failed: ${said}`;
+  return NO_CREDENTIAL.test(said) ? `${NO_CREDENTIAL_SAID} (git: ${said})` : `git ${what} failed: ${said}`;
 }
+
+/** Whether a push (or a fetch) failed for a reason that is not the card's: no credential, no account chosen, a repository that moved. */
+export const notTheCards = (error: string): boolean => [NO_CREDENTIAL_SAID, REFUSED_SAID, MOVED_SAID].some((said) => error.startsWith(said));
 
 /** A push failure as the stage's result: a missing credential is the machine's problem (`env_broken`), not something wrong with the card. */
 export function pushFailure(error: string): StageResult {
-  return { outcome: "fail", detail: error.startsWith(NO_CREDENTIAL_SAID) || error.startsWith(REFUSED_SAID) ? { error, escalation: "env_broken", envBroken: true } : { error } };
+  return { outcome: "fail", detail: notTheCards(error) ? { error, escalation: "env_broken", envBroken: true } : { error } };
 }
 
 /** Pushes the task's branch from its worktree. Returns an error message on failure. */
@@ -87,7 +95,7 @@ export async function pushBranch(exec: ExecFn, branch: string, cwd: string, opti
   if (options.lease !== undefined && !/^[0-9a-f]{40,64}$/.test(options.lease)) return "git push refused: the lease is not a commit sha";
   const force = options.force ? [options.lease ? `--force-with-lease=refs/heads/${branch}:${options.lease}` : "--force-with-lease"] : [];
   const pushed = await exec("git", [...HOST_GIT, ...at(cwd), "push", ...force, "-u", "origin", branch]);
-  if (pushed.code !== 0) return pushError(pushed);
+  if (pushed.code !== 0) return gitError(pushed, "push");
   await recordPushed(exec, cwd, branch, `refs/heads/${branch}`);
   return null;
 }
@@ -114,7 +122,7 @@ export const checkpointRef = (branch: string): string => `refs/luna/wip/${branch
 /** Pushes the worktree's HEAD to the branch's checkpoint ref (forced: the ref is the machine's own). Returns an error message on failure. */
 export async function pushCheckpoint(exec: ExecFn, branch: string, cwd: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<string | null> {
   const pushed = await exec("git", [...HOST_GIT, ...at(cwd), "push", "--force", "origin", `HEAD:${checkpointRef(branch)}`], options);
-  if (pushed.code !== 0) return `git push failed: ${describe(pushed)}`;
+  if (pushed.code !== 0) return gitError(pushed, "push");
   await recordPushed(exec, cwd, `wip/${branch}`, "HEAD");
   return null;
 }
@@ -208,7 +216,7 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
   const fetched = await git("fetch", "--quiet", "--end-of-options", "origin", `+refs/heads/${base}:${baseRef}`);
   if (fetched.code !== 0) {
     // Without the base nothing can be told from content: what was done before stands. With commits known to be left, a person decides.
-    return known ? stuckAfterMerge(merged, commits ?? [], `the default branch could not be fetched: ${describe(fetched)}`, []) : null;
+    return known ? stuckAfterMerge(merged, commits ?? [], `the default branch could not be fetched: ${gitError(fetched, "fetch")}`, []) : null;
   }
   // What the merge squashed is on the base exactly as the card has it: every file the card changed is `landed`, and nothing is left to deliver.
   const landed = await landedOnBase(deps.exec, wt, baseRef);
@@ -220,7 +228,7 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
   const moved = async (): Promise<StageResult | null> => {
     // The branch may have been deleted by the merge (nothing to lease), or still hold what the merged PR did: anything else is somebody's push.
     const listed = await git("ls-remote", "--heads", "origin", `refs/heads/${branch}`);
-    if (listed.code !== 0) return pushFailure(`git ls-remote failed: ${describe(listed)}`);
+    if (listed.code !== 0) return pushFailure(gitError(listed, "ls-remote"));
     const tip = /^([0-9a-f]{40,64})\s/.exec(listed.stdout)?.[1] ?? null;
     if (tip && ![before, since].includes(tip)) return stuckAfterMerge(merged, commits ?? [], `the branch on GitHub is at ${tip.slice(0, 7)}, which neither the merged PR nor this card made; nothing was pushed`, []);
     const error = await pushBranch(deps.exec, branch, wt, tip ? { force: true, lease: tip } : {});

@@ -24,6 +24,8 @@ export const HOST_GIT = [
   "-c", "diff.external=",
   "-c", "submodule.recurse=false",
   "-c", "protocol.ext.allow=never",
+  // A redirect is a repository that was renamed or transferred: git would go on there with this one's token, and push to a repository nobody named.
+  "-c", "http.followRedirects=false",
 ] as const;
 
 export interface Workspace {
