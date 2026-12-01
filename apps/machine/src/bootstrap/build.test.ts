@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { StreamMessage } from "@hardness/contracts";
 import { type Config, loadConfig } from "../config.ts";
 import { TEST_DATABASE_URL, freshTestDatabase } from "../test/database.ts";
 import { buildApp } from "./api.ts";
@@ -202,5 +203,42 @@ describe("the ceiling in money a ticket has", () => {
     const budget = { ceilingUsd: 40, exempt: false };
     expect(said.find((t) => t.id === task.id)?.budget).toMatchObject(budget);
     expect((await m.serialize(task)).budget).toMatchObject(budget);
+  });
+});
+
+describe("the tickets and the planner", () => {
+  it("are served, take their settings' values, and reach the stream with every field of a ticket", async () => {
+    const { m, call } = await machine({ MACHINE_TASK_BUDGET_USD: "40" });
+    const said: StreamMessage[] = [];
+    const off = m.bus.subscribe((message) => void said.push(message));
+    const key = () => ({ "idempotency-key": crypto.randomUUID() });
+    expect((await call("PATCH", "/settings/planner", { values: { timeZone: "America/Sao_Paulo" } }, { "if-match": "1" })).body).toMatchObject({ values: { timeZone: "America/Sao_Paulo" } });
+    expect(await m.ticketStores.settings()).toMatchObject({ timeZone: "America/Sao_Paulo" });
+    const project = (await call("POST", "/planner/project", { name: "Luna", prefix: "LUNA" }, key())).body as unknown as { id: string };
+    const made = (await call("POST", "/tasks", { title: "Login", projectId: project.id, repo: "github.com/acme/none", source: { kind: "luna", by: "person" } }, key())).body as unknown as { id: string; number: number; projectId: string; hold: unknown; budget: unknown };
+    expect(made).toMatchObject({ number: 1, projectId: project.id, hold: null, budget: { ceilingUsd: 40 } });
+    // The entity through the change feed, the ticket as it is made: both as the API answers them.
+    await vi.waitFor(() => expect(said).toContainEqual(expect.objectContaining({ type: "entity.updated", entity: "project", id: project.id, value: expect.objectContaining({ prefix: "LUNA" }) })));
+    await vi.waitFor(() => expect(said).toContainEqual(expect.objectContaining({ type: "task.updated", task: expect.objectContaining({ id: made.id, projectId: project.id, number: 1, hold: null, budget: expect.objectContaining({ ceilingUsd: 40 }) }) })));
+    // Once each: the feed and the routes do not say the same entity twice.
+    expect(said.filter((message) => message.type === "entity.updated" && message.id === project.id)).toHaveLength(1);
+    expect(await call("PUT", `/budgets/project/${project.id}`, { limitUsd: 5 }, { "if-match": "0" })).toMatchObject({ status: 200 });
+    expect(said).toContainEqual({ type: "budgets.changed", scope: "project", id: project.id });
+    expect(await call("POST", `/tasks/${made.id}/start`)).toMatchObject({ status: 409, body: { error: "no_checkout" } });
+    expect((await m.pipeline.changesSince(0)).some((change) => "entity" in change && change.id === project.id && change.value !== null)).toBe(true);
+    off();
+  });
+
+  it("make a recurrence's tickets only while the planner's area is on", async () => {
+    const { m, call } = await machine();
+    const key = () => ({ "idempotency-key": crypto.randomUUID() });
+    const template = (await call("POST", "/planner/template", { title: "Standup" }, key())).body as unknown as { id: string };
+    const recurrence = { rule: { kind: "daily" }, startDay: new Date().toISOString().slice(0, 10), templateId: template.id };
+    expect((await call("POST", "/planner/recurrence", recurrence, key())).status).toBe(201);
+    // Asked of the clock itself, so there is a pass to wait for.
+    await (m.areas.find((area) => area.id === "tickets") as unknown as { clock: { pass(): Promise<void> } }).clock.pass();
+    expect(await m.pipeline.list()).toEqual([]);
+    expect(await call("PATCH", "/settings/planner", { enabled: true }, { "if-match": "1" })).toMatchObject({ status: 200 });
+    await vi.waitFor(async () => expect((await m.pipeline.list()).map((task) => task.title)).toContain("Standup"));
   });
 });

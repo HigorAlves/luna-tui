@@ -230,8 +230,11 @@ function mergeBlocker(pr: Omit<PullRequest, "actions">): string {
   }
 }
 
-/** A task at work on the PR; a card only watching it (`pr_watch`) runs nothing and blocks nothing. */
-const busy = (pr: Omit<PullRequest, "actions">): boolean => pr.task !== null && pr.task.state !== "pr_watch";
+/** Whether a task in this state works on its PR here: a card only watching it (`pr_watch`) runs nothing and blocks nothing, nor does a ticket a session holds (`in_session`; the client knows whether its own session is busy). */
+export const worksOnPr = (state: string): boolean => state !== "pr_watch" && state !== "in_session";
+/** The open task a PR's row shows: one at work before one that only watches or that a session holds, so the row says what a key will do. */
+export const firstOnPr = <T extends { state: string }>(open: readonly T[]): T | undefined => open.find((t) => worksOnPr(t.state)) ?? open[0];
+const busy = (pr: Omit<PullRequest, "actions">): boolean => pr.task !== null && worksOnPr(pr.task.state);
 
 /**
  * Why an action is off for this PR, or null when it can run: the board's refusals (they mirror the

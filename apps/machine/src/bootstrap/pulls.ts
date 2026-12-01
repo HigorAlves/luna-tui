@@ -8,6 +8,7 @@ import { createPrTask } from "../application/pr-tasks.ts";
 import { PrWatch } from "../application/pr-watch.ts";
 import { GitHubPulls, taskChangeOf } from "../application/pulls.ts";
 import { learnAtMerge } from "../application/review-truth.ts";
+import { firstOnPr } from "../domain/pull-request.ts";
 import { pushBranch } from "../application/stages/deliver.ts";
 import type { Machine } from "./machine.ts";
 
@@ -22,7 +23,7 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
     findTask: async (repo, number) => {
       // A task that runs shows first; a card only watching the PR (`pr_watch`) shows when nothing runs, so the row says what a key will do.
       const open = (await m.pipeline.findOpenBySource(repo, number, "github_pr")).filter((t) => !isTerminal(t.state));
-      const task = open.find((t) => t.state !== "pr_watch") ?? open[0];
+      const task = firstOnPr(open);
       const route = task ? PrAction.safeParse(task.route) : null;
       return task && route?.success ? { id: task.id, state: task.state, route: route.data } : null;
     },

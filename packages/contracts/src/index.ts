@@ -1,9 +1,14 @@
 // Types shared by the machine and the board. HTTP and SSE shapes are in ./api.ts.
 import { z } from "zod";
 
+import type { SessionStage } from "./session.ts";
+
 export * from "./api.ts";
 export * from "./stream.ts";
 export * from "./stage.ts";
+export * from "./session.ts";
+export * from "./planner.ts";
+export * from "./budgets.ts";
 export * from "./coverage.ts";
 export * from "./plan-check.ts";
 export * from "./plan.ts";
@@ -93,6 +98,8 @@ export const TaskState = z.enum([
   "addressing",
   // A PR task's last state: the PR is posted or fixed, and the card waits in Ship until it is merged or closed (the watch loop moves it).
   "pr_watch",
+  // A session on someone's Mac holds the ticket (RFC 0015): no stage runs and no gate is open, so it is in none of the sets below.
+  "in_session",
 ]);
 export type TaskState = z.infer<typeof TaskState>;
 
@@ -123,11 +130,13 @@ export const COLUMN_OF: Record<TaskState, Column> = {
   reviewing: "Verify",
   addressing: "Build",
   pr_watch: "Ship",
+  in_session: "Build",
 };
 
-/** The column a card is shown in. A card that escalated, or paused on a rate limit, stays where its stage lives (the stage it resumes at), so a failed
+/** The column a card is shown in. A ticket a session holds is where the session says its stage is. A card that escalated, or paused on a rate limit, stays where its stage lives (the stage it resumes at), so a failed
  *  delivery or a conflict at the ship watch is not shown as Build work. With no resume stage recorded it takes its state's own column. */
-export function columnOf(state: TaskState, resumeTo: TaskState | null | undefined): Column {
+export function columnOf(state: TaskState, resumeTo: TaskState | null | undefined, session?: { stage: SessionStage | null } | null): Column {
+  if (state === "in_session") return session?.stage ?? COLUMN_OF.in_session;
   if ((state === "escalated" || state === "paused_rate_limit") && resumeTo && resumeTo !== "escalated" && resumeTo !== "paused_rate_limit") return COLUMN_OF[resumeTo];
   return COLUMN_OF[state];
 }

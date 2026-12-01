@@ -1,10 +1,12 @@
 // The pipeline and what listens to it: the event stream, the replies on a card's thread, the Jira sync and the clocks.
-import { FACTORY_DEFAULTS } from "@hardness/contracts";
+import { ENTITY_NAMES, FACTORY_DEFAULTS } from "@hardness/contracts";
 import { removeRunNetwork } from "../adapters/docker/egress.ts";
 import { sweepRunSecrets } from "../adapters/docker/leftover-secrets.ts";
-import { commitsSince, headCommit } from "../adapters/git/worktree.ts";
+import { commitsSince, headCommit, originSlugOf } from "../adapters/git/worktree.ts";
 import { parseSince } from "../adapters/http/metrics.ts";
 import { toEvent, toTask } from "../adapters/http/serialize.ts";
+import { streamChangeLog } from "../adapters/persistence/stream-changes.ts";
+import { registerEntity } from "../adapters/persistence/stream-store.ts";
 import { computeMetrics } from "../adapters/persistence/metrics-query.ts";
 import { exec } from "../adapters/process/exec.ts";
 import { ChannelClaims } from "../application/channel-claims.ts";
@@ -16,15 +18,18 @@ import { JiraSync } from "../application/jira-sync.ts";
 import { expireKept } from "../application/kept-sandboxes.ts";
 import { ownCalls } from "../application/pack-runs.ts";
 import { Pipeline } from "../application/pipeline.ts";
+import { plannerSettingsOf, plannerValues } from "../application/planner-settings.ts";
 import { shippedStream } from "../application/ship-loop.ts";
 import { SlaClocks } from "../application/sla.ts";
 import { ThreadReplies } from "../application/threads.ts";
 import type { EventRow } from "../domain/task.ts";
+import { GITHUB_HOST } from "../domain/credential-host.ts";
+import { ticketStores } from "./areas/tickets.ts";
 import { botThread, repliesAllowed } from "./replies.ts";
 import type { Machine } from "./machine.ts";
 
 /** Sets `pipeline`, `replies`, `jiraSync` and `slaClocks` on the machine as it goes: what it recovers is already streamed and answered by them. */
-export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "jiraExpiry" | "serialize">> {
+export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "jiraExpiry" | "serialize" | "ticketStores" | "repoAddressOf" | "addressedRepos">> {
   const { config, db, policies, telemetry, decisionTruth, github, bus, watcher, factProposer, economy, graph, raiseAlert, engineBudgets, buildDecisions, jiraApi, slackApi, repoMap, agentDeps, shipGateProbe, runnerFor } = m;
 
   const METRICS_DEBOUNCE_MS = 2_000;
@@ -77,7 +82,23 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     },
   );
 
+  m.settings.define("planner", plannerValues);
+  const stores = ticketStores({ db, changes: streamChangeLog(), settings: async () => plannerSettingsOf(m.settings.get("planner").values) });
+  for (const entity of ENTITY_NAMES) registerEntity(db, entity, (manager, ids) => stores.planner.values(manager, entity, ids));
+  const repoAddressOf = async (repoPath: string): Promise<string | null> => {
+    const slug = await originSlugOf(repoPath);
+    return slug ? `${GITHUB_HOST}/${slug}` : null;
+  };
+  const checkoutOf = async (repo: string): Promise<string | null> => (repo.toLowerCase().startsWith(`${GITHUB_HOST}/`) ? repoMap.resolve(repo.slice(GITHUB_HOST.length + 1)) : null);
+  const addressedRepos = async () => {
+    const paths = [...new Set([...Object.values(config.repoMap), ...(await repoMap.remembered())])];
+    return (await Promise.all(paths.map(async (path) => ({ path, repo: await repoAddressOf(path).catch(() => null) })))).flatMap(({ path, repo }) => (repo ? [{ path, repo }] : []));
+  };
+
   m.pipeline = new Pipeline(db, runnerFor, {
+    ...stores.pipelineOptions,
+    checkoutOf,
+    repoOf: repoAddressOf,
     economy,
     proposer: factProposer,
     // A card that came from a ticket is split into child tickets, created only after a person approves the split gate (never by a clock or a retry).
@@ -175,5 +196,5 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   if (recovered > 0) console.log(`escalated ${recovered} task(s) left mid-stage by the last run`);
   m.pipeline.startSupervisor(SUPERVISOR_MS);
   const serialize: Machine["serialize"] = async (row) => toTask(row, await m.pipeline.taskUsage(row.id), await m.slaClocks.for(row), await m.pipeline.glance(row.id), m.pipeline.budgetOf(row));
-  return { channelClaims, jiraExpiry, serialize };
+  return { channelClaims, jiraExpiry, serialize, ticketStores: stores, repoAddressOf, addressedRepos };
 }

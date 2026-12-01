@@ -1,6 +1,7 @@
 // Builds the /in/stage.json a stage pack reads. The shape is the StageInput contract.
 import { type A11yContext, type CapturePlan, type ParityCapture, DesignSpec, type DesignContext, type AccessReviewContext, ReleaseNotesContext, type PostmortemContext, type BreachAssessContext, type BridgedTool, type CapacityContext, type StatusReportContext, QuestionnaireContext, VulnTriageContext, type ChangeExceptionsContext, type ComplianceReviewContext, type DocsDriftContext, type ChatTriageContext, type ForemanContext, type TicketChatContext, type QuestionsContext, type TicketContext, type ConversationContext, CodeMapAnswer, Plan, PlanRisk, type Scenario, criteriaOf, scenarioOf, type CheckContext, type CheckSpec, type DedupContext, type SizeContext, type SplitContext, type IntakeContext, type CiContext, type CoverageSummary, type Effort, type EconomyInput, type EngineId, type EvidenceContext, type Finding, type GraphContext, type IssueContext, type JiraIntakeContext, type Ledger, type PlanContext, type PrLinkContext, type ProposeContext, PACK_LIMITS, SIZE_SCALED_PACKS, sizeScale, type PackId, isReviewHelper, type QaTarget, type ReviewContext, type RunSummary, type ShipContext, type SlackTriageContext, type StageInput, TestCase, type TaskState, type ThreadsContext, type VideoContext } from "@hardness/contracts";
 import { isDocsOnly } from "./docs-only.ts";
+import { RECIPE_PACKS } from "./recipe.ts";
 
 export { PACK_LIMITS };
 
@@ -386,6 +387,8 @@ export function buildStageInput(opts: {
     // The runner reads docs/agents/project-context.md from the worktree itself.
     context: {
       projectContext: opts.projectContext ?? null,
+      ...((RECIPE_PACKS as readonly PackId[]).includes(pack) && task.recipe?.text ? { recipe: { name: task.recipe.name.slice(0, 200), text: task.recipe.text.slice(0, 20_000) } } : {}),
+      ...(pack === "triage" && task.handoff && (task.handoff.branch || task.handoff.note) ? { handoff: { branch: task.handoff.branch, note: task.handoff.note } } : {}),
       testCases:
         pack === "e2e" || pack === "a11y_audit"
           ? browserCases(approvedCases(approvals))

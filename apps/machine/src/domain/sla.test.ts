@@ -25,6 +25,13 @@ describe("parseDuration", () => {
   });
 });
 
+describe("a ticket a session holds (in_session)", () => {
+  it("has the cycle clock and Jira's due date, as any open ticket, and no gate or stage clock", () => {
+    const sla = computeSla({ task: task({ state: "in_session", jira: { dueAt: "2026-10-30" } as TaskRow["jira"] }), stateSince: new Date("2026-10-27T12:00:00Z"), stageStartedAt: new Date("2026-10-27T12:00:00Z"), targets: { gate: 60, cycle: 60, stage: { in_session: 60 } }, defaults }, NOW);
+    expect(sla).toMatchObject({ gate: null, stage: null, cycle: { overdue: true }, jiraDue: { overdue: false } });
+  });
+});
+
 describe("a PR card watching its PR (pr_watch)", () => {
   it("has no gate, stage or cycle clock: it waits for the PR, not for a person or a run", () => {
     const targets = { gate: 60, cycle: 60, stage: { pr_watch: 60 } };

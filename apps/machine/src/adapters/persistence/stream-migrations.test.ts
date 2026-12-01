@@ -14,6 +14,7 @@ afterAll(async () => {
 });
 
 const MINE = /^(AddStream|AddTaskFieldSeq|AddRunNotices|AddIdempotencyKeys)17952/;
+const BEFORE = "AddStreamState1795110000000";
 /** Every function, trigger, table and column of the schema, so a leftover of any kind shows. */
 const schema = async () =>
   (await db.query(`
@@ -39,10 +40,11 @@ it("go down one by one to the schema before them, where a ticket works, and up a
   // A ticket with every kind of row the migrations touch, kept across.
   const [kept] = await db.query("insert into tasks (title, state, retries) values ('kept', 'draft', '{}') returning id");
   await db.query("update tasks set title = 'kept 2' where id = $1", [kept.id]);
+  // The areas' migrations that came after go first: theirs stand on these.
   let undone = 0;
-  while (MINE.test(await last())) {
+  for (let name = await last(); name !== BEFORE; name = await last()) {
+    if (MINE.test(name)) undone++;
     await db.undoLastMigration();
-    undone++;
     await makeAndRename();
   }
   expect(undone).toBe(4);

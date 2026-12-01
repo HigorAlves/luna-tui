@@ -5,7 +5,7 @@ import { PrAction, PullRequest, TaskSource, isTerminal } from "@hardness/contrac
 
 import { ensurePrClone as realEnsurePrClone, syncPrHead as realSyncPrHead } from "../adapters/git/clone.ts";
 import { prWorktreePath } from "../adapters/git/worktree.ts";
-import { canPush } from "../domain/pull-request.ts";
+import { canPush, worksOnPr } from "../domain/pull-request.ts";
 import type { TaskRow } from "../domain/task.ts";
 import type { NewTask } from "./pipeline.ts";
 
@@ -89,7 +89,7 @@ export async function createPrTask(deps: PrTaskDeps, pr: PullRequest, action: Pr
     return deps.pipeline.rewatch(watching.id);
   }
   // A card watching under another route runs nothing, so it does not block this one; anything running on the PR does.
-  const running = open.find((t) => t.state !== "pr_watch");
+  const running = open.find((t) => worksOnPr(t.state));
   if (running) throw new PrBusyError(pr.repo, pr.number, running.id);
 
   const worktreePath = prWorktreePath(pr.localPath, deps.worktreesDir, pr.number, pr.headRef);

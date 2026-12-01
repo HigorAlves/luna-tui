@@ -6,10 +6,13 @@ import { ifMatch, withCurrent } from "../if-match.ts";
 import { createOpenApiRouter } from "../openapi/router.ts";
 import { IDEMPOTENCY_KEY_MAX, RECENT_EVENTS, BadRequest, taskId, checkStages, type RouteDeps } from "./kit.ts";
 import * as r from "./tasks.openapi.ts";
+import { answerRefusals } from "./preconditions.ts";
+import { Refusal } from "../../../application/refusal.ts";
 
 export function tasksRoutes(deps: RouteDeps) {
   const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, runs, serialize } = deps;
   const app = createOpenApiRouter();
+  answerRefusals(app);
   app.openapi(r.listTasksRoute, async (c) => {
     // Read before the rows, so it is never past what the list shows: a client connects with `since` from here, and what changed meanwhile is replayed.
     c.header("X-Luna-Seq", String(await pipeline.lastSeq()));
@@ -31,6 +34,8 @@ export function tasksRoutes(deps: RouteDeps) {
     // A retry may race the first call's start, or follow a first call that died before it: start once.
     const started = input.start && task.state === "draft" ? await pipeline.start(task.id).catch((error: unknown) => {
       if (error instanceof TransitionError) return pipeline.get(task.id);
+      // The ticket was made: the refusal says which one, and a retry under the same key answers it.
+      if (error instanceof Refusal) throw new Refusal(error.status, error.code, error.message, { ...error.extra, taskId: task.id });
       throw error;
     }) : task;
     return c.json(await serialize(started), created ? 201 : 200);

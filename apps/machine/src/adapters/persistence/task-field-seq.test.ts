@@ -42,7 +42,8 @@ describe("a ticket's field numbers", () => {
     expect(one.fieldSeq).toEqual({ title: Number(one.seq) });
     await store.updateTask(id, { title: "b", description: "d", repoPath: "/r" });
     const two = await read(id);
-    expect(two.fieldSeq).toEqual({ title: Number(one.seq), description: Number(two.seq), repo_path: Number(two.seq) });
+    // The tickets' trigger keeps the wire names of the fields it knows beside the columns': one number, two names.
+    expect(two.fieldSeq).toEqual({ title: Number(one.seq), description: Number(two.seq), repo_path: Number(two.seq), repoPath: Number(two.seq) });
   });
 
   it("stay with the number when a write changes nothing a client sees", async () => {

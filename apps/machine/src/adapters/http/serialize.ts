@@ -3,9 +3,12 @@ import {
   type Approval,
   type Artifact,
   columnOf,
+  isTerminal,
+  NO_PLAN,
   RUNNING,
   RUN_OR_GATE,
   type StageRun,
+  type PlanFields,
   type Task,
   type TaskEvent,
   type TaskSla,
@@ -14,6 +17,8 @@ import {
 
 import { basename } from "node:path";
 
+import { actionsOf, movesOf } from "../../domain/board-moves.ts";
+import { boardFactsOf } from "../../domain/board-facts.ts";
 import { cardOf } from "../../domain/card-fields.ts";
 import { namesOf } from "../../domain/card-events.ts";
 import { jiraOf } from "../../domain/jira-link.ts";
@@ -26,9 +31,11 @@ export const toTask = (
   row: TaskRow,
   usage: { spentUsd: number; workedMs: number } | null = null,
   sla: TaskSla | null = null,
-  glance: Pick<Task, "lastRun" | "gate"> | null = null,
+  glance: (Pick<Task, "lastRun" | "gate"> & Partial<Pick<Task, "hold">> & { plan?: PlanFields }) | null = null,
   budget: Task["budget"] | null = null,
-): Task => ({
+): Task => {
+  const facts = boardFactsOf(row, glance?.gate ?? null, glance?.hold ?? null);
+  return {
   id: row.id,
   title: row.title,
   description: row.description,
@@ -39,7 +46,7 @@ export const toTask = (
   branch: row.branch,
   worktreePath: row.worktreePath,
   state: row.state,
-  column: columnOf(row.state, row.resumeTo),
+  column: columnOf(row.state, row.resumeTo, row.session),
   // A state that holds a stage or a gate waits on a person only while an approval is open.
   waitingOnYou: waitsOnPerson(row.state, (glance?.gate ?? null) !== null),
   running: (RUNNING.has(row.state) || (RUN_OR_GATE.has(row.state) && (glance?.gate ?? null) === null)) && !row.queued,
@@ -63,9 +70,20 @@ export const toTask = (
   seq: Number(row.seq),
   lastRun: glance?.lastRun ?? null,
   gate: glance?.gate ?? null,
+  ...NO_PLAN,
+  ...(glance?.plan ?? {}),
+  number: row.number ?? null,
+  repo: row.repo ?? null,
+  execution: row.execution ?? "pipeline",
+  session: row.session ?? null,
+  hold: glance?.hold ?? null,
+  completedAt: isTerminal(row.state) ? iso(row.stateSince ?? row.updatedAt) : null,
+  actions: actionsOf(facts),
+  moves: movesOf(facts).map(({ command: _command, ...move }) => move),
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
-});
+  };
+};
 
 export const toStageRun = (row: StageRunRow): StageRun => ({
   id: row.id,

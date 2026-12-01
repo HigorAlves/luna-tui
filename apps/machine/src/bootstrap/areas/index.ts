@@ -6,6 +6,7 @@ import type { Area } from "../../adapters/http/area.ts";
 import type { Machine } from "../machine.ts";
 import { settingsArea } from "./settings.ts";
 import { streamArea } from "./stream.ts";
+import { ticketsArea } from "./tickets.ts";
 
 export type { Area, AreaLoop, CapabilityArea } from "../../adapters/http/area.ts";
 
@@ -16,6 +17,8 @@ export type AreaFactory = (deps: AreaDeps) => Area;
 export const AREAS: readonly AreaFactory[] = [
   settingsArea,
   (m) => streamArea({ db: m.db, databaseUrl: m.config.databaseUrl, bus: m.bus, pipeline: m.pipeline, stateDir: m.config.stateDir, serialize: m.serialize, machineSecrets: m.secretsNow, repoSecrets: repoSecrets({ home: homedir() }), idempotency: m.idempotency }),
+  // The planner's entities reach the stream through its change feed; a budget has no row there, and is said at once.
+  (m) => ticketsArea({ stores: m.ticketStores, pipeline: m.pipeline, bus: m.bus, serialize: m.serialize, repoOf: m.repoAddressOf, repos: m.addressedRepos, enabled: () => m.settings.enabled("planner"), send: (message) => void (message.type === "budgets.changed" && m.bus.publish(message)) }),
 ];
 
 export const buildAreas = (deps: AreaDeps): Area[] => AREAS.map((area) => area(deps));

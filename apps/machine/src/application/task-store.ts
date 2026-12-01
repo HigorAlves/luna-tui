@@ -1,11 +1,16 @@
 // Everything Pipeline needs from storage. Every method here is plain CRUD except
 // `withTaskLock`, whose Postgres implementation takes a row lock inside a transaction —
 // the one seam where the transition engine's correctness depends on the storage layer.
-import type { CardFields, EngineId, EntityName, JiraLink, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskState, EvidencePack, TriageRecord } from "@hardness/contracts";
+import type { CardFields, EngineId, EntityName, JiraLink, PlanFields, PlanFieldsInput, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskState, EvidencePack, TriageRecord } from "@hardness/contracts";
 
 import type { ApprovalRow, ArtifactRow, Decision, EventRow, StageRunRow, StageRunStatus, TaskRow } from "../domain/task.ts";
 
 export interface NewTaskRow {
+  /** The client's choice; the store mints one when it is left out. `id_taken` when a task has it, or had. */
+  id?: string;
+  /** The planner's fields to start with; a project gives the number. */
+  plan?: PlanFieldsInput;
+  repo?: string | null;
   title: string;
   description: string;
   criteria: string[];
@@ -79,6 +84,19 @@ export interface TaskTx {
   listStageRuns(taskId: string): Promise<StageRunRow[]>;
   /** The task's approvals, oldest first, read on the lock's own connection, for the same reason. */
   listApprovals(taskId: string): Promise<ApprovalRow[]>;
+  /** Notes a session's report key; false when it was noted before. */
+  noteSessionReport(taskId: string, sessionId: string, key: string): Promise<boolean>;
+}
+
+/** One row of a batch: how it is made once every reference has an id. */
+export interface BatchRow {
+  ref: string;
+  key: string;
+  hash: string;
+  /** The id a new ticket takes. */
+  id: string;
+  refs: readonly string[];
+  make(dependsOn: string[]): NewTaskRow;
 }
 
 /** What a task's stage runs add up to: dollars, and wall time in them. */
@@ -106,6 +124,8 @@ export interface ClaimOptions {
 export interface GlanceRows {
   runs: Array<{ taskId: string; stage: TaskState; engine: EngineId | null; outcome: string | null; status: StageRunStatus; endedAt: Date; finished: Record<string, unknown> | null }>;
   gates: Array<{ id: string; taskId: string; kind: TaskState; requested: Record<string, unknown> }>;
+  /** The ones that wait for a slot. */
+  queued: Array<{ id: string; repoPath: string | null }>;
 }
 
 /** One change past a sequence number: a task as it is now, or a task deleted since. */
@@ -127,6 +147,10 @@ export interface TaskStore {
   /** Makes the task unless one already holds `key`, which it then answers instead; two calls
    *  racing on one key make one task. `created` says which happened. */
   createTaskOnce(input: NewTaskRow, key: string, requestHash: string): Promise<{ task: TaskRow; created: boolean }>;
+  /** All the rows' tasks or none, in one transaction: a row whose key already made a task answers it. A reference is a `ref` of the batch, else the key of a task made before; any other is `unknown_ref`. */
+  createBatch(rows: readonly BatchRow[]): Promise<Array<{ task: TaskRow; created: boolean }>>;
+  /** The planner's fields of each task. */
+  planRows(ids: readonly string[]): Promise<Map<string, PlanFields>>;
   /** The task made under `key` by `createTaskOnce`, or null. */
   taskByKey(key: string): Promise<TaskRow | null>;
   listTasks(): Promise<TaskRow[]>;

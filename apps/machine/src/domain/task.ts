@@ -1,8 +1,15 @@
 // Plain domain types for a task and everything attached to it. No TypeORM here — see
 // ../adapters/persistence/schemas.ts for the persistence mapping of these same shapes.
-import type { ArchiveReason, CardFields, ArtifactKind, EngineId, JiraLink, RunInfo, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskSource, TaskState, EvidencePack, TriageRecord } from "@hardness/contracts";
+import type { ArchiveReason, CardFields, ArtifactKind, EngineId, JiraLink, RunInfo, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskSource, TaskState, EvidencePack, TriageRecord, TaskExecution, TaskSession } from "@hardness/contracts";
 
 import type { Retries } from "./transition.ts";
+
+export interface Handoff {
+  branch: string | null;
+  note: string | null;
+  at: string;
+  pending: boolean;
+}
 
 export interface TaskRow {
   id: string;
@@ -51,6 +58,17 @@ export interface TaskRow {
   evidence: EvidencePack | null;
   /** What the card keeps of the entry contract; null on a row from before wave 14 (`cardOf` reads it as one source). */
   card?: CardFields | null;
+  /** Its number in its planner project; absent on a row read before the column. */
+  number?: number | null;
+  /** The repository as `host/owner/name`. */
+  repo?: string | null;
+  /** Who does the work: the machine's stages, or a session on someone's Mac. */
+  execution?: TaskExecution;
+  session?: TaskSession | null;
+  /** What a session left for the pipeline's first stage. `pending` until that start has been tried, so a machine that stops in between starts it on its next pass. */
+  handoff?: Handoff | null;
+  /** The ticket's recipe as its stages read it; put on the row a stage is handed, never stored. */
+  recipe?: { name: string; text: string };
   /** The task's place in the change sequence (`task_seq`), bigint as pg returns it. */
   seq: string;
   /** The sequence number each column (and `gate`, the open approval) last changed at, by its Postgres name; a column never changed since the row was made is absent. Kept by the trigger. */

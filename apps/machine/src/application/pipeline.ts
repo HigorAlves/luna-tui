@@ -12,10 +12,16 @@ import type { DataSource } from "typeorm";
 
 import type { RestartPolicy } from "../config.ts";
 import type { ShipGateProbe } from "./ship-gate-probe.ts";
-import type { NewTaskRow, StreamChange, TaskStore } from "./task-store.ts";
+import { type BudgetStore, TODAY } from "./budget-store.ts";
+import type { ChangeLog } from "./changes.ts";
+import type { RecipeSource } from "./recipes.ts";
+import { recipeStages, recipeText } from "../domain/recipe.ts";
+import { Refusal } from "./refusal.ts";
+import type { BatchRow, NewTaskRow, StreamChange, TaskStore, TaskTx } from "./task-store.ts";
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
 import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
+import { NO_PLAN, PLAN_FIELDS, type PlanFields, type PlanFieldsInput, type TaskHold } from "@hardness/contracts";
 import { type BudgetInput, type CardFields, type TaskBudget, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
 import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.ts";
 import { type DedupAnswer, checkDuplicates } from "./intake-dedup.ts";
@@ -26,7 +32,7 @@ import { splitFacts } from "../domain/split.ts";
 import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "../domain/notices.ts";
 import { triageVerdicts } from "../domain/triage-policy.ts";
 import { packForState, packStates } from "../domain/packs.ts";
-import { type PipelineEvent, type Step, TransitionError, transition } from "../domain/transition.ts";
+import { LocalSessionError, type PipelineEvent, type Step, TransitionError, transition } from "../domain/transition.ts";
 import { isClone, syncPrHead, unpushedCommits } from "../adapters/git/clone.ts";
 import { releaseWorktree } from "./worktree-release.ts";
 import { branchDiffStat, removeWorktree as removeWorktreeOnDisk, revertCommit } from "../adapters/git/worktree.ts";
@@ -47,7 +53,7 @@ import { EMITTABLE, type StageContext, type StageResult, type StageRunner } from
 import { shippedEvent } from "./ship-loop.ts";
 import { buildProgressOf, buildReportOf, prFactsOf, verifyReportOf } from "./reports.ts";
 import { stageFactRows } from "./stage-facts.ts";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, normalize } from "node:path";
@@ -95,7 +101,7 @@ export function resetSeconds(value: unknown): number | null {
 }
 
 /** The entry contract's fields a work order may carry; part of its hash only when it carries them, so a key stored before still matches. */
-const CARD_ORDER_KEYS = ["sources", "reporter", "hints", "originMachine", "attachments", "project", "owners", "followers", "links"] as const;
+const CARD_ORDER_KEYS = ["sources", "reporter", "hints", "originMachine", "attachments", "project", "owners", "followers", "links", "id", "repo", ...PLAN_FIELDS] as const;
 
 /** A work order's hash: its fields with every default filled (`description: ""`, `criteria: []`,
  *  `repoPath: null`, `source: null`, `stages: {}`, a source's absent fields as null) and `start`
@@ -116,7 +122,7 @@ export function orderHash(order: NewTask & Record<string, unknown>): string {
 }
 
 /** What a task snapshot says about its last stage run and its gate. */
-export type TaskGlance = Pick<Task, "lastRun" | "gate">;
+export type TaskGlance = Pick<Task, "lastRun" | "gate" | "hold"> & { plan: PlanFields };
 
 /** The card is not waiting at Intake's context gate, so there is nothing to give it. */
 export class NoContextGateError extends Error {
@@ -211,7 +217,11 @@ export class MergeError extends Error {
   }
 }
 
-export interface NewTask extends Omit<CardFieldsInput, "source"> {
+export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInput {
+  /** The client's choice of id. */
+  id?: string;
+  /** `host/owner/name`; its checkout is found when no `repoPath` is given. */
+  repo?: string | null;
   title: string;
   description?: string;
   criteria?: string[];
@@ -243,6 +253,15 @@ export interface PipelineOptions {
     knows(task: TaskRow): Promise<{ tool: string; key: string } | null>;
     create(task: TaskRow, children: SplitChild[], gateId: string, floor: "low" | "medium" | "high"): Promise<{ keys: string[] }>;
   };
+  /** The stream's log of entity changes, for what a deleted task takes with it. */
+  changes?: ChangeLog;
+  /** A person's budgets over the environment's (RFC 0015), and when a project's month began; absent, only the environment's and luna.yaml's ceilings hold. */
+  budgets?: { store: BudgetStore; monthStart(now: Date): Promise<Date> };
+  /** The recipe a ticket, or its project, names; absent, none does. */
+  recipes?: RecipeSource;
+  /** The checkout of `host/owner/name`, and the address of a checkout; absent, neither is known. */
+  checkoutOf?: (repo: string) => Promise<string | null>;
+  repoOf?: (repoPath: string) => Promise<string | null>;
   /** Looks at an open release question (the ship approval) against GitHub: `merged` closes it as an automatic approval, `{ approvedBy, head }` names the reviewers whose approving review of the PR counts (the first the approver rules allow approves the release), `withdraw` takes it back so the watch asks again, `keep` leaves it. Nothing polls while a person is asked, so `tick` calls it at most once per `shipProbeMs`. */
   shipGateProbe?: ShipGateProbe;
   /** The shortest time between two probes of one card's release question (the repository's poll interval); 0 probes on every tick. */
@@ -374,6 +393,8 @@ interface Extra {
   onlyFrom?: ReadonlySet<TaskState>;
   /** Checked under the row lock against the gate as it is now, before anything moves; throws to refuse. */
   guard?: (open: ApprovalRow | null) => Promise<void>;
+  /** Under the row lock, with the move: what else the row takes. It throws to refuse the move. */
+  within?: (task: TaskRow, tx: TaskTx) => Promise<Partial<TaskRow> | void>;
   /** Events written in the same transaction as the move, after it: they exist only if the decision went through, and before the next stage reads them. */
   record?: Array<{ kind: string; payload: Record<string, unknown> }>;
 }
@@ -492,6 +513,10 @@ export class Pipeline {
   private readonly escalationDecide: { decide: Decide | null };
   private readonly transientBackoff: readonly number[];
   private readonly transientSleep: (ms: number, signal: AbortSignal) => Promise<void>;
+  private readonly budgets: PipelineOptions["budgets"] | null;
+  private readonly recipes: RecipeSource | null;
+  private readonly checkoutOf: (repo: string) => Promise<string | null>;
+  private readonly repoOf: (repoPath: string) => Promise<string | null>;
   private readonly economy: Economy;
   private readonly proposer: { run: Propose | null } | undefined;
   private readonly escalationTruth: NonNullable<PipelineOptions["escalationTruth"]> | undefined;
@@ -554,11 +579,15 @@ export class Pipeline {
     private readonly runnerFor: (stage: TaskState) => StageRunner,
     options: PipelineOptions = {},
   ) {
-    this.store = new PgTaskStore(db);
+    this.store = new PgTaskStore(db, options.changes ? { changes: options.changes } : {});
     this.onEvent = options.onEvent ?? (() => {});
     this.escalationDecide = options.escalationDecide ?? { decide: null };
     this.transientBackoff = options.transientBackoffMs ?? TRANSIENT_BACKOFF_MS;
     this.transientSleep = options.transientSleep ?? ((ms, signal) => wait(ms, signal));
+    this.budgets = options.budgets ?? null;
+    this.recipes = options.recipes ?? null;
+    this.checkoutOf = options.checkoutOf ?? (async () => null);
+    this.repoOf = options.repoOf ?? (async () => null);
     this.economy = options.economy ?? noEconomy();
     this.proposer = options.proposer;
     this.escalationTruth = options.escalationTruth;
@@ -634,12 +663,45 @@ export class Pipeline {
 
   /** True while the day's spend sits at or over its ceiling: no new stage should start. */
   private async dayOver(): Promise<boolean> {
-    if (this.budget.dailyUsd === null) return false;
-    return (await this.spentTodayUsd()) >= this.budget.dailyUsd;
+    const limit = await this.dayLimitUsd();
+    if (limit === null) return false;
+    return (await this.spentTodayUsd()) >= limit;
+  }
+
+  /** The day's ceiling: a person's when they set one, else the environment's. */
+  async dayLimitUsd(): Promise<number | null> {
+    return (await this.budgets?.store.get("day", TODAY))?.limitUsd ?? this.budget.dailyUsd;
+  }
+
+  /** A project's ceiling and what its tickets have spent this calendar month; null when it has none. */
+  private async projectBudget(projectId: string): Promise<{ limitUsd: number; spentUsd: number } | null> {
+    const limitUsd = (await this.budgets!.store.get("project", projectId))?.limitUsd ?? null;
+    return limitUsd === null ? null : { limitUsd, spentUsd: await this.projectSpentUsd(projectId) };
+  }
+
+  /** What a project's tickets have spent this calendar month. */
+  async projectSpentUsd(projectId: string): Promise<number> {
+    return this.budgets ? this.budgets.store.projectSpendSinceUsd(projectId, await this.budgets.monthStart(new Date())) : 0;
+  }
+
+  /** The queued tasks whose project is over its month: they wait, state kept, until it moves on or is raised. */
+  private async heldByProject(): Promise<Set<string>> {
+    const held = new Set<string>();
+    if (!this.budgets || !(await this.budgets.store.list()).some((b) => b.scope === "project" && b.limitUsd !== null)) return held;
+    const queued = (await this.store.listTasks()).filter((t) => t.queued).map((t) => t.id);
+    const over = new Map<string, boolean>();
+    for (const [id, project] of await this.budgets.store.projectsOf(queued)) {
+      if (!over.has(project)) {
+        const budget = await this.projectBudget(project);
+        over.set(project, budget !== null && budget.spentUsd >= budget.limitUsd);
+      }
+      if (over.get(project)) held.add(id);
+    }
+    return held;
   }
 
   async createTask(input: NewTask): Promise<TaskRow> {
-    const task = await this.store.createTask(this.newRow(input));
+    const task = await this.store.createTask(this.newRow(await this.placed(input)));
     await this.log(task.id, "task.created", { title: task.title, ...(input.route && input.route !== "feature" ? { route: input.route } : {}) });
     return this.get(task.id);
   }
@@ -650,16 +712,51 @@ export class Pipeline {
    *  bodies were canonical keeps its hash of the body as it was sent, which a retry still matches. */
   async createTaskOnce(order: NewTask & Record<string, unknown>, key: string): Promise<{ task: TaskRow; created: boolean }> {
     const hash = orderHash(order);
-    const { task, created } = await this.store.createTaskOnce(this.newRow(order), key, hash);
+    const { task, created } = await this.store.createTaskOnce(this.newRow(await this.placed(order)), key, hash);
     const legacy = () => createHash("sha256").update(canonicalJson(order)).digest("hex");
     if (task.requestHash !== hash && task.requestHash !== legacy()) throw new IdempotencyConflictError(key, task.id);
     if (created) await this.log(task.id, "task.created", { title: task.title });
     return { task: created ? await this.get(task.id) : task, created };
   }
 
+  /** `POST /tasks/batch`: every row's ticket or none, then nothing more here: the caller starts the ones that asked. A row is the work order `POST /tasks`
+   *  takes under the same key, so either route answers the other's ticket; `ref`, `start` and `dependsOnRefs` are not part of it. */
+  async createBatch(orders: ReadonlyArray<NewTask & Record<string, unknown> & { ref: string; idempotencyKey: string; dependsOnRefs?: string[] }>): Promise<Array<{ task: TaskRow; created: boolean }>> {
+    const twice = (values: string[]) => values.find((value, i) => values.indexOf(value) !== i);
+    const again = twice(orders.map((o) => o.ref)) ?? twice(orders.map((o) => o.idempotencyKey)) ?? twice(orders.flatMap((o) => (o.id ? [o.id] : [])));
+    if (again !== undefined) throw new Refusal(400, "invalid_request", `two rows have the same ref, idempotencyKey or id: ${again}`);
+    refuseCycles(orders);
+    const rows = await Promise.all(
+      orders.map(async ({ ref, idempotencyKey, dependsOnRefs = [], ...sent }): Promise<BatchRow> => {
+        const order = sent as NewTask & Record<string, unknown>;
+        const placed = await this.placed(order);
+        return { ref, key: idempotencyKey, hash: orderHash(order), id: order.id ?? randomUUID(), refs: dependsOnRefs, make: (dependsOn) => this.newRow({ ...placed, ...(dependsOn.length > 0 ? { stack: { dependsOn } } : {}) }) };
+      }),
+    );
+    const made = await this.store.createBatch(rows);
+    for (const { task, created } of made) if (created) await this.log(task.id, "task.created", { title: task.title });
+    return made;
+  }
+
+  /** The order with both names of its repository, where the machine knows the other one. */
+  private async placed<T extends NewTask>(input: T): Promise<T> {
+    const repoPath = input.repoPath ?? (input.repo ? await this.checkoutOf(input.repo).catch(() => null) : null);
+    const repo = input.repo ?? (input.repoPath ? await this.addressOf(input.repoPath) : null);
+    return { ...input, repoPath, repo };
+  }
+
+  /** `host/owner/name` of a checkout; null when it has no such remote. */
+  private addressOf(repoPath: string): Promise<string | null> {
+    return this.repoOf(repoPath).catch(() => null);
+  }
+
   private newRow(input: NewTask): NewTaskRow {
     const source = input.source ?? null;
+    const plan = Object.fromEntries(PLAN_FIELDS.filter((field) => input[field] !== undefined).map((field) => [field, input[field]])) as PlanFieldsInput;
     return {
+      ...(input.id !== undefined ? { id: input.id } : {}),
+      ...(input.repo ? { repo: input.repo } : {}),
+      ...(Object.keys(plan).length > 0 ? { plan } : {}),
       title: input.title,
       description: input.description ?? "",
       criteria: input.criteria ?? [],
@@ -703,6 +800,7 @@ export class Pipeline {
     const kept = await this.get(keptId);
     if (TERMINAL.has(dup.state)) throw new MergeError(`card ${dupId} has ended: nothing to merge`);
     if (TERMINAL.has(kept.state)) throw new MergeError(`card ${keptId} has ended: nothing to merge into`);
+    if (dup.state === "in_session") throw new LocalSessionError(dup, { type: "merged" });
     if (!BEFORE_BUILD.has(dup.state) || dup.worktreePath || dup.branch) throw new MergeError(`card ${dupId} has reached Build (a workspace or a PR may exist): it cannot be merged`);
     const scoring = (await this.policyFor(kept.repoPath)).factory.scoring;
     // The kept card is read again under its row lock and written in the same transaction: two duplicates merging into it at once each add their own
@@ -971,13 +1069,51 @@ export class Pipeline {
   /** What one task has spent, and how long its runs took. */
   /** Each task's `lastRun` and `gate`, for its snapshot; two queries for a whole list. */
   async glances(ids: readonly string[]): Promise<Map<string, TaskGlance>> {
-    const { runs, gates } = await this.store.glanceRows(ids);
-    const out = new Map<string, TaskGlance>(ids.map((id) => [id, { lastRun: null, gate: null }]));
+    const [{ runs, gates, queued }, plans] = await Promise.all([this.store.glanceRows(ids), this.store.planRows(ids)]);
+    const out = new Map<string, TaskGlance>(ids.map((id) => [id, { lastRun: null, gate: null, hold: null, plan: plans.get(id) ?? NO_PLAN }]));
     for (const run of runs) {
       out.get(run.taskId)!.lastRun = { stage: run.stage, engine: run.engine, outcome: run.outcome ?? run.status, summary: runSummary(run.finished), at: run.endedAt.toISOString() };
     }
     for (const gate of gates) out.get(gate.taskId)!.gate = { id: gate.id, state: gate.kind, requested: gate.requested };
+    for (const [id, hold] of await this.holds(gates, queued, plans)) out.get(id)!.hold = hold;
     return out;
+  }
+
+  /** Why each of these tasks is paused for money: its own ceiling (it waits at the gate that says so), or a wider one (it waits in the queue). */
+  private async holds(gates: Awaited<ReturnType<TaskStore["glanceRows"]>>["gates"], queued: Array<{ id: string; repoPath: string | null }>, plans: ReadonlyMap<string, PlanFields>): Promise<Map<string, TaskHold>> {
+    const holds = new Map<string, TaskHold>();
+    for (const gate of gates) {
+      // `taskCeiling` types the gate a ticket's own ceiling opened (RFC 0014). A ceiling set since does not open it: the ticket is held until a person approves.
+      const ceiling = gate.kind === "escalated" ? objectOf(gate.requested.taskCeiling) : undefined;
+      const { spentUsd, ceilingUsd: limitUsd } = ceiling ?? {};
+      if (typeof spentUsd === "number" && typeof limitUsd === "number") holds.set(gate.taskId, { kind: "budget", scope: "ticket", spentUsd, limitUsd });
+    }
+    if (queued.length === 0) return holds;
+    const day = await this.dayLimitUsd();
+    const spentToday = day === null ? 0 : await this.spentTodayUsd();
+    const over = new Map<string, { limitUsd: number; spentUsd: number } | null>();
+    const once = async (key: string, read: () => Promise<{ limitUsd: number; spentUsd: number } | null>) => {
+      if (!over.has(key)) {
+        const budget = await read();
+        over.set(key, budget && budget.spentUsd >= budget.limitUsd ? budget : null);
+      }
+      return over.get(key)!;
+    };
+    for (const { id, repoPath } of queued) {
+      const projectId = plans.get(id)?.projectId ?? null;
+      const project = projectId && this.budgets ? await once(`project:${projectId}`, () => this.projectBudget(projectId)) : null;
+      const repo = repoPath ? await once(`repo:${repoPath}`, () => this.repoBudget(repoPath)) : null;
+      if (project) holds.set(id, { kind: "budget", scope: "project", ...project });
+      else if (repo) holds.set(id, { kind: "budget", scope: "repo", ...repo });
+      else if (day !== null && spentToday >= day) holds.set(id, { kind: "budget", scope: "day", spentUsd: spentToday, limitUsd: day });
+    }
+    return holds;
+  }
+
+  /** A repository's ceiling (luna.yaml's) and what it spent this month; null when it has none. */
+  async repoBudget(repoPath: string): Promise<{ limitUsd: number; spentUsd: number } | null> {
+    const { monthlyBudgetUsd } = await this.policies.for(repoPath);
+    return monthlyBudgetUsd === null ? null : { limitUsd: monthlyBudgetUsd, spentUsd: await this.repoSpentThisMonthUsd(repoPath) };
   }
 
   async glance(id: string): Promise<TaskGlance> {
@@ -1155,6 +1291,7 @@ export class Pipeline {
    */
   async rewatchNow(id: string): Promise<TaskRow> {
     const task = await this.get(id);
+    if (task.state === "in_session") throw new TransitionError(task, { type: "pr_watch", what: "responded" });
     if (task.state !== "pr_watch") throw new NotWatchingError(id, task.state);
     if (task.repoPath && task.worktreePath && task.source?.kind === "github_pr") await this.syncPrHead(task.repoPath, task.source.headRef, task.worktreePath);
     return this.rewatch(id);
@@ -1166,17 +1303,21 @@ export class Pipeline {
   async update(
     id: string,
     patch: { title?: string; description?: string; criteria?: string[]; repoPath?: string | null;
+      repo?: string | null;
       source?: TaskSource | null;
     },
     /** The sequence number the edit was made on: a field it names that changed since is a `StaleSeqError`. */
     ifMatch: number | null = null,
   ): Promise<TaskRow> {
+    // Both names of the repository move together, where the machine knows the other one.
+    const placed = patch.repoPath !== undefined || patch.repo !== undefined ? await this.placed({ title: "", repoPath: patch.repoPath ?? null, repo: patch.repo ?? null }) : null;
     const fields = await this.store.withTaskLock(id, async (task, tx) => {
       requireFresh(task, Object.entries(patch).filter(([, value]) => value !== undefined).map(([field]) => field), ifMatch);
-      const { source, ...rest } = patch;
+      const { source, ...given } = patch;
+      const rest = { ...given, ...(placed ? { repoPath: placed.repoPath ?? null } : {}), ...(placed && placed.repo !== (task.repo ?? null) ? { repo: placed.repo ?? null } : {}) };
       if (source !== undefined && !sameSource(source, task.source)) throw new SourceImmutableError(id);
       const moved = rest.repoPath !== undefined && rest.repoPath !== task.repoPath;
-      if (moved && (task.worktreePath || task.branch)) throw new RepoPathLockedError(id, task.branch);
+      if ((moved || (patch.repo !== undefined && patch.repo !== (task.repo ?? null))) && (task.worktreePath || task.branch)) throw new RepoPathLockedError(id, task.branch);
       const changes = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
       if (Object.keys(changes).length > 0) await tx.updateTask(id, changes);
       return Object.keys(changes);
@@ -1407,6 +1548,7 @@ export class Pipeline {
   /** Deletes the task and the checkout it worked in; the branch and its commits stay. Answers its tombstone's sequence number. */
   async delete(id: string): Promise<number> {
     const task = await this.get(id);
+    if (task.state === "in_session") throw new LocalSessionError(task, { type: "archive", reason: "rejected" });
     if (await this.runsAStage(task)) throw new TaskBusyError(id, task.state);
     clearTimeout(this.resumeTimers.get(id));
     this.resumeTimers.delete(id);
@@ -1458,7 +1600,7 @@ export class Pipeline {
     if (!out) return;
     const card = cardOf(task);
     await this.store.updateTask(id, {
-      ...(out.repoPath && !task.repoPath ? { repoPath: out.repoPath } : {}),
+      ...(out.repoPath && !task.repoPath ? { repoPath: out.repoPath, repo: await this.addressOf(out.repoPath) } : {}),
       card: {
         ...card,
         project: out.project ?? card.project,
@@ -1502,7 +1644,7 @@ export class Pipeline {
     const channel = given.reporterChannel ? channelOf(given.reporterChannel) : "";
     const reporter = card.reporter && channel ? { ...card.reporter, channel } : null;
     await this.store.updateTask(id, {
-      ...(given.repoPath ? { repoPath: given.repoPath } : {}),
+      ...(given.repoPath ? { repoPath: given.repoPath, repo: await this.addressOf(given.repoPath) } : {}),
       ...(text ? { description: task.description ? `${task.description}\n\n${text}` : text } : {}),
       card: { ...card, project, ...(reporter ? { reporter } : {}) },
     });
@@ -1530,6 +1672,7 @@ export class Pipeline {
 
   /** Starts the pipeline; a repo with no luna.yaml yet gets the setup gate before triage. */
   async start(id: string): Promise<TaskRow> {
+    await this.findCheckout(id);
     await this.resolveContext(id);
     const task = await this.get(id);
     if (this.contextDeps && task.route === "feature" && task.state === "draft") {
@@ -1546,6 +1689,58 @@ export class Pipeline {
     }
     const setup = task.route === "setup" || (task.repoPath !== null && !this.hasConfig(task.repoPath));
     return this.dispatch(id, { type: "start", setup });
+  }
+
+  /** A draft named by its repository alone takes that repository's checkout now; one with none cannot start (`no_checkout`). */
+  private async findCheckout(id: string): Promise<void> {
+    if ((await this.get(id)).state !== "draft") return;
+    const repoPath = await this.requireCheckout(id);
+    if (repoPath) await this.store.updateTask(id, { repoPath });
+  }
+
+  /** The checkout a ticket named by its repository alone would start in; null when it needs none, `no_checkout` when there is none. */
+  async requireCheckout(id: string): Promise<string | null> {
+    const task = await this.get(id);
+    if (!task.repo || task.repoPath) return null;
+    const repoPath = await this.checkoutOf(task.repo).catch(() => null);
+    if (!repoPath) throw new Refusal(409, "no_checkout", `the machine has no checkout of ${task.repo}`);
+    return repoPath;
+  }
+
+  /** One event of a ticket's session, under its row's lock: `within` checks the holder and answers what else the row takes. Closes the ticket when it ends it. */
+  async sessionEvent(id: string, event: PipelineEvent, within: (task: TaskRow, tx: TaskTx) => Promise<Partial<TaskRow>>, record: Array<{ kind: string; payload: Record<string, unknown> }> = []): Promise<TaskRow> {
+    const step = await this.apply(id, event, { within, record });
+    if (step.effect.kind === "done") await this.close(id);
+    return this.get(id);
+  }
+
+  /** Something a session reported, under the row's lock; nothing moves. `within` answers what the row takes, or null for no change. */
+  async sessionReport(id: string, within: (task: TaskRow, tx: TaskTx) => Promise<{ patch: Partial<TaskRow>; events: Array<{ kind: string; payload: Record<string, unknown> }> } | null>): Promise<TaskRow> {
+    const recorded = await this.store.withTaskLock(id, async (task, tx) => {
+      const change = await within(task, tx);
+      if (!change) return [];
+      await tx.updateTask(id, change.patch);
+      return Promise.all(change.events.map((event) => tx.recordEvent({ taskId: id, ...event, stageRunId: null })));
+    });
+    for (const row of recorded) this.onEvent(row);
+    return this.get(id);
+  }
+
+  /** Starts a ticket a session handed off. Until this has been tried its row says so (`handoff.pending`), and the supervisor's pass starts it. */
+  async startHandedOff(id: string): Promise<TaskRow> {
+    const settle = () =>
+      this.store.withTaskLock(id, async (task, tx) => {
+        if (task.handoff?.pending) await tx.updateTask(id, { handoff: { ...task.handoff, pending: false } });
+      });
+    try {
+      const started = await this.start(id);
+      await settle();
+      return (await this.store.getTask(id)) ?? started;
+    } catch (error) {
+      // Refused for good (no checkout, taken again): trying on every pass would refuse it again. Anything else is tried again.
+      if (error instanceof Refusal || error instanceof TransitionError) await settle();
+      throw error;
+    }
   }
 
   /** The open cards stacked on this one. */
@@ -1594,8 +1789,9 @@ export class Pipeline {
         this.releaseAgain = false;
         for (const row of await this.store.listTasks()) {
           const card = cardOf(row);
-          if (row.state !== "draft" || card.startWhenReady !== true || (card.dependsOn?.length ?? 0) === 0) continue;
-          await this.start(row.id).catch((error: unknown) => console.error(`could not release held card ${row.id}`, error));
+          const handedOff = row.handoff?.pending === true;
+          if (row.state !== "draft" || (!handedOff && (card.startWhenReady !== true || (card.dependsOn?.length ?? 0) === 0))) continue;
+          await (handedOff ? this.startHandedOff(row.id) : this.start(row.id)).catch((error: unknown) => console.error(`could not release held card ${row.id}`, error));
         }
       } while (this.releaseAgain && !this.stopping);
     } finally {
@@ -1669,9 +1865,9 @@ export class Pipeline {
   /** The cards a new card could be a report of: those of the same repository only, open ones, closed ones (not merged duplicates) and the backlog's items. */
   private async dedupCandidates(task: TaskRow): Promise<Candidate[]> {
     if (!task.repoPath) return [];
-    // A card typed in the TUI has no source and is the operator's own: it sees everything of its repository. Any other card sees only what its reporter could already see.
+    // A card typed in the TUI has no source, and one made in Luna Notch says so: both are the operator's own: it sees everything of its repository. Any other card sees only what its reporter could already see.
     const sources = cardOf(task).audience ?? cardOf(task).sources;
-    return this.candidatesFor({ repoPath: task.repoPath, sources, operator: sources.length === 0 && !task.jira && (!cardOf(task).splitFrom || cardOf(task).audience !== undefined), excludeId: task.id });
+    return this.candidatesFor({ repoPath: task.repoPath, sources, operator: operatorsOwn(sources) && !task.jira && (!cardOf(task).splitFrom || cardOf(task).audience !== undefined), excludeId: task.id });
   }
 
   /**
@@ -1683,7 +1879,7 @@ export class Pipeline {
     try {
       const sources = cardOf(task).audience ?? cardOf(task).sources;
       // A child of a split has no source of its own: it is the operator's only when its origin was.
-      const operator = sources.length === 0 && !task.jira && (!cardOf(task).splitFrom || cardOf(task).audience !== undefined);
+      const operator = operatorsOwn(sources) && !task.jira && (!cardOf(task).splitFrom || cardOf(task).audience !== undefined);
       const self = { repoPath: task.repoPath, sources };
       return (await this.store.listTasks())
         .filter((r) => r.id !== task.id && r.repoPath === task.repoPath && r.state === "closed" && !cardOf(r).mergedInto && r.diffAdded !== null && r.diffRemoved !== null)
@@ -1880,6 +2076,9 @@ export class Pipeline {
     response?: Record<string, unknown>,
     options: { approver?: string; auto?: boolean; gate?: string } = {},
   ): Promise<TaskRow> {
+    // A ticket a session holds has no gate, whatever the answer names.
+    const asked = await this.get(id);
+    if (asked.state === "in_session") throw new TransitionError(asked, { type: wanted === "approved" ? "approved" : "sent_back" });
     // First, before anything is written: an answer to a gate that is gone answers nothing.
     if (options.gate !== undefined) {
       await this.get(id);
@@ -2430,11 +2629,19 @@ export class Pipeline {
 
   /** The engine `stage` would run on for `task` right now, picked as the pack runner picks it;
    *  null for a stage that runs no pack. */
-  private async engineFor(task: TaskRow, stage: TaskState): Promise<EngineId | null> {
+  private async engineFor(row: TaskRow, stage: TaskState): Promise<EngineId | null> {
     const pack = packForState(stage);
     if (!pack) return null;
+    const task = await this.equipped(row);
     const { engines } = await this.policies.for(task.repoPath);
     return (await pickEngine(this.credentials, PACKS[pack], task.stages ?? null, engines ?? null, task.repoPath)).engine;
+  }
+
+  /** The task as its stages read it: with its recipe's text, and the engine the recipe names under the task's own choices. */
+  private async equipped(task: TaskRow): Promise<TaskRow> {
+    const recipe = (await this.recipes?.of(task.id).catch((error: unknown) => (console.warn(`could not read the recipe of task ${task.id}`, error), null))) ?? null;
+    if (!recipe) return task;
+    return { ...task, recipe: { name: recipe.name, text: recipeText(recipe, task) }, stages: { ...recipeStages(recipe), ...task.stages } };
   }
 
   /** Whose window `stage` would spend for `task`. A stage with no pack of its own counts as
@@ -2639,6 +2846,8 @@ export class Pipeline {
     for (const task of await this.store.findStuckTasks(new Set<TaskState>(["awaiting_approval"]))) {
       // A Luna Notch task's plan is the notch's to approve (its AutoApproval calls /decision).
       if (task.source?.kind === "notch") continue;
+      // A ticket a session wrote is answered by a person, whatever its risk.
+      if (bySession(task)) continue;
       // An untrusted card's plan waits for a person: text from a stranger is never approved by a clock, whatever its risk or council.
       if (trustOf(task) === "untrusted") continue;
       const policy = await this.policies.for(task.repoPath);
@@ -2802,7 +3011,7 @@ export class Pipeline {
         maxPerStage: this.maxPerStage,
         repoCaps: await this.repoCaps(),
         excludeRepos: await this.reposOverMonth(),
-        excludeTasks: await this.heldByUsage(),
+        excludeTasks: new Set([...(await this.heldByUsage()), ...(await this.heldByProject())]),
       });
       if (!claimed) return;
       // shutdown() may have begun while this pass awaited the claim: put the task back, its
@@ -3329,9 +3538,24 @@ export class Pipeline {
         return true;
       }
     }
-    const { dailyUsd } = this.budget;
+    if (await this.heldForProject(id, stage)) return true;
     if (await this.heldForRepoMonth(id, stage)) return true;
     return this.heldForDay(id, stage);
+  }
+
+  /** Over its project's month: the task waits in the queue, state kept, and the queue skips the project until the month moves on or it is raised. */
+  private async heldForProject(id: string, stage: TaskState): Promise<boolean> {
+    const projectId = this.budgets ? await this.budgets.store.projectOf(id) : null;
+    const budget = projectId ? await this.projectBudget(projectId) : null;
+    if (!budget || budget.spentUsd < budget.limitUsd) return false;
+    await this.enqueue(id);
+    await this.log(id, "budget.held", { stage, scope: "project", reason: `budget: the project spent ${usd(budget.spentUsd)} of ${usd(budget.limitUsd)} this month` });
+    return true;
+  }
+
+  /** A wider budget changed: what waited for it is looked at now. */
+  async budgetsChanged(): Promise<void> {
+    await this.fillSlots();
   }
 
   /** Over the repo's monthly ceiling (its PIPELINE.md): the task waits in the queue, state
@@ -3353,26 +3577,28 @@ export class Pipeline {
     const task = await this.store.getTask(id);
     if (!task) return;
     const repo = task.repoPath;
-    const raise = async (scope: BudgetAlert["scope"], key: string, limitUsd: number | null, spent: () => Promise<number>) => {
+    const raise = async (scope: BudgetAlert["scope"], key: string, limitUsd: number | null, spent: () => Promise<number>, more: { project?: string } = {}) => {
       if (limitUsd === null) return;
       const spentUsd = await spent();
       const reached = ALERT_STEPS.filter((pct) => spentUsd >= (limitUsd * pct) / 100);
       const highest = reached.at(-1);
       if (highest === undefined || highest <= (this.alerted.get(key) ?? 0)) return;
       this.alerted.set(key, highest);
-      this.onAlert({ scope, taskId: id, repo, pct: highest, spentUsd: Math.round(spentUsd * 100) / 100, limitUsd });
+      this.onAlert({ scope, ...more, taskId: id, repo, pct: highest, spentUsd: Math.round(spentUsd * 100) / 100, limitUsd });
     };
     await raise("task", `task:${id}`, limitOf(this.budget.taskUsd, cardOf(task).ceiling).limitUsd, () => this.store.taskSpendUsd(id));
+    const project = this.budgets ? await this.budgets.store.projectOf(id) : null;
+    if (project) await raise("project", `project:${project}:${monthKey()}`, (await this.projectBudget(project))?.limitUsd ?? null, () => this.projectSpentUsd(project), { project });
     if (repo) {
       const { monthlyBudgetUsd } = await this.policies.for(repo);
       await raise("repo", `repo:${repo}:${monthKey()}`, monthlyBudgetUsd, () => this.repoSpentThisMonthUsd(repo));
     }
-    await raise("day", `day:${dayKey()}`, this.budget.dailyUsd, () => this.spentTodayUsd());
+    await raise("day", `day:${dayKey()}`, await this.dayLimitUsd(), () => this.spentTodayUsd());
   }
 
   /** Over the day's ceiling: the task waits in the queue, state kept, and says why. */
   private async heldForDay(id: string, stage: TaskState): Promise<boolean> {
-    const { dailyUsd } = this.budget;
+    const dailyUsd = await this.dayLimitUsd();
     if (dailyUsd === null) return false;
     const spent = await this.spentTodayUsd();
     if (spent < dailyUsd) return false;
@@ -3410,6 +3636,7 @@ export class Pipeline {
       // Before the transition: a gate replaced meanwhile is said as stale, not as a move the state refuses.
       if (extra.decision?.gate !== undefined && open?.id !== extra.decision.gate) throw new StaleGateError(id, open !== null);
       const step = transition(task, event);
+      const more = (await extra.within?.(task, tx)) ?? {};
       // An escalated gate says what it needs to be answered: the contract's fields, and whether and when the machine will answer it.
       const opened = step.effect.kind === "wait" && step.effect.gate === "escalated" ? await this.openEscalatedGate(task, step, extra.detail ?? {}, await tx.listApprovals(id)) : null;
       if (opened) step.reason = opened.reason;
@@ -3442,6 +3669,7 @@ export class Pipeline {
         reason: step.reason ?? null,
         archiveReason: step.archiveReason ?? null,
         ...(criteria ? { criteria } : {}),
+        ...more,
       });
 
       const recorded: Awaited<ReturnType<typeof tx.recordEvent>>[] = [];
@@ -4107,7 +4335,7 @@ export class Pipeline {
         const reason = `Build cannot start: missing ${entry.missing.join("; ")}`;
         result = { outcome: "escalated", detail: { escalation: "plan_wrong", reason, entryContract: entry.missing } };
       } else result = await this.runnerFor(stage)({
-        task,
+        task: await this.equipped(task),
         stage,
         attempt,
         runId,
@@ -4268,7 +4496,26 @@ export class Pipeline {
 
 /** A card whose text came from a stranger or from the notch: the machine never answers its stops. */
 function gateUntrusted(task: TaskRow): boolean {
-  return trustOf(task) === "untrusted" || task.source?.kind === "notch";
+  return trustOf(task) === "untrusted" || task.source?.kind === "notch" || bySession(task);
+}
+
+/** No source, or only Luna's own: nobody outside reported the card. */
+const operatorsOwn = (sources: readonly object[]): boolean => sources.every((source) => (source as { kind?: unknown }).kind === "luna");
+
+/** A ticket a session wrote (`luna`, by the session): no clock answers its gates. */
+const bySession = (task: { source: TaskSource | null }): boolean => task.source?.kind === "luna" && task.source.by === "session";
+
+/** A batch whose rows wait for each other would never start. */
+function refuseCycles(orders: ReadonlyArray<{ ref: string; dependsOnRefs?: string[] }>): void {
+  const refs = new Map(orders.map((o) => [o.ref, o.dependsOnRefs ?? []]));
+  const done = new Set<string>();
+  const visit = (ref: string, path: readonly string[]): void => {
+    if (path.includes(ref)) throw new Refusal(400, "invalid_request", `dependsOnRefs of the batch go in a circle: ${[...path.slice(path.indexOf(ref)), ref].join(", ")}`);
+    if (done.has(ref)) return;
+    for (const next of refs.get(ref) ?? []) if (refs.has(next)) visit(next, [...path, ref]);
+    done.add(ref);
+  };
+  for (const ref of refs.keys()) visit(ref, []);
 }
 
 /** Whether an escalation's gate is Build's spent budget: the pipeline's own check (`budget.spent`) or the tests step's (`budgetSpent`). */

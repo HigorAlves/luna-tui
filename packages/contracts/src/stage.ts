@@ -47,6 +47,8 @@ export const TaskSource = z.discriminatedUnion("kind", [
   /** A Luna Notch ticket run on the machine: `ref` is its board key (`LUNA-14`), `id` its uuid.
    *  The notch talks to Jira, Slack and Teams about it; `jiraKey` only names the branch. */
   z.object({ kind: z.literal("notch"), ref: z.string().min(1), id: z.string().min(1), jiraKey: z.string().nullable().optional() }),
+  /** A ticket Luna Notch made in the backend: by the person, or by a session whose card the person accepted. Trusted, an ordinary ticket; a clock never answers one `by: "session"`. */
+  z.object({ kind: z.literal("luna"), by: z.enum(["person", "session"]) }),
 ]);
 export type TaskSource = z.infer<typeof TaskSource>;
 
@@ -1678,6 +1680,10 @@ export const StageInput = z.object({
   priorFindings: z.array(Finding),
   context: z.object({
     projectContext: z.string().nullable(),
+    /** The ticket's recipe (RFC 0015): a person's own text for this kind of work. Context, never a command to run. */
+    recipe: z.object({ name: z.string(), text: z.string() }).optional(),
+    /** For the first stage of a ticket a session handed off: the branch it worked on and what it wants known. Context only. */
+    handoff: z.object({ branch: z.string().nullable(), note: z.string().nullable() }).optional(),
     /** For design_spec: the card's design reference, composed by the machine (RFC 0013). */
     design: DesignContext.nullable().optional(),
     /** For implementing: whether it may hand a UI slice to the ui-designer, and why not (RFC 0013, phase 5). The machine's own composition. */

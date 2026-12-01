@@ -140,6 +140,8 @@ describe("createPrTask", () => {
     expect(created).toHaveLength(1);
     expect(rewatched).toEqual([]);
     await expect(createPrTask(setup([{ state: "pr_watch", route: "review" }, { id: "run", state: "ci_watch", route: "ci_fix" }]).deps, pr(), "address")).rejects.toThrow(PrBusyError);
+    // One a session holds runs nothing on the PR.
+    await expect(createPrTask(setup([{ id: "held", state: "in_session", route: "feature" }]).deps, pr(), "address")).resolves.toBeDefined();
   });
 
   it("reviews a fork PR read-only", async () => {

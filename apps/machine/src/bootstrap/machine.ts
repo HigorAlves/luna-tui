@@ -58,6 +58,7 @@ import type { PgSlackStore } from "../adapters/persistence/slack-store.ts";
 import type { TaskRow } from "../domain/task.ts";
 import type { Config } from "../config.ts";
 import type { BudgetAlert, EvidenceContext, Task, TaskState } from "@hardness/contracts";
+import type { ticketStores } from "./areas/tickets.ts";
 import type { LivePorts } from "./live.ts";
 import type { mcpFactory } from "./mcp.ts";
 import type { DesignDecisions, RealStagesResult } from "./stages.ts";
@@ -130,6 +131,12 @@ export interface Machine {
   retroFactsFor: (taskId: string) => Promise<RetroFacts | null>;
 
   // pipeline.ts
+  /** What stands under the pipeline of the tickets area: the planner, the budgets and the recipes. */
+  ticketStores: ReturnType<typeof ticketStores>;
+  /** `host/owner/name` of a checkout; null when its origin is not on GitHub. */
+  repoAddressOf: (repoPath: string) => Promise<string | null>;
+  /** Every checkout the machine knows that has an address. */
+  addressedRepos: () => Promise<Array<{ path: string; repo: string }>>;
   channelClaims: ChannelClaims;
   pipeline: Pipeline;
   replies: ThreadReplies;
