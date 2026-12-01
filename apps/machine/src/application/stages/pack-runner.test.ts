@@ -2402,6 +2402,67 @@ describe("the ui-designer's own run (RFC 0013, phase 5)", () => {
     expect(JSON.stringify(refused.detail)).toContain("refusing to run implementing in a workspace the caller made");
   });
 
+  describe("one of Build's parallel writers (RFC 0014)", () => {
+    const slices = [1, 2, 3].map((n) => ({ title: `Step ${n}`, est_loc: 10, touchpoints: n === 3 ? ["page.tsx"] : [`src/${n}.ts`], acceptance: ["works"] }));
+    const ledger = { schema: 1 as const, slices: [{ id: 3, title: "Step 3", status: "pending" as const, commit: null }] };
+    const writer = { steps: [3], locked: ["api.ts"], ledger };
+    const approved = [{ id: "a1", kind: "awaiting_approval", decision: "approved", requested: { brief: "b", criteria: ["c"], assumptions: [], slices } }] as never;
+    const writerContext = (runId: string, over: Partial<StageContext> = {}): StageContext => ({ ...context("implementing"), approvals: approved, runId, ...over });
+
+    it("works in the workspace it is given, on its own steps and ledger, without the card's session, helper, history or record", async () => {
+      const { cardPath, base, ws } = await made();
+      let history = 0;
+      const pushed: string[] = [];
+      const containers: string[] = [];
+      let tip = "";
+      const result = await runAgent({ ...deps(box((run) => void (tip = commitPage(run)))), history: async () => (history++, { ledger: null, runs: [] }), hostExec: (async (...a: unknown[]) => (pushed.push(String(a)), { code: 0, stdout: "", stderr: "" })) as never } as AgentDeps, writerContext("run-1-writer-3", { subStarted: async (f) => void containers.push(f.container) }), "implementing", { workspace: ws, writer });
+      expect(result.detail?.error ?? null).toBeNull();
+      expect(result.outcome).toBe("pass");
+      expect(result.workspace).toBeUndefined();
+      expect(seen!.worktree).toBe(ws.path);
+      expect(seen!.sessionMount).toBeUndefined();
+      expect(await headCommit(ws.path)).toBe(tip);
+      expect(await headCommit(cardPath)).toBe(base);
+      expect(history).toBe(0);
+      expect(pushed).toEqual([]);
+      expect(containers).toEqual([seen!.name]);
+      expect(input().context.writer).toEqual({ steps: [3], locked: ["api.ts"] });
+      expect(input().context.ledger).toEqual(ledger);
+      expect(input().context.delegation).toMatchObject({ available: false });
+      expect((input().plan!.slices as typeof slices)[2]).toEqual(slices[2]);
+      expect((input().plan!.slices as typeof slices)[0]).toMatchObject({ title: "Step 1", touchpoints: [] });
+    });
+
+    it("gives two writers of one card and attempt two containers and two run folders", async () => {
+      const { cardPath, base, ws } = await made();
+      const second = await helperWorkspace.make(cardPath, base, context("implementing").task.id, 1, 1);
+      const runs: Array<[string, string]> = [];
+      const note = box((run) => void runs.push([run.name, run.runDir]));
+      await Promise.all([runAgent(deps(note), writerContext("run-1-writer-3"), "implementing", { workspace: ws, writer }), runAgent(deps(note), writerContext("run-1-writer-1"), "implementing", { workspace: second, writer: { ...writer, steps: [1] } })]);
+      expect(new Set(runs.map(([name]) => name)).size).toBe(2);
+      expect(new Set(runs.map(([, dir]) => dir)).size).toBe(2);
+    });
+
+    it("fails a writer that commits a file another writer holds", async () => {
+      const { ws } = await made();
+      const result = await runAgent(deps(box((run) => void commitPage(run, "api.ts"))), writerContext("run-1-writer-3"), "implementing", { workspace: ws, writer });
+      expect(result.outcome).toBe("fail");
+      expect(JSON.stringify(result.findings)).toContain("another agent holds");
+    });
+
+    it("keeps nothing of an escalated writer and leaves the task's own folder alone", async () => {
+      const { ws } = await made();
+      const stop = async (run: SandboxRun) => {
+        const ended = await box((r) => void writeFileSync(join(r.worktree, "half.ts"), "half\n"))(run);
+        writeFileSync(join(run.runDir, "out", "result.json"), JSON.stringify(output({ schema: 2 as const, outcome: "escalated" as const, summary: "s", answer: { kind: "escalated", summary: "s", reason: "r", options: [] } })));
+        return ended;
+      };
+      const result = await runAgent(deps(stop), writerContext("run-1-writer-3"), "implementing", { workspace: ws, writer });
+      expect(result.outcome).toBe("escalated");
+      expect(result.detail?.keptSandbox).toBeUndefined();
+    });
+  });
+
   it("runs a review pass on the engine and effort the risk read suggests, unless luna.yaml names them", async () => {
     const { cardPath } = await made();
     const review = { pr: { repo: "o/a", number: 1, url: "u", title: "t", body: null, author: "a", baseRef: "main", headRef: "h" }, diff: "d", files: [], existingComments: [] } as never;

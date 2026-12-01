@@ -8,6 +8,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 
 import { readRegularFile } from "../../adapters/fs/bounded.ts";
+import { writerSlices } from "../../domain/writer-ledger.ts";
 import { removeNestedRepositories } from "../../adapters/git/machine-repo.ts";
 import { bundleImporter } from "../../adapters/git/bundles.ts";
 import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landInWorktree, pickBundle, pickOnto, takeHelperCommits } from "../../adapters/git/helper.ts";
@@ -197,10 +198,12 @@ const BROWSER_PACKS: ReadonlySet<PackId> = new Set<PackId>(["e2e", "a11y_audit"]
 export interface AgentExtra {
   /** A retry of a run that ended on its turn cap (RFC 0014): how many steps more of limits it gets. Set by `runAgent` itself. */
   limitsBump?: number;
-  /** ui_design (RFC 0013, phase 5): the helper's own workspace, made by the machine at the card's tip. Used instead of the task's; never persisted to it. A read-only pack (a review pass) may take one too; a writable pack other than ui_design is refused one. */
+  /** ui_design (RFC 0013, phase 5): the helper's own workspace, made by the machine at the card's tip. Used instead of the task's; never persisted to it. A read-only pack (a review pass) may take one too, and so may one of Build's parallel writers (`writer`); any other writable pack is refused one. */
   workspace?: { path: string; branch: string };
   /** ui_design: the slice it builds, the implementer's message, the base it starts from and the files each side owns. */
   helper?: StageInput["context"]["helper"];
+  /** implementing: this run is one of Build's parallel writers (RFC 0014): the plan's steps it builds, the files it may not touch and the ledger it starts from. Only with a `workspace` of its own. */
+  writer?: { steps: number[]; locked: string[]; ledger: Ledger };
   /** ci_watch: what the host fetched about the PR's CI, since the sandbox has no GitHub credential. */
   ci?: CiContext | null;
   /** reviewing: the PR's diff, files and comments, fetched by the host. */
@@ -452,13 +455,17 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const owned = await ownedWorkspace(task, task.repoPath, deps.worktreesDir, policy.jira?.branch);
   // The ui-designer works in a workspace of its own, made by the machine; the task's is not its own and is never written.
   const helperRun = pack === "ui_design" && extra.workspace !== undefined && extra.helper !== undefined && !extra.checkout;
+  // One of Build's parallel writers works in a workspace of its own too, made by the machine at the card's tip: what it commits reaches the card only when the machine takes it.
+  const writerRun = pack === "implementing" && extra.workspace !== undefined && extra.writer !== undefined && !extra.checkout;
+  /** A writable run in a workspace the machine made beside the card's: never the task's folder, branch or record. */
+  const own = helperRun || writerRun;
   // A read-only sub-run (a review pass) may bring a workspace of its own, made and removed by its caller: it is never the task's, so it never touches task.worktreePath, imports nothing and records no workspace on the result.
-  if (extra.workspace !== undefined && !extra.checkout && !helperRun && PACKS[pack].writable) {
-    return { outcome: "fail", detail: { error: `refusing to run ${pack} in a workspace the caller made: only a read-only pack, or the ui-designer helper, takes one` } };
+  if (extra.workspace !== undefined && !extra.checkout && !own && PACKS[pack].writable) {
+    return { outcome: "fail", detail: { error: `refusing to run ${pack} in a workspace the caller made: only a read-only pack, the ui-designer helper or a parallel writer takes one` } };
   }
-  const isolated = extra.workspace !== undefined && !extra.checkout && !helperRun;
-  const persisted = Boolean(task.branch && task.worktreePath) && !extra.checkout && !helperRun && !isolated;
-  const workspace: Workspace = helperRun || isolated ? { ...extra.workspace! } : extra.checkout ? { branch: "", path: task.repoPath } : persisted ? { branch: task.branch!, path: task.worktreePath! } : owned;
+  const isolated = extra.workspace !== undefined && !extra.checkout && !own;
+  const persisted = Boolean(task.branch && task.worktreePath) && !extra.checkout && !own && !isolated;
+  const workspace: Workspace = own || isolated ? { ...extra.workspace! } : extra.checkout ? { branch: "", path: task.repoPath } : persisted ? { branch: task.branch!, path: task.worktreePath! } : owned;
   // The branch is a structural gate: whatever a task row says, a writable stage only ever
   // commits to a branch the pipeline owns: a `task/` branch, the one it named for a linked
   // task (the branch it persisted carries the issue key or the task id, never a protected
@@ -469,7 +476,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const protectedBranch = limits.writable && !extra.checkout && (PROTECTED_BRANCHES.has(workspace.branch) || workspace.branch === (await defaultBranch(task.repoPath)));
   if (
     limits.writable &&
-    (protectedBranch || (!helperRun && !workspace.branch.startsWith(TASK_BRANCH_PREFIX) && workspace.branch !== prBranch && workspace.branch !== owned.branch && !ownsPersisted(workspace.branch)) || (helperRun && !HELPER_BRANCH.test(workspace.branch)))
+    (protectedBranch || (!own && !workspace.branch.startsWith(TASK_BRANCH_PREFIX) && workspace.branch !== prBranch && workspace.branch !== owned.branch && !ownsPersisted(workspace.branch)) || (own && !HELPER_BRANCH.test(workspace.branch)))
   ) {
     return {
       outcome: "fail",
@@ -483,13 +490,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // A card still on a linked worktree moves to a workspace of its own before its next run: branch and commits kept, uncommitted work carried over.
   if (!extra.checkout && persisted && !isClone(workspace.path)) await moveToClone(task.repoPath, workspace);
   let stackedOn: { branch: string } | undefined;
-  if (!extra.checkout && !helperRun && !isolated && deps.baseFor && !isClone(workspace.path)) {
+  if (!extra.checkout && !own && !isolated && deps.baseFor && !isClone(workspace.path)) {
     const answer = await deps.baseFor(task);
     if (answer?.state === "gone") return { outcome: "fail", detail: { error: answer.reason } };
     if (answer?.state === "open") stackedOn = { branch: answer.branch };
     else if (answer?.state === "merged") await deps.clearBase?.(task.id);
   }
-  if (!extra.checkout && !helperRun && !isolated) {
+  if (!extra.checkout && !own && !isolated) {
     try {
       await ensureClone(task.repoPath, workspace, stackedOn);
     } catch (error) {
@@ -509,7 +516,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const unit = pack === context.stage ? context.stage : pack;
   // Runs in a workspace of their own run beside each other on the same pack and attempt (the shards of a big review): their run id tells
   // their containers apart, or Docker refuses every one but the first by name.
-  const apart = isolated ? `-${createHash("sha256").update(context.runId).digest("hex").slice(0, 6)}` : "";
+  const apart = isolated || writerRun ? `-${createHash("sha256").update(context.runId).digest("hex").slice(0, 6)}` : "";
   const container = resume?.container ?? `hardness-${task.id.slice(0, 8)}-${unit.replaceAll("_", "-")}-${context.attempt}${apart}`;
   const runDir = join(deps.stateDir, "runs", context.runId);
   // The task's own engine for the pack, else luna.yaml's, else the default; a re-attached run
@@ -548,7 +555,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   ];
   if (!resume) await context.started?.({ container, inputCommit, engine: choice.engine });
   // A council member's or the question council's container is no stage's (its `started` is withheld), but a restart must still find it.
-  if (!resume && (pack === "council_security" || pack === "council_second" || pack === "question_council")) await context.subStarted?.({ container });
+  if (!resume && (pack === "council_security" || pack === "council_second" || pack === "question_council" || writerRun)) await context.subStarted?.({ container });
   // An engine asked for that gave way to the default is said on the task as it starts, not only in the run's events.
   if (choice.note) await context.note?.(choice.note).catch(() => {});
 
@@ -573,7 +580,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const economyInput = task.repoPath ? await deps.economy?.inputFor(task.repoPath, pack, policy.factory.economy, context.runId).catch(() => undefined) : undefined;
   const history = extra.history ?? ((pack === "implementing" || pack === "reviewing_memory") && deps.history ? await deps.history(task.id) : null);
   // Run slots (RFC 0014): the packs with a build watch ask the machine before a command that tests, builds or installs; the container starts at the writing size when the repository sets one.
-  const slotted = deps.runSlots !== undefined && (pack === "implementing" || pack === "build_tests") && !helperRun && !extra.checkout && limits.writable;
+  const slotted = deps.runSlots !== undefined && ((pack === "implementing" && !writerRun) || pack === "build_tests") && !helperRun && !extra.checkout && limits.writable;
   const writingSize = slotted ? writingSizeOf(size, policy.factory.sandbox.writing) : null;
   const input = buildStageInput({
     task: { ...task, branch: workspace.branch },
@@ -627,6 +634,16 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     if (rebuilt) input.context.ledger = rebuilt;
   }
 
+  // A parallel writer reads its own steps in full and the others in a line each, starts from a ledger of its steps alone, and has the turns and time of a plan of that size.
+  if (writerRun) {
+    const all = (input.plan?.slices ?? []).flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : []));
+    if (input.plan) input.plan = { ...input.plan, slices: writerSlices(all, extra.writer!.steps) };
+    input.context.writer = { steps: extra.writer!.steps, locked: extra.writer!.locked };
+    input.context.ledger = extra.writer!.ledger;
+    const group = limitsFor({ pack, slices: all.filter((_, i) => extra.writer!.steps.includes(i + 1)), approvals: context.approvals, ...(policy.limits ? { repo: policy.limits } : {}) });
+    input.limits = { maxTurns: group.maxTurns, timeoutMs: Math.floor(Math.min(group.timeoutMs, Math.max(1, context.budgetMinutes ?? Number.POSITIVE_INFINITY) * MINUTE)) };
+  }
+
   // What the run's turns and time came to and why (the card's size, the repo's luna.yaml, or the pack's default), said as an event so the board can show it.
   const applied = limitsFor({ pack, ...((extra.plan?.slices ?? input.plan?.slices) ? { slices: (extra.plan?.slices ?? input.plan?.slices)! } : {}), approvals: context.approvals, ...(policy.limits ? { repo: policy.limits } : {}), requests: Math.max(extra.threads?.threads.length ?? 0, input.context.plan?.replan?.requests?.length ?? 0, 1), work: workOf(pack, { approvals: context.approvals, criteria: input.task.criteria, ci: input.context.ci, review: input.context.review, parity: input.context.parity, parityPlan: input.context.parityPlan }), ...(extra.limitsBump ? { bump: extra.limitsBump } : {}) });
   if (applied.by !== "default") engineEvents.push({ at: new Date().toISOString(), kind: "limits", payload: { pack, maxTurns: input.limits.maxTurns, timeoutMs: input.limits.timeoutMs, by: applied.by, ...(extra.limitsBump ? { retried: true } : {}) } });
@@ -634,7 +651,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   if (clamped) engineEvents.push({ at: new Date().toISOString(), kind: "limits", payload: { pack, sandbox: clamped } });
 
   // The implementer's helper (RFC 0013, phase 5): whether it may hand a UI slice to the ui-designer, from the machine's own facts.
-  const delegating = pack === "implementing" && !extra.checkout && writableHelper(PACKS.implementing) !== null;
+  if (writerRun) input.context.delegation = { available: false, reason: "a parallel writer builds its own steps" };
+  const delegating = pack === "implementing" && !extra.checkout && !writerRun && writableHelper(PACKS.implementing) !== null;
   const planned = (input.plan?.slices ?? []).flatMap((slice) => {
     const parsed = Slice.safeParse(slice);
     return parsed.success ? [parsed.data] : [];
@@ -717,8 +735,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   let watch: ReturnType<typeof buildWatch> | null = null;
   let pushing: Promise<void> = Promise.resolve();
   // Where the scope is measured from (see the comment below), moved past default-branch history the branch merged since (`scopeStartOf`).
-  const scopeFrom = input.plan != null ? (extra.scopeBase ?? context.firstInputCommit ?? (context.attempt === 1 ? inputCommit : null)) : inputCommit;
-  const scopeStart = scopeFrom && input.plan != null && task.repoPath && pack === "implementing" && !extra.checkout ? await guard(() => scopeStartOf(workspace.path, task.repoPath!, scopeFrom)) : scopeFrom;
+  const scopeFrom = !writerRun && input.plan != null ? (extra.scopeBase ?? context.firstInputCommit ?? (context.attempt === 1 ? inputCommit : null)) : inputCommit;
+  const scopeStart = scopeFrom && !writerRun && input.plan != null && task.repoPath && pack === "implementing" && !extra.checkout ? await guard(() => scopeStartOf(workspace.path, task.repoPath!, scopeFrom)) : scopeFrom;
   // The implementer's helper (RFC 0013, phase 5): made before the container starts, with the build watch's handlers below (the watch snapshots the checks folder when it is built).
   const startedAt = Date.now();
   const helperCoordinator: HelperRuns | null =
@@ -784,6 +802,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           planned: helperRun ? [...extra.helper!.slice.touchpoints] : plannedFiles(input.plan),
           planPresent: helperRun || input.plan != null,
           ...(helperRun ? { locks: () => ({ other: [...extra.helper!.locks.theirs], owner: "implementer" as const }) } : {}),
+          // A parallel writer is measured from the commit its workspace was made at, over its own steps' files, and holds none of the other writers'.
+          ...(writerRun ? { locks: () => ({ other: [...extra.writer!.locked], owner: "implementer" as const }) } : {}),
           ...(helperCoordinator ? { locks: () => helperCoordinator.delegatedLockSets().map((l) => ({ other: l.files, owner: "ui-designer" as const, since: l.base })), picked: helperCoordinator.picked } : {}),
           ...(extra.scenarioTests?.length ? { scenarioTests: extra.scenarioTests } : {}),
           ...(extra.testsFiles?.length ? { protectedPaths: extra.testsFiles } : {}),
@@ -854,7 +874,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         const handed = slice.owner === "ui-designer" && slice.commit != null && helperCoordinator?.picked().has(slice.commit) === true;
         if (!handed) await importer?.sync();
         // The helper's commits are the machine's to pick: no checkpoint push of its workspace, and no red truth on the implementer's records.
-        if (helperRun) return;
+        if (own) return;
         if (!handed) await checks.onGreen(slice).catch((error: Error) => void context.note?.(`red_check truth: ${error.message}`).catch(() => {}));
         if (!hostExec) return;
         pushing = pushing.then(async () => {
@@ -969,7 +989,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     attach: Boolean(resume),
     // The verifier never sees the card's shared agent session: it reviews from the plan, the scenarios and the Build Report, not the implementer's trail.
     // Nor does a ui-designer helper (it reads third-party design text and runs beside the implementer): it could plant settings or a transcript the implementer resumes.
-    ...(pack === "verifying" || helperRun ? {} : { sessionMount }),
+    // Nor does a parallel writer: several run at once, and what one leaves there the next would resume.
+    ...(pack === "verifying" || own ? {} : { sessionMount }),
     cacheVolume: cacheVolumeFor(task.repoPath, size.cacheTrust),
     image: BROWSER_PACKS.has(pack) ? deps.qaImage : pack === "recording" ? (deps.videoImage ?? deps.qaImage) : stageImage,
     runDir,
@@ -1044,7 +1065,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     outcome: "fail",
     ...(engineEvents.length ? { events: engineEvents } : {}),
     // A checkout run has no workspace of the task's own to record.
-    ...(extra.checkout || helperRun || isolated ? {} : { workspace: { branch: workspace.branch, worktreePath: workspace.path } }),
+    ...(extra.checkout || own || isolated ? {} : { workspace: { branch: workspace.branch, worktreePath: workspace.path } }),
     run: { containerId: container, transcriptPath: sandbox.transcriptPath, inputCommit },
   };
   // However this run ends without a clean, committed answer, the next attempt should not
@@ -1156,7 +1177,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     // An escalated card's clone stays exactly as the agent left it: nothing is reset or cleaned. What it left
     // uncommitted is also saved on refs/luna/kept/<run>, so a resume that resets the tree loses nothing.
     let kept: Record<string, unknown> | null = null;
-    if (limits.writable && !extra.checkout) {
+    // A parallel writer's folder is dropped with the writer: its steps are built again by the ordinary run.
+    if (limits.writable && !extra.checkout && !writerRun) {
       const saved = await saveKept({ stateDir: deps.stateDir, taskId: task.id, runId: context.runId, path: workspace.path, keepHours: policy.factory.sandbox.keep_hours });
       kept = saved.ok ? { path: saved.path, ref: saved.ref, until: saved.until, keepHours: policy.factory.sandbox.keep_hours } : { path: workspace.path, error: saved.reason };
     } else if (limits.writable) {
@@ -1308,7 +1330,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         const rides = issues.filter((i) => i.severity !== "blocker").map(asFinding);
         if (rides.length > 0) mapped.findings = [...(mapped.findings ?? []), ...rides];
         const accepted = declared.filter((d) => facts.changed.includes(d.path)).map((d) => d.path);
-        if (accepted.length > 0 && deps.graph && task.repoPath) {
+        if (accepted.length > 0 && deps.graph && task.repoPath && !writerRun) {
           await deps.graph.recordMisses(task.repoPath, { task: task.id, at: new Date().toISOString(), files: accepted }).catch((e: Error) => void context.note?.(`graph misses not recorded: ${e.message}`).catch(() => {}));
         }
       } catch (error) {

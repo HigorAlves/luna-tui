@@ -1693,6 +1693,8 @@ export const StageInput = z.object({
         conflict: z.object({ files: z.array(z.string()) }).optional(),
       })
       .optional(),
+    /** For implementing: this run is one of Build's parallel writers (RFC 0014): the plan's step numbers that are its own, and the files other writers hold. The machine's own composition. */
+    writer: z.object({ steps: z.array(z.number().int().min(1)).min(1), locked: z.array(z.string()) }).optional(),
     /** For a11y_audit: the WCAG level the repo audits at; the machine's own value. */
     a11y: A11yContext.nullable().optional(),
     /** For design_parity: what the browser run captured for each cited frame, the plan it followed, and the approved spec. The machine's own composition. */
