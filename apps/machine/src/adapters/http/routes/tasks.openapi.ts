@@ -60,7 +60,7 @@ export const TaskEventSchema = z
 expectSame<Same<z.infer<typeof TaskEventSchema>, TaskEvent>>();
 
 export const ArtifactSchema = z
-  .object({ id: z.string(), stageRunId: z.string(), kind: ArtifactKind, path: z.string(), label: z.string(), sha256: z.string(), createdAt: z.string() })
+  .object({ id: z.string(), stageRunId: z.string(), kind: ArtifactKind, path: z.string(), name: z.string(), href: z.string(), label: z.string(), sha256: z.string(), createdAt: z.string() })
   .openapi("Artifact");
 expectSame<Same<z.infer<typeof ArtifactSchema>, Artifact>>();
 

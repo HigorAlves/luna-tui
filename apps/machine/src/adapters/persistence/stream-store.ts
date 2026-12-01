@@ -1,5 +1,5 @@
 // The stream's own rows (RFC 0014): the planner entities' changes beside the tasks', where the sequence
-// stands, and the database's identity. An area that owns an entity registers how its rows are read; the
+// stands. An area that owns an entity registers how its rows are read; the
 // replay reads them in the tasks' own snapshot.
 import type { EntityName } from "@hardness/contracts";
 import type { DataSource, EntityManager } from "typeorm";
@@ -49,11 +49,4 @@ export async function streamPosition(db: Pick<DataSource, "query">): Promise<Str
     `select greatest((select max(seq) from tasks), (select max(seq) from task_tombstones), (select max(seq) from changes), s.pruned_seq) as last, s.pruned_seq as pruned from stream_state s`,
   )) as Array<{ last: string; pruned: string }>;
   return { last: Number(row?.last ?? 0), pruned: Number(row?.pruned ?? 0) };
-}
-
-/** Which database this is: a wiped one has another id, and a client then drops its cursor. */
-export async function instanceId(db: Pick<DataSource, "query">): Promise<string> {
-  const [row] = (await db.query("select instance_id from stream_state")) as Array<{ instance_id: string }>;
-  if (!row) throw new Error("stream_state has no row");
-  return row.instance_id;
 }

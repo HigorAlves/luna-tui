@@ -442,7 +442,12 @@ export interface Artifact {
   id: string;
   stageRunId: string;
   kind: ArtifactKind;
+  /** Where the machine keeps it; until B8 (RFC 0014), for the board. A client reads `href`. */
   path: string;
+  /** The file's name. */
+  name: string;
+  /** Where its bytes are read, relative to the backend's address, with the token. */
+  href: string;
   label: string;
   sha256: string;
   createdAt: string;

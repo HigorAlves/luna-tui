@@ -12,6 +12,8 @@ import {
   waitsOnPerson,
 } from "@hardness/contracts";
 
+import { basename } from "node:path";
+
 import { cardOf } from "../../domain/card-fields.ts";
 import { namesOf } from "../../domain/card-events.ts";
 import { jiraOf } from "../../domain/jira-link.ts";
@@ -111,6 +113,8 @@ export const toArtifact = (row: ArtifactRow): Artifact => ({
   stageRunId: row.stageRunId,
   kind: row.kind,
   path: row.path,
+  name: basename(row.path),
+  href: `/tasks/${row.taskId}/artifacts/${row.id}`,
   label: row.label,
   sha256: row.sha256,
   createdAt: row.createdAt.toISOString(),

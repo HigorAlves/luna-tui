@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { freshTestDatabase } from "../../test/database.ts";
 import { labelTable, putLabel } from "../../test/entities.ts";
 import { pruneTombstones } from "./prune.ts";
-import { instanceId, streamPosition } from "./stream-store.ts";
+import { streamPosition } from "./stream-store.ts";
 import { PgTaskStore } from "./task-store.ts";
 
 let db: DataSource;
@@ -149,13 +149,5 @@ describe("what a prune removed", () => {
     expect(said(await store.changesSince(0))).toEqual(["label keep kept"]);
     await pruneTombstones(db);
     expect((await streamPosition(db)).pruned).toBe(pruned);
-  });
-});
-
-describe("the instance", () => {
-  it("is one per database and stays across reads", async () => {
-    const id = await instanceId(db);
-    expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await instanceId(db)).toBe(id);
   });
 });

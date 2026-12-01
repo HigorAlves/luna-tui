@@ -9,8 +9,8 @@ export class AddStream1795200000000 implements MigrationInterface {
     name = 'AddStream1795200000000'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`CREATE TABLE "stream_state" ("only" boolean PRIMARY KEY DEFAULT true CHECK ("only"), "instance_id" uuid NOT NULL DEFAULT gen_random_uuid(), "pruned_seq" bigint NOT NULL DEFAULT 0)`);
-        await queryRunner.query(`INSERT INTO "stream_state" DEFAULT VALUES`);
+        await queryRunner.query(`CREATE TABLE IF NOT EXISTS "stream_state" ("only" boolean PRIMARY KEY DEFAULT true CHECK ("only"), "instance_id" uuid NOT NULL DEFAULT gen_random_uuid(), "pruned_seq" bigint NOT NULL DEFAULT 0)`);
+        await queryRunner.query(`INSERT INTO "stream_state" DEFAULT VALUES ON CONFLICT DO NOTHING`);
         await queryRunner.query(`CREATE TABLE "changes" ("seq" bigint NOT NULL, "entity" text NOT NULL, "id" text NOT NULL, "op" text NOT NULL CHECK ("op" IN ('update', 'delete')), "at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), PRIMARY KEY ("entity", "id"))`);
         await queryRunner.query(`CREATE UNIQUE INDEX "IDX_changes_seq" ON "changes" ("seq")`);
         // Each column of a row that differs from before, at this number; the bookkeeping columns are never a field.
