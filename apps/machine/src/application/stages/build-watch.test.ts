@@ -201,6 +201,23 @@ describe("files that are as a passed Build run left them", () => {
     expect((await checks(out, null, { planPresent: true, passedAt: "passed", git: git("R100\tsrc/b.ts\tsrc/extra.ts") }).finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
   });
 
+  it("are not removed tests either: one gone when Build passed was removed by a plan that passed, and one removed or renamed away since still counts", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const removed = (since: string) => ({ nameStatus: async (from: string) => (from === "passed" ? since : "M\tsrc/a.ts\nD\tsrc/old.test.ts"), diff: async () => "" });
+    const over = { planPresent: true, accepted: ["src/old.test.ts"] };
+    expect((await checks(out, null, { ...over, git: removed("") }).finalFacts([])).removedTests).toEqual(["src/old.test.ts"]);
+    expect((await checks(out, null, { ...over, passedAt: "passed", git: removed("M\tsrc/a.ts") }).finalFacts([])).removedTests).toEqual([]);
+    expect((await checks(out, null, { ...over, passedAt: "passed", git: removed("D\tsrc/old.test.ts") }).finalFacts([])).removedTests).toEqual(["src/old.test.ts"]);
+    expect((await checks(out, null, { ...over, passedAt: "passed", git: removed("R090\tsrc/old.test.ts\tsrc/new.ts") }).finalFacts([])).removedTests).toEqual(["src/old.test.ts"]);
+  });
+
+  it("still count as weakened when they are the tests step's own: a scenario test removed is never excused", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const git = { nameStatus: async (from: string) => (from === "passed" ? "" : "D\tsrc/cart.test.ts"), diff: async () => "" };
+    const facts = await checks(out, null, { planPresent: true, passedAt: "passed", git, scenarioTests: [{ scenario: "S1", file: "src/cart.test.ts" }] }).finalFacts([]);
+    expect(facts.weakened).toContain("S1");
+  });
+
   it("excuses nothing when the passed commit cannot be read", async () => {
     const out = mkdtempSync(join(tmpdir(), "build-checks-"));
     const broken = { ...git(""), nameStatus: async (from: string) => { if (from === "passed") throw new Error("bad object"); return "A\tsrc/extra.ts"; } };
