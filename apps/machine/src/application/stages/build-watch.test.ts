@@ -1058,6 +1058,13 @@ describe("the final scope check and the tests a person unlocked", () => {
     expect(facts.removedTests).toEqual(["apps/api/src/routers/__test__/kept.test.ts"]);
   });
 
+  it("needs no declaration for a file outside the plan that a person unlocked, and still needs one for any other", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const git = { nameStatus: async () => "M\tsrc/a.ts\nM\ttest/delivery.test.ts\nM\tsrc/extra.ts", diff: async () => "" };
+    expect((await checks(out, null, { planPresent: true, git }).finalFacts([])).undeclared).toEqual(["test/delivery.test.ts", "src/extra.ts"]);
+    expect((await checks(out, null, { planPresent: true, git, unlocked: ["test/delivery.test.ts"] }).finalFacts([])).undeclared).toEqual(["src/extra.ts"]);
+  });
+
   it("flags them all with nothing unlocked", async () => {
     const out = mkdtempSync(join(tmpdir(), "build-checks-"));
     const c = checks(out, null, { planPresent: true, scenarioTests, protectedPaths, planned: ["apps/lambdas/evaluation/src", "apps/api/src/routers"], git: { nameStatus: async () => nameStatus, diff: async () => diff } });

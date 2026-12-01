@@ -917,7 +917,8 @@ export function buildChecks(deps: BuildChecksDeps) {
     // Read from the two trees, so it holds whatever merges lie between; a commit that cannot be read excuses nothing.
     const changedSince = deps.passedAt && (raw.undeclared.length || raw.removedTests.length) ? await deps.git.nameStatus(deps.passedAt, "HEAD").then((text) => new Set(text.split("\n").flatMap((l) => l.split("\t").slice(1)).filter(Boolean)), () => null) : null;
     const scoped = changedSince ? { ...raw, undeclared: raw.undeclared.filter((p) => changedSince.has(p)), removedTests: raw.removedTests.filter((p) => changedSince.has(p)) } : raw;
-    const facts = unlocked.size ? { ...scoped, removedTests: scoped.removedTests.filter((p) => !isUnlocked(p)) } : scoped;
+    // Approving a test's change is the declaration: a plan's steps need not name the file as well.
+    const facts = unlocked.size ? { ...scoped, undeclared: scoped.undeclared.filter((p) => !isUnlocked(p)), removedTests: scoped.removedTests.filter((p) => !isUnlocked(p)) } : scoped;
     if (harness.size === 0) return facts;
     return { ...facts, removedTests: facts.removedTests.filter((p) => !harness.has(p)), undeclared: facts.undeclared.filter((p) => !harness.has(p)) };
   };
