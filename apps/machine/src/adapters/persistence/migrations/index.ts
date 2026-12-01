@@ -28,6 +28,9 @@ import { AddTickets1794620000000 } from "./1794620000000-AddTickets.ts";
 import { AddTicketCardClaim1794625000000 } from "./1794625000000-AddTicketCardClaim.ts";
 import { AddConversations1794700000000 } from "./1794700000000-AddConversations.ts";
 import { AddStream1795200000000 } from "./1795200000000-AddStream.ts";
+import { AddTaskFieldSeq1795210000000 } from "./1795210000000-AddTaskFieldSeq.ts";
+import { AddRunNotices1795220000000 } from "./1795220000000-AddRunNotices.ts";
+import { AddIdempotencyKeys1795230000000 } from "./1795230000000-AddIdempotencyKeys.ts";
 
 export const MIGRATIONS: Function[] = [
   Init1792712166445,
@@ -59,4 +62,7 @@ export const MIGRATIONS: Function[] = [
   AddTicketCardClaim1794625000000,
   AddConversations1794700000000,
   AddStream1795200000000,
+  AddTaskFieldSeq1795210000000,
+  AddRunNotices1795220000000,
+  AddIdempotencyKeys1795230000000,
 ];
