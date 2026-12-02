@@ -92,7 +92,7 @@ const RepoViewSchema = z
     repo: z.string().openapi({ example: "github.com/acme/app" }),
     site: z.string().nullable(),
     problem: z.enum(["no_site", "site_required", "unknown_site"]).nullable(),
-    mapped: z.boolean().openapi({ description: "Whether `settings/jira` maps it; else it is its luna.yaml's alone" }),
+    mapped: z.boolean().openapi({ description: "Whether its project settings name a Jira site (`jira.site`); else it is on the only site there is" }),
     project: z.string().nullable(),
     intake: z.object({ jql: z.string(), everySecs: z.number() }).nullable(),
     on: z.record(z.string(), z.string()),
@@ -271,6 +271,6 @@ export const listMappingsRoute = createRoute({
   path: "/jira/mapping",
   tags: TAGS,
   summary: "Each repository's Jira as it is in force",
-  description: "Its luna.yaml's `jira` block with `settings/jira` (`repos`) over it, field by field. The settings are changed with `PATCH /settings/jira`.",
+  description: "Its project settings' `jira` block, as in force. It is changed with `PATCH /projects/{id}/settings`.",
   responses: { 200: jsonContent(z.object({ repos: z.array(RepoViewSchema) }).openapi("JiraMapping"), "The repositories the machine knows"), ...errorResponses() },
 });

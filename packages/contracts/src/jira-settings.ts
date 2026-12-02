@@ -1,25 +1,19 @@
-// `settings/jira` (RFC 0015): its `values`. A repository's entry names its Jira site and project and, field by field, overrides
-// the `jira` block of its luna.yaml; what it leaves out stays luna.yaml's, and a repository with no entry is luna.yaml's alone.
-// `PATCH /settings/jira` takes a JSON merge patch (RFC 7396) of it: null takes a repository or a member away (it is luna.yaml's again), `{}` changes nothing,
-// and an empty string means off. No value here is where a credential is sent.
+// `settings/jira` (RFC 0015): its `values`, the sites of the incident search and of a postmortem's action items. A repository's Jira (its site, project,
+// intake, statuses) is its project's own settings (`jira`, RFC 0015 B9); the `repos` mapping this area held is moved there once at boot and is no longer taken.
+// `PATCH /settings/jira` takes a JSON merge patch (RFC 7396) of it. No value here is where a credential is sent.
 import { z } from "zod";
 
 import { TaskState } from "./index.ts";
 
-/** A Jira site's name, or its https address. */
-export const JiraSiteAddress = z
-  .string()
-  .max(255)
-  .regex(/^(?:https:\/\/)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::\d{1,5})?\/?$/, "a Jira site like acme.atlassian.net")
-  .transform((address) => address.toLowerCase().replace(/^https:\/\//, "").replace(/\/$/, ""));
+import { JiraSiteAddress } from "./jira-site.ts";
+
+export { JiraSiteAddress };
 
 export const JiraProjectKey = z.string().regex(/^[A-Z][A-Z0-9_]{0,40}$/, "a Jira project key like PLAT");
-/** A repository on the wire: `github.com/owner/name`. */
-const MappedRepo = z.string().regex(/^github\.com\/[\w.-]+\/[\w.-]+$/, "a repository like github.com/acme/app");
-
 /** A record by task state. The states are read at parse time: this module loads before they do. */
 const byState = <T extends z.ZodType>(value: T) => z.record(z.string(), value).refine((record) => Object.keys(record).every((state) => TaskState.safeParse(state).success), "a key is not a task state");
 
+/** What `settings/jira.repos` held for a repository before B9: read only to move it into the project's `jira` block. */
 export const JiraRepoMapping = z
   .object({
     site: JiraSiteAddress,
@@ -38,7 +32,6 @@ export type JiraRepoMapping = z.infer<typeof JiraRepoMapping>;
 
 export const JiraSettings = z
   .object({
-    repos: z.record(MappedRepo, JiraRepoMapping).default({}),
     /** The site of the incident search; needed when several are configured. */
     incidents: z.object({ site: JiraSiteAddress.optional() }).strict().default({}),
     /** The site (and project) of a postmortem's action items; needed when several are configured. */
@@ -47,4 +40,4 @@ export const JiraSettings = z
   .strict();
 export type JiraSettings = z.infer<typeof JiraSettings>;
 
-export const JIRA_SETTINGS_DEFAULTS: JiraSettings = { repos: {}, incidents: {}, actionItems: {} };
+export const JIRA_SETTINGS_DEFAULTS: JiraSettings = { incidents: {}, actionItems: {} };

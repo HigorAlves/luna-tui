@@ -1,7 +1,6 @@
 // The Jira area over the machine's parts. Built right after the pipeline, whose events its sync answers; what is built later is read as it is called.
 import { toTask } from "../adapters/http/serialize.ts";
 import { createJira } from "../adapters/jira/rest.ts";
-import { intakeCandidates } from "../application/jira-intake.ts";
 import type { JiraCredential } from "../application/jira-sites.ts";
 import { keptSends } from "../application/jira-sends-kept.ts";
 import { mainSecret } from "../application/service-credentials.ts";
@@ -34,11 +33,11 @@ export function buildJira(m: Machine): JiraArea {
     pipeline: m.pipeline,
     policies,
     repos: {
-      // The projects whose settings ask for a Jira intake: every checkout the machine knows (the repo map, its links, the repos dir) and the repos of existing tasks.
+      // Every checkout the machine knows (the repo map, its links, the repos dir) and the repos of existing tasks; intake looks at those whose settings ask for one.
       checkouts: async () => {
         const paths = [...(await repoMap.checkouts())];
         for (const task of await m.pipeline.list()) if (task.repoPath) paths.push(task.repoPath);
-        return intakeCandidates(paths, async (repoPath) => (await m.jira.mapping.for(repoPath)).jira?.intake ?? null);
+        return [...new Set(paths)];
       },
       repoOf: (repoPath) => m.repoAddressOf(repoPath),
       resolve: (repo) => m.checkoutOf(repo),

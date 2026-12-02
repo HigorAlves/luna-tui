@@ -187,6 +187,7 @@ export function jiraPolicyOf(jira: JiraConfig, warn: Warn = quiet): JiraPolicy {
     branch = DEFAULT_JIRA_BRANCH;
   }
   return {
+    ...(jira.site ? { site: jira.site } : {}),
     project: jira.project ?? null,
     intake: jira.intake ? { jql: jira.intake.jql, everySecs: every ?? DEFAULT_INTAKE_EVERY_SECS } : null,
     on,

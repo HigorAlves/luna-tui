@@ -1,4 +1,5 @@
 import { JiraImportInput, type JiraLink, JiraSettings, type TaskState } from "@hardness/contracts";
+import { mappedPolicies } from "../test/jira-mapped.ts";
 import { describe, expect, it, vi } from "vitest";
 
 import { sameLink } from "../domain/jira-link.ts";
@@ -26,7 +27,7 @@ function wire(over: { options?: Record<string, FakeJiraOptions>; repos?: Record<
   );
   const policies = { for: async () => ({ ...DEFAULT_POLICY, jira: { project: "PLAT", intake: over.intake ? { jql: over.intake, everySecs: 300 } : null, on: { closed: "Done" }, comments: "milestones" as const, fields: {}, branch: "{type}/{key}" } }) };
   const repoOf = async (path: string) => Object.entries(PATHS).find(([, p]) => p === path)?.[0] ?? null;
-  const mapping = new JiraMapping({ sites: set.sites, settings: () => JiraSettings.parse({ repos: over.repos ?? {} }), repoOf, policies });
+  const mapping = new JiraMapping({ sites: set.sites, repoOf, checkouts: async () => Object.values(PATHS), policies: mappedPolicies(policies, over.repos ?? {}, repoOf) });
   const rows = new Map<string, TaskRow>();
   const created: Array<NewTask & { projectId?: string }> = [];
   const events: Array<[string, string, Record<string, unknown>]> = [];

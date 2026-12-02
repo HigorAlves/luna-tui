@@ -100,7 +100,7 @@ export interface JiraListQuery {
 
 export interface JiraIssuesOptions {
   sites: JiraSites;
-  mapping: Pick<JiraMapping, "for" | "siteOf" | "entry" | "reposOf">;
+  mapping: Pick<JiraMapping, "for" | "siteOf" | "reposOf">;
   pipeline: {
     list(): Promise<TaskRow[]>;
     createTask(input: NewTask & { projectId?: string }): Promise<TaskRow>;
@@ -277,13 +277,13 @@ export class JiraIssues {
     for (const path of await this.options.checkouts()) {
       const repo = await this.options.repoOf(path).catch(() => null);
       if (!repo || out.has(repo)) continue;
-      const [found, entry, policy] = await Promise.all([this.options.mapping.siteOf(path), this.options.mapping.entry(path), this.options.mapping.for(path)]);
+      const [found, policy] = await Promise.all([this.options.mapping.siteOf(path), this.options.mapping.for(path)]);
       const jira = policy.jira;
       out.set(repo, {
         repo,
         site: found.site?.site ?? null,
         problem: found.site ? null : found.why,
-        mapped: entry !== null,
+        mapped: jira?.site != null,
         project: jira?.project ?? null,
         intake: jira?.intake ?? null,
         on: defined(jira?.on ?? {}),
@@ -300,7 +300,7 @@ export class JiraIssues {
     if (holder && !isTerminal(holder.state)) return { task: holder, created: false };
     const pass = on.pass();
     const issue = await this.issue(on, key);
-    const mapped = this.options.mapping.reposOf(on.site, projectOf(key));
+    const mapped = await this.options.mapping.reposOf(on.site, projectOf(key));
     const repo = input.repo ?? (mapped.length === 1 ? mapped[0]! : null);
     const repoPath = repo ? await this.options.resolveRepo(repo) : null;
     if (input.repo && !repoPath) return { error: "no_checkout", message: `${input.repo} has no checkout on this machine` };

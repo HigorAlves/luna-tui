@@ -8,6 +8,8 @@ import type { SlaTargets } from "./sla.ts";
 
 /** How a repo's tasks talk to Jira, after its luna.yaml `jira` block (luna-config.ts validates it). */
 export interface JiraPolicy {
+  /** The Jira site the repository's settings name; null leaves it to the only site the machine has. */
+  site?: string | null;
   /** The project `J` creates issues in and intake's default; null when the repo names none. */
   project: string | null;
   intake: { jql: string; everySecs: number } | null;

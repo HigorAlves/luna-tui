@@ -193,6 +193,5 @@ export function siteSet(options: Record<string, FakeJiraOptions>, now: () => Dat
 /** What an intake over one fake site takes: the site, and the repositories' policies with no mapping over them. */
 export function intakeOn(jira: Jira, policies: { for(repoPath: string | null): Promise<Policy> }) {
   const sites = oneSite(SITE, jira);
-  const settings: JiraSettings = { repos: {}, incidents: {}, actionItems: {} };
-  return { sites, mapping: new JiraMapping({ sites, settings: () => settings, repoOf: async () => null, policies }) };
+  return { sites, mapping: new JiraMapping({ sites, repoOf: async () => null, policies }) };
 }

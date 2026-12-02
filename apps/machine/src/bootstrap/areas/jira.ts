@@ -12,6 +12,7 @@ import { type Jira, noTokenJira } from "../../application/jira.ts";
 import { JiraIntake, type JiraIntakeOptions } from "../../application/jira-intake.ts";
 import { JiraIssues, type JiraIssuesOptions } from "../../application/jira-issues.ts";
 import { JiraMapping } from "../../application/jira-mapping.ts";
+import { intakeCandidates } from "../../application/jira-intake.ts";
 import type { Sends } from "../../application/jira-sends.ts";
 import { type JiraCredential, type JiraCredentials, type JiraIdentity, JiraSites } from "../../application/jira-sites.ts";
 import { JiraSync, type JiraSyncOptions } from "../../application/jira-sync.ts";
@@ -34,7 +35,7 @@ export interface JiraAreaDeps {
   /** The idempotency table. */
   sends: Sends;
   pipeline: JiraSyncOptions["pipeline"] & JiraWatchOptions["pipeline"] & JiraIntakeOptions["pipeline"] & JiraTasksOptions["pipeline"] & JiraIssuesOptions["pipeline"] & { start(id: string): Promise<{ state: TaskState }> };
-  /** Each repo's luna.yaml, with no settings over it. */
+  /** Each repo's policy, from its project settings. */
   policies: { for(repoPath: string | null): Promise<Policy> };
   repos: {
     /** Every checkout the machine knows. */
@@ -105,13 +106,15 @@ export function jiraArea(deps: JiraAreaDeps): JiraArea {
     ...(deps.noted ? { noted: deps.noted } : {}),
     ...now,
   });
-  const mapping = new JiraMapping({ sites, settings: values, repoOf: deps.repos.repoOf, policies: deps.policies });
+  const mapping = new JiraMapping({ sites, repoOf: deps.repos.repoOf, checkouts: deps.repos.checkouts, policies: deps.policies });
   const locks = new KeyedLock();
   const pipeline = { ...bound(deps.pipeline), policyFor: (repoPath: string | null) => mapping.for(repoPath) };
 
   const sync = new JiraSync({ pipeline, sites, enabled: deps.settings.ticketsEnabled, publish: deps.publish.task, boardUrl: deps.boardUrl ?? null, ...now });
   const watch = new JiraWatch({ pipeline, sites, enabled, intervalMs: WATCH_EVERY_MS, publish: deps.publish.task, retryBlocked: (task) => sync.retry(task), ...(deps.ticketEvents ? { tickets: deps.ticketEvents } : {}), ...now });
-  const intake = new JiraIntake({ ...deps.intake, pipeline, sites, mapping, enabled, locks, repos: deps.repos.checkouts, ...now });
+  // The projects whose settings ask for a Jira intake.
+  const intakeRepos = async () => intakeCandidates(await deps.repos.checkouts(), async (repoPath) => (await mapping.for(repoPath)).jira?.intake ?? null);
+  const intake = new JiraIntake({ ...deps.intake, pipeline, sites, mapping, enabled, locks, repos: intakeRepos, ...now });
   const tasks = new JiraTasks({ sites, pipeline, mapping, locks, ...now });
   const issues = new JiraIssues({
     sites,

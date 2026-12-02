@@ -1,4 +1,5 @@
 // JiraTasks over several sites, with the pipeline in memory. The routes over one site are in adapters/http/jira.test.ts.
+import { mappedPolicies } from "../test/jira-mapped.ts";
 import { JiraSettings, type JiraLink, type TaskState } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
@@ -21,7 +22,8 @@ function wire(options: Record<string, FakeJiraOptions>, repos: Record<string, un
     return row;
   };
   const policies = { for: async () => ({ ...DEFAULT_POLICY, jira: { project: "PLAT", intake: null, on: {}, comments: "milestones" as const, fields: {}, branch: "{type}/{key}" } }) };
-  const mapping = new JiraMapping({ sites: set.sites, settings: () => JiraSettings.parse({ repos }), repoOf: async (p) => (p === "/r/app" ? "github.com/acme/app" : null), policies });
+  const tasksRepoOf = async (p: string) => (p === "/r/app" ? "github.com/acme/app" : null);
+  const mapping = new JiraMapping({ sites: set.sites, repoOf: tasksRepoOf, checkouts: async () => ["/r/app"], policies: mappedPolicies(policies, repos, tasksRepoOf) });
   const pipeline = {
     get: async (id: string) => rows.get(id)!,
     setJira: async (id: string, jira: JiraLink | null) => {

@@ -176,7 +176,7 @@ describe("the machine", () => {
     expect((await call("GET", "/jira/status")).body).toMatchObject({ configured: true, site: "https://other.atlassian.net" });
   });
 
-  it("has every Jira site, each read with its own secret at its own host, and settings/jira says which repository is whose", async () => {
+  it("has every Jira site, each read with its own secret at its own host, and a project's settings say which site is its", async () => {
     const { m, call, calls } = await machine(JIRA);
     await call("PUT", "/settings/credentials/env-jira", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: "acme-token-0123456789" });
     expect((await call("POST", "/settings/credentials", { kind: "jira", site: "beta.atlassian.net", email: "me@beta.com", token: "beta-token-0123456789" })).status).toBe(201);
@@ -193,9 +193,10 @@ describe("the machine", () => {
     const task = await m.pipeline.createTask({ title: "PLAT-1 Login", repoPath: "/r/a" });
     expect(task.jira).toBeNull();
     expect(await call("POST", `/tasks/${task.id}/jira`, { key: "PLAT-1" })).toMatchObject({ status: 409, body: { error: "site_required" } });
+    // A repository's Jira is its project's own settings (RFC 0015, B9): settings/jira takes no repos.
     const mapped = { values: { repos: { "github.com/acme/app": { site: "beta.atlassian.net", project: "OPS" } } } };
-    expect(await call("PATCH", "/settings/jira", mapped, { "if-match": String(m.settings.get("jira").rev) })).toMatchObject({ status: 200, body: mapped });
-    m.repoAddressOf = async () => "github.com/acme/app";
+    expect(await call("PATCH", "/settings/jira", mapped, { "if-match": String(m.settings.get("jira").rev) })).toMatchObject({ status: 400 });
+    await m.policies.settings.save(await m.policies.settings.keyOf("/r/a"), { jira: { site: "beta.atlassian.net", project: "OPS" } }, "person");
     expect((await m.pipeline.policyFor("/r/a")).jira).toMatchObject({ project: "OPS" });
     expect((await m.jira.forReview("/r/a"))?.site).toBe("beta.atlassian.net");
   });

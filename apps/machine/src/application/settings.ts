@@ -40,6 +40,8 @@ type Listener = (change: SettingsChange) => void | Promise<void>;
 /** One area as its domain reads and writes it, without going through HTTP. */
 export interface SettingsPort {
   read(): Promise<{ rev: number; enabled: boolean; values: unknown }>;
+  /** The values as they are stored, without the area's read over them (what an older machine kept that the schema drops). */
+  raw?(): Promise<Record<string, unknown>>;
   /** The machine's own write, taken only when the area is still at `rev`; false when it moved. */
   write(values: Record<string, unknown>, rev: number): Promise<boolean>;
   onChange(listener: () => void): () => void;
@@ -103,6 +105,7 @@ export class Settings {
   port(area: SettingsArea): SettingsPort {
     return {
       read: async () => this.get(area),
+      raw: async () => structuredClone(this.areas.get(area)?.values ?? {}),
       write: async (values, rev) => {
         try {
           await this.put(area, rev, { enabled: this.areas.get(area)?.enabled ?? null, values });

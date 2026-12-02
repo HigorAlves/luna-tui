@@ -8,7 +8,7 @@ import type { JiraCredential } from "../../application/jira-sites.ts";
 import type { NewTask } from "../../application/pipeline.ts";
 import { sameLink } from "../../domain/jira-link.ts";
 import { siteOfLink, siteOfSource } from "../../domain/jira-site.ts";
-import { DEFAULT_POLICY } from "../../domain/policy.ts";
+import { DEFAULT_POLICY, type JiraPolicy } from "../../domain/policy.ts";
 import type { EventRow, TaskRow } from "../../domain/task.ts";
 import { ACME, BETA, type FakeJira, WORKFLOW, fakeJira } from "../../test/jira.ts";
 import { jiraArea } from "./jira.ts";
@@ -18,6 +18,8 @@ const SECRET = ["tok", "en-", "9f8e7d6c5b4a"].join("");
 function wire() {
   let credentials: JiraCredential[] = [ACME].map((site) => ({ id: `c-${site}`, site, email: "me@acme.com", token: SECRET, cloudId: null, tokenExpiresAt: null }));
   const settings = { jira: { enabled: true, values: JiraSettings.parse({}) }, tickets: true };
+  // The project's own settings' jira block, as `PATCH /projects/{id}/settings` sets it.
+  const project: { jira: Partial<JiraPolicy> } = { jira: {} };
   const fakes: Record<string, FakeJira> = Object.fromEntries([ACME, BETA].map((site) => [site, fakeJira({ site: `https://${site}`, issues: [{ key: "PLAT-1" }], transitions: WORKFLOW })]));
   const connected: string[] = [];
   const rows = new Map<string, TaskRow>();
@@ -49,7 +51,7 @@ function wire() {
     settings: { jira: () => settings.jira, ticketsEnabled: () => settings.tickets },
     sends: memorySends(),
     pipeline,
-    policies: { for: async () => ({ ...DEFAULT_POLICY, jira: { project: "PLAT", intake: { jql: "project = PLAT", everySecs: 60 }, on: { implementing: "In Progress" }, comments: "none" as const, fields: {}, branch: "{type}/{key}" } }) },
+    policies: { for: async () => ({ ...DEFAULT_POLICY, jira: { project: "PLAT", intake: { jql: "project = PLAT", everySecs: 60 }, on: { implementing: "In Progress" }, comments: "none" as const, fields: {}, branch: "{type}/{key}", ...project.jira } }) },
     repos: { checkouts: async () => ["/r/app"], repoOf: async () => "github.com/acme/app", resolve: async () => "/r/app" },
     publish: { task: () => {}, changed: (site) => void changed.push(site) },
     intake: { triager: null },
@@ -63,7 +65,7 @@ function wire() {
     await new Promise((resolve) => setTimeout(resolve, 20));
     loop.stop();
   };
-  return { area, settings, fakes, connected, rows, changed, noted, run, setCredentials: (sites: string[]) => (credentials = sites.map((site) => ({ id: `c-${site}`, site, email: "me@acme.com", token: SECRET, cloudId: null, tokenExpiresAt: null }))) };
+  return { area, settings, project, fakes, connected, rows, changed, noted, run, setCredentials: (sites: string[]) => (credentials = sites.map((site) => ({ id: `c-${site}`, site, email: "me@acme.com", token: SECRET, cloudId: null, tokenExpiresAt: null }))) };
 }
 
 describe("the Jira area", () => {
@@ -103,11 +105,11 @@ describe("the Jira area", () => {
     expect(fakes[ACME]!.issues.get("PLAT-1")!.status).toBe("In Progress");
   });
 
-  it("holds the sync, the create and the intake to the settings' mapping, as it is at that moment", async () => {
-    const { area, settings, setCredentials, fakes } = wire();
+  it("holds the sync, the create and the intake to the project's jira settings, as they are at that moment", async () => {
+    const { area, project, setCredentials, fakes } = wire();
     setCredentials([ACME, BETA]);
     expect((await area.mapping.siteOf("/r/app")).site).toBeNull();
-    settings.jira = { enabled: true, values: JiraSettings.parse({ repos: { "github.com/acme/app": { site: BETA, project: "OPS", on: { implementing: "" } } } }) };
+    project.jira = { site: BETA, project: "OPS", on: {} };
     expect((await area.forReview("/r/app"))?.site).toBe(BETA);
     expect((await area.mapping.for("/r/app")).jira).toMatchObject({ project: "OPS", on: {} });
     void fakes;

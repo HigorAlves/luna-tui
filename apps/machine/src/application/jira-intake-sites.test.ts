@@ -1,4 +1,5 @@
 // JiraIntake over several sites, with the pipeline in memory. One site's behaviour on the real store is in jira-intake.test.ts.
+import { mappedPolicies } from "../test/jira-mapped.ts";
 import { JiraSettings, type TaskSource, type TaskState } from "@hardness/contracts";
 import { describe, expect, it, vi } from "vitest";
 
@@ -18,7 +19,7 @@ function wire(over: { options?: Record<string, FakeJiraOptions>; repos?: Record<
   let now = new Date("2026-12-01T12:00:00Z");
   const set = siteSet(over.options ?? { [ACME]: { issues: [{ key: "PLAT-1", summary: "acme secret" }], me: { accountId: "ME-A", displayName: "A", email: null, timeZone: null } }, [BETA]: { issues: [{ key: "PLAT-1", summary: "beta secret" }], me: { accountId: "ME-B", displayName: "B", email: null, timeZone: null } } }, () => now);
   const policies = { for: async () => ({ ...DEFAULT_POLICY, jira: { project: "PLAT", intake: { jql: "project = PLAT", everySecs: 60 }, on: {}, comments: "milestones" as const, fields: {}, branch: "{type}/{key}" } }) };
-  const mapping = new JiraMapping({ sites: set.sites, settings: () => JiraSettings.parse({ repos: over.repos ?? MAPPED }), repoOf: async (p) => REPOS[p] ?? null, policies });
+  const mapping = new JiraMapping({ sites: set.sites, repoOf: async (p) => REPOS[p] ?? null, policies: mappedPolicies(policies, over.repos ?? MAPPED, async (p) => REPOS[p] ?? null) });
   const rows: TaskRow[] = [];
   const pipeline = {
     createTask: async (input: NewTask) => {
