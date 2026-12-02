@@ -530,7 +530,7 @@ describe("a card and the switches", () => {
 describe("the inbox, the floor and the jobs", () => {
   it("every area is mounted, each with routes of its own or loops", async () => {
     const { m } = await machine();
-    expect(m.areas.map((area) => area.id)).toEqual(["settings", "stream", "github", "jira", "slack", "inbox", "ops", "tickets"]);
+    expect(m.areas.map((area) => area.id)).toEqual(["settings", "stream", "github", "jira", "slack", "inbox", "ops", "projects", "tickets"]);
   });
 
   it("are served over the machine's own parts, with what a ticket can be asked, and name a repository by its name", async () => {

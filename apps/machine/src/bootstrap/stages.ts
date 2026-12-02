@@ -52,7 +52,7 @@ import { ensureGraphReady } from "../application/graph-ready.ts";
 import { type RepoImageEvent, repoImages as makeRepoImages } from "../application/repo-images.ts";
 import { type RepoImageSource, repoImageSource } from "../application/repo-image-source.ts";
 import { homedir } from "node:os";
-import { repoSecrets } from "../adapters/credentials/repo-secrets.ts";
+import { machineProjectSecrets } from "../adapters/credentials/project-secrets.ts";
 import { PACKAGE_MANAGER_CONFIG, configFilesChanged } from "../application/install.ts";
 import { InstallFailedError, type InstallInput, type InstallOutcome, ensureInstalled } from "../application/install.ts";
 import { checkGit, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "../adapters/git/helper.ts";
@@ -266,7 +266,8 @@ export async function buildRealStages(
     onEvent: (event) => imageEvents.sink(event),
   });
   const egress = buildEgress(config, policies);
-  const secrets = repoSecrets({ home: homedir() });
+  // A project's secrets: the machine's store (set from Luna), the owner's old files imported once.
+  const secrets = machineProjectSecrets(config.credentialsDir, (repoPath) => policies.settings.keyOf(repoPath), homedir());
   // The secret files of a check, a seed, a deploy and the app live under the state dir (the host daemon mounts them, also when the machine is a container); a killed machine leaves none behind.
   setSecretsRoot(join(config.stateDir, "run-secrets"));
   // What the Docker host has, read once: no container is asked for more than it can give (docker.ts `sandboxLimits`). Unread, every size stays as asked.

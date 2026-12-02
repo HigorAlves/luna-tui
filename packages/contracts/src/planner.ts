@@ -1,6 +1,7 @@
 // The planner in the backend (RFC 0015): a ticket's own plan fields, and the entities around it.
 import { z } from "zod";
 import { ENTITY_NAMES, type EntityName } from "./stream.ts";
+import { ClientData } from "./projects.ts";
 
 import { RepoAddress } from "./session.ts";
 
@@ -97,6 +98,8 @@ export const PLANNER_FIELDS = {
     archived: z.boolean().default(false),
     /** Read-only here: `PUT /budgets/project/{id}` is its only writer. */
     budgetUsd: z.null().default(null),
+    /** Luna's own data for the project (its choices for the sessions it starts), stored and never read by the machine (RFC 0015, B9, Addendum 1). */
+    client: ClientData.nullable().default(null),
   }),
   label: z.strictObject({ name, hue: hue.default(0), excludedFromCapacity: z.boolean().default(false) }),
   template: z.strictObject({

@@ -117,7 +117,7 @@ export function checkLunaConfigText(text: string): ConfigCheck {
 }
 
 /** The dotted paths of keys in `raw` the parsed config dropped. With no parsed config (the schema refused it), only unknown top-level keys. */
-function unknownKeysOf(raw: unknown, parsed: unknown): string[] {
+export function unknownKeysOf(raw: unknown, parsed: unknown): string[] {
   const out: string[] = [];
   const top = new Set(Object.keys(LunaConfig.shape));
   const walk = (a: unknown, b: unknown, path: string): void => {

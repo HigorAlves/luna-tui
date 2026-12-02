@@ -14,8 +14,8 @@ const CAP = 64 * 1024;
 const MIN_LENGTH = 8;
 
 /** Every secret the owner keeps for a repository, whatever asked for it: what its logs are cleaned of. */
-export async function everyRepoSecret(store: SecretStore, repoPath: string): Promise<Record<string, string>> {
-  const names = (await readdir(store.folder(repoPath)).catch(() => [] as string[])).filter((name) => secretNameProblem(name) === null);
+export async function everyRepoSecret(store: SecretStore & { names?(repoPath: string): Promise<string[]> }, repoPath: string): Promise<Record<string, string>> {
+  const names = (store.names ? await store.names(repoPath) : await readdir(store.folder(repoPath)).catch(() => [] as string[])).filter((name) => secretNameProblem(name) === null);
   return (await store.load(repoPath, names)).values;
 }
 

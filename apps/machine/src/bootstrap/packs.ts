@@ -1,7 +1,7 @@
 // Packs on demand, and the decisions of the stages bound to them.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { repoSecrets } from "../adapters/credentials/repo-secrets.ts";
+import { machineProjectSecrets } from "../adapters/credentials/project-secrets.ts";
 import { imageExists } from "../adapters/docker/docker.ts";
 import { readCopy } from "../adapters/git/clone.ts";
 import { PgPackRunStore } from "../adapters/persistence/pack-run-store.ts";
@@ -29,7 +29,7 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
     mcpFor: mcpClients.mcpFor,
     mcpUntrusted: config.mcp.untrusted,
     ...(qaImageReady ? { qaImage: config.runnerQaImage } : {}),
-    qaSecrets: repoSecrets({ home: homedir() }),
+    qaSecrets: machineProjectSecrets(config.credentialsDir, (repoPath) => policies.settings.keyOf(repoPath), homedir()),
     ...(config.egress.enabled && agentDeps?.egress ? { egress: agentDeps.egress } : {}),
     credentials,
     // A run that reads a repo (ticket_chat) gets a throwaway copy of its tracked files, never the checkout.

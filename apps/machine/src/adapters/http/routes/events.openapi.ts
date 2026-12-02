@@ -65,6 +65,7 @@ export const StreamMessageSchema = z
     z.object({ type: z.literal("credentials.changed"), id: z.string() }),
     z.object({ type: z.literal("budgets.changed"), scope: z.enum(["ticket", "project", "day", "repo"]), id: z.string() }),
     z.object({ type: z.literal("job.changed"), id: z.string(), state: z.enum(["queued", "running", "done", "failed", "cancelled"]) }),
+    z.object({ type: z.literal("project.changed"), id: z.string() }),
   ])
   .openapi("StreamMessage", { description: "One Server-Sent Event's `data:`, as JSON; the event's `event:` is its `type`. `ready` and `ping` events carry `{}` and are not StreamMessages." });
 expectSame<Same<z.infer<typeof StreamMessageSchema>, StreamMessage>>();
