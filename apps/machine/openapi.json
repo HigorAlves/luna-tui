@@ -7888,13 +7888,17 @@
                     "string",
                     "null"
                   ]
+                },
+                "needsReason": {
+                  "type": "boolean"
                 }
               },
               "required": [
                 "id",
                 "allowed",
                 "reason",
-                "confirm"
+                "confirm",
+                "needsReason"
               ]
             }
           },
