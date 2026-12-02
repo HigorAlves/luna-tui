@@ -2673,6 +2673,29 @@ describe("test_change undoes verifying's tests", () => {
     expect((await pipeline.events(task.id)).map((e) => e.kind)).toContain("tests.reverted");
   });
 
+  it("reverts verifying's tests once: a second test change after the re-plan does not revert them again, nor escalate on git's \"nothing to commit\"", async () => {
+    const reverted: string[] = [];
+    pipeline = new Pipeline(db, stubs.runnerFor, {
+      inline: true, policies: previewOn, hasConfig: () => true,
+      revertCommit: async (_worktree, sha) => {
+        if (reverted.includes(sha)) throw new Error("git revert failed: nothing to commit, working tree clean");
+        reverted.push(sha);
+      },
+    });
+    stubs.plan(
+      "implementing",
+      { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } },
+      { outcome: "test_change", detail: { request: "web/cart.test.ts asserts the old path" } },
+      { outcome: "test_change", detail: { request: "web/cart.test.ts still asserts the old path" } },
+    );
+    stubs.plan("verifying", { outcome: "fail", run: { inputCommit: "aaa", outputCommit: "bbb" }, detail: { findings: [] } });
+    const task = await newTask();
+    expect((await startAndApprove(task.id)).state).toBe("awaiting_approval");
+    const again = await pipeline.decide(task.id, "approved");
+    expect(again.state).toBe("awaiting_approval");
+    expect(reverted).toEqual(["bbb"]);
+  });
+
   it("escalates when the revert fails, instead of sending the task round a loop it cannot win", async () => {
     pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => { throw new Error("conflict in test/cart.test.js"); } });
     stubs.plan(

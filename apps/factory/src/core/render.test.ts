@@ -104,13 +104,26 @@ describe("renderPrompt", () => {
     "skills: {{skills}}",
   ].join("\n");
 
+  it("marks only the newest decision as the one this run answers: an older gate's instruction was for a run that already happened", () => {
+    // A card told at one gate to "end this run with a test_change request" asked for the same test change again after a person had approved it.
+    const decisions = [
+      { at: "escalated", decision: "approved", reason: "end this run with a test_change request for a.test.ts", answers: {} },
+      { at: "awaiting_approval", decision: "approved", reason: null, answers: {} },
+    ];
+    const prompt = renderPrompt({ pack: PACKS.implementing, input: { ...input, decisions } as never, template, projectContext: null });
+    expect(prompt).toContain("- approved at escalated (earlier, for a run that already happened): end this run with a test_change request for a.test.ts");
+    expect(prompt).toContain("- approved at awaiting_approval (the latest: this run answers it): (none)");
+    const one = renderPrompt({ pack: PACKS.implementing, input: { ...input, decisions: [decisions[0]!] } as never, template, projectContext: null });
+    expect(one).toContain("- approved at escalated: end this run");
+  });
+
   it("fills every placeholder, keeping user text verbatim (slashes and ampersands included)", () => {
     const prompt = renderPrompt({ pack: PACKS.implementing, input, template, projectContext: "Rules here" });
     expect(prompt).toContain("# implementer attempt 2 on task/t1-fix");
     expect(prompt).toContain("Fix the bug: It breaks & crashes");
     expect(prompt).toContain("- no crash\n- a/b");
     expect(prompt).toContain("1. s1 (~10 LOC; touches a.ts): ok");
-    expect(prompt).toContain('- answered at triage: {"Q":"A"}\n- approved at awaiting_approval: go');
+    expect(prompt).toContain('- answered at triage (earlier, for a run that already happened): {"Q":"A"}\n- approved at awaiting_approval (the latest: this run answers it): go');
     expect(prompt).toContain("- bug a.ts:3 null deref");
     expect(prompt).toContain("- t (criterion: c1): run it");
     expect(prompt).toContain("context: Rules here");

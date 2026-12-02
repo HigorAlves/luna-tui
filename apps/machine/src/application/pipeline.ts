@@ -3716,6 +3716,9 @@ export class Pipeline {
     const verifying = runs.filter((r) => r.stage === "verifying" && r.outputCommit && r.outputCommit !== r.inputCommit).at(-1);
     const task = await this.store.getTask(id);
     if (!verifying?.outputCommit || !task?.worktreePath) return null;
+    // Reverted already, on an earlier test change of the same card: a second revert has nothing to undo (git answers "nothing to commit").
+    const commit = verifying.outputCommit;
+    if ((await this.events(id)).some((e) => e.kind === "tests.reverted" && e.payload.commit === commit)) return null;
     try {
       await this.revertCommit(task.worktreePath, verifying.outputCommit);
       await this.log(id, "tests.reverted", { commit: verifying.outputCommit, stageRunId: verifying.id });
