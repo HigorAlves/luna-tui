@@ -7,9 +7,6 @@ import { messageOf } from "../github.ts";
 import { BY_HAND, awaitingAnswer, noReplyReason } from "./review-answers.ts";
 import { type FixDeps, escalated, fixRound } from "./ship-fixes.ts";
 import { prOf } from "./pr-review.ts";
-import { followUp, type FollowedUp } from "./thread-followup.ts";
-
-export { type FollowedUp, followUp };
 
 export function prAddressRunner(deps: FixDeps): StageRunner {
   const { github } = deps;

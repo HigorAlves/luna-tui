@@ -6,7 +6,8 @@ import type { ExecResult } from "../../adapters/process/exec.ts";
 import type { TaskRow } from "../../domain/task.ts";
 import { fakeGitHub } from "../../test/github.ts";
 import type { StageContext, StageResult } from "../ports.ts";
-import { followUp, prAddressRunner } from "./pr-address.ts";
+import { prAddressRunner } from "./pr-address.ts";
+import { followUp } from "./thread-followup.ts";
 
 const ok = (stdout = ""): ExecResult => ({ code: 0, stdout, stderr: "" });
 const bad = (stderr: string): ExecResult => ({ code: 1, stdout: "", stderr });

@@ -36,7 +36,7 @@ import { publishAndReady } from "../evidence-publish.ts";
 import { touchesRenderedSurface } from "../../domain/evidence-stale.ts";
 import { branchDiffStat, changedPaths } from "../../adapters/git/worktree.ts";
 import { pushBranch } from "./deliver.ts";
-import { followUp } from "./pr-address.ts";
+import { followUp } from "./thread-followup.ts";
 import { gatherPr } from "./pr-review.ts";
 
 export { REPLY_CAP, carriesSecret, postable } from "../../domain/postable.ts";

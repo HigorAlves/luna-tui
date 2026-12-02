@@ -6,7 +6,7 @@
 // here; acting on them is the maintenance loop's.
 import { shipSla, quietDays } from "../../domain/ship-sla.ts";
 import { viewSnapshot } from "../ship-view.ts";
-import { BY_HAND, TRUSTED, awaitingAnswer, noReplyReason } from "./review-answers.ts";
+import { BY_HAND, TRUSTED, awaitingAnswer, isTrustedComment, noReplyReason } from "./review-answers.ts";
 import { PrReplyAnswer, type EvidencePack, type Risk, type ShipContext, type ShipEventClass, type TaskState, eventClassOf } from "@hardness/contracts";
 
 import { HOST_GIT, type RebaseResult, isBranchName, leaveStack, rebaseOntoBase, rebaseOntoDefault, stackOf, unstack as hostUnstack, forgetBase } from "../../adapters/git/worktree.ts";
@@ -420,7 +420,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       found ??= { id: a.id, path: null, line: null, comments: [{ author: a.actor ?? "ghost", body: a.body, at: a.at, association: a.association }] };
       // Only the repository's own people (and the machine's own replies) can instruct: a comment from anyone else, or with an association GitHub did
       // not give, never reaches the fix agent or the re-plan, and reaches the reader and the decisions only inside a block marked as untrusted data.
-      const trustedComment = (c: { author: string; association?: string | null }) => c.author.toLowerCase() === mine || TRUSTED.has(c.association ?? "");
+      const trustedComment = (c: { author: string; association?: string | null }) => isTrustedComment(c, mine);
       const instructable = { ...found, comments: found.comments.filter(trustedComment) };
       const thread: Thread = { id: found.id, path: found.path, line: found.line, comments: instructable.comments.slice(-50).map((c) => ({ author: c.author, body: c.body.slice(0, 4000), at: c.at })) };
       const shown: Thread = {
