@@ -1,10 +1,7 @@
 // The Jira area over the machine's parts. Built right after the pipeline, whose events its sync answers; what is built later is read as it is called.
-import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
-
 import { toTask } from "../adapters/http/serialize.ts";
 import { createJira } from "../adapters/jira/rest.ts";
-import { reposUnder } from "../application/jira-intake.ts";
+import { intakeCandidates } from "../application/jira-intake.ts";
 import type { JiraCredential } from "../application/jira-sites.ts";
 import { keptSends } from "../application/jira-sends-kept.ts";
 import { mainSecret } from "../application/service-credentials.ts";
@@ -37,11 +34,11 @@ export function buildJira(m: Machine): JiraArea {
     pipeline: m.pipeline,
     policies,
     repos: {
-      // The repo map, the repos dir, and the repos of existing tasks.
+      // The projects whose settings ask for a Jira intake: every checkout the machine knows (the repo map, its links, the repos dir) and the repos of existing tasks.
       checkouts: async () => {
-        const paths = [...Object.values(config.repoMap), ...(await reposUnder(config.reposDir, { readdir, exists: existsSync }))];
+        const paths = [...(await repoMap.checkouts())];
         for (const task of await m.pipeline.list()) if (task.repoPath) paths.push(task.repoPath);
-        return [...new Set(paths)];
+        return intakeCandidates(paths, async (repoPath) => (await m.jira.mapping.for(repoPath)).jira?.intake ?? null);
       },
       repoOf: (repoPath) => m.repoAddressOf(repoPath),
       resolve: (repo) => m.checkoutOf(repo),

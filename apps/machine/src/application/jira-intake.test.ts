@@ -7,7 +7,7 @@ import { DEFAULT_POLICY, type JiraPolicy } from "../domain/policy.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { fakeJira, issueOf, intakeOn } from "../test/jira.ts";
 import type { JiraIssue } from "./jira.ts";
-import { JiraIntake, briefComment, reposUnder } from "./jira-intake.ts";
+import { JiraIntake, briefComment, intakeCandidates } from "./jira-intake.ts";
 import { Pipeline } from "./pipeline.ts";
 import { StubStages } from "./stages/stubs.ts";
 
@@ -233,10 +233,13 @@ describe("JiraIntake", () => {
     expect(jira.comments).toEqual({});
   });
 
-  it("finds the checkouts under the repos dir that carry a luna.yaml, and words the brief without questions from the reason", async () => {
-    const repos = await reposUnder("/Users/me/Developer/", { readdir: async () => ["a", "b", "c"], exists: (p) => p === "/Users/me/Developer/a/luna.yaml" || p === "/Users/me/Developer/c/luna.yaml" });
-    expect(repos).toEqual(["/Users/me/Developer/a", "/Users/me/Developer/c"]);
-    expect(await reposUnder("/nope", { readdir: async () => { throw new Error("ENOENT"); }, exists: () => true })).toEqual([]);
+  it("takes in for the projects whose settings ask for a Jira intake, each checkout once, and words the brief without questions from the reason", async () => {
+    const intakeOf: Record<string, { jql: string } | null> = { "/r/a": { jql: "project = A" }, "/r/b": null, "/r/c": { jql: "project = C" } };
+    const repos = await intakeCandidates(["/r/a", "/r/b", "/r/c", "/r/a", "/r/gone"], async (path) => {
+      if (path === "/r/gone") throw new Error("no such checkout");
+      return intakeOf[path] ?? null;
+    });
+    expect(repos).toEqual(["/r/a", "/r/c"]);
     expect(briefComment({ verdict: "needs_brief", reason: "the issue names a service this repo does not have" })).toContain("- the issue names a service this repo does not have");
   });
 });
