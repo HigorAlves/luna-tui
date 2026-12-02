@@ -535,7 +535,7 @@ export class Pipeline {
   private maxConcurrentTasks: number;
   /** Taking no new work: running stages finish, the queue waits. `drain()` / `resumeClaims()`. */
   private draining = false;
-  private readonly maxPerRepo: number | null;
+  private maxPerRepo: number | null;
   private readonly maxPerStage: Record<string, number>;
   private readonly containerRunning: (name: string) => Promise<boolean>;
   private readonly removeContainer: (name: string) => Promise<void>;
@@ -558,7 +558,7 @@ export class Pipeline {
   private readonly owners: PipelineOptions["owners"];
   private readonly truth: DecisionTruth | undefined;
   private readonly shipGateProbe: PipelineOptions["shipGateProbe"];
-  private readonly shipProbeMs: number | null;
+  private shipProbeMs: number | null;
   readonly budget: Required<Budget>;
   private readonly restartPolicy: RestartPolicy;
   private readonly policies: Pick<PolicyStore, "for">;
@@ -1036,6 +1036,16 @@ export class Pipeline {
     this.draining = false;
     void this.fillSlots().catch((error: unknown) => console.error("could not fill slots after resume", error));
     return this.slots;
+  }
+
+  /** The machine-wide cap per repository, the task and day ceilings and the ship watch's interval, as settings/machine says them now (RFC 0015, B9): read
+   *  at the next claim, the next spend check and the next look, with no restart. */
+  setLimits(limits: { maxPerRepo: number | null; taskUsd: number | null; dailyUsd: number | null; shipProbeMs?: number | null }): void {
+    this.maxPerRepo = limits.maxPerRepo;
+    this.budget.taskUsd = limits.taskUsd;
+    this.budget.dailyUsd = limits.dailyUsd;
+    if (limits.shipProbeMs !== undefined && this.shipGateProbe) this.shipProbeMs = limits.shipProbeMs;
+    void this.fillSlots().catch((error: unknown) => console.error("could not fill slots after a change of limits", error));
   }
 
   /** Resizes the pool at run time; a bigger one fills from the queue at once, a smaller one

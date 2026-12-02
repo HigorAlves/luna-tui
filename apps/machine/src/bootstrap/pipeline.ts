@@ -202,7 +202,22 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   /** Moves the linked Jira issue as the task moves, and everything else of Jira. */
   m.jira = buildJira(m);
   /** The ticket clocks, computed whenever a task is serialized. */
-  m.slaClocks = new SlaClocks({ pipeline: m.pipeline, defaults: { gate: config.sla.gateSecs, cycle: config.sla.cycleSecs } });
+  // Read at each use: settings/machine may change them.
+  const slaDefaults = {
+    get gate() {
+      return config.sla.gateSecs;
+    },
+    get cycle() {
+      return config.sla.cycleSecs;
+    },
+  };
+  m.slaClocks = new SlaClocks({ pipeline: m.pipeline, defaults: slaDefaults });
+  // settings/machine changed (its values are already over the config, `live.ts`): the slots and the ceilings take them at once.
+  m.settings.onChange(({ area }) => {
+    if (area !== "machine") return;
+    m.pipeline.setSlots(config.maxConcurrentTasks);
+    m.pipeline.setLimits({ maxPerRepo: config.maxPerRepo, taskUsd: config.taskBudgetUsd, dailyUsd: config.dailyBudgetUsd, shipProbeMs: config.shipPoll.intervalMs });
+  });
   const recovered = await m.pipeline.recover();
   if (recovered > 0) console.log(`escalated ${recovered} task(s) left mid-stage by the last run`);
   m.pipeline.startSupervisor(SUPERVISOR_MS);

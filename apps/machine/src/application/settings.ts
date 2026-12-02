@@ -20,6 +20,8 @@ export interface AreaValues {
   patch(current: Record<string, unknown>, part: unknown): Record<string, unknown>;
   /** What a GET shows for what is stored: the defaults filled in. */
   read?(stored: Record<string, unknown>): Record<string, unknown>;
+  /** What a GET adds beside the values, read-only (`settings/machine`'s structural settings). */
+  fixed?(): NonNullable<AreaSettings["fixed"]>;
 }
 const NO_VALUES: AreaValues = { patch: (current, part) => ({ ...current, ...z.object({}).strict().parse(part) }) };
 
@@ -90,8 +92,9 @@ export class Settings {
   get(area: SettingsArea): AreaSettings {
     const kept = this.areas.get(area) ?? undecided(area);
     const stored: AreaSettings = { ...kept, enabled: kept.enabled ?? false, decided: kept.enabled !== null };
-    const read = this.shapes.get(area)?.read;
-    return read ? { ...stored, values: read(stored.values) } : stored;
+    const shape = this.shapes.get(area);
+    const values = shape?.read ? shape.read(stored.values) : stored.values;
+    return { ...stored, values, ...(shape?.fixed ? { fixed: shape.fixed() } : {}) };
   }
 
   async patch(area: SettingsArea, rev: number, part: { enabled?: boolean | undefined; values?: unknown }): Promise<AreaSettings> {

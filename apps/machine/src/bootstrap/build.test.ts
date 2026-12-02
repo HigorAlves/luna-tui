@@ -261,6 +261,18 @@ describe("the machine", () => {
     await vi.waitFor(() => expect(domains.running().slack.sort()).toEqual(["T2", "T3"]));
   });
 
+  it("applies settings/machine at once: the environment's values are the first ones, and a change of concurrency, ceilings and clocks takes effect with no restart", async () => {
+    const { m, call } = await machine({ MACHINE_MAX_CONCURRENT: "2", MACHINE_TASK_BUDGET_USD: "4" });
+    expect(m.settings.get("machine")).toMatchObject({ enabled: true, decided: true, values: { maxConcurrent: 2, taskBudgetUsd: 4 } });
+    expect(m.pipeline.slots.max).toBe(2);
+    const changed = await call("PATCH", "/settings/machine", { values: { maxConcurrent: 5, maxPerRepo: 1, taskBudgetUsd: 3, dayBudgetUsd: 9, sla: { gate: "4h" }, intervals: { graphMinutes: null } } }, { "if-match": String(m.settings.get("machine").rev) });
+    expect(changed).toMatchObject({ status: 200, body: { values: { maxConcurrent: 5 }, fixed: expect.arrayContaining([{ name: "DATABASE_URL", value: null, restart: true }]) as never } });
+    expect(m.pipeline.slots.max).toBe(5);
+    expect(m.pipeline.budget).toEqual({ taskUsd: 3, dailyUsd: 9 });
+    expect(m.config).toMatchObject({ maxPerRepo: 1, graphIntervalSecs: null, sla: { gateSecs: 14_400 } });
+    expect((await call("PATCH", "/settings/machine", { values: { maxConcurrent: 0 } }, { "if-match": String(m.settings.get("machine").rev) })).status).toBe(400);
+  });
+
   it("says why to a click that needs a workspace which Slack did not name", async () => {
     const { m, call } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-silent-0123456789" });
     await call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(m.settings.get("slack").rev) });

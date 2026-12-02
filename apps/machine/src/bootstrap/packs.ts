@@ -35,7 +35,13 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
     // A run that reads a repo (ticket_chat) gets a throwaway copy of its tracked files, never the checkout.
     copyRepo: readCopy,
     store: new PgPackRunStore(db),
-    budget: { dailyUsd: m.pipeline.budget.dailyUsd, spentTodayUsd: () => m.pipeline.spentTodayUsd() },
+    // Read at each use: settings/machine may change the day's ceiling.
+    budget: {
+      get dailyUsd() {
+        return m.pipeline.budget.dailyUsd;
+      },
+      spentTodayUsd: () => m.pipeline.spentTodayUsd(),
+    },
     engineBudgets,
     telemetry,
     decisions: decisionLog,

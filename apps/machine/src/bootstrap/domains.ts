@@ -22,17 +22,31 @@ const poller = <T extends { start(): void; stop(): void; settled(): Promise<void
   ...(ready ? { ready } : {}),
 });
 
-function githubLoops(m: Machine): DomainLoop[] {
+function githubLoops(m: Machine): { loops: DomainLoop[]; intake: GitHubIntake } {
   const { config, pulls, prWatch, github, repoMap, classifier, ticketMachine, policies } = m;
-  const { repos, intervalMs, label } = config.githubPoll;
-  const intake = new GitHubIntake({ pipeline: m.pipeline, github, repos, label, intervalMs, resolveRepo: (repo) => repoMap.resolve(repo), classifier, tickets: ticketMachine, ticketsAuto: async (repoPath) => (await policies.for(repoPath)).factory.tickets.auto === "on" });
-  return [
+  // The repositories, the label and the interval are read at each use: settings/machine may change them (the intake starts again for a new interval).
+  const poll = config.githubPoll;
+  const intake = new GitHubIntake({
+    pipeline: m.pipeline,
+    github,
+    get repos() {
+      return poll.repos;
+    },
+    get label() {
+      return poll.label;
+    },
+    get intervalMs() {
+      return poll.intervalMs;
+    },
+    resolveRepo: (repo) => repoMap.resolve(repo), classifier, tickets: ticketMachine, ticketsAuto: async (repoPath) => (await policies.for(repoPath)).factory.tickets.auto === "on" });
+  const loops = [
     // With no credential the list says so: it is polled all the same.
     poller("pull requests", pulls, () => config.githubPrs.enabled),
     // A card that watches its PR needs no PR inbox: `MACHINE_GITHUB_PRS=off` leaves it on.
     poller("PR watch", prWatch, () => m.live.has("github")),
-    poller("issue intake", intake, () => repos.length > 0 && m.live.has("github")),
+    poller("issue intake", intake, () => poll.repos.length > 0 && m.live.has("github")),
   ];
+  return { loops, intake };
 }
 
 /** The linked issues' watch and each repository's intake, over every site; the sync goes by settings/tickets (`areas/index.ts`). */
@@ -45,7 +59,7 @@ function jiraLoops(m: Machine): DomainLoop[] {
 /** Built before the API serves, so a change that comes with its first request is not missed. */
 export function buildDomains(m: Machine): { start: () => Promise<void>; stop: () => Promise<void>; running: () => Record<CredentialKind, string[]> } {
   const of = (kind: CredentialKind, loops: DomainLoop[]) => new DomainLoops({ name: kind, enabled: () => m.settings.enabled(kind), loops });
-  const github = githubLoops(m);
+  const { loops: github, intake } = githubLoops(m);
   const loops = { github: of("github", github), jira: of("jira", jiraLoops(m)), slack: of("slack", []) };
   const apply = (kind: CredentialKind) => {
     m.live.apply(kind);
@@ -89,6 +103,16 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
     for (const loop of github) loop.fence?.renew();
     void loops.github.swap(() => apply("github")).catch((error: unknown) => console.warn("github: the loops did not start again after a choice of account", error));
   });
+  // settings/machine changed: a new intake interval starts the intake again, and the loops that need repositories start or stop with them.
+  let intakeEvery = m.config.githubPoll.intervalMs;
+  const offMachine = m.settings.onChange(async ({ area }) => {
+    if (area !== "machine") return;
+    if (m.config.githubPoll.intervalMs !== intakeEvery) {
+      intakeEvery = m.config.githubPoll.intervalMs;
+      intake.restart();
+    }
+    await loops.github.reconcile();
+  });
   const all = Object.entries(loops);
   return {
     start: async () => {
@@ -108,6 +132,7 @@ export function buildDomains(m: Machine): { start: () => Promise<void>; stop: ()
       off();
       offTickets();
       offPicks();
+      offMachine();
       await Promise.all(all.map(([, domain]) => domain.close()));
     },
   };

@@ -26,7 +26,9 @@ export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" 
   const ticketMachine = new TicketMachine({
     store: new PgTicketStore(db),
     port: (tool, site) => (tool === "jira" ? m.jira.ticketsPort(site) : new GitHubTickets(github)),
-    intakeLabel: config.githubPoll.label,
+    get intakeLabel() {
+      return config.githubPoll.label;
+    },
     candidates: (ticket, repoPath) => m.pipeline.ticketCandidates(repoPath, ticketSource(ticket)),
     association: (slug, number) => github.issueAssociation(slug, number),
     record: (id, kind, payload) => m.pipeline.record(id, kind, payload),

@@ -75,6 +75,13 @@ export class GitHubIntake {
     this.timer.unref();
   }
 
+  /** Starts again on the interval as it is now, when it runs; a stopped intake stays stopped. */
+  restart(): void {
+    if (!this.timer) return;
+    this.stop();
+    this.start();
+  }
+
   stop(): void {
     this.fence.renew();
     if (this.timer) clearInterval(this.timer);

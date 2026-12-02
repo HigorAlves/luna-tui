@@ -184,3 +184,4 @@ export const RUN_OR_GATE: ReadonlySet<TaskState> = new Set(["awaiting_ship", "re
 export const waitsOnPerson = (state: TaskState, gateOpen: boolean): boolean => (RUN_OR_GATE.has(state) ? gateOpen : WAITING_ON_USER.has(state));
 export { JiraSiteText, jiraSiteOf } from "./jira-site.ts";
 export * from "./projects.ts";
+export * from "./machine-settings.ts";

@@ -18,7 +18,10 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
     github,
     accounts: () => m.live.routed.accounts(),
     routing: () => m.live.routed.routing(),
-    intervalMs: config.githubPrs.intervalMs,
+    // Read at each poll: settings/machine may change it.
+    get intervalMs() {
+      return config.githubPrs.intervalMs;
+    },
     allIntervalMs: config.githubPrs.allIntervalMs,
     resolveRepo: (repo) => repoMap.resolve(repo),
     rememberRepo: (repo, path) => repoMap.remember(repo, path),
@@ -50,7 +53,9 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
   /** Cards at `pr_watch` wait for their PR's merge or close; this loop reads each PR on the poller's interval and moves the card. */
   const prWatch = new PrWatch({
     github,
-    intervalMs: config.githubPrs.intervalMs,
+    get intervalMs() {
+      return config.githubPrs.intervalMs;
+    },
     watching: async () =>
       (await m.pipeline.watching()).flatMap((task) =>
         task.source?.kind === "github_pr" ? [{ id: task.id, route: task.route, repoPath: task.repoPath, source: { repo: task.source.repo, number: task.source.number }, since: task.stateSince ?? task.updatedAt, ...(task.retries.watchKey ? { watchKey: task.retries.watchKey } : {}) }] : [],
