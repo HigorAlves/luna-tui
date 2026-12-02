@@ -103,8 +103,13 @@ describe("the project is a planner field and nothing else", () => {
     const plannedAfter = await w.task(planned.id);
     expect(planned.projectId).not.toBeNull();
     expect(bare.projectId).toBeNull();
+    // What derives from the project (its name and the ticket's identifier) is the only other difference.
+    expect(planned.projectRef).toMatchObject({ id: planned.projectId });
+    expect(planned.identifier).toMatch(/^[A-Z0-9]+-1$/);
+    expect(bare.projectRef).toBeNull();
+    expect(bare.identifier).toBeNull();
     const plain = (task: Record<string, unknown>, id: string) => {
-      const { id: _id, projectId: _p, number: _n, seq: _s, createdAt: _c, updatedAt: _u, ...rest } = task;
+      const { id: _id, projectId: _p, number: _n, identifier: _i, projectRef: _r, seq: _s, createdAt: _c, updatedAt: _u, ...rest } = task;
       return JSON.parse(JSON.stringify(rest).replaceAll(id, "ID").replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "UUID").replace(/"(\w*[Aa]t|\w*Since)":"[^"]*"/g, '"$1":"T"').replace(/"(seq|workedMs)":\d+/g, '"$1":0'));
     };
     expect([plannedMove.status, plannedMove.body.error]).toEqual([bareMove.status, bareMove.body.error]);
