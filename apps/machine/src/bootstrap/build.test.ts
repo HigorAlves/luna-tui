@@ -71,13 +71,19 @@ afterEach(async () => {
   for (const stop of stops.splice(0).reverse()) await stop();
 });
 
-async function machine(env: Record<string, string> = {}, options: { keep?: string; fresh?: boolean } = {}) {
+async function machine(env: Record<string, string> = {}, options: { keep?: string; fresh?: boolean; holdUser?: (token: string) => Promise<void> | undefined } = {}) {
   if (options.fresh !== false) await (await freshTestDatabase()).destroy();
   const dir = options.keep ?? mkdtempSync(join(tmpdir(), "build-"));
   const config: Config = loadConfig({
     HOME: process.env.HOME!, DATABASE_URL: TEST_DATABASE_URL, MACHINE_STATE_DIR: join(dir, "state"), WORKTREES_DIR: join(dir, "worktrees"), MACHINE_REPOS_DIR: join(dir, "repos"), MACHINE_AGENTS: "off", MACHINE_API_TOKEN: API, MACHINE_GRAPH_INTERVAL: "off", ...env,
   });
-  const { calls, doFetch } = world();
+  const { calls, doFetch: given } = world();
+  // A test may hold GitHub's answer of who a token is: it then arrives when the test says, not when the machine asks.
+  const doFetch = (async (input: string, init: RequestInit = {}) => {
+    const held = new URL(input).pathname === "/user" ? options.holdUser?.(new Headers(init.headers).get("authorization") ?? "") : undefined;
+    if (held) await held;
+    return given(input, init);
+  }) as unknown as typeof fetch;
   const { m, domains } = await buildMachine(config, { seams: { fetch: doFetch } });
   const app = buildApp(m);
   const running = await startMachine(m, domains);
@@ -424,6 +430,40 @@ describe("the GitHub accounts", () => {
     const pass = m.githubFence.pass();
     expect((await call("PUT", "/github/accounts/owners/github.com/acme", { account: "nobody" })).status).toBe(404);
     expect(pass.ended).toBe(false);
+  });
+
+  it("do not end a pass that began after the change, when GitHub says late whose the new token is", async () => {
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => void (release = resolve));
+    let hold = false;
+    const { m, call } = await machine({ GITHUB_TOKEN: OLD }, { holdUser: (token) => (hold && token.includes(NEW) ? held : undefined) });
+    // Whose the old token is, is known: the new one is another user's, and its answer is what will come late.
+    await vi.waitFor(() => expect(m.serviceCredentials.list().find((c) => c.id === "env-github")?.identity).not.toBeNull());
+    hold = true;
+    const first = m.githubFence.pass();
+    expect((await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW })).status).toBe(200);
+    expect(first.ended).toBe(true);
+    // A pass of the new configuration, begun while the identity is still being asked.
+    const second = m.githubFence.pass();
+    release();
+    await vi.waitFor(() => expect(m.serviceCredentials.list().find((c) => c.id === "env-github")?.identity).not.toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(second.ended).toBe(false);
+  });
+
+  it("do end a pass that began after the change, when the late identity is another user's and took a choice away", async () => {
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => void (release = resolve));
+    let hold = false;
+    const { m, call } = await machine({ GITHUB_TOKEN: OLD }, { holdUser: (token) => (hold && token.includes(NEW) ? held : undefined) });
+    await vi.waitFor(() => expect(m.serviceCredentials.list().find((c) => c.id === "env-github")?.identity).not.toBeNull());
+    await m.live.picks.setRepo("github.com", "acme", "web", "env-github");
+    hold = true;
+    expect((await call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW })).status).toBe(200);
+    const second = m.githubFence.pass();
+    release();
+    await vi.waitFor(() => expect(second.ended).toBe(true));
+    expect((await m.live.picks.all()).repos).toEqual({});
   });
 
   it("stop the watches' passes when one changes, and not when an area goes off: they belong to a run under way", async () => {

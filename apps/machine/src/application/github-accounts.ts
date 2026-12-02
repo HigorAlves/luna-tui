@@ -49,9 +49,13 @@ export function heardPicks(picks: GitHubPicks): HeardPicks {
       await picks.setRepo(...args);
       tell();
     },
+    // Heard only when a choice was taken away: that changes where calls go. Nothing to take away changes nothing, and the passes under way, some of them begun
+    // after the change that made it be asked (another user's token under an id, found late), are not ended for it.
     forget: async (account) => {
+      const { owners, repos } = await picks.all();
+      const had = [...Object.values(owners), ...Object.values(repos)].includes(account);
       await picks.forget(account);
-      tell();
+      if (had) tell();
     },
     onChange: (listener) => {
       listeners.add(listener);
