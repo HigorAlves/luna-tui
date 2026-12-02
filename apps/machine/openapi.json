@@ -14078,6 +14078,268 @@
           "turns"
         ]
       },
+      "TaskTimeline": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string"
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "agentsMs": {
+                "type": "integer"
+              },
+              "onYouMs": {
+                "type": "integer"
+              },
+              "waitingForStartMs": {
+                "type": "integer"
+              },
+              "notTriagedMs": {
+                "type": "integer"
+              },
+              "wallMs": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "agentsMs",
+              "onYouMs",
+              "waitingForStartMs",
+              "notTriagedMs",
+              "wallMs"
+            ]
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineStage"
+            }
+          },
+          "next": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "stage": {
+                "type": "string",
+                "enum": [
+                  "Intake",
+                  "Triage",
+                  "Plan",
+                  "Build",
+                  "Verify",
+                  "Evidence",
+                  "Ship",
+                  "Done"
+                ]
+              },
+              "when": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stage",
+              "when"
+            ]
+          },
+          "movesBack": {
+            "type": "integer"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "since",
+          "totals",
+          "stages",
+          "next",
+          "movesBack",
+          "nextCursor"
+        ]
+      },
+      "TimelineStage": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "Intake",
+              "Triage",
+              "Plan",
+              "Build",
+              "Verify",
+              "Evidence",
+              "Ship",
+              "Done"
+            ]
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "durationMs": {
+            "type": "integer"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "limitMs": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "by": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "agent",
+                  "system"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "engine": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name"
+            ]
+          },
+          "waitingOnYouMs": {
+            "type": "integer"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntry"
+            }
+          }
+        },
+        "required": [
+          "stage",
+          "start",
+          "end",
+          "durationMs",
+          "current",
+          "limitMs",
+          "by",
+          "waitingOnYouMs"
+        ]
+      },
+      "TimelineEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "agent",
+                  "system"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "engine": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "captured",
+              "linked_jira",
+              "jira_moved",
+              "run_started",
+              "run_finished",
+              "phase",
+              "wrote_plan",
+              "question_asked",
+              "answered",
+              "plan_ready",
+              "plan_revised",
+              "sent_back",
+              "approved",
+              "waiting_for_start",
+              "waiting_on_you",
+              "queued",
+              "priority_set",
+              "comment",
+              "pr_opened",
+              "checks_failed",
+              "checks_passed",
+              "merged",
+              "escalated",
+              "stopped",
+              "resumed",
+              "archived",
+              "cancelled",
+              "session_taken",
+              "session_reported",
+              "other"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "example": "Asked: \"Should a Stop count as Finished?\""
+          },
+          "quote": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "waiting",
+              "back"
+            ]
+          },
+          "waitMs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "kind",
+          "text",
+          "tone"
+        ]
+      },
       "PostedTask": {
         "allOf": [
           {
@@ -32562,6 +32824,135 @@
           },
           "409": {
             "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/timeline": {
+      "get": {
+        "operationId": "getTaskTimeline",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "A task's timeline",
+        "description": "The journey through the stages and how the wall-clock time was spent (`totals`: agents, you, waiting for a start, not yet triaged: they add up to `wallMs`), assembled from every event of the task (not the last 50), its gates, runs and comments. `view=stages` (default) lists the entries of the current stage; `everything` those of every stage. Entries are the newest `limit` (at most 200, default 100) before `before`, a `nextCursor` from an earlier answer; `nextCursor` is null when these are the first. Every event is an entry; a kind the page has no word for is `other`. The `text` is the machine's own wording.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stages",
+                "everything"
+              ],
+              "default": "stages"
+            },
+            "required": false,
+            "name": "view",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "A `nextCursor`: only the entries before it"
+            },
+            "required": false,
+            "description": "A `nextCursor`: only the entries before it",
+            "name": "before",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The timeline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskTimeline"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
             "content": {
               "application/json": {
                 "schema": {

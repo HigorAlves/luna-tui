@@ -3,7 +3,7 @@
 import {
   AddFindingInput, AnswersInput, ArchiveInput, ArtifactKind, type Approval, type Artifact, type BuildProgress, CardEventName, ContextInput, DecisionInput, DedupAnswerInput, DismissFindingInput,
   EditCasesInput, EditPlanInput, EditRecordInput, EditStagesInput, EngineId, BudgetInput, EscalationReasonInput, EvidenceFeedbackInput, GateHoldInput, MergeCardInput, NewTaskInput, type ShipView, type StageRun, type TaskDetail,
-  type TaskDiff, type TaskDiffFile, type TaskEngine, type TaskEvent, type TaskPlan, type TaskPr, type TaskProblem, type TaskQuestion, type TaskTests, type CriterionStatus, COLUMNS, PackId, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
+  type TaskDiff, type TaskDiffFile, ENTRY_KINDS, type TaskEngine, type TaskTimeline, type TimelineEntry, type TimelineStageView, type TaskEvent, type TaskPlan, type TaskPr, type TaskProblem, type TaskQuestion, type TaskTests, type CriterionStatus, COLUMNS, PackId, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
@@ -208,6 +208,70 @@ export const TaskDetailSchema = z
   })
   .openapi("TaskDetail");
 expectSame<Same<z.infer<typeof TaskDetailSchema>, TaskDetail>>();
+
+const TimelineActorSchema = z.object({ kind: z.enum(["person", "agent", "system"]), name: z.string(), engine: z.string().optional() });
+
+export const TimelineEntrySchema = z
+  .object({
+    id: z.string(),
+    at: z.string(),
+    actor: TimelineActorSchema,
+    kind: z.enum(ENTRY_KINDS),
+    text: z.string().openapi({ example: "Asked: \"Should a Stop count as Finished?\"" }),
+    quote: z.string().optional(),
+    tone: z.enum(["normal", "waiting", "back"]),
+    waitMs: z.number().int().optional(),
+  })
+  .openapi("TimelineEntry");
+expectSame<Same<z.infer<typeof TimelineEntrySchema>, TimelineEntry>>();
+
+export const TimelineStageSchema = z
+  .object({
+    stage: ColumnSchema,
+    start: z.string(),
+    end: z.string().nullable(),
+    durationMs: z.number().int(),
+    current: z.boolean(),
+    limitMs: z.number().int().nullable(),
+    by: TimelineActorSchema,
+    waitingOnYouMs: z.number().int(),
+    entries: z.array(TimelineEntrySchema).optional(),
+  })
+  .openapi("TimelineStage");
+expectSame<Same<z.infer<typeof TimelineStageSchema>, TimelineStageView>>();
+
+export const TaskTimelineSchema = z
+  .object({
+    since: z.string(),
+    totals: z.object({ agentsMs: z.number().int(), onYouMs: z.number().int(), waitingForStartMs: z.number().int(), notTriagedMs: z.number().int(), wallMs: z.number().int() }),
+    stages: z.array(TimelineStageSchema),
+    next: z.object({ stage: ColumnSchema, when: z.string() }).nullable(),
+    movesBack: z.number().int(),
+    nextCursor: z.string().nullable(),
+  })
+  .openapi("TaskTimeline");
+expectSame<Same<z.infer<typeof TaskTimelineSchema>, TaskTimeline>>();
+
+export const taskTimelineRoute = createRoute({
+  operationId: "getTaskTimeline",
+  method: "get",
+  path: "/tasks/{id}/timeline",
+  tags: TAGS,
+  summary: "A task's timeline",
+  description:
+    "The journey through the stages and how the wall-clock time was spent (`totals`: agents, you, waiting for a start, not yet triaged: they add up to `wallMs`), assembled from every event of the task (not the last 50), its gates, runs and comments. " +
+    "`view=stages` (default) lists the entries of the current stage; `everything` those of every stage. Entries are the newest `limit` (at most 200, default 100) before `before`, a `nextCursor` from an earlier answer; `nextCursor` is null when these are the first. " +
+    "Every event is an entry; a kind the page has no word for is `other`. The `text` is the machine's own wording.",
+  request: {
+    params: TaskIdParams,
+    query: z.object({
+      view: z.enum(["stages", "everything"]).default("stages"),
+      before: z.string().optional().openapi({ description: "A `nextCursor`: only the entries before it" }),
+      limit: z.coerce.number().int().min(1).max(200).default(100),
+    }),
+  },
+  responses: { 200: jsonContent(TaskTimelineSchema, "The timeline"), ...errorResponses(400, 404) },
+});
 
 export const TaskDiffFileSchema = z
   .object({ path: z.string(), status: z.enum(["A", "M", "D", "R"]), added: z.number(), removed: z.number() })

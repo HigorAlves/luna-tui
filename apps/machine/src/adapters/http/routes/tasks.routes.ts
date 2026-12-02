@@ -10,10 +10,13 @@ import * as r from "./tasks.openapi.ts";
 import { answerRefusals } from "./preconditions.ts";
 import { Refusal } from "../../../application/refusal.ts";
 import { taskPr } from "../../../application/task-pr.ts";
+import { PgPlannerStore } from "../../persistence/planner-store.ts";
+import { toComment } from "../../../application/planner-store.ts";
+import { decodeCursor, encodeCursor, journeyOf, pageOf } from "../../../domain/task-timeline.ts";
 import { criteriaStatusOf, enginesViewOf, planViewOf, questionsViewOf, testsViewOf } from "../../../domain/task-view.ts";
 
 export function tasksRoutes(deps: RouteDeps) {
-  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, prDesk, policies, runs, serialize } = deps;
+  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, prDesk, policies, runs, serialize, db, clock } = deps;
   const app = createOpenApiRouter();
   answerRefusals(app);
   app.openapi(r.listTasksRoute, async (c) => {
@@ -77,6 +80,19 @@ export function tasksRoutes(deps: RouteDeps) {
       questions: questionsViewOf(approvals, task.record ?? null),
       engines: enginesViewOf(stageRuns, task.stages ?? {}, defaults),
     }, 200);
+  });
+
+  /** Every event, gate, run and comment of the task, as the journey the task page draws; read-only. */
+  app.openapi(r.taskTimelineRoute, async (c) => {
+    const id = taskId(c);
+    const { view, before, limit } = c.req.valid("query");
+    const cursor = before === undefined ? null : decodeCursor(before);
+    if (before !== undefined && cursor === null) throw new BadRequest("before is not a cursor this timeline gave");
+    const [task, events, approvals, runs, comments] = await Promise.all([pipeline.get(id), pipeline.events(id), pipeline.approvals(id), pipeline.stageRuns(id), new PgPlannerStore(db).list("comment", id)]);
+    const stageClock = (await sla?.(task))?.stage;
+    const journey = journeyOf({ task, events, approvals, runs, comments: comments.rows.map(toComment), now: clock(), limitMs: stageClock ? stageClock.targetSecs * 1000 : null });
+    const { stages, nextCursor } = pageOf(journey, { view, before: cursor, limit });
+    return c.json({ since: journey.since, totals: journey.totals, stages, next: journey.next, movesBack: journey.movesBack, nextCursor: nextCursor ? encodeCursor(nextCursor) : null }, 200);
   });
 
   app.openapi(r.updateTaskRoute, async (c) => {

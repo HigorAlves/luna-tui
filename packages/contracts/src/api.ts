@@ -767,6 +767,69 @@ export interface TaskEngine {
   turns: number;
 }
 
+/** What an entry of the timeline is. `waiting_on_you` is a band (`waitMs`), as `waiting_for_start` is; `other` is any event the page has no word for. */
+export const ENTRY_KINDS = [
+  "captured", "linked_jira", "jira_moved", "run_started", "run_finished", "phase", "wrote_plan", "question_asked", "answered", "plan_ready", "plan_revised", "sent_back", "approved",
+  "waiting_for_start", "waiting_on_you", "queued", "priority_set", "comment", "pr_opened", "checks_failed", "checks_passed", "merged", "escalated", "stopped", "resumed", "archived", "cancelled",
+  "session_taken", "session_reported", "other",
+] as const;
+export type EntryKind = (typeof ENTRY_KINDS)[number];
+
+export interface TimelineActor {
+  kind: "person" | "agent" | "system";
+  /** `you` for the person, the agent's product (`Claude Code`), `Luna` or the service for the machine. */
+  name: string;
+  /** The engine an agent ran on. */
+  engine?: string;
+}
+
+export interface TimelineEntry {
+  /** Stable: `e<event>`, `w<approval>` (a wait on you), `q<event>` (a wait for a slot), `c<comment>`. */
+  id: string;
+  at: string;
+  actor: TimelineActor;
+  kind: EntryKind;
+  /** The machine's own wording; the client does not re-describe an entry. */
+  text: string;
+  /** Someone's words the entry carries (a question, a reason, an error, a comment), one line, cut. */
+  quote?: string;
+  /** `waiting` for a band, `back` for a plan sent back. */
+  tone: "normal" | "waiting" | "back";
+  /** For a band: how long the wait was (so far, while it lasts). */
+  waitMs?: number;
+}
+
+/** One stage of the journey, in order; a move back shows the stage again. */
+export interface TimelineStageView {
+  stage: Column;
+  start: string;
+  /** Null for the stage the task is in. */
+  end: string | null;
+  durationMs: number;
+  current: boolean;
+  /** How long this stage may run (its SLA), for the current one when a clock applies; else null. */
+  limitMs: number | null;
+  /** Who moved the card in: the creator for Intake. */
+  by: TimelineActor;
+  waitingOnYouMs: number;
+  /** In the `everything` view for every stage, in `stages` for the current one only; absent otherwise. */
+  entries?: TimelineEntry[];
+}
+
+/** `GET /tasks/:id/timeline` */
+export interface TaskTimeline {
+  since: string;
+  /** Wall-clock: nights and weekends count. The four add up to `wallMs`. */
+  totals: { agentsMs: number; onYouMs: number; waitingForStartMs: number; notTriagedMs: number; wallMs: number };
+  stages: TimelineStageView[];
+  /** The stage that follows, and what it waits for; null at the end. */
+  next: { stage: Column; when: string } | null;
+  /** How many times the card went back to an earlier stage (a plan sent back is not one). */
+  movesBack: number;
+  /** Pass it as `before` for the entries before these; null when these are the first. */
+  nextCursor: string | null;
+}
+
 /** `GET /tasks/:id` */
 export interface TaskDetail {
   task: Task;
