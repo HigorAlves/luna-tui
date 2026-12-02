@@ -74,6 +74,15 @@ describe("a move on the board", () => {
     expect(legal(facts("draft", { route: "config" }))).toEqual(["Done"]);
   });
 
+  it("moves no draft that waits for a slot or whose hand-off is not yet started", () => {
+    for (const route of TaskRoute.options) {
+      expect(legal(facts("draft", { route, queued: true })), route).toEqual([]);
+      expect(legal(facts("draft", { route, handoffPending: true })), route).toEqual([]);
+    }
+    expect(moveOf(facts("draft", { handoffPending: true }), "Done").reason).toBe("The ticket is being handed to the pipeline.");
+    expect(legal(facts("draft", { handoffPending: false }))).toEqual(["Triage", "Done"]);
+  });
+
   it("says where a draft goes instead", () => {
     expect(moveOf(facts("draft"), "Intake").reason).toBe("The ticket is already in Intake.");
     for (const to of ["Plan", "Build", "Verify", "Evidence", "Ship"] as const) expect(moveOf(facts("draft"), to).reason).toBe("A draft moves to Triage to start, or to Done to cancel.");
@@ -122,35 +131,39 @@ describe("a move on the board", () => {
 });
 
 describe("what a drag no longer does, a ticket's action does", () => {
-  /** The drags the board took before moves were kept to Intake, and the action each is now. */
-  const FORMER: Array<{ f: BoardFacts; was: string; action: string; confirm?: string }> = [
-    { f: facts("in_session", { session: { stage: "Build" } }), was: "→ Intake: release", action: "end_session" },
-    { f: facts("in_session", { session: { stage: "Build" } }), was: "→ Triage: hand-off", action: "handoff" },
-    { f: facts("in_session", { session: { stage: "Build" } }), was: "→ Done: finish", action: "finish_session", confirm: "This ends the session's hold and closes the ticket." },
-    { f: facts("awaiting_setup", { gate: gate("awaiting_setup", { kind: "dedup" }) }), was: "dedup → Triage: approve", action: "approve" },
-    { f: facts("awaiting_setup", { gate: gate("awaiting_setup") }), was: "setup → Triage: approve", action: "approve" },
-    { f: facts("awaiting_setup", { route: "setup", gate: gate("awaiting_setup") }), was: "setup route → Done: approve", action: "approve" },
-    { f: facts("awaiting_setup", { route: "config", gate: gate("awaiting_setup") }), was: "config route → Done: approve", action: "approve" },
-    { f: facts("awaiting_approval", { gate: gate("awaiting_approval", { outcome: "conversation" }) }), was: "reply → Triage: send back", action: "request_changes" },
-    { f: facts("awaiting_approval", { gate: gate("awaiting_approval", { outcome: "conversation" }) }), was: "reply → Done: approve", action: "approve", confirm: "This sends the reply and closes the ticket." },
-    { f: facts("awaiting_approval", { gate: gate("awaiting_approval", { outcome: "archive" }) }), was: "archive → Triage: send back", action: "request_changes" },
-    { f: facts("awaiting_approval", { gate: gate("awaiting_approval", { outcome: "archive" }) }), was: "archive → Done: approve", action: "approve", confirm: "This archives the ticket." },
-    { f: facts("awaiting_approval", { gate: gate("awaiting_approval") }), was: "plan → Build: approve", action: "approve" },
-    { f: facts("awaiting_test_check", { gate: gate("awaiting_test_check") }), was: "tests → Build: approve", action: "approve" },
-    { f: facts("awaiting_design", { gate: gate("awaiting_design") }), was: "design → Build: send back", action: "request_changes" },
-    { f: facts("awaiting_ship", { route: "review", gate: gate("awaiting_ship") }), was: "review → Verify: send back", action: "request_changes" },
-    { f: facts("awaiting_ship", { gate: gate("awaiting_ship", { gate: "ship_approval" }) }), was: "release → Done: approve", action: "approve", confirm: "This merges the pull request." },
-    { f: facts("awaiting_ship", { gate: gate("awaiting_ship") }), was: "preview → Evidence: send back", action: "request_changes" },
-    { f: facts("reviewing_memory", { gate: gate("reviewing_memory") }), was: "memory → Done: approve", action: "approve" },
-    { f: facts("escalated", { resumeTo: "verifying", gate: gate("escalated") }), was: "escalation → Plan: send back", action: "request_changes" },
+  /** The drags the board took before moves were kept to Intake, with the sentence each asked first and whether it took a note, and the action each is now. */
+  const ENDS = "This ends the session's hold on the ticket. The session is not stopped.";
+  const FORMER: Array<{ f: BoardFacts; was: string; action: string; confirm: string | null; needsReason: boolean }> = [
+    { f: facts("in_session", { session: { stage: "Build" } }), was: "→ Intake: release", action: "end_session", confirm: ENDS, needsReason: false },
+    { f: facts("in_session", { session: { stage: "Build" } }), was: "→ Triage: hand-off", action: "handoff", confirm: "This gives the ticket to the pipeline, which starts it. The session is not stopped.", needsReason: false },
+    { f: facts("in_session", { session: { stage: "Build" } }), was: "→ Done: finish", action: "finish_session", confirm: "This ends the session's hold and closes the ticket.", needsReason: false },
+    { f: facts("awaiting_setup", { gate: gate("awaiting_setup", { kind: "dedup" }) }), was: "dedup → Triage: approve", action: "approve", confirm: "This says the ticket is not a duplicate.", needsReason: false },
+    { f: facts("awaiting_setup", { gate: gate("awaiting_setup") }), was: "setup → Triage: approve", action: "approve", confirm: "This writes the proposed luna.yaml.", needsReason: false },
+    { f: facts("awaiting_setup", { route: "setup", gate: gate("awaiting_setup") }), was: "setup route → Done: approve", action: "approve", confirm: "This writes the proposed luna.yaml and closes the ticket.", needsReason: false },
+    { f: facts("awaiting_setup", { route: "config", gate: gate("awaiting_setup") }), was: "config route → Done: approve", action: "approve", confirm: "This writes the proposed luna.yaml and closes the ticket.", needsReason: false },
+    { f: facts("awaiting_approval", { gate: gate("awaiting_approval", { outcome: "conversation" }) }), was: "reply → Triage: send back", action: "request_changes", confirm: null, needsReason: true },
+    { f: facts("awaiting_approval", { gate: gate("awaiting_approval", { outcome: "conversation" }) }), was: "reply → Done: approve", action: "approve", confirm: "This sends the reply and closes the ticket.", needsReason: false },
+    { f: facts("awaiting_approval", { gate: gate("awaiting_approval", { outcome: "archive" }) }), was: "archive → Triage: send back", action: "request_changes", confirm: null, needsReason: true },
+    { f: facts("awaiting_approval", { gate: gate("awaiting_approval", { outcome: "archive" }) }), was: "archive → Done: approve", action: "approve", confirm: "This archives the ticket.", needsReason: false },
+    { f: facts("awaiting_approval", { gate: gate("awaiting_approval") }), was: "plan → Build: approve", action: "approve", confirm: null, needsReason: false },
+    { f: facts("awaiting_test_check", { gate: gate("awaiting_test_check") }), was: "tests → Build: approve", action: "approve", confirm: null, needsReason: false },
+    { f: facts("awaiting_design", { gate: gate("awaiting_design") }), was: "design → Build: send back", action: "request_changes", confirm: null, needsReason: true },
+    { f: facts("awaiting_ship", { route: "review", gate: gate("awaiting_ship") }), was: "review → Verify: send back", action: "request_changes", confirm: null, needsReason: true },
+    { f: facts("awaiting_ship", { gate: gate("awaiting_ship", { gate: "ship_approval" }) }), was: "release → Done: approve", action: "approve", confirm: "This merges the pull request.", needsReason: false },
+    { f: facts("awaiting_ship", { gate: gate("awaiting_ship") }), was: "preview → Evidence: send back", action: "request_changes", confirm: null, needsReason: true },
+    { f: facts("reviewing_memory", { gate: gate("reviewing_memory") }), was: "memory → Done: approve", action: "approve", confirm: null, needsReason: false },
+    { f: facts("escalated", { resumeTo: "verifying", gate: gate("escalated") }), was: "escalation → Plan: send back", action: "request_changes", confirm: null, needsReason: true },
   ];
 
-  it("offers each former drag as an allowed action, with its sentence where it had one", () => {
-    for (const { f, was, action: id, confirm } of FORMER) {
+  it("offers each former drag as an allowed action, with its sentence and its note exactly as the drag had them", () => {
+    for (const { f, was, action: id, confirm, needsReason } of FORMER) {
       expect(legal(f), was).toEqual([]);
-      expect(action(f, id), was).toMatchObject({ allowed: true, reason: null });
-      if (confirm) expect(action(f, id).confirm, was).toBe(confirm);
+      expect(action(f, id), was).toMatchObject({ allowed: true, reason: null, confirm, needsReason });
     }
+  });
+
+  it("asks for a note only of a send-back, and only when it is allowed", () => {
+    for (const f of everyCard()) for (const a of actionsOf(f)) expect(a.needsReason, `${f.state}/${a.id}`).toBe(a.allowed && a.id === "request_changes");
   });
 });
 

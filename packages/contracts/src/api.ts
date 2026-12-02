@@ -56,7 +56,7 @@ export interface BatchResult {
   tickets: Array<{ ref: string; id: string; number: number | null; created: boolean; start: { ok: true; state: TaskState } | { ok: false; error: string; message: string } | null }>;
 }
 
-/** `POST /tasks/:id/move`: the column a drag ends in, and what it decides. */
+/** `POST /tasks/:id/move`: the column a drag ends in. Only a draft moves, from Intake: to its entry column it starts, to Done it is cancelled. `gate`, `reason` and `approver` are accepted and not read. */
 export const MoveInput = z.strictObject({
   to: z.string().max(20),
   gate: z.string().max(100).optional(),
@@ -72,7 +72,7 @@ export interface TaskMove {
   allowed: boolean;
   reason: string | null;
   confirm: string | null;
-  /** It needs `reason` in the body: a note, such as why a ticket is sent back. */
+  /** Always false: no move takes a note now. Kept so a client that reads it keeps parsing; a send-back's prompt comes from the action's `needsReason`. */
   needsReason: boolean;
 }
 
@@ -452,7 +452,7 @@ export interface Task extends CardFields, PlanFields {
   hold: TaskHold | null;
   /** When it ended. */
   completedAt: string | null;
-  /** What it can be asked now, and where a drag may take it; each with why not. */
+  /** What it can be asked now (a prompt's `confirm` and `needsReason` come from here), and where a drag may take it (from Intake only); each with why not. */
   actions: ItemAction[];
   moves: TaskMove[];
   createdAt: string;
