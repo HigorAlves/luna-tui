@@ -19,7 +19,7 @@ export interface SessionPrReader {
 }
 
 /** Read as the repository's account. A host that is not GitHub is refused, and its ticket waits. */
-export const sessionPrReader = (github: Pick<GitHub, "prMerged" | "prFacts">): SessionPrReader => ({
+export const sessionPrReader = (github: Pick<GitHub, "prMerged" | "prFacts" | "defaultBranch">): SessionPrReader => ({
   async facts(repo, number) {
     const at = parseRepo(repo);
     if (at?.host !== GITHUB_HOST) return null;
@@ -32,11 +32,16 @@ export const sessionPrReader = (github: Pick<GitHub, "prMerged" | "prFacts">): S
     const { merged, state } = await github.prMerged(at.slug, number);
     return { state: merged ? "merged" : state, head: node.headRefName, headRepo: node.headRepository?.nameWithOwner ?? null };
   },
+  /** A merge ends the ticket only into the repository's default branch: one into another branch (a stack, a release branch) is not the work landing, and
+   *  says closed. A default branch that cannot be read says nothing: the ticket waits. */
   async state(repo, number) {
     const at = parseRepo(repo);
     if (at?.host !== GITHUB_HOST) throw new Error(`${repo} is not on ${GITHUB_HOST}`);
     const { merged, state } = await github.prMerged(at.slug, number);
-    return merged ? "merged" : state;
+    if (!merged) return state;
+    const [node, base] = await Promise.all([github.prFacts(at.slug, number), github.defaultBranch(at.slug)]);
+    if (!node || !base) throw new Error(`${repo}#${number} merged, but ${node ? "the default branch" : "what it merged into"} could not be read: whether it ends the ticket is not known`);
+    return node.baseRefName.toLowerCase() === base.toLowerCase() ? "merged" : "closed";
   },
 });
 
