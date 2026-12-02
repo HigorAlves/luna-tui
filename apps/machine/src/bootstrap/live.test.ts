@@ -133,6 +133,20 @@ describe("livePorts", () => {
     await vi.waitFor(async () => expect(await live.picks.all()).toEqual({ owners: {}, repos: {} }));
   });
 
+  it("answers for none of an account's choices from the new token until GitHub confirms its user, and then as before", async () => {
+    const credentials = new ServiceCredentials({ store: memoryCredentials(), given: [], identify: async () => ({ identity: { id: 1, login: "u1" }, scopes: [], expiresAt: null }), mint: (() => { let n = 0; return () => `c${++n}`; })() });
+    const live = livePorts(credentials, { fetch: fake().doFetch });
+    await credentials.create({ kind: "github", host: "github.com", token: A });
+    await credentials.create({ kind: "github", host: "github.com", token: B });
+    await credentials.fill("github");
+    await live.picks.setOwner("github.com", "acme", "c1");
+    expect(await live.routed.require("acme/web")).toBe("c1");
+    await credentials.replace("c1", { kind: "github", host: "github.com", token: `${A}x` });
+    await expect(live.routed.require("acme/web")).rejects.toThrow(/new token whose GitHub user is not confirmed yet/);
+    await credentials.fill("github");
+    expect(await live.routed.require("acme/web")).toBe("c1");
+  });
+
   it("keeps them for a new token of the same user", async () => {
     const credentials = new ServiceCredentials({ store: memoryCredentials(), given: [], identify: async () => ({ identity: { id: 1, login: "u1" }, scopes: [], expiresAt: null }), mint: () => "c1" });
     const live = livePorts(credentials, { fetch: fake().doFetch });

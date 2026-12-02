@@ -45,6 +45,8 @@ const once = <T>(read: () => T | Promise<T>): (() => Promise<T>) => {
   return () => (kept ??= Promise.resolve().then(read));
 };
 
+const suspendedOf = (accounts: readonly GitHubAccount[]): Set<string> => new Set(accounts.filter((a) => a.suspended).map((a) => a.id));
+
 const prKey = (repo: string, number: number): string => `${repo.toLowerCase()}#${number}`;
 
 export class RoutedGitHub {
@@ -95,7 +97,8 @@ export class RoutedGitHub {
   async routing(): Promise<(target: string) => Route> {
     const [accounts, picks] = await Promise.all([this.listed(), this.options.picks.all()]);
     const ids = accounts.map((a) => a.id);
-    return (target) => routeOf(target, ids, picks);
+    const suspended = suspendedOf(accounts);
+    return (target) => routeOf(target, ids, picks, suspended);
   }
 
   /** The account `target` uses; throws `NoAccountError` when none is chosen, or there is none. */
@@ -122,7 +125,7 @@ export class RoutedGitHub {
   private async accountOf(target: string): Promise<{ account: GitHubAccount | null }> {
     const [accounts, picks] = await Promise.all([this.listed(), this.options.picks.all()]);
     if (accounts.length === 0) return { account: null };
-    const route = routeOf(target, accounts.map((a) => a.id), picks);
+    const route = routeOf(target, accounts.map((a) => a.id), picks, suspendedOf(accounts));
     if (!route.ok) throw new NoAccountError(route.why);
     return { account: accounts.find((a) => a.id === route.account)! };
   }

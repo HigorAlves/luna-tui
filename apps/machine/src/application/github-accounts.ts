@@ -11,6 +11,8 @@ export interface GitHubAccount {
   /** Null until a test or a first call filled it. */
   login: string | null;
   token(): string | Promise<string>;
+  /** Its secret was replaced and GitHub has not said yet whose the new one is: its picks answer for nothing until then. */
+  suspended?: boolean;
 }
 
 export interface GitHubAccountStore {

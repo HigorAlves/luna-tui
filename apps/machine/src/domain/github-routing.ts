@@ -28,15 +28,19 @@ export function parseRepo(repo: string): { host: string; owner: string; name: st
 }
 
 /** The account for `target`: an `owner/name`, or an owner alone for a call about the organisation. `accounts` are the ids of github.com's. */
-export function routeOf(target: string, accounts: readonly string[], picks: Picks): Route {
+/** `suspended`: accounts whose secret was replaced and whose new user GitHub has not confirmed yet. A pick of one answers for nothing meanwhile: the new
+ *  token may be somebody else's, and the repositories were chosen for the user before. */
+export function routeOf(target: string, accounts: readonly string[], picks: Picks, suspended: ReadonlySet<string> = new Set()): Route {
   if (accounts.length === 0) return { ok: false, why: "no GitHub account is connected" };
   const [owner = "", name] = target.split("/");
   const chosen = (of: Readonly<Record<string, string>>, key: string): string | undefined => (Object.hasOwn(of, key) ? of[key] : undefined);
   const gone = (what: string): Route => ({ ok: false, why: `the account chosen for ${what} is not connected any more: choose another one` });
+  const held = (what: string, account: string): Route =>
+    suspended.has(account) ? { ok: false, why: `the account chosen for ${what} has a new token whose GitHub user is not confirmed yet: it is used once GitHub says who it is` } : { ok: true, account };
   const forRepo = name === undefined ? undefined : chosen(picks.repos, repoKey(GITHUB_HOST, owner, name));
-  if (forRepo !== undefined) return accounts.includes(forRepo) ? { ok: true, account: forRepo } : gone(target);
+  if (forRepo !== undefined) return accounts.includes(forRepo) ? held(target, forRepo) : gone(target);
   const forOwner = chosen(picks.owners, ownerKey(GITHUB_HOST, owner));
-  if (forOwner !== undefined) return accounts.includes(forOwner) ? { ok: true, account: forOwner } : gone(owner);
+  if (forOwner !== undefined) return accounts.includes(forOwner) ? held(owner, forOwner) : gone(owner);
   if (accounts.length === 1) return { ok: true, account: accounts[0]! };
   // An owner's own call (its members, its teams) is no repository's: only the owner's default answers for it.
   if (name === undefined) return { ok: false, why: `no GitHub account is chosen for ${owner}, whose own calls go as its default account: choose one for ${owner}` };

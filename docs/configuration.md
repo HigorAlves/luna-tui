@@ -39,6 +39,7 @@ Jev is the decision model behind `triage_signals`. It is opt-in and metered, unl
 - The environment's GitHub account (`env-github`) stays beside the stored accounts. Only a PUT or a DELETE on `env-github` ends it.
 - With more than one GitHub account, a person chooses an account for each repository or for its owner. Without a choice the machine refuses a write with `no_account`. A card that needs the account stops with that reason. It goes on after the choice.
 - Two credentials of one GitHub user are one account. The stored credential has the identity.
+- A new token under an account's id puts its choices on hold until GitHub says whose the token is. Meanwhile a write for those repositories is refused with `no_account` and the reason. If the token is another user's, the choices are cleared; a person chooses again.
 - The environment comes before a legacy file.
 - A deleted credential leaves a tombstone. The environment never takes its place.
 - The machine sends a secret only to the hosts of its kind, over https. It never follows a redirect with a secret.

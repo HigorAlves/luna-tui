@@ -6,6 +6,15 @@ const picks = (over: Partial<Picks>): Picks => ({ ...NO_PICKS, ...over });
 const A = "acc-a";
 const B = "acc-b";
 
+describe("routeOf: an account whose new token's user is not confirmed yet", () => {
+  it("answers for no pick of it, the repository's or the owner's, and says why", () => {
+    const suspended = new Set([B]);
+    expect(routeOf("acme/web", [A, B], picks({ repos: { "github.com/acme/web": B } }), suspended)).toEqual({ ok: false, why: expect.stringMatching(/the account chosen for acme\/web has a new token whose GitHub user is not confirmed yet/) });
+    expect(routeOf("acme/api", [A, B], picks({ owners: { "github.com/acme": B } }), suspended)).toEqual({ ok: false, why: expect.stringMatching(/the account chosen for acme has a new token/) });
+    expect(routeOf("acme/web", [A, B], picks({ repos: { "github.com/acme/web": A } }), suspended)).toEqual({ ok: true, account: A });
+  });
+});
+
 describe("routeOf: which account a call goes to", () => {
   it.each<[string, string, string[], Partial<Picks>, string | RegExp]>([
     ["the only account", "acme/web", [A], {}, A],

@@ -60,7 +60,7 @@ export function livePorts(credentials: ServiceCredentials, options: LiveOptions 
   // Every GitHub call goes as its repository's account (`RoutedGitHub`), read at the call: a credential that changes counts from the next one on.
   const accounts: GitHubAccountStore = {
     // One user is one account, whatever two credentials say so.
-    list: () => credentials.active("github").filter((c) => c.problem?.code !== "identity_taken").map((c) => ({ id: c.id, host: c.host, login: (c.identity as { login?: string } | null)?.login ?? null, token: () => mainSecret(c)! })),
+    list: () => credentials.active("github").filter((c) => c.problem?.code !== "identity_taken").map((c) => ({ id: c.id, host: c.host, login: (c.identity as { login?: string } | null)?.login ?? null, token: () => mainSecret(c)!, ...(c.formerIdentity && !c.identity ? { suspended: true } : {}) })),
   };
   const picks = heardPicks(options.picks ?? memoryPicks());
   /** What GitHub says of an account's token, kept on its credential; in fixed words, with nothing of the answer. */
