@@ -46,3 +46,13 @@ export function routeOf(target: string, accounts: readonly string[], picks: Pick
   if (name === undefined) return { ok: false, why: `no GitHub account is chosen for ${owner}, whose own calls go as its default account: choose one for ${owner}` };
   return { ok: false, why: `no GitHub account is chosen for ${target}: choose one for it or for ${owner}` };
 }
+
+/** github.com's host as the whole host of a remote URL (https, ssh, git or scp form), then exactly `owner/name`. */
+const GITHUB_REMOTE = /^(?:(?:https?|ssh|git):\/\/(?:[^@/\s]+@)?github\.com(?::\d+)?\/|(?:[^@/:\s]+@)?github\.com:)([A-Za-z0-9][A-Za-z0-9-]*)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/i;
+
+/** `owner/name` of a remote URL on github.com, or null: a URL that only names github.com somewhere in its path (another host's) is not. */
+export function slugOfRemote(url: string): string | null {
+  const match = GITHUB_REMOTE.exec(url.trim());
+  if (!match || match[2] === "." || match[2] === "..") return null;
+  return `${match[1]}/${match[2]}`;
+}

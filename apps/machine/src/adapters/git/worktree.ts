@@ -9,7 +9,10 @@ import { DEFAULT_JIRA_BRANCH } from "../../domain/policy.ts";
 import { rustTestRegions } from "../../domain/rust-test-regions.ts";
 import { addedLinesOf, formattingOnly, removedLinesOf } from "../../domain/scope.ts";
 import { exec, execOrThrow } from "../process/exec.ts";
+import { slugOfRemote } from "../../domain/github-routing.ts";
 import { assertNoNestedRepository, at, isUnderWorkspaces, machineGitDir } from "./machine-repo.ts";
+
+export { slugOfRemote };
 
 export { slug };
 
@@ -961,15 +964,6 @@ export async function originSlugOf(cwd: string): Promise<string | null> {
   return slugOfRemote(url.stdout.trim());
 }
 
-/** github.com's host as the whole host of a remote URL (https, ssh, git or scp form), then exactly `owner/name`. */
-const GITHUB_REMOTE = /^(?:(?:https?|ssh|git):\/\/(?:[^@/\s]+@)?github\.com(?::\d+)?\/|(?:[^@/:\s]+@)?github\.com:)([A-Za-z0-9][A-Za-z0-9-]*)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/i;
-
-/** `owner/name` of a remote URL on github.com, or null: a URL that only names github.com somewhere in its path (another host's) is not. */
-export function slugOfRemote(url: string): string | null {
-  const match = GITHUB_REMOTE.exec(url.trim());
-  if (!match || match[2] === "." || match[2] === "..") return null;
-  return `${match[1]}/${match[2]}`;
-}
 
 /** A PR task's checkout: `<dir>/<repo>/pr-<number>-<head slug>`, beside the task worktrees. */
 export function prWorktreePath(repoPath: string, worktreesDir: string, number: number, headRef: string): string {
