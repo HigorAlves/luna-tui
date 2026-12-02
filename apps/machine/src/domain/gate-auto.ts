@@ -126,7 +126,8 @@ const ENV_PERSON_STEPS: ReadonlySet<string> = new Set(["secrets", "seccomp", "ru
 function personReason(facts: StopFacts, kind: StopKind): string | null {
   const stop = STOPS[kind];
   if (stop.auto === null) return stop.person ?? "only a person answers this";
-  if (kind === "env_broken") {
+  // A stop the machine itself caused (its own wait that ran out, a revert it could not make) is retried once whatever step it names: no person's change helps it.
+  if (kind === "env_broken" && facts.requested.fault !== "harness") {
     const step = str(facts.requested.step);
     if (ENV_PERSON_STEPS.has(step)) return "the environment needs a change waiting does not make (a credential, the runtime, the policy)";
     if (step === "install" && transientCause({ ...facts.requested, escalation: "env_broken", reason: `${facts.reason}\n${str(facts.requested.reason)}` }) === null) {
