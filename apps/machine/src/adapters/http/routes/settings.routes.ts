@@ -73,6 +73,8 @@ function bodyProblem(error: ZodError): string {
 /** The area's own errors. A refusal names what is wrong and never the value. */
 export function settingsErrors(error: Error, c: Context): Response | null {
   if (error instanceof ZodError && c.req.path.startsWith("/settings/credentials")) return fail(c, 400, "invalid_request", bodyProblem(error));
+  // The machine-wide values: every issue with its path, as a project's settings answer them.
+  if (error instanceof ZodError && c.req.path === "/settings/machine") return fail(c, 422, "invalid", "the machine-wide values do not validate", { issues: error.issues.map((issue) => ({ path: issue.path.map(String), message: issue.message })) });
   if (error instanceof StaleRevError) return fail(c, 409, "stale_rev", error.message, { current: error.current });
   if (error instanceof UnsupportedHostError) return fail(c, 400, "unsupported_host", error.message);
   if (error instanceof CredentialKindError) return fail(c, 400, "kind_mismatch", error.message);

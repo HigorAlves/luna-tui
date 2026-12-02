@@ -1,7 +1,7 @@
 // The settings and credentials, and the GitHub, Jira and Slack clients behind one stable port each. A credential stored, replaced or deleted over the API
 // swaps the client behind its port with no restart; what the rest of the machine holds stays the same object. `hot-swap.ts` stops and starts the loops
 // around a swap.
-import { applyMachineValues, fixedSettings, machineValues, seedMachineValues, storedMachineValues } from "../application/machine-settings.ts";
+import { fixedSettings, machineValues, seedMachineValues, settleMachineValues } from "../application/machine-settings.ts";
 import { randomUUID } from "node:crypto";
 
 import { createGitHub } from "../adapters/github/octokit.ts";
@@ -112,14 +112,14 @@ export async function buildLive(m: Machine): Promise<Pick<Machine, "settings" | 
   await settings.open((area) => decided(serviceCredentials, area));
   // settings/machine: the environment's values copied once as the first ones, then the database's laid over the config before anything is built from it,
   // and again at each change (the parts built with a value listen to the area themselves).
-  settings.define("machine", { ...machineValues, fixed: () => fixedSettings(config) });
+  let machineProblem: string | null = null;
+  settings.define("machine", { ...machineValues, fixed: () => [...fixedSettings(config), ...(machineProblem ? [{ name: "settings/machine", value: machineProblem, restart: true as const }] : [])] });
   if (await seedMachineValues(settings.port("machine"), config)) console.log("settings/machine: the environment's machine-wide values copied as the first ones; they are set from Luna now");
-  const applyStored = (): void => {
-    const values = storedMachineValues(settings.get("machine").values);
-    if (values) applyMachineValues(config, values);
-    else console.warn("settings/machine: the stored values do not read; the environment's stand");
+  const applyStored = async (): Promise<void> => {
+    machineProblem = settleMachineValues(config, await settings.port("machine").raw!());
+    if (machineProblem) console.warn(`settings/machine: ${machineProblem}`);
   };
-  applyStored();
+  await applyStored();
   settings.onChange(({ area }) => (area === "machine" ? applyStored() : undefined));
   const live = livePorts(serviceCredentials, { ...m.seams, picks: new PgGitHubPicks(db) });
   const gitCredentials = new GitCredentials({

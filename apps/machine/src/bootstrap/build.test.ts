@@ -270,7 +270,10 @@ describe("the machine", () => {
     expect(m.pipeline.slots.max).toBe(5);
     expect(m.pipeline.budget).toEqual({ taskUsd: 3, dailyUsd: 9 });
     expect(m.config).toMatchObject({ maxPerRepo: 1, graphIntervalSecs: null, sla: { gateSecs: 14_400 } });
-    expect((await call("PATCH", "/settings/machine", { values: { maxConcurrent: 0 } }, { "if-match": String(m.settings.get("machine").rev) })).status).toBe(400);
+    const refused = await call("PATCH", "/settings/machine", { values: { maxConcurrent: 0 } }, { "if-match": String(m.settings.get("machine").rev) });
+    expect(refused).toMatchObject({ status: 422, body: { error: "invalid", issues: [{ path: ["maxConcurrent"], message: expect.any(String) }] } });
+    const floor = await call("PATCH", "/settings/machine", { values: { intervals: { githubPrsSeconds: 5 } } }, { "if-match": String(m.settings.get("machine").rev) });
+    expect(floor).toMatchObject({ status: 422, body: { error: "invalid", issues: [{ path: ["intervals", "githubPrsSeconds"], message: "must be at least 30" }] } });
   });
 
   it("says why to a click that needs a workspace which Slack did not name", async () => {

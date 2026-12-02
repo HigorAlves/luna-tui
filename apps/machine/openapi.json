@@ -44597,7 +44597,7 @@
           "Settings"
         ],
         "summary": "Change one area's settings",
-        "description": "`If-Match: <rev>` (a bare number) is required: 428 `precondition_required` without it, 409 `stale_rev` with the area as it is now (`current`) when it changed since. The answer comes once the area's loops have started or stopped.",
+        "description": "`If-Match: <rev>` (a bare number) is required: 428 `precondition_required` without it, 409 `stale_rev` with the area as it is now (`current`) when it changed since. The answer comes once the area's loops have started or stopped. `settings/machine` answers a value that does not validate as 422 `invalid` with `issues` (`path`, `message`), floors included.",
         "parameters": [
           {
             "schema": {
@@ -44693,6 +44693,16 @@
           },
           "415": {
             "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
             "content": {
               "application/json": {
                 "schema": {
