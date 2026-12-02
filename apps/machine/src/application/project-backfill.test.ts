@@ -62,7 +62,7 @@ describe("backfillProjects", () => {
     const projects = (await new Planner(store).list("project")).items;
     const byRepo = new Map(projects.map((p) => [String(p.repo), p.id]));
     expect(projects.map((p) => p.repo).sort()).toEqual([...REPOS.map((r) => r.toLowerCase()), "github.com/acme/mine"].sort());
-    const repoOf = new Map((await db.query("select id, repo from tasks")).map((r: { id: string; repo: string | null }) => [r.id, r.repo]));
+    const repoOf = new Map(((await db.query("select id, repo from tasks")) as Array<{ id: string; repo: string | null }>).map((r) => [r.id, r.repo]));
     for (const row of after) {
       const repo = repoOf.get(row.id);
       if (repo?.startsWith("github.com/") && row.id !== kept.id) expect(row.project_id).toBe(byRepo.get(repo.toLowerCase()));
