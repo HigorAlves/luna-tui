@@ -12,6 +12,7 @@ import {
   type PlanFields,
   type Task,
   type TaskEvent,
+  type TaskCardFacts,
   type TaskRefs,
   type TaskSla,
   waitsOnPerson,
@@ -36,7 +37,7 @@ export const toTask = (
   row: TaskRow,
   usage: { spentUsd: number; workedMs: number } | null = null,
   sla: TaskSla | null = null,
-  glance: (Pick<Task, "lastRun" | "gate"> & Partial<Pick<Task, "hold">> & { plan?: PlanFields; refs?: TaskRefs }) | null = null,
+  glance: (Pick<Task, "lastRun" | "gate"> & Partial<Pick<Task, "hold">> & { plan?: PlanFields; refs?: TaskRefs; card?: TaskCardFacts }) | null = null,
   budget: Task["budget"] | null = null,
 ): Task => {
   const facts = boardFactsOf(row, glance?.gate ?? null, glance?.hold ?? null);
@@ -81,6 +82,10 @@ export const toTask = (
   identifier: identifierOf(glance?.refs?.projectRef?.prefix ?? null, row.number ?? null),
   ...NO_REFS,
   ...(glance?.refs ?? {}),
+  criteriaDone: glance?.card?.criteriaDone ?? 0,
+  criteriaTotal: glance?.card?.criteriaTotal ?? row.criteria.length,
+  buildPhase: glance?.card?.buildPhase ?? null,
+  evidenceSummary: glance?.card?.evidenceSummary ?? null,
   repo: row.repo ?? null,
   execution: row.execution ?? "pipeline",
   session: row.session ?? null,

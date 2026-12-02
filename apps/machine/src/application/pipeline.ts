@@ -5,9 +5,10 @@
 import { foldLanded, landedOutOfMap } from "../domain/writer-ledger.ts";
 import { looksLikeTestPath } from "../domain/locked-files.ts";
 import { trustOf } from "../domain/trust.ts";
+import { cardFactsOf } from "../domain/task-view.ts";
 import { z } from "zod";
 
-import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
+import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
 import type { RestartPolicy } from "../config.ts";
@@ -123,7 +124,7 @@ export function orderHash(order: NewTask & Record<string, unknown>): string {
 }
 
 /** What a task snapshot says about its last stage run and its gate. */
-export type TaskGlance = Pick<Task, "lastRun" | "gate" | "hold"> & { plan: PlanFields; refs: TaskRefs };
+export type TaskGlance = Pick<Task, "lastRun" | "gate" | "hold"> & { plan: PlanFields; refs: TaskRefs; card: TaskCardFacts };
 
 /** The card is not waiting at Intake's context gate, so there is nothing to give it. */
 export class NoContextGateError extends Error {
@@ -1084,10 +1085,34 @@ export class Pipeline {
   }
 
   /** What one task has spent, and how long its runs took. */
-  /** Each task's `lastRun`, `gate`, plan fields and references (project, labels, counts), for its snapshot: a fixed number of queries for a whole list. */
+  /** Each task's `lastRun`, `gate`, plan fields, references (project, labels, counts) and card facts (criteria met, Build phase, Evidence Pack), for its snapshot: a fixed number of queries for a whole list. */
   async glances(ids: readonly string[]): Promise<Map<string, TaskGlance>> {
-    const [{ runs, gates, queued }, plans, refs] = await Promise.all([this.store.glanceRows(ids), this.store.planRows(ids), this.store.refRows(ids)]);
-    const out = new Map<string, TaskGlance>(ids.map((id) => [id, { lastRun: null, gate: null, hold: null, plan: plans.get(id) ?? NO_PLAN, refs: refs.get(id) ?? NO_REFS }]));
+    const [{ runs, gates, queued }, plans, refs, cards] = await Promise.all([this.store.glanceRows(ids), this.store.planRows(ids), this.store.refRows(ids), this.store.cardRows(ids)]);
+    const by = <T extends { taskId: string }>(rows: T[]) => {
+      const grouped = new Map<string, T[]>();
+      for (const row of rows) grouped.set(row.taskId, [...(grouped.get(row.taskId) ?? []), row]);
+      return grouped;
+    };
+    const [approvals, slices, rated] = [by(cards.approvals), by(cards.slices), by(cards.rated)];
+    const built = new Set(cards.built);
+    const known = new Map(cards.tasks.map((task) => [task.id, task]));
+    const out = new Map<string, TaskGlance>(
+      ids.map((id) => {
+        const task = known.get(id);
+        const card: TaskCardFacts = task
+          ? cardFactsOf({
+              criteria: task.criteria,
+              approvals: approvals.get(id) ?? [],
+              verdicts: cards.verdicts.find((v) => v.taskId === id)?.cases ?? null,
+              built: built.has(id),
+              slices: slices.get(id) ?? [],
+              pack: task.sha !== null && task.media !== null ? { sha: task.sha, media: task.media } : null,
+              rated: new Set((rated.get(id) ?? []).map((row) => row.sha)),
+            })
+          : { criteriaDone: 0, criteriaTotal: 0, buildPhase: null, evidenceSummary: null };
+        return [id, { lastRun: null, gate: null, hold: null, plan: plans.get(id) ?? NO_PLAN, refs: refs.get(id) ?? NO_REFS, card }];
+      }),
+    );
     for (const run of runs) {
       out.get(run.taskId)!.lastRun = { stage: run.stage, engine: run.engine, outcome: run.outcome ?? run.status, summary: runSummary(run.finished), at: run.endedAt.toISOString() };
     }
