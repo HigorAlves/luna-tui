@@ -19,6 +19,17 @@ function world() {
 }
 
 describe("the planner's entities", () => {
+  it("keeps Luna's focus blocks like the other entities, streamed and read by nothing", async () => {
+    const w = world();
+    const made = await w.create("focus_block", { day: "2026-12-02", startMinute: 540, minutes: 90 });
+    expect(made).toMatchObject({ day: "2026-12-02", startMinute: 540, minutes: 90, taskId: null });
+    expect(w.sent).toContainEqual(expect.objectContaining({ type: "entity.updated", entity: "focus_block", id: made.id }));
+    expect((await w.planner.edit("focus_block", made.id, { minutes: 30 }, made.seq)).minutes).toBe(30);
+    for (const bad of [{ day: "today", startMinute: 0, minutes: 30 }, { day: "2026-12-02", startMinute: 1440, minutes: 30 }, { day: "2026-12-02", startMinute: 0, minutes: 0 }, { day: "2026-12-02", startMinute: 0, minutes: 30, nope: 1 }]) await expect(w.create("focus_block", bad)).rejects.toThrow();
+    await w.planner.remove("focus_block", made.id);
+    expect((await w.planner.list("focus_block")).items).toEqual([]);
+  });
+
   it("keeps a project's client data as given, up to 16 KB, and reads none of it", async () => {
     const w = world();
     const made = await w.create("project", { id: ID, name: "Luna", prefix: "LUNA", client: { engine: "claude:opus", maxRuns: 2, recipe: "builtin.review" } });

@@ -5,7 +5,7 @@ import type { EngineId } from "./engines.ts";
 import type { TaskState } from "./index.ts";
 
 /** A planner entity of the stream (RFC 0015, "Messages"). */
-export const ENTITY_NAMES = ["project", "label", "template", "recurrence", "view", "day", "focus", "recipe", "comment", "subtask"] as const;
+export const ENTITY_NAMES = ["project", "label", "template", "recurrence", "view", "day", "focus", "focus_block", "recipe", "comment", "subtask"] as const;
 export type EntityName = (typeof ENTITY_NAMES)[number];
 
 /** An entity as it is now, or gone; both are replayed. */
