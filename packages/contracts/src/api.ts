@@ -789,7 +789,7 @@ export interface TaskEngine {
 /** What an entry of the timeline is. `waiting_on_you` is a band (`waitMs`), as `waiting_for_start` is; `other` is any event the page has no word for. */
 export const ENTRY_KINDS = [
   "captured", "linked_jira", "jira_moved", "run_started", "run_finished", "phase", "wrote_plan", "question_asked", "answered", "plan_ready", "plan_revised", "sent_back", "approved",
-  "waiting_for_start", "waiting_on_you", "queued", "priority_set", "comment", "pr_opened", "checks_failed", "checks_passed", "merged", "escalated", "stopped", "resumed", "archived", "cancelled",
+  "waiting_for_start", "waiting_on_you", "queued", "comment", "pr_opened", "checks_failed", "checks_passed", "merged", "escalated", "stopped", "resumed", "archived", "cancelled",
   "session_taken", "session_reported", "other",
 ] as const;
 export type EntryKind = (typeof ENTRY_KINDS)[number];

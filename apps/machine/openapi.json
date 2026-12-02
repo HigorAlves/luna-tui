@@ -14356,7 +14356,6 @@
               "waiting_for_start",
               "waiting_on_you",
               "queued",
-              "priority_set",
               "comment",
               "pr_opened",
               "checks_failed",

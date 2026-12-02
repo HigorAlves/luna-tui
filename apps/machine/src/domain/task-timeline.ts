@@ -12,6 +12,8 @@ export interface TimelineInput {
   runs: readonly StageRunRow[];
   comments: readonly Comment[];
   now: Date;
+  /** The ticket's estimate and its labels' names, for the line that says what triage wrote (as they are now). */
+  plan: { estimateMinutes: number | null; labels: readonly string[] };
   /** How long the stage the task is in may run (its SLA), when one applies. */
   limitMs: number | null;
 }
@@ -118,31 +120,39 @@ interface Change {
 
 const WAITING_MIN_MS = 60_000;
 
-/** Whether a send-back is the plan's: not a move back to an earlier stage. */
+const isState = (value: unknown): value is TaskState => typeof value === "string" && Object.hasOwn(COLUMN_OF, value);
+const isHeld = (state: TaskState): boolean => state === "escalated" || state === "paused_rate_limit" || state === "in_session";
+const byTime = (a: EventRow, b: EventRow): number => a.at.getTime() - b.at.getTime() || Number(a.id) - Number(b.id);
+
+/** Whether a transition sends the plan back: the card goes round again, and stays in the stage it was in. */
 const isPlanSendBack = (payload: Record<string, unknown>): boolean => payload.event === "sent_back" && (payload.from === "awaiting_approval" || payload.from === "awaiting_test_check");
 
 export function journeyOf(input: TimelineInput): Journey {
   const { task, now } = input;
-  const transitions = input.events.filter((e) => e.kind === "transition");
+  const created = task.createdAt.getTime();
+  // Oldest first, ties by id; a transition that names no state the board knows is an entry and no move.
+  const events = [...input.events].sort(byTime).filter((e, i, all) => i === 0 || e.id !== all[i - 1]!.id);
+  const transitions = events.filter((e) => e.kind === "transition" && isState(e.payload.to));
 
-  // The states the card was in, from its creation: the transitions say each move; a state the row holds that they do not end in is a move the log missed.
-  const first = transitions[0] ? (transitions[0].payload.from as TaskState) : task.state;
-  const changes: Change[] = [{ at: task.createdAt, state: first, event: null }, ...transitions.map((e): Change => ({ at: e.at, state: e.payload.to as TaskState, event: e }))];
-  if (changes.at(-1)!.state !== task.state) changes.push({ at: task.stateSince ?? task.updatedAt, state: task.state, event: null });
+  // The states the card was in, from its creation: the transitions say each move, none before the card was made or before the one that went on it; a state the row holds that they do not end in is a move the log missed.
+  const firstFrom = transitions[0]?.payload.from;
+  const changes: Change[] = [{ at: task.createdAt, state: isState(firstFrom) ? firstFrom : transitions.length === 0 ? task.state : "draft", event: null }];
+  for (const e of transitions) changes.push({ at: new Date(Math.max(e.at.getTime(), changes.at(-1)!.at.getTime())), state: e.payload.to as TaskState, event: e });
+  if (changes.at(-1)!.state !== task.state) changes.push({ at: new Date(Math.max((task.stateSince ?? task.updatedAt).getTime(), changes.at(-1)!.at.getTime())), state: task.state, event: null });
   const terminal = isTerminal(task.state);
-  const endAt = terminal ? changes.at(-1)!.at : now;
-  const wallMs = Math.max(0, endAt.getTime() - task.createdAt.getTime());
+  const endAt = terminal ? changes.at(-1)!.at.getTime() : Math.max(now.getTime(), changes.at(-1)!.at.getTime());
 
-  // Time, ms by ms, in exactly one of four ways.
-  const totals = { agentsMs: 0, onYouMs: 0, waitingForStartMs: 0, notTriagedMs: 0, wallMs };
+  // Time, ms by ms, in exactly one of four ways. What the card spent over (archived, then restored) is not its time.
+  const totals = { agentsMs: 0, onYouMs: 0, waitingForStartMs: 0, notTriagedMs: 0, wallMs: 0 };
   const pieces: Array<{ from: number; to: number; kind: "agents" | "onYou" | "waitingForStart" | "notTriaged"; change: number }> = [];
-  const starts = input.events.filter((e) => e.kind === "stage.started");
+  const starts = events.filter((e) => e.kind === "stage.started");
   const windows = (kind: TaskState) => input.approvals.filter((a) => a.kind === kind).map((a) => [a.createdAt.getTime(), (a.decidedAt ?? now).getTime()] as const);
-  const queueGaps: Array<{ at: number; ms: number; change: number }> = [];
+  const queueGaps: Array<{ at: number; ms: number; change: number; open: boolean }> = [];
   for (const [i, change] of changes.entries()) {
     const from = change.at.getTime();
-    const to = Math.min(i + 1 < changes.length ? changes[i + 1]!.at.getTime() : endAt.getTime(), endAt.getTime());
-    if (to <= from) continue;
+    const open = i === changes.length - 1;
+    const to = open ? endAt : changes[i + 1]!.at.getTime();
+    if (to <= from || isTerminal(change.state)) continue;
     const put = (a: number, b: number, kind: (typeof pieces)[number]["kind"]) => {
       if (b > a) pieces.push({ from: a, to: b, kind, change: i });
     };
@@ -159,38 +169,52 @@ export function journeyOf(input: TimelineInput): Journey {
       put(cursor, to, "agents");
     } else if (WAITING_ON_USER.has(state)) put(from, to, "onYou");
     else if (RUNNING.has(state)) {
-      // From entering the state to its stage's container starting, the card waited for a slot or for a start.
+      // From entering the state to its stage's container starting, the card waited for a slot or for a start: while it is in the state with no run yet, it waits still.
       const began = starts.find((e) => e.at.getTime() >= from && e.at.getTime() < to && e.payload.stage === state);
-      const ready = began ? began.at.getTime() : from;
+      const ready = began ? began.at.getTime() : open ? to : from;
       put(from, ready, "waitingForStart");
       put(ready, to, "agents");
-      if (ready - from >= WAITING_MIN_MS) queueGaps.push({ at: from, ms: ready - from, change: i });
+      if (ready - from >= WAITING_MIN_MS) queueGaps.push({ at: from, ms: ready - from, change: i, open: !began && open });
     } else if (state === "paused_rate_limit") put(from, to, "waitingForStart");
     else put(from, to, "agents");
   }
-  for (const p of pieces) totals[`${p.kind}Ms` as "agentsMs" | "onYouMs" | "waitingForStartMs" | "notTriagedMs"] += p.to - p.from;
+  for (const p of pieces) {
+    totals[`${p.kind}Ms` as "agentsMs" | "onYouMs" | "waitingForStartMs" | "notTriagedMs"] += p.to - p.from;
+    totals.wallMs += p.to - p.from;
+  }
 
-  // The stages: runs of the same column. A state that keeps the stage it was in (an escalation, a pause, a session) does not start another.
+  // The stages: runs of the same column. A state that keeps the stage it was in (an escalation, a pause, a session) does not start another, and a plan sent back
+  // goes round inside the stage it was sent back from until the card gets past it; only a real move back (Verify to Build) shows a stage again.
   const columns: Column[] = [];
+  let anchor: Column | null = null;
   for (const [i, change] of changes.entries()) {
-    const held = change.state === "escalated" || change.state === "paused_rate_limit" || change.state === "in_session";
-    columns.push(held && i > 0 ? columns[i - 1]! : COLUMN_OF[change.state]);
+    let column = isHeld(change.state) && i > 0 ? columns[i - 1]! : COLUMN_OF[change.state];
+    if (change.event && isPlanSendBack(change.event.payload) && i > 0) anchor = columns[i - 1]!;
+    if (anchor !== null) {
+      if (COLUMNS.indexOf(column) <= COLUMNS.indexOf(anchor)) column = anchor;
+      else anchor = null;
+    }
+    columns.push(column);
   }
-  const segments: Array<{ column: Column; first: number; start: number; end: number }> = [];
+  const segments: Array<{ column: Column; first: number; last: number; start: number; end: number; gap: boolean }> = [];
+  let afterGap = false;
   for (const [i, change] of changes.entries()) {
+    // Over, and then taken up again: the stretch is no stage, and the stage after it starts again.
+    if (isTerminal(change.state) && i < changes.length - 1) {
+      afterGap = true;
+      continue;
+    }
     const last = segments.at(-1);
-    if (last && last.column === columns[i]) continue;
-    segments.push({ column: columns[i]!, first: i, start: change.at.getTime(), end: endAt.getTime() });
+    if (last && last.column === columns[i] && !afterGap) last.last = i;
+    else segments.push({ column: columns[i]!, first: i, last: i, start: change.at.getTime(), end: endAt, gap: afterGap });
+    afterGap = false;
   }
-  for (const [i, segment] of segments.entries()) segment.end = i + 1 < segments.length ? segments[i + 1]!.start : endAt.getTime();
+  for (const segment of segments) segment.end = segment.last + 1 < changes.length ? changes[segment.last + 1]!.at.getTime() : endAt;
 
   let movesBack = 0;
-  for (const [i, segment] of segments.entries()) {
-    const opening = changes[segment.first]!.event;
-    if (i > 0 && COLUMNS.indexOf(segment.column) < COLUMNS.indexOf(segments[i - 1]!.column) && !(opening && isPlanSendBack(opening.payload))) movesBack += 1;
-  }
+  for (const [i, segment] of segments.entries()) if (i > 0 && !segment.gap && COLUMNS.indexOf(segment.column) < COLUMNS.indexOf(segments[i - 1]!.column)) movesBack += 1;
 
-  const entries = entriesOf(input);
+  const entries = entriesOf(input, events);
   for (const gap of queueGaps) {
     const event = changes[gap.change]!.event;
     entries.push({
@@ -198,7 +222,7 @@ export function journeyOf(input: TimelineInput): Journey {
       at: new Date(gap.at).toISOString(),
       actor: SYSTEM,
       kind: "waiting_for_start",
-      text: `Waited for a free slot · ${duration(gap.ms)}`,
+      text: `${gap.open ? "Waiting" : "Waited"} for a free slot · ${duration(gap.ms)}${gap.open ? " so far" : ""}`,
       tone: "waiting",
       waitMs: gap.ms,
       key: [gap.at, event ? Number(event.id) + 0.5 : 0, `q:${event?.id ?? "start"}`],
@@ -206,10 +230,10 @@ export function journeyOf(input: TimelineInput): Journey {
   }
   entries.sort(compare);
 
+  // Each entry is in the stage that began last before it (the first stage, for one before them all): in one stage, never two.
+  const stageOf = (at: number): number => Math.max(0, segments.findLastIndex((segment) => segment.start <= at));
   const lastSegment = segments.length - 1;
   const stages = segments.map((segment, i) => {
-    const opening = changes[segment.first]!;
-    const onYou = pieces.filter((p) => p.kind === "onYou" && p.from >= segment.start && p.to <= segment.end).reduce((sum, p) => sum + (p.to - p.from), 0);
     const current = i === lastSegment && !terminal;
     return {
       stage: segment.column,
@@ -218,9 +242,9 @@ export function journeyOf(input: TimelineInput): Journey {
       durationMs: segment.end - segment.start,
       current,
       limitMs: current ? input.limitMs : null,
-      by: byOf(input, opening, i === 0),
-      waitingOnYouMs: onYou,
-      entries: entries.filter((entry) => (i === 0 || entry.key[0] >= segment.start) && (i === lastSegment || entry.key[0] < segment.end)),
+      by: byOf(input, changes[segment.first]!, i === 0),
+      waitingOnYouMs: pieces.filter((p) => p.kind === "onYou" && p.change >= segment.first && p.change <= segment.last).reduce((sum, p) => sum + (p.to - p.from), 0),
+      entries: entries.filter((entry) => stageOf(entry.key[0]) === i),
     };
   });
 
@@ -292,7 +316,7 @@ function actorOfTransition(input: TimelineInput, event: EventRow | null): Timeli
 }
 
 /** One entry for every event, in the words of the page; the comments and the gates' waits besides. */
-function entriesOf(input: TimelineInput): Array<TimelineEntry & { key: Key }> {
+function entriesOf(input: TimelineInput, events: readonly EventRow[]): Array<TimelineEntry & { key: Key }> {
   const out: Array<TimelineEntry & { key: Key }> = [];
   const { task, runs, approvals } = input;
   const runIndex = new Map([...runs].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime()).map((run, i) => [run.id, i + 1]));
@@ -300,7 +324,8 @@ function entriesOf(input: TimelineInput): Array<TimelineEntry & { key: Key }> {
   const add = (event: EventRow, entry: Omit<TimelineEntry, "id" | "at" | "tone"> & { tone?: TimelineEntry["tone"] }) =>
     out.push({ id: `e${event.id}`, at: event.at.toISOString(), tone: "normal", ...entry, key: [event.at.getTime(), Number(event.id), `e${event.id}`] });
 
-  for (const event of input.events) {
+  let wroteTriage = false;
+  for (const event of events) {
     const p = event.payload;
     const stage = str(p.stage) as TaskState | undefined;
     const run = runOf(event);
@@ -324,7 +349,7 @@ function entriesOf(input: TimelineInput): Array<TimelineEntry & { key: Key }> {
       case "stage.started": {
         const engine = run?.engine ?? null;
         const doing = stage ? STAGE_VERB[stage] : undefined;
-        add(event, { actor: ranBy(engine), kind: "run_started", text: `Started run ${n ?? line(p.attempt) ?? 1}${doing ? ` · ${engine ? agentOf(engine).name : "Luna"} ${doing}` : ""}${run?.effort ? ` · ${run.effort.charAt(0).toUpperCase()}${run.effort.slice(1)}` : ""}` });
+        add(event, { actor: ranBy(engine), kind: "run_started", text: `Started run ${n ?? line(p.attempt) ?? 1}${doing ? ` · ${engine ? agentOf(engine).name : "Luna"} ${doing}` : ""}${run?.modelId ? ` · ${run.modelId}` : ""}${run?.effort ? ` · ${run.effort.charAt(0).toUpperCase()}${run.effort.slice(1)}` : ""}` });
         break;
       }
       case "stage.finished": {
@@ -334,7 +359,13 @@ function entriesOf(input: TimelineInput): Array<TimelineEntry & { key: Key }> {
         const count = (key: string) => (Array.isArray(detail?.[key]) ? (detail[key] as unknown[]).length : null);
         if (status === "passed" && stage === "triage") {
           const criteria = count("criteria");
-          add(event, { actor, kind: "wrote_plan", text: criteria === null ? "Finished triage" : `Wrote ${criteria} acceptance ${criteria === 1 ? "criterion" : "criteria"}` });
+          // What the ticket carries now of an estimate and labels is said once, with the first triage that wrote criteria.
+          const { estimateMinutes, labels } = wroteTriage ? { estimateMinutes: null, labels: [] as readonly string[] } : input.plan;
+          wroteTriage = true;
+          const extras = [estimateMinutes ? `an estimate of ${duration(estimateMinutes * 60_000)}` : null, labels.length ? `label${labels.length === 1 ? "" : "s"} ${labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`}` : null].filter((x): x is string => x !== null);
+          add(event, { actor, kind: "wrote_plan", text: criteria === null ? "Finished triage" : `Wrote ${criteria} acceptance ${criteria === 1 ? "criterion" : "criteria"}${extras.map((x) => `, ${x}`).join("")}` });
+        } else if (status === "passed" && stage === "test_design" && line(detail?.changed)) {
+          add(event, { actor, kind: "plan_revised", text: `Revised the plan: ${line(detail?.changed)}` });
         } else if (status === "passed" && stage === "test_design") {
           const steps = count("slices");
           const cases = count("cases");
@@ -453,8 +484,10 @@ type Made = Omit<TimelineEntry, "id" | "at" | "tone"> & { tone?: TimelineEntry["
 /** What a transition says in the page's words. */
 function transitionEntry(input: TimelineInput, event: EventRow): Made {
   const p = event.payload;
-  const from = p.from as TaskState;
-  const to = p.to as TaskState;
+  // A transition that names no state the board knows moves nothing: it is told as it is.
+  if (!isState(p.to)) return { actor: SYSTEM, kind: "other", text: "Moved" };
+  const from = (isState(p.from) ? p.from : p.to) as TaskState;
+  const to = p.to;
   const actor = actorOfTransition(input, event);
   const reason = line(p.reason);
   const noun = GATE_NOUN[from] ?? "it";
