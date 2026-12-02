@@ -9,8 +9,8 @@ export type ProjectSettingsSource = z.infer<typeof ProjectSettingsSource>;
 export const ProjectProblem = z.object({ code: z.string(), message: z.string() });
 export type ProjectProblem = z.infer<typeof ProjectProblem>;
 
-/** Luna's own data for a project (its choices for the sessions it starts), stored and never read by the machine: any JSON object up to 16 KB. */
-export const ClientData = z.record(z.string(), z.unknown()).refine((value) => JSON.stringify(value).length <= 16_384, "is larger than 16 KB");
+/** Luna's own data for a project (its choices for the sessions it starts), stored and never read by the machine: any JSON object up to 16 KB (bytes, UTF-8). */
+export const ClientData = z.record(z.string(), z.unknown()).refine((value) => new TextEncoder().encode(JSON.stringify(value)).length <= 16_384, "is larger than 16 KB");
 
 export const Project = z.object({
   id: z.uuid(),

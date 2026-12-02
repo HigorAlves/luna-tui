@@ -32,9 +32,9 @@ export const createProjectRoute = createRoute({
   path: "/projects",
   tags: TAGS,
   summary: "Link or clone a repository",
-  description: "`repo` is `owner/name` on github.com. With `clone: true` and no checkout on the machine, a clone into the repositories folder starts (`POST /github/clone`'s); the project is answered at once. A repository that has a project answers that one. `Idempotency-Key` is required (428 without it).",
+  description: "`repo` is `owner/name` on github.com. With `clone: true` and no checkout on the machine, a clone into the repositories folder starts (`POST /github/clone`'s); the project is answered at once. A repository that has a project answers that one. `Idempotency-Key` is required (428 without it) and really replays: a retry answers what the first request answered and starts no second clone; the key with another body is 409 `idempotency_conflict`. A clone that cannot start is 409 `clone_refused` (no path in the message), and the key may be used again. A clone already under way is a success.",
   request: { headers: KeyHeader, ...jsonBody(NewProjectInput) },
-  responses: { 201: jsonContent(ProjectSchema, "The project"), ...errorResponses(400, 428) },
+  responses: { 201: jsonContent(ProjectSchema, "The project"), ...errorResponses(400, 409, 428) },
 });
 
 export const getProjectRoute = createRoute({

@@ -111,6 +111,14 @@ export class CloneError extends Error {
   }
 }
 
+/** A clone into this folder is under way: asking again is not a failure. */
+export class AlreadyCloningError extends CloneError {
+  constructor(dest: string) {
+    super(`already cloning into "${dest}"`);
+    this.name = "AlreadyCloningError";
+  }
+}
+
 /** How long a finished clone (done or failed) stays in the snapshots, so the board can say how it ended. */
 const CLONE_KEPT_MS = 10 * 60_000;
 
@@ -735,10 +743,10 @@ export class GitHubPulls implements PullsPort {
     const parent = await stat(dirname(dest)).catch(() => null);
     if (!parent?.isDirectory()) throw new CloneError(`the parent of "${dest}" does not exist`);
     const exec = this.options.exec ?? realExec;
-    if (this.isCloning(dest)) throw new CloneError(`already cloning into "${dest}"`);
+    if (this.isCloning(dest)) throw new AlreadyCloningError(dest);
     if (await stat(dest).catch(() => null)) {
       // A clone of the same folder may have started while we looked; its half-made folder is no checkout to link.
-      if (this.isCloning(dest)) throw new CloneError(`already cloning into "${dest}"`);
+      if (this.isCloning(dest)) throw new AlreadyCloningError(dest);
       // The folder you picked already holds the repo (a renamed remote, a checkout the scan
       // never looked in): link it rather than refuse, and never clone over it.
       if (!(await isCheckoutRoot(exec, dest))) throw new CloneError(`"${dest}" already exists and is not a git checkout`);
@@ -747,7 +755,7 @@ export class GitHubPulls implements PullsPort {
       return;
     }
     // Looked at again right before registering, with nothing awaited between: another request for this folder may have registered meanwhile.
-    if (this.isCloning(dest)) throw new CloneError(`already cloning into "${dest}"`);
+    if (this.isCloning(dest)) throw new AlreadyCloningError(dest);
     const started = this.now();
     this.clones.set(dest, { repo, dest, state: "cloning", startedAt: started.toISOString(), finishedAt: null, error: null });
     console.log(`clone: ${repo} into ${dest} started`);

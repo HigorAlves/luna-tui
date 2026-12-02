@@ -5,15 +5,26 @@ import { randomUUID } from "node:crypto";
 
 import { FACTORY_DEFAULTS, LunaConfig, type MachinePolicy, type PlannerItem, type Project, type ProjectEditInput, type ProjectSettingsView, type SettingsCheckResult, type SettingsIssue, secretNameProblem } from "@hardness/contracts";
 
+import { parseRepo } from "../domain/github-routing.ts";
 import { mergePatch } from "../domain/json-merge-patch.ts";
 import { policyOf, unknownKeysOf, validateLunaConfig } from "../domain/luna-config.ts";
 import { PolicyParseError } from "../domain/policy.ts";
 import { boundSandbox } from "../domain/sandbox-bounds.ts";
 import type { Planner } from "./planner.ts";
 import { type ProjectSettings, type ProjectSettingsRow, checkedValues, settingsKey, wireSource } from "./project-settings.ts";
+import { OutsideReposError } from "./pr-desk.ts";
+import { AlreadyCloningError, CloneError } from "./pulls.ts";
 import { Refusal, notFound } from "./refusal.ts";
 
 const GITHUB = "github.com/";
+
+/** 409 `clone_refused`: the clone did not start, so nothing was done and an Idempotency-Key may be used again. The message names no path. */
+class CloneRefused extends Refusal {
+  readonly refused = true;
+  constructor(message: string) {
+    super(409, "clone_refused", message);
+  }
+}
 
 /** 422 `invalid`: what is wrong with the values, every issue with its path. */
 export class SettingsInvalidError extends Error {
@@ -112,6 +123,14 @@ const prefixOf = (name: string): string => {
 };
 
 export class Projects {
+  /** One project is made at a time: two lists, or a list and an add, never make two for one repository nor refuse each other's prefix. */
+  private making: Promise<unknown> = Promise.resolve();
+  private serial<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.making.then(work, work);
+    this.making = run.catch(() => undefined);
+    return run;
+  }
+
   constructor(private readonly deps: ProjectsDeps) {
     // A change of a project's settings from anywhere (this API, the setup gate, a config proposal) is told once.
     deps.settings.onChange((key) => {
@@ -128,6 +147,10 @@ export class Projects {
 
   /** Every repository the machine knows: its checkouts with an address, the repositories with settings, and the planner's projects of one. */
   async list(): Promise<Project[]> {
+    return this.serial(() => this.listNow());
+  }
+
+  private async listNow(): Promise<Project[]> {
     const checkouts = await this.deps.checkouts();
     const paths = new Map<string, string>();
     for (const { repo, path } of checkouts) if (!paths.has(repo.toLowerCase())) paths.set(repo.toLowerCase(), path);
@@ -156,12 +179,22 @@ export class Projects {
 
   /** Links `owner/name`, or clones it when asked and the machine has no checkout; the same project to a second call. */
   async add(input: { repo: string; clone?: boolean | undefined }): Promise<Project> {
-    const repo = `${GITHUB}${input.repo.toLowerCase()}`;
-    let item = (await this.projectRows()).find((row) => typeof row.repo === "string" && row.repo.toLowerCase() === repo);
-    if (!item) item = await this.make(repo, await this.projectRows());
+    const named = parseRepo(`${GITHUB}${input.repo}`);
+    if (!named) throw new Refusal(400, "invalid_request", "repo must be owner/name on github.com");
+    const repo = `${GITHUB}${named.slug.toLowerCase()}`;
+    const item = await this.serial(async () => {
+      const rows = await this.projectRows();
+      return rows.find((row) => typeof row.repo === "string" && row.repo.toLowerCase() === repo) ?? this.make(repo, rows);
+    });
     if (input.clone && !(await this.deps.checkoutOf(repo))) {
       if (!this.deps.clone) throw new Refusal(400, "invalid_request", "this machine has no folder to clone into");
-      await this.deps.clone(repo);
+      await this.deps.clone(repo).catch((error: unknown) => {
+        // A clone under way is the one that was asked for. Anything the machine's folders say is not told: no path leaves through here.
+        if (error instanceof AlreadyCloningError) return;
+        if (error instanceof OutsideReposError) throw new CloneRefused("the clone could not start: the machine's repositories folder cannot take it");
+        if (error instanceof CloneError) throw new CloneRefused("the clone could not start: the machine has no place to put it, or one is there already that is not this repository");
+        throw error;
+      });
     }
     this.deps.tell({ type: "project.changed", id: item.id });
     return this.get(item.id);

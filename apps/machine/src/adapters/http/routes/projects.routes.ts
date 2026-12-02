@@ -5,17 +5,20 @@ import { NoConfigFileError, StaleSettingsError } from "../../../application/proj
 import { type Projects, SettingsInvalidError } from "../../../application/projects.ts";
 import { PolicyParseError } from "../../../domain/policy.ts";
 import { StaleSeqError } from "../../../domain/field-seq.ts";
+import { PendingKeyError, ReusedKeyError, type SendOnce } from "../../../application/send-once.ts";
 import { createOpenApiRouter } from "../openapi/router.ts";
 import { fail } from "./kit.ts";
 import { refusalAnswer, requireIfMatch, requireKey } from "./preconditions.ts";
 import { checkProjectSettingsRoute, createProjectRoute, deleteProjectSecretRoute, editProjectRoute, getProjectRoute, getProjectSettingsRoute, importProjectSettingsRoute, listProjectsRoute, patchProjectSettingsRoute, putProjectSecretRoute, resetProjectSettingsRoute } from "./projects.openapi.ts";
 
-export function projectsRoutes(projects: Projects) {
+export function projectsRoutes(projects: Projects, once: SendOnce) {
   const app = createOpenApiRouter();
   app.openapi(listProjectsRoute, async (c) => c.json({ projects: await projects.list() }, 200));
   app.openapi(createProjectRoute, async (c) => {
-    await requireKey(c);
-    return c.json(await projects.add(c.req.valid("json")), 201);
+    const { key, sent } = await requireKey(c);
+    // Under its key: a retry answers what the first request answered, and starts no second clone.
+    const { body } = await once.run({ route: "POST /projects", key, request: sent }, async () => ({ status: 201, body: await projects.add(c.req.valid("json")) }));
+    return c.json(body, 201);
   });
   app.openapi(getProjectRoute, async (c) => c.json(await projects.get(c.req.valid("param").id), 200));
   app.openapi(editProjectRoute, async (c) => {
@@ -61,5 +64,7 @@ export function projectsErrors(error: Error, c: Context): Response | null {
   if (error instanceof PolicyParseError) return fail(c, 422, "invalid", error.message, { issues: [{ path: [], message: error.message }] });
   if (error instanceof NoConfigFileError) return fail(c, 404, "no_file", error.message);
   if (error instanceof StaleSettingsError) return fail(c, 409, "stale_rev", error.message);
+  if (error instanceof ReusedKeyError) return fail(c, 409, "idempotency_conflict", error.message);
+  if (error instanceof PendingKeyError) return fail(c, 409, "idempotency_pending", error.message);
   return refusalAnswer(error, c);
 }

@@ -36,6 +36,8 @@ describe("the planner's entities", () => {
     expect(made.client).toEqual({ engine: "claude:opus", maxRuns: 2, recipe: "builtin.review" });
     expect((await w.planner.edit("project", ID, { client: null }, made.seq)).client).toBeNull();
     await expect(w.create("project", { name: "Big", prefix: "BIG", client: { blob: "x".repeat(17_000) } })).rejects.toThrow(/16 KB/);
+    // Counted in bytes: 6,000 three-byte characters are 18,000 bytes, though only 6,000 characters.
+    await expect(w.create("project", { name: "Wide", prefix: "WIDE", client: { blob: "€".repeat(6_000) } })).rejects.toThrow(/16 KB/);
   });
 
   it("fills what a create leaves out, takes a client's id, and tells the stream", async () => {

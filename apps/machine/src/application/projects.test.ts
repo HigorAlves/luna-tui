@@ -11,6 +11,8 @@ import { Planner } from "./planner.ts";
 import { ProjectSettings, memoryProjectSettings } from "./project-settings.ts";
 import { Projects, SettingsInvalidError } from "./projects.ts";
 import { StaleSettingsError, NoConfigFileError } from "./project-settings.ts";
+import { OutsideReposError } from "./pr-desk.ts";
+import { AlreadyCloningError, CloneError } from "./pulls.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -23,7 +25,7 @@ const checkout = (yaml: string | null) => {
   return dir;
 };
 
-function world(paths: Record<string, string> = {}, over: { machinePolicy?: ReturnType<typeof MachinePolicySchema.parse>; remembered?: string[] } = {}) {
+function world(paths: Record<string, string> = {}, over: { machinePolicy?: ReturnType<typeof MachinePolicySchema.parse>; remembered?: string[]; clone?: (repo: string) => Promise<void> } = {}) {
   const store = new FakePlannerStore();
   const planner = new Planner(store);
   const addressOf = Object.fromEntries(Object.entries(paths).map(([repo, path]) => [path, repo]));
@@ -39,7 +41,7 @@ function world(paths: Record<string, string> = {}, over: { machinePolicy?: Retur
     checkouts: async () => Object.entries(paths).map(([repo, path]) => ({ repo, path })),
     checkoutOf: async (repo) => paths[repo.toLowerCase()] ?? null,
     remembered: async () => over.remembered ?? [],
-    clone: async (repo) => void cloned.push(repo),
+    clone: over.clone ?? (async (repo) => void cloned.push(repo)),
     secrets: {
       names: async (key) => [...(secretValues.get(key)?.keys() ?? [])].sort(),
       put: async (key, name, value) => void (secretValues.get(key) ?? secretValues.set(key, new Map()).get(key)!).set(name, value),
@@ -78,6 +80,33 @@ describe("Projects", () => {
     expect(w.cloned).toEqual(["github.com/acme/new"]);
     expect((await w.projects.add({ repo: "Acme/New" })).id).toBe(made.id);
     expect(w.sent).toContainEqual({ type: "project.changed", id: made.id });
+  });
+
+  it("answers a clone that cannot start with a fixed message and no path, and a clone already under way as the project", async () => {
+    const refused = world({}, { clone: async () => { throw new CloneError('the parent of "/Users/me/secret/dir" does not exist'); } });
+    const error = await refused.projects.add({ repo: "acme/new", clone: true }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 409, code: "clone_refused", refused: true });
+    expect((error as Error).message).not.toMatch(/\/Users|secret/);
+    const outside = world({}, { clone: async () => { throw new OutsideReposError("/Users/me/x", "/Users/me/repos"); } });
+    expect(((await outside.projects.add({ repo: "acme/new", clone: true }).catch((e: unknown) => e)) as Error).message).not.toMatch(/\/Users/);
+    const under = world({}, { clone: async () => { throw new AlreadyCloningError("/Users/me/repos/new"); } });
+    expect(await under.projects.add({ repo: "acme/new", clone: true })).toMatchObject({ repo: "github.com/acme/new" });
+    const other = world({}, { clone: async () => { throw new Error("boom with /Users/me/path"); } });
+    await expect(other.projects.add({ repo: "acme/new", clone: true })).rejects.toThrow(/boom/);
+  });
+
+  it("checks the repository's name before it makes a project", async () => {
+    const w = world();
+    for (const repo of ["acme/..", "../app", "a/b/c", "acme/app name", ""]) await expect(w.projects.add({ repo }), repo).rejects.toMatchObject({ status: 400 });
+    expect((await w.store.list("project")).rows).toEqual([]);
+  });
+
+  it("makes one project per repository when the list is asked for twice at once, and when add races the list", async () => {
+    const w = world({ "github.com/acme/a": checkout(null), "github.com/acme/b": checkout(null) });
+    const [x, y, z] = await Promise.all([w.projects.list(), w.projects.list(), w.projects.add({ repo: "acme/a" })]);
+    expect(x.map((p) => p.id)).toEqual(y.map((p) => p.id));
+    expect(z.id).toBe(x[0]!.id);
+    expect((await w.store.list("project")).rows).toHaveLength(2);
   });
 
   it("edits the project's own fields at their rev, and refuses a stale one", async () => {

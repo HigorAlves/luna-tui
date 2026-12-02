@@ -1,6 +1,7 @@
 // Projects (RFC 0015, B9): every repository the machine knows, its settings and its secrets, over the policy store's settings and the planner's projects.
 import { machineProjectSecrets, projectSecretFiles } from "../../adapters/credentials/project-secrets.ts";
 import { projectsErrors, projectsRoutes } from "../../adapters/http/routes/projects.routes.ts";
+import { keptSendOnce } from "../../application/send-once-kept.ts";
 import { Planner } from "../../application/planner.ts";
 import { Projects } from "../../application/projects.ts";
 import { homedir } from "node:os";
@@ -25,5 +26,5 @@ export const projectsArea: AreaFactory = (m) => {
     secrets: { names: (key, path) => (path ? store.names(path) : files.names(key)), put: (key, name, value) => files.put(key, name, value), remove: (key, name) => files.remove(key, name) },
     tell: (message) => m.bus.publish(message),
   });
-  return { id: "projects", routes: projectsRoutes(projects), onError: projectsErrors };
+  return { id: "projects", routes: projectsRoutes(projects, keptSendOnce(m.idempotency)), onError: projectsErrors };
 };

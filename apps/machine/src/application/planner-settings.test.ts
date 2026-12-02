@@ -24,6 +24,7 @@ describe("the planner's settings", () => {
     expect(plannerValues.patch(next, { client: { collapsed: [] } }).client).toEqual({ collapsed: [] });
     expect(plannerValues.read({}).client).toEqual({});
     expect(() => plannerValues.patch({}, { client: { blob: "x".repeat(17_000) } })).toThrow(/16 KB/);
+    expect(() => plannerValues.patch({}, { client: { blob: "€".repeat(6_000) } })).toThrow(/16 KB/);
     expect(() => plannerValues.patch({}, { client: ["not", "an", "object"] })).toThrow();
   });
 });

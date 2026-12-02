@@ -50623,7 +50623,7 @@
           "Projects"
         ],
         "summary": "Link or clone a repository",
-        "description": "`repo` is `owner/name` on github.com. With `clone: true` and no checkout on the machine, a clone into the repositories folder starts (`POST /github/clone`'s); the project is answered at once. A repository that has a project answers that one. `Idempotency-Key` is required (428 without it).",
+        "description": "`repo` is `owner/name` on github.com. With `clone: true` and no checkout on the machine, a clone into the repositories folder starts (`POST /github/clone`'s); the project is answered at once. A repository that has a project answers that one. `Idempotency-Key` is required (428 without it) and really replays: a retry answers what the first request answered and starts no second clone; the key with another body is 409 `idempotency_conflict`. A clone that cannot start is 409 `clone_refused` (no path in the message), and the key may be used again. A clone already under way is a success.",
         "parameters": [
           {
             "schema": {
@@ -50692,6 +50692,16 @@
           },
           "403": {
             "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
             "content": {
               "application/json": {
                 "schema": {

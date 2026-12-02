@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { memorySendOnce } from "../../application/send-once.ts";
 import { Planner } from "../../application/planner.ts";
 import { ProjectSettings, memoryProjectSettings } from "../../application/project-settings.ts";
 import { Projects } from "../../application/projects.ts";
@@ -17,7 +18,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function app() {
+function app(clone?: (repo: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), "projects-http-"));
   dirs.push(dir);
   writeFileSync(join(dir, "luna.yaml"), "policy: { qa: none }\n");
@@ -31,11 +32,12 @@ function app() {
     machinePolicy: null,
     checkouts: async () => [{ repo: "github.com/acme/app", path: dir }],
     checkoutOf: async (repo) => paths[repo] ?? null,
+    ...(clone ? { clone } : {}),
     remembered: async () => [],
     secrets: { names: async () => [...secrets.keys()], put: async (_k, name, value) => void secrets.set(name, value), remove: async (_k, name) => void secrets.delete(name) },
     tell: (message) => void sent.push(message),
   });
-  return { ...areaApp({ routes: projectsRoutes(projects), onError: projectsErrors }), dir, secrets, sent };
+  return { ...areaApp({ routes: projectsRoutes(projects, memorySendOnce()), onError: projectsErrors }), dir, secrets, sent };
 }
 
 describe("the projects routes", () => {
@@ -55,6 +57,17 @@ describe("the projects routes", () => {
     expect((await a.send("POST", "/projects", { repo: "acme/new" })).status).toBe(428);
     expect(await a.send("POST", "/projects", { repo: "acme/new" }, { "idempotency-key": "k1" })).toMatchObject({ status: 201, body: { repo: "github.com/acme/new", problems: [{ code: "no_checkout" }] } });
     expect((await a.send("POST", "/projects", { repo: "not a repo" }, { "idempotency-key": "k2" })).status).toBe(400);
+  });
+
+  it("replay a POST under its Idempotency-Key: a retry is not a second clone, and another body under the key is refused", async () => {
+    const cloned: string[] = [];
+    const a = app(async (repo) => void cloned.push(repo));
+    const first = await a.send("POST", "/projects", { repo: "acme/new", clone: true }, { "idempotency-key": "k1" });
+    const again = await a.send("POST", "/projects", { repo: "acme/new", clone: true }, { "idempotency-key": "k1" });
+    expect([first.status, again.status]).toEqual([201, 201]);
+    expect(again.body).toEqual(first.body);
+    expect(cloned).toEqual(["github.com/acme/new"]);
+    expect((await a.send("POST", "/projects", { repo: "acme/other", clone: true }, { "idempotency-key": "k1" })).status).toBe(409);
   });
 
   it("patch the settings at their rev: 428 without it, 409 stale_rev with current, 422 invalid with every issue", async () => {
