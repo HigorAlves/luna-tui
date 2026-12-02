@@ -35,7 +35,7 @@ export class ProjectDirectory {
     const wanted = repo.toLowerCase();
     return this.serial(async () => {
       const rows = await this.rows();
-      return rows.find((row) => typeof row.repo === "string" && row.repo.toLowerCase() === wanted) ?? this.make(wanted, rows);
+      return rows.find((row) => typeof row.repo === "string" && row.repo.toLowerCase() === wanted) ?? this.make(repo, rows);
     });
   }
 
@@ -47,8 +47,9 @@ export class ProjectDirectory {
   }
 
   /** A planner project for `repo`, named after it, with a prefix no live project has. A project made meanwhile by another call is answered. */
-  private async make(repo: string, rows: PlannerItem[]): Promise<PlannerItem> {
-    const name = repo.split("/").at(-1)!;
+  private async make(named: string, rows: PlannerItem[]): Promise<PlannerItem> {
+    const repo = named.toLowerCase();
+    const name = named.split("/").at(-1)!;
     const taken = new Set(rows.filter((row) => row.archived !== true).map((row) => String(row.prefix)));
     const base = prefixOf(name);
     let prefix = base;
