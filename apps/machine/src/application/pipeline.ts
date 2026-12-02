@@ -1094,6 +1094,7 @@ export class Pipeline {
       return grouped;
     };
     const [approvals, slices, rated] = [by(cards.approvals), by(cards.slices), by(cards.rated)];
+    const watched = new Map(cards.watches.map((watch) => [watch.taskId, watch.checks]));
     const built = new Set(cards.built);
     const known = new Map(cards.tasks.map((task) => [task.id, task]));
     const out = new Map<string, TaskGlance>(
@@ -1101,15 +1102,17 @@ export class Pipeline {
         const task = known.get(id);
         const card: TaskCardFacts = task
           ? cardFactsOf({
+              taskId: id,
               criteria: task.criteria,
               approvals: approvals.get(id) ?? [],
               verdicts: cards.verdicts.find((v) => v.taskId === id)?.cases ?? null,
               built: built.has(id),
               slices: slices.get(id) ?? [],
-              pack: task.sha !== null && task.media !== null ? { sha: task.sha, media: task.media } : null,
+              pack: task.sha !== null && task.media !== null ? { sha: task.sha, media: task.media, files: task.files } : null,
+              checks: watched.get(id) ?? null,
               rated: new Set((rated.get(id) ?? []).map((row) => row.sha)),
             })
-          : { criteriaDone: 0, criteriaTotal: 0, buildPhase: null, evidenceSummary: null };
+          : { criteriaDone: 0, criteriaTotal: 0, buildPhase: null, evidenceSummary: null, evidenceThumbs: [], failedCheck: null };
         return [id, { lastRun: null, gate: null, hold: null, plan: plans.get(id) ?? NO_PLAN, refs: refs.get(id) ?? NO_REFS, card }];
       }),
     );

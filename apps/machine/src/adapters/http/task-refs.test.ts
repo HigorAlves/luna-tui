@@ -144,6 +144,44 @@ describe("a task's references", () => {
     expect((await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id).evidenceSummary).toEqual({ count: 4, seen: false });
   });
 
+  it("show up to three thumbnails of the latest pack's media by the evidence route, never a path", async () => {
+    const t = await w.ticket();
+    expect((await w.task(t.id)).evidenceThumbs).toEqual([]);
+    const media = [
+      { kind: "har", label: "network", url: "/runs/a/files/n.har" },
+      { kind: "cover", label: "Cover", url: "/runs/a/files/cover.png" },
+      { kind: "screenshot", label: "Before", url: "relative/b.png", localPath: "/runs/a/files/b.png" },
+      { kind: "video", label: "Walkthrough", url: "http://x/v.mp4", localPath: "/runs/a/files/v.mp4" },
+      { kind: "screenshot", label: "After", url: "/runs/a/files/after.png" },
+      { kind: "screenshot", label: "Remote only", url: "https://cdn/x.png" },
+    ];
+    await db.query("update tasks set evidence = $2 where id = $1", [t.id, JSON.stringify({ summary: "s", format: "captures", scenarios: [], findings: [], outOfMap: [], risk: "low", rollback: "r", howToVerify: "h", at: new Date().toISOString(), commitSha: "abcdef1234", media })]);
+    const listed = (await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id);
+    // The pictures first (the video only when there is room), in the pack's order; the index is the file's place in the pack, which the evidence route serves.
+    expect(listed.evidenceThumbs).toEqual([
+      { href: `/tasks/${t.id}/evidence/abcdef1234/1`, kind: "cover", label: "Cover" },
+      { href: `/tasks/${t.id}/evidence/abcdef1234/2`, kind: "screenshot", label: "Before" },
+      { href: `/tasks/${t.id}/evidence/abcdef1234/4`, kind: "screenshot", label: "After" },
+    ]);
+    expect(JSON.stringify(listed.evidenceThumbs)).not.toContain("/runs/");
+    expect((await w.task(t.id)).evidenceThumbs).toEqual(listed.evidenceThumbs);
+  });
+
+  it("name the first failing check of the latest CI watch, and none once a later watch passed", async () => {
+    const t = await w.ticket();
+    expect((await w.task(t.id)).failedCheck).toBeNull();
+    const watch = (checks: object[]) => event(t.id, "stage.finished", { stage: "ci_watch", status: "failed", detail: { checks } });
+    await watch([{ name: "lint", state: "SUCCESS" }, { name: "unit tests", state: "FAILURE" }, { name: "e2e", state: "FAILURE" }]);
+    expect((await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id).failedCheck).toBe("unit tests");
+    expect((await w.task(t.id)).failedCheck).toBe("unit tests");
+    await watch([{ name: "lint", state: "SUCCESS" }, { name: "unit tests", state: "SUCCESS" }]);
+    expect((await w.task(t.id)).failedCheck).toBeNull();
+    // A watch that kept no names (counts only) says nothing, and a failing run of another stage is not a check.
+    await watch([]);
+    await event(t.id, "stage.finished", { stage: "implementing", status: "failed", detail: { checks: [{ name: "x", state: "FAILURE" }] } });
+    expect((await w.task(t.id)).failedCheck).toBeNull();
+  });
+
   it("answer the list with the same queries for 1 task as for 50, card facts included", async () => {
     const make = async () => {
       const t = await w.ticket({ criteria: ["c1"] });
@@ -153,6 +191,7 @@ describe("a task's references", () => {
       await event(t.id, "stage.slice.committed", { id: 1, title: "Parse" });
       await pack(t.id, "abcdef1234", 2);
       await event(t.id, "evidence.feedback", { useful: true, format: "text", sha: "abcdef1" });
+      await event(t.id, "stage.finished", { stage: "ci_watch", status: "failed", detail: { checks: [{ name: "unit tests", state: "FAILURE" }] } });
     };
     await make();
     const one = await queriesDuring(async () => expect((await w.call("GET", "/tasks")).body).toHaveLength(1));
@@ -160,7 +199,7 @@ describe("a task's references", () => {
     const fifty = await queriesDuring(async () => {
       const body = (await w.call("GET", "/tasks")).body;
       expect(body).toHaveLength(50);
-      expect(body.every((row: { criteriaDone: number; buildPhase: unknown; evidenceSummary: unknown }) => row.criteriaDone === 1 && row.buildPhase !== null && row.evidenceSummary !== null)).toBe(true);
+      expect(body.every((row: { criteriaDone: number; buildPhase: unknown; evidenceSummary: unknown; evidenceThumbs: unknown[]; failedCheck: string | null }) => row.criteriaDone === 1 && row.buildPhase !== null && row.evidenceSummary !== null && row.evidenceThumbs.length === 2 && row.failedCheck === "unit tests")).toBe(true);
     });
     expect(fifty).toBe(one);
   });

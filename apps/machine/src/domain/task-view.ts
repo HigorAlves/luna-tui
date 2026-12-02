@@ -17,10 +17,12 @@ import {
   type CriterionStatus,
   type TaskReports,
   type TaskCardFacts,
+  type EvidenceThumb,
   type TriageRecord,
   type StageEngines,
 } from "@hardness/contracts";
 
+import { FAILED_CHECK_STATES } from "./check-states.ts";
 import { packForState } from "./packs.ts";
 import type { ApprovalRow, StageRunRow } from "./task.ts";
 
@@ -193,6 +195,7 @@ export function enginesViewOf(runs: readonly StageRunRow[], stages: StageEngines
 
 /** What `cardFactsOf` reads for one task: the rows its criteria, Build's slices and the Evidence Pack are made of. */
 export interface CardInput {
+  taskId: string;
   criteria: readonly string[];
   /** The plan and test gates, oldest first. */
   approvals: ReadonlyArray<Gate & { createdAt: Date }>;
@@ -202,8 +205,10 @@ export interface CardInput {
   built: boolean;
   /** Build's slice rows, oldest first; those before the latest plan gate belong to an earlier plan. */
   slices: ReadonlyArray<{ kind: string; slice: string | null; title: string | null; at: Date }>;
-  /** The Evidence Pack's media and commit; null without one. */
-  pack: { media: number; sha: string } | null;
+  /** The Evidence Pack's media (their count and the list as stored) and commit; null without one. */
+  pack: { media: number; sha: string; files: unknown } | null;
+  /** The checks the newest CI watch kept (as stored); null when none ran. */
+  checks: unknown;
   /** The short shas of the packs the person gave feedback on. */
   rated: ReadonlySet<string>;
 }
@@ -222,5 +227,29 @@ export function cardFactsOf(rows: CardInput): TaskCardFacts {
     criteriaTotal: status.length,
     buildPhase: rows.built && steps.length > 0 ? { n, of: steps.length, name: on?.title ?? on?.slice ?? steps[Math.min(n, steps.length - 1)]!.description } : null,
     evidenceSummary: rows.pack ? { count: rows.pack.media, seen: rows.rated.has(rows.pack.sha.slice(0, 7)) } : null,
+    evidenceThumbs: rows.pack ? thumbsOf(rows.taskId, rows.pack) : [],
+    failedCheck: firstFailed(rows.checks),
   };
+}
+
+const THUMB_KINDS: readonly string[] = ["cover", "screenshot", "video"];
+/** At most three thumbnails, pictures before the video, each in the pack's order; only a file the evidence route can serve (the machine's own copy has an absolute path, as `RunFiles.evidence` requires). */
+function thumbsOf(taskId: string, pack: { sha: string; files: unknown }): EvidenceThumb[] {
+  const thumbs = (Array.isArray(pack.files) ? pack.files : []).flatMap((raw, index): Array<{ thumb: EvidenceThumb; rank: number }> => {
+    const file = object(raw);
+    const path = text(file?.localPath) ?? text(file?.url);
+    const kind = text(file?.kind);
+    if (!file || kind === null || path === null || !path.startsWith("/") || !THUMB_KINDS.includes(kind)) return [];
+    return [{ thumb: { href: `/tasks/${taskId}/evidence/${pack.sha}/${index}`, kind: kind as EvidenceThumb["kind"], label: text(file.label) ?? "" }, rank: kind === "video" ? 1 : 0 }];
+  });
+  return thumbs.sort((a, b) => a.rank - b.rank).slice(0, 3).map(({ thumb }) => thumb);
+}
+
+/** The first check of a CI watch that ended red, by its name. */
+function firstFailed(checks: unknown): string | null {
+  for (const raw of Array.isArray(checks) ? checks : []) {
+    const check = object(raw);
+    if (check && FAILED_CHECK_STATES.has(String(check.state).toUpperCase()) && text(check.name)) return text(check.name);
+  }
+  return null;
 }

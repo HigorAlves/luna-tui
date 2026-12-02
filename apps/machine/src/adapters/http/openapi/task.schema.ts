@@ -176,6 +176,8 @@ export const TaskSchema = z
     criteriaTotal: z.number().int(),
     buildPhase: z.object({ n: z.number().int().openapi({ description: "Slices committed so far" }), of: z.number().int().openapi({ description: "The plan's steps" }), name: z.string().openapi({ description: "The slice Build is on or last was on, else the next step's" }) }).nullable().openapi({ description: "Where Build stands in the plan, once a Build run exists; null before, or without a plan" }),
     evidenceSummary: z.object({ count: z.number().int().openapi({ description: "The latest Evidence Pack's media" }), seen: z.boolean().openapi({ description: "The person rated this very pack (`POST /tasks/{id}/evidence/feedback` is the only record of it); the card's tick, not a read receipt" }) }).nullable().openapi({ description: "The latest Evidence Pack in short; null without one. `evidence` keeps the whole pack" }),
+    evidenceThumbs: z.array(z.object({ href: z.string().openapi({ description: "`/tasks/{id}/evidence/{sha}/{index}`: the file by the evidence route, never a path" }), kind: z.enum(["cover", "screenshot", "video"]), label: z.string() })).openapi({ description: "Up to three files of the latest Evidence Pack for the card to show small (cover and screenshots first, then video, in the pack's order); empty without a pack or a file the machine keeps here" }),
+    failedCheck: z.string().nullable().openapi({ description: "The first check that failed in the ticket's latest CI watch (its name); null when it passed, no watch ran, or only counts were kept" }),
     repo: z.string().nullable().openapi({ example: "github.com/acme/app" }),
     execution: TaskExecution,
     session: TaskSession.nullable(),
