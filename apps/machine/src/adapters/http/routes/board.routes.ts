@@ -1,4 +1,4 @@
-// The board's routes: a batch of tickets, a drag, a ticket's session, and the budgets.
+// The board's routes: a batch of tickets, a move (from Intake only: start or cancel), a ticket's session, and the budgets.
 import { type BatchResult, BudgetScope, COLUMNS, type Column, type TaskState } from "@hardness/contracts";
 
 import type { IdempotencyStore } from "../../../application/idempotency.ts";

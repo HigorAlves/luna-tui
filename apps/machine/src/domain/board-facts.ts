@@ -10,6 +10,7 @@ export const boardFactsOf = (row: TaskRow, gate: TaskGate | null, hold: TaskHold
   route: row.route,
   resumeTo: row.resumeTo,
   queued: row.queued,
+  handoffPending: row.handoff?.pending === true,
   session: row.session ?? null,
   gate,
   worktree: row.worktreePath !== null,

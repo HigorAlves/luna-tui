@@ -411,6 +411,24 @@ describe("POST /tasks/{id}/move", () => {
     expect(await move(t, { to: "Done", confirm: true })).toMatchObject({ status: 409, body: { error: "stale_seq" } });
   });
 
+  it("does not cancel a draft that waits for a slot, or whose hand-off is pending: the reason is the move's", async () => {
+    const queued = await w.ticket();
+    await db.query("update tasks set queued = true where id = $1", [queued.id]);
+    const q = await w.task(queued.id);
+    expect(q.moves.filter((m) => m.allowed)).toEqual([]);
+    expect(await move(q, { to: "Done", confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "The ticket waits for a free slot." } });
+    expect((await w.task(queued.id)).state).toBe("draft");
+    const t = await held();
+    await w.pipeline.sessionEvent(t.id, { type: "session_released" }, async () => ({ execution: "pipeline", session: null, handoff: { branch: null, note: "n", at: "x", pending: true } }));
+    const pending = await w.task(t.id);
+    expect(pending.moves.filter((m) => m.allowed)).toEqual([]);
+    expect(await move(pending, { to: "Done", confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "The ticket is being handed to the pipeline." } });
+    expect((await w.task(t.id)).state).toBe("draft");
+    // The next pass still starts the hand-off.
+    await w.rebuild().tick();
+    expect(await w.task(t.id)).toMatchObject({ state: "awaiting_approval" });
+  });
+
   it("decides no gate: approve and send back are the ticket's actions", async () => {
     const t = await w.ticket({ start: true });
     expect(t.moves.filter((m) => m.allowed)).toEqual([]);
