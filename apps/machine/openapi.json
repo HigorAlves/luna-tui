@@ -1144,6 +1144,11 @@
             "type": "string",
             "description": "The pinned ID the runtime passes to its SDK"
           },
+          "displayName": {
+            "type": "string",
+            "example": "Opus 5.5",
+            "description": "The model's name as a person reads it, from the catalog (`packages/contracts/src/models.ts`)"
+          },
           "auth": {
             "type": "string",
             "enum": [
@@ -1181,6 +1186,7 @@
           "id",
           "runtime",
           "modelId",
+          "displayName",
           "auth",
           "status",
           "available",
@@ -7808,6 +7814,42 @@
             ],
             "description": "The latest Evidence Pack in short; null without one. `evidence` keeps the whole pack"
           },
+          "evidenceThumbs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "href": {
+                  "type": "string",
+                  "description": "`/tasks/{id}/evidence/{sha}/{index}`: the file by the evidence route, never a path"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "cover",
+                    "screenshot",
+                    "video"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "href",
+                "kind",
+                "label"
+              ]
+            },
+            "description": "Up to three files of the latest Evidence Pack for the card to show small (cover and screenshots first, then video, in the pack's order); empty without a pack or a file the machine keeps here"
+          },
+          "failedCheck": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first check that failed in the ticket's latest CI watch (its name); null when it passed, no watch ran, or only counts were kept"
+          },
           "repo": {
             "type": [
               "string",
@@ -8162,6 +8204,8 @@
           "criteriaTotal",
           "buildPhase",
           "evidenceSummary",
+          "evidenceThumbs",
+          "failedCheck",
           "repo",
           "execution",
           "session",
@@ -8300,7 +8344,8 @@
                 "type": "number"
               },
               "since": {
-                "type": "string"
+                "type": "string",
+                "description": "When it started counting: the wait's start (gate), the run's start or the state's (stage), the creation (cycle), the creation or the link (jiraDue)"
               },
               "state": {
                 "type": "string",
@@ -8357,6 +8402,10 @@
               "targetSecs": {
                 "type": "number"
               },
+              "since": {
+                "type": "string",
+                "description": "When it started counting: the wait's start (gate), the run's start or the state's (stage), the creation (cycle), the creation or the link (jiraDue)"
+              },
               "stage": {
                 "type": "string",
                 "enum": [
@@ -8396,6 +8445,7 @@
               "dueAt",
               "overdue",
               "targetSecs",
+              "since",
               "stage",
               "warn"
             ]
@@ -8414,12 +8464,17 @@
               },
               "targetSecs": {
                 "type": "number"
+              },
+              "since": {
+                "type": "string",
+                "description": "When it started counting: the wait's start (gate), the run's start or the state's (stage), the creation (cycle), the creation or the link (jiraDue)"
               }
             },
             "required": [
               "dueAt",
               "overdue",
-              "targetSecs"
+              "targetSecs",
+              "since"
             ]
           },
           "jiraDue": {
@@ -8436,12 +8491,17 @@
               },
               "targetSecs": {
                 "type": "number"
+              },
+              "since": {
+                "type": "string",
+                "description": "When it started counting: the wait's start (gate), the run's start or the state's (stage), the creation (cycle), the creation or the link (jiraDue)"
               }
             },
             "required": [
               "dueAt",
               "overdue",
-              "targetSecs"
+              "targetSecs",
+              "since"
             ]
           }
         },
@@ -14344,12 +14404,25 @@
               },
               "engine": {
                 "type": "string"
+              },
+              "how": {
+                "type": "string",
+                "example": "your Approve, plan v2"
               }
             },
             "required": [
               "kind",
-              "name"
+              "name",
+              "how"
             ]
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "4 criteria, 3h, 1 question · plan sent back once",
+            "description": "The one line under the stage, from the stage's own entries; null when there is nothing to say"
           },
           "waitingOnYouMs": {
             "type": "integer"
@@ -14369,6 +14442,7 @@
           "current",
           "limitMs",
           "by",
+          "summary",
           "waitingOnYouMs"
         ]
       },
@@ -14455,6 +14529,13 @@
           },
           "waitMs": {
             "type": "integer"
+          },
+          "queuePosition": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Only on `waiting_for_start` and `queued`: the place in the line for a slot (1 is next), in the order the tickets joined it; known only while the wait is open, else null"
           }
         },
         "required": [
@@ -17900,6 +17981,27 @@
             ],
             "description": "Null until a first call told it"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "token"
+            ],
+            "description": "How the machine holds the account: a token, the environment's (`GITHUB_TOKEN`) or one it keeps. It reads no CLI sign-in and runs no GitHub App, so no other value exists yet"
+          },
+          "openPrCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The open pull requests the machine's lists hold for this account (the inbox and the all-list, each PR once); null until a read of the account ended. Counted from the snapshots: no call to GitHub"
+          },
+          "repoCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The repositories those pull requests are in; null until a read of the account ended. A repository with no open pull request is not counted"
+          },
           "polledAt": {
             "type": [
               "string",
@@ -17919,6 +18021,9 @@
           "id",
           "host",
           "login",
+          "kind",
+          "openPrCount",
+          "repoCount",
           "polledAt",
           "error"
         ]
