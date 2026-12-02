@@ -5,6 +5,7 @@ import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { exec } from "../adapters/process/exec.ts";
+import { slugOfRemote } from "../domain/github-routing.ts";
 
 export interface RepoMapOptions {
   /** `owner/name` to an absolute path, from configuration. */
@@ -21,11 +22,8 @@ export interface RepoMapOptions {
 const SCAN_DEPTH = 2;
 const SKIP = new Set(["node_modules", "target", "dist", "build", "vendor"]);
 
-/** `owner/name` from a GitHub remote URL (ssh or https, with or without .git); null for anything else. */
-export function originSlug(url: string): string | null {
-  const match = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?\s*$/.exec(url.trim());
-  return match ? `${match[1]}/${match[2]}` : null;
-}
+/** `owner/name` from a GitHub remote URL (ssh or https, with or without .git), github.com being its whole host; null for anything else. */
+export const originSlug = (url: string): string | null => slugOfRemote(url);
 
 export class RepoMap {
   private readonly found = new Map<string, string>();

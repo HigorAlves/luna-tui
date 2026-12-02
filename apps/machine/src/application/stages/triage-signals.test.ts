@@ -506,3 +506,35 @@ describe("withTriageSignals and the question council", () => {
     expect(result.outcome).toBe("pass");
   });
 });
+
+describe("withTriageSignals's suggestion", () => {
+  const hints = { comments: [], labels: [{ id: "l1", name: "Backend" }, { id: "l2", name: "Bug" }], set: { estimateMinutes: false, labels: false } };
+  const run = async (answer: Record<string, unknown>, over: Partial<TaskRow> = {}) => {
+    const saved: Array<{ record: TriageRecord }> = [];
+    const result = await withTriageSignals(async () => agentPass(answer), { classify: null, save: async (_id, patch) => void saved.push(patch as never) })(context({ task: task({ classification, hints, ...over } as never) }));
+    return { saved, result };
+  };
+
+  it("stores the checked hours and labels on the record, for the record's version", async () => {
+    const { saved } = await run({ suggestEstimateMinutes: 120, suggestLabels: ["l2", "made-up"] });
+    expect(saved[0]!.record.suggestion).toMatchObject({ estimateMinutes: 120, labels: ["l2"], version: 1 });
+  });
+
+  it("leaves the record and the decision as they are without a suggestion", async () => {
+    const plain = await run({});
+    const asked = await run({ suggestEstimateMinutes: 120, suggestLabels: ["l1"] });
+    expect(plain.saved[0]!.record).not.toHaveProperty("suggestion");
+    const { suggestion: _s, at: _a, ...rest } = asked.saved[0]!.record;
+    const { at: _b, ...plainRest } = plain.saved[0]!.record;
+    expect(rest).toEqual(plainRest);
+    expect([asked.result.outcome, asked.result.detail?.outcome]).toEqual([plain.result.outcome, plain.result.detail?.outcome]);
+  });
+
+  it("omits what a person already set, and a dismissed suggestion stays dismissed", async () => {
+    const set = await run({ suggestEstimateMinutes: 120, suggestLabels: ["l1"] }, { hints: { ...hints, set: { estimateMinutes: true, labels: true } } } as never);
+    expect(set.saved[0]!.record).not.toHaveProperty("suggestion");
+    const previous = TriageRecord.parse({ ...composeFixture(), version: 1, suggestion: { estimateMinutes: 30, at: "x", model: "m", version: 1, dismissedAt: "y" } });
+    const kept = await run({ suggestEstimateMinutes: 120 }, { record: previous });
+    expect(kept.saved[0]!.record.suggestion).toMatchObject({ estimateMinutes: 30, dismissedAt: "y" });
+  });
+});

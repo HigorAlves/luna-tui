@@ -4,11 +4,12 @@ import { checkLunaConfigText } from "../../../domain/luna-config.ts";
 import { proposalSkips, proposeConfig } from "../../../domain/config-proposal.ts";
 import { PolicyParseError } from "../../../domain/policy.ts";
 import { createOpenApiRouter } from "../openapi/router.ts";
-import { BadRequest, SIGNAL_DAYS, DAY_MS, fail, type RouteDeps } from "./kit.ts";
+import { parseSlug } from "../../../application/repo-refs.ts";
+import { BadRequest, SIGNAL_DAYS, DAY_MS, checkoutOf, fail, type RouteDeps } from "./kit.ts";
 import { approveBaseRoute, checkConfigRoute, listReposRoute, proofJobRoute, proposalsRoute, proveConfigRoute, setupRepoRoute } from "./repos.openapi.ts";
 
 export function reposRoutes(deps: RouteDeps) {
-  const { repoHealth, approveBase, pipeline, bus, runs, configProofs, repoSignals, knownRepos, clock, serialize } = deps;
+  const { repoHealth, approveBase, pipeline, bus, runs, configProofs, repoSignals, knownRepos, clock, serialize, resolveRepo } = deps;
   const app = createOpenApiRouter();
   app.openapi(listReposRoute, async (c) => c.json((await repoHealth?.()) ?? [], 200));
 
@@ -18,23 +19,27 @@ export function reposRoutes(deps: RouteDeps) {
       // The body is read by hand: whatever it holds, a wrong shape is the one 400 below.
       const body = (c.req.valid("json") ?? null) as { repo?: unknown; base?: unknown } | null;
       if (typeof body?.repo !== "string" || typeof body.base !== "string" || !body.repo || !body.base) throw new BadRequest("repo and base are required");
-      const result = await approveBase(body.repo, body.base);
+      const result = await approveBase(await checkoutOf(resolveRepo, body.repo), body.base);
       if (!result.ok) throw new BadRequest(result.reason);
       return c.json({ repo: body.repo, base: body.base, approved: true as const }, 200);
     });
   }
 
   app.openapi(setupRepoRoute, async (c) => {
-    const { repoPath } = c.req.valid("json");
+    const { repoPath: given } = c.req.valid("json");
+    const repoPath = await checkoutOf(resolveRepo, given);
+    // Any folder can be set up by its path; a name that resolves to none would become a card for a folder of that name.
+    if (resolveRepo && repoPath === given && parseSlug(given) !== null) throw new BadRequest(`the machine does not know ${given}`);
     return c.json(await serialize(await pipeline.setupRepo(repoPath)), 201);
   });
 
-  // A config proposal: the scorecards come in the body, the repo's luna.yaml and its own run signals are read here, a fixed rule picks the
+  // A config proposal: the scorecards come in the body, the repo's settings and its own run signals are read here, a fixed rule picks the
   // changes (domain/config-proposal.ts), and a non-empty result waits at the setup gate as a `config` card.
   app.openapi(proposalsRoute, async (c) => {
-    const { repo: given, candidates } = c.req.valid("json");
+    const { repo: named, candidates } = c.req.valid("json");
+    const given = await checkoutOf(resolveRepo, named);
     if (!isAbsolute(given)) throw new BadRequest("repo must be an absolute path");
-    // Approving the card writes luna.yaml into this path, so it is the normalised path of a repo the machine knows.
+    // Approving the card saves the settings of the repository at this path, so it is the normalised path of a repo the machine knows.
     const repo = resolvePath(given);
     if (!(await knownRepos()).some((known) => resolvePath(known) === repo)) return fail(c, 404, "unknown_repo", "the machine does not know that repository");
     const at = clock();
@@ -65,7 +70,7 @@ export function reposRoutes(deps: RouteDeps) {
   app.openapi(proveConfigRoute, async (c) => {
     if (!configProofs) return fail(c, 503, "sandbox_off", "the machine has no sandbox to prove checks in (MACHINE_AGENTS=off or no Docker)");
     const { repoPath } = c.req.valid("json");
-    return c.json(await configProofs.start(repoPath), 202);
+    return c.json(await configProofs.start(await checkoutOf(resolveRepo, repoPath)), 202);
   });
 
   app.openapi(proofJobRoute, (c) => {

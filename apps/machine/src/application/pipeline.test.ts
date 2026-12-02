@@ -20,6 +20,7 @@ import { withTriageSignals } from "./stages/triage-signals.ts";
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { ApprovalEntity } from "../adapters/persistence/schemas.ts";
+import { ProjectSettings } from "./project-settings.ts";
 import { ApproverRequiredError, FindingNotFoundError, type BudgetAlert, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, Pipeline, PlanApprovedError, testPathsIn, RejectNotAllowedError, QuestionsCarrySecretError, RecordNotEditableError, SameApproverError, SourceImmutableError, TaskMovedError, TaskNotFoundError, NotWatchingError, WorktreeUnpushedError } from "./pipeline.ts";
 import { NO_PROGRESS } from "../domain/build-progress.ts";
 import { DEFAULT_POLICY } from "../domain/policy.ts";
@@ -29,6 +30,7 @@ import { ensureClone } from "../adapters/git/clone.ts";
 import { commitAll, ensureWorktree, workspaceFor } from "../adapters/git/worktree.ts";
 import type { CloseReport } from "./close-task.ts";
 import { toStageRun } from "../adapters/http/serialize.ts";
+import { readsSlackText } from "./task-scope.ts";
 import { type RunEnd, type RunStart, type Telemetry, noTelemetry } from "./telemetry.ts";
 
 /** A telemetry that keeps what it was told. */
@@ -43,6 +45,7 @@ function recordingTelemetry() {
       return {
         event: (name, payload) => void span.events.push({ name, payload }),
         traceId: () => `trace-${spans.length}`,
+        holdsSlackText: () => {},
         childEnv: () => ({ LMNR_SPAN_CONTEXT: `ctx-${spans.length}` }),
         end: async (end) => void (span.end = end),
       };
@@ -1586,6 +1589,21 @@ describe("the setup gate", () => {
     expect((await p.events(task.id)).map((e) => e.kind)).toContain("config.written");
   });
 
+  it("sends a repo with no settings through setup, saves the approved settings in the machine (no file), and skips setup after", async () => {
+    const dir = repoDir();
+    const settings = new ProjectSettings({ warn: () => {} });
+    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, settings });
+    stubs.plan("setup", { outcome: "pass", detail: { config: "checks:\n  - { name: unit, run: make test }\n", proof: [], summary: "one check" } });
+    const task = await p.createTask({ title: "Login page", repoPath: dir });
+    expect((await p.start(task.id)).state).toBe("awaiting_setup");
+    await p.decide(task.id, "approved");
+    expect((await settings.forCheckout(dir)).row).toMatchObject({ rev: 1, source: "setup", values: { checks: [{ name: "unit", run: "make test" }] } });
+    expect(existsSync(join(dir, "luna.yaml"))).toBe(false);
+    const next = await p.createTask({ title: "Second", repoPath: dir });
+    await p.start(next.id);
+    expect(await stagesRun(next.id)).not.toContain("setup");
+  });
+
   it("skips setup for a repo that already has a luna.yaml", async () => {
     const dir = repoDir();
     writeFileSync(join(dir, "luna.yaml"), "{}\n");
@@ -1677,6 +1695,58 @@ describe("telemetry", () => {
     expect(typeof span.end!.durationMs).toBe("number");
     expect(traceEnvSeen).toEqual({ LMNR_SPAN_CONTEXT: "ctx-1" });
     await traced.shutdown();
+  });
+});
+
+describe("a card from Slack in a trace", () => {
+  const slack = { kind: "slack" as const, channel: "C1", ts: "17.5", permalink: "https://acme.slack.com/p1" };
+  /** Each span's calls in order, and whether the code inside the stage reads Slack text. */
+  function marking() {
+    const calls: Array<[string, string]> = [];
+    const telemetry: Telemetry = {
+      ...noTelemetry(),
+      mode: "full",
+      run: (start) => ({ event: (name) => void calls.push([start.stage!, name]), traceId: () => null, holdsSlackText: () => void calls.push([start.stage!, "marked"]), childEnv: () => (calls.push([start.stage!, "env"]), {}), end: async () => void calls.push([start.stage!, "end"]) }),
+    };
+    return { telemetry, calls };
+  }
+
+  it("is marked before a container could get the key, in every stage, and the packs asked inside know it", async () => {
+    const { telemetry, calls } = marking();
+    const inside: boolean[] = [];
+    const triage: StageRunner = async () => (inside.push(readsSlackText()), { outcome: "pass", detail: { summary: "x" } });
+    const traced = new Pipeline(db, (stage) => (stage === "triage" ? triage : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, telemetry });
+    const task = await traced.createTask({ title: "Login page", criteria: ["x"], source: slack });
+    await traced.start(task.id);
+    expect(calls.filter(([stage]) => stage === "triage").map(([, what]) => what).slice(0, 2)).toEqual(["marked", "env"]);
+    for (const stage of new Set(calls.map(([s]) => s))) expect(calls.filter(([s]) => s === stage)[0]![1], stage).toBe("marked");
+    expect(inside).toEqual([true]);
+    await traced.shutdown();
+  });
+
+  it("is not a card from anywhere else", async () => {
+    const { telemetry, calls } = marking();
+    const inside: boolean[] = [];
+    const triage: StageRunner = async () => (inside.push(readsSlackText()), { outcome: "pass", detail: { summary: "x" } });
+    const traced = new Pipeline(db, (stage) => (stage === "triage" ? triage : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, telemetry });
+    const task = await traced.createTask({ title: "Login page", criteria: ["x"], source: { kind: "github", repo: "o/a", number: 1, url: "https://github.com/o/a/issues/1" } });
+    await traced.start(task.id);
+    expect(calls.some(([, what]) => what === "marked")).toBe(false);
+    expect(inside).toEqual([false]);
+    await traced.shutdown();
+  });
+
+  it("is marked too when the duplicate check reads it, as the card or as a candidate", async () => {
+    const reads: boolean[] = [];
+    const decide = async () => (reads.push(readsSlackText()), { answer: {} as never });
+    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, dedup: { decide } });
+    const text = { title: "Checkout fails on the second attempt with a declined card", description: "Checkout fails on the second attempt with a declined card in production", criteria: ["x"], repoPath: "/r/a" };
+    const first = await p.createTask({ ...text, source: slack });
+    await p.start((await p.createTask(text)).id);
+    expect(reads).toEqual([true]);
+    await p.start(first.id);
+    expect(reads.slice(1)).not.toContain(false);
+    await p.shutdown();
   });
 });
 
@@ -4059,6 +4129,69 @@ describe("the run record a stage run ended with", () => {
     const [run] = await p.stageRuns(task.id);
     expect(run).toMatchObject({ runtime: "eve", modelId: "gpt-5.6-terra", sdkVersion: "1.0.0", fingerprint: info.fingerprint });
     expect(toStageRun(run!)).toMatchObject({ runtime: "eve", modelId: "gpt-5.6-terra", sdkVersion: "1.0.0", fingerprint: info.fingerprint });
+  });
+
+  it("stores the effort and the tokens the run reported, and how long it took", async () => {
+    const task = await newTask();
+    const info = { runtime: "claude", engine: "claude:opus", modelId: "claude-opus-5-5", effort: "high" as const, sdk: { name: "sdk", version: "1" }, fingerprint: "a".repeat(64) };
+    const runnerFor = (stage: TaskState): StageRunner =>
+      stage === "triage" ? async (context) => ({ ...(await stubs.runnerFor(stage)(context)), usage: { turns: 2, costUsd: 0.5, tokens: { input: 1200, output: 340, cached: 900 } }, run: { info } }) : stubs.runnerFor(stage);
+    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    await p.start(task.id);
+    const [run] = await p.stageRuns(task.id);
+    const shown = toStageRun(run!);
+    expect(shown).toMatchObject({ effort: "high", tokens: { input: 1200, output: 340 }, error: null });
+    expect(shown.durationMs).toBe(run!.endedAt!.getTime() - run!.startedAt.getTime());
+  });
+
+  it("keeps the error text of a run that threw, where the event window may no longer reach it", async () => {
+    const task = await newTask();
+    const runnerFor = (stage: TaskState): StageRunner => (stage === "triage" ? async () => Promise.reject(new Error("the container never started")) : stubs.runnerFor(stage));
+    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    await p.start(task.id);
+    const runs = (await p.stageRuns(task.id)).map(toStageRun);
+    expect(runs[0]).toMatchObject({ status: "failed", error: "the container never started", effort: null, tokens: null });
+  });
+
+  it("keeps an error with a NUL byte and a megabyte of text as a capped line, so the run's finish can never fail on it", async () => {
+    const task = await newTask();
+    const huge = `boom\u0000${"x".repeat(1_000_000)}`;
+    const runnerFor = (stage: TaskState): StageRunner => (stage === "triage" ? async () => Promise.reject(new Error(huge)) : stubs.runnerFor(stage));
+    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    await p.start(task.id);
+    const [run] = await p.stageRuns(task.id);
+    expect(run).toMatchObject({ status: "failed" });
+    expect(run!.error).toHaveLength(2000);
+    expect(run!.error!.startsWith("boomxxx")).toBe(true);
+    expect(run!.error).not.toContain("\u0000");
+    const finished = (await p.events(task.id)).find((e) => e.kind === "stage.finished");
+    expect(finished?.payload.error).toBe(run!.error);
+  });
+
+  it("keeps an error well formed when an emoji straddles the cap, and cleans the error a result carries in its detail too", async () => {
+    const task = await newTask();
+    const straddling = `${"x".repeat(1996)}😀tail`;
+    const runnerFor = (stage: TaskState): StageRunner =>
+      stage === "triage" ? async () => ({ outcome: "fail", detail: { error: `bad\u0000${straddling}` } }) : stubs.runnerFor(stage);
+    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    await p.start(task.id);
+    const [run] = await p.stageRuns(task.id);
+    expect(run!.status).toBe("failed");
+    expect(/[\ud800-\udfff]/.test(run!.error!.replace(/[\ud800-\udbff][\udc00-\udfff]/g, ""))).toBe(false);
+    expect(run!.error!.length).toBeLessThanOrEqual(2000);
+    expect(run!.error).not.toContain("\u0000");
+    const finished = (await p.events(task.id)).find((e) => e.kind === "stage.finished")!;
+    // The detail's copy is clean too, and whole: the replan reads the tail of it.
+    expect((finished.payload.detail as { error: string }).error).toBe(`bad${straddling}`);
+    // The cap falls inside the emoji: the pair goes whole, not half.
+    expect(run!.error).toBe(`bad${"x".repeat(1996)}`);
+  });
+
+  it("is null on effort, tokens and error for a run that reported none, and has no duration while it runs", async () => {
+    const task = await newTask();
+    const [{ id }] = (await db.query("insert into stage_runs (task_id, stage, attempt, status, started_at) values ($1, 'triage', 1, 'running', now()) returning id", [task.id])) as [{ id: string }];
+    const run = (await new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true }).stageRuns(task.id)).find((r) => r.id === id)!;
+    expect(toStageRun(run)).toMatchObject({ effort: null, tokens: null, error: null, durationMs: null });
   });
 
   it("is null on a run whose result named none", async () => {

@@ -1,5 +1,7 @@
 // What the route modules share: the error helpers, the body parser, the id checks and the inputs only a route reads.
 import type { GitHubError } from "../../../application/github.ts";
+import { UnsupportedHostError } from "../../../application/pr-desk.ts";
+import { GITHUB_HOST } from "../../../domain/github-routing.ts";
 import { type ApiError, EngineId, TaskSource } from "@hardness/contracts";
 import { TicketChatContext, ForemanContext } from "@hardness/contracts";
 import { realpath } from "node:fs/promises";
@@ -14,6 +16,7 @@ import { TaskNotFoundError } from "../../../application/pipeline.ts";
 import { taskStagesProblem } from "../../../domain/engine-choice.ts";
 import type { Task } from "@hardness/contracts";
 import type { AppDeps } from "../app.ts";
+import type { LivePr } from "../../../application/task-pr.ts";
 
 
 export const PING_EVERY_MS = 15_000;
@@ -54,12 +57,13 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 export const CLIENT_CLOSED = 499;
 
 /** An error answer. The status stays its literal type, so an OpenAPI route's handler type-checks it against the statuses the route declares. */
-export const fail = <S extends 400 | 404 | 409 | 422 | 429 | 500 | 502 | 503 | typeof CLIENT_CLOSED>(c: Context, status: S, error: string, message: string, extra: Record<string, unknown> = {}) =>
+export const fail = <S extends 400 | 401 | 404 | 409 | 422 | 428 | 429 | 500 | 502 | 503 | typeof CLIENT_CLOSED>(c: Context, status: S, error: string, message: string, extra: Record<string, unknown> = {}) =>
   c.json<ApiError, S & ContentfulStatusCode>({ error, message, ...extra }, status as S & ContentfulStatusCode);
 
 /** GitHub refused (the error carries its status): a rate limit is 429 `github_rate_limited`, a refused token 502
  *  `github_unauthorized`, anything else 502 `github_failed`, each in GitHub's words. Never 500: the machine did not fail. */
-export function githubRefusal(c: Context, { status, message, graphqlType }: GitHubError) {
+export function githubRefusal(c: Context, error: GitHubError) {
+  const { status, message, graphqlType } = error;
   if (status === 429 || (status === 403 && /rate limit/i.test(message)) || graphqlType === "RATE_LIMITED" || graphqlType === "RATE_LIMIT") return fail(c, 429, "github_rate_limited", message);
   if (status === 401) return fail(c, 502, "github_unauthorized", message);
   return fail(c, 502, "github_failed", message);
@@ -85,8 +89,10 @@ export function taskId(c: Context): string {
   return id;
 }
 
-/** `owner`, `name` and a positive integer `number` from a `/github/prs/:owner/:name/:number/*` route. */
+/** `owner`, `name` and a positive integer `number` from a `/github/prs/:owner/:name/:number/*` route, whose `?host=` is github.com or left out. */
 export function prParams(c: Context): { owner: string; name: string; number: number } {
+  const host = c.req.query("host");
+  if (host !== undefined && host.toLowerCase() !== GITHUB_HOST) throw new UnsupportedHostError(host);
   const owner = c.req.param("owner") ?? "";
   const name = c.req.param("name") ?? "";
   const number = Number(c.req.param("number"));
@@ -102,11 +108,14 @@ export function checkStages(stages: Parameters<typeof taskStagesProblem>[0]): vo
   if (problem) throw new BadRequest(`stages.${problem}`);
 }
 
+/** A repository a request names, as the checkout's path: a name the machine knows is resolved, anything else is left to the route's own check. */
+export const checkoutOf = async (resolveRepo: RouteDeps["resolveRepo"], given: string): Promise<string> => (await resolveRepo?.(given)) ?? given;
+
 /** A task row as the board reads it, clocks included. */
 export type Serialize = (row: TaskRow, usage?: { spentUsd: number; workedMs: number } | null) => Promise<Task>;
 
 /** What every route module gets: the app's dependencies with their defaults applied, and `serialize`. */
-export type RouteDeps = Omit<AppDeps, "credentials" | "engineBudgets" | "repoSignals" | "knownRepos" | "chatRepos" | "clock" | "problems" | "access"> & {
+export type RouteDeps = Omit<AppDeps, "credentials" | "engineBudgets" | "repoSignals" | "knownRepos" | "chatRepos" | "clock" | "problems" | "access" | "areas"> & {
   credentials: Pick<Credentials, "check">;
   engineBudgets: Pick<EngineBudgetWatch, "standings">;
   repoSignals: RepoSignals;
@@ -115,4 +124,6 @@ export type RouteDeps = Omit<AppDeps, "credentials" | "engineBudgets" | "repoSig
   clock: () => Date;
   problemsOf?: AppDeps["problems"];
   serialize: Serialize;
+  /** The live pull request reads of the tasks (cached, limited): one for the machine. */
+  livePr: LivePr;
 };

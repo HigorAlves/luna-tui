@@ -1,6 +1,11 @@
 // A fake Jira port for tests: a handful of issues in memory, the transitions each status
 // allows, and a record of every write. Reads answer from memory; writes change it.
-import { type Jira, JiraError, type JiraIssue, JiraNotFoundError, type JiraTransition } from "../application/jira.ts";
+import type { JiraSettings } from "@hardness/contracts";
+
+import { JiraMapping } from "../application/jira-mapping.ts";
+import { type JiraCredential, JiraSites, oneSite } from "../application/jira-sites.ts";
+import type { Policy } from "../domain/policy.ts";
+import { type Jira, JiraError, type JiraIssue, type JiraField, type JiraIssueType, JiraNotFoundError, type JiraProject, type JiraTransition } from "../application/jira.ts";
 
 export interface FakeJiraOptions {
   site?: string;
@@ -11,6 +16,10 @@ export interface FakeJiraOptions {
   failing?: Partial<Record<keyof Jira, Error>>;
   /** Attachments by issue key, with their text by id. */
   attachments?: Record<string, Array<{ id: string; name: string; mimetype: string; text: string }>>;
+  /** Every page of `projects()`, the site's fields, and a project's issue types. */
+  projects?: JiraProject[];
+  fields?: JiraField[];
+  issueTypes?: JiraIssueType[];
   me?: { accountId: string; displayName: string; email: string | null; timeZone: string | null };
 }
 
@@ -95,6 +104,7 @@ export function fakeJira(options: FakeJiraOptions = {}): FakeJira {
       find(key);
       fake.writes.push(["comment", key, text]);
       (fake.comments[key] ??= []).push(text);
+      return { id: String(fake.writes.length) };
     },
     async editFields(key, fields) {
       fail("editFields");
@@ -108,6 +118,11 @@ export function fakeJira(options: FakeJiraOptions = {}): FakeJira {
       fake.searchHits = null;
       const max = opts.maxResults ?? 50;
       return { issues: keys.slice(0, max).map((k) => structuredClone(find(k))), nextPageToken: null };
+    },
+    async count(jql) {
+      fail("count");
+      fake.searches.push(jql);
+      return issues.size;
     },
     async createIssue(project, issueType, summary, description) {
       fail("createIssue");
@@ -126,6 +141,22 @@ export function fakeJira(options: FakeJiraOptions = {}): FakeJira {
       const file = Object.values(options.attachments ?? {}).flat().find((f) => f.id === id);
       if (!file) throw new JiraError(`no attachment ${id}`, 404);
       return { name: file.name, mimetype: file.mimetype, text: file.text };
+    },
+    async projects() {
+      fail("projects");
+      return options.projects ?? [];
+    },
+    async issueTypes() {
+      fail("issueTypes");
+      return options.issueTypes ?? [];
+    },
+    async createFields() {
+      fail("createFields");
+      return options.fields ?? [];
+    },
+    async fields() {
+      fail("fields");
+      return options.fields ?? [];
     },
     async statuses() {
       fail("statuses");
@@ -146,3 +177,22 @@ export const WORKFLOW: Record<string, JiraTransition[]> = {
   "In Review": [{ id: "41", name: "Finish", to: { name: "Done", categoryKey: "done" } }],
   Done: [],
 };
+
+export const ACME = "acme.atlassian.net";
+export const BETA = "beta.atlassian.net";
+
+/** Several fake sites behind one JiraSites: each name with its fake's options, and the clock both sides read. */
+export function siteSet(options: Record<string, FakeJiraOptions>, now: () => Date = () => new Date("2026-12-01T12:00:00Z")) {
+  const fakes = Object.fromEntries(Object.entries(options).map(([site, o]) => [site, fakeJira({ site: `https://${site}`, ...o })])) as Record<string, FakeJira>;
+  let credentials: JiraCredential[] = Object.keys(options).map((site) => ({ id: `c-${site.split(".")[0]}`, site, email: "me@acme.com", token: "t0k3n", cloudId: null, tokenExpiresAt: null }));
+  const changed: string[] = [];
+  const sites = new JiraSites({ credentials: { list: () => credentials }, connect: (c) => fakes[c.site]!, now, onChanged: (site) => changed.push(site) });
+  return { sites, fakes, changed, setCredentials: (next: JiraCredential[]) => (credentials = next), credentials: () => credentials };
+}
+
+/** What an intake over one fake site takes: the site, and the repositories' policies with no mapping over them. */
+export function intakeOn(jira: Jira, policies: { for(repoPath: string | null): Promise<Policy> }) {
+  const sites = oneSite(SITE, jira);
+  const settings: JiraSettings = { repos: {}, incidents: {}, actionItems: {} };
+  return { sites, mapping: new JiraMapping({ sites, settings: () => settings, repoOf: async () => null, policies }) };
+}

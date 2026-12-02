@@ -3,19 +3,32 @@ import {
   type Approval,
   type Artifact,
   columnOf,
+  isTerminal,
+  NO_PLAN,
+  NO_REFS,
   RUNNING,
   RUN_OR_GATE,
   type StageRun,
+  type PlanFields,
   type Task,
   type TaskEvent,
+  type TaskCardFacts,
+  type TaskRefs,
   type TaskSla,
   waitsOnPerson,
 } from "@hardness/contracts";
 
+import { basename } from "node:path";
+
+import { actionsOf, movesOf } from "../../domain/board-moves.ts";
+import { boardFactsOf } from "../../domain/board-facts.ts";
 import { cardOf } from "../../domain/card-fields.ts";
 import { namesOf } from "../../domain/card-events.ts";
 import { jiraOf } from "../../domain/jira-link.ts";
 import type { ApprovalRow, ArtifactRow, EventRow, StageRunRow, TaskRow } from "../../domain/task.ts";
+
+/** `LUNA-14`: the project's prefix and the task's number; null when either is missing. */
+const identifierOf = (prefix: string | null, number: number | null): string | null => (prefix !== null && number !== null ? `${prefix}-${number}` : null);
 
 const iso = (date: Date | null) => (date ? date.toISOString() : null);
 
@@ -24,9 +37,11 @@ export const toTask = (
   row: TaskRow,
   usage: { spentUsd: number; workedMs: number } | null = null,
   sla: TaskSla | null = null,
-  glance: Pick<Task, "lastRun" | "gate"> | null = null,
+  glance: (Pick<Task, "lastRun" | "gate"> & Partial<Pick<Task, "hold">> & { plan?: PlanFields; refs?: TaskRefs; card?: TaskCardFacts }) | null = null,
   budget: Task["budget"] | null = null,
-): Task => ({
+): Task => {
+  const facts = boardFactsOf(row, glance?.gate ?? null, glance?.hold ?? null);
+  return {
   id: row.id,
   title: row.title,
   description: row.description,
@@ -37,7 +52,7 @@ export const toTask = (
   branch: row.branch,
   worktreePath: row.worktreePath,
   state: row.state,
-  column: columnOf(row.state, row.resumeTo),
+  column: columnOf(row.state, row.resumeTo, row.session),
   // A state that holds a stage or a gate waits on a person only while an approval is open.
   waitingOnYou: waitsOnPerson(row.state, (glance?.gate ?? null) !== null),
   running: (RUNNING.has(row.state) || (RUN_OR_GATE.has(row.state) && (glance?.gate ?? null) === null)) && !row.queued,
@@ -61,9 +76,30 @@ export const toTask = (
   seq: Number(row.seq),
   lastRun: glance?.lastRun ?? null,
   gate: glance?.gate ?? null,
+  ...NO_PLAN,
+  ...(glance?.plan ?? {}),
+  number: row.number ?? null,
+  identifier: identifierOf(glance?.refs?.projectRef?.prefix ?? null, row.number ?? null),
+  ...NO_REFS,
+  ...(glance?.refs ?? {}),
+  criteriaDone: glance?.card?.criteriaDone ?? 0,
+  criteriaTotal: glance?.card?.criteriaTotal ?? row.criteria.length,
+  buildPhase: glance?.card?.buildPhase ?? null,
+  evidenceSummary: glance?.card?.evidenceSummary ?? null,
+  evidenceThumbs: glance?.card?.evidenceThumbs ?? [],
+  failedCheck: glance?.card?.failedCheck ?? null,
+  repo: row.repo ?? null,
+  execution: row.execution ?? "pipeline",
+  session: row.session ?? null,
+  editedBySession: Object.keys(row.editedBySession ?? {}).sort(),
+  hold: glance?.hold ?? null,
+  completedAt: isTerminal(row.state) ? iso(row.stateSince ?? row.updatedAt) : null,
+  actions: actionsOf(facts),
+  moves: movesOf(facts).map(({ command: _command, ...move }) => move),
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
-});
+  };
+};
 
 export const toStageRun = (row: StageRunRow): StageRun => ({
   id: row.id,
@@ -80,6 +116,10 @@ export const toStageRun = (row: StageRunRow): StageRun => ({
   modelId: row.modelId ?? null,
   sdkVersion: row.sdkVersion ?? null,
   fingerprint: row.fingerprint ?? null,
+  effort: row.effort ?? null,
+  tokens: row.tokens ?? null,
+  error: row.error ?? null,
+  durationMs: row.endedAt ? row.endedAt.getTime() - row.startedAt.getTime() : null,
   startedAt: row.startedAt.toISOString(),
   endedAt: iso(row.endedAt),
 });
@@ -113,6 +153,8 @@ export const toArtifact = (row: ArtifactRow): Artifact => ({
   stageRunId: row.stageRunId,
   kind: row.kind,
   path: row.path,
+  name: basename(row.path),
+  href: `/tasks/${row.taskId}/artifacts/${row.id}`,
   label: row.label,
   sha256: row.sha256,
   createdAt: row.createdAt.toISOString(),

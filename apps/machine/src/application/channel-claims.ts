@@ -45,3 +45,27 @@ export class ChannelClaims {
     return (repo && this.byRepo.get(repo)) || { conversation: FACTORY_DEFAULTS.conversation, scoring: FACTORY_DEFAULTS.scoring };
   }
 }
+
+/**
+ * The claims as one workspace sees them. A channel id in a `luna.yaml` names no workspace, so it counts in one only: the one `applies` is true
+ * for (the only one configured, or the one the settings say the bare ids mean). In any other nothing is claimed.
+ */
+export class WorkspaceClaims implements Pick<ChannelClaims, "refresh" | "repoOf" | "claimed" | "configOf"> {
+  constructor(
+    private readonly claims: Pick<ChannelClaims, "refresh" | "repoOf" | "claimed" | "configOf">,
+    private readonly applies: () => boolean,
+  ) {}
+
+  refresh(): Promise<void> {
+    return this.claims.refresh();
+  }
+  repoOf(channel: string): string | null {
+    return this.applies() ? this.claims.repoOf(channel) : null;
+  }
+  claimed(): Set<string> {
+    return this.applies() ? this.claims.claimed() : new Set();
+  }
+  configOf(channel: string): RepoConversationConfig {
+    return this.applies() ? this.claims.configOf(channel) : { conversation: FACTORY_DEFAULTS.conversation, scoring: FACTORY_DEFAULTS.scoring };
+  }
+}

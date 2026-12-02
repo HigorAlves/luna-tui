@@ -1,7 +1,7 @@
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_POLICY, parsePolicy } from "./policy.ts";
+import { DEFAULT_POLICY, parsePolicy, settingsOfPolicyFile } from "./policy.ts";
 
 const file = (front: string) => `---\n${front}\n---\n\n# How this repo wants the pipeline to behave\n`;
 
@@ -80,5 +80,16 @@ describe("parsePolicy", () => {
     expect(() => parsePolicy(file("max_concurrent: -1"))).toThrow(/max_concurrent must be a positive integer/);
     expect(() => parsePolicy(file("holdout_cases: maybe"))).toThrow(/holdout_cases must be true or false/);
     expect(() => parsePolicy(file("qa none"))).toThrow(/line 2: expected key: value/);
+  });
+});
+
+describe("settingsOfPolicyFile", () => {
+  it("is a PIPELINE.md's keys as settings, only what the file sets", () => {
+    expect(settingsOfPolicyFile(file("qa: none\nmax_concurrent: 2\nmonthly_budget_usd: 40\nauto_approve_plan_minutes: 10\nholdout_cases: true\nqa_target: staging https://stg.example.com env:QA_PASSWORD"))).toEqual({
+      policy: { qa: "none", max_concurrent: 2, monthly_budget_usd: 40, auto_approve_plan_minutes: 10, holdout_cases: true },
+      qa_targets: [{ name: "staging", url: "https://stg.example.com", credential: "env:QA_PASSWORD" }],
+    });
+    expect(settingsOfPolicyFile("")).toEqual({});
+    expect(() => settingsOfPolicyFile(file("max_concurrent: lots"))).toThrow(/max_concurrent/);
   });
 });

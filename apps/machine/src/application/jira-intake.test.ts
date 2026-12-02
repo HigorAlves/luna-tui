@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { IssueContext, JiraIntakeAnswer, TaskClassification } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -5,9 +8,11 @@ import { previewOn } from "../test/policies.ts";
 
 import { DEFAULT_POLICY, type JiraPolicy } from "../domain/policy.ts";
 import { freshTestDatabase } from "../test/database.ts";
-import { fakeJira, issueOf } from "../test/jira.ts";
+import { fakeJira, issueOf, intakeOn } from "../test/jira.ts";
 import type { JiraIssue } from "./jira.ts";
-import { JiraIntake, briefComment, reposUnder } from "./jira-intake.ts";
+import { PolicyStore } from "./policy.ts";
+import { ProjectSettings, memoryProjectSettings } from "./project-settings.ts";
+import { JiraIntake, briefComment, intakeCandidates, intakeCheckouts } from "./jira-intake.ts";
 import { Pipeline } from "./pipeline.ts";
 import { StubStages } from "./stages/stubs.ts";
 
@@ -52,8 +57,7 @@ function wire(over: { questionnaires?: { fromJira: (issue: JiraIssue) => Promise
   const logs: string[] = [];
   const intake = new JiraIntake({
     pipeline,
-    jira,
-    policies: { for: async () => ({ ...DEFAULT_POLICY, jira: { ...policy, comments: over.comments ?? "milestones" } }) },
+    ...intakeOn(jira, { for: async () => ({ ...DEFAULT_POLICY, jira: { ...policy, comments: over.comments ?? "milestones" } }) }),
     repos: async () => ["/r/a", "/r/a"],
     triager,
     ...(classifier ? { classifier } : {}),
@@ -72,7 +76,7 @@ describe("JiraIntake with the ticket machine's scope", () => {
     const triager = { triage: async (issue: JiraIssue) => (triaged.push(issue.key), verdicts["PLAT-3"]!) };
     const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, jiraSite: "https://acme.atlassian.net" });
     const factory = { ...DEFAULT_POLICY.factory, tickets: { ...DEFAULT_POLICY.factory.tickets, assignees: ["ana"] } };
-    const intake = new JiraIntake({ pipeline, jira, policies: { for: async () => ({ ...DEFAULT_POLICY, factory, jira: { ...policy } }) }, repos: async () => ["/r/a"], triager, now: () => new Date("2026-10-28T12:00:00Z"), log: () => {} });
+    const intake = new JiraIntake({ pipeline, ...intakeOn(jira, { for: async () => ({ ...DEFAULT_POLICY, factory, jira: { ...policy } }) }), repos: async () => ["/r/a"], triager, now: () => new Date("2026-10-28T12:00:00Z"), log: () => {} });
     await intake.tick();
     expect(triaged).toEqual(["PLAT-1"]);
     expect(jira.comments["PLAT-2"]).toBeUndefined();
@@ -234,10 +238,40 @@ describe("JiraIntake", () => {
     expect(jira.comments).toEqual({});
   });
 
-  it("finds the checkouts under the repos dir that carry a luna.yaml, and words the brief without questions from the reason", async () => {
-    const repos = await reposUnder("/Users/me/Developer/", { readdir: async () => ["a", "b", "c"], exists: (p) => p === "/Users/me/Developer/a/luna.yaml" || p === "/Users/me/Developer/c/luna.yaml" });
-    expect(repos).toEqual(["/Users/me/Developer/a", "/Users/me/Developer/c"]);
-    expect(await reposUnder("/nope", { readdir: async () => { throw new Error("ENOENT"); }, exists: () => true })).toEqual([]);
+  it("takes in for the projects whose settings ask for a Jira intake, each checkout once, and words the brief without questions from the reason", async () => {
+    const intakeOf: Record<string, { jql: string } | null> = { "/r/a": { jql: "project = A" }, "/r/b": null, "/r/c": { jql: "project = C" } };
+    const repos = await intakeCandidates(["/r/a", "/r/b", "/r/c", "/r/a", "/r/gone"], async (path) => {
+      if (path === "/r/gone") throw new Error("no such checkout");
+      return intakeOf[path] ?? null;
+    });
+    expect(repos).toEqual(["/r/a", "/r/c"]);
     expect(briefComment({ verdict: "needs_brief", reason: "the issue names a service this repo does not have" })).toContain("- the issue names a service this repo does not have");
+  });
+});
+
+describe("the checkouts intake looks at", () => {
+  it("are the repository map, the immediate children of the repos folder and the repos of tasks, kept to those whose settings ask for an intake (a luna.yaml imported on first sight counts; a non-GitHub checkout one level down does)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "intake-repos-"));
+    const make = (dir: string, yaml: string | null) => {
+      mkdirSync(dir, { recursive: true });
+      if (yaml !== null) writeFileSync(join(dir, "luna.yaml"), yaml);
+      return dir;
+    };
+    const intake = "jira:\n  project: OPS\n  intake: { jql: 'project = OPS' }\n";
+    const child = make(join(root, "plain-checkout"), intake);
+    const noIntake = make(join(root, "no-intake"), "checks: []\n");
+    const noFile = make(join(root, "no-file"), null);
+    // Two levels down: the old code never looked there, and neither does this.
+    const deep = make(join(root, "group", "deep"), intake);
+    const mapped = make(join(tmpdir(), `intake-mapped-${Date.now()}`), intake);
+    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: () => {} });
+    const policies = new PolicyStore({ settings });
+    const paths = await intakeCheckouts({ repoMap: [mapped], reposDir: root, taskPaths: [noIntake, child], readdir: async (dir) => (await import("node:fs/promises")).readdir(dir) });
+    expect(paths.sort()).toEqual([mapped, child, noIntake, noFile, join(root, "group")].sort());
+    const asks = await intakeCandidates(paths, async (path) => (await policies.for(path)).jira?.intake ?? null);
+    expect(asks.sort()).toEqual([child, mapped].sort());
+    expect(asks).not.toContain(deep);
+    rmSync(root, { recursive: true, force: true });
+    rmSync(mapped, { recursive: true, force: true });
   });
 });

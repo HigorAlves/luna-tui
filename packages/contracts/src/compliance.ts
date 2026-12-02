@@ -25,22 +25,24 @@ const WikiPath = z
   .refine((path) => !path.split("/").includes(".."), "no .. segment");
 
 const SlackChannel = z.string().regex(/^[CDG][A-Z0-9]{2,}$/, "a Slack channel id");
+/** The team id of the workspace to post to; absent on a draft from before several workspaces, which needs the only one configured. */
+const SlackTeam = z.string().regex(/^[TE][A-Z0-9]{2,}$/, "a Slack team id").optional();
 const JiraProject = z.string().regex(/^[A-Z][A-Z0-9_]+$/, "a Jira project key");
 
 /** Where an approved draft goes. The publisher has one writer per kind:
  *  - `wiki`: the draft's text as one page of a repo's wiki.
  *  - `slack_thread` / `slack_channel`: the text as a reply in a thread, or a post in a channel.
- *  - `jira_comment`: the text as a comment on an issue.
+ *  - `jira_comment`: the text as a comment on an issue. Its `site`, as the next one's, is needed when several Jira sites are configured.
  *  - `jira_actions`: the text's action items, each filed as an issue in a project.
  *  - `answer_bank`: each question and answer of an approved questionnaire, as a page under `Compliance/Answers/` in a repo's wiki.
  *  - `access_slices`: each repo's part of an org's signed access review, as a page in that repo's wiki.
  *  - `github_release`: the text as the body of a repo's release. */
 export const ComplianceTarget = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("wiki"), repo: Slug, path: WikiPath }),
-  z.object({ kind: z.literal("slack_thread"), channel: SlackChannel, ts: z.string().regex(/^\d+\.\d+$/, "a Slack message ts") }),
-  z.object({ kind: z.literal("slack_channel"), channel: SlackChannel }),
-  z.object({ kind: z.literal("jira_comment"), key: z.string().regex(/^[A-Z][A-Z0-9_]+-\d+$/, "a Jira issue key") }),
-  z.object({ kind: z.literal("jira_actions"), project: JiraProject }),
+  z.object({ kind: z.literal("slack_thread"), channel: SlackChannel, ts: z.string().regex(/^\d+\.\d+$/, "a Slack message ts"), workspace: SlackTeam }),
+  z.object({ kind: z.literal("slack_channel"), channel: SlackChannel, workspace: SlackTeam }),
+  z.object({ kind: z.literal("jira_comment"), key: z.string().regex(/^[A-Z][A-Z0-9_]+-\d+$/, "a Jira issue key"), site: z.string().max(255).optional() }),
+  z.object({ kind: z.literal("jira_actions"), project: JiraProject, site: z.string().max(255).optional() }),
   z.object({ kind: z.literal("answer_bank"), repo: Slug }),
   z.object({ kind: z.literal("access_slices"), org: z.string().regex(/^[A-Za-z0-9-]+$/, "a GitHub org"), period: z.string().regex(/^\d{4}-Q[1-4]$/, "a quarter, 2026-Q4") }),
   z.object({ kind: z.literal("github_release"), repo: Slug, tag: z.string().regex(/^[A-Za-z0-9._\/-]+$/, "a tag") }),

@@ -3,7 +3,8 @@
 // in every thread, and a thread resolved only when `thread_settle` confirms the code fixes it. A thread the round still left without a reply stops for a
 // person, named. The CI watch follows, as on every PR card.
 import type { StageRunner } from "../ports.ts";
-import { messageOf } from "../github.ts";
+import { type Self, selfOf } from "../../domain/self.ts";
+import { githubFailure } from "./github-stop.ts";
 import { BY_HAND, awaitingAnswer, noReplyReason } from "./review-answers.ts";
 import { type FixDeps, escalated, fixRound } from "./ship-fixes.ts";
 import { prOf } from "./pr-review.ts";
@@ -14,12 +15,12 @@ export function prAddressRunner(deps: FixDeps): StageRunner {
     const pr = prOf(context);
     if (!pr) return { outcome: "fail", detail: { error: "not a PR task" } };
     let owed;
-    let me: string;
+    let me: Self;
     try {
-      me = (await github.viewer()).login;
+      me = selfOf(await github.selfLogins());
       owed = awaitingAnswer(await github.prThreads(pr.repo, pr.number), me);
     } catch (error) {
-      return { outcome: "fail", detail: { error: messageOf(error) } };
+      return githubFailure(error);
     }
     if (owed.length === 0) return { outcome: "fail", detail: { error: `${pr.repo}#${pr.number} has no review thread waiting for an answer` } };
     const count = `${owed.length} review comment${owed.length === 1 ? "" : "s"}`;

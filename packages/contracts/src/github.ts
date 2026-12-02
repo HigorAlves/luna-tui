@@ -38,6 +38,11 @@ export interface PrActionState {
 export interface PullRequest {
   /** `owner/name` */
   repo: string;
+  /** The host of `repo` (`github.com`); absent from an older machine. */
+  host?: string;
+  /** The account (a credential id) that reads the PR: `mine` and `reviewRequested` are its own. Null when several see it and none is chosen for the repository:
+   *  they are then true when one of them says so. Absent from an older machine. */
+  account?: string | null;
   number: number;
   title: string;
   url: string;
@@ -83,13 +88,25 @@ export interface PullRequest {
   body: string | null;
 }
 
+/** One account of a PR list. */
+export interface PrAccount {
+  /** The credential's id. */
+  id: string;
+  error: string | null;
+  /** When it was last read; null when it never was. */
+  polledAt: string | null;
+}
+
 /** `GET /github/prs` and the `github.prs` stream event: the PRs that involve you (yours and those asking your review).
  *  `GET /github/prs/all` and the `github.prs.all` event carry the same shape for every open PR in the repos you can reach
  *  (owned, collaborator, organisation member): `split` is computed the same way, so a board can show either list. */
 export interface PrSnapshot {
   prs: PullRequest[];
   polledAt: string | null;
+  /** Why the poll failed as a whole: with several accounts, only when none could be read. */
   error: string | null;
+  /** Each account's own state: what it last failed with, and when it was last read. The PRs of one that fails stay as last read. Absent from an older machine. */
+  accounts?: PrAccount[];
   /** One line of what waits on you ("2 PRs are waiting for your review · 1 is ready to merge"); null when nothing does. Absent from the all-list and an older machine. */
   digest?: string | null;
   /** The clones the machine is running or ran lately (done and failed ones stay ten minutes), in both lists; absent from an older machine. */
@@ -150,6 +167,17 @@ export interface PrDetail {
   files: Array<{ path: string; additions: number; deletions: number; previousPath?: string }>;
 }
 
+/** `GET /github/prs/{owner}/{name}/{number}/files/patch`: one file's change. */
+export interface PrFilePatch {
+  path: string;
+  /** The name before a rename; null for any other change. */
+  previousPath: string | null;
+  /** Null for a binary file, a pure rename, or a patch GitHub left out. */
+  patch: string | null;
+  /** GitHub left the patch out because it is too large. */
+  truncated: boolean;
+}
+
 /** A PR by its link: what lookup and open answer. */
 export interface PrLink {
   url: string;
@@ -197,6 +225,17 @@ export const OpenPrInput = z.object({
   draft: z.boolean().default(false),
 });
 export type OpenPrInput = z.infer<typeof OpenPrInput>;
+
+/** A repository on the wire: `host/owner/name`. */
+const WireRepo = z.string().regex(/^[\w.-]+\/[\w.-]+\/[\w.-]+$/, "repo must be host/owner/name");
+
+/** `POST /github/pr` without a path: open the PR of a branch that is already on the host. Nothing is pushed. */
+export const OpenBranchInput = OpenPrInput.omit({ path: true }).extend({ repo: WireRepo }).strict();
+export type OpenBranchInput = z.infer<typeof OpenBranchInput>;
+
+/** `POST /github/clone` without a folder: clone under the one the machine sees, by the repository's name. */
+export const CloneByNameInput = z.object({ repo: WireRepo }).strict();
+export type CloneByNameInput = z.infer<typeof CloneByNameInput>;
 
 export const PrActionInput = z.object({ action: PrAction });
 export type PrActionInput = z.infer<typeof PrActionInput>;

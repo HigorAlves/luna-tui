@@ -35,7 +35,7 @@ describe("host-side git on a workspace", () => {
     ["application/pulls.ts", "isCheckoutRoot"],
     ["adapters/git/worktree.ts", "ensureCleanCheckout"],
     ["adapters/git/worktree.ts", "git"], // rebaseOntoDefault's helper: pinned inside
-    ["adapters/git/worktree.ts", "originSlugOf"], // pinned for a workspace, fails closed under the workspaces directory, else a repository's own path
+    ["adapters/git/worktree.ts", "originAnswer"], // pinned for a workspace, fails closed under the workspaces directory, else a repository's own path
     ["adapters/git/clone.ts", "seedMachineRepo"],
     ["adapters/git/clone.ts", "refreshScratch"],
     ["adapters/git/clone.ts", "readCopy"], // clones the user's repository (a path the machine lists) into a new folder of its own, then runs only there

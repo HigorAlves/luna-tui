@@ -74,6 +74,10 @@ function fakeDesk(): PrDeskPort & { did: string[] } {
       if (number !== 7) throw new NoPullError(repo, number);
       return detail;
     },
+    async light(repo, number) {
+      if (number !== 7) throw new NoPullError(repo, number);
+      return { state: detail.state, facts: detail.facts };
+    },
     async ready(repo, number) {
       if (number === 8) throw new GitHubError("marking o/a#8 ready failed (422): not a draft", 422);
       did.push(`ready ${repo}#${number}`);
@@ -90,6 +94,12 @@ function fakeDesk(): PrDeskPort & { did: string[] } {
       if (input.branch === "rejected") throw new PushFailedError("git push failed: rejected");
       did.push(`open ${input.path} ${input.branch} draft=${input.draft}`);
       return { url: "https://github.com/o/a/pull/9", number: 9, isDraft: input.draft };
+    },
+    async openBranch(input) {
+      return { url: "https://github.com/o/a/pull/9", number: 9, isDraft: input.draft };
+    },
+    async cloneByName() {
+      return { slug: "o/b", dest: "/repos/b" };
     },
     async cloneDest(dest) {
       if (!dest.startsWith("/repos/")) throw new OutsideReposError(dest, "/repos");

@@ -87,8 +87,8 @@ describe("addressing: the same answering round as the ship watch", () => {
     expect(t.packs.map(([p]) => p)).toEqual(["addressing"]);
     expect((t.packs[0]![1] as { threads: { threads: Array<{ id: string }> } }).threads.threads.map((x) => x.id)).toEqual(["T1", "T2"]);
     expect(JSON.stringify(t.packs)).not.toContain("rm -rf");
-    expect(t.github.replyToThread.mock.calls).toEqual([["T1", "It is for X."], ["T2", "Renamed in abc1234."]]);
-    expect(t.github.resolveThread.mock.calls).toEqual([["T2"]]);
+    expect(t.github.replyToThread.mock.calls).toEqual([["o/a", "T1", "It is for X."], ["o/a", "T2", "Renamed in abc1234."]]);
+    expect(t.github.resolveThread.mock.calls).toEqual([["o/a", "T2"]]);
   });
 
   it("leaves a thread open when the check does not confirm it, whatever the pack marked", async () => {
@@ -112,26 +112,26 @@ describe("addressing: the same answering round as the ship watch", () => {
 
 describe("followUp: the replies of an answer, posted and resolved", () => {
   it("replies to each thread, resolves the marked ones and skips a thread resolved meanwhile", async () => {
-    const github = fakeGitHub({ threadResolved: async (id) => id === "T2", replyToThread: async () => {}, resolveThread: async () => {} });
+    const github = fakeGitHub({ threadResolved: async (_slug, id) => id === "T2", replyToThread: async () => {}, resolveThread: async () => {} });
     const replies = [
       { threadId: "T1", body: "Fixed.", resolve: true },
       { threadId: "T2", body: "Done.", resolve: true },
       { threadId: "T3", body: "Kept.", resolve: false },
     ];
-    expect(await followUp(github, replies)).toEqual({ ok: true, replied: 2, resolved: 1, skipped: ["T2"] });
-    expect(github.replyToThread.mock.calls).toEqual([["T1", "Fixed."], ["T3", "Kept."]]);
-    expect(github.resolveThread.mock.calls).toEqual([["T1"]]);
+    expect(await followUp(github, "o/a", replies)).toEqual({ ok: true, replied: 2, resolved: 1, skipped: ["T2"] });
+    expect(github.replyToThread.mock.calls).toEqual([["o/a", "T1", "Fixed."], ["o/a", "T3", "Kept."]]);
+    expect(github.resolveThread.mock.calls).toEqual([["o/a", "T1"]]);
   });
 
   it("stops at a refused reply, saying which thread and what was done so far", async () => {
     const github = fakeGitHub({
       threadResolved: async () => false,
-      replyToThread: async (id) => {
+      replyToThread: async (_slug, id) => {
         if (id === "T2") throw new Error("locked");
       },
       resolveThread: async () => {},
     });
-    const out = await followUp(github, [{ threadId: "T1", body: "a", resolve: true }, { threadId: "T2", body: "b", resolve: false }]);
+    const out = await followUp(github, "o/a", [{ threadId: "T1", body: "a", resolve: true }, { threadId: "T2", body: "b", resolve: false }]);
     expect(out).toMatchObject({ ok: false, replied: 1, resolved: 1 });
     expect((out as { error: string }).error).toMatch(/T2.*locked/);
   });

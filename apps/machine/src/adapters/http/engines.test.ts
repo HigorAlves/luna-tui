@@ -36,10 +36,12 @@ describe("GET /engines", () => {
     expect(response.status).toBe(200);
     const engines = (await response.json()) as Array<Record<string, unknown>>;
     expect(engines.map((e) => e.id)).toEqual(Object.keys(ENGINES));
-    expect(engines.find((e) => e.id === "claude:opus")).toEqual({ id: "claude:opus", runtime: "claude", modelId: "claude-opus-5-5", auth: "subscription", status: "ga", available: true, spentThisMonthUsd: 0, budgetUsd: null });
-    expect(engines.find((e) => e.id === "codex:sol")).toEqual({ id: "codex:sol", runtime: "eve", modelId: "gpt-5.6-terra", auth: "chatgpt", status: "preview", available: false, reason: "no credential for codex:sol", spentThisMonthUsd: 0, budgetUsd: null });
-    expect(engines.find((e) => e.id === "openai:luna")).toMatchObject({ runtime: "eve", auth: "api-key", available: false });
-    expect(engines.find((e) => e.id === "jev")).toMatchObject({ runtime: "jev", modelId: "jev-latest", auth: "api-key", available: false });
+    expect(engines.find((e) => e.id === "claude:opus")).toEqual({ id: "claude:opus", runtime: "claude", modelId: "claude-opus-5-5", displayName: "Opus 5.5", auth: "subscription", status: "ga", available: true, spentThisMonthUsd: 0, budgetUsd: null });
+    expect(engines.find((e) => e.id === "codex:sol")).toEqual({ id: "codex:sol", runtime: "eve", modelId: "gpt-5.6-terra", displayName: "GPT-5.6 Terra", auth: "chatgpt", status: "preview", available: false, reason: "no credential for codex:sol", spentThisMonthUsd: 0, budgetUsd: null });
+    expect(engines.find((e) => e.id === "openai:luna")).toMatchObject({ runtime: "eve", auth: "api-key", available: false, displayName: "GPT-6 Luna" });
+    expect(engines.find((e) => e.id === "jev")).toMatchObject({ runtime: "jev", modelId: "jev-latest", displayName: "Jev", auth: "api-key", available: false });
+    // The two Codex and OpenAI rows of one model read the same.
+    expect(engines.find((e) => e.id === "codex:luna")!.displayName).toBe(engines.find((e) => e.id === "openai:luna")!.displayName);
   });
 
   it("says an engine on a runtime MACHINE_DISABLE_RUNTIMES turned off is not available, and why", async () => {

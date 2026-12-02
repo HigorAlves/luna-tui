@@ -14,7 +14,8 @@ import type { Jira } from "./jira.ts";
 const RecordSchema = z.object({ schema: z.literal(1), created: z.record(z.string(), z.string()) });
 
 export interface JiraActionsDeps {
-  jira: Pick<Jira, "createIssue">;
+  /** The client of the site a target names; none named, the settings' site for action items or the only one. */
+  jira: (site?: string) => Pick<Jira, "createIssue">;
   stateDir: string;
 }
 
@@ -24,13 +25,14 @@ export function jiraActionsWriter(deps: JiraActionsDeps): TargetWriter<"jira_act
   return async (draft, target) => {
     const items = actionItemsOf(draft.text);
     if (items.length === 0) return;
+    const jira = deps.jira(target.site);
     const folder = join(deps.stateDir, COMPLIANCE_DIR, "actions");
     const file = join(folder, fileNameOf(draft.id));
     const created = await load(file);
     for (const item of items) {
       if (item.title in created) continue;
       const description = [`Filed from the postmortem page "${draft.title}", approved in the Compliance view.`, "", `owner: ${item.owner ?? "unassigned"}`, `due: ${item.due ?? "none"}`].join("\n");
-      const issue = await deps.jira.createIssue(target.project, "Task", item.title, description);
+      const issue = await jira.createIssue(target.project, "Task", item.title, description);
       created[item.title] = issue.key;
       await save(folder, file, created);
     }

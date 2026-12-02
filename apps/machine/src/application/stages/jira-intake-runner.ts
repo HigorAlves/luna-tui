@@ -124,7 +124,7 @@ export function createJiraTriager(deps: JiraIntakeDeps): JiraTriager {
         error = thrown instanceof Error ? thrown.message : String(thrown);
       }
       const cost = usage.costUsd === null ? "" : ` · $${usage.costUsd.toFixed(4)}`;
-      log(answer ? `jira intake: ${issue.key} ${answer.verdict}: ${answer.reason} (${usage.turns} turn(s)${cost})` : `jira intake: ${issue.key} failed: ${error}`);
+      log(answer ? `jira intake: ${issue.key} ${answer.verdict} (${usage.turns} turn(s)${cost})` : `jira intake: ${issue.key} failed: ${error}`);
       if (answer) await rm(runDir, { recursive: true, force: true }).catch(() => {});
       return answer;
     },

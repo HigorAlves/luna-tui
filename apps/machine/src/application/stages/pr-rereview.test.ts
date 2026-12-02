@@ -504,3 +504,13 @@ describe("a draft written again because its approval was not posted", () => {
     expect(synced).toEqual([]);
   });
 });
+
+describe("a re-review with several accounts", () => {
+  it("finds our last review and our threads whichever account wrote them", async () => {
+    const { run, seen, github } = setup({ reviews: [{ ...mine, author: "luna-home" }], threads: [thread("T1", { comments: [{ author: "luna-home", body: "problem", at: "2026-11-24T10:00:00Z" }] })] });
+    github.selfLogins.mockImplementation(async () => ["Luna", "Luna-Home"]);
+    await run(context);
+    expect(seen.since).toEqual([SINCE]);
+    expect(seen.review!.rereview!.threads).toMatchObject([{ id: "T1", comments: [{ author: "luna-home", ours: true }] }]);
+  });
+});

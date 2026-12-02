@@ -8,6 +8,7 @@ import { MachinePolicySchema } from "@hardness/contracts";
 import { validateLunaConfig } from "../domain/luna-config.ts";
 import { sandboxSizeOf } from "../domain/sandbox-bounds.ts";
 import { ConfigProofError, ConfigProofs, type ProofJob } from "./config-proofs.ts";
+import { ProjectSettings } from "./project-settings.ts";
 import { type AppProof, type ProofExec, type ProofRig, boundedProof, proofAppDeps } from "./config-proof.ts";
 
 /** A rig whose clone is a folder beside the repository, and whose app answers as told. */
@@ -101,18 +102,36 @@ describe("ConfigProofs: the setup skill's proof of a repository's own luna.yaml"
     expect(job).toMatchObject({ proof: { bounds: ['sandbox.egress.allow: "pastebin.com" dropped, it matches egress.deny "pastebin.com" in the machine\'s sandbox policy'] } });
   });
 
-  it("runs nothing for a file the machine cannot read, and says why", async () => {
+  it("runs nothing for a repository whose file did not load (nothing was imported), and says why", async () => {
     const exec = vi.fn<ProofExec>();
-    const proofs = new ConfigProofs({ exec, rig: fakeRig().rig, gitIdentity: async () => null });
+    const proofs = new ConfigProofs({ exec, rig: fakeRig().rig, gitIdentity: async () => null, settings: new ProjectSettings({ warn: () => {} }) });
     const job = await settled(proofs, (await proofs.start(repoWith("policy:\n  qa: sometimes\n"))).id);
     expect(job).toMatchObject({ state: "done", check: { ok: false, problems: [expect.stringContaining("policy.qa")] }, proof: null });
     expect(exec).not.toHaveBeenCalled();
   });
 
+  it("fails a repository that has only a PIPELINE.md, as it had no luna.yaml to prove", async () => {
+    const repo = repoWith(null);
+    writeFileSync(join(repo, "PIPELINE.md"), "---\nmax_concurrent: 2\n---\n");
+    const proofs = new ConfigProofs({ exec: vi.fn<ProofExec>(), rig: fakeRig().rig, gitIdentity: async () => null, settings: new ProjectSettings({ warn: () => {} }) });
+    expect(await settled(proofs, (await proofs.start(repo)).id)).toMatchObject({ state: "failed", error: expect.stringContaining("no settings") });
+  });
+
+  it("proves the repository's settings in the machine, not its luna.yaml", async () => {
+    const repo = repoWith("checks:\n  - { name: from-file, run: make file }\n");
+    const settings = new ProjectSettings();
+    await settings.save(await settings.keyOf(repo), { checks: [{ name: "from-settings", run: "make settings" }] }, "person");
+    const exec = vi.fn<ProofExec>(async () => ({ code: 0, stdout: "ok", stderr: "" }));
+    const proofs = new ConfigProofs({ exec, rig: fakeRig().rig, gitIdentity: async () => null, settings });
+    const job = await settled(proofs, (await proofs.start(repo)).id);
+    expect(job).toMatchObject({ state: "done", proof: { proof: [{ name: "from-settings", ok: true }] } });
+    expect(exec.mock.calls.map((c) => c[1].join(" "))).toEqual([expect.stringContaining("make settings")]);
+  });
+
   it("fails a repository with no luna.yaml, refuses a relative or missing path, and runs one proof per repository at a time", async () => {
     const exec = vi.fn<ProofExec>(async () => new Promise(() => {}));
     const proofs = new ConfigProofs({ exec, rig: fakeRig().rig, gitIdentity: async () => null });
-    expect(await settled(proofs, (await proofs.start(repoWith(null))).id)).toMatchObject({ state: "failed", error: expect.stringContaining("no readable luna.yaml") });
+    expect(await settled(proofs, (await proofs.start(repoWith(null))).id)).toMatchObject({ state: "failed", error: expect.stringContaining("no settings") });
     await expect(proofs.start("relative/repo")).rejects.toBeInstanceOf(ConfigProofError);
     await expect(proofs.start("/no/such/repo")).rejects.toBeInstanceOf(ConfigProofError);
     const repo = repoWith("checks:\n  - { name: unit, run: pnpm test }\n");

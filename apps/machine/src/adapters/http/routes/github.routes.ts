@@ -1,12 +1,19 @@
 // The PR inbox.
+import { CloneError } from "../../../application/pulls.ts";
 import { TaskNotFoundError } from "../../../application/pipeline.ts";
+import { idempotent } from "../idempotency.ts";
 import { createOpenApiRouter } from "../openapi/router.ts";
 import { allPrsRoute, cloneRoute, closePrRoute, lookupPrRoute, mergePrRoute, openPrRoute, prActionRoute, prDetailRoute, prsRoute, readyPrRoute, refreshAllPrsRoute, refreshPrsRoute, searchIssuesRoute } from "./github.openapi.ts";
 import { prParams, type RouteDeps } from "./kit.ts";
 
 export function githubRoutes(deps: RouteDeps) {
-  const { pulls, prTasks, prDesk, serialize } = deps;
+  const { pulls, prTasks, prDesk, serialize, idempotency } = deps;
   const app = createOpenApiRouter();
+  // The key is optional on these two, as they were before there was one (the TUI sends none); with it a retry makes nothing twice.
+  if (idempotency) {
+    app.on("POST", "/github/pr", idempotent(idempotency, "POST /github/pr"));
+    app.on("POST", "/github/prs/:owner/:name/:number/actions", idempotent(idempotency, "POST /github/prs/{owner}/{name}/{number}/actions"));
+  }
   if (pulls) {
     // The PR inbox: what the last poll saw, a poll on demand, a merge, and a clone for a repo
     // the machine has no checkout of. Actions on a PR are `POST .../actions` (pr-tasks).
@@ -38,7 +45,15 @@ export function githubRoutes(deps: RouteDeps) {
       });
     }
     app.openapi(cloneRoute, async (c) => {
-      const { repo, dest } = c.req.valid("json");
+      const input = c.req.valid("json");
+      if (!("dest" in input)) {
+        // By name alone: under the folder the machine sees, whose place the client is not told.
+        if (!prDesk) throw new CloneError("this machine has no folder to clone into: send dest");
+        const { slug, dest } = await prDesk.cloneByName(input.repo);
+        await pulls.clone(slug, dest);
+        return c.json({ repo: input.repo, cloning: true as const }, 202);
+      }
+      const { repo, dest } = input;
       // The folder must be one the machine sees: a clone anywhere else lands only inside its container.
       await pulls.clone(repo, prDesk ? await prDesk.cloneDest(dest) : dest);
       return c.json({ repo, dest, cloning: true as const }, 202);
@@ -54,7 +69,10 @@ export function githubRoutes(deps: RouteDeps) {
       const { repo, kind, q } = c.req.valid("query");
       return c.json({ items: await prDesk.search(repo, kind, q) }, 200);
     });
-    app.openapi(openPrRoute, async (c) => c.json(await prDesk.openPr(c.req.valid("json")), 201));
+    app.openapi(openPrRoute, async (c) => {
+      const input = c.req.valid("json");
+      return c.json(await ("path" in input ? prDesk.openPr(input) : prDesk.openBranch(input)), 201);
+    });
     app.openapi(prDetailRoute, async (c) => {
       const { owner, name, number } = prParams(c);
       return c.json(await prDesk.detail(`${owner}/${name}`, number), 200);

@@ -6,7 +6,7 @@ import { freshTestDatabase } from "../test/database.ts";
 import type { TaskRow } from "../domain/task.ts";
 import { fakeJira } from "../test/jira.ts";
 import { JiraAuthError } from "./jira.ts";
-import { TokenExpiry } from "./jira-tasks.ts";
+import { oneSite } from "./jira-sites.ts";
 import { JiraWatch, endedInJira } from "./jira-watch.ts";
 import { Pipeline } from "./pipeline.ts";
 import { StubStages } from "./stages/stubs.ts";
@@ -32,14 +32,14 @@ function wire(
   const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, jiraSite: SITE });
   const published: string[] = [];
   const warnings: string[] = [];
-  const expiry = new TokenExpiry(over.expiresAt ?? null);
   let now = NOW;
+  const sites = oneSite(SITE, jira, over.expiresAt ?? null, () => now);
+  const expiry = sites.list()[0]!.expiry;
   const watch = new JiraWatch({
     pipeline,
-    jira,
+    sites,
     intervalMs: 300_000,
     publish: (t) => published.push(t.jira?.status ?? "?"),
-    expiry,
     now: () => now,
     warn: (m) => warnings.push(m),
     ...(over.retryBlocked ? { retryBlocked: over.retryBlocked } : {}),
@@ -54,12 +54,25 @@ describe("JiraWatch", () => {
     const task = await pipeline.createTask({ title: "PLAT-123 x" });
     await watch.pollOnce();
     const after = await pipeline.get(task.id);
-    expect(after.jira).toEqual({ key: "PLAT-123", url: `${SITE}/browse/PLAT-123`, issueType: "Bug", status: "In Progress", priority: "High", dueAt: "2026-10-31", syncedAt: NOW.toISOString(), blocked: null, linkedAt: null, timeZone: "America/Sao_Paulo" });
+    expect(after.jira).toEqual({ key: "PLAT-123", url: `${SITE}/browse/PLAT-123`, issueType: "Bug", status: "In Progress", priority: "High", dueAt: "2026-10-31", syncedAt: NOW.toISOString(), blocked: null, linkedAt: null, timeZone: "America/Sao_Paulo", site: "acme.atlassian.net" });
     expect(published).toEqual(["In Progress"]);
     await watch.pollOnce();
     expect(published).toEqual(["In Progress"]);
     expect(me).toHaveBeenCalledTimes(1);
     expect((await pipeline.events(task.id)).filter((e) => e.kind === "jira.moved")).toEqual([]);
+  });
+
+  it("writes nothing when only the time it read Jira moved, so the task keeps its seq", async () => {
+    const { pipeline, watch, setNow } = wire();
+    const task = await pipeline.createTask({ title: "PLAT-123 x" });
+    await watch.pollOnce();
+    const before = await pipeline.get(task.id);
+    setNow(new Date("2026-10-28T12:05:00Z"));
+    await watch.pollOnce();
+    const after = await pipeline.get(task.id);
+    expect(after.seq).toBe(before.seq);
+    expect(after.updatedAt).toEqual(before.updatedAt);
+    expect(await pipeline.lastSeq()).toBe(Number(before.seq));
   });
 
   it("records jira.moved once when the issue reaches Done, Cancelled or Won't Do while the task is open; closed tasks are left alone", async () => {
@@ -71,7 +84,7 @@ describe("JiraWatch", () => {
     await watch.pollOnce();
     await watch.pollOnce();
     const moved = (await pipeline.events(task.id)).filter((e) => e.kind === "jira.moved");
-    expect(moved.map((e) => e.payload)).toEqual([{ status: "Done", key: "PLAT-123" }]);
+    expect(moved.map((e) => e.payload)).toEqual([{ status: "Done", key: "PLAT-123", site: "acme.atlassian.net" }]);
     expect(endedInJira("Cancelled", "indeterminate")).toBe(true);
     expect(endedInJira("Won't Do", null)).toBe(true);
     expect(endedInJira("In Review", "indeterminate")).toBe(false);
@@ -92,7 +105,7 @@ describe("JiraWatch", () => {
     expect(quiet.warnings).toEqual([]);
     const { watch, warnings, setNow } = wire(undefined, { expiresAt: "2026-11-05" });
     await watch.pollOnce();
-    expect(warnings).toEqual(["jira: the API token expires in 8 day(s) (2026-11-05); make a new one at id.atlassian.com and set MACHINE_JIRA_TOKEN (and MACHINE_JIRA_TOKEN_EXPIRES)"]);
+    expect(warnings).toEqual(["jira: the API token of acme.atlassian.net expires in 8 day(s) (2026-11-05); make a new one at id.atlassian.com and store it"]);
     setNow(new Date("2026-10-28T18:00:00Z"));
     await watch.pollOnce();
     expect(warnings).toHaveLength(1);
@@ -128,10 +141,10 @@ describe("JiraWatch", () => {
     await pipeline.createTask({ title: "PLAT-123 x" });
     await pipeline.createTask({ title: "PLAT-123 z" });
     await watch.pollOnce();
-    expect(warnings.filter((w) => w.includes("rejected the token"))).toHaveLength(1);
+    expect(warnings.filter((w) => w.includes("the token was refused"))).toHaveLength(1);
     expect(expiry.at).toBe("2026-11-05T00:00:00Z");
     await watch.pollOnce();
-    expect(warnings.filter((w) => w.includes("rejected the token"))).toHaveLength(1);
+    expect(warnings.filter((w) => w.includes("the token was refused"))).toHaveLength(1);
     expect(warnings.filter((w) => w.includes("expires in 8 day(s)"))).toHaveLength(1);
     setNow(new Date("2026-10-28T18:00:00Z"));
     await watch.pollOnce();
@@ -148,7 +161,7 @@ describe("JiraWatch with the ticket machine's events", () => {
     const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, jiraSite: SITE });
     await pipeline.createTask({ title: "PLAT-123 fix it" });
     const seen: Array<[string, string | null]> = [];
-    const watch = new JiraWatch({ pipeline, jira, intervalMs: 300_000, now: () => NOW, warn: () => {}, tickets: { handle: async (ticket, task) => { seen.push([ticket.key, ticket.assignee]); void task; throw new Error("boom"); } } });
+    const watch = new JiraWatch({ pipeline, sites: oneSite(SITE, jira, null, () => NOW), intervalMs: 300_000, now: () => NOW, warn: () => {}, tickets: { handle: async (ticket, task) => { seen.push([ticket.key, ticket.assignee]); void task; throw new Error("boom"); } } });
     await watch.pollOnce();
     expect(seen).toEqual([["PLAT-123", "Ana"]]);
   });

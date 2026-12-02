@@ -90,7 +90,7 @@ export function buildForemanBoard(
         title: flat(t.title, TITLE_MAX),
         repo: t.repoPath ? basename(t.repoPath) : "",
         state: t.state,
-        column: columnOf(t.state, t.resumeTo),
+        column: columnOf(t.state, t.resumeTo, t.session),
         gate: gate?.state ?? null,
         gateSummary: summaryOf(gate, questions.length),
         gateOutcome: outcomeOf(gate),

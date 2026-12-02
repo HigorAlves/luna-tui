@@ -557,7 +557,7 @@ describe("OctokitGitHub: shipping", () => {
 
   it("enqueues by node id", async () => {
     const { github, calls } = stub({ graphql: {} });
-    expect(await github.enqueuePr("PR_node", "abc123")).toEqual({ queued: true });
+    expect(await github.enqueuePr("o/a", "PR_node", "abc123")).toEqual({ queued: true });
     expect(calls[0]![1]).toMatchObject({ variables: { id: "PR_node", sha: "abc123" } });
   });
 
@@ -1014,5 +1014,53 @@ describe("OctokitGitHub: the commit a review is on", () => {
     await github.postReview("o/a", 3, { event: "APPROVE", body: "b", comments: [] });
     expect(calls[0]![1]).toEqual({ owner: "o", repo: "a", pull_number: 3, event: "APPROVE", body: "b", comments: [], commit_id: "abc" });
     expect(calls[1]![1]).not.toHaveProperty("commit_id");
+  });
+});
+
+describe("OctokitGitHub: what a client's own writes answer", () => {
+  it("answers the id and the address of a comment it posted", async () => {
+    const { github } = stub({ "issues.createComment": { id: 55, html_url: "https://github.com/o/a/pull/3#issuecomment-55" } });
+    expect(await github.commentOnIssue("o/a", 3, "Hi")).toEqual({ id: "55", url: "https://github.com/o/a/pull/3#issuecomment-55" });
+  });
+
+  it("answers the id and the address of a thread reply it posted", async () => {
+    const { github, calls } = stub({ graphql: { addPullRequestReviewThreadReply: { comment: { id: "C_1", databaseId: 77, url: "https://github.com/o/a/pull/3#discussion_r77" } } } });
+    expect(await github.replyToThread("o/a", "T1", "Done")).toEqual({ id: "77", url: "https://github.com/o/a/pull/3#discussion_r77" });
+    expect(calls[0]![1]).toMatchObject({ variables: { threadId: "T1", body: "Done" } });
+  });
+
+  it("says which PR a thread is on, and null for an id that is no thread", async () => {
+    const on = stub({ graphql: { node: { pullRequest: { number: 3, repository: { nameWithOwner: "o/a" } } } } });
+    expect(await on.github.threadPr("o/a", "T1")).toEqual({ repo: "o/a", number: 3 });
+    expect(await stub({ graphql: { node: null } }).github.threadPr("o/a", "T1")).toBeNull();
+    expect(await stub({ graphql: { node: {} } }).github.threadPr("o/a", "T1")).toBeNull();
+    const gone = Object.assign(new Error("Could not resolve to a node with the global id of 'x'"), { name: "GraphqlResponseError", errors: [{ type: "NOT_FOUND" }] });
+    expect(await stub({ graphql: gone }).github.threadPr("o/a", "x")).toBeNull();
+    await expect(stub({ graphql: Object.assign(new Error("boom"), { status: 502 }) }).github.threadPr("o/a", "T1")).rejects.toThrow(GitHubError);
+  });
+
+  it("reads a branch's head on the host, null when there is no such branch", async () => {
+    const route = "GET /repos/{owner}/{repo}/branches/{branch}";
+    expect(await stub({ [route]: { commit: { sha: "abc" } } }).github.branchHead("o/a", "feat/x")).toBe("abc");
+    expect(await stub({ [route]: Object.assign(new Error("Branch not found"), { status: 404 }) }).github.branchHead("o/a", "feat/x")).toBeNull();
+    await expect(stub({ [route]: Object.assign(new Error("boom"), { status: 500 }) }).github.branchHead("o/a", "feat/x")).rejects.toThrow(GitHubError);
+  });
+
+  it("reads one file's patch, says when GitHub left it out, and null for a file that is not in the PR", async () => {
+    const files = [
+      { filename: "a.ts", additions: 1, deletions: 0, changes: 1, patch: "@@ -1 +1,2 @@\n+x" },
+      { filename: "new.ts", previous_filename: "old.ts", additions: 0, deletions: 0, changes: 0 },
+      { filename: "huge.json", additions: 90000, deletions: 0, changes: 90000 },
+    ];
+    const { github } = stub({ "pulls.listFiles": files });
+    expect(await github.prFilePatch("o/a", 3, "a.ts")).toEqual({ path: "a.ts", previousPath: null, patch: "@@ -1 +1,2 @@\n+x", truncated: false });
+    expect(await github.prFilePatch("o/a", 3, "new.ts")).toEqual({ path: "new.ts", previousPath: "old.ts", patch: null, truncated: false });
+    expect(await github.prFilePatch("o/a", 3, "huge.json")).toEqual({ path: "huge.json", previousPath: null, patch: null, truncated: true });
+    expect(await github.prFilePatch("o/a", 3, "nope.ts")).toBeNull();
+  });
+
+  it("is one login to itself", async () => {
+    const { github } = stub({ "users.getAuthenticated": { login: "me" }, "teams.listForAuthenticatedUser": [] });
+    expect(await github.selfLogins()).toEqual(["me"]);
   });
 });

@@ -124,6 +124,17 @@ export class ComplianceDrafts {
     });
   }
 
+  /** Takes the text out of a settled draft (its retention is over); what it was, where it went and its history stay. */
+  clear(id: string): Promise<ComplianceDraft> {
+    return this.serial(async () => {
+      const draft = await this.get(id);
+      if (!draft) throw new DraftNotFoundError(id);
+      if (draft.status !== "posted" && draft.status !== "ignored") throw new DraftStatusError(id, draft.status);
+      const { original: _original, error: _error, ...rest } = draft;
+      return this.save({ ...rest, text: "", hash: complianceHash("") });
+    });
+  }
+
   /** `posting`: this approve holds the draft until `finish` or `fail`. */
   claim(id: string, hash: string): Promise<ComplianceDraft> {
     return this.serial(async () => {

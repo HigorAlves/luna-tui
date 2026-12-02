@@ -5,7 +5,7 @@ import { PrAction, PullRequest, TaskSource, isTerminal } from "@hardness/contrac
 
 import { ensurePrClone as realEnsurePrClone, syncPrHead as realSyncPrHead } from "../adapters/git/clone.ts";
 import { prWorktreePath } from "../adapters/git/worktree.ts";
-import { canPush } from "../domain/pull-request.ts";
+import { canPush, worksOnPr } from "../domain/pull-request.ts";
 import type { TaskRow } from "../domain/task.ts";
 import type { NewTask } from "./pipeline.ts";
 
@@ -39,6 +39,8 @@ export class PrBusyError extends Error {
 
 export interface PrTaskDeps {
   worktreesDir: string;
+  /** Rejects when no GitHub account is chosen for the repository: a card that could not write to its PR is not made. */
+  requireAccount?: (repo: string) => Promise<unknown>;
   pipeline: {
     /** Every task of this PR that has not ended, of any route. */
     findOpenBySource(repo: string, number: number, kind: "github_pr"): Promise<TaskRow[]>;
@@ -80,6 +82,7 @@ export async function createPrTask(deps: PrTaskDeps, pr: PullRequest, action: Pr
   if (pr.localPath === null) throw new NoCheckoutError(pr.repo);
   if (action !== "review" && !canPush(pr)) throw new ForkError(pr.repo, pr.number);
   if (action === "review" && pr.mine) throw new OwnPrError(pr.repo, pr.number);
+  await deps.requireAccount?.(pr.repo);
   const open = (await deps.pipeline.findOpenBySource(pr.repo, pr.number, "github_pr")).filter((t) => !isTerminal(t.state));
   // A card of this route that is only watching the PR takes the key as "look again now": it loops back, no new task.
   const watching = open.find((t) => t.state === "pr_watch" && t.route === action);
@@ -89,7 +92,7 @@ export async function createPrTask(deps: PrTaskDeps, pr: PullRequest, action: Pr
     return deps.pipeline.rewatch(watching.id);
   }
   // A card watching under another route runs nothing, so it does not block this one; anything running on the PR does.
-  const running = open.find((t) => t.state !== "pr_watch");
+  const running = open.find((t) => worksOnPr(t.state));
   if (running) throw new PrBusyError(pr.repo, pr.number, running.id);
 
   const worktreePath = prWorktreePath(pr.localPath, deps.worktreesDir, pr.number, pr.headRef);

@@ -9,7 +9,8 @@ use std::{
 
 use crate::model::{
     Approval, Artifact, CriterionRow, EngineCatalog, PullRequest, StageRun, Task, TaskDetail,
-    TaskDiff, TaskSource, Tone, age, criteria_summary, now_secs, plan_history, questions_of,
+    TaskDiff, TaskSource, Tone, age, archived_words, criteria_summary, now_secs, plan_history,
+    questions_of,
 };
 use crate::reference::{self, Page, RefGroup, RefState, SIDE_FROM, SIDE_WIDTH};
 use crate::text::{cells, ellipsis, truncate_middle};
@@ -2293,11 +2294,7 @@ fn overview_lines(
     }
     lines.extend(stack_lines(task, detail, tasks));
     if let Some(reason) = &task.archive_reason {
-        lines.push(muted(if reason == "split" {
-            "Archived   split into smaller changes".to_string()
-        } else {
-            format!("Archived   {reason}")
-        }));
+        lines.push(muted(format!("Archived   {}", archived_words(reason))));
     } else if let Some(reason) = &task.reason {
         lines.push(Line::from(format!("Why        {reason}")).fg(look_color(look)));
     }
@@ -5524,6 +5521,25 @@ mod tests {
             .join("\n");
         assert!(
             text.contains("split into smaller changes") && text.contains("Split into dddddddd"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_draft_cancelled_from_intake_reads_cancelled_in_words() {
+        let json = TASK.replace(
+            "\"createdAt\"",
+            "\"archiveReason\":\"cancelled\",\"createdAt\"",
+        );
+        let task: Task = serde_json::from_str(&json).unwrap();
+        assert_eq!(task.archive_reason.as_deref(), Some("cancelled"));
+        let text = overview_lines(&task, None, 100, 0, &[])
+            .iter()
+            .map(|l| l.to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            text.contains("Archived   cancelled before it started"),
             "{text}"
         );
     }

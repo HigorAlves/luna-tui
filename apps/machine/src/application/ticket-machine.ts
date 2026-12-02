@@ -8,6 +8,7 @@ import { type BacklogAddInput, SplitChild, type CanonicalTicket, type FactoryCon
 import { z } from "zod";
 
 import { IdempotencyConflictError } from "../domain/task.ts";
+import { issueId, parseIssueId, siteName, siteOfTicket, ticketId } from "../domain/jira-site.ts";
 import { carriesSecret, postable } from "../domain/postable.ts";
 import { decompositionLoop } from "./stages/decompose.ts";
 import type { Candidate } from "../domain/similarity.ts";
@@ -19,12 +20,15 @@ import { ticketClocks } from "../domain/ticket-sla.ts";
 import { enrichTicket } from "./ticket-enrich.ts";
 import { type SizeDecision, type SizedCard, similarCards, sizeContextOf, sizeDecisionOf } from "./size-estimate.ts";
 import { type ValidityDeps, checkValidity } from "./ticket-validity.ts";
+import { Fence, type Pass } from "./fence.ts";
+import { joinedPass } from "./joined-pass.ts";
 import type { NewTask } from "./pipeline.ts";
 import type { TicketRow, TicketStore, Tickets } from "./tickets.ts";
 
 /** What the intakes hand a ticket to. */
 export interface TicketIntake {
-  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean }): Promise<unknown>;
+  /** `pass` is the caller's: once it has ended, nothing more is kept. */
+  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; pass?: Pass }): Promise<unknown>;
 }
 
 export class TicketNotFound extends Error {
@@ -45,9 +49,9 @@ export class TicketRefusal extends Error {
 const JIRA_KEY = /^[A-Z][A-Z0-9_]{0,40}-\d{1,9}$/;
 const GITHUB_KEY = /^([\w.-]{1,100})\/([\w.-]{1,100})#(\d{1,9})$/;
 
-/** A key from a request, checked before it reaches a store or an adapter. */
+/** A key from a request (a Jira key, `<site>/<key>`, or `owner/repo#n`), checked before it reaches a store or an adapter. */
 export function parseTicketKey(raw: string): string {
-  if (raw.length > 250 || !(JIRA_KEY.test(raw) || GITHUB_KEY.test(raw))) throw new TicketNotFound(raw);
+  if (raw.length > 600 || !(JIRA_KEY.test(raw) || GITHUB_KEY.test(raw) || parseIssueId(raw))) throw new TicketNotFound(raw);
   return raw;
 }
 
@@ -55,7 +59,11 @@ const hashOf = (text: string): string => createHash("sha256").update(text).diges
 
 export type DraftView = Draft & { hash: string };
 export interface TicketView {
+  /** What names the ticket on every route: its site and key for a Jira ticket. */
+  id: string;
   key: string;
+  /** The Jira site; null for a GitHub ticket. */
+  site: string | null;
   canonical: CanonicalTicket;
   status: string | null;
   assessments: Record<string, unknown>[];
@@ -70,8 +78,8 @@ export interface TicketView {
 
 export interface TicketMachineDeps {
   store: TicketStore;
-  /** The tracker port for a tool: used only by a tap. */
-  port(tool: CanonicalTicket["tool"]): Tickets;
+  /** The tracker port for a tool, on the ticket's own site for Jira (null: one that says none): used only by a tap. */
+  port(tool: CanonicalTicket["tool"], site: string | null): Tickets;
   /** The cards and backlog items this ticket's audience may see: filtered by `canSeeKept` against its reporter, failing closed. */
   candidates(ticket: CanonicalTicket, repoPath: string | null): Promise<Candidate[]>;
   config(repoPath: string | null): Promise<FactoryConfig>;
@@ -130,15 +138,31 @@ const CARD_CLAIM_MS = 10 * 60_000;
 export const ticketSource = (t: CanonicalTicket): TaskSource => {
   const gh = GITHUB_KEY.exec(t.key);
   if (t.tool === "github" && gh) return { kind: "github", repo: `${gh[1]}/${gh[2]}`, number: Number(gh[3]), url: t.permalink, ...(t.authorAssociation ? { authorAssociation: t.authorAssociation } : {}) };
-  return { kind: "jira", key: t.key, url: t.permalink, issueType: t.type };
+  const site = siteOfTicket(t);
+  return { kind: "jira", key: t.key, url: t.permalink, issueType: t.type, ...(site ? { site } : {}) };
 };
 const sourceOf = ticketSource;
+
+/** The id of another ticket a ticket's links name: a split's parts and siblings are on its own site, so a link holds their key alone. */
+const beside = (row: Pick<TicketRow, "site">, key: string): string => (row.site && JIRA_KEY.test(key) ? issueId(row.site, key) : key);
+
+/** The id of the ticket a card's source names; null when it is neither a Jira issue nor a GitHub one. */
+function idOfSource(source: unknown): string | null {
+  const x = (source ?? {}) as Record<string, unknown>;
+  if (x.kind === "github" && typeof x.repo === "string") return `${x.repo}#${String(x.number)}`;
+  if (x.kind !== "jira" || typeof x.key !== "string") return null;
+  const site = siteName(typeof x.site === "string" ? x.site : null) ?? siteName(typeof x.url === "string" ? x.url : null);
+  return site ? issueId(site, x.key) : x.key;
+}
+const namesTicket = (id: string): boolean => JIRA_KEY.test(id) || GITHUB_KEY.test(id) || parseIssueId(id) !== null;
 
 /** The repository a ticket is linked to, when one is. */
 const repoOf = (row: Pick<TicketRow, "machineLinks">): string | null => row.machineLinks.find((l) => l.kind === "repo")?.target ?? null;
 
 export class TicketMachine implements TicketIntake {
   private readonly now: () => Date;
+  private readonly fence = new Fence();
+  private readonly running = new Set<Promise<unknown>>();
   constructor(private readonly deps: TicketMachineDeps) {
     this.now = deps.now ?? (() => new Date());
   }
@@ -155,20 +179,49 @@ export class TicketMachine implements TicketIntake {
     }
   }
 
-  /** Reads a ticket and holds its drafts. Writes nothing to the tracker and makes no card. */
-  async ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean }): Promise<void> {
+  /** Ends every ingest and sweep under way: what each was about to keep is not kept. A person's tap is not ended: what it sent has to be kept. */
+  stop(): void {
+    this.fence.renew();
+  }
+
+  start(): void {
+    this.fence.renew();
+  }
+
+  /** Resolves once no ingest or sweep is under way. */
+  async settled(): Promise<void> {
+    while (this.running.size > 0) await Promise.allSettled([...this.running]);
+  }
+
+  private tracked<T>(work: Promise<T>): Promise<T> {
+    this.running.add(work);
+    const gone = () => void this.running.delete(work);
+    work.then(gone, gone);
+    return work;
+  }
+
+  /** Reads a ticket and holds its drafts. Writes nothing to the tracker and makes no card. Throws a `FencedError` once its pass has ended. */
+  ingest(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean; pass?: Pass }): Promise<void> {
+    return this.tracked(this.take(ticket, ctx, joinedPass([this.fence.pass(), ...(ctx.pass ? [ctx.pass] : [])])));
+  }
+
+  /** Each group of writes is begun only under a pass that has not ended, and then made whole: an assessment never stands without its drafts and status. */
+  private async take(ticket: CanonicalTicket, ctx: { repoPath: string | null; question: boolean; force?: boolean }, pass: Pass): Promise<void> {
     const { store } = this.deps;
-    const prev = await store.get(ticket.key);
+    const id = ticketId(ticket);
+    const prev = await store.get(id);
+    pass.check();
     if (!ctx.force && prev?.machineStatus && prev.machineStatus !== "validity_failed" && prev.canonical.updatedAt === ticket.updatedAt) return;
     await store.read(ticket);
     const at = this.now();
     // The acknowledge clock starts when the machine first saw the ticket, on the machine's own clock (the row's `createdAt` is the database's).
-    if (!prev) await this.mergeClocks(ticket.key, { firstSeenAt: at.toISOString() });
+    if (!prev) await this.mergeClocks(id, { firstSeenAt: at.toISOString() });
     let refused: string | null = null;
     const done = async (status: string, assessment: Record<string, unknown>, drafts: Draft[]) => {
-      await store.appendAssessment(ticket.key, { at: at.toISOString(), ...assessment, ...(refused ? { draftRefused: refused } : {}) });
+      pass.check();
+      await store.appendAssessment(id, { at: at.toISOString(), ...assessment, ...(refused ? { draftRefused: refused } : {}) });
       // Under the row lock: a draft being posted or already posted is never rewritten, and a new draft with the same id is dropped.
-      await store.updateDrafts(ticket.key, (current) => {
+      await store.updateDrafts(id, (current) => {
         const keep = (current as unknown as Draft[]).filter((d) => d.status === "posting" || d.status === "posted");
         const added: Draft[] = [];
         for (const f of drafts) {
@@ -179,19 +232,21 @@ export class TicketMachine implements TicketIntake {
         return [...keep, ...added] as unknown as Record<string, unknown>[];
       });
       // The machine's own links (an origin, the siblings it waits for, a floor) stay; only the repository link is replaced.
-      const kept = ((await store.get(ticket.key))?.machineLinks ?? []).filter((l) => l.kind !== "repo");
-      await store.setMachine(ticket.key, { status, ...(ctx.repoPath ? { links: [...kept, { kind: "repo", target: ctx.repoPath }] } : {}) });
+      const kept = ((await store.get(id))?.machineLinks ?? []).filter((l) => l.kind !== "repo");
+      await store.setMachine(id, { status, ...(ctx.repoPath ? { links: [...kept, { kind: "repo", target: ctx.repoPath }] } : {}) });
     };
     const config = await this.deps.config(ctx.repoPath);
     const candidates = await this.deps.candidates((await this.withAssociation(ticket)).ticket, ctx.repoPath);
     const enrichment = await enrichTicket(ticket, { candidates, ...(this.deps.locate ? { locate: (text: string) => this.deps.locate!(ctx.repoPath, text) } : {}), lookbackDays: config.dedup.lookback_days }, at);
     const base = buildValidityContext(ticket, enrichment, candidates);
+    pass.check();
 
     if (ctx.question) {
       const decline = await declineDraft(this.deps.reply, ticket.key, base, (why) => (refused = why));
       return done("question", { outcome: "question" }, decline ? [decline] : []);
     }
     const validity = await checkValidity(this.deps.validity, ticket, enrichment, candidates);
+    pass.check();
     if (!validity) return done("validity_failed", { outcome: "validity_failed" }, []);
     // The tool's own fact about the reporter settles that question; nothing else about validity has a fact.
     if (validity.recordId && this.deps.truth) await this.deps.truth.learned({ pack: "ticket_validity", recordId: validity.recordId, label: { reporter: { value: ticket.reporter !== null } }, kind: "fact", source: "ticket_fact", repoPath: ctx.repoPath }).catch(() => false);
@@ -203,14 +258,16 @@ export class TicketMachine implements TicketIntake {
         return done("parked", { outcome: "parked", reason: "a bug that cannot be reproduced, with no reporter to ask" }, []);
       }
       await done("needs_info", { outcome: "needs_info", missing: validity.missing }, [needsInfoDraft(ticket.key, validity.missing)]);
-      await this.mergeClocks(ticket.key, { needsInfoSince: at.toISOString() });
+      await this.mergeClocks(id, { needsInfoSince: at.toISOString() });
       return;
     }
     const record = await assessTicket({ decide: this.deps.assess.decide }, ticket, enrichment, validity, config, at, { candidates });
+    pass.check();
     if (!record) return done("validity_failed", { outcome: "assess_failed" }, []);
     const { subScores: _kept, ...head } = record;
     const context: TicketContext = { ...base, assessment: { priority: record.priority, size: record.size, blastRadius: record.blastRadius, costOfDelay: record.costOfDelay, costOfDoing: record.costOfDoing, score: record.score } };
     const sized = await this.estimateSize(ticket, enrichment.files, candidates, config, ctx.repoPath, at);
+    pass.check();
     // The diagram's `est_loc <= limit and reviewable?`: a sure estimate over the hard limit, or a sure "not reviewable", is a split; the scores are not asked.
     const splitWhy = sized ? splitReason(sized.decision, sized.limits) : null;
     const recommendation = splitWhy ? { action: "split" as const, reason: splitWhy } : await recommendWithDecision(this.deps.recommend, record, context);
@@ -242,8 +299,9 @@ export class TicketMachine implements TicketIntake {
     await done(status, { outcome: "workable", ...head, ...(splitFailed ? { split: { failed: splitFailed } } : {}), subScores: record.subScores, recommendation, ...(sized ? { sizeEstimate: { estLoc: sized.decision.estLoc, estFiles: sized.decision.estFiles, reviewable: !sized.decision.reviewableNo, confidence: sized.decision.confidence } } : {}) }, drafts);
     // A ticket already in the backlog keeps its rank in step with the new assessment (updated, never added).
     if (prev?.machineStatus === "scheduled" && this.deps.backlog) {
+      pass.check();
       const updated = await this.deps.backlog.upsertFromSource(backlogInput(ticket, ctx.repoPath, record), { createIfMissing: false }).catch(() => null);
-      if (updated) await store.setMachine(ticket.key, { status: "scheduled" });
+      if (updated) await store.setMachine(id, { status: "scheduled" });
     }
   }
 
@@ -278,7 +336,7 @@ export class TicketMachine implements TicketIntake {
     // A ticket that waits on others (a split's sibling) waits on what each became: its card, or its backlog item. One that is neither yet is not scheduled first.
     const dependsOn: string[] = [];
     for (const target of row.machineLinks.filter((l) => l.kind === "depends_on").map((l) => l.target)) {
-      const other = await this.deps.store.get(target);
+      const other = await this.deps.store.get(beside(row, target));
       const otherLast = other ? [...other.assessments].reverse().find((a) => a.outcome === "workable") : undefined;
       const id = other?.cardId ?? (other && otherLast ? (await this.deps.backlog.upsertFromSource(backlogInput(other.canonical, other.machineLinks.find((l) => l.kind === "repo")?.target ?? null, otherLast as unknown as AssessmentRecord), { createIfMissing: false }))?.id : undefined);
       if (!id) throw new TicketRefusal(`${target} is not in the backlog or a card yet: schedule it first`);
@@ -286,8 +344,8 @@ export class TicketMachine implements TicketIntake {
     }
     const placed = await this.deps.backlog.upsertFromSource(backlogInput(row.canonical, repo, last as unknown as AssessmentRecord, dependsOn), { createIfMissing: true });
     if (!placed) throw new TicketRefusal("the backlog did not take the ticket");
-    await this.deps.store.setMachine(key, { status: "scheduled" });
-    await this.acknowledge(key);
+    await this.deps.store.setMachine(row.id, { status: "scheduled" });
+    await this.acknowledge(row.id);
     await this.learn(row, "schedule");
     return placed;
   }
@@ -295,18 +353,17 @@ export class TicketMachine implements TicketIntake {
   /** A backlog item that came from a ticket was declined: the decline reply is drafted on the ticket, behind a tap. Posts nothing. */
   async declineFromBacklog(sources: unknown[]): Promise<void> {
     for (const s of sources) {
-      const x = s as Record<string, unknown>;
-      const key = x.kind === "jira" && typeof x.key === "string" ? x.key : x.kind === "github" ? `${String(x.repo)}#${String(x.number)}` : null;
-      if (!key || !(JIRA_KEY.test(key) || GITHUB_KEY.test(key))) continue;
-      const row = await this.deps.store.get(key);
+      const id = idOfSource(s);
+      if (!id || !namesTicket(id)) continue;
+      const row = await this.deps.store.get(id);
       if (!row) continue;
       const last = [...row.assessments].reverse().find((a) => a.outcome === "workable") as unknown as AssessmentRecord | undefined;
       const empty = { linked: [], epic: null, recent: [], files: [], shortlist: [] };
       const base = buildValidityContext(row.canonical, empty, []);
       const context: TicketContext = last ? { ...base, assessment: { priority: last.priority, size: last.size, blastRadius: last.blastRadius, costOfDelay: last.costOfDelay, costOfDoing: last.costOfDoing, score: last.score } } : base;
-      const draft = await declineDraft(this.deps.reply, key, context);
+      const draft = await declineDraft(this.deps.reply, row.key, context);
       if (!draft) continue;
-      await this.deps.store.updateDrafts(key, (current) => {
+      await this.deps.store.updateDrafts(row.id, (current) => {
         const ds = current as unknown as Draft[];
         const busy = ds.find((d) => d.id === draft.id && (d.status === "posting" || d.status === "posted"));
         return (busy ? ds : [...ds.filter((d) => d.id !== draft.id), draft]) as unknown as Record<string, unknown>[];
@@ -347,8 +404,8 @@ export class TicketMachine implements TicketIntake {
     const drafts = row.drafts as unknown as Draft[];
     const draft = drafts.find((d) => d.id === tap.draft);
     if (!draft) throw new TicketRefusal("no such draft on this ticket");
-    await this.deps.store.updateDrafts(key, (current) => (current as unknown as Draft[]).map((d) => (d.id === draft.id && (d.status === "waiting" || d.status === "edited") ? ignoreDraft(d, this.now()) : d)) as unknown as Record<string, unknown>[]);
-    await this.acknowledge(key);
+    await this.deps.store.updateDrafts(row.id, (current) => (current as unknown as Draft[]).map((d) => (d.id === draft.id && (d.status === "waiting" || d.status === "edited") ? ignoreDraft(d, this.now()) : d)) as unknown as Record<string, unknown>[]);
+    await this.acknowledge(row.id);
     await this.keep(row, draft, "ignored", null);
   }
 
@@ -364,13 +421,13 @@ export class TicketMachine implements TicketIntake {
     const deps = row.machineLinks.filter((l) => l.kind === "depends_on").map((l) => l.target);
     const cardIds: string[] = [];
     for (const d of deps) {
-      const other = await this.deps.store.get(d);
+      const other = await this.deps.store.get(beside(row, d));
       if (!other?.cardId) throw new TicketRefusal(`${d} has no card yet: make it first`);
       cardIds.push(other.cardId);
     }
     const floor = row.machineLinks.find((l) => l.kind === "risk_floor")?.target;
     // Claimed under the row lock before the card exists: two taps, or a retry after a crash, cannot both make one.
-    if (!(await this.deps.store.claimCard(key, this.now(), CARD_CLAIM_MS))) throw new TicketRefusal("this ticket already has a card, or one is being made for it");
+    if (!(await this.deps.store.claimCard(row.id, this.now(), CARD_CLAIM_MS))) throw new TicketRefusal("this ticket already has a card, or one is being made for it");
     let card: { id: string };
     try {
       card = await this.deps.createCard({
@@ -383,14 +440,14 @@ export class TicketMachine implements TicketIntake {
       ...(t.reporter ? { reporter: { id: t.reporter.id, channel: t.tool } } : {}),
       ...(last ? { hints: { size: String(last.size), urgency: String(last.priority) } } : {}),
       ...(cardIds.length > 0 || floor ? { stack: { ...(cardIds.length > 0 ? { dependsOn: cardIds } : {}), ...(floor === "low" || floor === "medium" || floor === "high" ? { riskFloor: floor } : {}) } } : {}),
-    } as NewTask, `ticket-card:${t.key}`);
+    } as NewTask, `ticket-card:${row.id}`);
     } catch (error) {
-      await this.deps.store.releaseCard(key).catch(() => {});
+      await this.deps.store.releaseCard(row.id).catch(() => {});
       throw error;
     }
-    await this.deps.store.setMachine(key, { cardId: card.id, status: "carded" });
+    await this.deps.store.setMachine(row.id, { cardId: card.id, status: "carded" });
     if (read.unread) await this.deps.record?.(card.id, "card.trust_unread", { note: "The author's association with this GitHub repository could not be read, so the card runs untrusted." }).catch(() => {});
-    await this.acknowledge(key);
+    await this.acknowledge(row.id);
     await this.learn(row, "do_now");
     return card;
   }
@@ -403,7 +460,7 @@ export class TicketMachine implements TicketIntake {
     if (draft.rev !== 2) throw new TicketRefusal("this split draft is from an older version: it has to be drafted again before it can be approved");
     let claimed = false;
     let held: unknown = null;
-    await this.deps.store.updateDrafts(row.key, (current) => {
+    await this.deps.store.updateDrafts(row.id, (current) => {
       const cur = (current as unknown as Draft[]).find((d) => d.id === draft.id);
       if (!cur || cur.rev !== 2 || (cur.status !== "waiting" && cur.status !== "edited") || draftHash(cur) !== hash) return current;
       claimed = true;
@@ -416,14 +473,14 @@ export class TicketMachine implements TicketIntake {
     try {
       if (!children.success) throw new TicketRefusal("the split draft holds no readable children");
       this.childTexts(row.canonical, children.data, new Map());
-      await this.splitChildren(row.key, children.data, { id: draft.id, draft: draft.id });
+      await this.splitChildren(row.id, children.data, { id: draft.id, draft: draft.id });
     } catch (error) {
-      await this.deps.store.updateDrafts(row.key, (current) => (current as unknown as Draft[]).map((d) => (d.id === draft.id && d.status === "posting" ? { ...d, status: "waiting" as const } : d)) as unknown as Record<string, unknown>[]);
+      await this.deps.store.updateDrafts(row.id, (current) => (current as unknown as Draft[]).map((d) => (d.id === draft.id && d.status === "posting" ? { ...d, status: "waiting" as const } : d)) as unknown as Record<string, unknown>[]);
       throw error instanceof TicketRefusal ? error : new TicketRefusal(`a child ticket could not be created, so the split stopped part way; approve again to go on: ${error instanceof Error ? error.message.slice(0, 200) : "unknown error"}`);
     }
     const at = this.now().toISOString();
-    await this.deps.store.updateDrafts(row.key, (current) => (current as unknown as Draft[]).map((d) => (d.id === draft.id ? { ...d, status: "posted" as const, history: [...d.history, { at, did: "posted" as const, from: d.text }] } : d)) as unknown as Record<string, unknown>[]);
-    await this.acknowledge(row.key);
+    await this.deps.store.updateDrafts(row.id, (current) => (current as unknown as Draft[]).map((d) => (d.id === draft.id ? { ...d, status: "posted" as const, history: [...d.history, { at, did: "posted" as const, from: d.text }] } : d)) as unknown as Record<string, unknown>[]);
+    await this.acknowledge(row.id);
   }
 
   /** The texts of every child, each made postable; the whole split is refused (nothing created) when one carries a token-shaped string. Titles and bodies are model-written. */
@@ -443,7 +500,7 @@ export class TicketMachine implements TicketIntake {
   async splitChildren(originKey: string, children: SplitChild[], split: { id: string; draft?: string; floor?: "low" | "medium" | "high" }): Promise<{ keys: string[] }> {
     const row = await this.row(originKey);
     const origin = row.canonical;
-    const port = this.deps.port(origin.tool);
+    const port = this.deps.port(origin.tool, row.site);
     const prefix = `${split.id}:`;
     // A card-less split: the floor is the origin's assessed blast radius, never below medium (a card's split passes its own).
     const lastBlast = (row.assessments.at(-1) as { blastRadius?: unknown } | undefined)?.blastRadius;
@@ -462,12 +519,12 @@ export class TicketMachine implements TicketIntake {
       const created = await port.create(origin, text, origin.tool === "github" && this.deps.intakeLabel ? { labels: [this.deps.intakeLabel] } : {});
       made.set(n, created.key);
       links = [...links, { kind: "split_part", target: `${prefix}${n}:${created.key}` }, { kind: "child", target: created.key }];
-      await this.deps.store.setMachine(originKey, { links });
+      await this.deps.store.setMachine(row.id, { links });
       // Linked now, from what `create` returned: a tracker that cannot read a child back by key must not leave it unlinked.
-      await this.linkChild(origin, originKey, created, text, n, children, made, floor, links.find((l) => l.kind === "repo")?.target ?? null);
+      await this.linkChild(row, created, text, n, children, made, floor, links.find((l) => l.kind === "repo")?.target ?? null);
       if (split.draft) {
         const list = [...made].map(([m, key]) => ({ n: m, key })).sort((a, b) => a.n - b.n);
-        await this.deps.store.updateDrafts(originKey, (current) => (current as unknown as Draft[]).map((d) => (d.id === split.draft ? { ...d, created: list } : d)) as unknown as Record<string, unknown>[]);
+        await this.deps.store.updateDrafts(row.id, (current) => (current as unknown as Draft[]).map((d) => (d.id === split.draft ? { ...d, created: list } : d)) as unknown as Record<string, unknown>[]);
       }
     }
     const keys = children.map((_, i) => made.get(i + 1)!);
@@ -475,52 +532,51 @@ export class TicketMachine implements TicketIntake {
       const repo = links.find((l) => l.kind === "repo")?.target ?? null;
       const texts = this.childTexts(origin, children, made);
       // Every child is linked (all its dependencies now known) before the split counts as done; a failure here leaves it undone and a retry links the rest.
-      for (const [i, c] of children.entries()) await this.linkChild(origin, originKey, { key: keys[i]!, permalink: "" }, texts[i]!, i + 1, children, made, floor, repo);
+      for (const [i, c] of children.entries()) await this.linkChild(row, { key: keys[i]!, permalink: "" }, texts[i]!, i + 1, children, made, floor, repo);
       for (const [i] of children.entries()) {
-        const row = await this.deps.store.get(keys[i]!);
-        if (!row || !row.machineLinks.some((l) => l.kind === "origin" && l.target === originKey)) throw new Error(`child ${keys[i]} is not linked to its origin`);
+        const child = await this.deps.store.get(beside(row, keys[i]!));
+        if (!child || !child.machineLinks.some((l) => l.kind === "origin" && l.target === row.key)) throw new Error(`child ${keys[i]} is not linked to its origin`);
       }
       for (const [i] of children.entries()) {
-        const row = (await this.deps.store.get(keys[i]!))!;
-        await this.ingest(row.canonical, { repoPath: repo, question: false, force: true }).catch((error: unknown) => console.warn(`ticket split: child ${keys[i]} was not assessed: ${error instanceof Error ? error.message : String(error)}`));
+        const child = (await this.deps.store.get(beside(row, keys[i]!)))!;
+        await this.ingest(child.canonical, { repoPath: repo, question: false, force: true }).catch((error: unknown) => console.warn(`ticket split: child ${keys[i]} was not assessed: ${error instanceof Error ? error.message : String(error)}`));
       }
-      await this.deps.store.setMachine(originKey, { status: "epic", links: [...links, { kind: "split_done", target: split.id }] });
-      await port.comment(originKey, `Split into: ${keys.join(", ")}.`).catch(() => {});
+      await this.deps.store.setMachine(row.id, { status: "epic", links: [...links, { kind: "split_done", target: split.id }] });
+      await port.comment(row.key, `Split into: ${keys.join(", ")}.`).catch(() => {});
     }
     return { keys };
   }
 
   /** Stores a created child (a row built from what `create` returned, never read back) and writes its links: origin, the siblings it waits for, the floor and the repository. */
-  private async linkChild(origin: CanonicalTicket, originKey: string, created: { key: string; permalink: string }, text: { title: string; body: string }, n: number, children: SplitChild[], made: Map<number, string>, floor: "low" | "medium" | "high", repo: string | null): Promise<void> {
+  private async linkChild(originRow: TicketRow, created: { key: string; permalink: string }, text: { title: string; body: string }, n: number, children: SplitChild[], made: Map<number, string>, floor: "low" | "medium" | "high", repo: string | null): Promise<void> {
     const at = this.now().toISOString();
-    const existing = await this.deps.store.get(created.key);
+    const origin = originRow.canonical;
+    const existing = await this.deps.store.get(beside(originRow, created.key));
     if (!existing) {
       await this.deps.store.read({
         tool: origin.tool, id: created.key, key: created.key, title: text.title.slice(0, 200), description: text.body, type: null, status: null, priority: null, reporter: origin.reporter, assignee: null,
         labels: origin.tool === "github" && this.deps.intakeLabel ? [this.deps.intakeLabel] : [], components: [], links: { blocks: [], duplicates: [], epic: null }, comments: [], attachments: [], sprint: null,
-        dueAt: null, createdAt: at, updatedAt: at, permalink: created.permalink || origin.permalink,
+        dueAt: null, createdAt: at, updatedAt: at, permalink: created.permalink || origin.permalink, ...(originRow.site ? { site: originRow.site } : {}),
       } as CanonicalTicket);
     }
     const c = children[n - 1]!;
-    await this.deps.store.setMachine(created.key, { links: [{ kind: "origin", target: originKey }, ...c.depends_on.flatMap((p) => (made.get(p) ? [{ kind: "depends_on", target: made.get(p)! }] : [])), { kind: "risk_floor", target: floor }, ...(repo ? [{ kind: "repo", target: repo }] : [])] });
+    await this.deps.store.setMachine(beside(originRow, created.key), { links: [{ kind: "origin", target: originRow.key }, ...c.depends_on.flatMap((p) => (made.get(p) ? [{ kind: "depends_on", target: made.get(p)! }] : [])), { kind: "risk_floor", target: floor }, ...(repo ? [{ kind: "repo", target: repo }] : [])] });
   }
 
   /** The ticket a card came from, when the store holds that ticket with this card as its own: what lets a card's split create tickets. Null for every other card. */
   async ticketOfCard(task: { id: string; source?: unknown; sources?: unknown }): Promise<{ tool: string; key: string } | null> {
-    const first = (task.source ?? (Array.isArray(task.sources) ? task.sources[0] : null)) as { kind?: string; key?: string; repo?: string; number?: number } | null;
-    const key = first?.kind === "jira" && typeof first.key === "string" ? first.key : first?.kind === "github" && typeof first.repo === "string" ? `${first.repo}#${first.number}` : null;
-    if (!key) return null;
-    const row = await this.deps.store.get(key);
-    return row && row.cardId === task.id ? { tool: row.canonical.tool, key } : null;
+    const id = idOfSource(task.source ?? (Array.isArray(task.sources) ? task.sources[0] : null));
+    if (!id) return null;
+    const row = await this.deps.store.get(id);
+    return row && row.cardId === task.id ? { tool: row.canonical.tool, key: row.id } : null;
   }
 
   /** What a backlog item that came from a ticket carries onto its card when it is promoted: the risk floor its split set. Empty for any other item. */
   async stackOfSources(sources: unknown[]): Promise<{ riskFloor?: "low" | "medium" | "high" }> {
     for (const src of sources) {
-      const x = src as Record<string, unknown>;
-      const key = x.kind === "jira" && typeof x.key === "string" ? x.key : x.kind === "github" ? `${String(x.repo)}#${String(x.number)}` : null;
-      if (!key || !(JIRA_KEY.test(key) || GITHUB_KEY.test(key))) continue;
-      const floor = (await this.deps.store.get(key))?.machineLinks.find((l) => l.kind === "risk_floor")?.target;
+      const id = idOfSource(src);
+      if (!id || !namesTicket(id)) continue;
+      const floor = (await this.deps.store.get(id))?.machineLinks.find((l) => l.kind === "risk_floor")?.target;
       if (floor === "low" || floor === "medium" || floor === "high") return { riskFloor: floor };
     }
     return {};
@@ -532,10 +588,11 @@ export class TicketMachine implements TicketIntake {
     let hops = 0;
     let key: string | null = own?.key ?? null;
     while (key && hops < 10) {
-      const origin = (await this.deps.store.get(key))?.machineLinks.find((l) => l.kind === "origin")?.target ?? null;
-      if (!origin) break;
+      const row: TicketRow | null = await this.deps.store.get(key);
+      const origin = row?.machineLinks.find((l) => l.kind === "origin")?.target ?? null;
+      if (!row || !origin) break;
       hops += 1;
-      key = origin;
+      key = beside(row, origin);
     }
     return hops;
   }
@@ -559,9 +616,9 @@ export class TicketMachine implements TicketIntake {
   private async post(row: TicketRow, before: Draft, to: Draft, hash: string, transition: string | undefined): Promise<void> {
     if (transition !== undefined && row.canonical.tool === "github") throw new TicketRefusal("a GitHub issue has no transition the machine makes: approve without one");
     if (carriesSecret(to.text)) throw new TicketRefusal("the text carries a token-shaped string and is not posted");
-    const port = this.deps.port(row.canonical.tool);
+    const port = this.deps.port(row.canonical.tool, row.site);
     let claimed = false;
-    await this.deps.store.updateDrafts(row.key, (current) => {
+    await this.deps.store.updateDrafts(row.id, (current) => {
       const ds = current as unknown as Draft[];
       const cur = ds.find((d) => d.id === before.id);
       if (!cur || (cur.status !== "waiting" && cur.status !== "edited") || draftHash(cur) !== hash) return current;
@@ -572,13 +629,13 @@ export class TicketMachine implements TicketIntake {
     try {
       await port.comment(row.key, to.text);
     } catch (error) {
-      await this.deps.store.updateDrafts(row.key, (current) => (current as unknown as Draft[]).map((d) => (d.id === before.id && d.status === "posting" ? before : d)) as unknown as Record<string, unknown>[]);
+      await this.deps.store.updateDrafts(row.id, (current) => (current as unknown as Draft[]).map((d) => (d.id === before.id && d.status === "posting" ? before : d)) as unknown as Record<string, unknown>[]);
       throw error;
     }
     // The comment is out: the draft is posted whatever the transition does next, so a second tap cannot post it again.
     const at = this.now().toISOString();
-    await this.deps.store.updateDrafts(row.key, (current) => (current as unknown as Draft[]).map((d) => (d.id === before.id ? { ...d, status: "posted" as const, history: [...to.history, { at, did: "posted" as const, from: before.text }] } : d)) as unknown as Record<string, unknown>[]);
-    if (before.kind === "park") await this.deps.store.setMachine(row.key, { status: "parked" });
+    await this.deps.store.updateDrafts(row.id, (current) => (current as unknown as Draft[]).map((d) => (d.id === before.id ? { ...d, status: "posted" as const, history: [...to.history, { at, did: "posted" as const, from: before.text }] } : d)) as unknown as Record<string, unknown>[]);
+    if (before.kind === "park") await this.deps.store.setMachine(row.id, { status: "parked" });
     if (transition !== undefined) {
       try {
         await port.transition(row.key, transition);
@@ -586,7 +643,7 @@ export class TicketMachine implements TicketIntake {
         throw new TicketRefusal("the comment was posted, but the transition did not happen: make it in the ticket's own tool");
       }
     }
-    await this.acknowledge(row.key);
+    await this.acknowledge(row.id);
   }
 
   /** What was done to a draft is kept with it (sent as drafted, edited with the text before and after, ignored), and a person's taking or leaving a recommendation is ground truth. Never throws: a truth is a bonus. */
@@ -626,10 +683,15 @@ export class TicketMachine implements TicketIntake {
 
   /** Computes every ticket's clocks, keeps them on the ticket (the board shows an overdue one), and drafts what an overdue waiting clock leads to: a reminder, then a park. A clock posts nothing and approves nothing. */
   async sweepClocks(now: Date = this.now()): Promise<Array<{ key: string; overdue: string[] }>> {
+    return this.tracked(this.sweep(now, this.fence.pass()));
+  }
+
+  private async sweep(now: Date, pass: Pass): Promise<Array<{ key: string; overdue: string[] }>> {
     const out: Array<{ key: string; overdue: string[] }> = [];
     for (const row of await this.deps.store.list()) {
       const repo = row.machineLinks.find((l) => l.kind === "repo")?.target ?? null;
       const config = (await this.deps.config(repo)).tickets;
+      if (pass.ended) break;
       const last = [...row.assessments].reverse().find((a) => a.outcome === "workable") as { priority?: "P0" | "P1" | "P2" | "P3" } | undefined;
       const since = typeof row.clocks.needsInfoSince === "string" ? new Date(row.clocks.needsInfoSince) : null;
       const clocks = ticketClocks({ firstSeenAt: typeof row.clocks.firstSeenAt === "string" ? new Date(row.clocks.firstSeenAt) : row.createdAt, acknowledgedAt: typeof row.clocks.acknowledgedAt === "string" ? new Date(row.clocks.acknowledgedAt) : null, priority: last?.priority ?? null, status: row.machineStatus, needsInfoSince: since, updatedAt: activityOf(row) }, now, config);
@@ -639,8 +701,8 @@ export class TicketMachine implements TicketIntake {
       const add: Draft[] = [];
       if (overdue.includes("needs_info_reminder") && !drafts.some((d) => d.kind === "reminder")) add.push(reminderDraft(row.key, missing));
       if (overdue.includes("needs_info_park") && !drafts.some((d) => d.kind === "park")) add.push(parkDraft(row.key));
-      if (add.length) await this.deps.store.updateDrafts(row.key, (current) => [...current, ...add.filter((a) => !(current as unknown as Draft[]).some((d) => d.id === a.id))] as unknown as Record<string, unknown>[]);
-      await this.mergeClocks(row.key, { computed: clocks.map((c) => ({ name: c.name, dueAt: c.dueAt.toISOString(), overdue: c.overdue })), overdue });
+      if (add.length) await this.deps.store.updateDrafts(row.id, (current) => [...current, ...add.filter((a) => !(current as unknown as Draft[]).some((d) => d.id === a.id))] as unknown as Record<string, unknown>[]);
+      await this.mergeClocks(row.id, { computed: clocks.map((c) => ({ name: c.name, dueAt: c.dueAt.toISOString(), overdue: c.overdue })), overdue });
       if (overdue.length) out.push({ key: row.key, overdue });
     }
     return out;
@@ -675,6 +737,6 @@ export function splitTargetOf(key: string): string | null {
 }
 
 function viewOf(row: TicketRow): TicketView {
-  return { key: row.key, canonical: row.canonical, status: row.machineStatus, assessments: row.assessments, drafts: (row.drafts as unknown as Draft[]).map((d) => ({ ...d, hash: draftHash(d) })), cardId: row.cardId, clocks: row.clocks, splitTarget: splitTargetOf(row.key), repo: row.machineLinks.find((l) => l.kind === "repo")?.target ?? null };
+  return { id: row.id, key: row.key, site: row.site, canonical: row.canonical, status: row.machineStatus, assessments: row.assessments, drafts: (row.drafts as unknown as Draft[]).map((d) => ({ ...d, hash: draftHash(d) })), cardId: row.cardId, clocks: row.clocks, splitTarget: splitTargetOf(row.key), repo: row.machineLinks.find((l) => l.kind === "repo")?.target ?? null };
 }
 void (null as unknown as AssessAnswer);

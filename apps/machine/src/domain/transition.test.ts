@@ -22,7 +22,8 @@ const at = (state: TaskState, overrides: Partial<Snapshot> = {}): Snapshot => ({
 });
 
 describe("archive", () => {
-  const nonTerminal = TaskState.options.filter((s) => !TERMINAL.has(s));
+  // `in_session` is refused: its session ends first (session-transition.test.ts).
+  const nonTerminal = TaskState.options.filter((s) => !TERMINAL.has(s) && s !== "in_session");
   it.each(nonTerminal)("%s can be archived with a reason", (state) => {
     expect(transition(at(state, { route: routeOf(state) }), { type: "archive", reason: "duplicate" })).toMatchObject({ state: "archived", effect: { kind: "done" }, archiveReason: "duplicate" });
   });
@@ -588,6 +589,7 @@ describe("graph coverage", () => {
     approved,
     { type: "window_reset" },
     { type: "pr_watch", what: "merged" },
+    { type: "session_finished" },
   ];
 
   it("lets every state but the terminal ones move forward", () => {
@@ -749,7 +751,7 @@ describe("the Intake context gate", () => {
 });
 
 describe("a card merged into another", () => {
-  const nonTerminal = TaskState.options.filter((s) => !TERMINAL.has(s));
+  const nonTerminal = TaskState.options.filter((s) => !TERMINAL.has(s) && s !== "in_session");
   it.each(nonTerminal)("%s closes as merged, with nothing left to run", (state) => {
     expect(transition(at(state, { route: routeOf(state) }), { type: "merged" })).toMatchObject({ state: "closed", effect: { kind: "done" } });
   });

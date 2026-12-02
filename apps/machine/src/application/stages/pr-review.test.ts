@@ -321,8 +321,8 @@ describe("posting the verdict", () => {
     const github = fakeGitHub({
       postReview: async () => void order.push("review"),
       threadResolved: async () => false,
-      replyToThread: async (id) => void order.push(`reply ${id}`),
-      resolveThread: async (id) => void order.push(`resolve ${id}`),
+      replyToThread: async (_slug, id) => void order.push(`reply ${id}`),
+      resolveThread: async (_slug, id) => void order.push(`resolve ${id}`),
     });
     const { context } = setup(null);
     const threadReplies = [
@@ -332,12 +332,12 @@ describe("posting the verdict", () => {
     const result = await postVerdictRunner({ github })({ ...context, stage: "shipping", approvals: [approval([{ kind: "pr_review_post", target: node.url, payload: { event: "APPROVE", body: "LGTM", comments: [], threadReplies } }])] });
     expect(result.outcome).toBe("pass");
     expect(order).toEqual(["review", "reply T1", "resolve T1", "reply T2"]);
-    expect(github.replyToThread).toHaveBeenCalledWith("T1", "Fixed in `abc1234`.");
+    expect(github.replyToThread).toHaveBeenCalledWith("o/a", "T1", "Fixed in `abc1234`.");
     expect(result.detail).toMatchObject({ posted: "APPROVE", threads: { replied: 2, resolved: 1, skipped: [] } });
   });
 
   it("skips a thread someone resolved meanwhile, and says so", async () => {
-    const github = fakeGitHub({ postReview: async () => {}, threadResolved: async (id) => id === "T1", replyToThread: async () => {}, resolveThread: async () => {} });
+    const github = fakeGitHub({ postReview: async () => {}, threadResolved: async (_slug, id) => id === "T1", replyToThread: async () => {}, resolveThread: async () => {} });
     const { context } = setup(null);
     const result = await postVerdictRunner({ github })({ ...context, stage: "shipping", approvals: [approval([{ kind: "pr_review_post", target: node.url, payload: { event: "COMMENT", body: "s", comments: [], threadReplies: [{ threadId: "T1", body: "a", resolve: true }, { threadId: "T2", body: "b", resolve: true }] } }])] });
     expect(github.replyToThread).toHaveBeenCalledTimes(1);
@@ -345,7 +345,7 @@ describe("posting the verdict", () => {
   });
 
   it("passes with a note when a thread reply is refused after the review was posted, so a retry never posts the review twice", async () => {
-    const github = fakeGitHub({ postReview: async () => {}, threadResolved: async () => false, replyToThread: async (id) => { if (id === "T2") throw new Error("boom"); }, resolveThread: async () => {} });
+    const github = fakeGitHub({ postReview: async () => {}, threadResolved: async () => false, replyToThread: async (_slug, id) => { if (id === "T2") throw new Error("boom"); }, resolveThread: async () => {} });
     const { context } = setup(null);
     const note = vi.fn(async () => {});
     const result = await postVerdictRunner({ github })({ ...context, note, stage: "shipping", approvals: [approval([{ kind: "pr_review_post", target: node.url, payload: { event: "REQUEST_CHANGES", body: "s", comments: [], threadReplies: [{ threadId: "T1", body: "a", resolve: true }, { threadId: "T2", body: "b", resolve: false }] } }])] });

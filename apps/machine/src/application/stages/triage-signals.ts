@@ -110,6 +110,7 @@ function recordOf(context: StageContext, result: StageResult, task: TaskRow, dec
     qa,
     goalRef: goalRefOf({ text: `${task.title}\n${task.description}` }),
     previous: task.record,
+    suggest: { answer: { suggestEstimateMinutes: result.detail?.suggestEstimateMinutes, suggestLabels: result.detail?.suggestLabels }, known: task.hints?.labels ?? [], set: task.hints?.set ?? { estimateMinutes: false, labels: false } },
     ...(decision === "fast_lane" && ownersNotChecked ? { ownersNotChecked } : {}),
     model: result.run?.info?.modelId ?? "unknown",
     at: new Date().toISOString(),

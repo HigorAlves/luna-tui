@@ -1,6 +1,6 @@
-// A repo's own say over the pipeline. The policy shape is shared by `luna.yaml`
-// (luna-config.ts, the current file) and `PIPELINE.md` (parsed here, deprecated: its front
-// matter only ever set the knobs below). Pure: parsing only.
+// A repo's own say over the pipeline. The policy shape is shared by its settings (luna-config.ts, luna.yaml's keys) and `PIPELINE.md` (parsed here,
+// deprecated: its front matter only ever set the knobs below, and a repository that has only that file has it imported once into its settings,
+// `settingsOfPolicyFile`). Pure: parsing only.
 import { type CheckSpec, type DecisionOverrides, type EngineBudgets, FACTORY_DEFAULTS, type FactoryConfig, type ComplianceRegime, type DesignConfig, type ServiceSpec, type PackId, type StageEfforts, type StageEngines } from "@hardness/contracts";
 
 import type { SandboxBounds } from "./sandbox-bounds.ts";
@@ -8,6 +8,8 @@ import type { SlaTargets } from "./sla.ts";
 
 /** How a repo's tasks talk to Jira, after its luna.yaml `jira` block (luna-config.ts validates it). */
 export interface JiraPolicy {
+  /** The Jira site the repository's settings name; null leaves it to the only site the machine has. */
+  site?: string | null;
   /** The project `J` creates issues in and intake's default; null when the repo names none. */
   project: string | null;
   intake: { jql: string; everySecs: number } | null;
@@ -189,4 +191,19 @@ export function parsePolicy(text: string): Policy {
     }
   }
   return policy;
+}
+
+/** A PIPELINE.md's keys as settings values (luna.yaml's keys), for its one import: only what the file sets. A bad value throws, naming the key. */
+export function settingsOfPolicyFile(text: string): Record<string, unknown> {
+  const parsed = parsePolicy(text);
+  const policy: Record<string, unknown> = {};
+  if (parsed.qa !== DEFAULT_POLICY.qa) policy.qa = parsed.qa;
+  if (parsed.monthlyBudgetUsd !== null) policy.monthly_budget_usd = parsed.monthlyBudgetUsd;
+  if (parsed.autoApprovePlanMinutes !== null) policy.auto_approve_plan_minutes = parsed.autoApprovePlanMinutes;
+  if (parsed.maxConcurrent !== null) policy.max_concurrent = parsed.maxConcurrent;
+  if (parsed.holdoutCases) policy.holdout_cases = true;
+  const out: Record<string, unknown> = {};
+  if (Object.keys(policy).length > 0) out.policy = policy;
+  if (parsed.qaTargets.length > 0) out.qa_targets = parsed.qaTargets.map((t) => ({ name: t.name, url: t.baseUrl, ...(t.credential ? { credential: t.credential } : {}) }));
+  return out;
 }

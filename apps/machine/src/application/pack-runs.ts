@@ -46,6 +46,7 @@ import { recordContext } from "../domain/record-context.ts";
 import { redact } from "../domain/evidence-markdown.ts";
 import { redactDeep, secretRedactor } from "../domain/redact-secrets.ts";
 import { maskPii } from "../domain/secrets-check.ts";
+import { contextHoldsSlack } from "../domain/slack-text.ts";
 import { buildContextPackInput } from "../domain/stage-input.ts";
 import { type RunFacts, runFacts } from "../domain/task.ts";
 import { applyPolicy } from "@hardness/contracts";
@@ -54,8 +55,8 @@ import type { Mcp } from "./mcp.ts";
 import type { SecretStore } from "./secrets.ts";
 import { type McpCallRow, bridgeFor } from "./stages/design-bridge.ts";
 import { targetHosts } from "./stages/pack-runner.ts";
-import { outputError, runPackOnce, type OneRun } from "./stages/run-once.ts";
-import { currentTask } from "./task-scope.ts";
+import { messageRunError, outputError, runPackOnce, type OneRun } from "./stages/run-once.ts";
+import { currentTask, readsSlackText } from "./task-scope.ts";
 import { type Telemetry, noTelemetry } from "./telemetry.ts";
 
 /** How many `POST /runs` calls run at once; the rest wait. */
@@ -370,6 +371,8 @@ export class PackRuns implements PackRunsPort {
     // a repository that says nothing leaves the machine's own mode (`full` included) alone.
     const mode = policy.learning.traces === "host" ? this.telemetry.mode : (["off", "metadata", "host", "full"] as const)[Math.min(MODE_RANK[this.telemetry.mode], MODE_RANK[policy.learning.traces])]!;
     const span = mode === "off" ? noTelemetry().run({ kind: "pack", pack, engine, client }) : this.telemetry.run({ kind: "pack", pack, engine, client });
+    // Slack text never reaches a trace by default, public or private: the span is told before a container starts.
+    if (contextHoldsSlack(context) || readsSlackText()) span.holdsSlackText();
     const keepsMore = mode === "host" || mode === "full";
     if (movedFrom) span.event("engine", { engine, reason: `fallback after ${movedFrom} rate limit` });
     const runDir = join(this.deps.stateDir, PACK_RUNS_DIR, `${pack}-${randomUUID()}`);
@@ -396,10 +399,11 @@ export class PackRuns implements PackRunsPort {
       if (run.error !== null) failure = signal?.aborted ? new RunAbortedError("the client left: the run was stopped") : run.credentialBusy ? new RunCredentialBusyError(run.error) : new RunFailedError(run.error);
       else {
         const out = run.output;
+        const errorOf = "conversation" in context || "slack" in context || "chat" in context ? messageRunError : outputError;
         usage = { model: out.usage.model, engine, turns: out.usage.turns, durationMs: out.usage.durationMs, costUsd: out.usage.costUsd, ...(out.usage.tokens ? { tokens: { ...out.usage.tokens, cached: out.usage.tokens.cached ?? 0 } } : {}) };
         facts = runFacts(out.run);
         info = out.run ?? null;
-        if (!out.ok) failure = out.rateLimited ? new RunRateLimitedError(outputError(out), resetsIso(out.resetsAt)) : new RunFailedError(outputError(out));
+        if (!out.ok) failure = out.rateLimited ? new RunRateLimitedError(errorOf(out), resetsIso(out.resetsAt)) : new RunFailedError(errorOf(out));
         else {
           const parsed = PACKS[pack].answer.safeParse(out.answer);
           if (parsed.success) {

@@ -114,6 +114,40 @@ describe("publishEvidence", () => {
     expect(state.comments[1]).toMatchObject({ author: "luna-bot" });
   });
 
+  it("finds its own comment after the repository changed account: any of the machine's logins is the author", async () => {
+    const state = { body: "## Why", comments: [{ id: 1, body: COMMENT_MARKER, url: "u", author: "Luna-Home" }], assets: [] };
+    const gh = github({ selfLogins: async () => ["luna-bot", "luna-home"] }, state);
+    expect((await publishEvidence({ ...base, github: gh, localDir, pack: pack([]) })).comment).toBe("updated");
+    expect(state.comments).toHaveLength(1);
+  });
+
+  it("prefers the comment of the account the repository uses now over another account's", async () => {
+    const state = { body: "## Why", comments: [{ id: 1, body: COMMENT_MARKER, url: "u", author: "luna-home" }, { id: 2, body: COMMENT_MARKER, url: "u", author: "luna-bot" }], assets: [] };
+    const gh = github({ selfLogins: async () => ["luna-home", "luna-bot"] }, state);
+    await publishEvidence({ ...base, github: gh, localDir, pack: pack([]) });
+    expect(gh.updateComment).toHaveBeenCalledWith("o/a", 2, expect.any(String));
+  });
+
+  it("finds its own comment by the id it kept when the account that wrote it is gone, and only while it still carries the marker", async () => {
+    const at = (author: string, body: string) => ({ body: "## Why", comments: [{ id: 7, body, url: "u", author }], assets: [] });
+    const kept = at("removed-account", COMMENT_MARKER);
+    const updated = await publishEvidence({ ...base, github: github({}, kept), localDir, pack: pack([]), commentId: 7 });
+    expect(updated).toMatchObject({ comment: "updated", commentId: 7 });
+    const edited = at("removed-account", "a person's words now");
+    expect((await publishEvidence({ ...base, github: github({}, edited), localDir, pack: pack([]), commentId: 7 })).comment).toBe("created");
+    expect(edited.comments[0]!.body).toBe("a person's words now");
+  });
+
+  it("writes a comment of its own when GitHub refuses the edit of another account's", async () => {
+    const state = { body: "## Why", comments: [{ id: 1, body: COMMENT_MARKER, url: "u", author: "luna-home" }], assets: [] };
+    for (const status of [403, 404]) {
+      const gh = github({ selfLogins: async () => ["luna-bot", "luna-home"], updateComment: async () => { throw new GitHubError("no", status); }, commentOnIssue: async () => ({ id: "91", url: "u" }) }, state);
+      expect(await publishEvidence({ ...base, github: gh, localDir, pack: pack([]) })).toMatchObject({ comment: "created", commentId: 91 });
+    }
+    const down = github({ selfLogins: async () => ["luna-bot", "luna-home"], updateComment: async () => { throw new GitHubError("boom", 502); } }, state);
+    await expect(publishEvidence({ ...base, github: down, localDir, pack: pack([]) })).rejects.toThrow("boom");
+  });
+
   it("creates a fresh comment, touching none, when the token's user is unknown", async () => {
     const state = { body: "## Why", comments: [{ id: 1, body: COMMENT_MARKER, url: "u", author: "luna-bot" }], assets: [] };
     const gh = github({ viewer: async () => { throw new Error("no viewer"); } }, state);
