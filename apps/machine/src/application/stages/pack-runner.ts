@@ -296,6 +296,7 @@ const SCOPE_TITLES: Record<ScopeIssue["kind"], string> = {
   test_removed: "test removed",
   switched_off_test: "test or check switched off in place",
   test_weakened: "scenario test changed after the tests commit",
+  test_adjusted: "scenario test edited without changing an assertion",
   secret: "secret-looking addition",
   new_dependency: "dependency the plan did not name",
   unrelated_refactor: "unrelated refactor",

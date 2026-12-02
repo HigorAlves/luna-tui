@@ -69,6 +69,13 @@ const STATUS_ERROR = 2;
 const ATTR_RESPONSE_MODEL = "gen_ai.response.model";
 const ATTR_TOTAL_COST = "gen_ai.usage.cost";
 const ATTR_PROVIDER = "gen_ai.system";
+const ATTR_REQUEST_MODEL = "gen_ai.request.model";
+const ATTR_INPUT_TOKENS = "gen_ai.usage.input_tokens";
+const ATTR_OUTPUT_TOKENS = "gen_ai.usage.output_tokens";
+const ATTR_CACHE_READ_TOKENS = "gen_ai.usage.cache_read_input_tokens";
+const ATTR_CACHE_WRITE_TOKENS = "gen_ai.usage.cache_creation_input_tokens";
+/** The span's type: Laminar counts models, tokens and cost only on an `LLM` one. */
+const ATTR_SPAN_TYPE = "lmnr.span.type";
 /** The span's input attribute (`LaminarAttributes.SPAN_INPUT`): a decision call's context, in host and full modes. */
 const ATTR_SPAN_INPUT = "lmnr.span.input";
 /** A transcript longer than this is cut to its tail: the end of a run is what explains it. */
@@ -95,6 +102,14 @@ function outputOf(end: RunEnd): Record<string, unknown> {
   for (const [key, value] of Object.entries(rest)) if (value !== undefined) output[key] = value;
   if (info) Object.assign(output, { runtime: info.runtime, modelId: info.modelId, sdkVersion: info.sdk.version, fingerprint: info.fingerprint });
   return output;
+}
+
+/** The run's tokens as Laminar counts them: its input is everything read, the cached part included. */
+function tokenAttributes(tokens: RunEnd["tokens"]): Record<string, number> {
+  if (!tokens) return {};
+  const cached = tokens.cached ?? 0;
+  const written = (tokens.cacheWrite5m ?? 0) + (tokens.cacheWrite1h ?? 0);
+  return { [ATTR_INPUT_TOKENS]: tokens.input + cached, [ATTR_OUTPUT_TOKENS]: tokens.output, [ATTR_CACHE_READ_TOKENS]: cached, ...(written > 0 ? { [ATTR_CACHE_WRITE_TOKENS]: written } : {}) };
 }
 
 /** The span's start: everything known, defined fields only. */
@@ -160,6 +175,8 @@ export async function createLaminarTelemetry(options: LaminarOptions, sdk?: Lami
             if (end.model) attributes[ATTR_RESPONSE_MODEL] = end.model;
             if (typeof end.costUsd === "number") attributes[ATTR_TOTAL_COST] = end.costUsd;
             if (end.info?.runtime) attributes[ATTR_PROVIDER] = end.info.runtime;
+            // In `full` mode the container's own spans carry the model calls: counting them on the run's span too would double them.
+            if (end.model && start.kind !== "eval" && options.mode !== "full") Object.assign(attributes, { [ATTR_SPAN_TYPE]: "LLM", [ATTR_REQUEST_MODEL]: end.model }, tokenAttributes(end.tokens));
             if (spanInput) attributes[ATTR_SPAN_INPUT] = JSON.stringify(spanInput);
             if (Object.keys(attributes).length > 0) span.setAttributes(attributes);
             if (end.error || end.outcome === "fail") span.setStatus({ code: STATUS_ERROR, ...(end.error ? { message: end.error } : {}) });

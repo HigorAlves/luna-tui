@@ -414,3 +414,27 @@ describe("the fix guard against a real repository, through the pinned host git",
     expect(await guardFix(realExec, w.work, "f".repeat(40), w.after, { scope: "in_place", prFiles: ["src/a.ts"] })).toMatchObject({ ok: false });
   });
 });
+
+describe("a thread is resolved only when the code shows it is fixed", () => {
+  const two = [{ threadId: "T1", body: "Renamed.", resolve: true }, { threadId: "T2", body: "Done.", resolve: true }];
+  const run = async (commit: boolean, settled?: (input: { thread: { id: string }; reply: string; me: string; worktree: string }) => Promise<boolean>) => {
+    const t = setup({ commit, addressed: { outcome: "pass", detail: { answer: answer(two) } } });
+    const deps = { ...t.deps, github: { ...t.deps.github, viewer: async () => ({ login: "me", teams: [] }) }, loop: { ...t.deps.loop, ...(settled ? { settled: settled as never } : {}) } };
+    const out = await fixRound(deps as never, t.context, t.input({ threads: [thread, { ...thread, id: "T2" }] }));
+    return { out, resolvedIds: t.github.calls.filter((c) => c[0] === "resolveThread").map((c) => c[1]), replied: t.github.calls.filter((c) => c[0] === "replyToThread").map((c) => c[1]) };
+  };
+
+  it.each([true, false])("replies to every thread and resolves only the one confirmed, with or without a commit of its own (commit: %s)", async (commit) => {
+    const asked: unknown[] = [];
+    const { out, resolvedIds, replied } = await run(commit, async (input) => (asked.push([input.thread.id, input.reply, input.me, input.worktree]), input.thread.id === "T2"));
+    expect(replied).toEqual(["T1", "T2"]);
+    expect(resolvedIds).toEqual(["T2"]);
+    expect(out).toMatchObject({ ok: true, replied: 2, resolved: 1, resolvedTo: ["T2"] });
+    expect(asked).toEqual([["T1", "Renamed.", "me", "/wt"], ["T2", "Done.", "me", "/wt"]]);
+  });
+
+  it("leaves the threads open when the check throws", async () => {
+    const { resolvedIds, replied } = await run(true, async () => { throw new Error("no model"); });
+    expect([replied, resolvedIds]).toEqual([["T1", "T2"], []]);
+  });
+});

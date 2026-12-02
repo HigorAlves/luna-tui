@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addedLinesOf, removedLinesOf, scopeFacts, scopeIssues } from "./scope.ts";
+import { addedLinesOf, removedLinesOf, scopeFacts, scopeIssues, assertionsKept } from "./scope.ts";
 
 const status = (...lines: string[]) => lines.join("\n");
 const none = { planned: [], declared: [], addedLines: [] };
@@ -315,5 +315,25 @@ describe("scopeFacts: files another agent holds (RFC 0013, phase 5)", () => {
     const issues = scopeIssues(facts, []);
     expect(issues).toEqual([expect.objectContaining({ severity: "blocker", kind: "locked_file", path: "src/ui/Card.tsx" })]);
     expect(facts.undeclared).toEqual([]);
+  });
+});
+
+describe("assertionsKept: a test edit that touches no assertion and no test case", () => {
+  const f = "src/a.test.ts";
+  const l = (line: string) => ({ path: f, line });
+  it("keeps a moved path, a renamed import or a changed constant the assertions do not name", () => {
+    expect(assertionsKept([f], [l("const config = readFileSync(join(repo, 'pkg/vitest.calibration.config.ts'), 'utf8')")], [l("const config = readFileSync(join(repo, 'pkg/vitest.config.ts'), 'utf8')")])).toEqual(new Set([f]));
+    expect(assertionsKept([f], [l("import { load } from '../lib/load'")], [l("import { load } from '../load'")])).toEqual(new Set([f]));
+  });
+  it("does not keep a change to an assertion, a new or removed test case, or a test switched off", () => {
+    expect(assertionsKept([f], [l("expect(x).toBe(2)")], [l("expect(x).toBe(1)")]).size).toBe(0);
+    expect(assertionsKept([f], [l("it('also works', () => {")], []).size).toBe(0);
+    expect(assertionsKept([f], [], [l("  test('rejects a bad id', async () => {")]).size).toBe(0);
+    expect(assertionsKept([f], [l("describe.skip('suite', () => {")], [l("describe('suite', () => {")]).size).toBe(0);
+    expect(assertionsKept([f], [l("    assert_eq!(total, 3);")], [l("    assert_eq!(total, 4);")]).size).toBe(0);
+    expect(assertionsKept([f], [l("def test_total():")], [l("def test_sum():")]).size).toBe(0);
+  });
+  it("keeps nothing for a file that did not change", () => {
+    expect(assertionsKept([f], [], []).size).toBe(0);
   });
 });

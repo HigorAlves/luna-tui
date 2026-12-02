@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { NO_PROGRESS } from "./build-progress.ts";
-import { STOPS, autoPlan, cleanReason, explainGate, stopKindOf, stopSignature, suggestionOf, type StopFacts } from "./gate-auto.ts";
+import { STOPS, autoPlan, cleanReason, explainGate, machineAnswers, stopKindOf, stopSignature, suggestionOf, type StopFacts } from "./gate-auto.ts";
 
 const facts = (over: Partial<StopFacts> = {}): StopFacts => ({ reason: "something stopped", resumeTo: "implementing", route: "feature", requested: {}, ...over });
 const CONFIG = { afterMinutes: 5, max: 2, cardMax: 10 };
@@ -188,7 +188,7 @@ describe("a stop's signature", () => {
 
 describe("whether and when the machine answers", () => {
   it("answers once the wait is over, counted from when the gate opened, with the ceiling and which answer this is", () => {
-    expect(plan()).toEqual({ auto: { at: "2026-12-01T10:05:00.000Z", action: "suggestion", attempt: 1, of: 2 } });
+    expect(plan()).toEqual({ auto: { at: "2026-12-01T10:05:00.000Z", action: "suggestion", attempt: 1, of: 2, suggestion: STOPS.merge_conflict.suggest } });
     expect(plan({ sameStop: 1 })).toMatchObject({ auto: { attempt: 2, of: 2 } });
   });
 
@@ -286,5 +286,51 @@ describe("a gate that explains itself", () => {
 
   it("takes the failing line from the stop, else from the last failure the loop kept", () => {
     expect(explainGate(facts({ reason: "verify failed 3 times", requested: { failures: [{ kind: "checks", line: "a.test.ts: expected 1 to be 2" }, { kind: "checks", line: "b.test.ts: boom" }] } })).failing).toBe("b.test.ts: boom");
+  });
+});
+
+describe("a stop the machine itself caused", () => {
+  const revert = facts({ escalation: "other", reason: "could not revert verifying's tests a4dfad45: git failed: nothing to commit, working tree clean" });
+
+  it("is the harness's fault and is answered at once, not after the wait", () => {
+    expect(explainGate(revert).fault).toBe("harness");
+    const planned = plan({ facts: { ...revert, requested: explainGate(revert) } });
+    expect(planned).toMatchObject({ auto: { at: OPENED.toISOString(), attempt: 1 } });
+  });
+
+  it("goes to a person when it comes back after that one retry", () => {
+    const planned = plan({ facts: { ...revert, requested: explainGate(revert) }, sameStop: 1 });
+    expect(planned).toMatchObject({ autoOff: expect.stringMatching(/came back/) });
+  });
+
+  it("keeps a stage's own fault when it names one", () => {
+    expect(explainGate(facts({ reason: "could not revert verifying's tests x", requested: { fault: "change" } })).fault).toBe("change");
+  });
+});
+
+describe("a suggestion that repeats what already failed", () => {
+  it("is not given again: a re-run after the re-runs stayed red takes the next option", () => {
+    const stuck = facts({ escalation: "flaky_tests", reason: "a flaky failure", requested: { tried: ["re-ran the failed jobs 2 times, still red"], options: ["re-run the failed jobs once more and watch CI again", "fix or quarantine the failing test, then approve"] } });
+    const planned = plan({ facts: stuck });
+    expect(planned).toMatchObject({ auto: { action: "suggestion", suggestion: "fix or quarantine the failing test, then approve" } });
+  });
+
+  it("is not given twice for the same stop: the second answer takes another option", () => {
+    const stop = facts({ escalation: "other", reason: "the stage failed the same way", requested: { options: ["run the stage again", "run the stage again with a clean install"] } });
+    expect(plan({ facts: stop, sameStop: 1, used: ["run the stage again"] })).toMatchObject({ auto: { suggestion: "run the stage again with a clean install" } });
+  });
+
+  it("leaves the gate to a person when every option repeats what was already done", () => {
+    const stop = facts({ escalation: "other", reason: "the stage failed the same way", requested: { options: ["run the stage again"] } });
+    expect(plan({ facts: stop, sameStop: 1, used: ["Run the stage again"] })).toMatchObject({ autoOff: expect.stringMatching(/repeat/) });
+  });
+
+  it("counts the suggestions the machine gave, by stop", () => {
+    const answers = machineAnswers([
+      { kind: "escalated", decision: "approved", response: { by: "machine", signature: "a", suggestion: "run the stage again" } },
+      { kind: "escalated", decision: "approved", response: { by: "machine", signature: "b", suggestion: "merge the base" } },
+      { kind: "escalated", decision: "approved", response: { signature: "a", suggestion: "a person's" } },
+    ]);
+    expect(answers.suggestions.get("a")).toEqual(["run the stage again"]);
   });
 });

@@ -469,6 +469,17 @@ export const rewatchRoute = createRoute({
   responses: { 200: taskResponse("The task, running its first stage again"), ...changes },
 });
 
+export const restoreRoute = createRoute({
+  operationId: "restoreTask",
+  method: "post",
+  path: "/tasks/{id}/restore",
+  tags: TAGS,
+  summary: "Bring back a card archived as closed whose PR is open",
+  description: "A card archived because its PR closed, when GitHub says the PR is open after all: its workspace is made again at the PR's head and it watches the PR again (a feature card at `awaiting_ship`, a PR card at `pr_watch`). 409 `not_restorable` for any other card, or when GitHub does not say the PR is open.",
+  request: { params: TaskIdParams },
+  responses: { 200: taskResponse("The task, watching its PR again"), ...changes },
+});
+
 export const removeWorktreeRoute = createRoute({
   operationId: "removeTaskWorktree",
   method: "post",

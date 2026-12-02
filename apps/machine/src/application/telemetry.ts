@@ -2,7 +2,7 @@
 // calls. The Laminar adapter (adapters/laminar/) implements it; without a key the no-op below
 // answers everything. Nothing here names a backend, and a stage container never sees one: the
 // host knows every fact a span needs (the run row, the result, the transcript on disk).
-import type { EngineId, PackId, RunInfo, TaskState } from "@hardness/contracts";
+import type { EngineId, PackId, RunInfo, TaskState, TokensIn } from "@hardness/contracts";
 
 /** `MACHINE_TRACES`: nothing, the facts of each run, or the facts and the transcript. */
 export type TracesMode = "off" | "metadata" | "host" | "full";
@@ -36,6 +36,8 @@ export interface RunEnd {
   model?: string | null;
   turns?: number | null;
   costUsd?: number | null;
+  /** The runtime's own token count, when the run reported one. */
+  tokens?: TokensIn | null;
   durationMs?: number | null;
   /** The result's `run`: runtime, pinned model, SDK version, fingerprint (RFC 0003 §7). */
   info?: RunInfo | null;

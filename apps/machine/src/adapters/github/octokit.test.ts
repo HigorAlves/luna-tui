@@ -676,6 +676,17 @@ describe("OctokitGitHub: shipping", () => {
     const closed = stub({ "pulls.get": { state: "closed" } });
     expect(await closed.github.prMerged("o/a", 7)).toEqual({ merged: false, mergedSha: null, state: "closed", mergedAt: null });
   });
+
+  // A reply with no PR in it (a page a broken network served, an empty body) said nothing; read as "closed", it archived an open PR's card.
+  it.each([["an empty body", ""], ["a page that is not GitHub's", "<html>sign in to the network</html>"], ["no state", { merged: false }], ["an unknown state", { state: "draft" }]])("throws on a reply with no PR state in it: %s", async (_what, body) => {
+    const github = stub({ "pulls.get": body as never }).github;
+    await expect(github.prMerged("o/a", 7)).rejects.toThrow(/no PR state/);
+  });
+
+  it("throws on a search reply with no items in it, instead of reading every result as closed", async () => {
+    const github = stub({ "search.issuesAndPullRequests": "<html>" as never }).github;
+    await expect(github.searchIssues("o/a", "pr", "x")).rejects.toThrow(/no search results/);
+  });
 });
 
 describe("OctokitGitHub: publishing evidence", () => {

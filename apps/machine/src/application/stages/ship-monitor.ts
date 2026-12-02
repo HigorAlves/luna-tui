@@ -6,6 +6,7 @@
 // here; acting on them is the maintenance loop's.
 import { shipSla, quietDays } from "../../domain/ship-sla.ts";
 import { viewSnapshot } from "../ship-view.ts";
+import { BY_HAND, TRUSTED, awaitingAnswer, isTrustedComment, noReplyReason } from "./review-answers.ts";
 import { PrReplyAnswer, type EvidencePack, type Risk, type ShipContext, type ShipEventClass, type TaskState, eventClassOf } from "@hardness/contracts";
 
 import { HOST_GIT, type RebaseResult, isBranchName, leaveStack, rebaseOntoBase, rebaseOntoDefault, stackOf, unstack as hostUnstack, forgetBase } from "../../adapters/git/worktree.ts";
@@ -49,9 +50,6 @@ export const MAX_THREAD_FIX_ROUNDS = 2;
 export const MAX_CI_RERUNS = 1;
 export const MAX_REBASES = 1;
 /** What a stop says when only the reviewer's own thread can settle an item the machine could not read. */
-const BY_HAND = "answer the reviewer by hand on GitHub and resolve the thread, then approve: the comment is not dropped, it is read again";
-/** Only these may drive a reply or a fix: GitHub's own word for who the author is to the repo. */
-const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 /** A drafted answer below this confidence is not posted: a person answers. */
 const REPLY_MIN_CONFIDENCE = 0.5;
 /** Where GitHub reads CODEOWNERS; the monitor reads it at the PR's base branch, never from the PR's own head or the worktree. */
@@ -422,7 +420,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       found ??= { id: a.id, path: null, line: null, comments: [{ author: a.actor ?? "ghost", body: a.body, at: a.at, association: a.association }] };
       // Only the repository's own people (and the machine's own replies) can instruct: a comment from anyone else, or with an association GitHub did
       // not give, never reaches the fix agent or the re-plan, and reaches the reader and the decisions only inside a block marked as untrusted data.
-      const trustedComment = (c: { author: string; association?: string | null }) => c.author.toLowerCase() === mine || TRUSTED.has(c.association ?? "");
+      const trustedComment = (c: { author: string; association?: string | null }) => isTrustedComment(c, mine);
       const instructable = { ...found, comments: found.comments.filter(trustedComment) };
       const thread: Thread = { id: found.id, path: found.path, line: found.line, comments: instructable.comments.slice(-50).map((c) => ({ author: c.author, body: c.body.slice(0, 4000), at: c.at })) };
       const shown: Thread = {
@@ -558,7 +556,15 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
      * one that needs a new plan sends the whole piece of work back to the planner with every request.
      */
     const fixChanges = async (changes: Change[], pack: EvidencePack | null): Promise<Outcome> => {
-      if (changes.some((c) => c.scope === "re_plan")) return { result: replan(changes) };
+      if (changes.some((c) => c.scope === "re_plan")) {
+        // The planner answers nobody: each comment is owed a reply once the card is at its PR again (`answerOwed`).
+        for (const c of changes) {
+          if (!c.topLevel) await bump(c.thread.id, {});
+          else cursor.owedComments = [...(cursor.owedComments ?? []).filter((o) => o.id !== c.item.id), { id: c.item.id, author: c.item.actor ?? "ghost", body: c.item.body.slice(0, 4000), at: c.item.at }].slice(-20);
+        }
+        await saveCursor(deps.stateDir, task.id, cursor);
+        return { result: replan(changes) };
+      }
       const scope = changes.some((c) => c.scope === "re_verify_partial") ? "re_verify_partial" : "in_place";
       const real = changes.filter((c) => !c.topLevel);
       const summaries = changes.map((c) => `${c.thread.path ?? "the PR"}: ${plain(c.item.body, 120)}`);
@@ -580,6 +586,52 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       );
       if (fixed.moved) for (const c of changes) if (c.intentRecord) cursor.decisions = [...(cursor.decisions ?? []), { pack: "comment_intent", recordId: c.intentRecord, choice: "change_request", threadId: c.thread.id }];
       return fixed;
+    };
+
+    /**
+     * A comment that was acted on is always answered: a review that went back to the planner, or a fix whose reply was left out or could not be posted, has
+     * its threads here. They are answered in one round of the addressing pack, which reads what the branch does now; a thread it still leaves out is a
+     * person's, said once. A thread someone answered or resolved meanwhile is left, and so is one the watch never acted on.
+     */
+    const answerOwed = async (pack: EvidencePack | null): Promise<Outcome> => {
+      const candidates = Object.entries(cursor.threads).filter(([id, t]) => t.replies === 0 && !(cursor.forPerson ?? []).includes(id)).map(([id]) => id);
+      const comments = cursor.owedComments ?? [];
+      if (candidates.length === 0 && comments.length === 0) return {};
+      const open = candidates.length > 0 ? await deps.github.prThreads(slug, number) : [];
+      // The same rule as the address card's: a thread waits when one of the repository's people wrote after our last reply.
+      const owed = awaitingAnswer(open.filter((t) => candidates.includes(t.id)), await login());
+      const tries = cursor.answerTries ?? {};
+      const left = owed.filter((t) => (tries[t.id] ?? 0) > 0);
+      if (left.length > 0) {
+        cursor.forPerson = [...new Set([...(cursor.forPerson ?? []), ...left.map((t) => t.id)])];
+        await saveCursor(deps.stateDir, task.id, cursor);
+        return { result: escalated(noReplyReason(left), "other", { fault: "change", options: [BY_HAND] }) };
+      }
+      if (owed.length === 0 && comments.length === 0) return {};
+      cursor.answerTries = { ...tries, ...Object.fromEntries(owed.map((t) => [t.id, 1])) };
+      await saveCursor(deps.stateDir, task.id, cursor);
+      const conversation = comments.map((c) => ({ id: c.id, path: null, line: null, comments: [{ author: c.author, body: c.body, at: c.at }] }));
+      const count = owed.length + comments.length;
+      const out = await fix(
+        {
+          ids: owed.map((t) => t.id),
+          threads: [...owed, ...conversation],
+          replyable: owed.map((t) => t.id),
+          scope: "in_place",
+          summary: `answering ${count} review comment${count === 1 ? "" : "s"} that had no reply`,
+          // A conversation comment is answered with the round's summary, and needs no change either.
+          postReplies: true,
+          quote: `${count} review comment${count === 1 ? "" : "s"} with no reply`,
+          topLevel: comments.length > 0,
+          named: [],
+        },
+        pack,
+      );
+      // Nothing was tried: the try is given back with the round.
+      if (out.unread) cursor.answerTries = tries;
+      else if (!out.result) cursor.owedComments = [];
+      await saveCursor(deps.stateDir, task.id, cursor);
+      return { ...out, moved: true };
     };
 
     /** One review event: classified, then acted on. */
@@ -1005,6 +1057,12 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
                 moved = true;
                 break;
               }
+            }
+            // Only once everything new was read: a thread with a new comment is that comment's to answer.
+            if (!moved && !handled && head) {
+              const out = await answerOwed(pack);
+              if (out.result) return out.result;
+              moved = out.moved ?? false;
             }
             if (!moved && facts.stack && deps.stack && head) {
               const out = await watchStack(facts.stack, pr.baseRef, head, pack, classes);

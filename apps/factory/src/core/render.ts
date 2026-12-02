@@ -19,9 +19,12 @@ const txt = (value: unknown): string => (value == null || value === "" ? NONE : 
 const bullets = (value: unknown): string =>
   Array.isArray(value) && value.length > 0 ? value.map((item) => `- ${String(item)}`).join("\n") : NONE;
 
-const decisionLine = (d: StageInput["decisions"][number]): string => {
+/** One decision a line, oldest first. With more than one, each says whether it is the newest (what this run answers) or an earlier one, given for a run
+ *  that already happened: an instruction such as "end this run with a test change" must not be carried out again once a later gate has been answered. */
+const decisionLine = (d: StageInput["decisions"][number], i: number, all: readonly StageInput["decisions"][number][]): string => {
   const why = d.reason && d.reason !== "" ? d.reason : Object.keys(d.answers ?? {}).length > 0 ? JSON.stringify(d.answers) : NONE;
-  return `- ${d.decision} at ${d.at}: ${why}`;
+  const when = all.length < 2 ? "" : i === all.length - 1 ? " (the latest: this run answers it)" : " (earlier, for a run that already happened)";
+  return `- ${d.decision} at ${d.at}${when}: ${why}`;
 };
 
 const findingLine = (f: StageInput["priorFindings"][number]): string => `- ${f.severity} ${f.path}:${f.line} ${f.title}`;

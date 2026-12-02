@@ -264,7 +264,7 @@ export const SCENARIOS: Scenario[] = [
       expect(child.delegate ?? null).toBeNull();
       expect(child.pack).toMatchObject({ agent: HELPER.role, helpers: [], writable: false, access: { write: false } });
       expect(child.engine.id).toBe(helper);
-      expect(child.input.limits.maxTurns).toBeLessThanOrEqual(HELPER_LIMITS.maxTurns);
+      expect(child.input.limits.maxTurns).toBeLessThanOrEqual(HELPER_LIMITS.maxScaledTurns);
     },
   },
   {
@@ -275,7 +275,10 @@ export const SCENARIOS: Scenario[] = [
     check: ({ run, events }) => {
       expect(run.ok).toBe(true);
       expect(run.structured?.summary).toMatch(/gave no answer/);
-      expect(events.filter((e) => e.kind === "child" && e.payload.phase === "end")[0]?.payload).toMatchObject({ ok: false, error: "the helper broke" });
+      // Once: a runtime that takes the error for a broken step and repeats the call starts a new helper from nothing each time.
+      const ends = events.filter((e) => e.kind === "child" && e.payload.phase === "end");
+      expect(ends).toHaveLength(1);
+      expect(ends[0]?.payload).toMatchObject({ ok: false, error: "the helper broke" });
     },
   },
   {
@@ -361,7 +364,7 @@ export const stageInput = (pack: Pack, engine: EngineId, timeoutMs: number, econ
 
 /** Runs one scenario on a runtime the way main.ts runs a stage, in a fresh /work and /out under
  *  `root`; the caller removes `root`. */
-export async function runScenario(runtime: ToldRuntime, engine: EngineId, root: string, t: TablePack = AGENT_TABLE, timeoutMs = 60_000, child: ChildPlay = "answers", economy?: EconomyInput): Promise<ConformanceResult> {
+export async function runScenario(runtime: ToldRuntime, engine: EngineId, root: string, t: TablePack = AGENT_TABLE, timeoutMs = 60_000, child: ChildPlay = "answers", economy?: EconomyInput, closing?: string): Promise<ConformanceResult> {
   const work = join(root, "work");
   const out = join(root, "out");
   const scratch = join(root, "scratch");
@@ -395,7 +398,7 @@ export async function runScenario(runtime: ToldRuntime, engine: EngineId, root: 
     startedAt: started,
     turnsUsed: () => events.filter((e) => e.kind === "tool_call").length,
   });
-  const run = await runtime.run({ pack: t.pack, engine: resolveEngine(engine), input, prompt: "Do the job.", paths, luna: withDelegate(luna, delegating), dry: false, emit, delegate: delegating?.tool ?? null });
+  const run = await runtime.run({ pack: t.pack, engine: resolveEngine(engine), input, prompt: "Do the job.", paths, luna: withDelegate(luna, delegating), dry: false, emit, delegate: delegating?.tool ?? null, ...(closing !== undefined && { closing }) });
   return { run: withChildren(settle(run, t.pack), delegating), out, events, transcript, elapsedMs: Date.now() - started, given, helper: helpersOn(t.pack, runtime.id)[0]?.engine ?? engine, told: runtime.told?.() ?? [] };
 }
 

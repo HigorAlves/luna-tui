@@ -50,6 +50,70 @@ describe("the loop guard's stop", () => {
   });
 });
 
+describe("a run that reaches its turn cap", () => {
+  const CLOSING = "Answer now.";
+  /** Two queries: the first reads and is cut at its cap (the SDK reports it, then throws), the second is what the resumed session does. */
+  const capped = (seen: Array<{ prompt: string; options: Options }>, second: "answers" | "reads" | "fails" = "answers"): Transport => (params) => {
+    seen.push({ prompt: params.prompt as string, options: params.options! });
+    const first = seen.length === 1;
+    async function* play() {
+      yield { type: "system", subtype: "init", session_id: "s1", model: "m", skills: [], plugins: [] };
+      if (first) {
+        yield { type: "result", subtype: "error_max_turns", is_error: true, errors: ["Reached maximum number of turns (25)"], num_turns: 26, duration_ms: 100, total_cost_usd: 1, session_id: "s1", usage: { input_tokens: 10, output_tokens: 5 } };
+        throw new Error("Claude Code returned an error result: Reached maximum number of turns (25)");
+      }
+      if (second === "reads") {
+        // Whatever it tries to read is refused; the answer's own tool is not.
+        const decisions = [];
+        for (const tool_name of ["Read", "Bash", "StructuredOutput"]) {
+          for (const m of params.options?.hooks?.PreToolUse ?? []) {
+            if (m.matcher && !new RegExp(m.matcher).test(tool_name)) continue;
+            decisions.push([tool_name, JSON.stringify(await m.hooks[0]!({ hook_event_name: "PreToolUse", tool_name, tool_input: { file_path: "/work/a", command: "git log" }, tool_use_id: "t", session_id: "s1", transcript_path: "", cwd: "/" } as never, "t", { signal: new AbortController().signal }))]);
+          }
+        }
+        expect(decisions.filter(([, d]) => /deny/.test(d!)).map(([t]) => t)).toEqual(["Read", "Bash"]);
+      }
+      if (second === "fails") {
+        yield { type: "result", subtype: "error_max_turns", is_error: true, errors: ["Reached maximum number of turns (3)"], num_turns: 3, duration_ms: 50, total_cost_usd: 1.2, session_id: "s1" };
+        return;
+      }
+      // The SDK's cost of a resumed session counts what came before it; its usage does not.
+      yield { type: "result", subtype: "success", is_error: false, result: "", structured_output: AGENT_TABLE.valid, num_turns: 2, duration_ms: 50, total_cost_usd: 1.2, session_id: "s1", usage: { input_tokens: 3, output_tokens: 2 } };
+    }
+    return play() as unknown as Query;
+  };
+  const go = async (transport: Transport, closing?: string) => {
+    const root = mkdtempSync(join(tmpdir(), "capped-"));
+    try {
+      return (await runScenario(claudeRuntime(transport), "claude:sonnet", root, undefined, undefined, undefined, undefined, closing)).run;
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  it("is resumed once, with a few turns and nothing to read with, and answers from what it read; its cost is counted once", async () => {
+    const seen: Array<{ prompt: string; options: Options }> = [];
+    const outcome = await go(capped(seen, "reads"), CLOSING);
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toMatchObject({ prompt: CLOSING, options: { resume: "s1", maxTurns: 3 } });
+    expect(outcome).toMatchObject({ ok: true, partial: true, error: null, structured: AGENT_TABLE.valid, turns: 28, costUsd: 1.2, tokens: { input: 13, output: 7, cached: 0 } });
+  });
+
+  it("ends as it did when the resumed session gives no answer either, with what both cost", async () => {
+    const seen: Array<{ prompt: string; options: Options }> = [];
+    const outcome = await go(capped(seen, "fails"), CLOSING);
+    expect(seen).toHaveLength(2);
+    expect(outcome).toMatchObject({ ok: false, error: expect.stringContaining("maximum number of turns (25)"), costUsd: 1.2, turns: 29 });
+    expect(outcome.partial).toBeUndefined();
+  });
+
+  it("is not resumed when it is not asked to be (a stage's own run)", async () => {
+    const seen: Array<{ prompt: string; options: Options }> = [];
+    expect(await go(capped(seen))).toMatchObject({ ok: false, error: expect.stringContaining("maximum number of turns") });
+    expect(seen).toHaveLength(1);
+  });
+});
+
 describe("a call the SDK's own rules refuse", () => {
   const DENIED = "Permission to use Bash has been denied because Claude Code is running in don't ask mode";
   const refusing = (hookFirst: boolean): Transport => (params) => {

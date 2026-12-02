@@ -17,6 +17,8 @@ export const GateAuto = z.object({
   attempt: z.number().int().min(1),
   of: z.number().int().min(1),
   held: z.boolean().optional(),
+  /** The instruction the machine will answer with: an option that does not repeat what already failed on this card. Absent on rows older than it. */
+  suggestion: z.string().optional(),
 });
 export type GateAuto = z.infer<typeof GateAuto>;
 

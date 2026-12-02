@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { alsoOnBase, confirmOnBase, failingLinesOf } from "./sweep-baseline.ts";
+import { tailOf } from "./sweep.ts";
 
 // DISC-53: develop's own lint has 24 errors in files the card never touched; its unit tests fail in the sandbox on lambdas it does not touch.
 const baseLint = ["packages/domain/src/Task/index.ts:8:1 assist/source/organizeImports FIXABLE", "  × The imports and exports are not sorted.", "apps/admin/src/a.ts:3:1 format", "  × Formatter would have printed the following content:", "Checked 900 files in 2.1s. Found 24 errors."].join("\n");
@@ -79,5 +80,49 @@ describe("confirmOnBase: the sweep's failing checks asked again on the base", ()
     expect(await confirmOnBase(outcome, { ...deps, base: async () => null })).toEqual(outcome);
     expect(await confirmOnBase(outcome, { ...deps, base: async () => "c".repeat(40), clone: async () => Promise.reject(new Error("no clone")) })).toEqual(outcome);
     expect(await confirmOnBase({ status: "passed", ran: ["lint"], failed: [] }, { ...deps, base: async () => "c".repeat(40) })).toEqual({ status: "passed", ran: ["lint"], failed: [] });
+  });
+});
+
+// Build kept the shortened tail of the base's output in the store that Verify reads as the whole output: two lint errors of the base's own, in the
+// middle of its last lines, were missing from it, and Verify blamed them on a card that never touched their files.
+describe("confirmOnBase: the base's whole output is what is kept and compared, not its shortened tail", () => {
+  const errors = Array.from({ length: 30 }, (_, i) => [`src/f${i}.ts:1:1 assist/source/organizeImports  FIXABLE  ━━━━━━━━━━`, "", "  × The imports and exports are not sorted.", "", "  > 1 │ import a", "    2 │ import b", ""].join("\n"));
+  const whole = [...errors, "check ━━━━━━━━━━", "", "  × Some errors were emitted while running checks."].join("\n");
+  const cardsOwn = "src/card.ts:1:1 lint/unused  ━━━━━━━━━━\n\n  × This variable is unused.\n";
+  const checks = [{ name: "lint", run: "yarn lint" }];
+  const ask = async (cardOutput: string, colour = (text: string) => text) => {
+    const kept = new Map<string, { output?: string }>();
+    const result = await confirmOnBase(
+      { status: "failed", ran: ["lint"], failed: [{ name: "lint", tail: tailOf(cardOutput) }], outputs: { lint: cardOutput } },
+      {
+        checks,
+        base: async () => "a".repeat(40),
+        clone: async () => ({ path: "/clones/base" }),
+        remove: async () => {},
+        run: async () => ({ reports: [{ name: "lint", ok: false, tail: tailOf(whole) }], ended: { lint: { code: 1, timedOut: false, text: colour(whole) } } }),
+        answers: { cache: { get: (k) => kept.get(k) as never, set: (k, a) => void kept.set(k, a) } },
+      },
+    );
+    return { result, kept: [...kept.values()][0]?.output ?? "" };
+  };
+
+  it("keeps every failing line, so a reader of the store finds the base's own errors wherever they are", async () => {
+    const { result, kept } = await ask(whole);
+    expect(result.redOnBase).toEqual(["lint"]);
+    expect(alsoOnBase(whole, kept)).toBe(true);
+  });
+
+  it("tells one error of the card's from the base's, wherever it is in the output", async () => {
+    const shifted = [...errors.slice(0, 27), cardsOwn, ...errors.slice(27), "check ━━━━━━━━━━", "", "  × Some errors were emitted while running checks."].join("\n");
+    const { result } = await ask(shifted);
+    expect(result.redOnBase).toBeUndefined();
+    expect(result.failed[0]!.tail.split("only these failing lines")[1]).toContain("src/card.ts:1:1");
+    expect(result.failed[0]!.tail.split("only these failing lines")[1]).not.toContain("src/f28.ts");
+  });
+
+  it("compares a coloured output with an uncoloured one, and leaves the whole outputs out of what Build is handed", async () => {
+    const { result } = await ask(whole, (text) => text.replaceAll("×", "\u001b[31m×\u001b[39m"));
+    expect(result.redOnBase).toEqual(["lint"]);
+    expect(result).not.toHaveProperty("outputs");
   });
 });

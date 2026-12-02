@@ -42,6 +42,7 @@ import { withBaseMerge } from "../application/stages/base-merge.ts";
 import { mergeRound } from "../application/stages/ship-merge.ts";
 import type { DeliverDeps } from "../application/stages/deliver.ts";
 import { type ShipMonitorDeps, shipMonitor } from "../application/stages/ship-monitor.ts";
+import { threadSettled } from "../application/stages/thread-settled.ts";
 import { excerptOf, verifyRunner } from "../application/stages/verify.ts";
 import { loadCredential } from "../adapters/credentials/claude.ts";
 import { type ApprovedBases, approvedBases } from "../adapters/fs/approved-bases.ts";
@@ -447,6 +448,14 @@ export async function buildRealStages(
       return runAgent(deps, subContext, pack, { ...(more.threads ? { threads: more.threads } : {}), ...(more.baseCommit ? { baseCommit: more.baseCommit } : {}), ...(more.ci ? { ci: more.ci } : {}), ...(more.install === false ? { install: false as const } : {}) });
     },
     checks: deltaChecks,
+    // Before the machine resolves a thread it answered: a confident yes on the code, read at call time (the decisions bind late); anything else leaves it open.
+    settled: (input) =>
+      threadSettled({
+        decide: verifyDecisions?.decide ?? null,
+        git: { fileAt: fileAtRev, diffSince: (worktree, since) => diffSince(worktree, since), commitDiff: async (worktree, sha) => (await readCommitDiff(worktree, sha).catch(() => null))?.diff ?? null },
+        readNow: (worktree, path, line) => excerptOf(worktree, { path, line, severity: "nit", title: "", body: "", confidence: 1 }),
+        decisions: async (repoPath) => (repoPath ? (await policies.for(repoPath)).decisions : {}),
+      })(input),
     // A fix is made on a fresh clone at the PR's head and comes back as a fast-forward.
     fresh: { ...hostFreshWorkspace, keep: (path: string, taskId: string, runId: string) => keepFolder({ stateDir: config.stateDir, taskId, runId, path }) },
   };
@@ -817,7 +826,8 @@ export async function buildRealStages(
           }
         : {}),
     }),
-    addressing: prAddressRunner({ github, runPack: (context, threads) => runAgent(deps, context, "addressing", { threads }) }),
+    // `t` on a PR: the same answering round as the ship watch (`answerOwed`), on the review loop the watch uses.
+    addressing: prAddressRunner({ github, loop: reviewLoop, policies, evidence: { load: async () => null } }),
     // The watch: the PR is made ready with the pack on it, then watched until a merge is due or a person is needed.
     awaiting_ship: shipWatchRunner({
         exec,
@@ -898,8 +908,6 @@ export interface RunnerForDeps {
   pr?: {
     /** `verifying` on ci_fix and address: the project's checks, never the review pack. */
     checksOnlyVerifyRunner: StageRunner;
-    /** `delivering` on address: push, reply, resolve. */
-    followUpRunner: StageRunner;
     /** `shipping` on review: post the verdict the gate carried. */
     postVerdictRunner: StageRunner;
   };
@@ -916,7 +924,7 @@ export function buildRunnerFor(deps: RunnerForDeps): (stage: TaskState) => Stage
       (pr[context.task.route] ?? feature)(context);
   return (stage) => {
     const pr = deps.pr;
-    if (stage === "delivering") return pr ? byRoute(deps.realDeliverRunner, { address: pr.followUpRunner }) : deps.realDeliverRunner;
+    if (stage === "delivering") return deps.realDeliverRunner;
     if (stage === "verifying") {
       return pr ? byRoute(deps.realVerifyRunner, { ci_fix: pr.checksOnlyVerifyRunner, address: pr.checksOnlyVerifyRunner }) : deps.realVerifyRunner;
     }

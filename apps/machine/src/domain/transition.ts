@@ -72,6 +72,8 @@ export type PipelineEvent =
   | { type: "stage_done"; outcome: StageOutcome; /** Build stopped because its minutes, iterations or tokens are spent: the gate it ends at is the typed kind `budget`, whatever label the decision gave (that label still steers the retries before it). */ budgetSpent?: boolean; /** Verify itself failed without an answer (the run errored, nothing was found in the code): it runs again, and Build is not asked to fix what nobody found. */ unanswered?: boolean; /** What this failed run was, kept for the escalation that names the loop's failures. */ failure?: Failure; /** For delivering and ci_watch: the card's own PR is already merged, so the card shipped. */ merged?: boolean; /** Verify's blocker set (`blockerSetKey`) and `verify.build_rounds`: the same set back after that many rounds escalates. */ findingSet?: string; buildRounds?: number; /** For e2e: the design parity review leaves something for a person (open findings, or it was not sure), so the card waits at the design sign-off; `design` marks a failure that is a design blocker set. */ designGate?: boolean; design?: boolean; /** The failures the loop of this stage may have before a person is asked (`verify.e2e_rounds`, `verify.ci_rounds`); `LOOP_CAP` when absent. */ loopCap?: number; /** For evidence: the repository keeps the preview gate (`ship.preview: on`). */ preview?: boolean; /** For shipping: the merge did not happen because the PR is not ready; the watch runs again. */ notReady?: boolean; /** For reviewing_memory: the retro has proposals a person is asked about. */ proposals?: boolean; /** For a head_moved escalation: the media are made again from a new browser run. */ refresh?: "media" | "verify"; reason?: string; escalation?: EscalationReason; /** For an implementing escalation: the run committed at least one slice the run before it had not. */ progressed?: boolean; /** For an implementing too_complex escalation: the ledger shows no real attempts, the work was landing, or the failures were the environment's, so the stronger engine is not tried (`strongerVerdict`). */ noStronger?: boolean; triage?: TriageOutcome }
   /** Ends the task without shipping or closing it: from any state that has not ended. */
   | { type: "archive"; reason: ArchiveReason }
+  /** A card archived as `pr_closed` whose PR GitHub says is open: it watches its PR again (`Pipeline.restore` checks the PR and makes the workspace). */
+  | { type: "restore" }
   | { type: "answered" }
   /** A conversation outcome's reply was approved at its gate: the reply goes where the card came from and the card ends closed. */
   | { type: "replied" }
@@ -205,6 +207,11 @@ function next(task: Snapshot, event: PipelineEvent): Move {
   const { state, retries } = task;
 
   switch (event.type) {
+    case "restore":
+      // An archived card whose PR is open after all (`Pipeline.restore` checks why it was archived, and GitHub): a feature card goes back to its ship
+      // watch, a PR card to watching its PR.
+      if (state !== "archived") break;
+      return task.route === "feature" ? run("awaiting_ship", retries) : move("pr_watch", retries);
     case "archive":
       if (TERMINAL.has(state)) break;
       return { state: "archived", retries, resumeTo: null, effect: { kind: "done" }, reason: event.reason, archiveReason: event.reason };
@@ -375,7 +382,8 @@ function prStageDone(task: Snapshot, event: Extract<PipelineEvent, { type: "stag
   }
   switch (state) {
     case "addressing":
-      if (outcome === "pass") return run("verifying", retries);
+      // The round pushed, replied and resolved itself (pr-address.ts); the CI watch follows, as on every PR card.
+      if (outcome === "pass") return run("ci_watch", retries);
       if (outcome === "fail") return escalate("addressing the threads failed", "addressing", retries);
       break;
     case "ci_watch":
