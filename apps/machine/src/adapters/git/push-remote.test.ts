@@ -82,6 +82,18 @@ describe("where a push goes once an account is in use", () => {
     expect([await read("http.extraHeader"), await read("http.sslVerify"), await read("http.followRedirects")]).toEqual(["", "true", "false"]);
   });
 
+  it("follows no redirect for github.com from any git call, though the repository's own settings say to for github.com", async () => {
+    await git("config", "http.https://github.com/.followRedirects", "true");
+    const read = (await exec("git", [...HOST_GIT, ...at(repo), "config", "--get-urlmatch", "http.followRedirects", "https://github.com/o/a.git"], { env: BASE })).stdout.trim();
+    expect(read).toBe("false");
+  });
+
+  it("refuses a push for which git would still follow a redirect, whatever the reason", async () => {
+    const fake = async (_command: string, args: string[]) =>
+      args.includes("get-url") ? { code: 0, stdout: "https://github.com/o/a.git\n", stderr: "" } : args.includes("--get-urlmatch") ? { code: 0, stdout: "true\n", stderr: "" } : { code: 1, stdout: "", stderr: "" };
+    expect(await pushRemote(fake, repo, ANSWERED)).toMatchObject({ refused: expect.stringMatching(/redirect/) });
+  });
+
   it("leaves git as it is where the machine does not answer for it: the person's own remotes and keys", async () => {
     await git("remote", "add", "origin", "git@github.com:o/a.git");
     expect(await where(BASE)).toEqual({ args: [], slug: null });

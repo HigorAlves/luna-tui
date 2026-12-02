@@ -26,6 +26,8 @@ export const HOST_GIT = [
   "-c", "protocol.ext.allow=never",
   // A redirect is a repository that was renamed or transferred: git would go on there with this one's token, and push to a repository nobody named.
   "-c", "http.followRedirects=false",
+  // A repository's own setting for github.com would win over the line above: git takes the most specific URL that matches.
+  "-c", "http.https://github.com/.followRedirects=false",
 ] as const;
 
 export interface Workspace {

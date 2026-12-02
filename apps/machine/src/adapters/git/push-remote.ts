@@ -43,5 +43,8 @@ export async function pushRemote(run: Run, path: string, env: NodeJS.ProcessEnv 
   if (fetch.length !== 1 || slugOfUrl(fetch[0]!)?.toLowerCase() !== slug.toLowerCase()) return { refused: `origin pushes to another repository (${slug}) than it is read from` };
   // As narrow as a setting of the repository's own can be, and later: it is this one that counts.
   const own = [["extraHeader", ""], ["sslVerify", "true"], ["followRedirects", "false"]].flatMap(([key, value]) => ["-c", `http.${key}=${value}`, "-c", `http.${url}.${key}=${value}`]);
+  // What git itself makes of it, for this very address: a setting more specific still would win over these, and a redirect leads the token elsewhere.
+  const follows = await git(...own, "config", "--get-urlmatch", "http.followRedirects", url);
+  if (follows.stdout.trim() !== "false") return { refused: "git would follow a redirect for origin: a setting of the checkout's own says so" };
   return { args: [...OVER_HTTPS, ...own], slug };
 }
