@@ -17,7 +17,7 @@ export function mappedPolicies(policies: { for(repoPath: string | null): Promise
       const repo = repoPath ? (await repoOf(repoPath).catch(() => null))?.toLowerCase() : null;
       const mapping = repo ? byRepo.get(repo) : undefined;
       if (!mapping) return policy;
-      const site = mapping.site.toLowerCase().replace(/^https:\/\//, "").replace(/\/$/, "");
+      const site = mapping.site;
       const jira = jiraPolicyOf(JiraConfig.parse(jiraConfigOver(rawOf(policy.jira), { ...mapping, site })));
       // Kept as the mapping read before: an intake read every N seconds stays N.
       if (policy.jira?.intake && jira.intake && !mapping.intake?.everyMinutes) jira.intake.everySecs = policy.jira.intake.everySecs;

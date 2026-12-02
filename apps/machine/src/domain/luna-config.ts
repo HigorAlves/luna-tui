@@ -1,6 +1,6 @@
 // A repo's `luna.yaml`: everything the machine needs to run that repo, in one file. Pure:
 // parsing and validation only; the store (application/policy.ts) reads it from disk.
-import { FACTORY_DEFAULTS, type JiraConfig, LunaConfig, RUNNING, type SlaConfig, TaskState, factoryConfigOf, hostPatternProblem, normalizeHostPattern } from "@hardness/contracts";
+import { FACTORY_DEFAULTS, type JiraConfig, jiraSiteOf, LunaConfig, RUNNING, type SlaConfig, TaskState, factoryConfigOf, hostPatternProblem, normalizeHostPattern } from "@hardness/contracts";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
 
 import { effortsProblem, limitsProblem, stagesProblem } from "./engine-choice.ts";
@@ -187,7 +187,7 @@ export function jiraPolicyOf(jira: JiraConfig, warn: Warn = quiet): JiraPolicy {
     branch = DEFAULT_JIRA_BRANCH;
   }
   return {
-    ...(jira.site ? { site: jira.site } : {}),
+    ...(jira.site ? { site: jiraSiteOf(jira.site) } : {}),
     project: jira.project ?? null,
     intake: jira.intake ? { jql: jira.intake.jql, everySecs: every ?? DEFAULT_INTAKE_EVERY_SECS } : null,
     on,

@@ -58,7 +58,7 @@ describe("jiraConfigOver: a settings/jira mapping moved into a project's jira bl
 describe("a project's jira block", () => {
   it("may name its site, which the policy carries", () => {
     expect(jiraPolicyOf(JiraConfig.parse({ site: "https://Acme.atlassian.net", project: "OPS" })).site).toBe("acme.atlassian.net");
-    expect(jiraPolicyOf(JiraConfig.parse({ project: "OPS" })).site).toBeNull();
+    expect(jiraPolicyOf(JiraConfig.parse({ project: "OPS" })).site).toBeUndefined();
     expect(JiraConfig.safeParse({ site: "not a site" }).success).toBe(false);
   });
 });
