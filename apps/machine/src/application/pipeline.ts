@@ -753,11 +753,12 @@ export class Pipeline {
   }
 
   /** The order with both names of its repository, where the machine knows the other one, and the project of that repository when its creator gave none: a
-   *  planner field only, nothing the pipeline decides on reads it. */
+   *  project is not inert: its monthly budget holds its queued tickets, its recipe gives them an engine and start text, and its prefix and their number
+   *  fill `{{task.id}}` there. A project that cannot be made leaves the ticket with none, said as a warning. */
   private async placed<T extends NewTask>(input: T): Promise<T> {
     const repoPath = input.repoPath ?? (input.repo ? await this.checkoutOf(input.repo).catch(() => null) : null);
     const repo = input.repo ?? (input.repoPath ? await this.addressOf(input.repoPath) : null);
-    const projectId = input.projectId ?? (repo ? await this.projectOf(repo) : null);
+    const projectId = input.projectId ?? (repo ? await this.projectOf(repo).catch((error: unknown) => (console.warn(`could not make the project of ${repo.slice(0, 200)}`, error), null)) : null);
     return { ...input, repoPath, repo, ...(projectId ? { projectId } : {}) };
   }
 

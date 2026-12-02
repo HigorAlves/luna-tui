@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Planner } from "../../application/planner.ts";
 import { ProjectDirectory } from "../../application/project-directory.ts";
@@ -34,7 +34,7 @@ describe("a ticket made with a repository", () => {
     const second = await w.ticket({ repo: "github.com/higoralves/foundry" });
     const [project] = await projects();
     expect(await projects()).toHaveLength(1);
-    expect(project).toMatchObject({ repo: "github.com/higoralves/foundry", name: "Foundry" });
+    expect(project).toMatchObject({ repo: "github.com/higoralves/foundry", name: "foundry" });
     expect([first.projectId, second.projectId]).toEqual([project!.id, project!.id]);
     expect([first.number, second.number]).toEqual([1, 2]);
   });
@@ -111,5 +111,44 @@ describe("the project is a planner field and nothing else", () => {
     expect(plannedStart.status).toBe(bareStart.status);
     expect(plain(plannedAfter as never, planned.id)).toEqual(plain(bareAfter as never, bare.id));
     expect(plain(planned as never, planned.id)).toEqual(plain(bare as never, bare.id));
+  });
+});
+
+describe("a project is not inert", () => {
+  const spendOn = async (w: ReturnType<typeof ticketsWorld>, taskId: string, usd: number) => w.spend(taskId, usd);
+
+  it("holds its auto-assigned tickets over its monthly budget, and none without one", async () => {
+    const { w, projects } = withProjects();
+    const first = await w.ticket({ repo: "github.com/acme/app" });
+    expect((await w.ticket({ repo: "github.com/acme/app", start: true })).hold).toBeNull();
+    await spendOn(w, first.id, 10);
+    const [project] = await projects();
+    expect((await w.call("PUT", `/budgets/project/${project!.id}`, { limitUsd: 10 }, w.at(0))).status).toBe(200);
+    const held = await w.ticket({ repo: "github.com/acme/app", start: true });
+    expect(held).toMatchObject({ queued: true, running: false, hold: { kind: "budget", scope: "project", limitUsd: 10 } });
+    // Nothing but the project's own tickets waits.
+    expect((await w.ticket({ start: true })).queued).toBe(false);
+  });
+
+  it("applies its recipe to its auto-assigned tickets, with the prefix and number in the recipe's text, and no recipe without one", async () => {
+    const { w } = withProjects();
+    const bare = await w.ticket({ repo: "github.com/acme/app" });
+    expect(await w.stores.pipelineOptions.recipes.of(bare.id)).toBeNull();
+    const recipe = (await w.call("POST", "/planner/recipe", { name: "shared", start: "Work on {{task.id}}", model: null }, w.key())).body;
+    const [project] = (await w.call("GET", "/planner/project")).body.items as Array<{ id: string; seq: number }>;
+    expect((await w.call("PATCH", `/planner/project/${project!.id}`, { recipeId: recipe.id }, w.at(project!.seq))).status).toBe(200);
+    const t = await w.ticket({ repo: "github.com/acme/app" });
+    expect(await w.stores.pipelineOptions.recipes.of(t.id)).toMatchObject({ name: "shared", project: { prefix: "APP" }, number: 2 });
+  });
+});
+
+describe("a project that cannot be made", () => {
+  it("never fails the ticket: it is made with none, and a warning is said", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const w = ticketsWorld(db, { pipeline: { projectOf: async () => Promise.reject(new Error("the planner is down")) } });
+    const task = await w.ticket({ repo: "github.com/acme/app" });
+    expect(task.projectId).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

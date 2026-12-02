@@ -23,23 +23,30 @@ export interface ProjectBackfillDeps {
 export async function backfillProjects(deps: ProjectBackfillDeps): Promise<number> {
   const log = deps.log ?? ((message: string) => console.log(message));
   const warn = deps.warn ?? ((message: string) => console.warn(message));
-  const projectsBefore = (await deps.directory.rows()).length;
+  const said = (what: string, error: unknown) => warn(`projects: ${what}; the next boot tries again: ${error instanceof Error ? error.message : String(error)}`);
   const joined: Array<[string, number]> = [];
-  for (const { repo } of await deps.store.unprojected()) {
-    let count = 0;
-    try {
-      const projectId = await deps.directory.projectOf(repo);
-      if (projectId === null) continue;
-      for (let n = BATCH; n === BATCH; ) count += n = await deps.store.assignProject(repo, projectId, BATCH);
-    } catch (error) {
-      warn(`projects: the tickets of ${repo.slice(0, 200)} could not join their project; the next boot tries again: ${error instanceof Error ? error.message : String(error)}`);
+  let projectsBefore = 0;
+  try {
+    projectsBefore = (await deps.directory.rows()).length;
+    for (const { repo } of await deps.store.unprojected()) {
+      let count = 0;
+      try {
+        const projectId = await deps.directory.projectOf(repo);
+        if (projectId === null) continue;
+        for (let n = 1; n > 0; ) count += n = await deps.store.assignProject(repo, projectId, BATCH);
+      } catch (error) {
+        said(`the tickets of ${repo.slice(0, 200)} could not join their project`, error);
+      }
+      if (count > 0) joined.push([repo, count]);
     }
-    if (count > 0) joined.push([repo, count]);
+  } catch (error) {
+    said("the tickets could not be looked at", error);
   }
   const total = joined.reduce((sum, [, count]) => sum + count, 0);
   if (total > 0) {
-    const made = (await deps.directory.rows()).length - projectsBefore;
-    log(`projects: ${total} ticket${total === 1 ? "" : "s"} with a repository joined their repository's project (${joined.map(([repo, count]) => `${repo} ${count}`).join(", ")})${made > 0 ? `; ${made} project${made === 1 ? "" : "s"} made` : ""}`);
+    const made = (await deps.directory.rows().catch(() => null))?.length;
+    const projects = made === undefined ? 0 : made - projectsBefore;
+    log(`projects: ${total} ticket${total === 1 ? "" : "s"} with a repository joined their repository's project (${joined.map(([repo, count]) => `${repo} ${count}`).join(", ")})${projects > 0 ? `; ${projects} project${projects === 1 ? "" : "s"} made` : ""}`);
   }
   return total;
 }

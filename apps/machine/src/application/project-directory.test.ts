@@ -16,7 +16,7 @@ describe("ProjectDirectory", () => {
     const { directory, planner } = world();
     const id = await directory.projectOf("github.com/HigorAlves/Foundry");
     expect(await directory.projectOf("github.com/higoralves/foundry")).toBe(id);
-    expect(await projects(planner)).toMatchObject([{ id, name: "Foundry", prefix: "FOUNDRY", repo: "github.com/higoralves/foundry" }]);
+    expect(await projects(planner)).toMatchObject([{ id, name: "foundry", prefix: "FOUNDRY", repo: "github.com/higoralves/foundry" }]);
   });
 
   it("takes the project a person made for the repository, and gives a new one a prefix nobody has", async () => {
@@ -43,5 +43,22 @@ describe("ProjectDirectory", () => {
     expect(old.archived).toBe(true);
     expect(await directory.projectOf("github.com/acme/old")).toBeNull();
     expect(await projects(planner)).toHaveLength(1);
+  });
+
+  it("makes none for an address with a dot segment, and caps a long name at the planner's 200 characters", async () => {
+    const { directory, planner } = world();
+    expect(await directory.projectOf("github.com/../x")).toBeNull();
+    expect(await directory.projectOf("github.com/a/..")).toBeNull();
+    expect(await directory.projectOf("github.com/a/.")).toBeNull();
+    expect(await projects(planner)).toHaveLength(0);
+    const id = await directory.projectOf(`github.com/acme/${"x".repeat(250)}`);
+    expect((await projects(planner)).find((p) => p.id === id)!.name).toHaveLength(200);
+  });
+
+  it("answers the live project of a repository before an archived one", async () => {
+    const { directory, planner } = world();
+    await planner.create("project", { name: "Old", prefix: "OLD", repo: "github.com/acme/app", archived: true }, { key: "a", sent: {} });
+    const live = await planner.create("project", { name: "App", prefix: "APP", repo: "github.com/acme/app" }, { key: "b", sent: {} });
+    expect(await directory.projectOf("github.com/acme/app")).toBe(live.id);
   });
 });

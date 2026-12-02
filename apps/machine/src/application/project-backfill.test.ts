@@ -92,6 +92,7 @@ describe("backfillProjects", () => {
     expect(log).toHaveBeenCalledTimes(1);
     const line = String(log.mock.calls[0]![0]);
     expect(line).toContain("405 tickets");
+    expect(projects.map((p) => p.name).sort()).toEqual(REPOS.map((r) => r.split("/")[2]!.toLowerCase()).concat("mine").sort());
     for (const [i, repo] of REPOS.entries()) expect(line).toContain(`${repo.toLowerCase()} ${SIZES[i]}`);
   });
 
@@ -134,5 +135,45 @@ describe("backfillProjects", () => {
     expect(partial).toBe(260 - first);
     expect(await backfillProjects({ store, directory, log, warn })).toBe(260 - first);
     expect((await snapshot()).filter((r) => r.project_id === null)).toHaveLength(0);
+  });
+
+  it("boots on: a store that cannot be read is said and nothing moves", async () => {
+    const { store, directory, warn } = setup();
+    const broken = { unprojected: async () => Promise.reject(new Error("no table")), assignProject: store.assignProject.bind(store) };
+    expect(await backfillProjects({ store: broken, directory, warn })).toBe(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const noRows = { rows: async () => Promise.reject(new Error("no planner")) } as unknown as ProjectDirectory;
+    expect(await backfillProjects({ store, directory: noRows, warn })).toBe(0);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a number a ticket already has, and leaves a ticket that took a project meanwhile", async () => {
+    const { w, directory, run } = setup();
+    const [numbered, raced, plain] = await tickets(w, [{ repo: REPOS[0]!, count: 3 }]);
+    await db.query("update tasks set number = 77 where id = $1", [numbered]);
+    const other = await directory.ensure("github.com/acme/other");
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held!: () => void;
+    const locked = new Promise<void>((resolve) => (held = resolve));
+    // A person's edit holds the ticket and moves it to another project while the step reads it.
+    const edit = db.transaction(async (tx) => {
+      await tx.query("select 1 from tasks where id = $1 for update", [raced]);
+      held();
+      await gate;
+      await tx.query("update task_plan set project_id = $2 where task_id = $1", [raced, other.id]);
+    });
+    await locked;
+    const running = run();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    await edit;
+    expect(await running).toBe(2);
+    const rows = await snapshot();
+    const of = (id: string) => rows.find((r) => r.id === id)!;
+    expect(of(raced).project_id).toBe(other.id);
+    expect(of(numbered).number).toBe(77);
+    expect(of(plain!).project_id).not.toBeNull();
+    expect(of(plain!).project_id).not.toBe(other.id);
   });
 });

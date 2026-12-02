@@ -4,10 +4,13 @@ import { randomUUID } from "node:crypto";
 
 import type { PlannerItem } from "@hardness/contracts";
 
+import { parseRepo } from "../domain/github-routing.ts";
 import type { Planner } from "./planner.ts";
 
 export const GITHUB = "github.com/";
-const NAMED = /^github\.com\/[\w.-]+\/[\w.-]+$/i;
+/** The longest address the planner keeps in a project (`RepoAddress`). */
+const MAX_REPO = 300;
+const MAX_NAME = 200;
 
 /** A prefix from a repository's name: its letters and digits, a letter first, at most 10. */
 const prefixOf = (name: string): string => {
@@ -35,21 +38,21 @@ export class ProjectDirectory {
     const wanted = repo.toLowerCase();
     return this.serial(async () => {
       const rows = await this.rows();
-      return rows.find((row) => typeof row.repo === "string" && row.repo.toLowerCase() === wanted) ?? this.make(repo, rows);
+      const there = rows.filter((row) => typeof row.repo === "string" && row.repo.toLowerCase() === wanted);
+      return there.find((row) => row.archived !== true) ?? there[0] ?? this.make(wanted, rows);
     });
   }
 
-  /** The id of the project a ticket of `repo` belongs to; null for an address that is not a GitHub repository and for a repository whose project is archived (it takes no new ticket). */
+  /** The id of the project a ticket of `repo` belongs to; null for an address that is not a GitHub repository (a dot segment is not a name) and for a repository whose project is archived (it takes no new ticket). */
   async projectOf(repo: string): Promise<string | null> {
-    if (!NAMED.test(repo)) return null;
+    if (repo.length > MAX_REPO || parseRepo(repo)?.host !== "github.com") return null;
     const item = await this.ensure(repo);
     return item.archived === true ? null : item.id;
   }
 
   /** A planner project for `repo`, named after it, with a prefix no live project has. A project made meanwhile by another call is answered. */
-  private async make(named: string, rows: PlannerItem[]): Promise<PlannerItem> {
-    const repo = named.toLowerCase();
-    const name = named.split("/").at(-1)!;
+  private async make(repo: string, rows: PlannerItem[]): Promise<PlannerItem> {
+    const name = repo.split("/").at(-1)!.slice(0, MAX_NAME);
     const taken = new Set(rows.filter((row) => row.archived !== true).map((row) => String(row.prefix)));
     const base = prefixOf(name);
     let prefix = base;
