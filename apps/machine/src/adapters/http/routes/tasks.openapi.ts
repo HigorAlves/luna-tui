@@ -249,6 +249,7 @@ export const TimelineEntrySchema = z
     quote: z.string().optional(),
     tone: z.enum(["normal", "waiting", "back"]),
     waitMs: z.number().int().optional(),
+    queuePosition: z.number().int().nullable().optional().openapi({ description: "Only on `waiting_for_start` and `queued`: the place in the line for a slot (1 is next), in the order the tickets joined it; known only while the wait is open, else null" }),
   })
   .openapi("TimelineEntry");
 expectSame<Same<z.infer<typeof TimelineEntrySchema>, TimelineEntry>>();
@@ -261,7 +262,8 @@ export const TimelineStageSchema = z
     durationMs: z.number().int(),
     current: z.boolean(),
     limitMs: z.number().int().nullable(),
-    by: TimelineActorSchema,
+    by: TimelineActorSchema.extend({ how: z.string().openapi({ example: "your Approve, plan v2" }) }),
+    summary: z.string().nullable().openapi({ example: "4 criteria, 3h, 1 question · plan sent back once", description: "The one line under the stage, from the stage's own entries; null when there is nothing to say" }),
     waitingOnYouMs: z.number().int(),
     entries: z.array(TimelineEntrySchema).optional(),
   })

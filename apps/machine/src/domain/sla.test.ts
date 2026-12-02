@@ -77,9 +77,11 @@ describe("computeSla", () => {
     const started = new Date("2026-10-28T08:40:00Z");
     const targets = { stage: { implementing: 14_400 } };
     const sla = computeSla({ task: task({ state: "implementing" }), stateSince: null, stageStartedAt: started, targets, defaults }, NOW);
-    expect(sla?.stage).toEqual({ dueAt: "2026-10-28T12:40:00.000Z", overdue: false, targetSecs: 14_400, stage: "implementing", warn: true });
+    expect(sla?.stage).toEqual({ dueAt: "2026-10-28T12:40:00.000Z", overdue: false, targetSecs: 14_400, since: "2026-10-28T08:40:00.000Z", stage: "implementing", warn: true });
     const fresh = computeSla({ task: task({ state: "implementing" }), stateSince: null, stageStartedAt: new Date("2026-10-28T11:00:00Z"), targets, defaults }, NOW);
-    expect(fresh?.stage).toMatchObject({ warn: false, overdue: false });
+    expect(fresh?.stage).toMatchObject({ warn: false, overdue: false, since: "2026-10-28T11:00:00.000Z" });
+    // Without the run's own start the clock counts from when the card entered the state.
+    expect(computeSla({ task: task({ state: "implementing" }), stateSince: new Date("2026-10-28T10:00:00Z"), stageStartedAt: null, targets, defaults }, NOW)?.stage).toMatchObject({ since: "2026-10-28T10:00:00.000Z" });
     expect(computeSla({ task: task({ state: "verifying" }), stateSince: null, stageStartedAt: started, targets, defaults }, NOW)).toBeNull();
     expect(computeSla({ task: task({ state: "implementing" }), stateSince: null, stageStartedAt: null, targets, defaults }, NOW)).toBeNull();
   });
@@ -87,8 +89,8 @@ describe("computeSla", () => {
   it("runs the cycle clock from creation while open, and the Jira due date to the end of its day", () => {
     const jira = { key: "PLAT-1", url: "u", issueType: null, status: null, priority: null, dueAt: "2026-10-27", syncedAt: null, blocked: null };
     const sla = computeSla({ task: task({ state: "implementing", jira }), stateSince: null, stageStartedAt: null, targets: { cycle: 86_400 }, defaults }, NOW);
-    expect(sla?.cycle).toEqual({ dueAt: "2026-10-28T12:00:00.000Z", overdue: false, targetSecs: 86_400 });
-    expect(sla?.jiraDue).toEqual({ dueAt: "2026-10-27T23:59:59.999Z", overdue: true, targetSecs: 43_200 });
+    expect(sla?.cycle).toEqual({ dueAt: "2026-10-28T12:00:00.000Z", overdue: false, targetSecs: 86_400, since: "2026-10-27T12:00:00.000Z" });
+    expect(sla?.jiraDue).toEqual({ dueAt: "2026-10-27T23:59:59.999Z", overdue: true, targetSecs: 43_200, since: "2026-10-27T12:00:00.000Z" });
     expect(computeSla({ task: task({ state: "closed", jira }), stateSince: null, stageStartedAt: null, targets: { cycle: 86_400 }, defaults }, NOW)).toBeNull();
     expect(slaFlags(sla)).toBe("00001");
     expect(slaFlags(null)).toBe("");
@@ -99,12 +101,12 @@ describe("computeSla", () => {
     const at = (timeZone: string | null, linkedAt: string | null = null) =>
       computeSla({ task: task({ state: "implementing", jira: { ...jira, timeZone, linkedAt } }), stateSince: null, stageStartedAt: null, targets: null, defaults }, NOW)?.jiraDue;
     // São Paulo is UTC-3: its day ends three hours into the next UTC day. Tokyo (UTC+9) ends before the UTC day does.
-    expect(at("America/Sao_Paulo")).toEqual({ dueAt: "2026-10-29T02:59:59.999Z", overdue: false, targetSecs: 140_400 });
-    expect(at("Asia/Tokyo")).toEqual({ dueAt: "2026-10-28T14:59:59.999Z", overdue: false, targetSecs: 97_200 });
+    expect(at("America/Sao_Paulo")).toEqual({ dueAt: "2026-10-29T02:59:59.999Z", overdue: false, targetSecs: 140_400, since: "2026-10-27T12:00:00.000Z" });
+    expect(at("Asia/Tokyo")).toEqual({ dueAt: "2026-10-28T14:59:59.999Z", overdue: false, targetSecs: 97_200, since: "2026-10-27T12:00:00.000Z" });
     expect(at(null)?.dueAt).toBe("2026-10-28T23:59:59.999Z");
     expect(at("Nowhere/Unknown")?.dueAt).toBe("2026-10-28T23:59:59.999Z");
     // Linked six hours after the ticket was made: the clock's span runs from the link.
-    expect(at("Asia/Tokyo", "2026-10-28T06:00:00Z")?.targetSecs).toBe(32_400);
+    expect(at("Asia/Tokyo", "2026-10-28T06:00:00Z")).toMatchObject({ targetSecs: 32_400, since: "2026-10-28T06:00:00.000Z" });
     expect(at("Asia/Tokyo", "2026-10-27T06:00:00Z")?.targetSecs).toBe(97_200);
     expect(endOfDay("2026-10-28T10:00:00Z", "Asia/Tokyo")?.toISOString()).toBe("2026-10-28T10:00:00.000Z");
     expect(endOfDay("soon", null)).toBeNull();

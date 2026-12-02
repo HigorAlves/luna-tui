@@ -1,4 +1,4 @@
-import type { PrSnapshot } from "@hardness/contracts";
+import type { PrSnapshot, PullRequest } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 
@@ -16,17 +16,17 @@ const account = (id: string, login: string | null = id): GitHubAccount => ({ id,
 const SECRET = /token-/;
 
 /** The area's routes on an app of their own, as the foundation mounts them. */
-function setup(clients: Record<string, FakeGitHub> = { a: fakeGitHub() }, given: { accounts?: GitHubAccount[] } = {}) {
+function setup(clients: Record<string, FakeGitHub> = { a: fakeGitHub() }, given: { accounts?: GitHubAccount[]; prs?: PullRequest[]; allPrs?: PullRequest[] } = {}) {
   const accounts = given.accounts ?? Object.keys(clients).map((id) => account(id));
   const picks = memoryPicks();
   const routed = new RoutedGitHub({ store: { list: () => accounts }, picks, connect: (token) => clients[token.replace("token-", "")] ?? fakeGitHub() });
-  const inbox: PrSnapshot = { prs: [], polledAt: null, error: null, accounts: [{ id: "a", error: "Bad credentials", polledAt: "2026-12-01T10:00:00.000Z" }] };
+  const inbox: PrSnapshot = { prs: given.prs ?? [], polledAt: null, error: null, accounts: [{ id: "a", error: "Bad credentials", polledAt: "2026-12-01T10:00:00.000Z" }] };
   const told: string[] = [];
   const area = githubArea({
     store: { list: () => accounts },
     picks,
     github: routed.github,
-    pulls: { snapshot: inbox, all: { prs: [], polledAt: null, error: null }, loginOf: () => null, accountsChanged: async () => void told.push("changed"), pollOnce: async () => inbox },
+    pulls: { snapshot: inbox, all: { prs: given.allPrs ?? [], polledAt: null, error: null }, loginOf: () => null, accountsChanged: async () => void told.push("changed"), pollOnce: async () => inbox },
     once: memorySendOnce(),
   });
   const app = createOpenApiRouter();
@@ -49,12 +49,21 @@ describe("GET /github/accounts and the picks", () => {
     expect(got).toEqual({
       status: 200,
       body: {
-        accounts: [{ id: "a", host: "github.com", login: "a", polledAt: "2026-12-01T10:00:00.000Z", error: "Bad credentials" }, { id: "b", host: "github.com", login: "b", polledAt: null, error: null }],
+        accounts: [{ id: "a", host: "github.com", login: "a", kind: "token", openPrCount: 0, repoCount: 0, polledAt: "2026-12-01T10:00:00.000Z", error: "Bad credentials" }, { id: "b", host: "github.com", login: "b", kind: "token", openPrCount: null, repoCount: null, polledAt: null, error: null }],
         owners: { "github.com/acme": "b" },
         repos: { "github.com/acme/web": "a" },
       },
     });
     expect(JSON.stringify(got)).not.toMatch(SECRET);
+  });
+
+  it("counts the open pull requests and the repositories an account reads from the snapshots it holds, null while it was never read", async () => {
+    const pr = (repo: string, number: number, account: string | null) => ({ repo, number, account }) as PullRequest;
+    const { send } = setup({ a: fakeGitHub(), b: fakeGitHub() }, { prs: [pr("acme/web", 1, "a"), pr("acme/web", 2, "a"), pr("acme/api", 3, "b")], allPrs: [pr("acme/web", 1, "a"), pr("acme/docs", 9, "a"), pr("acme/x", 4, null)] });
+    const { body } = await json(await send("GET", "/github/accounts"));
+    const accounts = body.accounts as Array<{ id: string; openPrCount: number | null; repoCount: number | null }>;
+    // Account a was read; its PRs from both lists count once each (web#1 is in both). b was never read: unknown, whatever the lists hold under its id.
+    expect(accounts.map(({ id, openPrCount, repoCount }) => ({ id, openPrCount, repoCount }))).toEqual([{ id: "a", openPrCount: 3, repoCount: 2 }, { id: "b", openPrCount: null, repoCount: null }]);
   });
 
   it("sets and clears a pick, answers the accounts as they are now, and has the lists read again", async () => {

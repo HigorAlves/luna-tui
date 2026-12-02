@@ -103,6 +103,7 @@ export const EngineInfoSchema = z
     id: EngineId,
     runtime: z.enum(["claude", "eve", "jev"]),
     modelId: z.string().openapi({ description: "The pinned ID the runtime passes to its SDK" }),
+    displayName: z.string().openapi({ example: "Opus 5.5", description: "The model's name as a person reads it, from the catalog (`packages/contracts/src/models.ts`)" }),
     auth: z.enum(["subscription", "chatgpt", "api-key"]),
     status: z.enum(["preview", "ga", "deprecated"]),
     available: z.boolean().openapi({ description: "This machine has the credential the engine needs" }),

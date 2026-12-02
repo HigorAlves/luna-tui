@@ -17,10 +17,12 @@ import {
   type CriterionStatus,
   type TaskReports,
   type TaskCardFacts,
+  type EvidenceThumb,
   type TriageRecord,
   type StageEngines,
 } from "@hardness/contracts";
 
+import { FAILED_CHECK_STATES } from "./check-states.ts";
 import { packForState } from "./packs.ts";
 import type { ApprovalRow, StageRunRow } from "./task.ts";
 
@@ -39,7 +41,7 @@ const casesGateOf = <A extends Gate>(approvals: readonly A[]): A | null =>
   approvals.findLast((a) => a.kind === "awaiting_test_check") ?? approvals.findLast((a) => a.kind === "awaiting_approval" && Array.isArray(a.requested.cases)) ?? null;
 
 /** The plan's steps as the gate asks them (the plan document's `steps`, else the legacy `slices`). */
-const planStepsOf = (requested: Record<string, unknown>): TaskPlan["steps"] =>
+export const planStepsOf = (requested: Record<string, unknown>): TaskPlan["steps"] =>
   (Array.isArray(object(requested.plan)?.steps) ? (object(requested.plan)!.steps as unknown[]) : Array.isArray(requested.slices) ? requested.slices : []).flatMap((raw): TaskPlan["steps"] => {
     const step = object(raw);
     if (!step) return [];
@@ -50,6 +52,17 @@ const planStepsOf = (requested: Record<string, unknown>): TaskPlan["steps"] =>
       est_loc: typeof step.est_loc === "number" ? step.est_loc : 0,
     }];
   });
+
+/** The plan gates, oldest first: the ones that carry a plan (the conversation and archive outcomes carry none). */
+const planGatesOf = <A extends Gate>(approvals: readonly A[]): A[] => approvals.filter((a) => a.kind === "awaiting_approval" && a.requested.outcome === undefined && typeof a.requested.brief === "string");
+
+/** The version of the plan a gate asked about (plan v2): its own number, else its place among the plan gates; null for a gate that is no plan gate. */
+export function planVersionOf<A extends Gate>(approvals: readonly A[], gate: A): number | null {
+  const at = planGatesOf(approvals).indexOf(gate);
+  if (at < 0) return null;
+  const version = object(gate.requested.plan)?.version;
+  return typeof version === "number" ? version : at + 1;
+}
 
 export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
   const gate = planGateOf(approvals);
@@ -62,7 +75,6 @@ export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
   const scores = object(risk?.scores);
   const decided = gate.response;
   const approvers = strings(r.approvers).length > 0 ? strings(r.approvers) : strings(decided?.approvers).length > 0 ? strings(decided?.approvers) : text(decided?.approver) ? [text(decided?.approver)!] : [];
-  const planGates = approvals.filter((a) => a.kind === "awaiting_approval" && a.requested.outcome === undefined && typeof a.requested.brief === "string");
   return {
     brief: text(r.brief) ?? "",
     assumptions: strings(r.assumptions),
@@ -70,7 +82,7 @@ export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
     rollback: text(r.rollback) ?? text(document?.rollback),
     risk: risk && typeof risk.level === "string" ? { level: risk.level, scores: Object.fromEntries(Object.entries(scores ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === "number")) } : null,
     lane: text(r.lane),
-    version: typeof document?.version === "number" ? document.version : planGates.length,
+    version: planVersionOf(approvals, gate)!,
     flags: strings(r.flagged),
     approvers,
     council: council && typeof council.passed === "boolean" ? { passed: council.passed, rounds: typeof council.rounds === "number" ? council.rounds : 0 } : null,
@@ -183,6 +195,7 @@ export function enginesViewOf(runs: readonly StageRunRow[], stages: StageEngines
 
 /** What `cardFactsOf` reads for one task: the rows its criteria, Build's slices and the Evidence Pack are made of. */
 export interface CardInput {
+  taskId: string;
   criteria: readonly string[];
   /** The plan and test gates, oldest first. */
   approvals: ReadonlyArray<Gate & { createdAt: Date }>;
@@ -192,8 +205,10 @@ export interface CardInput {
   built: boolean;
   /** Build's slice rows, oldest first; those before the latest plan gate belong to an earlier plan. */
   slices: ReadonlyArray<{ kind: string; slice: string | null; title: string | null; at: Date }>;
-  /** The Evidence Pack's media and commit; null without one. */
-  pack: { media: number; sha: string } | null;
+  /** The Evidence Pack's media (their count and the list as stored) and commit; null without one. */
+  pack: { media: number; sha: string; files: unknown } | null;
+  /** The checks the newest CI watch kept (as stored); null when none ran. */
+  checks: unknown;
   /** The short shas of the packs the person gave feedback on. */
   rated: ReadonlySet<string>;
 }
@@ -212,5 +227,29 @@ export function cardFactsOf(rows: CardInput): TaskCardFacts {
     criteriaTotal: status.length,
     buildPhase: rows.built && steps.length > 0 ? { n, of: steps.length, name: on?.title ?? on?.slice ?? steps[Math.min(n, steps.length - 1)]!.description } : null,
     evidenceSummary: rows.pack ? { count: rows.pack.media, seen: rows.rated.has(rows.pack.sha.slice(0, 7)) } : null,
+    evidenceThumbs: rows.pack ? thumbsOf(rows.taskId, rows.pack) : [],
+    failedCheck: firstFailed(rows.checks),
   };
+}
+
+const THUMB_KINDS: readonly string[] = ["cover", "screenshot", "video"];
+/** At most three thumbnails, pictures before the video, each in the pack's order; only a file the evidence route can serve (the machine's own copy has an absolute path, as `RunFiles.evidence` requires). */
+function thumbsOf(taskId: string, pack: { sha: string; files: unknown }): EvidenceThumb[] {
+  const thumbs = (Array.isArray(pack.files) ? pack.files : []).flatMap((raw, index): Array<{ thumb: EvidenceThumb; rank: number }> => {
+    const file = object(raw);
+    const path = text(file?.localPath) ?? text(file?.url);
+    const kind = text(file?.kind);
+    if (!file || kind === null || path === null || !path.startsWith("/") || !THUMB_KINDS.includes(kind)) return [];
+    return [{ thumb: { href: `/tasks/${taskId}/evidence/${pack.sha}/${index}`, kind: kind as EvidenceThumb["kind"], label: text(file.label) ?? "" }, rank: kind === "video" ? 1 : 0 }];
+  });
+  return thumbs.sort((a, b) => a.rank - b.rank).slice(0, 3).map(({ thumb }) => thumb);
+}
+
+/** The first check of a CI watch that ended red, by its name. */
+function firstFailed(checks: unknown): string | null {
+  for (const raw of Array.isArray(checks) ? checks : []) {
+    const check = object(raw);
+    if (check && FAILED_CHECK_STATES.has(String(check.state).toUpperCase()) && text(check.name)) return text(check.name);
+  }
+  return null;
 }

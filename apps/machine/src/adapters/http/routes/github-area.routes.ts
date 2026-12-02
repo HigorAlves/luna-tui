@@ -77,7 +77,20 @@ export function githubAreaRoutes({ store, picks, pulls, writes, once }: GitHubAr
     return {
       accounts: list.map(({ id, host, login }) => {
         const states = stateOf(id);
-        return { id, host, login: login ?? pulls.loginOf(id), polledAt: states.map((s) => s.polledAt).filter((at) => at !== null).sort().at(-1) ?? null, error: states.map((s) => s.error).find((e) => e !== null) ?? null };
+        const polledAt = states.map((s) => s.polledAt).filter((at) => at !== null).sort().at(-1) ?? null;
+        // What the snapshots hold under the account, once each (a PR is in both lists); unknown until a read of it ended.
+        const seen = new Map([pulls.snapshot, pulls.all].flatMap((s) => s.prs).filter((pr) => pr.account === id).map((pr) => [`${pr.repo}#${pr.number}`, pr.repo]));
+        return {
+          id,
+          host,
+          login: login ?? pulls.loginOf(id),
+          // Every account is a token: the environment's (`GITHUB_TOKEN`) or one the machine keeps. The machine reads no CLI sign-in and runs no app.
+          kind: "token" as const,
+          openPrCount: polledAt === null ? null : seen.size,
+          repoCount: polledAt === null ? null : new Set(seen.values()).size,
+          polledAt,
+          error: states.map((s) => s.error).find((e) => e !== null) ?? null,
+        };
       }),
       owners: { ...chosen.owners },
       repos: { ...chosen.repos },

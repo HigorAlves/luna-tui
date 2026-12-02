@@ -29,12 +29,14 @@ export interface SlaClock {
   overdue: boolean;
   /** Seconds the clock allows, as configured. */
   targetSecs: number;
+  /** When it started counting: the wait's start (gate), the run's start or the state's (stage), the creation (cycle), the creation or the link (Jira due). */
+  since: string;
 }
 
 /** The ticket's clocks. Each is null while its condition does not hold (no gate open, no stage running). */
 export interface TaskSla {
   /** Waiting on you at a gate or escalated; `since` is when the wait began. */
-  gate: (SlaClock & { since: string; state: TaskState }) | null;
+  gate: (SlaClock & { state: TaskState }) | null;
   /** A stage running longer than its target; `warn` is true from 80% of the target. */
   stage: (SlaClock & { stage: TaskState; warn: boolean }) | null;
   /** Created to closed. */

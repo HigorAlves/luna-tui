@@ -1,8 +1,9 @@
 // A task's timeline: the journey through the stages, how the wall-clock time was spent, and every event in the words the task page shows.
 // Assembled from rows the machine already keeps (all of its events, approvals, stage runs, comments); nothing here is stored and no pipeline decision reads it.
-import { COLUMNS, COLUMN_OF, type Column, type Comment, type EntryKind, RUNNING, RUN_OR_GATE, type TaskState, type TimelineActor, type TimelineEntry, type TimelineStageView, WAITING_ON_USER, isTerminal } from "@hardness/contracts";
+import { COLUMNS, COLUMN_OF, type Column, type Comment, type EntryKind, RUNNING, RUN_OR_GATE, type TaskState, type TimelineActor, type TimelineBy, type TimelineEntry, type TimelineStageView, WAITING_ON_USER, isTerminal } from "@hardness/contracts";
 
 import type { ApprovalRow, EventRow, StageRunRow, TaskRow } from "./task.ts";
+import { planGateOf, planStepsOf, planVersionOf } from "./task-view.ts";
 
 export interface TimelineInput {
   task: Pick<TaskRow, "state" | "createdAt" | "stateSince" | "updatedAt" | "source" | "jira">;
@@ -16,6 +17,8 @@ export interface TimelineInput {
   plan: { estimateMinutes: number | null; labels: readonly string[] };
   /** How long the stage the task is in may run (its SLA), when one applies. */
   limitMs: number | null;
+  /** The place of the card in the line for a slot (1 is next, in the order the tickets joined it) while it waits for one; null when it does not. */
+  queuePosition: number | null;
 }
 
 /** The timeline before it is cut to a view and a page: every stage with every entry, in order. */
@@ -225,6 +228,7 @@ export function journeyOf(input: TimelineInput): Journey {
       text: `${gap.open ? "Waiting" : "Waited"} for a free slot · ${duration(gap.ms)}${gap.open ? " so far" : ""}`,
       tone: "waiting",
       waitMs: gap.ms,
+      queuePosition: gap.open ? input.queuePosition : null,
       key: [gap.at, event ? Number(event.id) + 0.5 : 0, `q:${event?.id ?? "start"}`],
     });
   }
@@ -243,6 +247,14 @@ export function journeyOf(input: TimelineInput): Journey {
       current,
       limitMs: current ? input.limitMs : null,
       by: byOf(input, changes[segment.first]!, i === 0),
+      summary: summaryOf(input, {
+        column: segment.column,
+        current,
+        events: events.filter((e) => stageOf(e.at.getTime()) === i),
+        approvals: input.approvals.filter((a) => stageOf(a.createdAt.getTime()) === i),
+        left: segment.last + 1 < changes.length ? changes[segment.last + 1]!.event : null,
+        waits: queueGaps.filter((gap) => gap.change >= segment.first && gap.change <= segment.last),
+      }),
       waitingOnYouMs: pieces.filter((p) => p.kind === "onYou" && p.change >= segment.first && p.change <= segment.last).reduce((sum, p) => sum + (p.to - p.from), 0),
       entries: entries.filter((entry) => stageOf(entry.key[0]) === i),
     };
@@ -256,12 +268,28 @@ export function journeyOf(input: TimelineInput): Journey {
 
 const compare = (a: { key: Key }, b: { key: Key }): number => a.key[0] - b.key[0] || a.key[1] - b.key[1] || (a.key[2] < b.key[2] ? -1 : a.key[2] > b.key[2] ? 1 : 0);
 
-/** Who moved the card into a stage: a person, an agent that finished its run, or the machine. */
-function byOf(input: TimelineInput, change: Change, opening: boolean): TimelineActor {
-  if (opening) return createdBy(input.task.source);
+/** Who moved the card into a stage, and the phrase the page draws for it. */
+function byOf(input: TimelineInput, change: Change, opening: boolean): TimelineBy {
+  if (opening) {
+    const actor = createdBy(input.task.source);
+    return { ...actor, how: `created by ${actor.name}` };
+  }
   const payload = change.event?.payload ?? {};
-  if (payload.event === "stage_done") return ranBy(lastRunBefore(input.runs, payload.from as TaskState, change.at)?.engine);
-  return actorOfTransition(input, change.event);
+  const actor = payload.event === "stage_done" ? ranBy(lastRunBefore(input.runs, payload.from as TaskState, change.at)?.engine) : actorOfTransition(input, change.event);
+  return { ...actor, how: howOf(input, change.event, actor) };
+}
+
+/** What the person presses, as the page names it, by the transition's event. */
+const YOUR: Record<string, string> = { start: "Start", approved: "Approve", replied: "Approve", sent_back: "Send back", answered: "answer", context_given: "context", stop: "Stop", abort: "Abort" };
+
+/** "your Approve, plan v2", "your Start", else "moved by <who>": a card first started from Intake was only moved. */
+function howOf(input: TimelineInput, event: EventRow | null, actor: TimelineActor): string {
+  const p = event?.payload ?? {};
+  const verb = YOUR[String(p.event)];
+  if (verb === undefined || actor.kind === "agent" || (p.event === "start" && p.from === "draft")) return `moved by ${actor.name}`;
+  const gate = p.event === "approved" || p.event === "sent_back" ? approvalNear(input.approvals, p.from as TaskState, event!.at, "decidedAt") : undefined;
+  const version = gate ? planVersionOf(input.approvals, gate) : null;
+  return `${actor.kind === "person" ? "your" : `${actor.name}'s`} ${verb}${version === null ? "" : `, plan v${version}`}`;
 }
 
 function createdBy(source: TimelineInput["task"]["source"]): TimelineActor {
@@ -282,6 +310,9 @@ function createdBy(source: TimelineInput["task"]["source"]): TimelineActor {
       return SYSTEM;
   }
 }
+
+/** Where the card came from, as the page says it. */
+const capturedFrom = (source: TimelineInput["task"]["source"]): string => ({ luna: "Luna", notch: "the notch", github: "a GitHub issue", github_pr: "a GitHub pull request", github_alert: "a GitHub alert", jira: "Jira", slack: "Slack", incident: "an incident" }[source?.kind ?? "luna"] ?? "the API");
 
 const lastRunBefore = (runs: readonly StageRunRow[], stage: TaskState, at: Date): StageRunRow | undefined =>
   runs.filter((r) => r.stage === stage && r.startedAt.getTime() <= at.getTime()).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime()).at(-1);
@@ -333,8 +364,7 @@ function entriesOf(input: TimelineInput, events: readonly EventRow[]): Array<Tim
     switch (event.kind) {
       case "task.created": {
         const title = line(p.title);
-        const where = { luna: "Luna", notch: "the notch", github: "a GitHub issue", github_pr: "a GitHub pull request", github_alert: "a GitHub alert", jira: "Jira", slack: "Slack", incident: "an incident" }[task.source?.kind ?? "luna"] ?? "the API";
-        add(event, { actor: createdBy(task.source), kind: "captured", text: `Captured from ${where}${title ? `: ${title}` : ""}` });
+        add(event, { actor: createdBy(task.source), kind: "captured", text: `Captured from ${capturedFrom(task.source)}${title ? `: ${title}` : ""}` });
         break;
       }
       case "jira.linked":
@@ -414,7 +444,7 @@ function entriesOf(input: TimelineInput, events: readonly EventRow[]): Array<Tim
       case "slot.waited":
       case "stage.held":
       case "budget.held":
-        add(event, { actor: SYSTEM, kind: "queued", text: `Held: ${line(p.reason) ?? humanize(event.kind)}`, tone: "waiting" });
+        add(event, { actor: SYSTEM, kind: "queued", text: `Held: ${line(p.reason) ?? humanize(event.kind)}`, tone: "waiting", queuePosition: null });
         break;
       case "usage.latched":
         add(event, { actor: SYSTEM, kind: "stopped", text: "Paused until the usage limit resets", tone: "waiting" });
@@ -558,6 +588,69 @@ function transitionEntry(input: TimelineInput, event: EventRow): Made {
   if (to === "archived") return opened("archived", "Archived", reason);
   if (to === "closed") return opened("merged", "Merged and closed");
   return opened("phase", p.event === "start" ? "Started" : COLUMN_OF[to] !== COLUMN_OF[from] ? `Moved to ${COLUMN_OF[to]}` : `Now at ${to.replace(/_/g, " ")}`);
+}
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const ORDINAL = ["", "1st", "2nd", "3rd"];
+const times = (n: number): string => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
+
+/** What one stage reads as in a line: the facts its own entries and gates hold, in the design's words; null when it has none. */
+function summaryOf(
+  input: TimelineInput,
+  stage: { column: Column; current: boolean; events: readonly EventRow[]; approvals: readonly ApprovalRow[]; left: EventRow | null; waits: ReadonlyArray<{ ms: number; open: boolean }> },
+): string | null {
+  const { column, events } = stage;
+  const finished = (name: string) => events.findLast((e) => e.kind === "stage.finished" && e.payload.stage === name && e.payload.status === "passed");
+  const counted = (event: EventRow | undefined, key: string): number | null => {
+    const list = object(event?.payload.detail)?.[key];
+    return Array.isArray(list) ? list.length : null;
+  };
+  const sentBack = events.filter((e) => e.kind === "transition" && isPlanSendBack(e.payload)).length;
+  const facts: string[] = [];
+  const notes: string[] = [];
+
+  if (column === "Intake") {
+    if (events.some((e) => e.kind === "task.created")) facts.push(`Captured from ${capturedFrom(input.task.source)}`);
+    const linked = events.find((e) => e.kind === "jira.linked");
+    if (linked) notes.push(`linked to ${str(linked.payload.key) ?? input.task.jira?.key ?? "Jira"}`);
+  }
+  if (column === "Triage") {
+    const criteria = counted(finished("triage"), "criteria");
+    if (criteria !== null) facts.push(plural(criteria, "criterion", "criteria"));
+    if (criteria !== null && input.plan.estimateMinutes) facts.push(duration(input.plan.estimateMinutes * 60_000));
+    const questions = stage.approvals.filter((a) => a.kind === "awaiting_answers").reduce((sum, a) => sum + (Array.isArray(a.requested.questions) ? a.requested.questions.length : 1), 0);
+    if (questions > 0) facts.push(plural(questions, "question", "questions"));
+  }
+  if (column === "Plan") {
+    const written = finished("test_design");
+    const steps = counted(written, "slices");
+    const cases = counted(written, "cases");
+    if (steps !== null) facts.push(`${plural(steps, "step", "steps")}${cases === null ? "" : `, ${plural(cases, "test scenario", "test scenarios")}`}`);
+  }
+  if (sentBack > 0) notes.push(`plan sent back ${times(sentBack)}`);
+  if (column === "Plan" && stage.left?.payload.event === "approved") {
+    const approved = howOf(input, stage.left, actorOfTransition(input, stage.left));
+    notes.push(approved.charAt(0).toUpperCase() + approved.slice(1));
+  }
+
+  if (column === "Build") {
+    const plan = planGateOf(input.approvals);
+    const steps = plan ? planStepsOf(plan.requested) : [];
+    if (plan && steps.length > 0 && events.some((e) => e.kind === "stage.started")) {
+      const committed = new Set(events.filter((e) => e.kind === "stage.slice.committed" && e.payload.by !== "ui-designer" && e.at >= plan.createdAt).map((e) => String(e.payload.id)));
+      const n = Math.min(committed.size, steps.length);
+      facts.push(stage.current ? `Phase ${Math.min(n + 1, steps.length)} of ${steps.length}, ${steps[Math.min(n, steps.length - 1)]!.description}` : `${n} of ${steps.length} phases committed`);
+    }
+  }
+  const waited = stage.waits.reduce((sum, w) => sum + w.ms, 0);
+  if (waited > 0) {
+    const open = stage.waits.some((w) => w.open);
+    const place = open && input.queuePosition !== null ? `, ${ORDINAL[input.queuePosition] ?? `${input.queuePosition}th`} in the queue` : "";
+    notes.push(`${open ? "waiting" : "waited"} ${duration(waited)} for a free slot${place}`);
+  }
+
+  const line = [facts.join(", "), ...notes].filter((part) => part !== "").join(" · ");
+  return line === "" ? null : line;
 }
 
 /** The view a page asks for, cut to its page: `stages` keeps the entries of the stage the card is in; `everything` keeps them all. Entries older than `before` only, the newest `limit` of them. */

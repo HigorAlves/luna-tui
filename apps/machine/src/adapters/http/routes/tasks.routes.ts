@@ -94,9 +94,9 @@ export function tasksRoutes(deps: RouteDeps) {
     const { view, before, limit } = c.req.valid("query");
     const cursor = before === undefined ? null : decodeCursor(before);
     if (before !== undefined && cursor === null) throw new BadRequest("before is not a cursor this timeline gave");
-    const [task, events, approvals, runs, comments, glance] = await Promise.all([pipeline.get(id), pipeline.events(id), pipeline.approvals(id), pipeline.stageRuns(id), new PgPlannerStore(db).list("comment", id), pipeline.glance(id)]);
+    const [task, events, approvals, runs, comments, glance, queuePosition] = await Promise.all([pipeline.get(id), pipeline.events(id), pipeline.approvals(id), pipeline.stageRuns(id), new PgPlannerStore(db).list("comment", id), pipeline.glance(id), pipeline.queuePosition(id)]);
     const stageClock = (await sla?.(task))?.stage;
-    const journey = journeyOf({ task, events, approvals, runs, comments: comments.rows.map(toComment), now: clock(), plan: { estimateMinutes: glance.plan.estimateMinutes, labels: glance.refs.labelRefs.map((l) => l.name) }, limitMs: stageClock ? stageClock.targetSecs * 1000 : null });
+    const journey = journeyOf({ task, events, approvals, runs, comments: comments.rows.map(toComment), now: clock(), plan: { estimateMinutes: glance.plan.estimateMinutes, labels: glance.refs.labelRefs.map((l) => l.name) }, limitMs: stageClock ? stageClock.targetSecs * 1000 : null, queuePosition });
     const { stages, nextCursor } = pageOf(journey, { view, before: cursor, limit });
     return c.json({ since: journey.since, totals: journey.totals, stages, next: journey.next, movesBack: journey.movesBack, nextCursor: nextCursor ? encodeCursor(nextCursor) : null }, 200);
   });

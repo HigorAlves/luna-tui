@@ -438,9 +438,9 @@ export class PgTaskStore implements TaskStore {
   }
 
   async cardRows(ids: readonly string[]): Promise<CardRows> {
-    if (ids.length === 0) return { tasks: [], approvals: [], verdicts: [], built: [], slices: [], rated: [] };
-    const [tasks, approvals, verdicts, built, slices, rated] = (await Promise.all([
-      this.db.query("select id, criteria, case when jsonb_typeof(evidence) = 'object' then evidence->>'commitSha' end as sha, case when jsonb_typeof(evidence) = 'object' then jsonb_array_length(coalesce(evidence->'media', '[]'::jsonb)) end as media from tasks where id = any($1::uuid[])", [ids]),
+    if (ids.length === 0) return { tasks: [], approvals: [], verdicts: [], built: [], slices: [], rated: [], watches: [] };
+    const [tasks, approvals, verdicts, built, slices, rated, watches] = (await Promise.all([
+      this.db.query("select id, criteria, case when jsonb_typeof(evidence) = 'object' then evidence->>'commitSha' end as sha, case when jsonb_typeof(evidence) = 'object' then jsonb_array_length(coalesce(evidence->'media', '[]'::jsonb)) end as media, case when jsonb_typeof(evidence->'media') = 'array' then evidence->'media' end as files from tasks where id = any($1::uuid[])", [ids]),
       // The latest plan gate, the latest test-check gate and the latest gate that holds cases, per task (the three the plan and test views pick), and only what they read of each.
       this.db.query(
         `select task_id as "taskId", id, kind, created_at as "createdAt", jsonb_strip_nulls(jsonb_build_object('brief', requested->'brief', 'outcome', requested->'outcome', 'criteria', requested->'criteria', 'cases', requested->'cases', 'slices', requested->'slices', 'plan', jsonb_build_object('steps', requested->'plan'->'steps'))) as requested
@@ -464,12 +464,26 @@ export class PgTaskStore implements TaskStore {
         [ids],
       ),
       this.db.query("select distinct task_id as \"taskId\", payload->>'sha' as sha from events where task_id = any($1::uuid[]) and kind = 'evidence.feedback' and payload->>'sha' is not null", [ids]),
-    ])) as [CardRows["tasks"], CardRows["approvals"], CardRows["verdicts"], Array<{ id: string }>, CardRows["slices"], CardRows["rated"]];
-    return { tasks, approvals, verdicts, built: built.map((row) => row.id), slices, rated };
+      // The newest CI watch of each task and only the checks it kept.
+      this.db.query(
+        `select distinct on (task_id) task_id as "taskId", payload->'detail'->'checks' as checks from events
+         where task_id = any($1::uuid[]) and kind = 'stage.finished' and payload->>'stage' = 'ci_watch' order by task_id, id desc`,
+        [ids],
+      ),
+    ])) as [CardRows["tasks"], CardRows["approvals"], CardRows["verdicts"], Array<{ id: string }>, CardRows["slices"], CardRows["rated"], CardRows["watches"]];
+    return { tasks, approvals, verdicts, built: built.map((row) => row.id), slices, rated, watches };
   }
 
   listStageRuns(taskId: string): Promise<StageRunRow[]> {
     return this.db.getRepository(StageRunEntity).find({ where: { taskId }, order: { startedAt: "ASC" } });
+  }
+
+  async queuePosition(taskId: string): Promise<number | null> {
+    const [row] = (await this.db.query(
+      `select 1 + (select count(*) from tasks o where o.queued and (coalesce(o.queued_at, 'infinity'), o.updated_at) < (coalesce(t.queued_at, 'infinity'), t.updated_at)) as place from tasks t where t.id = $1 and t.queued`,
+      [taskId],
+    )) as { place: string }[];
+    return row ? Number(row.place) : null;
   }
 
   async taskSpendUsd(taskId: string): Promise<number> {

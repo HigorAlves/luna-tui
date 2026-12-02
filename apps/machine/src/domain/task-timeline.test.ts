@@ -37,13 +37,14 @@ function world(): World {
     events,
     approvals: [
       gate("awaiting_answers", t(47), t(167), { requested: { questions: [{ question: "Should a Stop count as Finished?", recommended: "no" }] }, decision: "answered", response: { answers: { "Should a Stop count as Finished?": "No, show it as waiting" } } }),
-      gate("awaiting_approval", t(180), t(300), { decision: "sent_back", reason: "Cover SessionEnd too" }),
-      gate("awaiting_approval", t(320), t(420)),
+      gate("awaiting_approval", t(180), t(300), { decision: "sent_back", reason: "Cover SessionEnd too", requested: { brief: "v1" } }),
+      gate("awaiting_approval", t(320), t(420), { requested: { brief: "v2", plan: { steps: [{ description: "plan" }, { description: "tests" }, { description: "implement" }, { description: "wire" }, { description: "docs" }] } } }),
     ],
     runs: [run("r1", "triage", t(29), t(46)), run("r2", "implementing", t(1500), null, { status: "running", effort: "high", modelId: "claude-opus-5-5" })],
     comments: [{ id: "c1", taskId: "t", author: "person", name: null, body: "Looks right to me", kind: "note", at: t(500).toISOString(), seq: 1 }],
     now: t(1518),
     limitMs: 4 * 3_600_000,
+    queuePosition: null,
     plan: { estimateMinutes: 180, labels: ["hooks", "notch"] },
   };
 }
@@ -105,6 +106,82 @@ describe("a task's journey", () => {
     w.task = { ...w.task, state: "awaiting_ship", stateSince: t(1520) };
     w.approvals.push(gate("awaiting_ship", t(1520), null));
     expect(journeyOf(w).next).toEqual({ stage: "Done", when: "when you approve the release" });
+  });
+});
+
+describe("the line under each stage", () => {
+  it("says what the stage did in the design's words, from its own entries", () => {
+    const w = world();
+    w.events.push(event(t(1505), "stage.slice.committed", { id: 1, title: "plan" }, "r2"), event(t(1506), "stage.slice.committed", { id: 2, title: "tests" }, "r2"));
+    const [intake, triage, plan, build] = journeyOf(w).stages;
+    expect(intake!.summary).toBe("Captured from the notch · linked to PLAT-412");
+    expect(triage!.summary).toBe("4 criteria, 3h, 1 question · waited 1m for a free slot");
+    expect(plan!.summary).toBe("plan sent back once · Your Approve, plan v2");
+    expect(build!.summary).toBe("Phase 3 of 5, implement · waited 18h for a free slot");
+  });
+
+  it("has nothing to say for a stage that did nothing worth a line", () => {
+    const w = world();
+    w.events.push(move(t(1520), "implementing", "verifying", "stage_done"));
+    w.task = { ...w.task, state: "verifying", stateSince: t(1520) };
+    expect(journeyOf(w).stages.at(-1)).toMatchObject({ stage: "Verify", summary: null });
+  });
+
+  it("counts the plan's steps and test scenarios when the plan stage wrote them, and says how many times it was sent back", () => {
+    const w = world();
+    w.events.push(event(t(300), "stage.finished", { stage: "test_design", status: "passed", detail: { slices: [1, 2, 3], cases: [1, 2, 3, 4, 5] } }, "r1"));
+    expect(journeyOf(w).stages[2]!.summary).toBe("3 steps, 5 test scenarios · plan sent back once · Your Approve, plan v2");
+  });
+
+  it("closes a finished Build with the phases it committed", () => {
+    const w = world();
+    w.events.push(event(t(1505), "stage.slice.committed", { id: 1, title: "plan" }, "r2"), move(t(1520), "implementing", "verifying", "stage_done"));
+    w.task = { ...w.task, state: "verifying", stateSince: t(1520) };
+    expect(journeyOf(w).stages.find((s) => s.stage === "Build")!.summary).toBe("1 of 5 phases committed · waited 18h for a free slot");
+  });
+});
+
+describe("how the card came into each stage", () => {
+  it("is the verb phrase the page draws: created by, moved by, your Approve with the plan's version", () => {
+    const w = world();
+    const how = journeyOf(w).stages.map((s) => s.by.how);
+    expect(how).toEqual(["created by you", "moved by you", "moved by Claude Code", "your Approve, plan v2"]);
+  });
+
+  it("says your Start for a card the person started again, and the machine's own approval as the machine's", () => {
+    const w = world();
+    w.events.push(move(t(1520), "implementing", "verifying", "stage_done"), move(t(1530), "verifying", "escalated", "crash"), move(t(1540), "escalated", "implementing", "start"));
+    w.task = { ...w.task, stateSince: t(1540) };
+    w.now = t(1550);
+    expect(journeyOf(w).stages.at(-1)!.by.how).toBe("your Start");
+    const auto = world();
+    auto.approvals[2] = { ...auto.approvals[2]!, response: { by: "machine" } };
+    expect(journeyOf(auto).stages.at(-1)!.by.how).toBe("Luna's Approve, plan v2");
+  });
+});
+
+describe("the place in the queue", () => {
+  it("is on the open wait for a slot only, null on the ones that are over and on the holds", () => {
+    const w = world();
+    w.events.push(event(t(1501), "slot.waited", { stage: "implementing", reason: "full" }));
+    const entries = journeyOf(w).stages.flatMap((s) => s.entries);
+    expect(entries.filter((e) => e.kind === "waiting_for_start").map((e) => e.queuePosition)).toEqual([null, null]);
+    expect(entries.find((e) => e.kind === "queued")).toMatchObject({ queuePosition: null });
+    const open = world();
+    open.events = open.events.filter((e) => e.kind !== "stage.started" || e.payload.stage !== "implementing");
+    open.runs = open.runs.filter((r) => r.id !== "r2");
+    open.queuePosition = 2;
+    const waiting = journeyOf(open).stages.flatMap((s) => s.entries).filter((e) => e.kind === "waiting_for_start");
+    expect(waiting.at(-1)).toMatchObject({ text: expect.stringContaining("so far"), queuePosition: 2 });
+    expect(waiting.slice(0, -1).every((e) => e.queuePosition === null)).toBe(true);
+  });
+
+  it("is said in the stage's line while the card waits", () => {
+    const open = world();
+    open.events = open.events.filter((e) => e.kind !== "stage.started" || e.payload.stage !== "implementing");
+    open.runs = open.runs.filter((r) => r.id !== "r2");
+    open.queuePosition = 2;
+    expect(journeyOf(open).stages.at(-1)!.summary).toBe("waiting 18h 18m for a free slot, 2nd in the queue");
   });
 });
 
@@ -205,6 +282,7 @@ describe("a card waiting for a slot", () => {
       comments: [],
       now: t(40),
       limitMs: null,
+      queuePosition: null,
       plan: { estimateMinutes: null, labels: [] },
     };
     const j = journeyOf(input);
@@ -237,6 +315,7 @@ describe("the design's own example: a plan sent back and revised", () => {
       comments: [],
       now: t(430),
       limitMs: null,
+      queuePosition: null,
       plan: { estimateMinutes: null, labels: [] },
     });
     expect(j.stages.map((s) => s.stage)).toEqual(["Intake", "Triage", "Plan", "Build"]);
@@ -258,6 +337,7 @@ describe("a journey the log tells badly", () => {
     comments: [],
     now,
     limitMs: null,
+    queuePosition: null,
     plan: { estimateMinutes: null, labels: [] },
   });
 
@@ -307,7 +387,7 @@ describe("the partition of the wall clock, whatever order the log is in", () => 
       const shuffled = [...events].sort(() => rand() - 0.5);
       const last = events.filter((e) => e.kind === "transition").at(-1);
       const state = (last?.payload.to ?? "draft") as TaskState;
-      const j = journeyOf({ task: { state, createdAt: t(5), stateSince: t(Math.max(at, 5)), updatedAt: t(Math.max(at, 5)), source: null, jira: null }, events: shuffled, approvals, runs: [], comments: [], now: t(Math.floor(rand() * 200) - 20), limitMs: null, plan: { estimateMinutes: null, labels: [] } });
+      const j = journeyOf({ task: { state, createdAt: t(5), stateSince: t(Math.max(at, 5)), updatedAt: t(Math.max(at, 5)), source: null, jira: null }, events: shuffled, approvals, runs: [], comments: [], now: t(Math.floor(rand() * 200) - 20), limitMs: null, queuePosition: null, plan: { estimateMinutes: null, labels: [] } });
       expect(total(j), `round ${round}`).toBe(j.totals.wallMs);
       for (const v of [j.totals.agentsMs, j.totals.onYouMs, j.totals.waitingForStartMs, j.totals.notTriagedMs, j.totals.wallMs]) expect(v).toBeGreaterThanOrEqual(0);
       let previousEnd = -Infinity;

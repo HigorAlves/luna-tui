@@ -136,7 +136,7 @@ export interface GlanceRows {
 
 /** The rows a card's criteria, Build phase and Evidence Pack are read from, for a list of tasks: each a query of its own, none per task. */
 export interface CardRows {
-  tasks: Array<{ id: string; criteria: string[]; sha: string | null; media: number | null }>;
+  tasks: Array<{ id: string; criteria: string[]; sha: string | null; media: number | null; /** The pack's media list as stored, for the thumbnails. */ files: unknown }>;
   /** Each task's latest plan gate, latest test-check gate and latest gate holding cases, oldest first. */
   approvals: Array<{ taskId: string; id: string; kind: TaskState; createdAt: Date; requested: Record<string, unknown> }>;
   /** Each task's newest Verify run that reported per-case verdicts. */
@@ -147,6 +147,8 @@ export interface CardRows {
   slices: Array<{ taskId: string; kind: string; slice: string | null; title: string | null; at: Date }>;
   /** The packs a person gave feedback on, by short sha. */
   rated: Array<{ taskId: string; sha: string }>;
+  /** Each task's latest CI watch (`stage.finished` of `ci_watch`) and the checks it kept. */
+  watches: Array<{ taskId: string; checks: unknown }>;
 }
 
 /** One change past a sequence number: a task as it is now, or a task deleted since. */
@@ -214,6 +216,8 @@ export interface TaskStore {
   glanceRows(ids: readonly string[]): Promise<GlanceRows>;
   /** What the card's criteria, Build phase and Evidence Pack are read from, for every one of these tasks. */
   cardRows(ids: readonly string[]): Promise<CardRows>;
+  /** The task's place in the line for a slot, 1 being next, in the order the tickets joined it (`queued_at`, then `updated_at`); null when it is not queued. The claim also weighs a repo's load, so another ticket may pass it. */
+  queuePosition(taskId: string): Promise<number | null>;
   /** What the task's stage runs have cost so far, in USD. */
   taskSpendUsd(taskId: string): Promise<number>;
   /** Spend and worked time per task, for the tasks that have any run; one query for a whole list. */

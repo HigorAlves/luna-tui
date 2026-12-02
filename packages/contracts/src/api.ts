@@ -453,6 +453,10 @@ export interface Task extends CardFields, PlanFields {
   buildPhase: BuildPhase | null;
   /** The latest Evidence Pack in short: its media, and whether the person rated that very pack (`POST /tasks/{id}/evidence/feedback`, the only record of it; `seen` is the card's tick, not a read receipt); null without a pack. `evidence` keeps the whole pack. */
   evidenceSummary: EvidenceSummary | null;
+  /** Up to three files of the latest Evidence Pack for the card to show (pictures first: cover, screenshots, then video), each by the evidence route (`GET /tasks/{id}/evidence/{sha}/{index}`), never a path. Empty without a pack or without a file the machine keeps here. */
+  evidenceThumbs: EvidenceThumb[];
+  /** The first check that failed in the latest CI watch of the ticket's pull request (its name, as GitHub gives it); null when it passed, no watch ran, or the machine kept only counts. */
+  failedCheck: string | null;
   /** The repository as `host/owner/name`; null when the machine does not know it by one. */
   repo: string | null;
   execution: TaskExecution;
@@ -495,6 +499,14 @@ export interface BuildPhase {
   name: string;
 }
 
+/** One file of the Evidence Pack the card shows small. */
+export interface EvidenceThumb {
+  /** `/tasks/{id}/evidence/{sha}/{index}` */
+  href: string;
+  kind: "cover" | "screenshot" | "video";
+  label: string;
+}
+
 export interface EvidenceSummary {
   count: number;
   /** The person rated this pack (the card's tick). */
@@ -505,7 +517,7 @@ export interface EvidenceSummary {
 export type TaskRefs = Pick<Task, "projectRef" | "labelRefs" | "commentCount" | "subtaskCount" | "subtasksDone">;
 
 /** What the board's card says of the task's criteria, Build and Evidence Pack, read off rows the machine already keeps. */
-export type TaskCardFacts = Pick<Task, "criteriaDone" | "criteriaTotal" | "buildPhase" | "evidenceSummary">;
+export type TaskCardFacts = Pick<Task, "criteriaDone" | "criteriaTotal" | "buildPhase" | "evidenceSummary" | "evidenceThumbs" | "failedCheck">;
 
 export const NO_REFS: TaskRefs = { projectRef: null, labelRefs: [], commentCount: 0, subtaskCount: 0, subtasksDone: 0 };
 
@@ -609,6 +621,8 @@ export interface EngineInfo {
   runtime: RuntimeId;
   /** The pinned ID the runtime passes to its SDK. */
   modelId: string;
+  /** The model's name as a person reads it ("Opus 5.5"), from the catalog. */
+  displayName: string;
   /** How a run is paid for: Claude's subscription (its API key is the fallback), the Codex login, or an API key. */
   auth: "subscription" | "chatgpt" | "api-key";
   /** The catalog model's status. */
@@ -844,6 +858,13 @@ export interface TimelineEntry {
   tone: "normal" | "waiting" | "back";
   /** For a band: how long the wait was (so far, while it lasts). */
   waitMs?: number;
+  /** Only on `waiting_for_start` and `queued`: the place in the line of the tickets waiting for a slot, 1 being next, in the order they joined it. Known only for the wait that is still open; null otherwise (the events do not carry it, and a past place is not reconstructed). */
+  queuePosition?: number | null;
+}
+
+/** Who moved the card into a stage, and the verb phrase the page draws beside it: `how` reads "created by you", "moved by you", "your Approve, plan v2", "your Start". */
+export interface TimelineBy extends TimelineActor {
+  how: string;
 }
 
 /** One stage of the journey, in order; a move back shows the stage again. */
@@ -857,7 +878,9 @@ export interface TimelineStageView {
   /** How long this stage may run (its SLA), for the current one when a clock applies; else null. */
   limitMs: number | null;
   /** Who moved the card in: the creator for Intake. */
-  by: TimelineActor;
+  by: TimelineBy;
+  /** The one line the page draws under the stage ("4 criteria, 3h, 1 question · plan sent back once"), worked out from the stage's own entries; null when there is nothing to say. */
+  summary: string | null;
   waitingOnYouMs: number;
   /** In the `everything` view for every stage, in `stages` for the current one only; absent otherwise. */
   entries?: TimelineEntry[];
