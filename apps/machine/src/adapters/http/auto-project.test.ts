@@ -34,7 +34,7 @@ describe("a ticket made with a repository", () => {
     const second = await w.ticket({ repo: "github.com/higoralves/foundry" });
     const [project] = await projects();
     expect(await projects()).toHaveLength(1);
-    expect(project).toMatchObject({ repo: "github.com/higoralves/foundry", name: "foundry" });
+    expect(project).toMatchObject({ repo: "github.com/higoralves/foundry", name: "Foundry" });
     expect([first.projectId, second.projectId]).toEqual([project!.id, project!.id]);
     expect([first.number, second.number]).toEqual([1, 2]);
   });
