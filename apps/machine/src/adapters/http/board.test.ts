@@ -295,6 +295,23 @@ describe("a session", () => {
     expect(await w.task(t.id)).toMatchObject({ state: "awaiting_approval" });
   });
 
+  it("one pull request is one ticket's, though two sessions name it at the same moment", async () => {
+    for (let round = 0; round < 5; round++) {
+      const [a, b] = [await w.ticket({ repo: "github.com/acme/app" }), await w.ticket({ repo: "github.com/acme/app" })];
+      await take(a.id, S);
+      await take(b.id, S2);
+      const pr = { repo: round % 2 ? "github.com/Acme/app" : "github.com/acme/app", number: 40 + round };
+      const said = await Promise.all([
+        w.call("PATCH", `/tasks/${a.id}/session`, { sessionId: S, reportKey: `a${round}`, branch: "luna/14", pr }),
+        w.call("PATCH", `/tasks/${b.id}/session`, { sessionId: S2, reportKey: `b${round}`, branch: "luna/14", pr: { ...pr, repo: "github.com/acme/app" } }),
+      ]);
+      expect(said.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(said.find((r) => r.status === 409)!.body).toMatchObject({ error: "pr_mismatch" });
+      const holders = [await w.task(a.id), await w.task(b.id)].filter((t) => t.session?.pr?.number === pr.number);
+      expect(holders).toHaveLength(1);
+    }
+  });
+
   it("a merge the backend saw closes it, and frees what waited for it", async () => {
     const t = await held({ repo: "github.com/acme/app" });
     const waits = (await w.call("POST", "/tasks/batch", { tickets: [{ ref: "a", idempotencyKey: "a", title: "after", dependsOnRefs: ["held"], start: true }] })).status;

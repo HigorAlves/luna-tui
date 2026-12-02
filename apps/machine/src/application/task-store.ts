@@ -86,6 +86,9 @@ export interface TaskTx {
   listApprovals(taskId: string): Promise<ApprovalRow[]>;
   /** Notes a session's report key; false when it was noted before. */
   noteSessionReport(taskId: string, sessionId: string, key: string): Promise<boolean>;
+  /** The ticket other than `exceptTaskId` whose session holds this pull request, if any. Holds the pull request's own lock until the transaction ends, so two
+   *  tickets that name it at once are answered one after the other. */
+  sessionPrHolder(pr: { repo: string; number: number }, exceptTaskId: string): Promise<string | null>;
 }
 
 /** One row of a batch: how it is made once every reference has an id. */

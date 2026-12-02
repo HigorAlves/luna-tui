@@ -27,7 +27,10 @@ beforeEach(() => {
   noCheckout = false;
   others = [];
   const keys = new Set<string>();
-  const tx = { noteSessionReport: async (_t: string, session: string, key: string) => !keys.has(`${session}/${key}`) && !!keys.add(`${session}/${key}`) } as unknown as TaskTx;
+  const tx = {
+    noteSessionReport: async (_t: string, session: string, key: string) => !keys.has(`${session}/${key}`) && !!keys.add(`${session}/${key}`),
+    sessionPrHolder: async (pr: { repo: string; number: number }, except: string) => others.find((t) => t.id !== except && t.state === "in_session" && t.session?.pr?.repo.toLowerCase() === pr.repo.toLowerCase() && t.session.pr.number === pr.number)?.id ?? null,
+  } as unknown as TaskTx;
   sessions = new Sessions(
     {
       get: async () => row,

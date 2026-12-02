@@ -84,6 +84,11 @@ export class Sessions {
       if (said.branch !== undefined && session.pr && pr !== null && samePr(session.pr, pr ?? session.pr) && said.branch !== (session.branch ?? null)) throw wrongPr(`the branch is ${session.branch ?? "not known"}, as its pull request's is`);
       // What was read above is of this branch and of no other pull request than the one held then.
       if (pr && !samePr(session.pr, pr) && (said.branch ?? session.branch ?? null) !== (said.branch ?? holding.branch ?? null)) throw wrongPr("the branch changed meanwhile: report again");
+      // Under the lock as well as before it: another ticket's session may have named it since, its own lock not this one.
+      if (pr && !samePr(session.pr, pr)) {
+        const other = await tx.sessionPrHolder(pr, id);
+        if (other) throw wrongPr(`${pr.repo}#${pr.number} is another ticket's (${other.slice(0, 8)}), whose session holds it`);
+      }
       if (!(await tx.noteSessionReport(id, sessionId, reportKey))) return null;
       const given = Object.fromEntries(Object.entries(said).filter(([, value]) => value !== undefined));
       const same = pr && samePr(session.pr, pr);
