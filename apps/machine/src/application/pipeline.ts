@@ -3556,7 +3556,7 @@ export class Pipeline {
     // The wait counts from the row: when the gate opened, or when a person last took a hold off it. Nothing is kept in memory.
     const from = typeof requested.autoFrom === "string" && !Number.isNaN(Date.parse(requested.autoFrom)) ? new Date(requested.autoFrom) : open.createdAt;
     const held = (requested.auto as { held?: unknown } | null | undefined)?.held === true;
-    return { facts, signature, planned: autoPlan({ facts, openedAt: from, config: clockOf(config), sameStop: history.bySignature.get(signature) ?? 0, onCard: history.total, held }) };
+    return { facts, signature, planned: autoPlan({ facts, openedAt: from, config: clockOf(config), sameStop: history.bySignature.get(signature) ?? 0, onCard: history.total, held, used: history.suggestions.get(signature) ?? [] }) };
   }
 
   /**
@@ -3588,7 +3588,8 @@ export class Pipeline {
     const { facts, planned, signature } = await this.autoVerdict(task, open, approvals);
     if (!("auto" in planned) || planned.auto.held === true || now.getTime() < Date.parse(planned.auto.at)) return false;
     const { auto } = planned;
-    const suggestion = suggestionOf(facts);
+    // The plan's pick, which does not repeat what already failed; a row planned before it had one falls back to the stop's first option.
+    const suggestion = auto.suggestion ?? suggestionOf(facts);
     const payload = { approval: approvalId, attempt: auto.attempt, of: auto.of, action: auto.action, suggestion, signature };
     try {
       await this.dispatch(id, { type: "approved" }, {

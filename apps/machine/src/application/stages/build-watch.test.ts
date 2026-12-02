@@ -1104,6 +1104,27 @@ describe("the final scope check and a scenario test the formatter changed", () =
   });
 });
 
+describe("the final scope check and a scenario test whose edit leaves every assertion as it was", () => {
+  const file = "pkg/src/coverage.test.ts";
+  const scenarioTests = [{ scenario: "S4", file }];
+  const movePath = [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, "@@ -9,1 +9,1 @@", "-const config = readFileSync(join(repo, 'pkg/vitest.config.ts'), 'utf8')", "+const config = readFileSync(join(repo, 'pkg/vitest.gate.config.ts'), 'utf8')"].join("\n");
+  const addCase = [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, "@@ -20,0 +20,3 @@", "+it('passes anyway', () => {", "+  expect(true).toBe(true)", "+})"].join("\n");
+
+  it("lets it through without a test change and names it for the review: no assertion or test case changed", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const c = checks(out, null, { planPresent: true, scenarioTests, protectedPaths: [file], planned: ["pkg/src"], git: { nameStatus: async () => `M\t${file}`, diff: async () => movePath } });
+    const facts = await c.finalFacts([]);
+    expect(facts.weakened).toEqual([]);
+    expect(facts.adjusted).toEqual([file]);
+  });
+
+  it("still stops a new case in it, which a person approves as a test change", async () => {
+    const out = mkdtempSync(join(tmpdir(), "build-checks-"));
+    const c = checks(out, null, { planPresent: true, scenarioTests, protectedPaths: [file], planned: ["pkg/src"], git: { nameStatus: async () => `M\t${file}`, diff: async () => addCase } });
+    expect((await c.finalFacts([])).weakened).toEqual(["S4"]);
+  });
+});
+
 describe("the run slot mailbox", () => {
   const NONCE = "5e6f7a8b";
   const file = (out: string, name: string) => join(out, "checks", name);

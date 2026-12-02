@@ -28,6 +28,8 @@ export interface ScopeFacts {
   weakened: string[];
   /** Files the other agent holds (RFC 0013, phase 5) that a commit of this side touched and the machine did not pick: the implementer's files on the helper's run, the helper's slice files on the implementer's. */
   lockedTouched: { path: string; owner: "implementer" | "ui-designer" }[];
+  /** Scenario tests the change edited without touching an assertion or a test case (a moved path, a renamed import): let through, and named for the review. */
+  adjusted?: string[];
 }
 
 /** The files the other side holds, and who holds them. On the implementer's run the owner is the ui-designer (the default); on the helper's run it is the implementer. */
@@ -45,7 +47,7 @@ export interface ScopeIssue {
   severity: ScopeSeverity;
   /** The file the issue is about, when it is about one. */
   path?: string;
-  kind: "undeclared_file" | "locked_file" | "test_removed" | "switched_off_test" | "test_weakened" | "secret" | "new_dependency" | "unrelated_refactor" | "todo";
+  kind: "undeclared_file" | "locked_file" | "test_removed" | "switched_off_test" | "test_weakened" | "test_adjusted" | "secret" | "new_dependency" | "unrelated_refactor" | "todo";
   text: string;
 }
 
@@ -239,6 +241,7 @@ export function scopeIssues(facts: Omit<ScopeFacts, "lockedTouched"> & Partial<P
     ...(facts.lockedTouched ?? []).map((l) => issue("blocker", "locked_file", `${l.path}: held by ${l.owner === "implementer" ? "the implementer" : "the ui-designer"}, changed by a commit that is not the machine's pick`, l.path)),
     ...facts.removedTests.map((p) => issue("blocker", "test_removed", `${p}: test removed`, p)),
     ...facts.switchedOff.map((t) => issue("blocker", "switched_off_test", `test switched off: ${t}`, where(t))),
+    ...(facts.adjusted ?? []).map((p) => issue("nit", "test_adjusted", `${p}: a scenario test edited without changing an assertion or a test case; check the edit in the review`, p)),
     ...facts.weakened.map((id) => (id.startsWith("file:") ? issue("blocker", "test_weakened", `${id.slice(5)}: a file of the tests commit was changed`, id.slice(5)) : issue("blocker", "test_weakened", `${id}: the scenario's tagged test was changed after the tests commit`))),
     ...facts.secrets.map((s) => issue("blocker", "secret", `secret-looking addition: ${s}`, where(s))),
     ...facts.newDependencies.map((d) => issue("should_fix", "new_dependency", `dependency the plan did not name: ${d}`, where(d))),
@@ -253,6 +256,21 @@ const FACT_CAP = 160;
 export function sanitizeFacts(facts: ScopeFacts): ScopeFacts {
   const clean = (lines: string[]) => lines.map((l) => safe(l).slice(0, FACT_CAP));
   return { ...facts, todos: clean(facts.todos), switchedOff: clean(facts.switchedOff), newDependencies: clean(facts.newDependencies), secrets: clean(facts.secrets) };
+}
+
+/** A line that says what a test checks or which tests exist: an assertion, a test or suite declaration, a test switched off or singled out. Across the
+ *  usual runners (Jest/Vitest/Mocha, node:test, pytest, Go, Rust, JUnit, RSpec); a line none of them would write is setup: a path, an import, a fixture. */
+const ASSERTION_OR_CASE = /\b(?:expect|assert\w*|should|must|verify|require\.\w+)\s*[.(!]|\.(?:to|not)\.?\w*\(|\b(?:it|test|describe|context|suite|scenario|specify|bench|xit|xdescribe|xtest|fit|fdescribe)(?:\.\w+)*\s*\(|\b(?:skip|only|todo|pending|ignore)\b|\bdef test_|#\[(?:test|ignore|should_panic)|\bfunc Test|@(?:Test|Ignore|Disabled|ParameterizedTest)\b|\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow|Skip|Run)\b|\bpytest\.|\bassert_eq!|\bassert_ne!|\bassert!/;
+
+/** The files whose change touches no assertion and no test case: every removed and added line is setup (a path, an import, a constant the assertions do
+ *  not name). Such an edit keeps what the test checks, so it needs no person's test change; the scope check names it for the review instead. */
+export function assertionsKept(paths: readonly string[], added: readonly AddedLine[], removed: readonly AddedLine[]): Set<string> {
+  const kept = new Set<string>();
+  for (const path of paths) {
+    const lines = [...removed, ...added].filter((l) => l.path === path).map((l) => l.line);
+    if (lines.length > 0 && !lines.some((line) => ASSERTION_OR_CASE.test(line) || /@scenario:/.test(line))) kept.add(path);
+  }
+  return kept;
 }
 
 /** The text a formatter does not change: no whitespace or line breaks, one quote kind, no semicolons, no trailing comma before a closer. */

@@ -56,7 +56,7 @@ Stop and escalate when any of these fires:
 
 Mark the slice `escalated` with a `note`; answer with the reason, the context (file:line, 3-5 lines) and concrete options, with your honest pick.
 
-A locked test that is wrong is not an escalation: change nothing in it; answer `test_change` naming the test and why.
+A locked test that is wrong is not an escalation. When the fix keeps every assertion and test case (a moved path, a renamed import), make it in its own commit and say so; otherwise change nothing in it and answer `test_change` naming the test and why.
 
 ## Rules
 

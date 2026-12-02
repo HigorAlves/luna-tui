@@ -3044,11 +3044,12 @@ describe("the supervisor tick", () => {
 
     await pipeline.tick();
 
-    expect(await pipeline.get(task.id)).toMatchObject({
-      state: "escalated",
-      reason: "stage loop crashed: no stage loop was driving it",
-      resumeTo: "implementing",
-    });
+    // The machine's own fault: escalated with the reason, and answered at once by the machine (one retry), not after the gate's wait.
+    const events = await pipeline.events(task.id);
+    expect(events.some((e) => e.kind === "transition" && e.payload.to === "escalated" && e.payload.reason === "stage loop crashed: no stage loop was driving it")).toBe(true);
+    const gate = (await pipeline.approvals(task.id)).find((a) => a.kind === "escalated");
+    expect(gate?.requested).toMatchObject({ fault: "harness", auto: { attempt: 1 } });
+    expect(Math.abs(Date.parse(String((gate?.requested.auto as { at?: unknown }).at)) - gate!.createdAt.getTime())).toBeLessThan(1000);
     // Inside the grace period it may be a task between its transition and its slot: left alone.
     expect((await pipeline.get(fresh.id)).state).toBe("implementing");
   });

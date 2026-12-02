@@ -487,7 +487,7 @@ describe("ci_watch", () => {
     const { run, context } = setup({ polls: [checks(["lint", "PENDING"])], maxWaitMs: 0 });
     const result = await run(context);
     expect(result.outcome).toBe("escalated");
-    expect(result.detail).toMatchObject({ fault: "unknown", escalation: "env_broken", reason: expect.stringContaining("did not settle") });
+    expect(result.detail).toMatchObject({ fault: "harness", escalation: "env_broken", reason: expect.stringContaining("did not settle") });
     expect((result.detail?.options as string[])[0]).toMatch(/watch/i);
   });
 });

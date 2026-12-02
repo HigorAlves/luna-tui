@@ -257,7 +257,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
     }
 
     /** A wait that ended without an answer asks a person, with a suggestion: a failure with no finding would send Build back with nothing to fix. */
-    const unsettled = (reason: string, fault: "unknown" | "environment", tried: string[]): StageResult => ({
+    const unsettled = (reason: string, fault: "harness" | "environment", tried: string[]): StageResult => ({
       outcome: "escalated",
       detail: { step: "checks", verdict: "infra", reason, summary: reason, options: ["watch CI again: the jobs may have finished since"], fault, tried, escalation: "env_broken", checks },
     });
@@ -265,7 +265,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       s.kind === "aborted"
         ? { outcome: "fail", detail: { error: "aborted" } }
         : s.kind === "timeout"
-          ? unsettled(`CI did not settle in ${Math.round(waitMs / MINUTE)}m`, "unknown", [`watched the checks for ${Math.round(waitMs / MINUTE)} minutes`])
+          ? unsettled(`CI did not settle in ${Math.round(waitMs / MINUTE)}m`, "harness", [`watched the checks for ${Math.round(waitMs / MINUTE)} minutes`])
           : s.kind === "error"
             ? unsettled(`the checks could not be read: ${s.error}`, "environment", ["asked GitHub for the checks"])
             : null;
