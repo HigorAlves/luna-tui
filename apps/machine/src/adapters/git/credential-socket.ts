@@ -27,7 +27,10 @@ export type CredentialAnswer = { username?: string; password?: string; quit?: st
 
 /** The `owner/name` of the path git asks about (`owner/name.git`, a wiki's, an LFS address below it); null when it names none. */
 export function slugOfPath(path: string): string | null {
-  const [owner = "", name = ""] = path.replace(/^\/+/, "").split("/");
+  const parts = path.replace(/^\/+/, "").replace(/\/$/, "").split("/");
+  // A `.` or `..` anywhere, or an empty part, may lead the request to another repository than the one the token is chosen for.
+  if (parts.some((part) => part === "" || part === "." || part === "..")) return null;
+  const [owner = "", name = ""] = parts;
   return parseRepo(`${GITHUB_HOST}/${owner}/${name.replace(/\.git$/i, "").replace(/\.wiki$/i, "")}`)?.slug ?? null;
 }
 

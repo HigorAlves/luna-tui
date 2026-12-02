@@ -21,7 +21,7 @@ afterEach(async () => {
 });
 
 describe("the repository git asks about", () => {
-  it.each<[string, string | null]>([["o/a.git", "o/a"], ["o/a", "o/a"], ["o/a.wiki.git", "o/a"], ["o/a.git/info/lfs", "o/a"], ["/o/a.git/", "o/a"], ["O/My.Repo.git", "O/My.Repo"], ["o", null], ["", null], ["../x", null], ["o/..", null], ["o/.git", null], ["o/a b.git", null]])("%j is %j", (path, slug) => {
+  it.each<[string, string | null]>([["o/a.git", "o/a"], ["o/a", "o/a"], ["o/a.wiki.git", "o/a"], ["o/a.git/info/lfs", "o/a"], ["/o/a.git/", "o/a"], ["O/My.Repo.git", "O/My.Repo"], ["o", null], ["", null], ["../x", null], ["o/..", null], ["o/.git", null], ["o/a b.git", null], ["o/a.git/../../evil/x.git", null], ["o/a.git/./x", null], ["./o/a.git", null], ["o/a/..", null], ["o//a.git", null], ["o/a.git/info/lfs/../..", null]])("%j is %j", (path, slug) => {
     expect(slugOfPath(path)).toBe(slug);
   });
 });
