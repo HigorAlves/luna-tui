@@ -1,12 +1,12 @@
 // A repository's settings (RFC 0015, B9): what its luna.yaml held, kept in the machine's database by the repository's address and set from Luna.
 // This module is the port, an in-memory store and the service that imports a repository's file once; `PolicyStore` (policy.ts) reads the policy through it.
-import { readFile, realpath, stat } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { parse as parseYaml } from "yaml";
 
 import { CONFIG_FILE, policyOf, validateLunaConfig } from "../domain/luna-config.ts";
-import { PolicyParseError } from "../domain/policy.ts";
+import { PolicyParseError, settingsOfPolicyFile } from "../domain/policy.ts";
 
 export const SETTINGS_SOURCES = ["imported", "setup", "person"] as const;
 /** Where a row's values came from: the repository's luna.yaml, read once (`imported`), the setup gate (`setup`), or a person through the API. */
@@ -107,6 +107,8 @@ export class ProjectSettings {
   /** Each repository looked at since the machine started, and its row then (null: none). Kept up to date by this service's own writes. */
   private readonly rows = new Map<string, Promise<ProjectSettingsRow | null>>();
   private readonly listeners = new Set<Listener>();
+  /** Each repository whose luna.yaml did not load when it was first seen, and why: it counts as having settings (as the file did), on the defaults. */
+  private readonly unreadable = new Map<string, string>();
 
   constructor(options: ProjectSettingsOptions = {}) {
     this.store = options.store ?? memoryProjectSettings();
@@ -135,8 +137,16 @@ export class ProjectSettings {
     return { key, row: await row };
   }
 
+  /** Whether the repository has settings, or a luna.yaml that did not load (it counted as there before the settings moved, and still does). */
   async hasSettings(repoPath: string): Promise<boolean> {
-    return (await this.forCheckout(repoPath)).row !== null;
+    const { key, row } = await this.forCheckout(repoPath);
+    return row !== null || this.unreadable.has(key);
+  }
+
+  /** Why the repository's luna.yaml was not imported when it was first seen; null when it was, or there was none. */
+  async importProblem(repoPath: string): Promise<string | null> {
+    const { key } = await this.forCheckout(repoPath);
+    return this.unreadable.get(key) ?? null;
   }
 
   /** The row under `key` as it is now; no file is read. */
@@ -192,6 +202,7 @@ export class ProjectSettings {
 
   private changed(key: string, row: ProjectSettingsRow): ProjectSettingsRow {
     this.rows.set(key, Promise.resolve(row));
+    this.unreadable.delete(key);
     for (const listener of this.listeners) {
       try {
         listener(key, row);
@@ -207,17 +218,24 @@ export class ProjectSettings {
     if (there) return there;
     // The machine's own checkout of the address, never the folder that asked (a card's work folder carries a file its agent may have written).
     const checkout = key.startsWith("local:") ? repoPath : ((await this.checkoutOf(key).catch(() => null)) ?? repoPath);
-    const file = join(checkout, CONFIG_FILE);
-    const text = await readFile(file, "utf8").catch(() => null);
+    // luna.yaml, else the deprecated PIPELINE.md, as the machine read them before.
+    let file = join(checkout, CONFIG_FILE);
+    let text = await readFile(file, "utf8").catch(() => null);
+    let read = (body: string) => valuesOfText(body, (message) => this.warn(`${file}: ${message}`));
     if (text === null) {
-      if (await stat(join(checkout, LEGACY_POLICY_FILE)).catch(() => null)) this.warn(`${join(checkout, LEGACY_POLICY_FILE)}: PIPELINE.md is no longer read; set this repository's settings in Luna (Machine → Projects)`);
-      return null;
+      file = join(checkout, LEGACY_POLICY_FILE);
+      text = await readFile(file, "utf8").catch(() => null);
+      if (text === null) return null;
+      this.warn(`${file}: PIPELINE.md is deprecated; its keys are imported once into this repository's settings, which are set in Luna from now on`);
+      read = (body: string) => checkedValues(settingsOfPolicyFile(body));
     }
     let values: Record<string, unknown>;
     try {
-      values = valuesOfText(text, (message) => this.warn(`${file}: ${message}`));
+      values = read(text);
     } catch (error) {
-      this.warn(`${file}: ${error instanceof Error ? error.message : String(error)}; not imported, the repository runs on the defaults until its settings are set in Luna`);
+      const why = error instanceof Error ? error.message : String(error);
+      this.unreadable.set(key, why);
+      this.warn(`${file}: ${why}; not imported, the repository runs on the defaults until its settings are set in Luna`);
       return null;
     }
     const { row, made } = await this.store.create(key, { values, source: "imported", importedAt: this.now().toISOString() });
@@ -226,7 +244,7 @@ export class ProjectSettings {
   }
 }
 
-/** The deprecated per-repo file, no longer read; a repository that still has one is told so once. */
+/** The deprecated per-repo file: imported once when a repository has no luna.yaml. */
 const LEGACY_POLICY_FILE = "PIPELINE.md";
 
 /** A luna.yaml's text as settings values: validated, in LunaConfig's shape; an empty file is `{}`. Throws `PolicyParseError`. */

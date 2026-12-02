@@ -1000,7 +1000,11 @@ export class Pipeline {
   /** The repo's settings as luna.yaml text, from the database; an empty string when it has none. */
   private async currentConfigText(repoPath: string): Promise<string> {
     const { row } = await this.settings.forCheckout(repoPath);
-    return row ? renderLunaConfig(row.values as LunaConfig) : "";
+    if (row) return renderLunaConfig(row.values as LunaConfig);
+    // A luna.yaml that did not load was not imported: a proposal over it is refused, as before.
+    const problem = await this.settings.importProblem(repoPath);
+    if (problem) throw new PolicyParseError(problem);
+    return "";
   }
 
   /** Stage slots: how many tasks may drive a stage at once, how many do right now, whether the

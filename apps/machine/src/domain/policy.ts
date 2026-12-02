@@ -1,4 +1,6 @@
-// A repo's own say over the pipeline: the policy its settings mean (luna-config.ts reads them). Pure.
+// A repo's own say over the pipeline. The policy shape is shared by its settings (luna-config.ts, luna.yaml's keys) and `PIPELINE.md` (parsed here,
+// deprecated: its front matter only ever set the knobs below, and a repository that has only that file has it imported once into its settings,
+// `settingsOfPolicyFile`). Pure: parsing only.
 import { type CheckSpec, type DecisionOverrides, type EngineBudgets, FACTORY_DEFAULTS, type FactoryConfig, type ComplianceRegime, type DesignConfig, type ServiceSpec, type PackId, type StageEfforts, type StageEngines } from "@hardness/contracts";
 
 import type { SandboxBounds } from "./sandbox-bounds.ts";
@@ -115,4 +117,93 @@ export class PolicyParseError extends Error {
     super(message);
     this.name = "PolicyParseError";
   }
+}
+
+const positiveInt = (key: string, raw: string): number => {
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) throw new PolicyParseError(`${key} must be a positive integer, got "${raw}"`);
+  return value;
+};
+
+const positiveUsd = (key: string, raw: string): number => {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) throw new PolicyParseError(`${key} must be a positive amount in USD, got "${raw}"`);
+  return value;
+};
+
+const bool = (key: string, raw: string): boolean => {
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  throw new PolicyParseError(`${key} must be true or false, got "${raw}"`);
+};
+
+/** The front matter between the first two `---` lines, as (line number, key, value) rows. */
+function frontMatter(text: string): Array<{ line: number; key: string; value: string }> {
+  const lines = text.split("\n");
+  if (lines[0]?.trim() !== "---") return [];
+  const rows: Array<{ line: number; key: string; value: string }> = [];
+  for (let i = 1; i < lines.length; i++) {
+    const raw = lines[i]!;
+    const trimmed = raw.trim();
+    if (trimmed === "---") return rows;
+    if (trimmed === "" || trimmed.startsWith("#")) continue;
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/.exec(trimmed);
+    if (!match) throw new PolicyParseError(`line ${i + 1}: expected key: value, got "${trimmed}"`);
+    rows.push({ line: i + 1, key: match[1]!, value: match[2]!.trim() });
+  }
+  return rows;
+}
+
+const qaTarget = (key: string, raw: string): QaTarget => {
+  const [name, baseUrl, credential, ...rest] = raw.split(/\s+/).filter(Boolean);
+  if (!name || !baseUrl || rest.length > 0) throw new PolicyParseError(`${key} must be "<name> <base url> [credential ref]", got "${raw}"`);
+  if (!/^https?:\/\//.test(baseUrl)) throw new PolicyParseError(`${key}: base url must start with http:// or https://, got "${baseUrl}"`);
+  if (credential && !/^env:[A-Z_][A-Z0-9_]*$/.test(credential)) throw new PolicyParseError(`${key}: credential must be a reference like env:QA_PASSWORD, never a value`);
+  return { name, baseUrl, credential: credential ?? null };
+};
+
+/** The policy a PIPELINE.md declares; unknown keys are ignored, a bad value throws. */
+export function parsePolicy(text: string): Policy {
+  const policy: Policy = { ...DEFAULT_POLICY, qaTargets: [], services: {}, toolchains: {}, sla: {}, engines: {}, engineBudgets: {}, decisions: {}, freeze: [], factory: structuredClone(FACTORY_DEFAULTS) };
+  for (const { key, value } of frontMatter(text)) {
+    switch (key) {
+      case "qa":
+        if (value !== "web" && value !== "none") throw new PolicyParseError(`qa must be web or none, got "${value}"`);
+        policy.qa = value;
+        break;
+      case "monthly_budget_usd":
+        policy.monthlyBudgetUsd = positiveUsd(key, value);
+        break;
+      case "auto_approve_plan_minutes":
+        policy.autoApprovePlanMinutes = positiveInt(key, value);
+        break;
+      case "max_concurrent":
+        policy.maxConcurrent = positiveInt(key, value);
+        break;
+      case "holdout_cases":
+        policy.holdoutCases = bool(key, value);
+        break;
+      case "qa_target":
+        policy.qaTargets.push(qaTarget(key, value));
+        break;
+      default:
+        break;
+    }
+  }
+  return policy;
+}
+
+/** A PIPELINE.md's keys as settings values (luna.yaml's keys), for its one import: only what the file sets. A bad value throws, naming the key. */
+export function settingsOfPolicyFile(text: string): Record<string, unknown> {
+  const parsed = parsePolicy(text);
+  const policy: Record<string, unknown> = {};
+  if (parsed.qa !== DEFAULT_POLICY.qa) policy.qa = parsed.qa;
+  if (parsed.monthlyBudgetUsd !== null) policy.monthly_budget_usd = parsed.monthlyBudgetUsd;
+  if (parsed.autoApprovePlanMinutes !== null) policy.auto_approve_plan_minutes = parsed.autoApprovePlanMinutes;
+  if (parsed.maxConcurrent !== null) policy.max_concurrent = parsed.maxConcurrent;
+  if (parsed.holdoutCases) policy.holdout_cases = true;
+  const out: Record<string, unknown> = {};
+  if (Object.keys(policy).length > 0) out.policy = policy;
+  if (parsed.qaTargets.length > 0) out.qa_targets = parsed.qaTargets.map((t) => ({ name: t.name, url: t.baseUrl, ...(t.credential ? { credential: t.credential } : {}) }));
+  return out;
 }

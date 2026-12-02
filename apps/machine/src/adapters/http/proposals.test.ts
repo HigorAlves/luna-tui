@@ -168,16 +168,16 @@ describe("POST /repos/proposals", () => {
     expect((await settings.get(key))?.values).toEqual({ engines: { plan: "codex:sol" }, learning: { records: false } });
   });
 
-  it("imports nothing from a luna.yaml that does not load: the proposal starts from no settings", async () => {
+  it("answers 422 invalid_config to a luna.yaml that does not load (nothing was imported), and makes no card", async () => {
     const p = pipeline();
     const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
     const app = createApp({ db, pipeline: p, bus: new Bus(), repoSignals, knownRepos });
     const dir = repo();
     writeFileSync(join(dir, "luna.yaml"), "engines: [broken\n");
     const res = await app.request("/repos/proposals", post({ repo: dir, candidates }));
-    expect(res.status).toBe(200);
-    const { taskId } = (await res.json()) as { taskId: string };
-    expect((await p.approvals(taskId))[0]!.requested.previous).toBe("");
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ error: "invalid_config" });
+    expect((await p.list()).filter((t) => t.route === "config")).toEqual([]);
   });
 
   it("answers 400 to a body without a repo or with a bad candidate", async () => {

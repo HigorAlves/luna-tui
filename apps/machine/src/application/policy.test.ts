@@ -97,15 +97,30 @@ describe("PolicyStore", () => {
     expect((await store.for(dir)).checks).toBeNull();
   });
 
-  it("does not read PIPELINE.md, and says so once", async () => {
+  it("imports a PIPELINE.md once when there is no luna.yaml, with its deprecation said once; luna.yaml wins when both are there", async () => {
     const dir = repo();
-    writeFileSync(join(dir, POLICY_FILE), "---\nqa: none\n---\n");
+    writeFileSync(join(dir, POLICY_FILE), "---\nqa: none\nmax_concurrent: 2\n---\n");
     const warnings: string[] = [];
-    const store = new PolicyStore({ settings: new ProjectSettings({ store: memoryProjectSettings(), warn: (message) => warnings.push(message) }) });
-    expect((await store.for(dir)).qa).toBe(DEFAULT_POLICY.qa);
-    expect((await store.for(dir)).qa).toBe(DEFAULT_POLICY.qa);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatch(/PIPELINE\.md is no longer read/);
+    const rows = memoryProjectSettings();
+    const store = new PolicyStore({ settings: new ProjectSettings({ store: rows, warn: (message) => warnings.push(message) }) });
+    expect(await store.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
+    expect(await store.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
+    expect(warnings).toEqual([expect.stringMatching(/PIPELINE\.md is deprecated/)]);
+    expect((await rows.list())[0]).toMatchObject({ source: "imported", values: { policy: { qa: "none", max_concurrent: 2 } } });
+    const both = repo();
+    writeFileSync(join(both, POLICY_FILE), "---\nqa: none\nmax_concurrent: 2\n---\n");
+    writeFileSync(join(both, CONFIG_FILE), "policy: { qa: web }\n");
+    expect(await store.for(both)).toMatchObject({ qa: "web", maxConcurrent: null });
+  });
+
+  it("counts a luna.yaml that does not load as there, as before: no setup, the defaults, and the problem kept for whoever asks", async () => {
+    const dir = repo();
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: sometimes }\n");
+    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: () => {} });
+    expect((await new PolicyStore({ settings }).for(dir)).qa).toBe(DEFAULT_POLICY.qa);
+    expect(await settings.hasSettings(dir)).toBe(true);
+    expect(await settings.importProblem(dir)).toMatch(/policy\.qa/);
+    expect((await settings.forCheckout(dir)).row).toBeNull();
   });
 
   it("keeps one row per repository address, whichever folder asks, and imports the file of the machine's own checkout, never a card's work folder", async () => {

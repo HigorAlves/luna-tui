@@ -106,7 +106,7 @@ describe("ConfigProofs: the setup skill's proof of a repository's own luna.yaml"
     const exec = vi.fn<ProofExec>();
     const proofs = new ConfigProofs({ exec, rig: fakeRig().rig, gitIdentity: async () => null, settings: new ProjectSettings({ warn: () => {} }) });
     const job = await settled(proofs, (await proofs.start(repoWith("policy:\n  qa: sometimes\n"))).id);
-    expect(job).toMatchObject({ state: "failed", error: expect.stringContaining("no settings") });
+    expect(job).toMatchObject({ state: "done", check: { ok: false, problems: [expect.stringContaining("policy.qa")] }, proof: null });
     expect(exec).not.toHaveBeenCalled();
   });
 
