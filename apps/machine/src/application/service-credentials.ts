@@ -21,6 +21,8 @@ export interface ServiceCredential {
   cloudId: string | null;
   expiresAt: string | null;
   identity: CredentialIdentity | null;
+  /** Who held the id before its secret was replaced, until the new one is known: another user under the same id is said. */
+  formerIdentity?: CredentialIdentity | null;
   scopes: string[] | null;
   problem: CredentialProblem | null;
   createdAt: string | null;
@@ -107,7 +109,8 @@ export interface ServiceCredentialsOptions {
   now?: () => Date;
 }
 
-type Listener = (change: { id: string; kind: CredentialKind }) => void | Promise<void>;
+/** `identityChanged`: the id holds another user's secret than before, so what was chosen for it was chosen for somebody else. */
+type Listener = (change: { id: string; kind: CredentialKind; identityChanged?: true }) => void | Promise<void>;
 
 const ENV_GITHUB = "env-github";
 const FALLBACK_IDS = (kind: CredentialKind): string[] => [`env-${kind}`, `file-${kind}`];
@@ -119,6 +122,8 @@ export class ServiceCredentials {
   private readonly listeners = new Set<Listener>();
   /** Every secret this process has held: one that was replaced or deleted may still be in a log's text. */
   private readonly known = new Map<string, string>();
+  /** The ids found to hold another user than before, to be told with their change. */
+  private readonly otherUser = new Set<string>();
   /** Being asked about now. */
   private readonly filling = new Set<ServiceCredential>();
   private readonly now: () => Date;
@@ -273,7 +278,9 @@ export class ServiceCredentials {
       this.write(credential, { identity: null, problem: { code: "identity_taken", message } });
       return message;
     }
-    this.write(credential, { identity: found.identity, scopes: found.scopes, problem: null, ...(found.expiresAt ? { expiresAt: found.expiresAt } : {}) });
+    const former = this.find(credential.id)?.formerIdentity ?? null;
+    if (former && identityKey(credential.kind, former) !== identityKey(credential.kind, found.identity)) this.otherUser.add(credential.id);
+    this.write(credential, { identity: found.identity, scopes: found.scopes, problem: null, formerIdentity: null, ...(found.expiresAt ? { expiresAt: found.expiresAt } : {}) });
     return null;
   }
 
@@ -287,7 +294,7 @@ export class ServiceCredentials {
   }
 
   /** What was learned about a credential, unless its secret or its host is another by now. */
-  private write(credential: ServiceCredential, patch: Partial<Pick<ServiceCredential, "identity" | "scopes" | "problem" | "expiresAt">>): void {
+  private write(credential: ServiceCredential, patch: Partial<Pick<ServiceCredential, "identity" | "scopes" | "problem" | "expiresAt" | "formerIdentity">>): void {
     const now = this.find(credential.id);
     if (!now || now.host !== credential.host || mainSecret(now) !== mainSecret(credential)) return;
     const next = { ...now, ...patch };
@@ -321,9 +328,10 @@ export class ServiceCredentials {
   }
 
   private async tell(credential: ServiceCredential): Promise<void> {
+    const other = this.otherUser.delete(credential.id);
     for (const listener of this.listeners) {
       try {
-        await listener({ id: credential.id, kind: credential.kind });
+        await listener({ id: credential.id, kind: credential.kind, ...(other ? { identityChanged: true as const } : {}) });
       } catch (error) {
         console.error(`credentials: a listener failed on ${credential.kind}`, error instanceof Error ? this.redact(error.message) : "");
       }
@@ -371,6 +379,7 @@ function merged(before: ServiceCredential, input: CredentialInput | CredentialRe
   }
   // Another secret, host or account: what was known about the old one says nothing of it.
   if (main !== undefined || hostMoved || before.email !== next.email || before.cloudId !== next.cloudId) {
+    next.formerIdentity = before.identity ?? before.formerIdentity ?? null;
     next.identity = null;
     next.scopes = null;
     next.problem = null;

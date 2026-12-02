@@ -1,5 +1,5 @@
 // The clients behind their stable ports while credentials change: no network, every request goes to a fake fetch.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { DomainLoops } from "../application/domain-loops.ts";
 import { GitHubPulls } from "../application/pulls.ts";
@@ -117,6 +117,32 @@ describe("livePorts", () => {
     await credentials.fill("github");
     expect(await live.routed.require("o/a")).toBe("c1");
     expect(await live.github.selfLogins()).toEqual(["ada"]);
+  });
+
+  it("forgets the choices of an account whose id now holds another user's token, and says so", async () => {
+    let user = 1;
+    const credentials = new ServiceCredentials({ store: memoryCredentials(), given: [], identify: async () => ({ identity: { id: user, login: `u${user}` }, scopes: [], expiresAt: null }), mint: () => "c1" });
+    const live = livePorts(credentials, { fetch: fake().doFetch });
+    await credentials.create({ kind: "github", host: "github.com", token: A });
+    await credentials.fill("github");
+    await live.picks.setOwner("github.com", "acme", "c1");
+    await live.picks.setRepo("github.com", "other", "web", "c1");
+    await credentials.replace("c1", { kind: "github", host: "github.com", token: B });
+    user = 2;
+    await credentials.fill("github");
+    await vi.waitFor(async () => expect(await live.picks.all()).toEqual({ owners: {}, repos: {} }));
+  });
+
+  it("keeps them for a new token of the same user", async () => {
+    const credentials = new ServiceCredentials({ store: memoryCredentials(), given: [], identify: async () => ({ identity: { id: 1, login: "u1" }, scopes: [], expiresAt: null }), mint: () => "c1" });
+    const live = livePorts(credentials, { fetch: fake().doFetch });
+    await credentials.create({ kind: "github", host: "github.com", token: A });
+    await credentials.fill("github");
+    await live.picks.setOwner("github.com", "acme", "c1");
+    await credentials.replace("c1", { kind: "github", host: "github.com", token: B });
+    await credentials.fill("github");
+    await new Promise((resolve) => setImmediate(resolve));
+    expect((await live.picks.all()).owners).toEqual({ "github.com/acme": "c1" });
   });
 
   it("does not follow a redirect with a token", async () => {

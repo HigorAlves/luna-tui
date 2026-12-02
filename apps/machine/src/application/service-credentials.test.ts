@@ -298,6 +298,26 @@ describe("who a credential belongs to", () => {
     expect(credentials.list()[1]?.identity).toMatchObject({ login: "bo" });
   });
 
+  it("says when a new secret under an id is another user's than the one before, after a restart too, and not when it is the same user's", async () => {
+    let user = 1;
+    const store = memoryCredentials();
+    const make = () => setup({ store, identify: async () => ({ identity: { id: user, login: `u${user}` }, scopes: [], expiresAt: null }) }).credentials;
+    const credentials = make();
+    const { id } = await credentials.create({ kind: "github", host: "github.com", token: A });
+    await credentials.fill("github");
+    await credentials.replace(id, { kind: "github", host: "github.com", token: B });
+    const again = make();
+    const told: unknown[] = [];
+    again.onChange((change) => void told.push(change));
+    user = 2;
+    await again.fill("github");
+    expect(told).toEqual([{ id, kind: "github", identityChanged: true }]);
+    await again.replace(id, { kind: "github", host: "github.com", token: `${B}2` });
+    told.length = 0;
+    await again.fill("github");
+    expect(told).toEqual([{ id, kind: "github" }]);
+  });
+
   it("is told after a test as well", async () => {
     const { credentials } = setup();
     const { id } = await credentials.create({ kind: "github", host: "github.com", token: A });

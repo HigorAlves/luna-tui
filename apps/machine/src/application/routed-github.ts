@@ -73,7 +73,7 @@ export class RoutedGitHub {
     const { store, picks, connect } = this.options;
     const all = once(() => picks.all());
     const list = once(async () => (await store.list()).map((account) => ({ ...account, token: once(() => account.token()) })));
-    const frozen = new RoutedGitHub({ store: { list }, picks: { all, setOwner: (...args) => picks.setOwner(...args), setRepo: (...args) => picks.setRepo(...args) }, connect: (token) => connect(token, () => !pass.ended), ...(this.options.refused ? { refused: this.options.refused } : {}), ...(this.options.welcome ? { welcome: this.options.welcome } : {}) });
+    const frozen = new RoutedGitHub({ store: { list }, picks: { all, setOwner: (...args) => picks.setOwner(...args), setRepo: (...args) => picks.setRepo(...args), forget: (account) => picks.forget(account) }, connect: (token) => connect(token, () => !pass.ended), ...(this.options.refused ? { refused: this.options.refused } : {}), ...(this.options.welcome ? { welcome: this.options.welcome } : {}) });
     frozen.logins = this.logins;
     frozen.found = this.found;
     return frozen.github;

@@ -23,6 +23,7 @@ const File = z.object({
   cloudId: z.string().nullable(),
   expiresAt: z.string().nullable(),
   identity: CredentialIdentity.nullable().catch(null),
+  formerIdentity: CredentialIdentity.nullable().optional().catch(null),
   scopes: z.array(z.string()).nullable(),
   problem: CredentialProblem.nullable().catch(null),
   createdAt: z.string().nullable(),

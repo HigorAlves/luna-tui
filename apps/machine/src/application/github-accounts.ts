@@ -23,6 +23,8 @@ export interface GitHubPicks {
   /** Null clears the choice. */
   setOwner(host: string, owner: string, account: string | null): Promise<void>;
   setRepo(host: string, owner: string, name: string, account: string | null): Promise<void>;
+  /** Clears every choice of an account. */
+  forget(account: string): Promise<void>;
 }
 
 /** The picks, and who hears of a change of one before its answer. */
@@ -43,6 +45,10 @@ export function heardPicks(picks: GitHubPicks): HeardPicks {
     },
     setRepo: async (...args) => {
       await picks.setRepo(...args);
+      tell();
+    },
+    forget: async (account) => {
+      await picks.forget(account);
       tell();
     },
     onChange: (listener) => {
@@ -75,5 +81,8 @@ export function memoryPicks(): GitHubPicks {
     all: async () => ({ owners: Object.fromEntries(owners), repos: Object.fromEntries(repos) }),
     setOwner: async (host, owner, account) => set(owners, ownerKey(host, owner), account),
     setRepo: async (host, owner, name, account) => set(repos, repoKey(host, owner, name), account),
+    forget: async (account) => {
+      for (const map of [owners, repos]) for (const [key, value] of map) if (value === account) map.delete(key);
+    },
   };
 }

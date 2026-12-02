@@ -35,6 +35,15 @@ describe("PgGitHubPicks", () => {
     expect((await picks.all()).repos).toEqual({});
   });
 
+  it("forgets every choice of one account, and no other's", async () => {
+    const picks = new PgGitHubPicks(db);
+    await picks.setOwner("github.com", "a", "x");
+    await picks.setRepo("github.com", "b", "c", "x");
+    await picks.setRepo("github.com", "b", "d", "y");
+    await picks.forget("x");
+    expect(await picks.all()).toEqual({ owners: {}, repos: { "github.com/b/d": "y" } });
+  });
+
   it("reverts and runs again", async () => {
     const runner = db.createQueryRunner();
     const migration = new AddGitHubPicks1795400000000();

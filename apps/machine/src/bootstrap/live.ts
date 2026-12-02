@@ -69,6 +69,12 @@ export function livePorts(credentials: ServiceCredentials, options: LiveOptions 
     if (!credential || (refused ? credential.problem !== null : credential.problem?.code !== "unauthorized")) return;
     void credentials.note(credential, { problem: refused ? { code: "unauthorized", message: `${GITHUB_HOST} refused the token` } : null }).catch((error: unknown) => console.warn(`credentials: what ${GITHUB_HOST} said of ${id} was not kept`, error));
   };
+  // Another user's token under an id: what was chosen for that id was chosen for somebody else, and is forgotten. A person chooses again.
+  credentials.onChange(async ({ id, kind, identityChanged }) => {
+    if (kind !== "github" || !identityChanged) return;
+    console.warn(`credentials: ${id} holds another GitHub user's token than before: the repositories chosen for it are chosen for none now`);
+    await picks.forget(id);
+  });
   const routed = new RoutedGitHub({
     store: accounts,
     picks,
