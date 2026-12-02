@@ -378,7 +378,9 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
           return { kind: "not_started", error: messageOf(error), rounds: round };
         }
         const wait = rerunWaitMs(failedOf(before));
-        const next = await settle(wait, before);
+        // Only the checks of the run that was re-run have to show up again on new links: a check of another source (code scanning, a status) stays on
+        // its old link whatever a re-run does, and waiting for it would hold the watch until its wait ran out.
+        const next = await settle(wait, before.filter((c) => runIdOf(c) === runId));
         const stoppedNext = stopped(next, wait);
         if (stoppedNext) return { kind: "stopped", result: stoppedNext };
         checks = (next as { checks: Check[] }).checks;

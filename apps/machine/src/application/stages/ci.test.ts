@@ -336,6 +336,21 @@ describe("ci_watch", () => {
     expect(String(result.detail?.note)).toContain("flake, re-run passed");
   });
 
+  it("does not wait for a red check a re-run cannot touch: only the re-run's own jobs have to show new links", async () => {
+    // Code scanning's check is red on an alert and is no job of the workflow run: re-running the run leaves it on its old link for good. Waiting
+    // for "nothing still red on its old link" would hold the watch until its wait ran out and ask a person about a CI that had long finished.
+    const scan = { name: "CodeQL", state: "FAILURE", link: "https://github.com/a/b/runs/9" } as Check;
+    const { run, context, github, sleeps } = setup({
+      polls: [[...checks(["lint", "FAILURE"]), scan], [...checks(["lint", "SUCCESS"]), scan]],
+      pack: pack({ verdict: "flake", summary: "network" }),
+      realSleepMs: 5,
+    });
+    const result = await run(context);
+    expect(github.rerunFailedJobs).toHaveBeenCalledTimes(1);
+    expect(String(result.detail?.reason ?? "")).not.toContain("did not settle");
+    expect(sleeps.length).toBeLessThan(10);
+  }, 3000);
+
   it("sends an investigator's flake that stays red after every re-run to a person with the escalation contract's fields, never to Build with nothing to fix", async () => {
     const { run, context, github } = setup({
       polls: [checks(["lint", "FAILURE"]), checks(["lint", "FAILURE"]), checks(["lint", "FAILURE"])],
