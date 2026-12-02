@@ -844,6 +844,13 @@ export interface TimelineEntry {
   tone: "normal" | "waiting" | "back";
   /** For a band: how long the wait was (so far, while it lasts). */
   waitMs?: number;
+  /** Only on `waiting_for_start` and `queued`: the place in the line of the tickets waiting for a slot, 1 being next, in the order they joined it. Known only for the wait that is still open; null otherwise (the events do not carry it, and a past place is not reconstructed). */
+  queuePosition?: number | null;
+}
+
+/** Who moved the card into a stage, and the verb phrase the page draws beside it: `how` reads "created by you", "moved by you", "your Approve, plan v2", "your Start". */
+export interface TimelineBy extends TimelineActor {
+  how: string;
 }
 
 /** One stage of the journey, in order; a move back shows the stage again. */
@@ -857,7 +864,9 @@ export interface TimelineStageView {
   /** How long this stage may run (its SLA), for the current one when a clock applies; else null. */
   limitMs: number | null;
   /** Who moved the card in: the creator for Intake. */
-  by: TimelineActor;
+  by: TimelineBy;
+  /** The one line the page draws under the stage ("4 criteria, 3h, 1 question · plan sent back once"), worked out from the stage's own entries; null when there is nothing to say. */
+  summary: string | null;
   waitingOnYouMs: number;
   /** In the `everything` view for every stage, in `stages` for the current one only; absent otherwise. */
   entries?: TimelineEntry[];

@@ -472,6 +472,14 @@ export class PgTaskStore implements TaskStore {
     return this.db.getRepository(StageRunEntity).find({ where: { taskId }, order: { startedAt: "ASC" } });
   }
 
+  async queuePosition(taskId: string): Promise<number | null> {
+    const [row] = (await this.db.query(
+      `select 1 + (select count(*) from tasks o where o.queued and (coalesce(o.queued_at, 'infinity'), o.updated_at) < (coalesce(t.queued_at, 'infinity'), t.updated_at)) as place from tasks t where t.id = $1 and t.queued`,
+      [taskId],
+    )) as { place: string }[];
+    return row ? Number(row.place) : null;
+  }
+
   async taskSpendUsd(taskId: string): Promise<number> {
     const [row] = (await this.db.query("select coalesce(sum(cost_usd), 0) as usd from stage_runs where task_id = $1", [taskId])) as { usd: string }[];
     return Number(row?.usd ?? 0);

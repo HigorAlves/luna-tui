@@ -214,6 +214,8 @@ export interface TaskStore {
   glanceRows(ids: readonly string[]): Promise<GlanceRows>;
   /** What the card's criteria, Build phase and Evidence Pack are read from, for every one of these tasks. */
   cardRows(ids: readonly string[]): Promise<CardRows>;
+  /** The task's place in the line for a slot, 1 being next, in the order the tickets joined it (`queued_at`, then `updated_at`); null when it is not queued. The claim also weighs a repo's load, so another ticket may pass it. */
+  queuePosition(taskId: string): Promise<number | null>;
   /** What the task's stage runs have cost so far, in USD. */
   taskSpendUsd(taskId: string): Promise<number>;
   /** Spend and worked time per task, for the tasks that have any run; one query for a whole list. */

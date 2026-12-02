@@ -39,7 +39,7 @@ const casesGateOf = <A extends Gate>(approvals: readonly A[]): A | null =>
   approvals.findLast((a) => a.kind === "awaiting_test_check") ?? approvals.findLast((a) => a.kind === "awaiting_approval" && Array.isArray(a.requested.cases)) ?? null;
 
 /** The plan's steps as the gate asks them (the plan document's `steps`, else the legacy `slices`). */
-const planStepsOf = (requested: Record<string, unknown>): TaskPlan["steps"] =>
+export const planStepsOf = (requested: Record<string, unknown>): TaskPlan["steps"] =>
   (Array.isArray(object(requested.plan)?.steps) ? (object(requested.plan)!.steps as unknown[]) : Array.isArray(requested.slices) ? requested.slices : []).flatMap((raw): TaskPlan["steps"] => {
     const step = object(raw);
     if (!step) return [];
@@ -50,6 +50,17 @@ const planStepsOf = (requested: Record<string, unknown>): TaskPlan["steps"] =>
       est_loc: typeof step.est_loc === "number" ? step.est_loc : 0,
     }];
   });
+
+/** The plan gates, oldest first: the ones that carry a plan (the conversation and archive outcomes carry none). */
+const planGatesOf = <A extends Gate>(approvals: readonly A[]): A[] => approvals.filter((a) => a.kind === "awaiting_approval" && a.requested.outcome === undefined && typeof a.requested.brief === "string");
+
+/** The version of the plan a gate asked about (plan v2): its own number, else its place among the plan gates; null for a gate that is no plan gate. */
+export function planVersionOf<A extends Gate>(approvals: readonly A[], gate: A): number | null {
+  const at = planGatesOf(approvals).indexOf(gate);
+  if (at < 0) return null;
+  const version = object(gate.requested.plan)?.version;
+  return typeof version === "number" ? version : at + 1;
+}
 
 export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
   const gate = planGateOf(approvals);
@@ -62,7 +73,6 @@ export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
   const scores = object(risk?.scores);
   const decided = gate.response;
   const approvers = strings(r.approvers).length > 0 ? strings(r.approvers) : strings(decided?.approvers).length > 0 ? strings(decided?.approvers) : text(decided?.approver) ? [text(decided?.approver)!] : [];
-  const planGates = approvals.filter((a) => a.kind === "awaiting_approval" && a.requested.outcome === undefined && typeof a.requested.brief === "string");
   return {
     brief: text(r.brief) ?? "",
     assumptions: strings(r.assumptions),
@@ -70,7 +80,7 @@ export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
     rollback: text(r.rollback) ?? text(document?.rollback),
     risk: risk && typeof risk.level === "string" ? { level: risk.level, scores: Object.fromEntries(Object.entries(scores ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === "number")) } : null,
     lane: text(r.lane),
-    version: typeof document?.version === "number" ? document.version : planGates.length,
+    version: planVersionOf(approvals, gate)!,
     flags: strings(r.flagged),
     approvers,
     council: council && typeof council.passed === "boolean" ? { passed: council.passed, rounds: typeof council.rounds === "number" ? council.rounds : 0 } : null,

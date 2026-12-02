@@ -1158,6 +1158,11 @@ export class Pipeline {
     return monthlyBudgetUsd === null ? null : { limitUsd: monthlyBudgetUsd, spentUsd: await this.repoSpentThisMonthUsd(repoPath) };
   }
 
+  /** Where the task stands in the line for a slot; null when it is not waiting for one. */
+  queuePosition(id: string): Promise<number | null> {
+    return this.store.queuePosition(id);
+  }
+
   async glance(id: string): Promise<TaskGlance> {
     return (await this.glances([id])).get(id)!;
   }

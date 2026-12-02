@@ -122,6 +122,28 @@ describe("GET /tasks/:id/timeline", () => {
     expect((await timeline(id, "?view=nothing")).status).toBe(400);
   });
 
+  it("gives each stage its line and the phrase for how the card came in", async () => {
+    const id = await journey();
+    const { body } = await timeline(id);
+    const stages = body.stages as Array<{ stage: string; summary: string | null; by: { name: string; how: string } }>;
+    expect(stages[0]).toMatchObject({ stage: "Intake", by: { how: "created by you" } });
+    expect(stages[0]!.summary).toMatch(/^Captured from /);
+    expect(stages.every((s) => s.summary === null || typeof s.summary === "string")).toBe(true);
+    expect(stages.map((s) => s.summary).join(" ")).toContain("plan sent back once");
+    expect(stages.every((s) => s.by.how.length > 0)).toBe(true);
+  });
+
+  it("puts a waiting ticket's place in the line on its open wait for a slot, in the order the tickets joined", async () => {
+    const [first, second] = [await w.ticket({ title: "first" }), await w.ticket({ title: "second" })];
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    await db.query("update tasks set state = 'triage', queued = true, created_at = $2, queued_at = $3 where id = $1", [first.id, ago(120), ago(100)]);
+    await db.query("update tasks set state = 'triage', queued = true, created_at = $2, queued_at = $3 where id = $1", [second.id, ago(120), ago(90)]);
+    const place = async (id: string) => entriesOf((await timeline(id, "?view=everything")).body).find((e) => e.kind === "waiting_for_start") as (Entry & { queuePosition: number | null }) | undefined;
+    expect(await place(first.id)).toMatchObject({ queuePosition: 1 });
+    expect(await place(second.id)).toMatchObject({ queuePosition: 2 });
+    expect((await timeline(second.id)).body.stages.at(-1).summary).toMatch(/2nd in the queue/);
+  });
+
   it("is a journey with only an Intake stage, and nothing lost, for a task never started", async () => {
     const t = await w.ticket({ title: "Idle" });
     const { body } = await timeline(t.id, "?view=everything");
