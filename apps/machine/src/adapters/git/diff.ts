@@ -4,7 +4,7 @@ import type { TaskDiff, TaskDiffFile } from "@hardness/contracts";
 
 import type { ExecResult } from "../process/exec.ts";
 import { at } from "./machine-repo.ts";
-import { BASE_REF, HOST_GIT } from "./worktree.ts";
+import { BASE_REF, HOST_GIT, isBranchName } from "./worktree.ts";
 
 export type GitExec = (command: string, args: string[]) => Promise<ExecResult>;
 
@@ -67,6 +67,13 @@ async function baseRef(exec: GitExec, worktreePath: string, repoPath: string | n
   if ((await work("rev-parse", "--verify", "--quiet", `${BASE_REF}^{commit}`)).code === 0) return BASE_REF;
   const origin = await work("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD");
   if (origin.code === 0 && origin.stdout.trim()) return origin.stdout.trim().replace(/^refs\/remotes\//, "");
+  // The repository's default branch as the card's own repository holds it (a fetch for a merge or a push brought it in): the same base the PR shows,
+  // where the repository's own HEAD may be a checkout that fell behind, and a branch that merged the default branch in would count all of it as its own.
+  if (repoPath) {
+    const named = await exec("git", [...HOST_GIT, "-C", repoPath, "symbolic-ref", "--quiet", "--short", "HEAD"]);
+    const name = named.code === 0 ? named.stdout.trim() : "";
+    if (isBranchName(name) && (await work("rev-parse", "--verify", "--quiet", `refs/remotes/origin/${name}^{commit}`)).code === 0) return `origin/${name}`;
+  }
   const main = await work("rev-parse", "--verify", "--quiet", "main");
   if (main.code === 0) return "main";
   if (!repoPath) return null;
