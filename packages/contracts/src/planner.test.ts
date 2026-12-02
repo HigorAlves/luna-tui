@@ -33,12 +33,19 @@ describe("the planner's bodies", () => {
     expect(PLANNER_FIELDS.view.parse({ name: "Mine", filter: { any: ["thing"] } })).toEqual({ name: "Mine", filter: { any: ["thing"] }, options: {} });
     expect(PLANNER_FIELDS.view.safeParse({ name: "Mine", filter: { big: "x".repeat(70_000) } }).success).toBe(false);
   });
+  it("hold a board order to a column, a project or none, and up to 2000 unique ids", () => {
+    const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    expect(PLANNER_FIELDS.board_order.parse({ column: "Build", ids: [id(1), id(2)] })).toEqual({ projectId: null, column: "Build", ids: [id(1), id(2)] });
+    expect(PLANNER_FIELDS.board_order.safeParse({ projectId: id(9), column: "Done", ids: [] }).success).toBe(true);
+    expect(PLANNER_FIELDS.board_order.safeParse({ column: "Ship", ids: Array.from({ length: 2000 }, (_, n) => id(n)) }).success).toBe(true);
+    for (const bad of [{ column: "Approved", ids: [] }, { column: "Build" }, { column: "Build", ids: ["x"] }, { column: "Build", ids: [id(1), id(1)] }, { column: "Build", ids: Array.from({ length: 2001 }, (_, n) => id(n)) }, { projectId: "p", column: "Build", ids: [] }, { column: "Build", ids: [], nope: 1 }]) expect(PLANNER_FIELDS.board_order.safeParse(bad).success).toBe(false);
+  });
   it("hold settings to a zone that exists, and fill the rest", () => {
     expect(PlannerSettings.parse({ timeZone: "America/Sao_Paulo" })).toMatchObject({ rollover: true, rollLimitDays: 14, workdayMinutes: 360 });
     expect(PlannerSettings.safeParse({ timeZone: "Mars/Olympus" }).success).toBe(false);
   });
   it("name every entity of the stream", () => {
-    expect(StreamEntity.options).toEqual(["project", "label", "template", "recurrence", "view", "day", "focus", "focus_block", "recipe", "comment", "subtask"]);
+    expect(StreamEntity.options).toEqual(["project", "label", "template", "recurrence", "view", "day", "focus", "focus_block", "board_order", "recipe", "comment", "subtask"]);
   });
 });
 

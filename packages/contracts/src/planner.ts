@@ -1,6 +1,7 @@
 // The planner in the backend (RFC 0015): a ticket's own plan fields, and the entities around it.
 import { z } from "zod";
 import { ENTITY_NAMES, type EntityName } from "./stream.ts";
+import { COLUMNS } from "./columns.ts";
 import { ClientData } from "./projects.ts";
 
 import { RepoAddress } from "./session.ts";
@@ -124,6 +125,12 @@ export const PLANNER_FIELDS = {
   day: z.strictObject({ plannedAt: z.iso.datetime({ offset: true }).nullable().default(null), shutDownAt: z.iso.datetime({ offset: true }).nullable().default(null) }),
   /** A block of time Luna plans on a day (RFC 0015, B9, Addendum 1): stored and streamed like the others, read by nothing on the machine. */
   focus_block: z.strictObject({ day: Day, startMinute: Minute, minutes: z.number().int().min(1).max(1440), taskId: z.uuid().nullable().default(null) }),
+  /** Luna's manual order of the cards of one board column, for a project or (`projectId: null`) for all: stored and streamed like the others, read by nothing on the machine. One live row per project and column. */
+  board_order: z.strictObject({
+    projectId: z.uuid().nullable().default(null),
+    column: z.enum(COLUMNS),
+    ids: z.array(z.uuid()).max(2000).refine((ids) => new Set(ids).size === ids.length, "names a card twice"),
+  }),
   /** A focus block of a ticket. Append only. */
   focus: z.strictObject({ taskId: z.uuid().nullable().default(null), day: Day, seconds: z.number().int().min(1).max(86_400), at: z.iso.datetime({ offset: true }) }),
   /** `luna-harness.json`'s fields. A pipeline run reads `start`, `phases` and `doneWhen` as text, and `model` as an engine where a pack allows it. */
@@ -140,7 +147,7 @@ export const PLANNER_FIELDS = {
   }),
 } as const;
 
-export const PlannerEntity = z.enum(["project", "label", "template", "recurrence", "view", "day", "focus", "focus_block", "recipe"]);
+export const PlannerEntity = z.enum(["project", "label", "template", "recurrence", "view", "day", "focus", "focus_block", "board_order", "recipe"]);
 export type PlannerEntity = z.infer<typeof PlannerEntity>;
 /** What the stream and `GET /planner/{entity}` name: the planner's entities, and a ticket's comments and subtasks. */
 export const StreamEntity = z.enum(ENTITY_NAMES);

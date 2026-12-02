@@ -48,6 +48,7 @@ import { AddInbox1795700000000 } from "./1795700000000-AddInbox.ts";
 import { AddJobs1795710000000 } from "./1795710000000-AddJobs.ts";
 import { AddEditedBySession1795800000000 } from "./1795800000000-AddEditedBySession.ts";
 import { AddProjectSettings1795900000000 } from "./1795900000000-AddProjectSettings.ts";
+import { AddBoardOrder1796100000000 } from "./1796100000000-AddBoardOrder.ts";
 
 export const MIGRATIONS: Function[] = [
   Init1792712166445,
@@ -99,4 +100,5 @@ export const MIGRATIONS: Function[] = [
   AddJobs1795710000000,
   AddEditedBySession1795800000000,
   AddProjectSettings1795900000000,
+  AddBoardOrder1796100000000,
 ];

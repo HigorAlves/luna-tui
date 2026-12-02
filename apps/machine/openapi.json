@@ -3132,6 +3132,7 @@
                   "day",
                   "focus",
                   "focus_block",
+                  "board_order",
                   "recipe",
                   "comment",
                   "subtask"
@@ -3176,6 +3177,7 @@
                   "day",
                   "focus",
                   "focus_block",
+                  "board_order",
                   "recipe",
                   "comment",
                   "subtask"
