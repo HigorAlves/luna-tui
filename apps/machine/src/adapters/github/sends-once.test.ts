@@ -37,8 +37,8 @@ const CALLS: Array<[string, (g: ReturnType<typeof createGitHub>) => Promise<unkn
   ["a comment", (g) => g.commentOnIssue("o/a", 1, "hi")],
   ["a review", (g) => g.postReview("o/a", 1, { event: "COMMENT", body: "b", comments: [] })],
   ["a thread reply (a GraphQL mutation)", (g) => g.replyToThread("o/a", "T1", "hi")],
-  ["a read", (g) => g.prMerged("o/a", 1)],
 ];
+const READ = (g: ReturnType<typeof createGitHub>) => g.prMerged("o/a", 1);
 
 describe.each(CALLS)("%s", (_name, run) => {
   it.each(TROUBLE)("goes out once when GitHub answers %s, and fails at once", { timeout: 4_000 }, async (_what, answer) => {
@@ -47,6 +47,40 @@ describe.each(CALLS)("%s", (_name, run) => {
     await expect(run(github)).rejects.toBeInstanceOf(GitHubError);
     expect(calls).toHaveLength(1);
     expect(Date.now() - started).toBeLessThan(3_000);
+  });
+});
+
+describe("a read (a GET)", () => {
+  it.each([["a 500", { status: 500 }], ["a 502", { status: 502 }], ["a 503", { status: 503 }], ["a connection that breaks", "reset"]] as Array<[string, Answer]>)("is asked once more after %s, at once, and answers what the second says", { timeout: 4_000 }, async (_what, answer) => {
+    let n = 0;
+    const { github, calls } = wire(() => (++n === 1 ? answer : { status: 200, body: { merged: true, state: "closed" } }));
+    expect(await READ(github)).toMatchObject({ merged: true });
+    expect(calls).toEqual(["GET /repos/o/a/pulls/1", "GET /repos/o/a/pulls/1"]);
+  });
+
+  it("is asked twice at most", { timeout: 4_000 }, async () => {
+    const { github, calls } = wire(() => ({ status: 502 }));
+    await expect(READ(github)).rejects.toBeInstanceOf(GitHubError);
+    expect(calls).toHaveLength(2);
+  });
+
+  it.each(TROUBLE.filter(([what]) => /rate|409|429/.test(what)))("is not asked again after %s", { timeout: 4_000 }, async (_what, answer) => {
+    const { github, calls } = wire(() => answer);
+    await expect(READ(github)).rejects.toBeInstanceOf(GitHubError);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("is not asked again once its pass has ended", { timeout: 4_000 }, async () => {
+    let alive = true;
+    const { github, calls } = wire(() => ((alive = false), { status: 502 }), { alive: () => alive });
+    await expect(READ(github)).rejects.toBeDefined();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("that got no answer in time is not asked again", { timeout: 4_000 }, async () => {
+    const { github, calls } = wire(() => "never", { timeoutMs: 50 });
+    await expect(READ(github)).rejects.toThrow(/no answer/);
+    expect(calls).toHaveLength(1);
   });
 });
 

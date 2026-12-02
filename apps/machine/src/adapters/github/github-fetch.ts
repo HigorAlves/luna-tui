@@ -2,6 +2,8 @@
 // - On the same host, a redirect means the name moved (a renamed or transferred repository). Followed without the token it would answer "not found" for a private
 //   repository, and "not found" reads as absent in many calls; followed with it, a call would write to a repository nobody named. So it fails as itself.
 // - To another host, a read is a file that lives elsewhere (a job's log, a release asset): followed as a new request with no credential. A write is never followed.
+// A read (a GET) that GitHub failed with a 5xx, or whose connection broke, is asked once more, at once: it changes nothing. A write never is, nor a read
+// that got no answer in time or was refused for the rate limit.
 // A call that waited its turn is looked at once more here, the last place before it goes out: a pass that ended meanwhile sends nothing.
 import { FencedError } from "../../application/fence.ts";
 
@@ -36,6 +38,23 @@ async function timed(run: (signal: AbortSignal) => Promise<Response>, ms: number
   }
 }
 
+/** GitHub's own failures, which a read may meet once and not twice. */
+const AGAIN = new Set([500, 502, 503, 504]);
+
+/** A read, asked a second time after a 5xx or a broken connection while its pass goes on; the second answer is the answer. */
+async function readAgainOnce(send: () => Promise<Response>, alive: () => boolean, given: AbortSignal | null | undefined): Promise<Response> {
+  let first: Response;
+  try {
+    first = await send();
+  } catch (error) {
+    // A connection that broke is a TypeError of fetch's; no answer in time, or a stop asked by the caller, is not asked again.
+    if (!(error instanceof TypeError) || given?.aborted || !alive()) throw error;
+    return send();
+  }
+  if (!AGAIN.has(first.status) || given?.aborted || !alive()) return first;
+  return send();
+}
+
 /** `doFetch` carries the token, to GitHub alone; `elsewhere` follows a read to another host, with no credential in the request. */
 export function githubFetch(doFetch: typeof fetch = fetch, elsewhere: typeof fetch = doFetch, { alive = () => true, timeoutMs }: GitHubFetchOptions = {}): typeof fetch {
   return async (input, init = {}) => {
@@ -43,7 +62,8 @@ export function githubFetch(doFetch: typeof fetch = fetch, elsewhere: typeof fet
     const method = (init.method ?? "GET").toUpperCase();
     if (!alive()) throw new FencedError();
     const ms = timeoutMs ?? (url.host === "uploads.github.com" ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
-    let response = await timed((signal) => doFetch(input, { ...init, redirect: "manual", signal }), ms, init.signal);
+    const send = () => timed((signal) => doFetch(input, { ...init, redirect: "manual", signal }), ms, init.signal);
+    let response = method === "GET" ? await readAgainOnce(send, alive, init.signal) : await send();
     if (!isRedirect(response.status)) return response;
     const locationOf = (from: URL, r: Response): URL | null => {
       const location = r.headers.get("location");
