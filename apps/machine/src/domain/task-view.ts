@@ -2,6 +2,7 @@
 // Pure and read-only: no pipeline decision reads any of it. Key names are the ones the plan gate's `requested` carries (`stages/plan.ts`).
 import {
   COLUMN_OF,
+  COMMENTS_FED_MAX,
   type Column,
   type EngineId,
   PACKS,
@@ -64,7 +65,14 @@ export function planVersionOf<A extends Gate>(approvals: readonly A[], gate: A):
   return typeof version === "number" ? version : at + 1;
 }
 
-export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
+/** The people's comments the plan was written with (at most what the stage reads) and the ones since: information only. */
+export function commentsAround(gate: { createdAt: Date }, comments: ReadonlyArray<{ author: string; at: string }>): { seen: number; since: number } {
+  const mine = comments.filter((c) => c.author === "person");
+  const before = mine.filter((c) => Date.parse(c.at) <= gate.createdAt.getTime()).length;
+  return { seen: Math.min(before, COMMENTS_FED_MAX), since: mine.length - before };
+}
+
+export function planViewOf(approvals: readonly ApprovalRow[], comments: ReadonlyArray<{ author: string; at: string }> = []): TaskPlan | null {
   const gate = planGateOf(approvals);
   if (!gate) return null;
   const r = gate.requested;
@@ -74,6 +82,7 @@ export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
   const council = object(r.council);
   const scores = object(risk?.scores);
   const decided = gate.response;
+  const around = commentsAround(gate, comments);
   const approvers = strings(r.approvers).length > 0 ? strings(r.approvers) : strings(decided?.approvers).length > 0 ? strings(decided?.approvers) : text(decided?.approver) ? [text(decided?.approver)!] : [];
   return {
     brief: text(r.brief) ?? "",
@@ -87,6 +96,8 @@ export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
     approvers,
     council: council && typeof council.passed === "boolean" ? { passed: council.passed, rounds: typeof council.rounds === "number" ? council.rounds : 0 } : null,
     state: gate.decision === null ? "waiting" : gate.decision === "approved" ? "approved" : "sent_back",
+    commentsSeen: around.seen,
+    commentsSince: around.since,
   };
 }
 

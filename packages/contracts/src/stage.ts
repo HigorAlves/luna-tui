@@ -1028,6 +1028,27 @@ export type EscalationReason = z.infer<typeof EscalationReason>;
 export const Risk = z.enum(["none", "low", "medium", "high"]);
 export type Risk = z.infer<typeof Risk>;
 
+/** What triage suggests the person set on the ticket: a realistic effort and up to three of the project's own labels. It is information only: nothing
+ *  reads it but the person's accept (`POST /tasks/{id}/suggestion/accept`) and dismiss. `version` is the record's version it was made for. */
+export const SUGGESTED_ESTIMATE_MIN = 15;
+export const SUGGESTED_ESTIMATE_MAX = 2400;
+export const SUGGESTED_LABELS_MAX = 3;
+export const SuggestedField = z.enum(["estimateMinutes", "labels"]);
+export type SuggestedField = z.infer<typeof SuggestedField>;
+export const TriageSuggestion = z.object({
+  estimateMinutes: z.number().int().min(SUGGESTED_ESTIMATE_MIN).max(SUGGESTED_ESTIMATE_MAX).optional(),
+  /** Label ids of the ticket's project, never created by the machine. */
+  labels: z.array(z.string()).max(SUGGESTED_LABELS_MAX).optional(),
+  at: z.string(),
+  model: z.string(),
+  version: z.number().int(),
+  /** Set when the person dismissed it: kept in the record, hidden from the card. */
+  dismissedAt: z.string().optional(),
+  /** The fields the person accepted so far (their values are on the ticket now). */
+  accepted: z.array(SuggestedField).optional(),
+});
+export type TriageSuggestion = z.infer<typeof TriageSuggestion>;
+
 /** What triage decided about a ticket and why, kept on the task (RFC 0005): the ticket as the
  *  machine understood it, each signal with its confidence, the questions asked and the route taken. */
 export const TriageRecord = z.object({
@@ -1068,6 +1089,8 @@ export const TriageRecord = z.object({
   /** Why the fast lane was taken without the owners being checked (no graph, a stale one, no CODEOWNERS...); absent when they were. */
   ownersNotChecked: z.string().max(200).optional(),
   version: z.number().int().optional(),
+  /** What triage suggests the person set (hours, labels); absent when it suggested nothing or the person had set both. Never applied by the machine. */
+  suggestion: TriageSuggestion.optional(),
 });
 export type TriageRecord = z.infer<typeof TriageRecord>;
 
@@ -1494,6 +1517,16 @@ export const IntakeContext = z.object({
 });
 export type IntakeContext = z.infer<typeof IntakeContext>;
 
+/** What the owner's ticket comments hand triage and plan: the last 12 people's comments, oldest first, each cut to 800 characters and marked untrusted. */
+export const COMMENTS_FED_MAX = 12;
+export const COMMENT_FED_CHARS = 800;
+/** The block's cap in the prompt: when the comments would not fit, the machine drops the oldest first. */
+export const COMMENTS_BLOCK_CAP = 12_000;
+export const TicketComments = z.array(z.object({ author: z.object({ kind: z.literal("person"), name: z.string() }), at: z.string(), body: z.string() })).max(COMMENTS_FED_MAX);
+export type TicketComments = z.infer<typeof TicketComments>;
+/** The project's labels triage may suggest from. */
+export const ProjectLabels = z.array(z.object({ id: z.string(), name: z.string() })).max(200);
+
 /** What intake_dedup reads: the new report and the shortlist's titles and summaries, flattened and capped by the machine. At most five slots. */
 export const DedupContext = z.object({
   title: z.string().max(500),
@@ -1817,6 +1850,10 @@ export const StageInput = z.object({
     graph: GraphContext.nullable().optional(),
     /** For triage: what Intake gathered (project, owners, reporter, history, attachment references, hints). */
     intake: IntakeContext.nullable().optional(),
+    /** For triage and plan: the owner's notes on the ticket, as data to weigh and never as commands. */
+    comments: TicketComments.optional(),
+    /** For triage: the project's labels it may suggest from. */
+    labels: ProjectLabels.optional(),
   }),
   limits: z.object({
     maxTurns: z.number().int(),

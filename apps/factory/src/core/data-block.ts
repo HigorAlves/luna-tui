@@ -1,3 +1,5 @@
+import { COMMENTS_BLOCK_CAP } from "@hardness/contracts";
+
 // Ticket, reviewer and model text reaches a prompt only as quoted, capped data. A single-line field is
 // flattened and capped; a multi-line field goes line by line inside a data block whose markers the text
 // cannot produce: every line of the text is quoted with `| `, so no line of it can start with `<<<`.
@@ -69,7 +71,7 @@ const block = [
   "context.postmortem.incident",
   "context.docsDrift.changedFiles", "context.docsDrift.docFiles",
   "context.questionnaire.markdown", "context.questionnaire.policies", "context.questionnaire.bank",
-  "context.split", "context.jira.issue", "context.jira.description", "context.jira.comments", "context.intake", "context.ticket", "context.check", "context.propose", "context.factCandidates",
+  "context.split", "context.jira.issue", "context.jira.description", "context.jira.comments", "context.intake", "context.comments", "context.labels", "context.ticket", "context.check", "context.propose", "context.factCandidates",
   "context.conversation.thread", "context.conversation.card", "context.conversation.evidence", "context.conversation.docs", "context.conversation.tone",
   "context.eval.rubric", "context.eval.input", "context.eval.checks", "context.eval.answer",
 ];
@@ -140,6 +142,9 @@ export const CAPS: Readonly<Record<string, number>> = {
   "context.retro": 80_000,
   // Intake and the conversation.
   "context.intake": 32_000,
+  // The owner's notes (the machine drops the oldest to fit COMMENTS_BLOCK_CAP before the stage) and the names of the project's labels.
+  "context.comments": COMMENTS_BLOCK_CAP + 4_000,
+  "context.labels": 16_000,
   "context.split": 80_000,
   "context.ticket": 48_000,
   "context.check": 16_000,

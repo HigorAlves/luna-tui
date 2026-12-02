@@ -48,7 +48,17 @@ describe("a task's plan", () => {
       approvers: ["ana"],
       council: { passed: true, rounds: 1 },
       state: "approved",
+      commentsSeen: 0,
+      commentsSince: 0,
     });
+  });
+
+  it("counts the people's comments the plan was written with and the ones since, information only", () => {
+    const comment = (minute: number, author = "person") => ({ author, at: at(minute).toISOString() });
+    const gates = [gate("awaiting_approval", planRequested, { createdAt: at(10) })];
+    const view = planViewOf(gates, [comment(1), comment(2, "machine"), comment(3), comment(11), comment(12), comment(13, "session")] as never);
+    expect([view?.commentsSeen, view?.commentsSince]).toEqual([2, 2]);
+    expect(planViewOf(gates, Array.from({ length: 20 }, (_, i) => comment(i % 9)) as never)).toMatchObject({ commentsSeen: 12, commentsSince: 0 });
   });
 
   it("reads the slices of a gate from before the plan document, and calls an open gate waiting and a sent back one sent_back", () => {

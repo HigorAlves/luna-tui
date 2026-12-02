@@ -7082,6 +7082,50 @@
               },
               "version": {
                 "type": "integer"
+              },
+              "suggestion": {
+                "type": "object",
+                "properties": {
+                  "estimateMinutes": {
+                    "type": "integer",
+                    "minimum": 15,
+                    "maximum": 2400
+                  },
+                  "labels": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 3
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer"
+                  },
+                  "dismissedAt": {
+                    "type": "string"
+                  },
+                  "accepted": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "estimateMinutes",
+                        "labels"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "at",
+                  "model",
+                  "version"
+                ]
               }
             },
             "required": [
@@ -13643,6 +13687,14 @@
               "approved",
               "sent_back"
             ]
+          },
+          "commentsSeen": {
+            "type": "integer",
+            "description": "The people's comments that existed when the plan was written, as many as the stage could read (at most 12)"
+          },
+          "commentsSince": {
+            "type": "integer",
+            "description": "The people's comments added since the plan was written: information only"
           }
         },
         "required": [
@@ -13656,7 +13708,9 @@
           "flags",
           "approvers",
           "council",
-          "state"
+          "state",
+          "commentsSeen",
+          "commentsSince"
         ],
         "description": "The latest plan gate, typed; null before there is one"
       },
@@ -14509,6 +14563,7 @@
               "cancelled",
               "session_taken",
               "session_reported",
+              "suggestion",
               "other"
             ]
           },
@@ -20674,6 +20729,20 @@
           "path",
           "message"
         ]
+      },
+      "SuggestionChoice": {
+        "type": "object",
+        "properties": {
+          "estimateMinutes": {
+            "type": "boolean",
+            "description": "Take the suggested hours"
+          },
+          "labels": {
+            "type": "boolean",
+            "description": "Take the suggested labels"
+          }
+        },
+        "additionalProperties": false
       },
       "PlannerItem": {
         "type": "object",
@@ -53550,6 +53619,227 @@
           },
           "428": {
             "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/suggestion/accept": {
+      "post": {
+        "operationId": "acceptTaskSuggestion",
+        "tags": [
+          "Planner"
+        ],
+        "summary": "Accept triage's suggested hours and labels",
+        "description": "Writes the chosen suggested values through the planner's own write, as the person, and marks them accepted in `record.suggestion.accepted`. A repeat changes nothing. 409 `already_set` when a person set that field (it is never overwritten), `not_suggested`, `suggestion_dismissed`, or `stale_seq` (a field changed after `If-Match`); 404 `no_suggestion`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The `seq` the edit was made on, a bare decimal. Without it: 428 `precondition_required`",
+              "example": "4182"
+            },
+            "required": false,
+            "description": "The `seq` the edit was made on, a bare decimal. Without it: 428 `precondition_required`",
+            "name": "if-match",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task after the accept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/suggestion/dismiss": {
+      "post": {
+        "operationId": "dismissTaskSuggestion",
+        "tags": [
+          "Planner"
+        ],
+        "summary": "Dismiss triage's suggestion",
+        "description": "Hides it: it stays in the record with `dismissedAt`. A repeat answers the same. A re-triage does not bring a dismissed suggestion back. 404 `no_suggestion`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The task after the dismissal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
             "content": {
               "application/json": {
                 "schema": {

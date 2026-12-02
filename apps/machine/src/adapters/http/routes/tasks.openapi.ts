@@ -155,6 +155,8 @@ export const TaskPlanSchema = z
     approvers: z.array(z.string()),
     council: z.object({ passed: z.boolean(), rounds: z.number().int() }).nullable(),
     state: z.enum(["waiting", "approved", "sent_back"]),
+    commentsSeen: z.number().int().openapi({ description: "The people's comments that existed when the plan was written, as many as the stage could read (at most 12)" }),
+    commentsSince: z.number().int().openapi({ description: "The people's comments added since the plan was written: information only" }),
   })
   .openapi("TaskPlan");
 expectSame<Same<z.infer<typeof TaskPlanSchema>, TaskPlan>>();

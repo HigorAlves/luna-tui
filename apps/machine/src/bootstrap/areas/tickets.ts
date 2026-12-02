@@ -20,6 +20,7 @@ import type { IdempotencyStore } from "../../application/idempotency.ts";
 import type { Pipeline, PipelineOptions } from "../../application/pipeline.ts";
 import { PlannerClock } from "../../application/planner-clock.ts";
 import { Planner } from "../../application/planner.ts";
+import { TicketHints } from "../../application/hints.ts";
 import { Recipes } from "../../application/recipes.ts";
 import { SessionPrs, type SessionPrReader } from "../../application/session-prs.ts";
 import { Sessions } from "../../application/sessions.ts";
@@ -47,6 +48,7 @@ export function ticketStores({ db, changes = noChangeLog(), settings = defaultPl
     changes,
     budgets: { store: budgets, monthStart: async (now: Date) => monthStartIn((await settings()).timeZone, now) },
     recipes,
+    hints: new TicketHints(planner, async (id) => (await tasks.planRows([id])).get(id) ?? null),
   } satisfies Partial<PipelineOptions>;
   return { tasks, planner, budgets, settings, pipelineOptions };
 }
@@ -109,7 +111,7 @@ export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prRead
   const prs = prReader ? new SessionPrs({ reader: prReader, held: async () => (prReady?.() === false ? [] : await pipeline.list()).filter((t) => t.state === "in_session"), sessions, changed: news.task, intervalMs: prIntervalMs }) : null;
   return {
     id: "tickets",
-    routes: createOpenApiRouter().route("/", plannerRoutes({ planner, pipeline, serialize })).route("/", boardRoutes({ pipeline, sessions, budgets, news, serialize, ...(idempotency ? { idempotency } : {}) })),
+    routes: createOpenApiRouter().route("/", plannerRoutes({ planner, pipeline, serialize, news })).route("/", boardRoutes({ pipeline, sessions, budgets, news, serialize, ...(idempotency ? { idempotency } : {}) })),
     loops: [
       addressed,
       { name: "planner clock", gate: "planner", start: () => clock.start(), stop: () => clock.stop(), settled: () => clock.settled() },

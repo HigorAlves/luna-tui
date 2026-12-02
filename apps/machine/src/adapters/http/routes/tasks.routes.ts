@@ -60,6 +60,7 @@ export function tasksRoutes(deps: RouteDeps) {
       pipeline.buildProgress(id),
     ]);
     const ship = (await shipView?.(id).catch(() => null)) ?? null;
+    const comments = (await new PgPlannerStore(db).list("comment", id)).rows.map(toComment);
     const tests = testsViewOf(approvals, stageRuns, reports);
     const defaults = (await policies?.for(task.repoPath).catch(() => null))?.engines ?? {};
     return c.json({
@@ -72,7 +73,7 @@ export function tasksRoutes(deps: RouteDeps) {
       buildProgress,
       ship,
       pr: localPr({ task, events, ship }),
-      plan: planViewOf(approvals),
+      plan: planViewOf(approvals, comments),
       tests,
       criteriaStatus: criteriaStatusOf(task, approvals, tests),
       questions: questionsViewOf(approvals, task.record ?? null),

@@ -3,7 +3,7 @@
 import { COLUMNS, COLUMN_OF, type Column, type Comment, type EntryKind, RUNNING, RUN_OR_GATE, type TaskState, type TimelineActor, type TimelineBy, type TimelineEntry, type TimelineStageView, WAITING_ON_USER, isTerminal } from "@hardness/contracts";
 
 import type { ApprovalRow, EventRow, StageRunRow, TaskRow } from "./task.ts";
-import { planGateOf, planStepsOf, planVersionOf } from "./task-view.ts";
+import { commentsAround, planGateOf, planStepsOf, planVersionOf } from "./task-view.ts";
 
 export interface TimelineInput {
   task: Pick<TaskRow, "state" | "createdAt" | "stateSince" | "updatedAt" | "source" | "jira">;
@@ -441,6 +441,15 @@ function entriesOf(input: TimelineInput, events: readonly EventRow[]): Array<Tim
         add(event, { actor: PERSON, kind: "plan_revised", text: `Revised the plan${fields.length ? `: ${fields.join(", ")}` : ""}` });
         break;
       }
+      case "record.suggestion_accepted": {
+        const fields = Array.isArray(p.fields) ? p.fields.filter((f): f is string => typeof f === "string") : [];
+        const named = fields.map((f) => (f === "estimateMinutes" ? "hours" : f));
+        add(event, { actor: PERSON, kind: "suggestion", text: `Accepted the suggested ${named.join(" and ") || "values"}` });
+        break;
+      }
+      case "record.suggestion_dismissed":
+        add(event, { actor: PERSON, kind: "suggestion", text: "Dismissed the suggestion" });
+        break;
       case "plan.auto_approved":
         add(event, { actor: SYSTEM, kind: "approved", text: "Approved the plan on its own: low risk and every check proceeded" });
         break;
@@ -656,6 +665,10 @@ function summaryOf(
     if (steps !== null) facts.push(`${plural(steps, "step", "steps")}${cases === null ? "" : `, ${plural(cases, "test scenario", "test scenarios")}`}`);
   }
   if (sentBack > 0) notes.push(`plan sent back ${times(sentBack)}`);
+  const planGate = column === "Plan" ? planGateOf(input.approvals) : null;
+  // Said while a person still has to answer the plan: afterwards the comments are no longer news to it.
+  const since = planGate && planGate.decision === null ? commentsAround(planGate, input.comments).since : 0;
+  if (since > 0) notes.push(`${plural(since, "comment", "comments")} since this plan`);
   if (column === "Plan" && stage.left?.payload.event === "approved") {
     const approved = howOf(input, stage.left, actorOfTransition(input, stage.left));
     notes.push(approved.charAt(0).toUpperCase() + approved.slice(1));

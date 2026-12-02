@@ -487,6 +487,19 @@ describe("the partition of the wall clock, whatever order the log is in", () => 
 });
 
 describe("the entries, in the design's words", () => {
+  it("shows a person's accept or dismiss of triage's suggestion, and says the comments since the plan", () => {
+    const w = world();
+    w.events.push(event(t(1520), "record.suggestion_accepted", { fields: ["estimateMinutes", "labels"], version: 1 }), event(t(1521), "record.suggestion_dismissed", { fields: [], version: 1 }));
+    w.comments = [...w.comments, { id: "c2", taskId: "t", author: "person", name: null, body: "one more thing", kind: "note", at: t(450).toISOString(), seq: 2 }, { id: "c3", taskId: "t", author: "machine", name: null, body: "x", kind: "status", at: t(451).toISOString(), seq: 3 }];
+    expect(journeyOf(w).stages.find((s) => s.stage === "Plan")?.summary ?? "").not.toContain("since this plan");
+    w.approvals[2] = { ...w.approvals[2]!, decision: null, decidedAt: null };
+    const j = journeyOf(w);
+    const entries = j.stages.flatMap((s) => s.entries ?? []);
+    expect(entries.find((e) => e.kind === "suggestion" && e.text.startsWith("Accepted"))).toMatchObject({ actor: { kind: "person" }, text: "Accepted the suggested hours and labels" });
+    expect(entries.find((e) => e.kind === "suggestion" && e.text.startsWith("Dismissed"))).toMatchObject({ actor: { kind: "person" }, text: "Dismissed the suggestion" });
+    expect(j.stages.find((s) => s.stage === "Plan")?.summary).toContain("2 comments since this plan");
+  });
+
   it("says what a revised plan changed, from the planner's own note and from a person's edit", () => {
     const w = world();
     w.events.push(

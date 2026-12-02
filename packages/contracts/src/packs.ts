@@ -188,6 +188,10 @@ export const TriageAnswer = z.object({
   reply: z.string().optional(),
   /** For `archive`. */
   archiveReason: z.enum(["duplicate", "out_of_scope", "stale", "not_actionable"]).optional(),
+  /** A realistic effort for ONE engineer, review included, in minutes (15 to 2400), grounded in the size bucket and the code map. Information only: the machine range-checks it and never fails the stage over it. */
+  suggestEstimateMinutes: z.number().optional().describe("Realistic effort in minutes (an integer, 15 to 2400) for ONE engineer, code review included, grounded in the size bucket above and the code you read. Omit it when you cannot tell."),
+  /** Up to three labels, chosen only from the project's labels the stage lists; the machine drops any other and never creates one. */
+  suggestLabels: z.array(z.string()).optional().describe("Up to 3 label ids chosen ONLY from the project labels listed in the prompt; omit when none fits. Any id not in the list is dropped."),
 });
 
 /** The planner's answer: the plan the one approval shows, built from triage's record. Every field but

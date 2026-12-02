@@ -1,6 +1,6 @@
 // Plain domain types for a task and everything attached to it. No TypeORM here — see
 // ../adapters/persistence/schemas.ts for the persistence mapping of these same shapes.
-import type { ArchiveReason, CardFields, ArtifactKind, EngineId, JiraLink, RunInfo, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskSource, TaskState, EvidencePack, TriageRecord, TaskExecution, TaskSession } from "@hardness/contracts";
+import type { ArchiveReason, CardFields, ArtifactKind, EngineId, JiraLink, RunInfo, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskSource, TaskState, EvidencePack, TriageRecord, TaskExecution, TaskSession, TicketComments } from "@hardness/contracts";
 
 import type { Retries } from "./transition.ts";
 
@@ -9,6 +9,13 @@ export interface Handoff {
   note: string | null;
   at: string;
   pending: boolean;
+}
+
+export interface TaskHints {
+  /** Already fed: people's comments only, cut, marked untrusted and within the budget. */
+  comments: TicketComments;
+  labels: Array<{ id: string; name: string }>;
+  set: { estimateMinutes: boolean; labels: boolean };
 }
 
 export interface TaskRow {
@@ -71,6 +78,8 @@ export interface TaskRow {
   editedBySession?: Record<string, string> | null;
   /** The ticket's recipe as its stages read it; put on the row a stage is handed, never stored. */
   recipe?: { name: string; text: string };
+  /** The planner side of the ticket as triage and plan read it: the comments on it, its project's labels, and what a person set; put on the row a stage is handed, never stored. */
+  hints?: TaskHints;
   /** The task's place in the change sequence (`task_seq`), bigint as pg returns it. */
   seq: string;
   /** The sequence number each column (and `gate`, the open approval) last changed at, by its Postgres name; a column never changed since the row was made is absent. Kept by the trigger. */

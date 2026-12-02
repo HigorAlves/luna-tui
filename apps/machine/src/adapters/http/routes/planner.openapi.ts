@@ -69,3 +69,21 @@ export const listSubtasksRoute = createRoute({ operationId: "listTaskSubtasks", 
 export const addSubtaskRoute = createRoute({ operationId: "addTaskSubtask", method: "post", path: "/tasks/{id}/subtasks", tags: TAGS, summary: "Add a subtask", description: "With no `order` it goes last.", request: { params: TaskIdParams, headers: KeyHeader.extend(ByHeader.shape), ...jsonBody(NewSubtaskInput) }, responses: { 201: jsonContent(SubtaskSchema, "The subtask"), ...errorResponses(400, 404, 409, 428) } });
 export const editSubtaskRoute = createRoute({ operationId: "editTaskSubtask", method: "patch", path: "/tasks/{id}/subtasks/{subtaskId}", tags: TAGS, summary: "Edit a subtask", request: { params: SubtaskParams, headers: IfMatchHeader.extend(ByHeader.shape), ...jsonBody(EditSubtaskInput) }, responses: { 200: jsonContent(SubtaskSchema, "The subtask after the edit"), ...errorResponses(400, 404, 409, 428) } });
 export const removeSubtaskRoute = createRoute({ operationId: "removeTaskSubtask", method: "delete", path: "/tasks/{id}/subtasks/{subtaskId}", tags: TAGS, summary: "Remove a subtask", request: { params: SubtaskParams, headers: ByHeader }, responses: { 204: { description: "Removed" }, ...errorResponses(404) } });
+
+export const SuggestionChoice = z.strictObject({ estimateMinutes: z.boolean().optional().openapi({ description: "Take the suggested hours" }), labels: z.boolean().optional().openapi({ description: "Take the suggested labels" }) }).openapi("SuggestionChoice");
+
+export const acceptSuggestionRoute = createRoute({
+  operationId: "acceptTaskSuggestion", method: "post", path: "/tasks/{id}/suggestion/accept", tags: TAGS,
+  summary: "Accept triage's suggested hours and labels",
+  description: "Writes the chosen suggested values through the planner's own write, as the person, and marks them accepted in `record.suggestion.accepted`. A repeat changes nothing. 409 `already_set` when a person set that field (it is never overwritten), `not_suggested`, `suggestion_dismissed`, or `stale_seq` (a field changed after `If-Match`); 404 `no_suggestion`.",
+  request: { params: TaskIdParams, headers: IfMatchHeader, ...jsonBody(SuggestionChoice) },
+  responses: { 200: jsonContent(TaskSchema, "The task after the accept"), ...errorResponses(400, 404, 409, 428) },
+});
+
+export const dismissSuggestionRoute = createRoute({
+  operationId: "dismissTaskSuggestion", method: "post", path: "/tasks/{id}/suggestion/dismiss", tags: TAGS,
+  summary: "Dismiss triage's suggestion",
+  description: "Hides it: it stays in the record with `dismissedAt`. A repeat answers the same. A re-triage does not bring a dismissed suggestion back. 404 `no_suggestion`.",
+  request: { params: TaskIdParams },
+  responses: { 200: jsonContent(TaskSchema, "The task after the dismissal"), ...errorResponses(404) },
+});

@@ -705,6 +705,12 @@ const retroText = (ship: StageInput["context"]["ship"]): string => {
   ].join("\n");
 };
 
+/** The owner's comments, oldest first: who, when, and the words (already marked untrusted by the machine). */
+const commentsText = (comments: StageInput["context"]["comments"]): string => (comments?.length ? comments.map((c) => `- ${c.author.name} (${c.at}): ${c.body.replace(/\s+/g, " ")}`).join("\n") : NONE);
+
+/** The labels a suggestion may name, one `id: name` a line. */
+const labelsText = (labels: StageInput["context"]["labels"]): string => (labels?.length ? labels.map((l) => `${l.id}: ${l.name.replace(/\s+/g, " ")}`).join("\n") : NONE);
+
 /** What Intake gathered as plain lines. It is a stranger's words: the section above it in the prompt says so. */
 function intakeText(intake: StageInput["context"]["intake"]): string {
   if (!intake) return NONE;
@@ -880,6 +886,8 @@ export function renderPromptReport({ pack, input, template, projectContext }: Re
     "{{context.testsCommit.files}}": input.context.testsCommit?.files.length ? input.context.testsCommit.files.map((f) => `- ${f}`).join("\n") : "",
     "{{context.graph}}": graphText(input.context.graph),
     "{{context.intake}}": intakeText(input.context.intake),
+    "{{context.comments}}": commentsText(input.context.comments),
+    "{{context.labels}}": labelsText(input.context.labels),
     "{{context.blastRadius}}": bullets(input.context.blastRadius),
     "{{context.coverage}}": coverageText(input.context.coverage),
     "{{context.ci}}": ciText(input.context.ci),

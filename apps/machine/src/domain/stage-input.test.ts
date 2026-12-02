@@ -667,3 +667,23 @@ describe("limitsFor: a card's size grows its stages' turns and time", () => {
     expect(scaled.limits).toEqual({ maxTurns: 160, timeoutMs: 60 * 60_000 });
   });
 });
+
+describe("the ticket's comments and the project's labels", () => {
+  const comment = (n: number) => ({ author: { kind: "person" as const, name: "Ana" }, body: `[untrusted: x] note ${n}`, at: `2026-12-01T00:0${n}:00.000Z` });
+  const hints = { comments: [comment(1), comment(3)], labels: [{ id: "l1", name: "Backend" }], set: { estimateMinutes: false, labels: false } };
+  const context = (stage: "triage" | "test_design" | "implementing", pack?: PackId, over: object = { hints }) => StageInput.parse(buildStageInput({ task: { ...task, ...over } as unknown as TaskRow, stage, ...(pack ? { pack } : {}), attempt: 1, approvals: [], priorFindings: [] })).context;
+
+  it("hands the comments to triage and the planners only, as fed", () => {
+    for (const ctx of [context("triage"), context("test_design", "plan"), context("test_design", "plan_fast")]) {
+      expect(ctx.comments?.map((c) => c.at)).toEqual(["2026-12-01T00:01:00.000Z", "2026-12-01T00:03:00.000Z"]);
+      expect(ctx.comments![0]!.body).toContain("untrusted");
+    }
+    for (const ctx of [context("implementing"), context("test_design"), context("implementing", "build_tests"), context("implementing", "verifying")]) expect(ctx.comments).toBeUndefined();
+  });
+  it("hands the project's labels to triage alone, and nothing for a ticket without hints", () => {
+    expect(context("triage").labels).toEqual([{ id: "l1", name: "Backend" }]);
+    expect(context("test_design", "plan").labels).toBeUndefined();
+    const bare = context("triage", undefined, {});
+    expect([bare.comments, bare.labels]).toEqual([undefined, undefined]);
+  });
+});

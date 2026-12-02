@@ -1,5 +1,7 @@
 // The planner's routes: its entities, a ticket's plan fields, its comments and its subtasks.
 import { type Planner, plannerEntity, streamEntity } from "../../../application/planner.ts";
+import type { PlannerNews } from "../../../application/entity-messages.ts";
+import { Suggestions } from "../../../application/suggestions.ts";
 import type { Pipeline } from "../../../application/pipeline.ts";
 import { edited } from "../edited-by.ts";
 import { withCurrent } from "../if-match.ts";
@@ -10,14 +12,16 @@ import { answerRefusals, requireIfMatch, requireKey } from "./preconditions.ts";
 
 export interface PlannerRouteDeps {
   planner: Planner;
-  pipeline: Pick<Pipeline, "get" | "noteSessionEdit" | "notePersonEdit">;
+  pipeline: Pick<Pipeline, "get" | "noteSessionEdit" | "notePersonEdit" | "settleSuggestion">;
   serialize: Serialize;
+  news: Pick<PlannerNews, "task">;
 }
 
-export function plannerRoutes({ planner, pipeline, serialize }: PlannerRouteDeps) {
+export function plannerRoutes({ planner, pipeline, serialize, news }: PlannerRouteDeps) {
   const app = createOpenApiRouter();
   answerRefusals(app);
   const task = async (id: string) => serialize(await pipeline.get(id));
+  const suggestions = new Suggestions({ pipeline, planner, plan: async (id) => task(id), changed: news.task });
 
   app.openapi(r.setPlanFieldsRoute, async (c) => {
     const id = taskId(c);
@@ -27,6 +31,18 @@ export function plannerRoutes({ planner, pipeline, serialize }: PlannerRouteDeps
     const reaches = (["recipeId", "projectId", "labels"] as const).filter((field) => fields[field] !== undefined);
     const set = () => planner.setPlan(id, fields, match);
     await withCurrent(() => task(id), () => (reaches.length > 0 ? edited(c, pipeline, id, reaches, set) : set()));
+    return c.json(await task(id), 200);
+  });
+
+  app.openapi(r.acceptSuggestionRoute, async (c) => {
+    const id = taskId(c);
+    const match = requireIfMatch(c);
+    await withCurrent(() => task(id), () => suggestions.accept(id, c.req.valid("json"), match));
+    return c.json(await task(id), 200);
+  });
+  app.openapi(r.dismissSuggestionRoute, async (c) => {
+    const id = taskId(c);
+    await suggestions.dismiss(id);
     return c.json(await task(id), 200);
   });
 

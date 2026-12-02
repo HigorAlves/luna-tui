@@ -758,6 +758,10 @@ export interface TaskPlan {
   council: { passed: boolean; rounds: number } | null;
   /** `waiting` while the gate is open, `approved`, or `sent_back` (a rejection too). */
   state: "waiting" | "approved" | "sent_back";
+  /** The people's comments that existed when this plan was written, as many as the plan stage could read (at most 12). */
+  commentsSeen: number;
+  /** The people's comments added since: information only, nothing is sent back by it. */
+  commentsSince: number;
 }
 
 /** One approved test case with its verdict. */
@@ -832,7 +836,7 @@ export interface TaskEngine {
 export const ENTRY_KINDS = [
   "captured", "linked_jira", "jira_moved", "run_started", "run_finished", "phase", "wrote_plan", "question_asked", "answered", "plan_ready", "plan_revised", "sent_back", "approved",
   "waiting_for_start", "waiting_on_you", "queued", "comment", "pr_opened", "checks_failed", "checks_passed", "merged", "escalated", "stopped", "resumed", "archived", "cancelled",
-  "session_taken", "session_reported", "other",
+  "session_taken", "session_reported", "suggestion", "other",
 ] as const;
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 

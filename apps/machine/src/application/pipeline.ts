@@ -8,13 +8,14 @@ import { trustOf } from "../domain/trust.ts";
 import { cardFactsOf } from "../domain/task-view.ts";
 import { z } from "zod";
 
-import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
+import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, type TriageSuggestion, type SuggestedField, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
 import type { RestartPolicy } from "../config.ts";
 import type { ShipGateProbe } from "./ship-gate-probe.ts";
 import { type BudgetStore, TODAY } from "./budget-store.ts";
 import type { ChangeLog } from "./changes.ts";
+import type { HintSource } from "./hints.ts";
 import type { RecipeSource } from "./recipes.ts";
 import { recipeStages, recipeText } from "../domain/recipe.ts";
 import { Refusal } from "./refusal.ts";
@@ -261,6 +262,8 @@ export interface PipelineOptions {
   budgets?: { store: BudgetStore; monthStart(now: Date): Promise<Date> };
   /** The recipe a ticket, or its project, names; absent, none does. */
   recipes?: RecipeSource;
+  /** What triage and plan read of the ticket: its comments, the labels that exist, what a person set. Absent, they read none. */
+  hints?: HintSource;
   /** The checkout of `host/owner/name`, and the address of a checkout; absent, neither is known. */
   checkoutOf?: (repo: string) => Promise<string | null>;
   repoOf?: (repoPath: string) => Promise<string | null>;
@@ -526,6 +529,7 @@ export class Pipeline {
   private readonly transientSleep: (ms: number, signal: AbortSignal) => Promise<void>;
   private readonly budgets: PipelineOptions["budgets"] | null;
   private readonly recipes: RecipeSource | null;
+  private readonly hints: HintSource | null;
   private readonly checkoutOf: (repo: string) => Promise<string | null>;
   private readonly repoOf: (repoPath: string) => Promise<string | null>;
   private readonly projectOf: (repo: string) => Promise<string | null>;
@@ -598,6 +602,7 @@ export class Pipeline {
     this.transientSleep = options.transientSleep ?? ((ms, signal) => wait(ms, signal));
     this.budgets = options.budgets ?? null;
     this.recipes = options.recipes ?? null;
+    this.hints = options.hints ?? null;
     this.checkoutOf = options.checkoutOf ?? (async () => null);
     this.repoOf = options.repoOf ?? (async () => null);
     this.projectOf = options.projectOf ?? (async () => null);
@@ -1566,6 +1571,24 @@ export class Pipeline {
       if (this.truth && recordId && Object.keys(label).length > 0) await this.truth.learned({ pack: "triage_signals", recordId, label, kind: "person", source: "record_edit", taskId: id });
     }
     return this.get(id);
+  }
+
+  /** The person's answer to triage's suggestion: the fields they took, or a dismissal. The suggestion stays in the record, marked; a repeat changes and logs nothing. */
+  async settleSuggestion(id: string, answer: { accepted: SuggestedField[] } | { dismissed: true }): Promise<TriageSuggestion> {
+    const { suggestion, changed } = await this.store.withTaskLock(id, async (task, tx) => {
+      const before = task.record?.suggestion;
+      if (!task.record || !before) throw new Refusal(404, "no_suggestion", `task ${id} has no suggestion from triage`);
+      if ("dismissed" in answer) {
+        if (before.dismissedAt) return { suggestion: before, changed: false };
+      } else if (before.dismissedAt) throw new Refusal(409, "suggestion_dismissed", "the suggestion was dismissed");
+      const accepted = "dismissed" in answer ? before.accepted : [...new Set([...(before.accepted ?? []), ...answer.accepted])];
+      const next = { ...before, ...(accepted ? { accepted } : {}), ...("dismissed" in answer ? { dismissedAt: new Date().toISOString() } : {}) };
+      if (JSON.stringify(next) === JSON.stringify(before)) return { suggestion: before, changed: false };
+      await tx.updateTask(id, { record: { ...task.record, suggestion: next } });
+      return { suggestion: next, changed: true };
+    });
+    if (changed) await this.log(id, "dismissed" in answer ? "record.suggestion_dismissed" : "record.suggestion_accepted", { fields: "dismissed" in answer ? [] : answer.accepted, version: suggestion.version });
+    return suggestion;
   }
 
   /** Replaces the scenarios on the open gate that carries them (the plan gate, or a legacy test check); everything else on the gate stays. */
@@ -2715,11 +2738,15 @@ export class Pipeline {
     return (await pickEngine(this.credentials, PACKS[pack], task.stages ?? null, engines ?? null, task.repoPath)).engine;
   }
 
-  /** The task as its stages read it: with its recipe's text, and the engine the recipe names under the task's own choices. */
-  private async equipped(task: TaskRow): Promise<TaskRow> {
+  /** The task as its stages read it: with its recipe's text, and the engine the recipe names under the task's own choices; and, when `reads` (the triage and plan stages), its comments, labels and what a person set. */
+  private async equipped(task: TaskRow, { reads = false }: { reads?: boolean } = {}): Promise<TaskRow> {
     const recipe = (await this.recipes?.of(task.id).catch((error: unknown) => (console.warn(`could not read the recipe of task ${task.id}`, error), null))) ?? null;
-    if (!recipe) return task;
-    return { ...task, recipe: { name: recipe.name, text: recipeText(recipe, task) }, stages: { ...recipeStages(recipe), ...task.stages } };
+    const hints = (reads ? await this.hints?.of(task.id).catch((error: unknown) => (console.warn(`could not read the comments of task ${task.id}`, error), null)) : null) ?? null;
+    return {
+      ...task,
+      ...(recipe ? { recipe: { name: recipe.name, text: recipeText(recipe, task) }, stages: { ...recipeStages(recipe), ...task.stages } } : {}),
+      ...(hints ? { hints } : {}),
+    };
   }
 
   /** Whose window `stage` would spend for `task`. A stage with no pack of its own counts as
@@ -4423,7 +4450,7 @@ export class Pipeline {
         const reason = `Build cannot start: missing ${entry.missing.join("; ")}`;
         result = { outcome: "escalated", detail: { escalation: "plan_wrong", reason, entryContract: entry.missing } };
       } else result = await this.runnerFor(stage)({
-        task: await this.equipped(task),
+        task: await this.equipped(task, { reads: stage === "triage" || stage === "test_design" }),
         stage,
         attempt,
         runId,
