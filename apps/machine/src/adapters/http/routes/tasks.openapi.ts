@@ -3,7 +3,7 @@
 import {
   AddFindingInput, AnswersInput, ArchiveInput, ArtifactKind, type Approval, type Artifact, type BuildProgress, CardEventName, ContextInput, DecisionInput, DedupAnswerInput, DismissFindingInput,
   EditCasesInput, EditPlanInput, EditRecordInput, EditStagesInput, EngineId, BudgetInput, EscalationReasonInput, EvidenceFeedbackInput, GateHoldInput, MergeCardInput, NewTaskInput, type ShipView, type StageRun, type TaskDetail,
-  type TaskDiff, type TaskDiffFile, type TaskEvent, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
+  type TaskDiff, type TaskDiffFile, ENTRY_KINDS, type TaskEngine, type TaskTimeline, type TimelineEntry, type TimelineStageView, type TaskEvent, type TaskPlan, type TaskPr, type TaskPrRef, type TaskPrView, type TaskProblem, type TaskQuestion, type TaskTests, type CriterionStatus, COLUMNS, PackId, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
@@ -28,6 +28,10 @@ export const StageRunSchema = z
     modelId: z.string().nullable(),
     sdkVersion: z.string().nullable(),
     fingerprint: z.string().nullable(),
+    effort: z.string().nullable(),
+    tokens: z.object({ input: z.number().int(), output: z.number().int() }).nullable(),
+    error: z.string().nullable(),
+    durationMs: z.number().int().nullable(),
     startedAt: z.string(),
     endedAt: z.string().nullable(),
   })
@@ -107,6 +111,112 @@ export const ShipViewSchema = z
   .openapi("ShipView");
 expectSame<Same<z.infer<typeof ShipViewSchema>, ShipView>>();
 
+export const TaskPrRefSchema = z
+  .object({
+    repo: z.string().openapi({ example: "acme/app" }),
+    number: z.number().int(),
+    url: z.string(),
+    state: z.enum(["open", "merged", "closed"]).nullable(),
+    headRef: z.string().nullable(),
+    baseRef: z.string().nullable(),
+  })
+  .openapi("TaskPrRef");
+expectSame<Same<z.infer<typeof TaskPrRefSchema>, TaskPrRef>>();
+
+export const TaskPrSchema = z
+  .object({
+    repo: z.string().openapi({ example: "acme/app" }),
+    number: z.number().int(),
+    url: z.string(),
+    state: z.enum(["open", "merged", "closed"]),
+    draft: z.boolean(),
+    headRef: z.string(),
+    baseRef: z.string(),
+    checks: z.object({ state: z.enum(["pending", "passing", "failing", "none"]), passed: z.number().int(), total: z.number().int(), failed: z.array(z.string()) }),
+    reviewDecision: z.enum(["approved", "changes_requested", "review_required", "none"]),
+    mergeable: z.enum(["mergeable", "conflicting", "unknown"]),
+    unresolvedThreads: z.number().int(),
+    autoMerge: z.boolean().nullable().openapi({ description: "Whether the machine may merge by itself, from the ship watch; null when none watches it" }),
+    fixRounds: z.number().int().nullable().openapi({ description: "The fixes after review so far, from the ship watch; null when none watches it" }),
+  })
+  .openapi("TaskPr");
+expectSame<Same<z.infer<typeof TaskPrSchema>, TaskPr>>();
+
+export const TaskPlanSchema = z
+  .object({
+    brief: z.string(),
+    assumptions: z.array(z.string()),
+    steps: z.array(z.object({ description: z.string(), files: z.array(z.string()), done_when: z.array(z.string()), est_loc: z.number() })),
+    rollback: z.string().nullable(),
+    risk: z.object({ level: z.string(), scores: z.record(z.string(), z.number()) }).nullable(),
+    lane: z.string().nullable(),
+    version: z.number().int(),
+    flags: z.array(z.string()),
+    approvers: z.array(z.string()),
+    council: z.object({ passed: z.boolean(), rounds: z.number().int() }).nullable(),
+    state: z.enum(["waiting", "approved", "sent_back"]),
+  })
+  .openapi("TaskPlan");
+expectSame<Same<z.infer<typeof TaskPlanSchema>, TaskPlan>>();
+
+const ColumnSchema = z.enum(COLUMNS);
+
+export const TaskTestsSchema = z
+  .object({
+    cases: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        criterion: z.string().nullable(),
+        type: z.enum(["happy", "edge", "failure"]),
+        layer: z.enum(["unit", "integration", "e2e"]).nullable(),
+        verdict: z.enum(["pass", "fail", "pending"]),
+        ranIn: ColumnSchema.nullable(),
+        artifacts: z.array(z.string()),
+      }),
+    ),
+    totals: z.object({ passed: z.number().int(), failed: z.number().int(), pending: z.number().int() }),
+    coverage: z.object({ added: z.number().int(), covered: z.number().int(), files: z.array(z.object({ path: z.string(), added: z.number().int(), covered: z.number().int() })) }).nullable(),
+    mutation: z.object({ score: z.number(), min: z.number() }).nullable(),
+  })
+  .openapi("TaskTests");
+expectSame<Same<z.infer<typeof TaskTestsSchema>, TaskTests>>();
+
+export const CriterionStatusSchema = z
+  .object({ text: z.string(), planned: z.boolean(), cases: z.number().int(), verdict: z.enum(["pass", "fail", "pending"]), passedIn: ColumnSchema.nullable() })
+  .openapi("CriterionStatus");
+expectSame<Same<z.infer<typeof CriterionStatusSchema>, CriterionStatus>>();
+
+export const TaskQuestionSchema = z
+  .object({ id: z.string(), text: z.string(), options: z.array(z.string()).optional(), answer: z.string().nullable(), answeredBy: z.string().nullable(), at: z.string(), open: z.boolean() })
+  .openapi("TaskQuestion");
+expectSame<Same<z.infer<typeof TaskQuestionSchema>, TaskQuestion>>();
+
+export const TaskEngineSchema = z
+  .object({ pack: PackId, stage: ColumnSchema, chosen: EngineId.nullable(), default: EngineId, ranOn: EngineId.nullable(), modelId: z.string().nullable(), effort: z.string().nullable(), runs: z.number().int(), costUsd: z.number(), turns: z.number().int() })
+  .openapi("TaskEngine");
+expectSame<Same<z.infer<typeof TaskEngineSchema>, TaskEngine>>();
+
+export const TaskProblemSchema = z.object({ code: z.string(), message: z.string() }).openapi("TaskProblem");
+expectSame<Same<z.infer<typeof TaskProblemSchema>, TaskProblem>>();
+
+export const TaskPrViewSchema = z.object({ pr: TaskPrSchema.nullable(), at: z.string().nullable(), problems: z.array(TaskProblemSchema) }).openapi("TaskPrView");
+expectSame<Same<z.infer<typeof TaskPrViewSchema>, TaskPrView>>();
+
+export const taskPrRoute = createRoute({
+  operationId: "getTaskPr",
+  method: "get",
+  path: "/tasks/{id}/pr",
+  tags: TAGS,
+  summary: "A task's pull request, live",
+  description:
+    "The facts of the task's pull request as GitHub says them now (merged and closed ones too), read lightly (its facts and whether it merged: no thread, review or file). " +
+    "It takes at most 4 s: then the last value held, with `at` (when its facts were read) and a `pr_stale` problem, else `pr: null` and a `pr_unreadable` problem (also when GitHub fails). Answers are kept per pull request for 45 s (open) or 5 minutes (merged, closed), one read at a time per pull request and four at once for the machine. " +
+    "The pull request is found as the detail's `pr` is; a task with none and a branch looks the branch up (kept, and skipped for a task that is over). Only github.com is read.",
+  request: { params: TaskIdParams },
+  responses: { 200: jsonContent(TaskPrViewSchema, "The pull request, or null and why"), ...errorResponses(404) },
+});
+
 export const TaskDetailSchema = z
   .object({
     task: TaskSchema,
@@ -117,9 +227,79 @@ export const TaskDetailSchema = z
     reports: TaskReports.optional(),
     buildProgress: BuildProgressSchema.nullable().optional(),
     ship: ShipViewSchema.nullable().optional(),
+    pr: TaskPrRefSchema.nullable().openapi({ description: "The task's pull request as the machine holds it (ship watch, session, last PR it opened); no call to GitHub: `GET /tasks/{id}/pr` has the live facts" }),
+    plan: TaskPlanSchema.nullable().openapi({ description: "The latest plan gate, typed; null before there is one" }),
+    tests: TaskTestsSchema,
+    criteriaStatus: z.array(CriterionStatusSchema),
+    questions: z.array(TaskQuestionSchema),
+    engines: z.array(TaskEngineSchema),
   })
   .openapi("TaskDetail");
 expectSame<Same<z.infer<typeof TaskDetailSchema>, TaskDetail>>();
+
+const TimelineActorSchema = z.object({ kind: z.enum(["person", "agent", "system"]), name: z.string(), engine: z.string().optional() });
+
+export const TimelineEntrySchema = z
+  .object({
+    id: z.string(),
+    at: z.string(),
+    actor: TimelineActorSchema,
+    kind: z.enum(ENTRY_KINDS),
+    text: z.string().openapi({ example: "Asked: \"Should a Stop count as Finished?\"" }),
+    quote: z.string().optional(),
+    tone: z.enum(["normal", "waiting", "back"]),
+    waitMs: z.number().int().optional(),
+  })
+  .openapi("TimelineEntry");
+expectSame<Same<z.infer<typeof TimelineEntrySchema>, TimelineEntry>>();
+
+export const TimelineStageSchema = z
+  .object({
+    stage: ColumnSchema,
+    start: z.string(),
+    end: z.string().nullable(),
+    durationMs: z.number().int(),
+    current: z.boolean(),
+    limitMs: z.number().int().nullable(),
+    by: TimelineActorSchema,
+    waitingOnYouMs: z.number().int(),
+    entries: z.array(TimelineEntrySchema).optional(),
+  })
+  .openapi("TimelineStage");
+expectSame<Same<z.infer<typeof TimelineStageSchema>, TimelineStageView>>();
+
+export const TaskTimelineSchema = z
+  .object({
+    since: z.string(),
+    totals: z.object({ agentsMs: z.number().int(), onYouMs: z.number().int(), waitingForStartMs: z.number().int(), notTriagedMs: z.number().int(), wallMs: z.number().int() }),
+    stages: z.array(TimelineStageSchema),
+    next: z.object({ stage: ColumnSchema, when: z.string() }).nullable(),
+    movesBack: z.number().int(),
+    nextCursor: z.string().nullable(),
+  })
+  .openapi("TaskTimeline");
+expectSame<Same<z.infer<typeof TaskTimelineSchema>, TaskTimeline>>();
+
+export const taskTimelineRoute = createRoute({
+  operationId: "getTaskTimeline",
+  method: "get",
+  path: "/tasks/{id}/timeline",
+  tags: TAGS,
+  summary: "A task's timeline",
+  description:
+    "The journey through the stages and how the wall-clock time was spent (`totals`: agents, you, waiting for a start, not yet triaged: they add up to `wallMs`), assembled from every event of the task (not the last 50), its gates, runs and comments. " +
+    "`view=stages` (default) lists the entries of the current stage; `everything` those of every stage. Entries are the newest `limit` (at most 200, default 100) before `before`, a `nextCursor` from an earlier answer; `nextCursor` is null when these are the first. " +
+    "Every event is an entry; a kind the page has no word for is `other`. The `text` is the machine's own wording.",
+  request: {
+    params: TaskIdParams,
+    query: z.object({
+      view: z.enum(["stages", "everything"]).default("stages"),
+      before: z.string().optional().openapi({ description: "A `nextCursor`: only the entries before it" }),
+      limit: z.coerce.number().int().min(1).max(200).default(100),
+    }),
+  },
+  responses: { 200: jsonContent(TaskTimelineSchema, "The timeline"), ...errorResponses(400, 404) },
+});
 
 export const TaskDiffFileSchema = z
   .object({ path: z.string(), status: z.enum(["A", "M", "D", "R"]), added: z.number(), removed: z.number() })

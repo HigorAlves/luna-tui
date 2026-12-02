@@ -74,6 +74,22 @@ describe("PrDesk.detail: one PR read now, for a client's PR tab", () => {
   });
 });
 
+describe("PrDesk.light: what a task page's live read costs", () => {
+  it("reads the PR's facts and whether it merged, and nothing else: no viewer, thread, review or file", async () => {
+    const github = fakeGitHub({ prFacts: async () => node(7), prMerged: async () => ({ merged: true, mergedSha: "abc", state: "closed", mergedAt: "2026-11-27T09:00:00Z" }) });
+    const got = await new PrDesk({ github, reposDir: "/r" }).light("o/a", 7);
+    expect(got).toMatchObject({ state: "merged", facts: { number: 7, headRef: "feat/7", baseRef: "main", host: "github.com" } });
+    expect(github.calls.map((c) => c[0]).sort()).toEqual(["prFacts", "prMerged"]);
+  });
+
+  it("is a closed PR that did not merge, and 404s one GitHub no longer shows", async () => {
+    const closed = fakeGitHub({ prFacts: async () => node(7), prMerged: async () => ({ merged: false, mergedSha: null, state: "closed", mergedAt: null }) });
+    expect((await new PrDesk({ github: closed, reposDir: "/r" }).light("o/a", 7)).state).toBe("closed");
+    const gone = fakeGitHub({ prFacts: async () => null, prMerged: async () => ({ merged: false, mergedSha: null, state: "open", mergedAt: null }) });
+    await expect(new PrDesk({ github: gone, reposDir: "/r" }).light("o/a", 9)).rejects.toBeInstanceOf(NoPullError);
+  });
+});
+
 describe("PrDesk: ready, lookup, search", () => {
   it("marks a draft ready and polls the inbox again", async () => {
     const polled: string[] = [];

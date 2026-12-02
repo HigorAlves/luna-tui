@@ -16,6 +16,7 @@ import { TaskNotFoundError } from "../../../application/pipeline.ts";
 import { taskStagesProblem } from "../../../domain/engine-choice.ts";
 import type { Task } from "@hardness/contracts";
 import type { AppDeps } from "../app.ts";
+import type { LivePr } from "../../../application/task-pr.ts";
 
 
 export const PING_EVERY_MS = 15_000;
@@ -123,4 +124,6 @@ export type RouteDeps = Omit<AppDeps, "credentials" | "engineBudgets" | "repoSig
   clock: () => Date;
   problemsOf?: AppDeps["problems"];
   serialize: Serialize;
+  /** The live pull request reads of the tasks (cached, limited): one for the machine. */
+  livePr: LivePr;
 };

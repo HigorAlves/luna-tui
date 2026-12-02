@@ -437,6 +437,15 @@ export interface Task extends CardFields, PlanFields {
   gate: TaskGate | null;
   /** Its number in its planner project (`<prefix>-<number>`); null with no project. Only the machine gives one, and never twice. */
   number: number | null;
+  /** `<prefix>-<number>` (LUNA-14); null without a project that has a prefix, or without a number. */
+  identifier: string | null;
+  /** The project `projectId` names; null with none. */
+  projectRef: ProjectRef | null;
+  /** The labels `labels` names, in the same order. */
+  labelRefs: LabelRef[];
+  commentCount: number;
+  subtaskCount: number;
+  subtasksDone: number;
   /** The repository as `host/owner/name`; null when the machine does not know it by one. */
   repo: string | null;
   execution: TaskExecution;
@@ -453,6 +462,26 @@ export interface Task extends CardFields, PlanFields {
   createdAt: string;
   updatedAt: string;
 }
+
+/** A task's project as a row of the board draws it. */
+export interface ProjectRef {
+  id: string;
+  name: string;
+  prefix: string | null;
+  hue: number;
+}
+
+/** A task's label as a row of the board draws it. */
+export interface LabelRef {
+  id: string;
+  name: string;
+  hue: number;
+}
+
+/** What a task's rows carry beside the planner fields: its project and labels as references, and its comment and subtask counts. */
+export type TaskRefs = Pick<Task, "projectRef" | "labelRefs" | "commentCount" | "subtaskCount" | "subtasksDone">;
+
+export const NO_REFS: TaskRefs = { projectRef: null, labelRefs: [], commentCount: 0, subtaskCount: 0, subtasksDone: 0 };
 
 /** The latest ended stage run on a task, as a snapshot carries it. */
 export interface TaskLastRun {
@@ -494,6 +523,14 @@ export interface StageRun {
   modelId: string | null;
   sdkVersion: string | null;
   fingerprint: string | null;
+  /** The effort the run ran at; recorded from the version that added it on, so null on older runs. */
+  effort: string | null;
+  /** What the runtime counted for the run (input and output, cached reads apart); null where it cannot, and on older runs. */
+  tokens: { input: number; output: number } | null;
+  /** The error text a failed run ended with (the `stage.finished` event's, kept so it outlives the event window); null when none. */
+  error: string | null;
+  /** How long the run took; null while it runs. */
+  durationMs: number | null;
   startedAt: string;
   endedAt: string | null;
 }
@@ -613,6 +650,207 @@ export interface ShipView {
   at: string | null;
 }
 
+/** Something a read could not do, said beside the field it left empty (`pr: null`): a code and a sentence, as a project's `problems` are. */
+export interface TaskProblem {
+  code: string;
+  message: string;
+}
+
+/** The pull request a task holds as far as the machine knows locally (the ship watch, the session, the last PR it opened): the detail makes no call to GitHub. `state` is what the log says (null when it says none); the live facts are `GET /tasks/:id/pr`. */
+export interface TaskPrRef {
+  /** `owner/name` on github.com */
+  repo: string;
+  number: number;
+  url: string;
+  state: "open" | "merged" | "closed" | null;
+  /** The task's branch; null when it has none. */
+  headRef: string | null;
+  /** Not known locally. */
+  baseRef: string | null;
+}
+
+/** `GET /tasks/:id/pr`: the live facts of the task's pull request (merged and closed ones too), or null and a problem. */
+export interface TaskPrView {
+  pr: TaskPr | null;
+  /** When the facts were read (ISO); null with no pull request. A `pr_stale` problem says it is an older read than the one asked for. */
+  at: string | null;
+  problems: TaskProblem[];
+}
+
+/** The task's pull request as GitHub says it, read lightly (its facts and whether it merged), merged and closed ones too. */
+export interface TaskPr {
+  /** `owner/name` */
+  repo: string;
+  number: number;
+  url: string;
+  state: "open" | "merged" | "closed";
+  draft: boolean;
+  headRef: string;
+  baseRef: string;
+  /** `failed` names the checks that are red. */
+  checks: { state: "pending" | "passing" | "failing" | "none"; passed: number; total: number; failed: string[] };
+  reviewDecision: "approved" | "changes_requested" | "review_required" | "none";
+  mergeable: "mergeable" | "conflicting" | "unknown";
+  unresolvedThreads: number;
+  /** Whether the machine may merge by itself, from the ship watch; null when none watches it. */
+  autoMerge: boolean | null;
+  /** The fixes after review so far, from the ship watch; null when none watches it. */
+  fixRounds: number | null;
+}
+
+/** The latest plan gate, read into its own fields (what `approvals[].requested` holds for the plan stage). */
+export interface TaskPlan {
+  brief: string;
+  assumptions: string[];
+  steps: Array<{ description: string; files: string[]; done_when: string[]; est_loc: number }>;
+  rollback: string | null;
+  /** The plan's risk: its level and the scores behind it; null on a plan written before risk was scored. */
+  risk: { level: string; scores: Record<string, number> } | null;
+  /** `fast` or `plan`; null on a plan from before the lanes. */
+  lane: string | null;
+  /** The Plan's own version: it rises with each planner run and each edit. */
+  version: number;
+  /** What the plan stage flagged for a person (`triage.council`, a failing check, ...). */
+  flags: string[];
+  /** Who approved so far. */
+  approvers: string[];
+  /** The plan council's result; null when it did not review. */
+  council: { passed: boolean; rounds: number } | null;
+  /** `waiting` while the gate is open, `approved`, or `sent_back` (a rejection too). */
+  state: "waiting" | "approved" | "sent_back";
+}
+
+/** One approved test case with its verdict. */
+export interface TaskTestCase {
+  id: string;
+  title: string;
+  /** The criterion it proves, as text; null for a case tied to none. */
+  criterion: string | null;
+  type: "happy" | "edge" | "failure";
+  layer: "unit" | "integration" | "e2e" | null;
+  verdict: "pass" | "fail" | "pending";
+  /** The stage that judged it (Verify); null while pending. */
+  ranIn: Column | null;
+  /** Files of its run (names in the run's folder), from the Verify report. */
+  artifacts: string[];
+}
+
+/** The cases and their verdicts: the approved cases, each matched by title with the latest Verify run that reported verdicts. */
+export interface TaskTests {
+  cases: TaskTestCase[];
+  totals: { passed: number; failed: number; pending: number };
+  /** Of the lines the change added; null until Verify reported it. */
+  coverage: { added: number; covered: number; files: Array<{ path: string; added: number; covered: number }> } | null;
+  /** The mutation score against the repository's minimum; null when it did not run. */
+  mutation: { score: number; min: number } | null;
+}
+
+/** One acceptance criterion: the plan's first, then the ticket's own that the plan dropped. */
+export interface CriterionStatus {
+  text: string;
+  /** The plan names it. */
+  planned: boolean;
+  /** How many cases prove it. */
+  cases: number;
+  /** `fail` when a case fails; `pass` when it has cases and every one passes; else `pending`. */
+  verdict: "pass" | "fail" | "pending";
+  passedIn: Column | null;
+}
+
+/** A question asked of the person (or settled by the council). */
+export interface TaskQuestion {
+  /** Stable: the gate's id and the question's place in it (`<approval>#<n>`), or `record#<n>` for one only the triage record kept. */
+  id: string;
+  text: string;
+  options?: string[];
+  answer: string | null;
+  /** `you`, `machine` (answered by the clock) or `council`; null while open. */
+  answeredBy: string | null;
+  /** When it was asked. */
+  at: string;
+  open: boolean;
+}
+
+/** One pack that ran in the task or that the task names an engine for. */
+export interface TaskEngine {
+  pack: PackId;
+  stage: Column;
+  /** The task's own choice for the pack (`PATCH /tasks/:id/stages`); null when it has none. */
+  chosen: EngineId | null;
+  /** What the pack runs on unless the task says: the repo's luna.yaml, else the pack's own. */
+  default: EngineId;
+  /** What its latest run started on. */
+  ranOn: EngineId | null;
+  modelId: string | null;
+  effort: string | null;
+  runs: number;
+  costUsd: number;
+  turns: number;
+}
+
+/** What an entry of the timeline is. `waiting_on_you` is a band (`waitMs`), as `waiting_for_start` is; `other` is any event the page has no word for. */
+export const ENTRY_KINDS = [
+  "captured", "linked_jira", "jira_moved", "run_started", "run_finished", "phase", "wrote_plan", "question_asked", "answered", "plan_ready", "plan_revised", "sent_back", "approved",
+  "waiting_for_start", "waiting_on_you", "queued", "comment", "pr_opened", "checks_failed", "checks_passed", "merged", "escalated", "stopped", "resumed", "archived", "cancelled",
+  "session_taken", "session_reported", "other",
+] as const;
+export type EntryKind = (typeof ENTRY_KINDS)[number];
+
+export interface TimelineActor {
+  kind: "person" | "agent" | "system";
+  /** `you` for the person, the agent's product (`Claude Code`), `Luna` or the service for the machine. */
+  name: string;
+  /** The engine an agent ran on. */
+  engine?: string;
+}
+
+export interface TimelineEntry {
+  /** Stable: `e<event>`, `w<approval>` (a wait on you), `q<event>` (a wait for a slot), `c<comment>`. */
+  id: string;
+  at: string;
+  actor: TimelineActor;
+  kind: EntryKind;
+  /** The machine's own wording; the client does not re-describe an entry. */
+  text: string;
+  /** Someone's words the entry carries (a question, a reason, an error, a comment), one line, cut. */
+  quote?: string;
+  /** `waiting` for a band, `back` for a plan sent back. */
+  tone: "normal" | "waiting" | "back";
+  /** For a band: how long the wait was (so far, while it lasts). */
+  waitMs?: number;
+}
+
+/** One stage of the journey, in order; a move back shows the stage again. */
+export interface TimelineStageView {
+  stage: Column;
+  start: string;
+  /** Null for the stage the task is in. */
+  end: string | null;
+  durationMs: number;
+  current: boolean;
+  /** How long this stage may run (its SLA), for the current one when a clock applies; else null. */
+  limitMs: number | null;
+  /** Who moved the card in: the creator for Intake. */
+  by: TimelineActor;
+  waitingOnYouMs: number;
+  /** In the `everything` view for every stage, in `stages` for the current one only; absent otherwise. */
+  entries?: TimelineEntry[];
+}
+
+/** `GET /tasks/:id/timeline` */
+export interface TaskTimeline {
+  since: string;
+  /** Wall-clock: nights and weekends count. The four add up to `wallMs`. */
+  totals: { agentsMs: number; onYouMs: number; waitingForStartMs: number; notTriagedMs: number; wallMs: number };
+  stages: TimelineStageView[];
+  /** The stage that follows, and what it waits for; null at the end. */
+  next: { stage: Column; when: string } | null;
+  /** How many times the card went back to an earlier stage (a plan sent back is not one). */
+  movesBack: number;
+  /** Pass it as `before` for the entries before these; null when these are the first. */
+  nextCursor: string | null;
+}
+
 /** `GET /tasks/:id` */
 export interface TaskDetail {
   task: Task;
@@ -626,6 +864,14 @@ export interface TaskDetail {
   buildProgress?: BuildProgress | null;
   /** The watched PR's checklist and clocks; null for a card with no ship cursor. */
   ship?: ShipView | null;
+  /** The task's pull request as the machine holds it (the ship watch, the session, the last PR it opened); null when none. No GitHub call: `GET /tasks/:id/pr` has the live facts. */
+  pr: TaskPrRef | null;
+  /** The latest plan gate, typed; null before there is one. */
+  plan: TaskPlan | null;
+  tests: TaskTests;
+  criteriaStatus: CriterionStatus[];
+  questions: TaskQuestion[];
+  engines: TaskEngine[];
 }
 
 /**

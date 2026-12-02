@@ -1,7 +1,7 @@
 // Everything Pipeline needs from storage. Every method here is plain CRUD except
 // `withTaskLock`, whose Postgres implementation takes a row lock inside a transaction —
 // the one seam where the transition engine's correctness depends on the storage layer.
-import type { CardFields, EngineId, EntityName, JiraLink, PlanFields, PlanFieldsInput, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskState, EvidencePack, TriageRecord } from "@hardness/contracts";
+import type { CardFields, EngineId, EntityName, JiraLink, PlanFields, PlanFieldsInput, StageEngines, StageRunCase, TaskClassification, TaskRefs, TaskRoute, TaskState, EvidencePack, TriageRecord } from "@hardness/contracts";
 
 import type { ApprovalRow, ArtifactRow, Decision, EventRow, StageRunRow, StageRunStatus, TaskRow } from "../domain/task.ts";
 
@@ -66,6 +66,9 @@ export interface UpdateStageRunInput {
   modelId?: string;
   sdkVersion?: string;
   fingerprint?: string;
+  effort?: string;
+  tokens?: { input: number; output: number } | null;
+  error?: string | null;
   /** Marks the run as ended now (`clock_timestamp()` on Postgres — not a value the caller computes). */
   ended: true;
 }
@@ -154,6 +157,8 @@ export interface TaskStore {
   createBatch(rows: readonly BatchRow[]): Promise<Array<{ task: TaskRow; created: boolean }>>;
   /** The planner's fields of each task. */
   planRows(ids: readonly string[]): Promise<Map<string, PlanFields>>;
+  /** Each task's project and labels as references, and its comment and subtask counts: three queries for a whole list. */
+  refRows(ids: readonly string[]): Promise<Map<string, TaskRefs>>;
   /** The task made under `key` by `createTaskOnce`, or null. */
   taskByKey(key: string): Promise<TaskRow | null>;
   listTasks(): Promise<TaskRow[]>;

@@ -1,7 +1,7 @@
 // What a client asks of one PR on demand, beside the inbox the poller keeps: its detail for a PR
 // tab, Ready for review, the open PR of a branch, a search for mentions, and a local branch pushed
 // with its PR opened. Every call is a person's click in the client; nothing here runs by itself.
-import { type IssueHit, type IssueKind, type OpenBranchInput, type OpenPrInput, type PrDetail, type PrLink, isSafeBranch } from "@hardness/contracts";
+import { type IssueHit, type IssueKind, type OpenBranchInput, type OpenPrInput, type PrDetail, type PrFacts, type PrLink, isSafeBranch } from "@hardness/contracts";
 import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -59,6 +59,8 @@ export interface PrDeskOptions {
 /** The port the HTTP routes call; the class and a test fake both fit. */
 export interface PrDeskPort {
   detail(repo: string, number: number): Promise<PrDetail>;
+  /** The PR's facts and whether it merged, and nothing else (no thread, review or file): what a task page's live read costs. */
+  light(repo: string, number: number): Promise<{ state: "open" | "merged" | "closed"; facts: PrFacts }>;
   ready(repo: string, number: number): Promise<void>;
   lookup(repo: string, branch: string): Promise<PrLink | null>;
   search(repo: string, kind: IssueKind, query: string): Promise<IssueHit[]>;
@@ -125,6 +127,18 @@ export class PrDesk implements PrDeskPort {
       reviews: reviews.map((r) => ({ author: r.author, state: r.state, at: r.at })),
       files: files.map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions, ...(f.previousPath ? { previousPath: f.previousPath } : {}) })),
     };
+  }
+
+  async light(repo: string, number: number): Promise<{ state: "open" | "merged" | "closed"; facts: PrFacts }> {
+    const { github } = this.options;
+    const gone = (error: unknown): null => {
+      if (error instanceof GitHubError && error.graphqlType === "NOT_FOUND") return null;
+      throw error;
+    };
+    const [node, merged] = await Promise.all([github.prFacts(repo, number).catch(gone), github.prMerged(repo, number)]);
+    if (!node) throw new NoPullError(repo, number);
+    // Whose review is asked is not read here: no viewer call.
+    return { state: merged.merged ? "merged" : merged.state, facts: { ...fromGraphQl(node, repo, "", []), host: GITHUB_HOST } };
   }
 
   async ready(repo: string, number: number): Promise<void> {

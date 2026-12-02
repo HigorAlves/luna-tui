@@ -49,6 +49,7 @@ import { AddJobs1795710000000 } from "./1795710000000-AddJobs.ts";
 import { AddEditedBySession1795800000000 } from "./1795800000000-AddEditedBySession.ts";
 import { AddProjectSettings1795900000000 } from "./1795900000000-AddProjectSettings.ts";
 import { AddBoardOrder1796100000000 } from "./1796100000000-AddBoardOrder.ts";
+import { AddRunEffortTokensError1796200000000 } from "./1796200000000-AddRunEffortTokensError.ts";
 
 export const MIGRATIONS: Function[] = [
   Init1792712166445,
@@ -101,4 +102,5 @@ export const MIGRATIONS: Function[] = [
   AddEditedBySession1795800000000,
   AddProjectSettings1795900000000,
   AddBoardOrder1796100000000,
+  AddRunEffortTokensError1796200000000,
 ];

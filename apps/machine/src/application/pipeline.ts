@@ -7,7 +7,7 @@ import { looksLikeTestPath } from "../domain/locked-files.ts";
 import { trustOf } from "../domain/trust.ts";
 import { z } from "zod";
 
-import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
+import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
 import type { RestartPolicy } from "../config.ts";
@@ -20,8 +20,8 @@ import { Refusal } from "./refusal.ts";
 import type { BatchRow, NewTaskRow, StreamChange, TaskStore, TaskTx } from "./task-store.ts";
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
-import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
-import { type LunaConfig, NO_PLAN, PLAN_FIELDS, type PlanFields, type PlanFieldsInput, type TaskHold } from "@hardness/contracts";
+import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runErrorText, wellFormedText, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
+import { type LunaConfig, NO_PLAN, NO_REFS, PLAN_FIELDS, type PlanFields, type PlanFieldsInput, type TaskHold } from "@hardness/contracts";
 import { type BudgetInput, type CardFields, type TaskBudget, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
 import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.ts";
 import { type DedupAnswer, checkDuplicates } from "./intake-dedup.ts";
@@ -123,7 +123,7 @@ export function orderHash(order: NewTask & Record<string, unknown>): string {
 }
 
 /** What a task snapshot says about its last stage run and its gate. */
-export type TaskGlance = Pick<Task, "lastRun" | "gate" | "hold"> & { plan: PlanFields };
+export type TaskGlance = Pick<Task, "lastRun" | "gate" | "hold"> & { plan: PlanFields; refs: TaskRefs };
 
 /** The card is not waiting at Intake's context gate, so there is nothing to give it. */
 export class NoContextGateError extends Error {
@@ -1084,10 +1084,10 @@ export class Pipeline {
   }
 
   /** What one task has spent, and how long its runs took. */
-  /** Each task's `lastRun` and `gate`, for its snapshot; two queries for a whole list. */
+  /** Each task's `lastRun`, `gate`, plan fields and references (project, labels, counts), for its snapshot: a fixed number of queries for a whole list. */
   async glances(ids: readonly string[]): Promise<Map<string, TaskGlance>> {
-    const [{ runs, gates, queued }, plans] = await Promise.all([this.store.glanceRows(ids), this.store.planRows(ids)]);
-    const out = new Map<string, TaskGlance>(ids.map((id) => [id, { lastRun: null, gate: null, hold: null, plan: plans.get(id) ?? NO_PLAN }]));
+    const [{ runs, gates, queued }, plans, refs] = await Promise.all([this.store.glanceRows(ids), this.store.planRows(ids), this.store.refRows(ids)]);
+    const out = new Map<string, TaskGlance>(ids.map((id) => [id, { lastRun: null, gate: null, hold: null, plan: plans.get(id) ?? NO_PLAN, refs: refs.get(id) ?? NO_REFS }]));
     for (const run of runs) {
       out.get(run.taskId)!.lastRun = { stage: run.stage, engine: run.engine, outcome: run.outcome ?? run.status, summary: runSummary(run.finished), at: run.endedAt.toISOString() };
     }
@@ -4440,6 +4440,12 @@ export class Pipeline {
           ? "failed"
           : "passed";
     const outcome = result.rateLimited ? "rate_limited" : result.outcome;
+    // The error a result carries in its detail goes into the finish row too: not cut (the replan reads the tail of it), but fit for Postgres.
+    if (typeof result.detail?.error === "string") result = { ...result, detail: { ...result.detail, error: wellFormedText(result.detail.error) } };
+    const runError = (() => {
+      const text = error ?? (typeof result.detail?.error === "string" ? result.detail.error : null);
+      return text === null ? null : runErrorText(text);
+    })();
     await this.store.updateStageRun(runId, {
       status,
       outcome,
@@ -4451,6 +4457,8 @@ export class Pipeline {
       transcriptPath: result.run?.transcriptPath ?? null,
       outputCommit: result.run?.outputCommit ?? null,
       ...(result.usage ? { turns: result.usage.turns, costUsd: result.usage.costUsd?.toString() ?? null } : {}),
+      ...(result.usage?.tokens ? { tokens: { input: result.usage.tokens.input, output: result.usage.tokens.output } } : {}),
+      ...(runError !== null ? { error: runError } : {}),
       ...(stage === "verifying" ? { cases: casesOf(result.detail) } : {}),
       ...runFacts(result.run?.info),
     });
@@ -4461,7 +4469,7 @@ export class Pipeline {
       outcome,
       status,
       engine: ranOn,
-      error: error ?? (typeof result.detail?.error === "string" ? result.detail.error : null),
+      error: runError,
       summary: typeof result.detail?.summary === "string" ? result.detail.summary : null,
       repo,
       model: result.run?.info?.modelId ?? null,
@@ -4495,7 +4503,7 @@ export class Pipeline {
         attempt,
         status,
         outcome,
-        ...(error ? { error } : {}),
+        ...(error ? { error: runErrorText(error) } : {}),
         ...(result.usage?.tokens ? { tokens: result.usage.tokens } : {}),
         ...(result.detail || report ? { detail: { ...result.detail, ...(report ? { report } : {}) } } : {}),
         // What the next implementing attempt is handed as prior findings (see latestVerifyingFindings).

@@ -106,6 +106,12 @@ export interface StageRunRow {
   modelId: string | null;
   sdkVersion: string | null;
   fingerprint: string | null;
+  /** The effort the run ran at, as its result named it; null on runs from before it was recorded. */
+  effort: string | null;
+  /** What the runtime counted for the run; null where it cannot, and on runs from before it was recorded. */
+  tokens: { input: number; output: number } | null;
+  /** What ended the run: the text of the error it threw, else the one its result named; null for a run that did not fail so. */
+  error: string | null;
   startedAt: Date;
   endedAt: Date | null;
 }
@@ -116,12 +122,27 @@ export interface RunFacts {
   modelId?: string;
   sdkVersion?: string;
   fingerprint?: string;
+  effort?: string;
 }
 
 /** The run's runtime, pinned model, SDK version and fingerprint; nothing for a result that named
  *  none (a script pack, an older runner). */
 export const runFacts = (info: RunInfo | null | undefined): RunFacts =>
-  info ? { runtime: info.runtime, modelId: info.modelId, sdkVersion: info.sdk.version, fingerprint: info.fingerprint } : {};
+  info ? { runtime: info.runtime, modelId: info.modelId, sdkVersion: info.sdk.version, fingerprint: info.fingerprint, ...(info.effort ? { effort: info.effort } : {}) } : {};
+
+/** The longest an error text is kept on a run and in its finish row. */
+export const RUN_ERROR_MAX = 2000;
+
+/** Text Postgres takes in text and jsonb: no NUL, and no half of a surrogate pair (it would not survive as UTF-8). */
+export const wellFormedText = (text: string): string => text.replaceAll("\u0000", "").replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd");
+
+/** An error's text as a run keeps it: well formed, no NUL (Postgres refuses one in text and jsonb), cut at `RUN_ERROR_MAX` characters and never inside a pair. The same line goes to the run and to its `stage.finished` row. */
+export const runErrorText = (text: string): string => {
+  const clean = wellFormedText(text);
+  const cut = clean.slice(0, RUN_ERROR_MAX);
+  // Never inside a surrogate pair: a cut that leaves a high half alone drops it.
+  return /[\ud800-\udbff]$/.test(cut) && clean.length > cut.length ? cut.slice(0, -1) : cut;
+};
 
 export interface EventRow {
   /** bigint, returned by pg as a string. */

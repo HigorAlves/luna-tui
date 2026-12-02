@@ -1,6 +1,6 @@
 // Postgres implementation of the TaskStore port. Pure code motion from pipeline.ts: every
 // query here is the same TypeORM call pipeline.ts used to make directly.
-import type { EngineId, PlanFields, TaskState } from "@hardness/contracts";
+import type { EngineId, PlanFields, TaskRefs, TaskState } from "@hardness/contracts";
 import type { DataSource, EntityManager } from "typeorm";
 import { In, IsNull, Not } from "typeorm";
 
@@ -150,6 +150,29 @@ export class PgTaskStore implements TaskStore {
     if (ids.length === 0) return new Map();
     const rows = (await this.db.query("select * from task_plan where task_id = any($1::uuid[])", [ids])) as PlanRowSql[];
     return new Map(rows.map((row) => [row.task_id, planOfRow(row)]));
+  }
+
+  async refRows(ids: readonly string[]): Promise<Map<string, TaskRefs>> {
+    if (ids.length === 0) return new Map();
+    type Named = { task_id: string; id: string; value: Record<string, unknown> };
+    const [projects, labels, counts] = (await Promise.all([
+      this.db.query("select tp.task_id, pi.id, pi.value from task_plan tp join planner_items pi on pi.entity = 'project' and pi.id = tp.project_id::text and pi.deleted_at is null where tp.task_id = any($1::uuid[])", [ids]),
+      this.db.query("select tp.task_id, pi.id, pi.value from task_plan tp cross join lateral jsonb_array_elements_text(tp.labels) with ordinality as l(id, ord) join planner_items pi on pi.entity = 'label' and pi.id = l.id and pi.deleted_at is null where tp.task_id = any($1::uuid[]) order by tp.task_id, l.ord", [ids]),
+      this.db.query("select task_id, entity, count(*)::int as total, (count(*) filter (where value->>'done' = 'true'))::int as done from planner_items where entity in ('comment', 'subtask') and task_id = any($1::uuid[]) and deleted_at is null group by task_id, entity", [ids]),
+    ])) as [Named[], Named[], Array<{ task_id: string; entity: string; total: number; done: number }>];
+    return new Map(
+      ids.map((id) => {
+        const project = projects.find((row) => row.task_id === id);
+        const total = (entity: string) => counts.find((row) => row.task_id === id && row.entity === entity);
+        return [id, {
+          projectRef: project ? { id: project.id, name: String(project.value.name), prefix: typeof project.value.prefix === "string" ? project.value.prefix : null, hue: Number(project.value.hue ?? 0) } : null,
+          labelRefs: labels.filter((row) => row.task_id === id).map((row) => ({ id: row.id, name: String(row.value.name), hue: Number(row.value.hue ?? 0) })),
+          commentCount: total("comment")?.total ?? 0,
+          subtaskCount: total("subtask")?.total ?? 0,
+          subtasksDone: total("subtask")?.done ?? 0,
+        }];
+      }),
+    );
   }
 
   async taskByKey(key: string): Promise<TaskRow | null> {

@@ -5,12 +5,14 @@ import {
   columnOf,
   isTerminal,
   NO_PLAN,
+  NO_REFS,
   RUNNING,
   RUN_OR_GATE,
   type StageRun,
   type PlanFields,
   type Task,
   type TaskEvent,
+  type TaskRefs,
   type TaskSla,
   waitsOnPerson,
 } from "@hardness/contracts";
@@ -24,6 +26,9 @@ import { namesOf } from "../../domain/card-events.ts";
 import { jiraOf } from "../../domain/jira-link.ts";
 import type { ApprovalRow, ArtifactRow, EventRow, StageRunRow, TaskRow } from "../../domain/task.ts";
 
+/** `LUNA-14`: the project's prefix and the task's number; null when either is missing. */
+const identifierOf = (prefix: string | null, number: number | null): string | null => (prefix !== null && number !== null ? `${prefix}-${number}` : null);
+
 const iso = (date: Date | null) => (date ? date.toISOString() : null);
 
 /** The clocks are computed by the caller (application/sla.ts) when it has the task's history; a plain call shows none. */
@@ -31,7 +36,7 @@ export const toTask = (
   row: TaskRow,
   usage: { spentUsd: number; workedMs: number } | null = null,
   sla: TaskSla | null = null,
-  glance: (Pick<Task, "lastRun" | "gate"> & Partial<Pick<Task, "hold">> & { plan?: PlanFields }) | null = null,
+  glance: (Pick<Task, "lastRun" | "gate"> & Partial<Pick<Task, "hold">> & { plan?: PlanFields; refs?: TaskRefs }) | null = null,
   budget: Task["budget"] | null = null,
 ): Task => {
   const facts = boardFactsOf(row, glance?.gate ?? null, glance?.hold ?? null);
@@ -73,6 +78,9 @@ export const toTask = (
   ...NO_PLAN,
   ...(glance?.plan ?? {}),
   number: row.number ?? null,
+  identifier: identifierOf(glance?.refs?.projectRef?.prefix ?? null, row.number ?? null),
+  ...NO_REFS,
+  ...(glance?.refs ?? {}),
   repo: row.repo ?? null,
   execution: row.execution ?? "pipeline",
   session: row.session ?? null,
@@ -101,6 +109,10 @@ export const toStageRun = (row: StageRunRow): StageRun => ({
   modelId: row.modelId ?? null,
   sdkVersion: row.sdkVersion ?? null,
   fingerprint: row.fingerprint ?? null,
+  effort: row.effort ?? null,
+  tokens: row.tokens ?? null,
+  error: row.error ?? null,
+  durationMs: row.endedAt ? row.endedAt.getTime() - row.startedAt.getTime() : null,
   startedAt: row.startedAt.toISOString(),
   endedAt: iso(row.endedAt),
 });

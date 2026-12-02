@@ -4107,6 +4107,69 @@ describe("the run record a stage run ended with", () => {
     expect(toStageRun(run!)).toMatchObject({ runtime: "eve", modelId: "gpt-5.6-terra", sdkVersion: "1.0.0", fingerprint: info.fingerprint });
   });
 
+  it("stores the effort and the tokens the run reported, and how long it took", async () => {
+    const task = await newTask();
+    const info = { runtime: "claude", engine: "claude:opus", modelId: "claude-opus-5-5", effort: "high" as const, sdk: { name: "sdk", version: "1" }, fingerprint: "a".repeat(64) };
+    const runnerFor = (stage: TaskState): StageRunner =>
+      stage === "triage" ? async (context) => ({ ...(await stubs.runnerFor(stage)(context)), usage: { turns: 2, costUsd: 0.5, tokens: { input: 1200, output: 340, cached: 900 } }, run: { info } }) : stubs.runnerFor(stage);
+    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    await p.start(task.id);
+    const [run] = await p.stageRuns(task.id);
+    const shown = toStageRun(run!);
+    expect(shown).toMatchObject({ effort: "high", tokens: { input: 1200, output: 340 }, error: null });
+    expect(shown.durationMs).toBe(run!.endedAt!.getTime() - run!.startedAt.getTime());
+  });
+
+  it("keeps the error text of a run that threw, where the event window may no longer reach it", async () => {
+    const task = await newTask();
+    const runnerFor = (stage: TaskState): StageRunner => (stage === "triage" ? async () => Promise.reject(new Error("the container never started")) : stubs.runnerFor(stage));
+    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    await p.start(task.id);
+    const runs = (await p.stageRuns(task.id)).map(toStageRun);
+    expect(runs[0]).toMatchObject({ status: "failed", error: "the container never started", effort: null, tokens: null });
+  });
+
+  it("keeps an error with a NUL byte and a megabyte of text as a capped line, so the run's finish can never fail on it", async () => {
+    const task = await newTask();
+    const huge = `boom\u0000${"x".repeat(1_000_000)}`;
+    const runnerFor = (stage: TaskState): StageRunner => (stage === "triage" ? async () => Promise.reject(new Error(huge)) : stubs.runnerFor(stage));
+    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    await p.start(task.id);
+    const [run] = await p.stageRuns(task.id);
+    expect(run).toMatchObject({ status: "failed" });
+    expect(run!.error).toHaveLength(2000);
+    expect(run!.error!.startsWith("boomxxx")).toBe(true);
+    expect(run!.error).not.toContain("\u0000");
+    const finished = (await p.events(task.id)).find((e) => e.kind === "stage.finished");
+    expect(finished?.payload.error).toBe(run!.error);
+  });
+
+  it("keeps an error well formed when an emoji straddles the cap, and cleans the error a result carries in its detail too", async () => {
+    const task = await newTask();
+    const straddling = `${"x".repeat(1996)}😀tail`;
+    const runnerFor = (stage: TaskState): StageRunner =>
+      stage === "triage" ? async () => ({ outcome: "fail", detail: { error: `bad\u0000${straddling}` } }) : stubs.runnerFor(stage);
+    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    await p.start(task.id);
+    const [run] = await p.stageRuns(task.id);
+    expect(run!.status).toBe("failed");
+    expect(/[\ud800-\udfff]/.test(run!.error!.replace(/[\ud800-\udbff][\udc00-\udfff]/g, ""))).toBe(false);
+    expect(run!.error!.length).toBeLessThanOrEqual(2000);
+    expect(run!.error).not.toContain("\u0000");
+    const finished = (await p.events(task.id)).find((e) => e.kind === "stage.finished")!;
+    // The detail's copy is clean too, and whole: the replan reads the tail of it.
+    expect((finished.payload.detail as { error: string }).error).toBe(`bad${straddling}`);
+    // The cap falls inside the emoji: the pair goes whole, not half.
+    expect(run!.error).toBe(`bad${"x".repeat(1996)}`);
+  });
+
+  it("is null on effort, tokens and error for a run that reported none, and has no duration while it runs", async () => {
+    const task = await newTask();
+    const [{ id }] = (await db.query("insert into stage_runs (task_id, stage, attempt, status, started_at) values ($1, 'triage', 1, 'running', now()) returning id", [task.id])) as [{ id: string }];
+    const run = (await new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true }).stageRuns(task.id)).find((r) => r.id === id)!;
+    expect(toStageRun(run)).toMatchObject({ effort: null, tokens: null, error: null, durationMs: null });
+  });
+
   it("is null on a run whose result named none", async () => {
     const task = await newTask();
     const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
