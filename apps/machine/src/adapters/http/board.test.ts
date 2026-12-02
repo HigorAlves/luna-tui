@@ -369,11 +369,12 @@ describe("a ticket made in Luna Notch", () => {
 });
 
 describe("POST /tasks/{id}/move", () => {
-  const move = (t: { id: string; seq: number }, body: object) => w.call("POST", `/tasks/${t.id}/move`, body, w.at(t.seq));
+  const move = (t: { id: string; seq: number }, body: object, headers: Record<string, string> = {}) => w.call("POST", `/tasks/${t.id}/move`, body, { ...w.at(t.seq), ...headers });
+  const CANCEL = "This cancels the ticket: it is archived and stays in Done.";
 
   it("starts a draft, and says why another column is not a move", async () => {
     const t = await w.ticket();
-    expect(t.moves.find((m) => m.to === "Triage")).toEqual({ to: "Triage", allowed: true, reason: null, confirm: null, needsReason: false });
+    expect(t.moves.find((m) => m.to === "Triage")).toEqual({ to: "Triage", allowed: true, reason: null, confirm: null });
     const refused = await move(t, { to: "Build" });
     expect(refused).toMatchObject({ status: 409, body: { error: "illegal_move", message: t.moves.find((m) => m.to === "Build")!.reason, current: { id: t.id, state: "draft" } } });
     expect((await move(t, { to: "Nowhere" })).status).toBe(400);
@@ -381,38 +382,81 @@ describe("POST /tasks/{id}/move", () => {
     expect(await move(t, { to: "Triage" })).toMatchObject({ status: 200, body: { state: "awaiting_approval", column: "Plan" } });
   });
 
-  it("decides the open gate, named by its id", async () => {
-    const t = await w.ticket({ start: true });
-    expect(await move(t, { to: "Build" })).toMatchObject({ status: 428, body: { error: "precondition_required" } });
-    expect(await move(t, { to: "Build", gate: randomUUID() })).toMatchObject({ status: 409, body: { error: "stale_gate", current: { id: t.id } } });
-    const built = await move(t, { to: "Build", gate: t.gate!.id });
-    expect(built.status).toBe(200);
-    expect(built.body.state).not.toBe("awaiting_approval");
+  it("cancels a draft moved to Done, once its sentence was confirmed: archived as cancelled, and in Done", async () => {
+    const t = await w.ticket();
+    expect(t.moves.find((m) => m.to === "Done")).toEqual({ to: "Done", allowed: true, reason: null, confirm: CANCEL });
+    expect(await move(t, { to: "Done" })).toMatchObject({ status: 428, body: { error: "precondition_required", message: CANCEL } });
+    expect((await w.task(t.id)).state).toBe("draft");
+    const cancelled = await move(t, { to: "Done", confirm: true });
+    expect(cancelled).toMatchObject({ status: 200, body: { state: "archived", archiveReason: "cancelled", column: "Done" } });
+    expect(cancelled.body.moves.filter((m: { allowed: boolean }) => m.allowed)).toEqual([]);
+    expect(await move(cancelled.body, { to: "Intake", confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "The ticket has ended." } });
   });
 
-  it("sends back with a reason, and is refused on what changed since", async () => {
+  it("cancels only a draft: a started ticket's Done is refused with the reason", async () => {
     const t = await w.ticket({ start: true });
-    const ship = (await move(t, { to: "Build", gate: t.gate!.id })).body;
-    expect(ship.state).toBe("awaiting_ship");
-    expect(await move(t, { to: "Evidence", gate: ship.gate.id, reason: "again" })).toMatchObject({ status: 409, body: { error: "stale_seq", current: { state: "awaiting_ship" } } });
-    expect(ship.moves.find((m: { to: string }) => m.to === "Evidence")).toMatchObject({ allowed: true, needsReason: true });
-    expect(await move(ship, { to: "Evidence", gate: ship.gate.id })).toMatchObject({ status: 400, body: { error: "reason_required" } });
-    // A plan edit in between does not make a move stale.
-    await w.call("PATCH", `/tasks/${t.id}/plan-fields`, { day: "2026-12-02" }, w.at(ship.seq));
-    expect((await move(ship, { to: "Evidence", gate: ship.gate.id, reason: "a clearer video" })).status).toBe(200);
+    expect(t.state).toBe("awaiting_approval");
+    expect(await move(t, { to: "Done", confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "Moves happen in Intake only. Approve or send it back in the ticket.", current: { state: "awaiting_approval" } } });
+    expect((await w.task(t.id)).state).toBe("awaiting_approval");
   });
 
-  it("ends a session's hold only after its sentence was confirmed", async () => {
+  it("answers a repeated cancel with the same Idempotency-Key as the first, and another body under it is a conflict", async () => {
+    const t = await w.ticket();
+    const key = { "idempotency-key": `cancel-${t.id}` };
+    const first = await move(t, { to: "Done", confirm: true }, key);
+    expect(first).toMatchObject({ status: 200, body: { state: "archived", archiveReason: "cancelled" } });
+    expect(await move(t, { to: "Done", confirm: true }, key)).toEqual(first);
+    expect(await move(t, { to: "Triage" }, key)).toMatchObject({ status: 409, body: { error: "idempotency_conflict" } });
+    // Without a key the same request is answered as it is now.
+    expect(await move(t, { to: "Done", confirm: true })).toMatchObject({ status: 409, body: { error: "stale_seq" } });
+  });
+
+  it("does not cancel a draft that waits for a slot, or whose hand-off is pending: the reason is the move's", async () => {
+    const queued = await w.ticket();
+    await db.query("update tasks set queued = true where id = $1", [queued.id]);
+    const q = await w.task(queued.id);
+    expect(q.moves.filter((m) => m.allowed)).toEqual([]);
+    expect(await move(q, { to: "Done", confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "The ticket waits for a free slot." } });
+    expect((await w.task(queued.id)).state).toBe("draft");
     const t = await held();
-    const done = t.moves.find((m) => m.to === "Done")!;
-    expect(await move(t, { to: "Done" })).toMatchObject({ status: 428, body: { message: done.confirm } });
-    expect(await move(t, { to: "Done", confirm: true })).toMatchObject({ status: 200, body: { state: "closed", column: "Done", session: { sessionId: S } } });
+    await w.pipeline.sessionEvent(t.id, { type: "session_released" }, async () => ({ execution: "pipeline", session: null, handoff: { branch: null, note: "n", at: "x", pending: true } }));
+    const pending = await w.task(t.id);
+    expect(pending.moves.filter((m) => m.allowed)).toEqual([]);
+    expect(await move(pending, { to: "Done", confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "The ticket is being handed to the pipeline." } });
+    expect((await w.task(t.id)).state).toBe("draft");
+    // The next pass still starts the hand-off.
+    await w.rebuild().tick();
+    expect(await w.task(t.id)).toMatchObject({ state: "awaiting_approval" });
+  });
+
+  it("decides no gate: approve and send back are the ticket's actions", async () => {
+    const t = await w.ticket({ start: true });
+    expect(t.moves.filter((m) => m.allowed)).toEqual([]);
+    expect(await move(t, { to: "Build" })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "Moves happen in Intake only. Approve or send it back in the ticket." } });
+    // A move carries no gate, note or approver: those are the decision route's.
+    expect((await move(t, { to: "Build", gate: t.gate!.id })).status).toBe(400);
+    expect(t.actions.find((a) => a.id === "approve")).toMatchObject({ allowed: true });
+    expect(t.actions.find((a) => a.id === "request_changes")).toMatchObject({ allowed: true });
+  });
+
+  it("ends no session's hold: release, hand-off and finish are the ticket's actions", async () => {
+    const t = await held();
+    expect(t.moves.filter((m) => m.allowed)).toEqual([]);
+    for (const to of ["Intake", "Triage", "Done"]) expect(await move(t, { to, confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "Moves happen in Intake only. Release, hand off or finish the session in the ticket." } });
+    for (const id of ["end_session", "handoff", "finish_session"]) expect(t.actions.find((a) => a.id === id), id).toMatchObject({ allowed: true });
+    expect((await w.task(t.id)).state).toBe("in_session");
+  });
+});
+
+describe("POST /tasks/{id}/session/finish", () => {
+  it("closes a session's ticket, by its holder or by a person's click, and keeps the session on the card", async () => {
+    const t = await held();
+    expect(await w.call("POST", `/tasks/${t.id}/session/finish`, { sessionId: S2 })).toMatchObject({ status: 409, body: { error: "session_mismatch" } });
+    expect(await w.call("POST", `/tasks/${t.id}/session/finish`, { sessionId: S })).toMatchObject({ status: 200, body: { state: "closed", column: "Done", session: { sessionId: S } } });
     const u = await held();
-    expect(await move(u, { to: "Intake", confirm: true })).toMatchObject({ body: { state: "draft", session: null } });
-    const v = await held();
-    expect(await move(v, { to: "Triage", confirm: true })).toMatchObject({ body: { state: "awaiting_approval", execution: "pipeline" } });
-    const x = await held();
-    expect(await move(x, { to: "Verify", confirm: true })).toMatchObject({ status: 409, body: { error: "illegal_move" } });
+    expect(await w.call("POST", `/tasks/${u.id}/session/finish`, { force: true })).toMatchObject({ status: 200, body: { state: "closed" } });
+    expect((await w.call("POST", `/tasks/${u.id}/session/finish`, { force: true })).body.error).toBe("session_mismatch");
+    expect((await w.call("POST", `/tasks/${u.id}/session/finish`, { force: false })).status).toBe(400);
   });
 });
 

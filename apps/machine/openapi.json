@@ -5453,6 +5453,7 @@
               "no_setup",
               "no_answer",
               "split",
+              "cancelled",
               null
             ]
           },
@@ -7887,13 +7888,17 @@
                     "string",
                     "null"
                   ]
+                },
+                "needsReason": {
+                  "type": "boolean"
                 }
               },
               "required": [
                 "id",
                 "allowed",
                 "reason",
-                "confirm"
+                "confirm",
+                "needsReason"
               ]
             }
           },
@@ -7929,17 +7934,13 @@
                     "string",
                     "null"
                   ]
-                },
-                "needsReason": {
-                  "type": "boolean"
                 }
               },
               "required": [
                 "to",
                 "allowed",
                 "reason",
-                "confirm",
-                "needsReason"
+                "confirm"
               ]
             }
           },
@@ -17735,6 +17736,9 @@
                     "string",
                     "null"
                   ]
+                },
+                "needsReason": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -54294,7 +54298,7 @@
           "Tasks"
         ],
         "summary": "Move a ticket to a column",
-        "description": "`to` is a column. The move does what the ticket's `moves` say: it starts the ticket, decides its open gate (with `gate`, else 428), or ends its session. 409 `illegal_move` with the reason; 409 `stale_seq` when the state, the open gate or the session changed after `If-Match`; 400 `reason_required` for a move that needs a note; 428 with the sentence to show for a move that needs `confirm: true`.",
+        "description": "`to` is a column. A person moves a ticket by hand only from Intake, as the ticket's `moves` say: a draft moved to the column its route starts in (Triage for a feature) is started; a draft moved to Done is cancelled, archived with reason `cancelled` (it needs `confirm: true`, else 428 with the sentence to show), and stays in Done. Every other move is 409 `illegal_move` with the reason: a gate's decision and a session's release, hand-off and finish are the ticket's actions and their routes, never a move. 409 `stale_seq` when the state, the open gate or the session changed after `If-Match`. An optional `Idempotency-Key` answers a retry what the first request answered.",
         "parameters": [
           {
             "schema": {
@@ -54317,6 +54321,16 @@
             "description": "The `seq` the edit was made on, a bare decimal. Without it: 428 `precondition_required`",
             "name": "if-match",
             "in": "header"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "1 to 200 characters. The same key and request is answered what the first one was; another request under it is 409 `idempotency_conflict`; one whose answer was never recorded is 409 `idempotency_pending`"
+            },
+            "required": false,
+            "description": "1 to 200 characters. The same key and request is answered what the first one was; another request under it is 409 `idempotency_conflict`; one whose answer was never recorded is 409 `idempotency_pending`",
+            "name": "idempotency-key",
+            "in": "header"
           }
         ],
         "requestBody": {
@@ -54330,22 +54344,8 @@
                     "type": "string",
                     "maxLength": 20
                   },
-                  "gate": {
-                    "type": "string",
-                    "maxLength": 100
-                  },
                   "confirm": {
                     "type": "boolean"
-                  },
-                  "reason": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 2000
-                  },
-                  "approver": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100
                   }
                 },
                 "required": [
@@ -54887,6 +54887,150 @@
         "responses": {
           "204": {
             "description": "Released"
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/session/finish": {
+      "post": {
+        "operationId": "finishTaskSession",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Close a session's ticket",
+        "description": "By its holder, or with `force` from a person's click (the ticket's `finish_session` action). The session's hold ends and the ticket is closed; the session stays on the card. 409 `session_mismatch` for a wrong id or a ticket no session holds.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "sessionId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "sessionId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "force": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      }
+                    },
+                    "required": [
+                      "force"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task, closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
           },
           "400": {
             "description": "The request is not valid (`invalid_request` and the route's own codes)",

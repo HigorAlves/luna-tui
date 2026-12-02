@@ -1,5 +1,5 @@
 // What a drag on the board would do, and what else a ticket can be asked: pure, so the board and the routes say the same thing, and a refusal says why.
-// A move is never a way around a gate: it is the gate's own decision, the start, or an end of the session that holds the ticket.
+// A person moves a card by hand only from Intake: to start it or to cancel it. Every decision past that is one of the ticket's actions, never a drag.
 import { COLUMNS, type Column, type ItemAction, RUNNING, RUN_OR_GATE, type SessionStage, TERMINAL, type TaskHold, type TaskRoute, type TaskState, columnOf } from "@hardness/contracts";
 
 /** What the rules read of a ticket. */
@@ -8,6 +8,8 @@ export interface BoardFacts {
   route: TaskRoute;
   resumeTo: TaskState | null;
   queued: boolean;
+  /** A session's hand-off released the ticket and its start is still to come. */
+  handoffPending: boolean;
   session: { stage: SessionStage | null } | null;
   /** The open approval. */
   gate: { id?: string; state: TaskState; requested: Record<string, unknown> } | null;
@@ -20,23 +22,17 @@ export interface BoardFacts {
   notch?: boolean;
 }
 
+/** A drag does one of two things, and only from Intake: it starts a draft, or cancels it (RFC 0015). */
 export type MoveCommand =
   | { kind: "start" }
-  | { kind: "decide"; decision: "approved" | "sent_back"; needsReason: boolean }
-  /** A person closes a ticket a session worked. */
-  | { kind: "finish" }
-  /** A person ends the session's hold. */
-  | { kind: "release" }
-  /** A person gives the ticket to the pipeline. */
-  | { kind: "handoff" };
+  /** A person cancels a draft: it is archived with reason `cancelled`, and stays in Done. */
+  | { kind: "cancel" };
 
 export interface BoardMove {
   to: Column;
   allowed: boolean;
   reason: string | null;
   confirm: string | null;
-  /** It sends the ticket back, so it takes a note (`reason`). */
-  needsReason: boolean;
   /** Null when it is not allowed. */
   command: MoveCommand | null;
 }
@@ -49,92 +45,67 @@ interface Legal {
   confirm?: string;
 }
 
-const approve = (confirm?: string): Legal => ({ command: { kind: "decide", decision: "approved", needsReason: false }, ...(confirm ? { confirm } : {}) });
-const sendBack = (): Legal => ({ command: { kind: "decide", decision: "sent_back", needsReason: true } });
-
 const isSplit = (outcome: unknown): boolean => outcome === "split" || outcome === "split_failed";
 const isRelease = (f: BoardFacts): boolean => f.route !== "review" && f.gate?.requested.gate === "ship_approval";
 /** A stage runs (or waits for a slot to): the running states, and the two that can hold a stage, with no gate open. */
 const runs = (f: BoardFacts): boolean => RUNNING.has(f.state) || (f.route === "feature" && RUN_OR_GATE.has(f.state) && f.gate === null);
 
 const MERGES = "This merges the pull request.";
+const CANCELS = "This cancels the ticket: it is archived and stays in Done.";
+const INTAKE_ONLY = "Moves happen in Intake only.";
 
-/** The columns a drag may reach from here, each with what it does. */
+/** The columns a drag may reach from here, each with what it does: a draft's start where its route enters (past Intake), and its cancel. Nothing else moves by hand;
+ *  a gate's decision and a session's release, hand-off and finish are the ticket's actions (`actionsOf`). */
 function legalMoves(f: BoardFacts): Partial<Record<Column, Legal>> {
-  const outcome = f.gate?.requested.outcome;
-  switch (f.state) {
-    case "draft": {
-      const entry = ENTRY_COLUMN[f.route];
-      return entry && entry !== "Intake" ? { [entry]: { command: { kind: "start" } } } : {};
-    }
-    case "in_session":
-      return {
-        Intake: { command: { kind: "release" }, confirm: "This ends the session's hold on the ticket. The session is not stopped." },
-        Triage: { command: { kind: "handoff" }, confirm: "This gives the ticket to the pipeline, which starts it. The session is not stopped." },
-        Done: { command: { kind: "finish" }, confirm: "This ends the session's hold and closes the ticket." },
-      };
-    case "awaiting_setup":
-      if (!f.gate || f.gate.requested.kind === "context") return {};
-      if (f.gate.requested.kind === "dedup") return f.route !== "feature" ? {} : { Triage: approve("This says the ticket is not a duplicate.") };
-      if (f.route === "feature") return { Triage: approve("This writes the proposed luna.yaml.") };
-      return f.route === "setup" || f.route === "config" ? { Done: approve("This writes the proposed luna.yaml and closes the ticket.") } : {};
-    case "awaiting_approval":
-      if (!f.gate || f.route !== "feature" || isSplit(outcome)) return {};
-      if (outcome === "conversation") return { Triage: sendBack(), Done: approve("This sends the reply and closes the ticket.") };
-      if (outcome === "archive") return { Triage: sendBack(), Done: approve("This archives the ticket.") };
-      return { Build: approve() };
-    case "awaiting_test_check":
-      return f.gate && f.route === "feature" ? { Build: approve() } : {};
-    case "awaiting_design":
-      return f.gate && f.route === "feature" ? { Build: sendBack() } : {};
-    case "awaiting_ship":
-      if (!f.gate) return {};
-      if (f.route === "review") return { Verify: sendBack() };
-      if (f.route !== "feature") return {};
-      return isRelease(f) ? { Done: approve(MERGES) } : { Evidence: sendBack() };
-    case "reviewing_memory":
-      return f.gate && f.route === "feature" ? { Done: approve() } : {};
-    case "escalated":
-      return f.gate && f.route === "feature" ? { Plan: sendBack() } : {};
-    default:
-      return {};
-  }
+  if (f.state !== "draft" || f.queued || f.handoffPending) return {};
+  const entry = ENTRY_COLUMN[f.route];
+  return { ...(entry && entry !== "Intake" ? { [entry]: { command: { kind: "start" } } } : {}), Done: { command: { kind: "cancel" }, confirm: CANCELS } };
 }
 
-/** Why a drag that is not one of `legalMoves` does nothing. */
-function refusal(f: BoardFacts, to: Column): string {
+/** Why a drag that is not one of `legalMoves` does nothing, and where to act instead. */
+function refusal(f: BoardFacts): string {
   if (TERMINAL.has(f.state)) return "The ticket has ended.";
-  if (f.state === "in_session") return "A session works on this ticket, and says which stage it is in.";
+  if (f.state === "draft") {
+    if (f.queued) return "The ticket waits for a free slot.";
+    if (f.handoffPending) return "The ticket is being handed to the pipeline.";
+    const entry = ENTRY_COLUMN[f.route];
+    if (entry === null) return "A draft with no stage to start moves only to Done, to cancel.";
+    return entry === "Intake" ? "Start it in the ticket, or move it to Done to cancel." : `A draft moves to ${entry} to start, or to Done to cancel.`;
+  }
+  return `${INTAKE_ONLY} ${elsewhere(f)}`;
+}
+
+/** What a card past Intake waits for, said where it is answered. */
+function elsewhere(f: BoardFacts): string {
+  if (f.state === "in_session") return "Release, hand off or finish the session in the ticket.";
   if (f.queued) return "The ticket waits for a free slot.";
-  if (runs(f)) return "A stage is running. Stop it first.";
+  if (runs(f)) return "A stage is running.";
   switch (f.state) {
-    case "draft": {
-      const entry = ENTRY_COLUMN[f.route];
-      return entry && entry !== "Intake" ? `A ticket starts in ${entry}. Move it there to start it.` : "This ticket has no column to start in.";
-    }
     case "paused_rate_limit":
       return "The ticket is paused until the usage window resets.";
     case "pr_watch":
       return "The ticket waits for its pull request to be merged or closed.";
     case "awaiting_answers":
-      return "Answer the open questions first.";
+      return "Answer the open questions in the ticket.";
     case "awaiting_setup":
-      return f.gate?.requested.kind === "context" ? "Give the ticket what it misses first." : "Answer the setup in the ticket first.";
+      return f.gate?.requested.kind === "context" ? "Give the ticket what it misses, in the ticket." : "Answer the setup in the ticket.";
     case "awaiting_approval":
-      return isSplit(f.gate?.requested.outcome) ? "Answer the split in the ticket." : "Approve the plan, or send it back in the ticket.";
+      return isSplit(f.gate?.requested.outcome) ? "Answer the split in the ticket." : "Approve or send it back in the ticket.";
     case "escalated":
       return "Answer the escalation in the ticket.";
+    case "awaiting_ship":
+      return isRelease(f) ? "Approve or reject the release in the ticket." : "Approve or send it back in the ticket.";
     default:
-      return to === "Done" ? "The ticket is done when its pull request is merged." : "Answer the gate in the ticket.";
+      return f.gate ? "Approve or send it back in the ticket." : "Act on it in the ticket.";
   }
 }
 
 export function moveOf(f: BoardFacts, to: Column): BoardMove {
-  const no = (reason: string): BoardMove => ({ to, allowed: false, reason, confirm: null, needsReason: false, command: null });
+  const no = (reason: string): BoardMove => ({ to, allowed: false, reason, confirm: null, command: null });
   if (columnOf(f.state, f.resumeTo, f.session) === to) return no(`The ticket is already in ${to}.`);
-  const legal = f.queued ? undefined : legalMoves(f)[to];
-  if (!legal) return no(refusal(f, to));
-  return { to, allowed: true, reason: null, confirm: legal.confirm ?? null, needsReason: legal.command.kind === "decide" && legal.command.needsReason, command: legal.command };
+  const legal = legalMoves(f)[to];
+  if (!legal) return no(refusal(f));
+  return { to, allowed: true, reason: null, confirm: legal.confirm ?? null, command: legal.command };
 }
 
 /** Every column, in the board's order. */
@@ -175,6 +146,8 @@ function rejectable(f: BoardFacts): string | null {
 }
 
 function approveConfirm(f: BoardFacts): string | null {
+  if (f.state === "awaiting_setup" && f.gate?.requested.kind === "dedup") return "This says the ticket is not a duplicate.";
+  if (f.state === "awaiting_setup" && f.gate?.requested.kind !== "context") return f.route === "feature" ? "This writes the proposed luna.yaml." : "This writes the proposed luna.yaml and closes the ticket.";
   if (f.state === "escalated" && f.gate?.requested.taskCeiling) return "This lets the ticket spend one more ceiling.";
   if (f.state === "awaiting_ship" && isRelease(f)) return MERGES;
   if (f.state === "awaiting_ship" && f.route === "review") return "This posts the review.";
@@ -201,14 +174,14 @@ function raisable(f: BoardFacts): string | null {
 export function actionsOf(f: BoardFacts): ItemAction[] {
   const held = f.state === "in_session";
   const ended = TERMINAL.has(f.state);
-  const item = (id: string, reason: string | null, confirm: string | null = null): ItemAction => ({ id, allowed: reason === null, reason, confirm: reason === null ? confirm : null });
+  const item = (id: string, reason: string | null, confirm: string | null = null, needsReason = false): ItemAction => ({ id, allowed: reason === null, reason, confirm: reason === null ? confirm : null, needsReason: reason === null && needsReason });
   const piped = (why: string | null): string | null => (held ? HELD : ended ? ENDED : why);
   const auto = f.state === "escalated" ? (f.gate?.requested.auto as { held?: boolean } | null | undefined) : null;
   const stopsAtGate = f.notch === true && f.state.startsWith("awaiting_");
   return [
     item("start", piped(f.state !== "draft" ? "The ticket has started." : f.route === "config" ? "This ticket has no stage to start." : null)),
     item("approve", piped(approvable(f)), approveConfirm(f)),
-    item("request_changes", piped(sendable(f))),
+    item("request_changes", piped(sendable(f)), null, true),
     item("reject", piped(rejectable(f)), "This archives the ticket."),
     item("answer", piped(f.state === "awaiting_answers" ? null : "The ticket has no open questions.")),
     item("hold", piped(!auto ? "The machine does not answer this gate by itself." : auto.held === true ? "The gate is on hold." : null)),
@@ -222,8 +195,9 @@ export function actionsOf(f: BoardFacts): ItemAction[] {
     item("archive", piped(null), "This ends the ticket."),
     item("delete", held ? HELD : runs(f) ? "A stage is running. Stop it first." : null, "This deletes the ticket and its history."),
     item("remove_worktree", held ? HELD : !f.worktree ? "The ticket has no worktree." : runs(f) ? "A stage is running. Stop it first." : null, "This removes the ticket's folder."),
-    item("take_session", piped(f.state === "draft" && f.route === "feature" && !f.queued ? null : "Only a ticket that has not started can be worked by a session.")),
+    item("take_session", piped(f.state === "draft" && f.route === "feature" && !f.queued && !f.handoffPending ? null : "Only a ticket that has not started can be worked by a session.")),
     item("end_session", held ? null : "No session works on this ticket.", "This ends the session's hold on the ticket. The session is not stopped."),
-    item("handoff", held ? null : "No session works on this ticket.", "This gives the ticket to the pipeline, which starts it."),
+    item("handoff", held ? null : "No session works on this ticket.", "This gives the ticket to the pipeline, which starts it. The session is not stopped."),
+    item("finish_session", held ? null : "No session works on this ticket.", "This ends the session's hold and closes the ticket."),
   ];
 }

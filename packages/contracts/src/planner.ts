@@ -192,6 +192,7 @@ export const PlannerSettings = z.strictObject({
 });
 export type PlannerSettings = z.infer<typeof PlannerSettings>;
 
-/** What a ticket can be asked, with why not and what to say first. `allowed` is true exactly when `reason` is null. */
-export const ItemAction = z.object({ id: z.string(), allowed: z.boolean(), reason: z.string().nullable(), confirm: z.string().nullable() });
+/** What a ticket can be asked, with why not and what to say first. `allowed` is true exactly when `reason` is null. `confirm` and `needsReason` are for the client's prompt:
+ *  the routes do not enforce them. `needsReason`: ask for a note first (a send-back's `reason`); true only when `allowed`. */
+export const ItemAction = z.object({ id: z.string(), allowed: z.boolean(), reason: z.string().nullable(), confirm: z.string().nullable(), needsReason: z.boolean() });
 export type ItemAction = z.infer<typeof ItemAction>;

@@ -147,7 +147,8 @@ A session is an agent that a person runs on their own computer. It can take a dr
 | PATCH | `/tasks/{id}/session` | A session reports. A `reportKey` that the machine knows changes nothing. |
 | DELETE | `/tasks/{id}/session` | A session releases its ticket. `force` is for a person's click. |
 | POST | `/tasks/{id}/handoff` | Gives a session's ticket to the pipeline. `branch` and `note` are context for the first stage. |
-| POST | `/tasks/{id}/move` | Moves a ticket to a column. An illegal move is 409 `illegal_move` with the reason. |
+| POST | `/tasks/{id}/session/finish` | Closes a session's ticket: the session's hold ends and the ticket is `closed`. By its holder (`sessionId`), or with `force` from a person's click (the `finish_session` action). 409 `session_mismatch` when no session, or another one, holds it. |
+| POST | `/tasks/{id}/move` | Moves a ticket to a column, only from Intake (see below). An illegal move is 409 `illegal_move` with the reason. |
 | POST | `/tasks/batch` | Creates up to 50 tickets, or none of them. |
 
 **A report's pull request.** A report that has a `pr` must also give its `branch`, or an earlier report must. The machine reads the pull request on GitHub. It must be:
@@ -157,6 +158,14 @@ A session is an agent that a person runs on their own computer. It can take a dr
 - of the reported branch, and not of a fork.
 
 If not, or if another ticket's session holds that pull request, the answer is 409 `pr_mismatch`, and the machine keeps nothing of that report. When that pull request merges into the repository's default branch, the ticket closes. A merge into another branch does not close it. The machine ignores all other merges.
+
+**A move on the board.** A person moves a card by hand only from Intake, and only a draft. The ticket's `moves` say which columns are allowed:
+
+- A draft moved to the column its route starts in is started, as `POST /tasks/{id}/start` starts it: Triage for a feature, Verify for a CI fix or a review, Build for an address. A `setup` draft starts from its `start` action, and a `config` draft has no stage to start.
+- A draft moved to Done is cancelled. Its `confirm` is "This cancels the ticket: it is archived and stays in Done.", so the move needs `confirm: true` (else 428 with that sentence). The ticket is archived with `archiveReason: "cancelled"` and stays in Done. A ticket that is no longer a draft is 409 `illegal_move`.
+- Every other move is 409 `illegal_move`, and its `reason` says where to act instead: "Moves happen in Intake only. Approve or send it back in the ticket.", "Moves happen in Intake only. A stage is running.", and so on.
+
+A gate's decision (approve, send back, reject), a session's release, hand-off and finish are the ticket's `actions` (`approve`, `request_changes`, `reject`, `end_session`, `handoff`, `finish_session`) and their own routes, never a move. A client takes its prompts from the ticket's `actions`: `confirm` is the sentence to show first, and `needsReason` (true for `request_changes`, when allowed) says to ask for a note. Both are advice to the client: `/decision`, `/session/*` and the other routes enforce nothing new, and a request without them is answered as before. The body of a move is `{ to, confirm? }`; any other field is 400. A move that waits (a draft that is queued, or whose hand-off is not yet started) is refused with 409 `illegal_move`. `If-Match` is required. An optional `Idempotency-Key` answers a retry what the first request answered, before `If-Match` would call it stale. `cancelled` is not a reason `POST /tasks/:id/archive` takes: only the move writes it.
 
 **An edit by a session.** The client must say that a session makes the edit. Without this mark, the edit is a person's.
 

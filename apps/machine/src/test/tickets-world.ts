@@ -7,6 +7,7 @@ import type { DataSource } from "typeorm";
 
 import { createApp } from "../adapters/http/app.ts";
 import { Bus } from "../adapters/http/bus.ts";
+import { PgIdempotencyStore } from "../adapters/persistence/idempotency-store.ts";
 import { toTask } from "../adapters/http/serialize.ts";
 import type { EntityChange } from "../application/changes.ts";
 import { Pipeline, type PipelineOptions } from "../application/pipeline.ts";
@@ -46,7 +47,7 @@ export function ticketsWorld(db: DataSource, options: { pipeline?: Partial<Pipel
     facts: async (repo: string, number: number) => (prs.has(number) ? prs.get(number)! : { state: "open" as const, head: "luna/14", headRepo: repo.split("/").slice(1).join("/") }),
     state: async (_repo: string, number: number) => prs.get(number)?.state ?? ("open" as const),
   };
-  const area = ticketsArea({ stores, pipeline, bus, serialize, prReader, ...(options.now ? { now: options.now } : {}), ...(options.repos ? { repos: options.repos } : {}) });
+  const area = ticketsArea({ stores, pipeline, bus, serialize, prReader, idempotency: new PgIdempotencyStore(db), ...(options.now ? { now: options.now } : {}), ...(options.repos ? { repos: options.repos } : {}) });
   const app = createApp({ db, pipeline, bus });
   app.route("/", area.routes);
 

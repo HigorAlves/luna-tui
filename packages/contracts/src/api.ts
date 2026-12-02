@@ -56,13 +56,10 @@ export interface BatchResult {
   tickets: Array<{ ref: string; id: string; number: number | null; created: boolean; start: { ok: true; state: TaskState } | { ok: false; error: string; message: string } | null }>;
 }
 
-/** `POST /tasks/:id/move`: the column a drag ends in, and what it decides. */
+/** `POST /tasks/:id/move`: the column a drag ends in. Only a draft moves, from Intake: to its entry column it starts, to Done it is cancelled (after `confirm`). */
 export const MoveInput = z.strictObject({
   to: z.string().max(20),
-  gate: z.string().max(100).optional(),
   confirm: z.boolean().optional(),
-  reason: z.string().trim().min(1).max(2000).optional(),
-  approver: z.string().trim().min(1).max(100).optional(),
 });
 export type MoveInput = z.infer<typeof MoveInput>;
 
@@ -72,8 +69,6 @@ export interface TaskMove {
   allowed: boolean;
   reason: string | null;
   confirm: string | null;
-  /** It needs `reason` in the body: a note, such as why a ticket is sent back. */
-  needsReason: boolean;
 }
 
 /** The `create_card` entry contract of the v2.2 diagram: `NewTaskInput` with its optional sources,
@@ -304,8 +299,8 @@ export type AddFindingInput = z.infer<typeof AddFindingInput>;
 export const EvidenceFeedbackInput = z.object({ useful: z.boolean(), note: z.string().max(500).optional() });
 export type EvidenceFeedbackInput = z.infer<typeof EvidenceFeedbackInput>;
 
-/** `split` is the machine's alone: only the approval of a split archives a card with it. */
-export const ArchiveInput = z.object({ reason: ArchiveReason.exclude(["split"]) });
+/** `split` is the machine's alone: only the approval of a split archives a card with it. `cancelled` is the board's move of a draft to Done (`POST /tasks/{id}/move`), which only a draft takes. */
+export const ArchiveInput = z.object({ reason: ArchiveReason.exclude(["split", "cancelled"]) });
 export type ArchiveInput = z.infer<typeof ArchiveInput>;
 
 export const DecisionInput = z.object({
@@ -452,7 +447,7 @@ export interface Task extends CardFields, PlanFields {
   hold: TaskHold | null;
   /** When it ended. */
   completedAt: string | null;
-  /** What it can be asked now, and where a drag may take it; each with why not. */
+  /** What it can be asked now (a prompt's `confirm` and `needsReason` come from here), and where a drag may take it (from Intake only); each with why not. */
   actions: ItemAction[];
   moves: TaskMove[];
   createdAt: string;

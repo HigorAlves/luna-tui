@@ -16,6 +16,7 @@ import { PgTaskStore } from "../../adapters/persistence/task-store.ts";
 import { Budgets } from "../../application/budgets.ts";
 import { type ChangeLog, noChangeLog } from "../../application/changes.ts";
 import type { PlannerMessage, PlannerNews } from "../../application/entity-messages.ts";
+import type { IdempotencyStore } from "../../application/idempotency.ts";
 import type { Pipeline, PipelineOptions } from "../../application/pipeline.ts";
 import { PlannerClock } from "../../application/planner-clock.ts";
 import { Planner } from "../../application/planner.ts";
@@ -59,6 +60,8 @@ export interface TicketsAreaDeps {
   prReader?: SessionPrReader;
   /** Whether there is an account to read as; absent, yes. */
   prReady?: () => boolean;
+  /** The table of `Idempotency-Key`s a move is kept under; absent, a move takes none. */
+  idempotency?: IdempotencyStore;
   prIntervalMs?: number;
   repos?: () => Promise<Array<{ path: string; repo: string }>>;
   /** The address of a checkout, for the rows from before `task.repo`. */
@@ -74,7 +77,7 @@ const DAY_MS = 86_400_000;
 /** How long a deleted id and an idempotency answer are kept. */
 const KEEP_DAYS = 30;
 
-export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prReady, prIntervalMs = 60_000, repos, repoOf, send, enabled, now }: TicketsAreaDeps): Area & { loops: readonly AreaLoop[]; routes: NonNullable<Area["routes"]>; sessions: Sessions; planner: Planner; budgets: Budgets; clock: PlannerClock } {
+export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prReady, prIntervalMs = 60_000, repos, repoOf, send, enabled, now, idempotency }: TicketsAreaDeps): Area & { loops: readonly AreaLoop[]; routes: NonNullable<Area["routes"]>; sessions: Sessions; planner: Planner; budgets: Budgets; clock: PlannerClock } {
   const news: PlannerNews = {
     send: send ?? ((message) => bus.publish(message as unknown as StreamMessage)),
     task: async (id) => {
@@ -106,7 +109,7 @@ export function ticketsArea({ stores, pipeline, bus, serialize, prReader, prRead
   const prs = prReader ? new SessionPrs({ reader: prReader, held: async () => (prReady?.() === false ? [] : await pipeline.list()).filter((t) => t.state === "in_session"), sessions, changed: news.task, intervalMs: prIntervalMs }) : null;
   return {
     id: "tickets",
-    routes: createOpenApiRouter().route("/", plannerRoutes({ planner, pipeline, serialize })).route("/", boardRoutes({ pipeline, sessions, budgets, news, serialize })),
+    routes: createOpenApiRouter().route("/", plannerRoutes({ planner, pipeline, serialize })).route("/", boardRoutes({ pipeline, sessions, budgets, news, serialize, ...(idempotency ? { idempotency } : {}) })),
     loops: [
       addressed,
       { name: "planner clock", gate: "planner", start: () => clock.start(), stop: () => clock.stop(), settled: () => clock.settled() },

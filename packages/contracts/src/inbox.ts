@@ -12,7 +12,8 @@ export const InboxKind = z.enum(["ticket", "pr", "slack", "ticket_draft", "compl
 export type InboxKind = z.infer<typeof InboxKind>;
 
 /** `allowed` is true exactly when `reason` is null; `confirm` is a sentence to show first. */
-export const InboxAction = z.object({ id: z.string(), allowed: z.boolean(), reason: z.string().nullable(), confirm: z.string().nullable() });
+/** An item's action. `confirm` is the sentence to show first; `needsReason` (a ticket's send-back) says to ask for a note first. Both are for the client's prompt and enforced by no route. */
+export const InboxAction = z.object({ id: z.string(), allowed: z.boolean(), reason: z.string().nullable(), confirm: z.string().nullable(), needsReason: z.boolean().optional() });
 export type InboxAction = z.infer<typeof InboxAction>;
 
 export const InboxGate = z.object({
