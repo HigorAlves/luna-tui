@@ -677,6 +677,96 @@ export interface TaskPr {
   fixRounds: number | null;
 }
 
+/** The latest plan gate, read into its own fields (what `approvals[].requested` holds for the plan stage). */
+export interface TaskPlan {
+  brief: string;
+  assumptions: string[];
+  steps: Array<{ description: string; files: string[]; done_when: string[]; est_loc: number }>;
+  rollback: string | null;
+  /** The plan's risk: its level and the scores behind it; null on a plan written before risk was scored. */
+  risk: { level: string; scores: Record<string, number> } | null;
+  /** `fast` or `plan`; null on a plan from before the lanes. */
+  lane: string | null;
+  /** The Plan's own version: it rises with each planner run and each edit. */
+  version: number;
+  /** What the plan stage flagged for a person (`triage.council`, a failing check, ...). */
+  flags: string[];
+  /** Who approved so far. */
+  approvers: string[];
+  /** The plan council's result; null when it did not review. */
+  council: { passed: boolean; rounds: number } | null;
+  /** `waiting` while the gate is open, `approved`, or `sent_back` (a rejection too). */
+  state: "waiting" | "approved" | "sent_back";
+}
+
+/** One approved test case with its verdict. */
+export interface TaskTestCase {
+  id: string;
+  title: string;
+  /** The criterion it proves, as text; null for a case tied to none. */
+  criterion: string | null;
+  type: "happy" | "edge" | "failure";
+  layer: "unit" | "integration" | "e2e" | null;
+  verdict: "pass" | "fail" | "pending";
+  /** The stage that judged it (Verify); null while pending. */
+  ranIn: Column | null;
+  /** Files of its run (names in the run's folder), from the Verify report. */
+  artifacts: string[];
+}
+
+/** The cases and their verdicts: the approved cases, each matched by title with the latest Verify run that reported verdicts. */
+export interface TaskTests {
+  cases: TaskTestCase[];
+  totals: { passed: number; failed: number; pending: number };
+  /** Of the lines the change added; null until Verify reported it. */
+  coverage: { added: number; covered: number; files: Array<{ path: string; added: number; covered: number }> } | null;
+  /** The mutation score against the repository's minimum; null when it did not run. */
+  mutation: { score: number; min: number } | null;
+}
+
+/** One acceptance criterion: the plan's first, then the ticket's own that the plan dropped. */
+export interface CriterionStatus {
+  text: string;
+  /** The plan names it. */
+  planned: boolean;
+  /** How many cases prove it. */
+  cases: number;
+  /** `fail` when a case fails; `pass` when it has cases and every one passes; else `pending`. */
+  verdict: "pass" | "fail" | "pending";
+  passedIn: Column | null;
+}
+
+/** A question asked of the person (or settled by the council). */
+export interface TaskQuestion {
+  /** Stable: the gate's id and the question's place in it (`<approval>#<n>`), or `record#<n>` for one only the triage record kept. */
+  id: string;
+  text: string;
+  options?: string[];
+  answer: string | null;
+  /** `you`, `machine` (answered by the clock) or `council`; null while open. */
+  answeredBy: string | null;
+  /** When it was asked. */
+  at: string;
+  open: boolean;
+}
+
+/** One pack that ran in the task or that the task names an engine for. */
+export interface TaskEngine {
+  pack: PackId;
+  stage: Column;
+  /** The task's own choice for the pack (`PATCH /tasks/:id/stages`); null when it has none. */
+  chosen: EngineId | null;
+  /** What the pack runs on unless the task says: the repo's luna.yaml, else the pack's own. */
+  default: EngineId;
+  /** What its latest run started on. */
+  ranOn: EngineId | null;
+  modelId: string | null;
+  effort: string | null;
+  runs: number;
+  costUsd: number;
+  turns: number;
+}
+
 /** `GET /tasks/:id` */
 export interface TaskDetail {
   task: Task;
@@ -694,6 +784,12 @@ export interface TaskDetail {
   pr: TaskPr | null;
   /** What the detail could not read: today a pull request GitHub did not answer. Empty when everything was read. */
   problems: TaskProblem[];
+  /** The latest plan gate, typed; null before there is one. */
+  plan: TaskPlan | null;
+  tests: TaskTests;
+  criteriaStatus: CriterionStatus[];
+  questions: TaskQuestion[];
+  engines: TaskEngine[];
 }
 
 /**

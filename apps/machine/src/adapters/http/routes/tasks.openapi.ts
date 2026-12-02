@@ -3,7 +3,7 @@
 import {
   AddFindingInput, AnswersInput, ArchiveInput, ArtifactKind, type Approval, type Artifact, type BuildProgress, CardEventName, ContextInput, DecisionInput, DedupAnswerInput, DismissFindingInput,
   EditCasesInput, EditPlanInput, EditRecordInput, EditStagesInput, EngineId, BudgetInput, EscalationReasonInput, EvidenceFeedbackInput, GateHoldInput, MergeCardInput, NewTaskInput, type ShipView, type StageRun, type TaskDetail,
-  type TaskDiff, type TaskDiffFile, type TaskEvent, type TaskPr, type TaskProblem, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
+  type TaskDiff, type TaskDiffFile, type TaskEngine, type TaskEvent, type TaskPlan, type TaskPr, type TaskProblem, type TaskQuestion, type TaskTests, type CriterionStatus, COLUMNS, PackId, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
@@ -130,6 +130,61 @@ export const TaskPrSchema = z
   .openapi("TaskPr");
 expectSame<Same<z.infer<typeof TaskPrSchema>, TaskPr>>();
 
+export const TaskPlanSchema = z
+  .object({
+    brief: z.string(),
+    assumptions: z.array(z.string()),
+    steps: z.array(z.object({ description: z.string(), files: z.array(z.string()), done_when: z.array(z.string()), est_loc: z.number() })),
+    rollback: z.string().nullable(),
+    risk: z.object({ level: z.string(), scores: z.record(z.string(), z.number()) }).nullable(),
+    lane: z.string().nullable(),
+    version: z.number().int(),
+    flags: z.array(z.string()),
+    approvers: z.array(z.string()),
+    council: z.object({ passed: z.boolean(), rounds: z.number().int() }).nullable(),
+    state: z.enum(["waiting", "approved", "sent_back"]),
+  })
+  .openapi("TaskPlan");
+expectSame<Same<z.infer<typeof TaskPlanSchema>, TaskPlan>>();
+
+const ColumnSchema = z.enum(COLUMNS);
+
+export const TaskTestsSchema = z
+  .object({
+    cases: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        criterion: z.string().nullable(),
+        type: z.enum(["happy", "edge", "failure"]),
+        layer: z.enum(["unit", "integration", "e2e"]).nullable(),
+        verdict: z.enum(["pass", "fail", "pending"]),
+        ranIn: ColumnSchema.nullable(),
+        artifacts: z.array(z.string()),
+      }),
+    ),
+    totals: z.object({ passed: z.number().int(), failed: z.number().int(), pending: z.number().int() }),
+    coverage: z.object({ added: z.number().int(), covered: z.number().int(), files: z.array(z.object({ path: z.string(), added: z.number().int(), covered: z.number().int() })) }).nullable(),
+    mutation: z.object({ score: z.number(), min: z.number() }).nullable(),
+  })
+  .openapi("TaskTests");
+expectSame<Same<z.infer<typeof TaskTestsSchema>, TaskTests>>();
+
+export const CriterionStatusSchema = z
+  .object({ text: z.string(), planned: z.boolean(), cases: z.number().int(), verdict: z.enum(["pass", "fail", "pending"]), passedIn: ColumnSchema.nullable() })
+  .openapi("CriterionStatus");
+expectSame<Same<z.infer<typeof CriterionStatusSchema>, CriterionStatus>>();
+
+export const TaskQuestionSchema = z
+  .object({ id: z.string(), text: z.string(), options: z.array(z.string()).optional(), answer: z.string().nullable(), answeredBy: z.string().nullable(), at: z.string(), open: z.boolean() })
+  .openapi("TaskQuestion");
+expectSame<Same<z.infer<typeof TaskQuestionSchema>, TaskQuestion>>();
+
+export const TaskEngineSchema = z
+  .object({ pack: PackId, stage: ColumnSchema, chosen: EngineId.nullable(), default: EngineId, ranOn: EngineId.nullable(), modelId: z.string().nullable(), effort: z.string().nullable(), runs: z.number().int(), costUsd: z.number(), turns: z.number().int() })
+  .openapi("TaskEngine");
+expectSame<Same<z.infer<typeof TaskEngineSchema>, TaskEngine>>();
+
 export const TaskProblemSchema = z.object({ code: z.string(), message: z.string() }).openapi("TaskProblem");
 expectSame<Same<z.infer<typeof TaskProblemSchema>, TaskProblem>>();
 
@@ -145,6 +200,11 @@ export const TaskDetailSchema = z
     ship: ShipViewSchema.nullable().optional(),
     pr: TaskPrSchema.nullable().openapi({ description: "The task's pull request as GitHub says it now (merged or closed too); null when there is none or it could not be read" }),
     problems: z.array(TaskProblemSchema).openapi({ description: "What the detail could not read; empty when everything was read" }),
+    plan: TaskPlanSchema.nullable().openapi({ description: "The latest plan gate, typed; null before there is one" }),
+    tests: TaskTestsSchema,
+    criteriaStatus: z.array(CriterionStatusSchema),
+    questions: z.array(TaskQuestionSchema),
+    engines: z.array(TaskEngineSchema),
   })
   .openapi("TaskDetail");
 expectSame<Same<z.infer<typeof TaskDetailSchema>, TaskDetail>>();

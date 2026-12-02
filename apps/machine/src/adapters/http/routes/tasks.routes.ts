@@ -10,9 +10,10 @@ import * as r from "./tasks.openapi.ts";
 import { answerRefusals } from "./preconditions.ts";
 import { Refusal } from "../../../application/refusal.ts";
 import { taskPr } from "../../../application/task-pr.ts";
+import { criteriaStatusOf, enginesViewOf, planViewOf, questionsViewOf, testsViewOf } from "../../../domain/task-view.ts";
 
 export function tasksRoutes(deps: RouteDeps) {
-  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, prDesk, runs, serialize } = deps;
+  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, prDesk, policies, runs, serialize } = deps;
   const app = createOpenApiRouter();
   answerRefusals(app);
   app.openapi(r.listTasksRoute, async (c) => {
@@ -57,6 +58,8 @@ export function tasksRoutes(deps: RouteDeps) {
     ]);
     const ship = (await shipView?.(id).catch(() => null)) ?? null;
     const { pr, problems } = await taskPr(prDesk, { task, events, ship });
+    const tests = testsViewOf(approvals, stageRuns, reports);
+    const defaults = (await policies?.for(task.repoPath).catch(() => null))?.engines ?? {};
     return c.json({
       task: await serialize(task, usage),
       stageRuns: stageRuns.map(toStageRun),
@@ -68,6 +71,11 @@ export function tasksRoutes(deps: RouteDeps) {
       ship,
       pr,
       problems,
+      plan: planViewOf(approvals),
+      tests,
+      criteriaStatus: criteriaStatusOf(task, approvals, tests),
+      questions: questionsViewOf(approvals, task.record ?? null),
+      engines: enginesViewOf(stageRuns, task.stages ?? {}, defaults),
     }, 200);
   });
 

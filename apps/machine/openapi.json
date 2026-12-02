@@ -12663,6 +12663,30 @@
               "$ref": "#/components/schemas/TaskProblem"
             },
             "description": "What the detail could not read; empty when everything was read"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/TaskPlan"
+          },
+          "tests": {
+            "$ref": "#/components/schemas/TaskTests"
+          },
+          "criteriaStatus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CriterionStatus"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskQuestion"
+            }
+          },
+          "engines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskEngine"
+            }
           }
         },
         "required": [
@@ -12672,7 +12696,12 @@
           "events",
           "artifacts",
           "pr",
-          "problems"
+          "problems",
+          "plan",
+          "tests",
+          "criteriaStatus",
+          "questions",
+          "engines"
         ]
       },
       "StageRun": {
@@ -13461,6 +13490,592 @@
         "required": [
           "code",
           "message"
+        ]
+      },
+      "TaskPlan": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "brief": {
+            "type": "string"
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "done_when": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "est_loc": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "description",
+                "files",
+                "done_when",
+                "est_loc"
+              ]
+            }
+          },
+          "rollback": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "risk": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "level": {
+                "type": "string"
+              },
+              "scores": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                }
+              }
+            },
+            "required": [
+              "level",
+              "scores"
+            ]
+          },
+          "lane": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "approvers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "council": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "passed": {
+                "type": "boolean"
+              },
+              "rounds": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "passed",
+              "rounds"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "approved",
+              "sent_back"
+            ]
+          }
+        },
+        "required": [
+          "brief",
+          "assumptions",
+          "steps",
+          "rollback",
+          "risk",
+          "lane",
+          "version",
+          "flags",
+          "approvers",
+          "council",
+          "state"
+        ],
+        "description": "The latest plan gate, typed; null before there is one"
+      },
+      "TaskTests": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "criterion": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "happy",
+                    "edge",
+                    "failure"
+                  ]
+                },
+                "layer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "unit",
+                    "integration",
+                    "e2e",
+                    null
+                  ]
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "pending"
+                  ]
+                },
+                "ranIn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "Intake",
+                    "Triage",
+                    "Plan",
+                    "Build",
+                    "Verify",
+                    "Evidence",
+                    "Ship",
+                    "Done",
+                    null
+                  ]
+                },
+                "artifacts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "criterion",
+                "type",
+                "layer",
+                "verdict",
+                "ranIn",
+                "artifacts"
+              ]
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "passed": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "integer"
+              },
+              "pending": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "passed",
+              "failed",
+              "pending"
+            ]
+          },
+          "coverage": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "added": {
+                "type": "integer"
+              },
+              "covered": {
+                "type": "integer"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "added": {
+                      "type": "integer"
+                    },
+                    "covered": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "added",
+                    "covered"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "added",
+              "covered",
+              "files"
+            ]
+          },
+          "mutation": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "score": {
+                "type": "number"
+              },
+              "min": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "score",
+              "min"
+            ]
+          }
+        },
+        "required": [
+          "cases",
+          "totals",
+          "coverage",
+          "mutation"
+        ]
+      },
+      "CriterionStatus": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "planned": {
+            "type": "boolean"
+          },
+          "cases": {
+            "type": "integer"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "pending"
+            ]
+          },
+          "passedIn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "Intake",
+              "Triage",
+              "Plan",
+              "Build",
+              "Verify",
+              "Evidence",
+              "Ship",
+              "Done",
+              null
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "planned",
+          "cases",
+          "verdict",
+          "passedIn"
+        ]
+      },
+      "TaskQuestion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "answeredBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "open": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "answer",
+          "answeredBy",
+          "at",
+          "open"
+        ]
+      },
+      "TaskEngine": {
+        "type": "object",
+        "properties": {
+          "pack": {
+            "type": "string",
+            "enum": [
+              "setup",
+              "triage",
+              "test_design",
+              "plan",
+              "plan_fast",
+              "test_design_fast",
+              "implementing",
+              "build_tests",
+              "verifying",
+              "e2e",
+              "evidence",
+              "ci_watch",
+              "reviewing_memory",
+              "reviewing",
+              "addressing",
+              "slack_triage",
+              "jira_intake",
+              "triage_signals",
+              "risk_score",
+              "coverage_check",
+              "plan_check",
+              "red_check",
+              "scope_check",
+              "escalation_reason",
+              "finding_classify",
+              "finding_confirm",
+              "thread_settle",
+              "already_raised",
+              "rereview_worth",
+              "pr_risk",
+              "criteria_met",
+              "e2e_failure_cause",
+              "ci_failure_class",
+              "frame_privacy",
+              "eval_judge",
+              "chat_triage",
+              "code_map",
+              "evidence_format",
+              "size_estimate",
+              "split_check",
+              "decompose",
+              "video_script",
+              "recording",
+              "video_qa",
+              "video_fix",
+              "event_class",
+              "comment_intent",
+              "fix_scope",
+              "evidence_valid",
+              "worth_learning",
+              "intake_dedup",
+              "ticket_validity",
+              "ticket_assess",
+              "conversation_assess",
+              "conversation_relation",
+              "conversation_reply",
+              "ticket_recommend",
+              "pr_link",
+              "ticket_reply",
+              "loop_judge",
+              "loop_redirect",
+              "fact_propose",
+              "pr_reply",
+              "foreman",
+              "ticket_chat",
+              "design_spec",
+              "a11y_audit",
+              "design_parity",
+              "ui_design",
+              "council_security",
+              "council_second",
+              "question_council",
+              "change_exceptions",
+              "compliance_review",
+              "review_security",
+              "review_migration",
+              "review_iac",
+              "review_second",
+              "access_review",
+              "breach_assess",
+              "capacity_check",
+              "status_report",
+              "postmortem",
+              "docs_drift",
+              "questionnaire",
+              "vuln_triage",
+              "release_notes"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "Intake",
+              "Triage",
+              "Plan",
+              "Build",
+              "Verify",
+              "Evidence",
+              "Ship",
+              "Done"
+            ]
+          },
+          "chosen": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "claude:opus",
+              "claude:sonnet",
+              "claude:haiku",
+              "codex:sol",
+              "codex:luna",
+              "openai:sol",
+              "openai:luna",
+              "jev",
+              null
+            ]
+          },
+          "default": {
+            "type": "string",
+            "enum": [
+              "claude:opus",
+              "claude:sonnet",
+              "claude:haiku",
+              "codex:sol",
+              "codex:luna",
+              "openai:sol",
+              "openai:luna",
+              "jev"
+            ]
+          },
+          "ranOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "claude:opus",
+              "claude:sonnet",
+              "claude:haiku",
+              "codex:sol",
+              "codex:luna",
+              "openai:sol",
+              "openai:luna",
+              "jev",
+              null
+            ]
+          },
+          "modelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runs": {
+            "type": "integer"
+          },
+          "costUsd": {
+            "type": "number"
+          },
+          "turns": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pack",
+          "stage",
+          "chosen",
+          "default",
+          "ranOn",
+          "modelId",
+          "effort",
+          "runs",
+          "costUsd",
+          "turns"
         ]
       },
       "PostedTask": {
