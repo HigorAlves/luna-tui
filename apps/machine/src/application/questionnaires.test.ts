@@ -34,7 +34,7 @@ function setup(over: { repos?: string[]; defaultRepo?: string | null; pages?: Re
   const logs: string[] = [];
   const drafts = new ComplianceDrafts({ stateDir });
   const jira = fakeJira({ issues: [{ key: "SEC-42" }, { key: "SEC-43" }], attachments: { "SEC-42": [{ id: "9001", name: "q.md", mimetype: "text/markdown", text: "1. Do you encrypt data at rest?" }, { id: "9002", name: "x.png", mimetype: "image/png", text: "" }], "SEC-43": [{ id: "9003", name: "x.png", mimetype: "image/png", text: "" }] } });
-  const job = new Questionnaires({ slack: { downloadFile }, jira, wiki: { readPages }, drafts, run, repos: async () => over.repos ?? ["acme/api", "acme/web"], defaultRepo: over.defaultRepo === undefined ? null : over.defaultRepo, stateDir, ...(over.bankChars ? { bankChars: over.bankChars } : {}), log: (l) => void logs.push(l) });
+  const job = new Questionnaires({ slack: { downloadFile }, jira: () => jira, wiki: { readPages }, drafts, run, repos: async () => over.repos ?? ["acme/api", "acme/web"], defaultRepo: over.defaultRepo === undefined ? null : over.defaultRepo, stateDir, ...(over.bankChars ? { bankChars: over.bankChars } : {}), log: (l) => void logs.push(l) });
   return { job, drafts, readPages, run, downloadFile, logs, jira };
 }
 
@@ -132,7 +132,7 @@ describe("Questionnaires.fromSlack", () => {
   it("opens the same kind of draft for a Jira issue with no repository, and never throws when the pack fails", async () => {
     const { job, jira } = setup();
     const draft = await job.fromJira(await jira.issue("SEC-42"));
-    expect(draft).toMatchObject({ id: "questionnaire:jira:SEC-42", summary: "pick a repository", targets: [{ kind: "jira_comment", key: "SEC-42" }] });
+    expect(draft).toMatchObject({ id: "questionnaire:jira:acme.atlassian.net/SEC-42", summary: "pick a repository", targets: [{ kind: "jira_comment", key: "SEC-42", site: "acme.atlassian.net" }] });
     const failing = setup({ run: async () => Promise.reject(new Error("no credential")) });
     expect(await failing.job.fromSlack(row())).toBeNull();
     expect(failing.logs.join("\n")).toContain("no credential");
@@ -189,9 +189,9 @@ describe("Questionnaires.fromJira", () => {
     const issue = await jira.issue("SEC-42");
     const draft = await job.fromJira(issue);
     expect(run.mock.calls[0]![0]).toMatchObject({ repo: "acme/api", source: "jira", requester: null, questionnaire: { name: "q.md", markdown: "1. Do you encrypt data at rest?" } });
-    expect(draft).toMatchObject({ id: "questionnaire:jira:SEC-42", targets: [{ kind: "jira_comment", key: "SEC-42" }, { kind: "answer_bank", repo: "acme/api" }] });
+    expect(draft).toMatchObject({ id: "questionnaire:jira:acme.atlassian.net/SEC-42", targets: [{ kind: "jira_comment", key: "SEC-42", site: "acme.atlassian.net" }, { kind: "answer_bank", repo: "acme/api" }] });
     // Asked again (a restart re-reads the issue): the draft that stands is returned, not rebuilt.
-    expect(await job.fromJira(issue)).toMatchObject({ id: "questionnaire:jira:SEC-42" });
+    expect(await job.fromJira(issue)).toMatchObject({ id: "questionnaire:jira:acme.atlassian.net/SEC-42" });
     expect(run).toHaveBeenCalledTimes(1);
   });
 

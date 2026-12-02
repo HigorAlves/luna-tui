@@ -26,9 +26,10 @@ describe("toTask", () => {
   it("carries the Jira link from the column, or derives a bare one from an intake source, and the clocks the caller computed", () => {
     expect(toTask(row())).toMatchObject({ jira: null, sla: null });
     const link = { key: "PLAT-123", url: "https://acme.atlassian.net/browse/PLAT-123", issueType: "Bug", status: "In Progress", priority: "High", dueAt: "2026-10-31", syncedAt: "2026-10-28T12:00:00.000Z", blocked: null };
-    expect(toTask({ ...row(), jira: link }).jira).toEqual(link);
+    // A link from before sites names the one its url says.
+    expect(toTask({ ...row(), jira: link }).jira).toEqual({ ...link, site: "acme.atlassian.net" });
     const source = { kind: "jira" as const, key: "PLAT-9", url: "https://acme.atlassian.net/browse/PLAT-9", issueType: "Story" };
-    expect(toTask({ ...row(), source }).jira).toEqual({ key: "PLAT-9", url: source.url, issueType: "Story", status: null, priority: null, dueAt: null, syncedAt: null, blocked: null, linkedAt: null, timeZone: null });
+    expect(toTask({ ...row(), source }).jira).toEqual({ key: "PLAT-9", url: source.url, issueType: "Story", status: null, priority: null, dueAt: null, syncedAt: null, blocked: null, linkedAt: null, timeZone: null, site: "acme.atlassian.net" });
     const sla = { gate: { dueAt: "2026-10-28T13:00:00.000Z", overdue: false, targetSecs: 3600, since: "2026-10-28T12:00:00.000Z", state: "awaiting_approval" as const }, stage: null, cycle: null, jiraDue: null };
     expect(toTask(row(), null, sla).sla).toEqual(sla);
   });

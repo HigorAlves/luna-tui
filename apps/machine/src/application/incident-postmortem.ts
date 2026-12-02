@@ -15,6 +15,8 @@ export interface PostmortemWriterDeps {
   wikiRepo: string | null;
   /** The Jira project for the action items; null leaves them on the page. */
   jiraProject: string | null;
+  /** The Jira site they are filed on; null leaves it to the writer (the only one). */
+  jiraSite?: string | null;
   log?: (line: string) => void;
 }
 
@@ -28,7 +30,7 @@ export function postmortemWriter(deps: PostmortemWriterDeps): (incident: Inciden
     }
     try {
       const answer = PostmortemAnswer.parse(await deps.write(postmortemContext(incident)));
-      const targets: ComplianceTarget[] = [{ kind: "wiki", repo, path: postmortemPath(incident) }, ...(deps.jiraProject ? [{ kind: "jira_actions" as const, project: deps.jiraProject }] : [])];
+      const targets: ComplianceTarget[] = [{ kind: "wiki", repo, path: postmortemPath(incident) }, ...(deps.jiraProject ? [{ kind: "jira_actions" as const, project: deps.jiraProject, ...(deps.jiraSite ? { site: deps.jiraSite } : {}) }] : [])];
       return await deps.drafts.open({
         id: `postmortem:${incident.id}`,
         kind: "postmortem",

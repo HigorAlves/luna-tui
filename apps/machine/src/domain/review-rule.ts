@@ -1,6 +1,8 @@
 // Whether the repository itself requires a review before a PR merges, and whether a review that counts is on the head. Pure scripts over
 // GitHub's facts; nothing a PR comment, a review body or a model says reaches them. An unreadable rule is not a rule: it means manual.
+import { TRUSTED_ASSOCIATIONS } from "./trust.ts";
 import { type CodeownersRule, requiredOwners } from "./codeowners.ts";
+import { type Self, isSelf, selfOf } from "./self.ts";
 
 /** What the repository's own rules say about the base branch (the GitHub port reads them). */
 export type ReviewRule =
@@ -22,7 +24,7 @@ export function reviewRequirement(input: { rule: ReviewRule; seenRequired: boole
 }
 
 /** Only these author associations are the repository's own people. */
-const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+const TRUSTED = TRUSTED_ASSOCIATIONS;
 
 export interface ReviewOf {
   author: string | null;
@@ -31,16 +33,21 @@ export interface ReviewOf {
   association?: string | null;
 }
 
-/** The logins whose approval counts: each one's latest verdict is APPROVED, given on the head commit, by an owner, member or collaborator who is not the token's own login. Oldest first. */
-export function approversOnHead(reviews: ReviewOf[], head: string | null, me: string | null): string[] {
-  if (head === null || me === null) return [];
+/** The machine's own logins; one login alone stands for a set of one. Null, or an empty set, is unknown. */
+type Me = Self | string | null;
+const meOf = (me: Me): Self => (typeof me === "string" ? selfOf([me]) : (me ?? selfOf([])));
+
+/** The logins whose approval counts: each one's latest verdict is APPROVED, given on the head commit, by an owner, member or collaborator who is none of the machine's own logins. Oldest first. Own logins that are not known count nothing (fail closed). */
+export function approversOnHead(reviews: ReviewOf[], head: string | null, me: Me): string[] {
+  const self = meOf(me);
+  if (head === null || self.size === 0) return [];
   const latest = new Map<string, ReviewOf>();
   for (const r of reviews) if (r.author && (r.state === "APPROVED" || r.state === "CHANGES_REQUESTED" || r.state === "DISMISSED")) latest.set(r.author.toLowerCase(), r);
-  return [...latest.values()].filter((r) => r.state === "APPROVED" && r.commitId === head && TRUSTED.has(r.association ?? "") && r.author!.toLowerCase() !== me.toLowerCase()).map((r) => r.author!);
+  return [...latest.values()].filter((r) => r.state === "APPROVED" && r.commitId === head && TRUSTED.has(r.association ?? "") && !isSelf(self, r.author)).map((r) => r.author!);
 }
 
-/** An approval counts only when it is its author's latest verdict, given on the head commit, by an owner, member or collaborator who is not the token's own login. */
-export function approvedOnHead(reviews: ReviewOf[], head: string | null, me: string | null): boolean {
+/** An approval counts only when it is its author's latest verdict, given on the head commit, by an owner, member or collaborator who is none of the machine's own logins. */
+export function approvedOnHead(reviews: ReviewOf[], head: string | null, me: Me): boolean {
   return approversOnHead(reviews, head, me).length > 0;
 }
 
@@ -74,10 +81,11 @@ export function approversByComment(comments: CommentOf[], after: number | null):
   return out;
 }
 
-/** The login of an owner, member or collaborator (not the token's own login) whose latest verdict on the PR is "changes requested"; null when there is none. */
-export function objectionOnPr(reviews: ReviewOf[], me: string | null): string | null {
+/** The login of an owner, member or collaborator (none of the machine's own logins) whose latest verdict on the PR is "changes requested"; null when there is none. */
+export function objectionOnPr(reviews: ReviewOf[], me: Me): string | null {
+  const self = meOf(me);
   const latest = new Map<string, ReviewOf>();
   for (const r of reviews) if (r.author && (r.state === "APPROVED" || r.state === "CHANGES_REQUESTED" || r.state === "DISMISSED")) latest.set(r.author.toLowerCase(), r);
-  for (const r of latest.values()) if (r.state === "CHANGES_REQUESTED" && TRUSTED.has(r.association ?? "") && r.author!.toLowerCase() !== (me ?? "").toLowerCase()) return r.author;
+  for (const r of latest.values()) if (r.state === "CHANGES_REQUESTED" && TRUSTED.has(r.association ?? "") && !isSelf(self, r.author)) return r.author;
   return null;
 }

@@ -188,6 +188,10 @@ export const TriageAnswer = z.object({
   reply: z.string().optional(),
   /** For `archive`. */
   archiveReason: z.enum(["duplicate", "out_of_scope", "stale", "not_actionable"]).optional(),
+  /** A realistic effort for ONE engineer, review included, in minutes (15 to 2400), grounded in the size bucket and the code map. Information only: the machine range-checks it and never fails the stage over it. */
+  suggestEstimateMinutes: z.number().optional().describe("Realistic effort in minutes (an integer, 15 to 2400) for ONE engineer, code review included, grounded in the size bucket above and the code you read. Omit it when you cannot tell."),
+  /** Up to three labels, chosen only from the project's labels the stage lists; the machine drops any other and never creates one. */
+  suggestLabels: z.array(z.string()).optional().describe("Up to 3 label ids chosen ONLY from the project labels listed in the prompt; omit when none fits. Any id not in the list is dropped."),
 });
 
 /** The planner's answer: the plan the one approval shows, built from triage's record. Every field but
@@ -520,12 +524,17 @@ export const QuestionCouncilAnswer = z.object({
 });
 export type QuestionCouncilAnswer = z.infer<typeof QuestionCouncilAnswer>;
 
-export const HelperAnswer = z.object({ answer: z.string(), findings: z.array(Finding).optional() });
+export const HelperAnswer = z.object({ answer: z.string(), findings: z.array(Finding).optional(), /** The files or areas of what it was asked that the helper did not read. */ notCovered: z.array(z.string()).optional() });
 export type HelperAnswer = z.infer<typeof HelperAnswer>;
 
 /** What a delegated helper's run as a whole may spend at most. A helper has its own turns (they are not taken from what the stage's own agent has left,
  *  which the agent has spent on reading by the time it asks), at most `maxCount` helpers start in one stage, and the stage's remaining time still caps each. */
-export const HELPER_LIMITS = { maxTurns: 25, timeoutMs: 10 * MINUTE, maxCount: 3 };
+export const HELPER_LIMITS = { maxTurns: 25, maxScaledTurns: 80, timeoutMs: 10 * MINUTE, maxCount: 3 };
+
+/** A helper's turns: its own, grown by as much as the stage's were grown over its pack's for the work (scenarios, files, size), at most `maxScaledTurns`. A
+ *  helper that reads the whole change runs out as the change grows, as the stage's own agent would. */
+export const helperTurns = (stageTurns: number, packTurns: number): number =>
+  Math.min(HELPER_LIMITS.maxScaledTurns, Math.round(HELPER_LIMITS.maxTurns * Math.max(1, packTurns > 0 ? stageTurns / packTurns : 1)));
 
 /** What every pack has, whatever runs it: the machine reads the limits, the runner the rest. */
 interface PackBase {
@@ -838,10 +847,10 @@ const CI_FAILURE_QUESTIONS: QuestionSet = {
   class: {
     type: "choice",
     instructions:
-      "What kind of failure is this red CI job? Judge from the lines of its log that say why it failed, not from the job's name. A job called Summary, Status or Gate only reports other jobs: read the line that says what it checked. Ask in this order. First: does a rule the repository sets for its own code say no to this change: a test assertion, a build, type or lint error, or a quality gate such as a coverage threshold, a size limit or a lint limit? That is real, even when the job exits with a bare error line. Second: did a test hit a time limit or a timing bound, fail in a teardown or ordering race, or fail intermittently, in a file the change does not touch? That is flake. Third: did the machine running the job fail, not the code: a dead runner, no disk or memory, a registry or network error, a missing secret? That is infra. Fourth: did the base branch move? That is drift. If the log shows only that another job failed and no line says why, answer unclear.",
+      "What kind of failure is this red CI job? Judge from the lines of its log that say why it failed, not from the job's name. A job called Summary, Status or Gate only reports other jobs: read the line that says what it checked. Ask in this order. First: does a rule the repository sets for its own code say no to this change: a test assertion, a build, type or lint error, or a quality gate such as a coverage threshold, a size limit or a lint limit? That is real, even when the job exits with a bare error line. Second: did a test hit a time limit or a timing bound, fail in a teardown or ordering race, or fail intermittently, with nothing in the change that could have caused it? That is flake. A test the change does not touch can still be broken by it; a re-run settles it, so when unsure between real and flake, say real. Third: did the machine running the job fail, not the code: a dead runner, no disk or memory, a registry or network error, a missing secret? That is infra. Fourth: did the base branch move? That is drift. If the log shows only that another job failed and no line says why, answer unclear.",
     criteria: {
       real: "a rule the repository sets for its code failed: a test assertion, a build, type or lint error, or a quality gate (a coverage threshold, a size limit, a lint limit: 'thresholds not met', 'below minimum'); a fix in the code or the tests clears it",
-      flake: "a time limit or a timing bound ('timed out in 5000ms', 'expected 126 to be less than 100'), a teardown or ordering race (an error after the test environment was torn down: 'window is not defined'), or an intermittent failure in a test the change does not touch; likely to pass on a re-run",
+      flake: "a time limit or a timing bound ('timed out in 5000ms', 'expected 126 to be less than 100'), a teardown or ordering race (an error after the test environment was torn down: 'window is not defined'), or an intermittent failure the change cannot have caused; likely to pass on a re-run",
       infra: "the runner or the network failed, not the code: a dead or full runner (no disk, out of memory), a registry, DNS or 5xx error, a rate limit on the account, a missing secret, a cancelled workflow, a service the job needs that was down. A threshold or limit the repository itself defines is never infra",
       drift: "the base branch moved: a conflict, a stale lockfile or a base commit the change no longer fits",
       unclear: "the log has no line that says why the job failed (only a summary job's 'failed'): the investigator reads the whole run",

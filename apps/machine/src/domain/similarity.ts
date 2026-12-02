@@ -37,6 +37,8 @@ export interface Candidate {
   text: string;
   repo: string | null;
   closedAt: Date | null;
+  /** Its text came from Slack. */
+  slack?: boolean;
 }
 
 export interface Near {

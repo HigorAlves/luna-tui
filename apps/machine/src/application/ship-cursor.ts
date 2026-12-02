@@ -42,6 +42,11 @@ const ShipCursorSchema = z.object({
   validity: z.object({ recordId: z.string(), before: z.record(z.string(), z.string()) }).optional(),
   /** Threads the machine itself resolved in a fix round: its own resolution says nothing about what the reviewer meant. */
   resolvedByMachine: z.array(z.string()).optional(),
+  /** How often an answer was tried for a thread that was acted on and has no reply, by thread id; and the threads left to a person after it. */
+  answerTries: z.record(z.string(), z.number().int()).optional(),
+  forPerson: z.array(z.string()).optional(),
+  /** Comments with no thread (a conversation comment, a review's summary) that went back to the planner and are not answered yet. */
+  owedComments: z.array(z.object({ id: z.string(), author: z.string(), body: z.string(), at: z.string() })).optional(),
   /** The blockers last noted, so a poll that finds the same ones says nothing. */
   lastBlockers: z.string().optional(),
   /** GitHub itself answered `reviewDecision: REVIEW_REQUIRED` for this PR at some poll: a review is required here (kept as evidence the rule reader may not see), with the base branch it was seen on: it is forgotten when the PR's base changes. An old cursor holds the bare flag, read as seen on the current base. */
@@ -63,6 +68,8 @@ const ShipCursorSchema = z.object({
   reverified: z.object({ sha: z.string(), at: z.string() }).optional(),
   /** sha256 of the Evidence section as the machine last published it: a different section in the PR body is a person's edit. */
   publishedSection: z.string().optional(),
+  /** The PR comment the Evidence Pack was last written to: found again by id when the repository's account changed. */
+  evidenceComment: z.number().int().optional(),
   /** The last poll's readiness, for the board (`shipViewOf`): the checklist, the merge rule's answer, the review rule. Facts and fixed words; the details are flattened when the view is built. */
   view: z
     .object({

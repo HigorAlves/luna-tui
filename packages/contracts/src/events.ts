@@ -70,6 +70,8 @@ export const RunEvent = z.discriminatedUnion("kind", [
     role: AgentRole.optional(),
     engine: z.string(),
     ok: z.boolean().optional(),
+    /** The helper answered from a part of what it was asked to read. */
+    partial: z.boolean().optional(),
     error: z.string().optional(),
     costUsd: z.number().nullable().optional(),
   }),

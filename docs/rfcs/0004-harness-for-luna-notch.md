@@ -1,7 +1,8 @@
 # RFC 0004 — luna-tui as the harness for Luna Notch
 
 - **Author:** Higor Alves
-- **Status:** Accepted (2026-11-02)
+- **Status:** Superseded by [RFC 0015](./0015-headless-backend-for-luna-notch.md) (2026-12-01). Accepted 2026-11-02.
+- **Why superseded:** The backend now owns the ticket, Jira and Slack, and the notch is its client. Step 7 below is void.
 - **Created:** 2026-11-02
 - **Discussion:** (open a PR with this file)
 - **Related:** [RFC 0002](./0002-native-agent-runtimes.md) (the runtimes), [RFC 0003](./0003-upgradable-harness.md) (catalog, evals, rollout)

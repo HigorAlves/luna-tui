@@ -72,6 +72,8 @@ export type PipelineEvent =
   | { type: "stage_done"; outcome: StageOutcome; /** Build stopped because its minutes, iterations or tokens are spent: the gate it ends at is the typed kind `budget`, whatever label the decision gave (that label still steers the retries before it). */ budgetSpent?: boolean; /** Verify itself failed without an answer (the run errored, nothing was found in the code): it runs again, and Build is not asked to fix what nobody found. */ unanswered?: boolean; /** What this failed run was, kept for the escalation that names the loop's failures. */ failure?: Failure; /** For delivering and ci_watch: the card's own PR is already merged, so the card shipped. */ merged?: boolean; /** Verify's blocker set (`blockerSetKey`) and `verify.build_rounds`: the same set back after that many rounds escalates. */ findingSet?: string; buildRounds?: number; /** For e2e: the design parity review leaves something for a person (open findings, or it was not sure), so the card waits at the design sign-off; `design` marks a failure that is a design blocker set. */ designGate?: boolean; design?: boolean; /** The failures the loop of this stage may have before a person is asked (`verify.e2e_rounds`, `verify.ci_rounds`); `LOOP_CAP` when absent. */ loopCap?: number; /** For evidence: the repository keeps the preview gate (`ship.preview: on`). */ preview?: boolean; /** For shipping: the merge did not happen because the PR is not ready; the watch runs again. */ notReady?: boolean; /** For reviewing_memory: the retro has proposals a person is asked about. */ proposals?: boolean; /** For a head_moved escalation: the media are made again from a new browser run. */ refresh?: "media" | "verify"; reason?: string; escalation?: EscalationReason; /** For an implementing escalation: the run committed at least one slice the run before it had not. */ progressed?: boolean; /** For an implementing too_complex escalation: the ledger shows no real attempts, the work was landing, or the failures were the environment's, so the stronger engine is not tried (`strongerVerdict`). */ noStronger?: boolean; triage?: TriageOutcome }
   /** Ends the task without shipping or closing it: from any state that has not ended. */
   | { type: "archive"; reason: ArchiveReason }
+  /** A card archived as `pr_closed` whose PR GitHub says is open: it watches its PR again (`Pipeline.restore` checks the PR and makes the workspace). */
+  | { type: "restore" }
   | { type: "answered" }
   /** A conversation outcome's reply was approved at its gate: the reply goes where the card came from and the card ends closed. */
   | { type: "replied" }
@@ -90,7 +92,18 @@ export type PipelineEvent =
   /** The stage loop threw outside any stage (a DB hiccup, a pool timeout): the task must not stay "running". */
   | { type: "crash"; error: string }
   /** The task spent past its ceiling; `reason` is the budget line shown on the board. */
-  | { type: "over_budget"; reason: string };
+  | { type: "over_budget"; reason: string }
+  /** A session on someone's Mac takes a draft (RFC 0015); it runs no stage here and no gate opens. */
+  | { type: "session_taken" }
+  /** The session lets go, or a person's click ends its hold: the ticket is a draft again. */
+  | { type: "session_released" }
+  /** A person moved the ticket to Done. The session's own "done" closes nothing. */
+  | { type: "session_finished" }
+  /** The machine read on GitHub that the session's PR was merged. */
+  | { type: "session_merged" };
+
+/** The events of a ticket's session. */
+export const SESSION_EVENTS = ["session_taken", "session_released", "session_finished", "session_merged"] as const satisfies readonly PipelineEvent["type"][];
 
 /** A state a stage runs in, on the feature route: the running states, and the two that can hold a stage as well as a gate. */
 const runsStage = (task: Snapshot): boolean => RUNNING.has(task.state) || (task.route === "feature" && RUN_OR_GATE.has(task.state));
@@ -123,6 +136,16 @@ export class TransitionError extends Error {
   constructor(task: Snapshot, event: PipelineEvent) {
     super(`cannot apply "${event.type}" while the task is ${task.state}`);
     this.name = "TransitionError";
+  }
+}
+
+/** A session on someone's Mac holds the ticket: it ends first. */
+export class LocalSessionError extends TransitionError {
+  readonly code = "local_session";
+  constructor(task: Snapshot, event: PipelineEvent) {
+    super(task, event);
+    this.name = "LocalSessionError";
+    this.message = `a session on someone's Mac holds this ticket: end the session before "${event.type}"`;
   }
 }
 
@@ -203,8 +226,17 @@ export function transition(task: Snapshot, event: PipelineEvent): Step {
 
 function next(task: Snapshot, event: PipelineEvent): Move {
   const { state, retries } = task;
+  if (state === "in_session") return inSession(task, event);
 
   switch (event.type) {
+    case "session_taken":
+      if (state === "draft" && task.route === "feature") return move("in_session", retries);
+      break;
+    case "restore":
+      // An archived card whose PR is open after all (`Pipeline.restore` checks why it was archived, and GitHub): a feature card goes back to its ship
+      // watch, a PR card to watching its PR.
+      if (state !== "archived") break;
+      return task.route === "feature" ? run("awaiting_ship", retries) : move("pr_watch", retries);
     case "archive":
       if (TERMINAL.has(state)) break;
       return { state: "archived", retries, resumeTo: null, effect: { kind: "done" }, reason: event.reason, archiveReason: event.reason };
@@ -281,6 +313,24 @@ function next(task: Snapshot, event: PipelineEvent): Move {
       return stageDone(task, event);
   }
   throw new TransitionError(task, event);
+}
+
+/** What a ticket a session holds takes: the session's endings. Anything else is refused, so no stage, clock or gate reaches it. */
+function inSession(task: Snapshot, event: PipelineEvent): Move {
+  switch (event.type) {
+    case "session_released":
+      return move("draft", task.retries);
+    case "session_finished":
+      return done(task.retries);
+    case "session_merged":
+      return { ...done(task.retries), reason: "the PR was merged" };
+    case "start":
+    case "archive":
+    case "merged":
+      throw new LocalSessionError(task, event);
+    default:
+      throw new TransitionError(task, event);
+  }
 }
 
 /**
@@ -375,7 +425,8 @@ function prStageDone(task: Snapshot, event: Extract<PipelineEvent, { type: "stag
   }
   switch (state) {
     case "addressing":
-      if (outcome === "pass") return run("verifying", retries);
+      // The round pushed, replied and resolved itself (pr-address.ts); the CI watch follows, as on every PR card.
+      if (outcome === "pass") return run("ci_watch", retries);
       if (outcome === "fail") return escalate("addressing the threads failed", "addressing", retries);
       break;
     case "ci_watch":

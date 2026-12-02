@@ -52,6 +52,8 @@ export const CanonicalTicket = z.object({
   createdAt: z.string().max(60).nullable(),
   updatedAt: z.string().max(60).nullable(),
   permalink: z.string().max(500),
+  /** The Jira site of a Jira ticket; absent on a GitHub one, and on a Jira one stored before sites (the host of `permalink`). */
+  site: z.string().max(255).optional(),
   /** GitHub's `author_association` of a GitHub issue's author; absent when it was not read (the card then runs untrusted). */
   authorAssociation: z.string().max(40).optional(),
 });

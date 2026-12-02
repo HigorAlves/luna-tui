@@ -44,7 +44,7 @@ describe("the model catalog and the engines", () => {
   });
 
   it("retires a deprecated model the day after its retireAfter, and nothing else", () => {
-    const old: ModelEntry = { runtime: "claude", id: "x", status: "deprecated", retireAfter: "2026-12-31", caps: { tools: true, structured: true, effort: ["low"], vision: false } };
+    const old: ModelEntry = { runtime: "claude", id: "x", label: "X", status: "deprecated", retireAfter: "2026-12-31", caps: { tools: true, structured: true, effort: ["low"], vision: false } };
     expect(retired(old, "2026-12-31")).toBe(false);
     expect(retired(old, "2027-01-01")).toBe(true);
     expect(retired({ ...old, status: "ga" }, "2099-01-01")).toBe(false);

@@ -16,7 +16,7 @@ import { buildSlackTriageInput } from "../../domain/stage-input.ts";
 import { type RunFacts, runFacts } from "../../domain/task.ts";
 import { pickEngine } from "../engine.ts";
 import type { SlackStore } from "../slack-store.ts";
-import { outputError, runPackOnce } from "./run-once.ts";
+import { messageRunError, runPackOnce } from "./run-once.ts";
 import { TRIAGE_BATCH, type TriageAnswer, type TriageContext, type TriageItem, TriageRunError, type Triager } from "../slack-triage.ts";
 
 export interface SlackTriageDeps {
@@ -110,7 +110,7 @@ export function createSlackTriager(deps: SlackTriageDeps): Triager {
         const out = run.output;
         usage = { model: out.usage.model || model, turns: out.usage.turns, costUsd: out.usage.costUsd };
         facts = runFacts(out.run);
-        if (!out.ok) error = outputError(out);
+        if (!out.ok) error = messageRunError(out);
         else {
           const answer = SlackTriageAnswer.safeParse(out.answer);
           if (!answer.success) error = `the answer did not match the schema: ${answer.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`;

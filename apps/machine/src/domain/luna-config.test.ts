@@ -6,7 +6,8 @@ import { CONSUMED_FROM, FACTORY_DEFAULTS, factoryConfigOf } from "@hardness/cont
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_POLICY, PolicyParseError } from "./policy.ts";
-import { FactoryConfigInput } from "@hardness/contracts";
+import { FactoryConfigInput, LunaConfig } from "@hardness/contracts";
+import { parse as parseYaml } from "yaml";
 import { checkLunaConfigText, parseLunaConfig, policyOf, renderLunaConfig, validateLunaConfig } from "./luna-config.ts";
 
 const full = `
@@ -133,6 +134,21 @@ describe("parseLunaConfig", () => {
     expect(text.indexOf("engines:")).toBeLessThan(text.indexOf("budget:"));
     expect(text.indexOf("budget:")).toBeLessThan(text.indexOf("evidence:"));
     expect(text).toContain("retention_days: 14");
+  });
+
+  it("renders every section a config may hold, so a render keeps graph, learning and economy", () => {
+    const config = validateLunaConfig({ graph: { stale_commits: 7 }, learning: { truth: false }, economy: { facts: "off" } });
+    const text = renderLunaConfig(config);
+    expect(text).toContain("graph:");
+    expect(text).toContain("learning:");
+    expect(text).toContain("economy:");
+    expect(validateLunaConfig(parseYaml(text))).toEqual(config);
+  });
+
+  it("knows every top-level key of LunaConfig in its render order", () => {
+    const sample = Object.fromEntries(Object.keys(LunaConfig.shape).map((key) => [key, "x"]));
+    const text = renderLunaConfig(sample as unknown as LunaConfig);
+    for (const key of Object.keys(LunaConfig.shape)) expect(text, key).toContain(`${key}: x`);
   });
 
   it("reads policy.graph: on by default, off when the repo says so", () => {
@@ -392,7 +408,7 @@ describe("the v2.2 diagram's sections", () => {
 
   it("are read by code for every triage, scoring, graph and fast-lane key marked wave 9; the plan's own wave 9 keys are 9b's", () => {
     const here = dirname(fileURLToPath(import.meta.url));
-    const sources = ["triage-policy.ts", "fast-lane.ts", "../application/stages/triage-signals.ts", "../application/sla.ts", "../main.ts"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+    const sources = ["triage-policy.ts", "fast-lane.ts", "../application/stages/triage-signals.ts", "../application/sla.ts", "../bootstrap/sla-tick.ts"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
     const read: Record<string, RegExp> = {
       "triage.confidence.kind": /config\.confidence\.kind/,
       "triage.confidence.size": /config\.confidence\.size/,

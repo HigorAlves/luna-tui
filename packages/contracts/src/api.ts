@@ -13,9 +13,13 @@ import type { JiraLink, TaskSla } from "./jira.ts";
 import type { AgentPack, AgentRole, Pack } from "./packs.ts";
 import { type CredentialOwner, EngineId } from "./engines.ts";
 import { EffortId, type ModelEntry, type RuntimeId } from "./models.ts";
+import type { TaskHold } from "./budgets.ts";
 import { type CardFields, CardEntryFields } from "./card.ts";
 import type { CardEventName } from "./card-events.ts";
+import { type ItemAction, type PlanFields, PlanFieldsInput } from "./planner.ts";
 import type { TaskReports } from "./reports.ts";
+import { EditedBy, RepoAddress, type TaskExecution, type TaskSession } from "./session.ts";
+import type { EntityMessage, Invalidation, ResetMessage, RunMessage } from "./stream.ts";
 import { type ArtifactKind, type Finding, PackId, StageEngines, StageOutcome, type TaskClassification, type TaskRoute, TaskSource, TestCase, ArchiveReason, type EvidencePack, type TriageRecord } from "./stage.ts";
 
 export const NewTaskInput = z.object({
@@ -28,9 +32,44 @@ export const NewTaskInput = z.object({
   start: z.boolean().optional(),
   /** The engine per pack for this task, over the repo's luna.yaml and the pack's default. */
   stages: StageEngines.optional(),
+  /** The ticket's id, chosen by the client (RFC 0015). One that is in use, or was, is 409 `id_taken`. */
+  id: z.uuid().optional(),
+  /** `host/owner/name`; the machine finds its checkout. */
+  repo: RepoAddress.nullable().optional(),
+  // The planner's fields (planner.ts), kept beside the card.
+  ...PlanFieldsInput.shape,
   // The v2.2 entry contract (card.ts). Accepted and ignored in wave 8; wave 14 stores them.
   ...CardEntryFields,
 });
+
+/** One row of `POST /tasks/batch`. */
+export const BatchTicketInput = NewTaskInput.extend({
+  ref: z.string().min(1).max(200),
+  idempotencyKey: z.string().min(1).max(200),
+  /** Refs of this body, or keys of tickets made before: the new card depends on them. */
+  dependsOnRefs: z.array(z.string().min(1).max(200)).max(20).optional(),
+});
+export type BatchTicketInput = z.infer<typeof BatchTicketInput>;
+export const BatchInput = z.strictObject({ tickets: z.array(BatchTicketInput).min(1).max(50) });
+export type BatchInput = z.infer<typeof BatchInput>;
+export interface BatchResult {
+  tickets: Array<{ ref: string; id: string; number: number | null; created: boolean; start: { ok: true; state: TaskState } | { ok: false; error: string; message: string } | null }>;
+}
+
+/** `POST /tasks/:id/move`: the column a drag ends in. Only a draft moves, from Intake: to its entry column it starts, to Done it is cancelled (after `confirm`). */
+export const MoveInput = z.strictObject({
+  to: z.string().max(20),
+  confirm: z.boolean().optional(),
+});
+export type MoveInput = z.infer<typeof MoveInput>;
+
+/** Where a ticket may be moved, and why not. */
+export interface TaskMove {
+  to: Column;
+  allowed: boolean;
+  reason: string | null;
+  confirm: string | null;
+}
 
 /** The `create_card` entry contract of the v2.2 diagram: `NewTaskInput` with its optional sources,
  *  reporter, hints, origin machine and attachments. One schema, so a task created today parses as a card. */
@@ -151,7 +190,10 @@ export const UpdateTaskInput = z.object({
   description: z.string().optional(),
   criteria: z.array(z.string().trim().min(1)).optional(),
   repoPath: z.string().nullable().optional(),
+  repo: RepoAddress.nullable().optional(),
   source: TaskSource.nullable().optional(),
+  /** The edit is a session's (`editedBySession`); absent, a person's. */
+  editedBy: EditedBy.optional(),
 });
 export type UpdateTaskInput = z.infer<typeof UpdateTaskInput>;
 
@@ -257,8 +299,8 @@ export type AddFindingInput = z.infer<typeof AddFindingInput>;
 export const EvidenceFeedbackInput = z.object({ useful: z.boolean(), note: z.string().max(500).optional() });
 export type EvidenceFeedbackInput = z.infer<typeof EvidenceFeedbackInput>;
 
-/** `split` is the machine's alone: only the approval of a split archives a card with it. */
-export const ArchiveInput = z.object({ reason: ArchiveReason.exclude(["split"]) });
+/** `split` is the machine's alone: only the approval of a split archives a card with it. `cancelled` is the board's move of a draft to Done (`POST /tasks/{id}/move`), which only a draft takes. */
+export const ArchiveInput = z.object({ reason: ArchiveReason.exclude(["split", "cancelled"]) });
 export type ArchiveInput = z.infer<typeof ArchiveInput>;
 
 export const DecisionInput = z.object({
@@ -340,7 +382,7 @@ export interface TaskBudget {
   grantedUsd: number;
 }
 
-export interface Task extends CardFields {
+export interface Task extends CardFields, PlanFields {
   /** The ceiling in force, with what was granted; absent from machines that predate it. */
   budget?: TaskBudget;
   id: string;
@@ -393,9 +435,91 @@ export interface Task extends CardFields {
   lastRun: TaskLastRun | null;
   /** The gate the task waits at, with what it asks (the open approval's `requested`); null when it waits at none. */
   gate: TaskGate | null;
+  /** Its number in its planner project (`<prefix>-<number>`); null with no project. Only the machine gives one, and never twice. */
+  number: number | null;
+  /** `<prefix>-<number>` (LUNA-14); null without a project that has a prefix, or without a number. */
+  identifier: string | null;
+  /** The project `projectId` names; null with none. */
+  projectRef: ProjectRef | null;
+  /** The labels `labels` names, in the same order. */
+  labelRefs: LabelRef[];
+  commentCount: number;
+  subtaskCount: number;
+  subtasksDone: number;
+  /** The acceptance criteria that passed Verify, of all of them (what `criteriaStatus` of the detail counts as `pass`, of its rows). */
+  criteriaDone: number;
+  criteriaTotal: number;
+  /** Build while it runs or after it last ran: the plan's slices committed, of the plan's steps, and the slice it is on; null before a Build run, or without a plan. */
+  buildPhase: BuildPhase | null;
+  /** The latest Evidence Pack in short: its media, and whether the person rated that very pack (`POST /tasks/{id}/evidence/feedback`, the only record of it; `seen` is the card's tick, not a read receipt); null without a pack. `evidence` keeps the whole pack. */
+  evidenceSummary: EvidenceSummary | null;
+  /** Up to three files of the latest Evidence Pack for the card to show (pictures first: cover, screenshots, then video), each by the evidence route (`GET /tasks/{id}/evidence/{sha}/{index}`), never a path. Empty without a pack or without a file the machine keeps here. */
+  evidenceThumbs: EvidenceThumb[];
+  /** The first check that failed in the latest CI watch of the ticket's pull request (its name, as GitHub gives it); null when it passed, no watch ran, or the machine kept only counts. */
+  failedCheck: string | null;
+  /** The repository as `host/owner/name`; null when the machine does not know it by one. */
+  repo: string | null;
+  execution: TaskExecution;
+  session: TaskSession | null;
+  /** The fields a session wrote that no person has edited or approved since; while there are any, no clock answers its gates. */
+  editedBySession: string[];
+  /** Why it is paused for money; null when it is not. */
+  hold: TaskHold | null;
+  /** When it ended. */
+  completedAt: string | null;
+  /** What it can be asked now (a prompt's `confirm` and `needsReason` come from here), and where a drag may take it (from Intake only); each with why not. */
+  actions: ItemAction[];
+  moves: TaskMove[];
   createdAt: string;
   updatedAt: string;
 }
+
+/** A task's project as a row of the board draws it. */
+export interface ProjectRef {
+  id: string;
+  name: string;
+  prefix: string | null;
+  hue: number;
+}
+
+/** A task's label as a row of the board draws it. */
+export interface LabelRef {
+  id: string;
+  name: string;
+  hue: number;
+}
+
+/** Where Build stands in the plan, for a card. */
+export interface BuildPhase {
+  /** Slices committed so far. */
+  n: number;
+  /** The plan's steps. */
+  of: number;
+  /** The slice Build is on (or last was on), else the next step's. */
+  name: string;
+}
+
+/** One file of the Evidence Pack the card shows small. */
+export interface EvidenceThumb {
+  /** `/tasks/{id}/evidence/{sha}/{index}` */
+  href: string;
+  kind: "cover" | "screenshot" | "video";
+  label: string;
+}
+
+export interface EvidenceSummary {
+  count: number;
+  /** The person rated this pack (the card's tick). */
+  seen: boolean;
+}
+
+/** What a task's rows carry beside the planner fields: its project and labels as references, and its comment and subtask counts. */
+export type TaskRefs = Pick<Task, "projectRef" | "labelRefs" | "commentCount" | "subtaskCount" | "subtasksDone">;
+
+/** What the board's card says of the task's criteria, Build and Evidence Pack, read off rows the machine already keeps. */
+export type TaskCardFacts = Pick<Task, "criteriaDone" | "criteriaTotal" | "buildPhase" | "evidenceSummary" | "evidenceThumbs" | "failedCheck">;
+
+export const NO_REFS: TaskRefs = { projectRef: null, labelRefs: [], commentCount: 0, subtaskCount: 0, subtasksDone: 0 };
 
 /** The latest ended stage run on a task, as a snapshot carries it. */
 export interface TaskLastRun {
@@ -437,6 +561,14 @@ export interface StageRun {
   modelId: string | null;
   sdkVersion: string | null;
   fingerprint: string | null;
+  /** The effort the run ran at; recorded from the version that added it on, so null on older runs. */
+  effort: string | null;
+  /** What the runtime counted for the run (input and output, cached reads apart); null where it cannot, and on older runs. */
+  tokens: { input: number; output: number } | null;
+  /** The error text a failed run ended with (the `stage.finished` event's, kept so it outlives the event window); null when none. */
+  error: string | null;
+  /** How long the run took; null while it runs. */
+  durationMs: number | null;
   startedAt: string;
   endedAt: string | null;
 }
@@ -451,7 +583,12 @@ export interface Artifact {
   id: string;
   stageRunId: string;
   kind: ArtifactKind;
+  /** Where the machine keeps it; until B8 (RFC 0015), for the board. A client reads `href`. */
   path: string;
+  /** The file's name. */
+  name: string;
+  /** Where its bytes are read, relative to the backend's address, with the token. */
+  href: string;
   label: string;
   sha256: string;
   createdAt: string;
@@ -484,6 +621,8 @@ export interface EngineInfo {
   runtime: RuntimeId;
   /** The pinned ID the runtime passes to its SDK. */
   modelId: string;
+  /** The model's name as a person reads it ("Opus 5.5"), from the catalog. */
+  displayName: string;
   /** How a run is paid for: Claude's subscription (its API key is the fallback), the Codex login, or an API key. */
   auth: "subscription" | "chatgpt" | "api-key";
   /** The catalog model's status. */
@@ -551,6 +690,220 @@ export interface ShipView {
   at: string | null;
 }
 
+/** Something a read could not do, said beside the field it left empty (`pr: null`): a code and a sentence, as a project's `problems` are. */
+export interface TaskProblem {
+  code: string;
+  message: string;
+}
+
+/** The pull request a task holds as far as the machine knows locally (the ship watch, the session, the last PR it opened): the detail makes no call to GitHub. `state` is what the log says (null when it says none); the live facts are `GET /tasks/:id/pr`. */
+export interface TaskPrRef {
+  /** `owner/name` on github.com */
+  repo: string;
+  number: number;
+  url: string;
+  state: "open" | "merged" | "closed" | null;
+  /** The task's branch; null when it has none. */
+  headRef: string | null;
+  /** Not known locally. */
+  baseRef: string | null;
+}
+
+/** `GET /tasks/:id/pr`: the live facts of the task's pull request (merged and closed ones too), or null and a problem. */
+export interface TaskPrView {
+  pr: TaskPr | null;
+  /** When the facts were read (ISO); null with no pull request. A `pr_stale` problem says it is an older read than the one asked for. */
+  at: string | null;
+  problems: TaskProblem[];
+}
+
+/** The task's pull request as GitHub says it, read lightly (its facts and whether it merged), merged and closed ones too. */
+export interface TaskPr {
+  /** `owner/name` */
+  repo: string;
+  number: number;
+  url: string;
+  state: "open" | "merged" | "closed";
+  draft: boolean;
+  headRef: string;
+  baseRef: string;
+  /** `failed` names the checks that are red. */
+  checks: { state: "pending" | "passing" | "failing" | "none"; passed: number; total: number; failed: string[] };
+  reviewDecision: "approved" | "changes_requested" | "review_required" | "none";
+  mergeable: "mergeable" | "conflicting" | "unknown";
+  unresolvedThreads: number;
+  /** Whether the machine may merge by itself, from the ship watch; null when none watches it. */
+  autoMerge: boolean | null;
+  /** The fixes after review so far, from the ship watch; null when none watches it. */
+  fixRounds: number | null;
+}
+
+/** The latest plan gate, read into its own fields (what `approvals[].requested` holds for the plan stage). */
+export interface TaskPlan {
+  brief: string;
+  assumptions: string[];
+  steps: Array<{ description: string; files: string[]; done_when: string[]; est_loc: number }>;
+  rollback: string | null;
+  /** The plan's risk: its level and the scores behind it; null on a plan written before risk was scored. */
+  risk: { level: string; scores: Record<string, number> } | null;
+  /** `fast` or `plan`; null on a plan from before the lanes. */
+  lane: string | null;
+  /** The Plan's own version: it rises with each planner run and each edit. */
+  version: number;
+  /** What the plan stage flagged for a person (`triage.council`, a failing check, ...). */
+  flags: string[];
+  /** Who approved so far. */
+  approvers: string[];
+  /** The plan council's result; null when it did not review. */
+  council: { passed: boolean; rounds: number } | null;
+  /** `waiting` while the gate is open, `approved`, or `sent_back` (a rejection too). */
+  state: "waiting" | "approved" | "sent_back";
+  /** The people's comments that existed when this plan was written, as many as the plan stage could read (at most 12). */
+  commentsSeen: number;
+  /** The people's comments added since: information only, nothing is sent back by it. */
+  commentsSince: number;
+}
+
+/** One approved test case with its verdict. */
+export interface TaskTestCase {
+  id: string;
+  title: string;
+  /** The criterion it proves, as text; null for a case tied to none. */
+  criterion: string | null;
+  type: "happy" | "edge" | "failure";
+  layer: "unit" | "integration" | "e2e" | null;
+  verdict: "pass" | "fail" | "pending";
+  /** The stage that judged it (Verify); null while pending. */
+  ranIn: Column | null;
+  /** Files of its run (names in the run's folder), from the Verify report. */
+  artifacts: string[];
+}
+
+/** The cases and their verdicts: the approved cases, each matched by title with the latest Verify run that reported verdicts. */
+export interface TaskTests {
+  cases: TaskTestCase[];
+  totals: { passed: number; failed: number; pending: number };
+  /** Of the lines the change added; null until Verify reported it. */
+  coverage: { added: number; covered: number; files: Array<{ path: string; added: number; covered: number }> } | null;
+  /** The mutation score against the repository's minimum; null when it did not run. */
+  mutation: { score: number; min: number } | null;
+}
+
+/** One acceptance criterion: the plan's first, then the ticket's own that the plan dropped. */
+export interface CriterionStatus {
+  text: string;
+  /** The plan names it. */
+  planned: boolean;
+  /** How many cases prove it. */
+  cases: number;
+  /** `fail` when a case fails; `pass` when it has cases and every one passes; else `pending`. */
+  verdict: "pass" | "fail" | "pending";
+  passedIn: Column | null;
+}
+
+/** A question asked of the person (or settled by the council). */
+export interface TaskQuestion {
+  /** Stable: the gate's id and the question's place in it (`<approval>#<n>`), or `record#<n>` for one only the triage record kept. */
+  id: string;
+  text: string;
+  options?: string[];
+  answer: string | null;
+  /** `you`, `machine` (answered by the clock) or `council`; null while open. */
+  answeredBy: string | null;
+  /** When it was asked. */
+  at: string;
+  open: boolean;
+}
+
+/** One pack that ran in the task or that the task names an engine for. */
+export interface TaskEngine {
+  pack: PackId;
+  stage: Column;
+  /** The task's own choice for the pack (`PATCH /tasks/:id/stages`); null when it has none. */
+  chosen: EngineId | null;
+  /** What the pack runs on unless the task says: the repo's luna.yaml, else the pack's own. */
+  default: EngineId;
+  /** What its latest run started on. */
+  ranOn: EngineId | null;
+  modelId: string | null;
+  effort: string | null;
+  runs: number;
+  costUsd: number;
+  turns: number;
+}
+
+/** What an entry of the timeline is. `waiting_on_you` is a band (`waitMs`), as `waiting_for_start` is; `other` is any event the page has no word for. */
+export const ENTRY_KINDS = [
+  "captured", "linked_jira", "jira_moved", "run_started", "run_finished", "phase", "wrote_plan", "question_asked", "answered", "plan_ready", "plan_revised", "sent_back", "approved",
+  "waiting_for_start", "waiting_on_you", "queued", "comment", "pr_opened", "checks_failed", "checks_passed", "merged", "escalated", "stopped", "resumed", "archived", "cancelled",
+  "session_taken", "session_reported", "suggestion", "other",
+] as const;
+export type EntryKind = (typeof ENTRY_KINDS)[number];
+
+export interface TimelineActor {
+  kind: "person" | "agent" | "system";
+  /** `you` for the person, the agent's product (`Claude Code`), `Luna` or the service for the machine. */
+  name: string;
+  /** The engine an agent ran on. */
+  engine?: string;
+}
+
+export interface TimelineEntry {
+  /** Stable: `e<event>`, `w<approval>` (a wait on you), `q<event>` (a wait for a slot), `c<comment>`. */
+  id: string;
+  at: string;
+  actor: TimelineActor;
+  kind: EntryKind;
+  /** The machine's own wording; the client does not re-describe an entry. */
+  text: string;
+  /** Someone's words the entry carries (a question, a reason, an error, a comment), one line, cut. */
+  quote?: string;
+  /** `waiting` for a band, `back` for a plan sent back. */
+  tone: "normal" | "waiting" | "back";
+  /** For a band: how long the wait was (so far, while it lasts). */
+  waitMs?: number;
+  /** Only on `waiting_for_start` and `queued`: the place in the line of the tickets waiting for a slot, 1 being next, in the order they joined it. Known only for the wait that is still open; null otherwise (the events do not carry it, and a past place is not reconstructed). */
+  queuePosition?: number | null;
+}
+
+/** Who moved the card into a stage, and the verb phrase the page draws beside it: `how` reads "created by you", "moved by you", "your Approve, plan v2", "your Start". */
+export interface TimelineBy extends TimelineActor {
+  how: string;
+}
+
+/** One stage of the journey, in order; a move back shows the stage again. */
+export interface TimelineStageView {
+  stage: Column;
+  start: string;
+  /** Null for the stage the task is in. */
+  end: string | null;
+  durationMs: number;
+  current: boolean;
+  /** How long this stage may run (its SLA), for the current one when a clock applies; else null. */
+  limitMs: number | null;
+  /** Who moved the card in: the creator for Intake. */
+  by: TimelineBy;
+  /** The one line the page draws under the stage ("4 criteria, 3h, 1 question · plan sent back once"), worked out from the stage's own entries; null when there is nothing to say. */
+  summary: string | null;
+  waitingOnYouMs: number;
+  /** In the `everything` view for every stage, in `stages` for the current one only; absent otherwise. */
+  entries?: TimelineEntry[];
+}
+
+/** `GET /tasks/:id/timeline` */
+export interface TaskTimeline {
+  since: string;
+  /** Wall-clock: nights and weekends count. The four add up to `wallMs`. */
+  totals: { agentsMs: number; onYouMs: number; waitingForStartMs: number; notTriagedMs: number; wallMs: number };
+  stages: TimelineStageView[];
+  /** The stage that follows, and what it waits for; null at the end. */
+  next: { stage: Column; when: string } | null;
+  /** How many times the card went back to an earlier stage (a plan sent back is not one). */
+  movesBack: number;
+  /** Pass it as `before` for the entries before these; null when these are the first. */
+  nextCursor: string | null;
+}
+
 /** `GET /tasks/:id` */
 export interface TaskDetail {
   task: Task;
@@ -564,6 +917,14 @@ export interface TaskDetail {
   buildProgress?: BuildProgress | null;
   /** The watched PR's checklist and clocks; null for a card with no ship cursor. */
   ship?: ShipView | null;
+  /** The task's pull request as the machine holds it (the ship watch, the session, the last PR it opened); null when none. No GitHub call: `GET /tasks/:id/pr` has the live facts. */
+  pr: TaskPrRef | null;
+  /** The latest plan gate, typed; null before there is one. */
+  plan: TaskPlan | null;
+  tests: TaskTests;
+  criteriaStatus: CriterionStatus[];
+  questions: TaskQuestion[];
+  engines: TaskEngine[];
 }
 
 /**
@@ -582,6 +943,10 @@ export interface TaskDetail {
  * - `github.activity`: what changed in the inbox since the poll before, for a client to say.
  * - `slack.items`: the Slack inbox changed; carries the whole snapshot, watches included.
  * - `task.shipped`: the task's PR merged; what shipped, where, and how to check it.
+ * - `entity.updated`, `entity.deleted`: a planner entity changed or went; replayed with the tasks, on the same cursor.
+ * - `reset`: what `since` needs is gone, so nothing is replayed; read everything again and go on from its `seq`.
+ * - `run.started`, `run.ended`: a stage run, with no host path (beside `stage.started` and `task.closed`).
+ * - `*.changed`: an invalidation, live only: read the list again.
  */
 export type StreamMessage =
   | { type: "task.updated"; task: Task; seq: number }
@@ -597,7 +962,12 @@ export type StreamMessage =
   /** What changed in the inbox since the poll before, for a client to say out loud; never sent for the first poll. */
   | { type: "github.activity"; activity: PrActivity[] }
   | { type: "slack.items"; snapshot: SlackSnapshot }
-  | { type: "task.shipped"; shipped: TaskShipped };
+  | { type: "task.shipped"; shipped: TaskShipped }
+  // RFC 0015 (stream.ts): planner entities, `reset`, runs and invalidations.
+  | EntityMessage
+  | ResetMessage
+  | RunMessage
+  | Invalidation;
 
 /** What `task.shipped` carries: the merged PR and the evidence behind it (web urls only). */
 export interface TaskShipped {
@@ -615,7 +985,9 @@ export interface TaskShipped {
 /** A spend passing a threshold of a ceiling; raised once per scope and threshold. */
 export interface BudgetAlert {
   /** `engine`: a monthly cap per engine or credential (MACHINE_ENGINE_BUDGETS; with `repo`, that repo's luna.yaml `budget.engines`). */
-  scope: "task" | "repo" | "day" | "engine";
+  scope: "task" | "project" | "repo" | "day" | "engine";
+  /** The planner project's id; only on `project` alerts. */
+  project?: string;
   /** The task whose run crossed the line; null for a `POST /runs` call, which has none. */
   taskId: string | null;
   repo: string | null;
@@ -786,6 +1158,8 @@ export interface Metrics {
     waitingOnYou: number;
     running: number;
     queued: number;
+    /** Open tickets a session on someone's Mac works: neither waiting, running nor queued here. */
+    inSession: number;
   };
   cycleTimeMs: {
     /** Created to closed, for tasks closed in the window. */

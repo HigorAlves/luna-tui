@@ -14,6 +14,8 @@ export interface SlackItemRow extends Omit<SlackItem, "split" | "dueAt" | "overd
   arrivedAt: string;
   /** When you replied from the board, if you did. */
   repliedAt: string | null;
+  /** What the item was before your last done or snooze, and what that taught; absent when there is nothing to take back. */
+  undo?: { doneAt: string | null; snoozedUntil: string | null; reopenedAt: string | null; learned: { key: string; direction: "lowered" | "raised" } | null } | null;
 }
 
 const HOUR_MS = 3_600_000;
@@ -221,7 +223,7 @@ export function dueOf(item: Pick<SlackItemRow, "ts" | "triage" | "youReplied" | 
 
 /** The item for the board: the row plus its split and its due time under `sla`. */
 export function toSlackItem(row: SlackItemRow, now: Date, sla: SlaTargets): SlackItem {
-  const { slackTs: _slackTs, arrivedAt: _arrivedAt, repliedAt: _repliedAt, ...item } = row;
+  const { slackTs: _slackTs, arrivedAt: _arrivedAt, repliedAt: _repliedAt, undo: _undo, ...item } = row;
   return { ...item, ...dueOf(row, now, sla), split: splitOf(row, now) };
 }
 
@@ -248,6 +250,8 @@ export function fingerprint(item: SlackItem): string {
     item.count,
     item.youReplied ? 1 : 0,
     item.ts,
+    item.vip ? 1 : 0,
+    (item.actions ?? []).map((a) => a.reason ?? "").join(","),
     item.linked.taskId,
     item.draft ? `${item.draft.id}/${item.draft.text.length}` : "",
     c ? `${c.classification?.kind ?? ""}@${c.classification?.at ?? ""}/${c.relation?.type ?? ""}@${c.relation?.at ?? ""}/${c.history.length}` : "",

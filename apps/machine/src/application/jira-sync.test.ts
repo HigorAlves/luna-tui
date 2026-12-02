@@ -5,6 +5,7 @@ import { PREVIEW_ON, previewOn } from "../test/policies.ts";
 import { DEFAULT_POLICY, type JiraPolicy } from "../domain/policy.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { WORKFLOW, fakeJira } from "../test/jira.ts";
+import { oneSite } from "./jira-sites.ts";
 import { JiraSync } from "./jira-sync.ts";
 import { Pipeline } from "./pipeline.ts";
 import { StubStages } from "./stages/stubs.ts";
@@ -45,7 +46,7 @@ function wire(policy: JiraPolicy | null = jiraPolicy(), issue: Partial<Parameter
     policies: { for: async () => ({ ...PREVIEW_ON, jira: policy }) },
     onEvent: (event) => void sync.handle(event),
   });
-  sync = new JiraSync({ pipeline, jira, enabled: true, boardUrl: "http://board.local", now: () => new Date("2026-10-28T12:00:00Z") });
+  sync = new JiraSync({ pipeline, sites: oneSite(SITE, jira), enabled: () => true, boardUrl: "http://board.local", now: () => new Date("2026-10-28T12:00:00Z") });
   return { pipeline, jira, sync };
 }
 
@@ -271,7 +272,7 @@ describe("JiraSync", () => {
     const events = await pipeline.events(task.id);
     expect(events.filter((e) => e.kind === "jira.commented").map((e) => e.payload)).toEqual([{ url: "https://github.com/o/a/pull/7" }]);
     // A fresh sync (a restart) sees the same finish again: the record, not memory, stops the repeat.
-    const again = new JiraSync({ pipeline, jira, enabled: true });
+    const again = new JiraSync({ pipeline, sites: oneSite(SITE, jira), enabled: () => true });
     await again.handle(events.find((e) => e.kind === "stage.finished" && (e.payload.detail as { prUrl?: string })?.prUrl)!);
     expect(jira.comments["PLAT-123"]).toEqual(["PR opened: https://github.com/o/a/pull/7"]);
   });

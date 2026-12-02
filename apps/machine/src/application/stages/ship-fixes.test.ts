@@ -28,7 +28,7 @@ const thread = { id: "T1", path: "src/export.ts", line: 12, comments: [{ author:
 const answer = (replies: Array<{ threadId: string; body: string; resolve: boolean }> = [{ threadId: "T1", body: "Renamed.", resolve: true }]) => ({ kind: "done", summary: "renamed", replies });
 
 /** A worktree whose head moves when the addressing pack "commits", and a git that records what it was asked. */
-function setup(over: { addressed?: StageResult; commit?: boolean; checks?: StageResult; verifying?: StageResult; valid?: string | Error; pushFails?: boolean; remote?: string; moveDuringChecks?: boolean; noSave?: boolean; branchRef?: string; symbolicRef?: string; names?: string; fresh?: { back?: { ok: boolean; reason?: string } } } = {}) {
+function setup(over: { addressed?: StageResult; commit?: boolean; checks?: StageResult; verifying?: StageResult; valid?: string | Error; pushFails?: boolean; pushStderr?: string; remote?: string; moveDuringChecks?: boolean; noSave?: boolean; branchRef?: string; symbolicRef?: string; names?: string; fresh?: { back?: { ok: boolean; reason?: string } } } = {}) {
   let head = B;
   const git: string[][] = [];
   const gitIn: Array<[string, string]> = [];
@@ -47,7 +47,7 @@ function setup(over: { addressed?: StageResult; commit?: boolean; checks?: Stage
     if (a[0] === "diff" && a.includes("--name-only")) return ok((over.names ?? "src/export.ts\nsrc/other.ts\n").split("\n").filter(Boolean).join("\0"));
     if (a[0] === "diff" && a.includes("--numstat")) return ok("");
     if (a[0] === "diff") return ok(" 2 files changed, 3 insertions(+)");
-    if (a[0] === "push") return over.pushFails ? { code: 1, stdout: "", stderr: "rejected" } : ok();
+    if (a[0] === "push") return over.pushFails ? { code: over.pushStderr ? 128 : 1, stdout: "", stderr: over.pushStderr ?? "rejected" } : ok();
     return ok();
   };
   const runPack = vi.fn(async (pack: string, _context: StageContext, _extra: unknown): Promise<StageResult> => {
@@ -152,8 +152,8 @@ describe("a fix round on the shipped PR", () => {
     expect(s.runPack.mock.calls[0]![2]).toMatchObject({ threads: { pr: { number: 3, headRef: "hardness/t1" }, threads: [{ id: "T1", comments: [{ body: "please rename x" }] }] } });
     expect(s.checks).toHaveBeenCalledWith(expect.objectContaining({ runId: "run1-checks-1" }), B);
     expect(s.pushed()).toEqual([["push", "-u", "origin", "hardness/t1"]]);
-    expect(s.github.replyToThread.mock.calls).toEqual([["T1", "Renamed."]]);
-    expect(s.github.resolveThread.mock.calls).toEqual([["T1"]]);
+    expect(s.github.replyToThread.mock.calls).toEqual([["o/a", "T1", "Renamed."]]);
+    expect(s.github.resolveThread.mock.calls).toEqual([["o/a", "T1"]]);
     expect(s.decide).toHaveBeenCalledWith("evidence_valid", { kind: "fix", fix: expect.objectContaining({ changed: ["src/export.ts", "src/other.ts"], threadSummary: "rename x in the export" }) }, "/repo");
     expect(s.saved).toHaveLength(1);
     expect(s.saved[0]).toMatchObject({ commitSha: N, fixes: [{ sha: N, scope: "in_place", summary: "rename x in the export" }] });
@@ -196,6 +196,14 @@ describe("a fix round on the shipped PR", () => {
     const someoneElse = setup({ remote: "d".repeat(40) });
     expect(await fixRound(someoneElse.deps, someoneElse.context, someoneElse.input())).toMatchObject({ ok: false, result: { detail: { escalation: "head_moved" } } });
     expect(someoneElse.runPack).not.toHaveBeenCalled();
+  });
+
+  it("stops as the environment's, with the reason, and posts nothing, when git was refused an account for the push", async () => {
+    const stderr = "luna: no GitHub account is chosen for o/a: choose one for it or for o\nfatal: credential helper '!node x' told us to quit";
+    const refused = setup({ pushFails: true, pushStderr: stderr });
+    const out = await fixRound(refused.deps, refused.context, refused.input());
+    expect(out).toMatchObject({ ok: false, result: { outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, fault: "environment", reason: expect.stringContaining("no GitHub account is chosen") } } });
+    expect(refused.github.calls.filter((c) => ["replyToThread", "resolveThread", "postComment", "comment"].includes(String(c[0])) || /reply|resolve|comment/i.test(String(c[0])))).toEqual([]);
   });
 
   it("escalates a refused push and an addressing run that failed or gave up, resetting each time", async () => {
@@ -281,7 +289,7 @@ describe("a fix round on the shipped PR", () => {
     ];
     const s = setup({ addressed: { outcome: "pass", detail: { answer: answer(hostile) } } });
     await fixRound(s.deps, s.context, s.input());
-    const [thread1, body] = s.github.replyToThread.mock.calls[0]!;
+    const [, thread1, body] = s.github.replyToThread.mock.calls[0]!;
     expect(thread1).toBe("T1");
     expect(body).not.toMatch(/@bob|#12|<script>|\n/);
     expect(s.github.replyToThread).toHaveBeenCalledTimes(1);
@@ -412,5 +420,29 @@ describe("the fix guard against a real repository, through the pinned host git",
   it("fails closed when the diff cannot be read", async () => {
     const w = await world({ "src/a.ts": "a\n" }, (dir) => writeFileSync(join(dir, "src/a.ts"), "b\n"));
     expect(await guardFix(realExec, w.work, "f".repeat(40), w.after, { scope: "in_place", prFiles: ["src/a.ts"] })).toMatchObject({ ok: false });
+  });
+});
+
+describe("a thread is resolved only when the code shows it is fixed", () => {
+  const two = [{ threadId: "T1", body: "Renamed.", resolve: true }, { threadId: "T2", body: "Done.", resolve: true }];
+  const run = async (commit: boolean, settled?: (input: { thread: { id: string }; reply: string; me: string; worktree: string }) => Promise<boolean>) => {
+    const t = setup({ commit, addressed: { outcome: "pass", detail: { answer: answer(two) } } });
+    const deps = { ...t.deps, github: { ...t.deps.github, viewer: async () => ({ login: "me", teams: [] }) }, loop: { ...t.deps.loop, ...(settled ? { settled: settled as never } : {}) } };
+    const out = await fixRound(deps as never, t.context, t.input({ threads: [thread, { ...thread, id: "T2" }] }));
+    return { out, resolvedIds: t.github.calls.filter((c) => c[0] === "resolveThread").map((c) => c[2]), replied: t.github.calls.filter((c) => c[0] === "replyToThread").map((c) => c[2]) };
+  };
+
+  it.each([true, false])("replies to every thread and resolves only the one confirmed, with or without a commit of its own (commit: %s)", async (commit) => {
+    const asked: unknown[] = [];
+    const { out, resolvedIds, replied } = await run(commit, async (input) => (asked.push([input.thread.id, input.reply, input.me, input.worktree]), input.thread.id === "T2"));
+    expect(replied).toEqual(["T1", "T2"]);
+    expect(resolvedIds).toEqual(["T2"]);
+    expect(out).toMatchObject({ ok: true, replied: 2, resolved: 1, resolvedTo: ["T2"] });
+    expect(asked).toEqual([["T1", "Renamed.", "me", "/wt"], ["T2", "Done.", "me", "/wt"]]);
+  });
+
+  it("leaves the threads open when the check throws", async () => {
+    const { resolvedIds, replied } = await run(true, async () => { throw new Error("no model"); });
+    expect([replied, resolvedIds]).toEqual([["T1", "T2"], []]);
   });
 });

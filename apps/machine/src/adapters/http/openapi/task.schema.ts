@@ -1,6 +1,6 @@
 // The task (a card) as every route answers it (`serialize`, `toTask`): built from the contracts' own schemas,
 // and held to the contracts' `Task` type at compile time, so the description cannot drift from the API.
-import { ArchiveReason, CardAttachment, CardHints, CardSource, COLUMNS, EngineId, EvidencePack, OriginMachine, Reporter, StageEngines, type Task, TaskClassification, TaskRoute, TaskSource, TaskState, TriageRecord } from "@hardness/contracts";
+import { ArchiveReason, BudgetScope, CardAttachment, CardHints, CardSource, COLUMNS, EngineId, EvidencePack, ItemAction, ManualPriority, OriginMachine, Reporter, StageEngines, type Task, TaskClassification, TaskExecution, TaskRoute, TaskSession, TaskSource, TaskState, TriageRecord } from "@hardness/contracts";
 import { z } from "@hono/zod-openapi";
 
 import { expectSame, type Same } from "./schemas.ts";
@@ -29,13 +29,14 @@ export const JiraLinkSchema = z
     blocked: z.object({ wanted: z.string(), current: z.string().nullable(), why: z.string(), at: z.string() }).nullable(),
     linkedAt: z.string().nullable().optional(),
     timeZone: z.string().nullable().optional(),
+    site: z.string().nullable().optional().openapi({ example: "acme.atlassian.net", description: "The Jira site the issue is on" }),
   })
   .openapi("JiraLink");
 
-const SlaClockSchema = z.object({ dueAt: z.string(), overdue: z.boolean(), targetSecs: z.number() });
+const SlaClockSchema = z.object({ dueAt: z.string(), overdue: z.boolean(), targetSecs: z.number(), since: z.string().openapi({ description: "When it started counting: the wait's start (gate), the run's start or the state's (stage), the creation (cycle), the creation or the link (jiraDue)" }) });
 export const TaskSlaSchema = z
   .object({
-    gate: SlaClockSchema.extend({ since: z.string(), state: TaskState }).nullable(),
+    gate: SlaClockSchema.extend({ state: TaskState }).nullable(),
     stage: SlaClockSchema.extend({ stage: TaskState, warn: z.boolean() }).nullable(),
     cycle: SlaClockSchema.nullable(),
     jiraDue: SlaClockSchema.nullable(),
@@ -62,6 +63,25 @@ const ReviewLinksSchema = z.object({
   cards: z.array(z.object({ id: z.string(), title: z.string(), how: z.enum(["fact", "decision"]), fact: z.string().optional() })),
   suggestion: z.object({ kind: z.enum(["jira", "card"]), id: z.string(), title: z.string(), confidence: z.number(), url: z.string().optional() }).optional(),
 });
+
+/** `PlanFields`: the planner's fields of a ticket, flat. */
+const PlanFieldsShape = {
+  projectId: z.string().nullable(),
+  labels: z.array(z.string()),
+  dueAt: z.string().nullable(),
+  manualPriority: ManualPriority,
+  estimateMinutes: z.number().int().nullable(),
+  day: z.string().nullable().openapi({ example: "2026-12-01" }),
+  dayOrder: z.number().nullable(),
+  startMinute: z.number().int().nullable(),
+  order: z.number().nullable(),
+  recurrenceId: z.string().nullable(),
+  eventRef: z.string().nullable(),
+  recipeId: z.string().nullable(),
+  actualSeconds: z.number().int(),
+  rolledCount: z.number().int(),
+  lastRoll: z.object({ from: z.string(), onto: z.string() }).nullable(),
+};
 
 /** `CardFields`: what a card keeps of the entry contract. */
 const CardFieldsShape = {
@@ -112,6 +132,7 @@ const CardFieldsShape = {
 export const TaskSchema = z
   .object({
     ...CardFieldsShape,
+    ...PlanFieldsShape,
     id: z.string().openapi({ example: "b933eac0-7593-4564-ac9b-906df1577792" }),
     title: z.string().openapi({ example: "Cart totals show wrong price" }),
     description: z.string(),
@@ -144,6 +165,27 @@ export const TaskSchema = z
     seq: z.number().int(),
     lastRun: TaskLastRunSchema.nullable(),
     gate: TaskGateSchema.nullable(),
+    number: z.number().int().nullable(),
+    identifier: z.string().nullable().openapi({ example: "LUNA-14", description: "The project's prefix and the task's number; null without a project that has a prefix, or without a number" }),
+    projectRef: z.object({ id: z.string(), name: z.string(), prefix: z.string().nullable(), hue: z.number() }).nullable(),
+    labelRefs: z.array(z.object({ id: z.string(), name: z.string(), hue: z.number() })),
+    commentCount: z.number().int(),
+    subtaskCount: z.number().int(),
+    subtasksDone: z.number().int(),
+    criteriaDone: z.number().int().openapi({ description: "The acceptance criteria that passed Verify (the `pass` rows of `criteriaStatus` on the detail), of `criteriaTotal`" }),
+    criteriaTotal: z.number().int(),
+    buildPhase: z.object({ n: z.number().int().openapi({ description: "Slices committed so far" }), of: z.number().int().openapi({ description: "The plan's steps" }), name: z.string().openapi({ description: "The slice Build is on or last was on, else the next step's" }) }).nullable().openapi({ description: "Where Build stands in the plan, once a Build run exists; null before, or without a plan" }),
+    evidenceSummary: z.object({ count: z.number().int().openapi({ description: "The latest Evidence Pack's media" }), seen: z.boolean().openapi({ description: "The person rated this very pack (`POST /tasks/{id}/evidence/feedback` is the only record of it); the card's tick, not a read receipt" }) }).nullable().openapi({ description: "The latest Evidence Pack in short; null without one. `evidence` keeps the whole pack" }),
+    evidenceThumbs: z.array(z.object({ href: z.string().openapi({ description: "`/tasks/{id}/evidence/{sha}/{index}`: the file by the evidence route, never a path" }), kind: z.enum(["cover", "screenshot", "video"]), label: z.string() })).openapi({ description: "Up to three files of the latest Evidence Pack for the card to show small (cover and screenshots first, then video, in the pack's order); empty without a pack or a file the machine keeps here" }),
+    failedCheck: z.string().nullable().openapi({ description: "The first check that failed in the ticket's latest CI watch (its name); null when it passed, no watch ran, or only counts were kept" }),
+    repo: z.string().nullable().openapi({ example: "github.com/acme/app" }),
+    execution: TaskExecution,
+    session: TaskSession.nullable(),
+    editedBySession: z.array(z.string()).openapi({ example: ["title"], description: "The fields a session wrote that no person has edited or approved since; while there are any, no clock answers its gates" }),
+    hold: z.object({ kind: z.literal("budget"), scope: BudgetScope, spentUsd: z.number(), limitUsd: z.number() }).nullable(),
+    completedAt: z.string().nullable(),
+    actions: z.array(ItemAction),
+    moves: z.array(z.object({ to: z.enum(COLUMNS), allowed: z.boolean(), reason: z.string().nullable(), confirm: z.string().nullable() })),
     createdAt: z.string(),
     updatedAt: z.string(),
   })

@@ -56,6 +56,21 @@ describe("card()", () => {
     expect(task.jira?.key).toBe("PAY-12");
   });
 
+  it("makes a card for the same key on each of two sites, each linked to its own issue, and asks which one a bare key means", async () => {
+    const { pipeline, machine } = wire();
+    for (const site of ["acme.atlassian.net", "beta.atlassian.net"]) {
+      await machine.ingest({ ...base, tool: "jira", id: "PAY-12", key: "PAY-12", title: `on ${site}`, permalink: `https://${site}/browse/PAY-12`, site } as never, { repoPath: null, question: false });
+    }
+    expect((await machine.list()).map((t) => t.id)).toEqual(["acme.atlassian.net/PAY-12", "beta.atlassian.net/PAY-12"]);
+    await expect(machine.card("PAY-12")).rejects.toThrow(/several Jira sites/);
+    const beta = await pipeline.get((await machine.card("beta.atlassian.net/PAY-12")).id);
+    const acme = await pipeline.get((await machine.card("acme.atlassian.net/PAY-12")).id);
+    expect(beta.id).not.toBe(acme.id);
+    expect([acme.jira?.site, beta.jira?.site]).toEqual(["acme.atlassian.net", "beta.atlassian.net"]);
+    expect(beta.source).toMatchObject({ kind: "jira", key: "PAY-12", site: "beta.atlassian.net" });
+    expect((await machine.view("acme.atlassian.net/PAY-12")).cardId).toBe(acme.id);
+  });
+
   it("a card made and then not linked (the link write threw) is the card a retry returns, even after the claim is retaken: one card, linked", async () => {
     const store = new PgTicketStore(db);
     const { pipeline, machine } = wire({ store });

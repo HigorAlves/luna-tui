@@ -239,7 +239,7 @@ pub struct Task {
     pub retries: Retries,
     pub resume_to: Option<String>,
     pub reason: Option<String>,
-    /// Why the ticket was archived (`duplicate`, `sla_expired`, `rejected`, `not_for_agent`, `pr_closed`, `no_setup`, `no_answer`); absent otherwise and from machines that predate archiving.
+    /// Why the ticket was archived (`duplicate`, `sla_expired`, `rejected`, `not_for_agent`, `pr_closed`, `no_setup`, `no_answer`, `split`, `cancelled`: a draft a person moved from Intake to Done); absent otherwise and from machines that predate archiving.
     #[serde(default)]
     pub archive_reason: Option<String>,
     /// The Triage Record, once triage wrote one; absent before and from machines that predate it.
@@ -2568,7 +2568,16 @@ impl Look {
     }
 }
 
-/// Why a ticket may be archived, in the order the picker lists them: the machine's `ArchiveReason`.
+/// A ticket's archive reason as the detail says it: the machine's own (`split`, `cancelled`) in words, a reason the picker sends as it is.
+pub fn archived_words(reason: &str) -> &str {
+    match reason {
+        "split" => "split into smaller changes",
+        "cancelled" => "cancelled before it started",
+        other => other,
+    }
+}
+
+/// Why a ticket may be archived, in the order the picker lists them: the machine's `ArchiveReason` a person picks (not `split` or `cancelled`, which only the machine and the board's move write).
 pub const ARCHIVE_REASONS: [(&str, &str); 7] = [
     ("duplicate", "duplicate of another ticket"),
     ("sla_expired", "nobody answered in time"),

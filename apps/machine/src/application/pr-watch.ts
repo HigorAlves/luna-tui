@@ -5,7 +5,10 @@
 import type { TaskRoute } from "@hardness/contracts";
 
 import { summarizeChecks, type CheckRunNode, type StatusContextNode } from "../domain/pull-request.ts";
+import { isSelf, selfOf } from "../domain/self.ts";
+import { Fence, type Pass, isFenced } from "./fence.ts";
 import { type GitHub, messageOf } from "./github.ts";
+import { onePassOf } from "./routed-github.ts";
 
 /** What the watch needs to know about a card at `pr_watch`. */
 export interface WatchedCard {
@@ -26,7 +29,7 @@ export interface PrWatchPolicy {
 }
 
 export interface PrWatchOptions {
-  github: Pick<GitHub, "viewer" | "prMerged" | "prFacts" | "prReviews" | "prThreads">;
+  github: Pick<GitHub, "selfLogins" | "prMerged" | "prFacts" | "prReviews" | "prThreads">;
   /** The cards waiting at `pr_watch`. */
   watching: () => Promise<WatchedCard[]>;
   /** Brings the card's workspace to the PR's current head; it runs before a `responded` is sent. When it throws the card stays at `pr_watch` and the key is not spent. */
@@ -46,13 +49,20 @@ const ms = (iso: string | null | undefined): number | null => {
   const t = iso ? Date.parse(iso) : NaN;
   return Number.isNaN(t) ? null : t;
 };
-const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/** What a pass calls: the ports, held to it. */
+type Through = Pick<PrWatchOptions, "github" | "send" | "sync" | "onMerged">;
 
 export class PrWatch {
   private timer: NodeJS.Timeout | undefined;
-  private stopped = false;
-  private running: Promise<void> | null = null;
-  private me: string | null = null;
+  /** Moves on each start and stop: a loop of an earlier start ends at its next turn. */
+  private generation = 0;
+  private looping = false;
+  readonly fence = new Fence();
+  /** The pass that may be shared: one that was stopped is not. */
+  private running: { pass: Pass; done: Promise<void> } | null = null;
+  /** Every pass under way, a stopped one included. */
+  private readonly underWay = new Set<Promise<void>>();
   private readonly now: () => Date;
   private readonly warn: (message: string, error?: unknown) => void;
 
@@ -61,14 +71,17 @@ export class PrWatch {
     this.warn = options.warn ?? ((message, error) => console.warn(message, error));
   }
 
-  /** Ticks now, then after each interval. Never throws. */
+  /** Ticks now, then after each interval; may be called again after `stop`. Never throws. */
   start(): void {
-    if (this.timer || this.stopped) return;
+    if (this.looping) return;
+    this.looping = true;
+    this.fence.renew();
+    const generation = ++this.generation;
     const run = () => {
       void this.tick()
         .catch((error: unknown) => this.warn("pr watch: tick failed", error))
         .finally(() => {
-          if (this.stopped) return;
+          if (this.generation !== generation) return;
           this.timer = setTimeout(run, this.options.intervalMs ?? 60_000);
           this.timer.unref();
         });
@@ -77,43 +90,61 @@ export class PrWatch {
   }
 
   stop(): void {
-    this.stopped = true;
+    this.looping = false;
+    this.generation++;
+    this.fence.renew();
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
   }
 
-  /** One pass over the watched cards; a pass already running is shared. A card whose read fails is skipped, the others go on. */
-  tick(): Promise<void> {
-    if (!this.running) {
-      this.running = this.pass().finally(() => {
-        this.running = null;
-      });
-    }
-    return this.running;
+  /** Resolves once the passes under way have ended. */
+  async settled(): Promise<void> {
+    while (this.underWay.size > 0) await Promise.allSettled([...this.underWay]);
   }
 
-  private async pass(): Promise<void> {
-    for (const card of await this.options.watching()) {
+  /** One pass over the watched cards; a pass already running is shared. A card whose read fails is skipped, the others go on; a stopped pass sends nothing more. */
+  tick(): Promise<void> {
+    if (this.running && !this.running.pass.ended) return this.running.done;
+    const pass = this.fence.pass();
+    const done = this.pass(pass).finally(() => {
+      this.underWay.delete(done);
+      if (this.running?.done === done) this.running = null;
+    });
+    this.underWay.add(done);
+    this.running = { pass, done };
+    return done;
+  }
+
+  private async pass(pass: Pass): Promise<void> {
+    const { options } = this;
+    const through: Through = {
+      github: pass.guard(onePassOf(options.github as GitHub, pass)),
+      send: pass.call(options.send),
+      ...(options.sync ? { sync: pass.call(options.sync) } : {}),
+      ...(options.onMerged ? { onMerged: pass.call(options.onMerged) } : {}),
+    };
+    for (const card of await options.watching()) {
+      if (pass.ended) return;
       if (!card.source) continue;
       try {
-        await this.watch(card, card.source);
+        await this.watch(card, card.source, through);
       } catch (error) {
+        if (isFenced(error)) return;
         this.warn(`pr watch: ${card.source.repo}#${card.source.number}: ${messageOf(error)}`);
       }
     }
   }
 
-  private async login(): Promise<string> {
-    if (!this.me) this.me = (await this.options.github.viewer()).login;
-    return this.me;
-  }
-
-  private async watch(card: WatchedCard, source: { repo: string; number: number }): Promise<void> {
-    const { github } = this.options;
+  private async watch(card: WatchedCard, source: { repo: string; number: number }, through: Through): Promise<void> {
+    const { github } = through;
     const state = await github.prMerged(source.repo, source.number);
     if (state.state === "closed") {
-      if (state.merged) await this.options.onMerged?.(card, source).catch((error) => this.warn(`pr watch: merge hook of ${card.id} failed`, error));
-      await this.options.send(card.id, state.merged ? "merged" : "closed");
+      if (state.merged)
+        await through.onMerged?.(card, source).catch((error) => {
+          if (isFenced(error)) throw error;
+          this.warn(`pr watch: merge hook of ${card.id} failed`, error);
+        });
+      await through.send(card.id, state.merged ? "merged" : "closed");
       return;
     }
     const policy = await this.options.policy(card.repoPath);
@@ -123,35 +154,35 @@ export class PrWatch {
     const commit = node.commits.nodes[0]?.commit;
     const head = commit?.oid ?? null;
     const headAt = ms(commit?.committedDate);
-    const seen = await this.activity(card, source, { head, headAt, rollup: (commit?.statusCheckRollup?.contexts.nodes ?? []) as Array<CheckRunNode | StatusContextNode> });
+    const seen = await this.activity(github, card, source, { head, headAt, rollup: (commit?.statusCheckRollup?.contexts.nodes ?? []) as Array<CheckRunNode | StatusContextNode> });
     if (seen === null) return;
     // Quiet: nothing newer than the window, so a push in progress or a back-and-forth is let finish first.
     if (this.now().getTime() - seen < policy.quiet_minutes * 60_000) return;
     const key = `${head ?? "?"}:${new Date(seen).toISOString()}`;
     if (key === card.watchKey) return;
-    await this.options.sync?.(card);
-    await this.options.send(card.id, "responded", key);
+    await through.sync?.(card);
+    await through.send(card.id, "responded", key);
   }
 
   /** When the PR last did what the card's route waits for, as epoch ms; null when it did not. */
-  private async activity(card: WatchedCard, source: { repo: string; number: number }, pr: { head: string | null; headAt: number | null; rollup: Array<CheckRunNode | StatusContextNode> }): Promise<number | null> {
-    const { github } = this.options;
+  private async activity(github: Through["github"], card: WatchedCard, source: { repo: string; number: number }, pr: { head: string | null; headAt: number | null; rollup: Array<CheckRunNode | StatusContextNode> }): Promise<number | null> {
     const since = card.since.getTime();
     if (card.route === "ci_fix") return summarizeChecks(pr.rollup).state === "failure" ? (pr.headAt ?? since) : null;
-    const me = await this.login();
+    // Asked on each pass and never kept: an account added or removed while the watch runs counts at once. A set that cannot be read skips the card.
+    const me = selfOf(await github.selfLogins());
     if (card.route === "address") {
-      const times = (await github.prThreads(source.repo, source.number)).flatMap((t) => t.comments.filter((c) => !same(c.author, me)).map((c) => ms(c.at) ?? 0)).filter((t) => t > since);
+      const times = (await github.prThreads(source.repo, source.number)).flatMap((t) => t.comments.filter((c) => !isSelf(me, c.author)).map((c) => ms(c.at) ?? 0)).filter((t) => t > since);
       return times.length > 0 ? Math.max(...times) : null;
     }
     // review: against our latest review of the PR.
-    const ours = (await github.prReviews(source.repo, source.number)).filter((r) => r.author !== null && same(r.author, me)).sort((a, b) => (ms(a.at) ?? 0) - (ms(b.at) ?? 0)).at(-1);
+    const ours = (await github.prReviews(source.repo, source.number)).filter((r) => isSelf(me, r.author)).sort((a, b) => (ms(a.at) ?? 0) - (ms(b.at) ?? 0)).at(-1);
     if (!ours) return pr.headAt !== null && pr.headAt > since ? pr.headAt : null;
     const reviewedAt = ms(ours.at) ?? since;
     const times: number[] = [];
     if (pr.head && ours.commitId && pr.head !== ours.commitId) times.push(pr.headAt ?? reviewedAt);
     for (const thread of await github.prThreads(source.repo, source.number)) {
-      if (!thread.comments[0] || !same(thread.comments[0].author, me)) continue;
-      for (const c of thread.comments) if (!same(c.author, me) && (ms(c.at) ?? 0) > reviewedAt) times.push(ms(c.at)!);
+      if (!thread.comments[0] || !isSelf(me, thread.comments[0].author)) continue;
+      for (const c of thread.comments) if (!isSelf(me, c.author) && (ms(c.at) ?? 0) > reviewedAt) times.push(ms(c.at)!);
     }
     return times.length > 0 ? Math.max(...times) : null;
   }

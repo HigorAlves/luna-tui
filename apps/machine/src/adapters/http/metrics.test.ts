@@ -83,7 +83,7 @@ describe("GET /metrics for a card at a state that holds a stage or a gate", () =
 describe("GET /metrics", () => {
   it("is all zeros and nulls on an empty database", async () => {
     const m = await getMetrics();
-    expect(m.tasks).toEqual({ created: 0, closed: 0, open: 0, waitingOnYou: 0, running: 0, queued: 0 });
+    expect(m.tasks).toEqual({ created: 0, closed: 0, open: 0, waitingOnYou: 0, running: 0, queued: 0, inSession: 0 });
     expect(m.cycleTimeMs.task).toEqual({ median: null, p90: null });
     expect(m.firstPassRate).toEqual({ verifying: null, ci_watch: null, implementing: null });
     expect(m.escalations).toEqual({ rate: null, topReasons: [] });
@@ -208,21 +208,21 @@ describe("GET /metrics", () => {
     expect(grouped.byRepo).toEqual([
       {
         repo: "/r/a",
-        tasks: { created: 1, closed: 1, open: 0, waitingOnYou: 0, running: 0, queued: 0 },
+        tasks: { created: 1, closed: 1, open: 0, waitingOnYou: 0, running: 0, queued: 0, inSession: 0 },
         escalationRate: 0,
         firstPassVerifying: 1,
         costUsd: 0,
       },
       {
         repo: "/r/b",
-        tasks: { created: 1, closed: 0, open: 1, waitingOnYou: 1, running: 0, queued: 0 },
+        tasks: { created: 1, closed: 0, open: 1, waitingOnYou: 1, running: 0, queued: 0, inSession: 0 },
         escalationRate: 1,
         firstPassVerifying: 0,
         costUsd: 0,
       },
       {
         repo: null,
-        tasks: { created: 1, closed: 0, open: 1, waitingOnYou: 0, running: 0, queued: 0 },
+        tasks: { created: 1, closed: 0, open: 1, waitingOnYou: 0, running: 0, queued: 0, inSession: 0 },
         escalationRate: null,
         firstPassVerifying: null,
         costUsd: 0,

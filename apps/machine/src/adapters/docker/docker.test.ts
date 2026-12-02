@@ -1,4 +1,5 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { LiveRuns } from "../../application/run-logs.ts";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
@@ -976,6 +977,47 @@ describe("a secret's value in what a run returns", () => {
     const result = await runSandbox(run({ runDir: dir, secrets: { QA_PASSWORD: secret }, egress: { allow: ["a.example.com:443"], allowPrivate: [], proxyImage: "m" } }), deps);
     expect(readFileSync(result.transcriptPath, "utf8")).toBe("the agent printed [secret:QA_PASSWORD]");
     expect(result.blocked![0]!.host).toBe("[secret:QA_PASSWORD].example.com");
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("a run's log while its container is waited on, and after", () => {
+  it("lists the run as live with its own redaction, then keeps docker's ordered lines, clean, and lists it no more", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "docker-runlog-"));
+    const secret = ["run", "log", "s".repeat(10)].join("-");
+    const live = new LiveRuns();
+    const seen: Array<{ container: string; text: string } | null> = [];
+    const order: string[] = [];
+    const deps = {
+      ...NO_DAEMON,
+      live,
+      exec: async (c: string, args: string[]) => {
+        order.push(c === "sh" ? "ordered" : args[0]!);
+        if (args[0] === "wait") {
+          const entry = live.get(dir);
+          seen.push(entry ? { container: entry.container, text: entry.redact(`x ${secret}`) } : null);
+        }
+        if (c === "sh") return { code: 0, stdout: `2026-12-01T10:00:00.000000001Z out ${secret}\n2026-12-01T10:00:00.000000002Z err\nnot stamped\n`, stderr: "" };
+        return { code: 0, stdout: args[0] === "wait" ? "0" : "", stderr: "" };
+      },
+      execOrThrow: async () => "",
+      startServices: async () => ({ network: null, env: {}, teardown: async () => {} }),
+    } as unknown as Partial<RunDeps>;
+    for (const attach of [false, true]) await runSandbox(run({ runDir: dir, secrets: { QA: secret }, attach }), deps);
+    expect(seen).toEqual([{ container: "c", text: "x [secret:QA]" }, { container: "c", text: "x [secret:QA]" }].map((s) => ({ ...s, container: run({}).name })));
+    expect(live.get(dir)).toBeNull();
+    const kept = readFileSync(join(dir, "run-log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { text: string });
+    expect(kept.slice(0, 2).map((l) => l.text)).toEqual(["out [secret:QA]", "err"]);
+    // Read before the container is removed, kept after: a reader never finds the same lines in both places.
+    expect(order.indexOf("ordered")).toBeLessThan(order.indexOf("rm"));
+    rmSync(dir, { recursive: true, force: true });
+  });
+  it("is off the list when the wait fails", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "docker-runlog-"));
+    const live = new LiveRuns();
+    const deps = { ...NO_DAEMON, live, exec: async () => { throw new Error("docker died"); }, execOrThrow: async () => "", startServices: async () => ({ network: null, env: {}, teardown: async () => {} }) } as unknown as Partial<RunDeps>;
+    await runSandbox(run({ runDir: dir }), deps).catch(() => {});
+    expect(live.get(dir)).toBeNull();
     rmSync(dir, { recursive: true, force: true });
   });
 });

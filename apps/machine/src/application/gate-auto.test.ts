@@ -133,9 +133,21 @@ describe("answering an escalated gate by itself", () => {
     }
   });
 
-  it("answers a stop twice at most, then waits for a person and says so; the third gate carries autoOff from the start", async () => {
-    // The reason changes by its numbers only: it is the same stop.
+  it("never answers the same stop with the same suggestion twice: a stop with one suggestion is answered once, then a person decides", async () => {
     const { runner } = stops(flaky);
+    const p = make(runner);
+    const id = await stopped(p);
+    const first = await openGate(p, id);
+    expect(first.requested.auto).toMatchObject({ attempt: 1, of: 2 });
+    expect(await p.answerEscalations(new Date(first.createdAt.getTime() + 6 * MIN))).toBe(1);
+    const second = await openGate(p, id);
+    expect(second.requested).toMatchObject({ auto: null, autoOff: expect.stringMatching(/repeats what already failed/) });
+    expect(await p.answerEscalations(new Date(second.createdAt.getTime() + 600 * MIN))).toBe(0);
+  });
+
+  it("answers a stop twice at most, each time with a suggestion it has not given, then waits for a person and says so; the third gate carries autoOff from the start", async () => {
+    // The reason changes by its numbers only: it is the same stop. It offers more than one way on, so the second answer takes another.
+    const { runner } = stops((n) => ({ ...flaky(n), options: ["run the failing tests again", "run the failing tests alone, then the suite", "rebuild the workspace and run the suite"] }));
     const p = make(runner);
     const id = await stopped(p);
     for (let n = 1; n <= 2; n++) {

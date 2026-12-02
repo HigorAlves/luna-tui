@@ -52,7 +52,7 @@ describe("buildRunnerFor on a PR task", () => {
       realVerifyRunner: named("verify"),
       shipRunner: named("ship"),
       stubRunnerFor: () => named("stub"),
-      pr: { checksOnlyVerifyRunner: named("checks"), followUpRunner: named("follow-up"), postVerdictRunner: named("verdict") },
+      pr: { checksOnlyVerifyRunner: named("checks"), postVerdictRunner: named("verdict") },
     });
     await runnerFor("verifying")(ctx("ci_fix", "verifying"));
     await runnerFor("verifying")(ctx("address", "verifying"));
@@ -63,7 +63,7 @@ describe("buildRunnerFor on a PR task", () => {
     await runnerFor("shipping")(ctx("feature", "shipping"));
     await runnerFor("reviewing")(ctx("review", "reviewing"));
     await runnerFor("addressing")(ctx("address", "addressing"));
-    expect(calls).toEqual(["checks", "checks", "verify", "follow-up", "deliver", "verdict", "memory-ship", "review", "address"]);
+    expect(calls).toEqual(["checks", "checks", "verify", "deliver", "deliver", "verdict", "memory-ship", "review", "address"]);
   });
 });
 

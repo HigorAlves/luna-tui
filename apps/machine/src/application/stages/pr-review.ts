@@ -2,6 +2,7 @@
 // comments already on it (the sandbox has no GitHub credential), the pr-reviewer pack answers
 // with line-anchored comments and a verdict, and the host posts one COMMENT review at once.
 // An approve / request-changes verdict waits at the gate; `postVerdictRunner` posts it on `a`.
+import { githubFailure } from "./github-stop.ts";
 import { type DecisionOverrides, type Finding, PrReviewAnswer, type RequestedAction, type ReviewContext, type ReviewLinks, mergeDuplicateFindings } from "@hardness/contracts";
 
 import { type Decide } from "./check-decide.ts";
@@ -21,6 +22,7 @@ import { addUsage } from "./usage.ts";
 import { excerptOf } from "./verify.ts";
 import type { TruthSink } from "../decision-truth.ts";
 import { type GitHub, type ReviewPost, messageOf } from "../github.ts";
+import { readSelf } from "../../domain/self.ts";
 import type { ApprovalRow } from "../../domain/task.ts";
 import type { Jira } from "../jira.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
@@ -54,6 +56,8 @@ export interface PrReviewDeps {
   compliance?: ComplianceDeps;
   /** The Jira port, only when Jira is configured: the tickets the PR names are read and the reviewer checks the diff against them. */
   jira?: Jira | null;
+  /** The Jira site of a checkout's repository, over `jira`; null when none is known, and then no ticket is read. */
+  jiraFor?: (repoPath: string | null) => Promise<{ site: string; jira: Jira } | null>;
   /** The Jira projects the machine knows for a repo checkout; absent, or none, accepts any project key. */
   projects?: (repoPath: string | null) => Promise<readonly string[]>;
   /** The board cards and tickets the PR is linked to (by fact, else by the `pr_link` decision); absent, only the keys the PR names are read. */
@@ -325,15 +329,17 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
       review = { pr: facts, diff, files, existingComments, ...(skipped.length > 0 ? { skipped } : {}) };
       const repoPath = context.task.repoPath ?? null;
       // What the PR is the work of: the keys it names, the cards that match by a recorded fact and, when nothing does, the decision's pick.
+      const on = deps.jiraFor ? await deps.jiraFor(repoPath).catch(() => null) : null;
+      const jira = deps.jiraFor ? (on?.jira ?? null) : (deps.jira ?? null);
       links = await linkReview(
-        { links: deps.links ?? { cards: async () => [], prUrls: async () => [] }, ...(deps.jira ? { jira: deps.jira } : {}), ...(deps.projects ? { projects: () => deps.projects!(repoPath) } : {}) },
+        { links: deps.links ?? { cards: async () => [], prUrls: async () => [] }, ...(jira ? { jira } : {}), ...(on ? { site: on.site } : {}), ...(deps.projects ? { projects: () => deps.projects!(repoPath) } : {}) },
         { pr: facts, files: files.map((f) => f.path), repoPath, selfId: context.task.id },
       );
       // A ticket that cannot be read is skipped inside readTickets: Jira never fails a review. A ticket a linked card carries is read like a named one.
-      if (deps.jira) review.tickets = await readTickets(deps.jira, links.jira.map((j) => j.key));
+      if (jira) review.tickets = await readTickets(jira, links.jira.map((j) => j.key));
       if (links.cards.length > 0) review.cards = links.cards.map((l) => cardOf(l.card));
     } catch (error) {
-      return { outcome: "fail", detail: { error: messageOf(error) } };
+      return githubFailure(error);
     }
 
     // A PR we reviewed before is reviewed again on what changed since, and our open threads are settled first. Anything unreadable falls back to the whole diff.
@@ -493,7 +499,7 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     let reviewed = merged;
     if (deps.helpers && !quiet && merged.findings.length > 0 && review.existingComments.length > 0) {
       const overrides = (await deps.helpers.decisions?.(context.task.repoPath ?? null).catch(() => ({}))) ?? {};
-      const me = (await github.viewer().catch(() => null))?.login ?? null;
+      const me = await readSelf(github);
       const raised = await dropAlreadyRaised({ decide: deps.helpers.decide, repoPath: context.task.repoPath ?? null, decisions: overrides, me, log: (line) => console.warn(`review: ${line}`) }, merged.findings, review.existingComments);
       alreadyRaised = raised.dropped;
       if (alreadyRaised.length > 0) {
@@ -737,7 +743,7 @@ export function postVerdictRunner(deps: { github: GitHub; truth?: TruthSink; /**
     try {
       await deps.github.postReview(pr.repo, pr.number, { event, body, comments, ...(commitId ? { commitId } : {}) });
     } catch (error) {
-      if (!commitId) return { outcome: "fail", detail: { error: messageOf(error) } };
+      if (!commitId) return githubFailure(error);
       // Never posted again without the commit: that would put this review on code it did not read.
       const reason = `the review of ${commitId.slice(0, 7)} was not posted: ${messageOf(error)}. Approve to try again, or send it back to review the PR as it is now.`;
       return { outcome: "escalated", detail: { reason, error: messageOf(error) } };
@@ -748,7 +754,7 @@ export function postVerdictRunner(deps: { github: GitHub; truth?: TruthSink; /**
       ? (post.payload.threadReplies as Array<Record<string, unknown>>).flatMap((r) => (typeof r.threadId === "string" && typeof r.body === "string" && r.body !== "" ? [{ threadId: r.threadId, body: r.body, resolve: r.resolve === true }] : []))
       : [];
     if (replies.length === 0) return { outcome: "pass", detail: { posted: event, prUrl: pr.url } };
-    const followed = await followUp(deps.github, replies);
+    const followed = await followUp(deps.github, pr.repo, replies);
     // What was decided about the threads is kept only when every answer reached GitHub: a stopped follow-up leaves no certain resolve to judge.
     if (followed.ok && deps.stateDir) await keepThreadDecisions(deps.stateDir, context.task.id, memoryOf(post.payload));
     const threads = { replied: followed.replied, resolved: followed.resolved, skipped: followed.skipped };

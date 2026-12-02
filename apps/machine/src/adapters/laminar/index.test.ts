@@ -116,6 +116,42 @@ beforeEach(() => {
   failDatasets = false;
 });
 
+describe("what Laminar's own model charts and prices read", () => {
+  const run = (over: Record<string, unknown> = {}) => ({ kind: "stage" as const, pack: "implementing" as const, engine: null, sessionId: "t", taskId: "t", stage: "implementing" as const, attempt: 1, ...over });
+  const TOKENS = { input: 1_000, output: 500, cached: 2_000, cacheWrite5m: 100, cacheWrite1h: 50 };
+
+  it("a run that used a model is an LLM span with its model and its tokens, the cached ones counted in the input as Laminar expects", async () => {
+    for (const mode of ["metadata", "host"] as const) {
+      const telemetry = await createLaminarTelemetry({ ...options, mode }, fakeSdk());
+      await telemetry.run(run()).end({ outcome: "pass", model: "claude-sonnet-5-5", costUsd: 0.5, tokens: TOKENS, info: { runtime: "claude", modelId: "claude-sonnet-5-5", sdk: { name: "s", version: "1" }, fingerprint: "f" } as never });
+      expect(spans.at(-1)!.attributes).toMatchObject({
+        "lmnr.span.type": "LLM", "gen_ai.request.model": "claude-sonnet-5-5", "gen_ai.response.model": "claude-sonnet-5-5", "gen_ai.usage.cost": 0.5,
+        "gen_ai.usage.input_tokens": 3_000, "gen_ai.usage.output_tokens": 500, "gen_ai.usage.cache_read_input_tokens": 2_000, "gen_ai.usage.cache_creation_input_tokens": 150,
+      });
+    }
+  });
+
+  it("a run with no cost of its own sends its tokens and no cost, so Laminar prices it", async () => {
+    const telemetry = await createLaminarTelemetry({ ...options, mode: "host" }, fakeSdk());
+    await telemetry.run(run({ kind: "pack" })).end({ outcome: "pass", model: "gpt-6-luna-fast", costUsd: null, tokens: { input: 10, output: 2 } });
+    expect(spans.at(-1)!.attributes).toMatchObject({ "lmnr.span.type": "LLM", "gen_ai.usage.input_tokens": 10, "gen_ai.usage.output_tokens": 2, "gen_ai.usage.cache_read_input_tokens": 0 });
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("gen_ai.usage.cost");
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("gen_ai.usage.cache_creation_input_tokens");
+  });
+
+  it("stays a plain span with no model, in full mode (the container's own spans carry the calls) and for an eval case", async () => {
+    const host = await createLaminarTelemetry({ ...options, mode: "host" }, fakeSdk());
+    await host.run(run()).end({ outcome: "pass" });
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("lmnr.span.type");
+    await host.run(run({ kind: "eval" })).end({ outcome: "pass", model: "claude-haiku-5-5", costUsd: 0.1, tokens: TOKENS });
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("lmnr.span.type");
+    const full = await createLaminarTelemetry({ ...options, mode: "full" }, fakeSdk());
+    await full.run(run()).end({ outcome: "pass", model: "claude-sonnet-5-5", costUsd: 0.5, tokens: TOKENS });
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("lmnr.span.type");
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("gen_ai.usage.input_tokens");
+  });
+});
+
 describe("createLaminarTelemetry", () => {
   it("initializes the SDK against the self-hosted address with no auto-instrumentation", async () => {
     const telemetry = await createLaminarTelemetry({ ...options, mode: "metadata" }, fakeSdk());
@@ -404,5 +440,56 @@ describe("datasets and the labeling queue", () => {
     }
     expect(warnings[0]).toMatch(/no labeling queue named review/);
     expect(warnings[1]).toMatch(/ECONNREFUSED/);
+  });
+});
+
+describe("a run that holds Slack text", () => {
+  const SAID = "marta: fire Bob on friday";
+  const options = (mode: "metadata" | "host" | "full", slackText?: boolean) => ({ projectApiKey: "k", baseUrl: "http://localhost", stageBaseUrl: "http://host.docker.internal", httpPort: 8000, grpcPort: 8001, mode, ...(slackText === undefined ? {} : { slackText }) });
+  const context = { conversation: { channel: "C0123ABCD", private: false, thread: [SAID], latest: SAID, author: { profile: "member", title: null }, candidates: [{ slot: 1, kind: "open", title: SAID, summary: SAID }] } };
+  async function run(mode: "metadata" | "host" | "full", slackText?: boolean, marked = true) {
+    const telemetry = await createLaminarTelemetry(options(mode, slackText), fakeSdk());
+    const transcriptPath = join(mkdtempSync(join(tmpdir(), "slack-trace-")), "transcript.log");
+    writeFileSync(transcriptPath, `${SAID}\n`);
+    const span = telemetry.run({ kind: "pack", pack: "conversation_assess", engine: "claude:haiku", client: "intake", taskId: "b933eac0-7593-4564-ac9b-906df1577792" });
+    if (marked) span.holdsSlackText?.();
+    span.event("escalated", { reason: SAID });
+    const env = span.childEnv();
+    await span.end({ outcome: "fail", error: `the answer said ${SAID}`, summary: SAID, turns: 2, costUsd: 0.01, durationMs: 5, input: { context }, output: { answer: { kind: { choice: "bug", confidence: 0.9 }, note: SAID }, overall: "proceed" }, transcriptPath });
+    return { env, sent: spans[0]!, flat: JSON.stringify(spans[0]) };
+  }
+
+  it.each(["metadata", "host", "full"] as const)("in %s sends ids and lengths, and never a word of it", async (mode) => {
+    const { env, sent, flat } = await run(mode);
+    expect(flat).not.toContain("Bob");
+    expect(env).toEqual({});
+    expect(sent.started).toMatchObject({ metadata: { taskId: "b933eac0-7593-4564-ac9b-906df1577792", pack: "conversation_assess" } });
+    expect(sent.output).toMatchObject({ outcome: "fail", turns: 2, costUsd: 0.01, withheld: "slack", error: { chars: 41 }, summary: { chars: 25 } });
+    expect(JSON.parse(String(sent.events[0]!.attributes.payload))).toEqual({ reason: { chars: 25 } });
+    expect(sent.status).toEqual({ code: 2 });
+    expect(sent.ended).toBe(true);
+    if (mode === "metadata") return;
+    expect(sent.output).toMatchObject({ answer: { kind: { choice: "bug", confidence: 0.9 }, note: { chars: 25 } }, transcript: { chars: 26 } });
+    expect(JSON.parse(String(sent.attributes["lmnr.span.input"]))).toMatchObject({ context: { conversation: { private: false, thread: [{ chars: 25 }], latest: { chars: 25 } } } });
+  });
+
+  it("marked only after it began still sends nothing of what comes after", async () => {
+    const telemetry = await createLaminarTelemetry(options("full"), fakeSdk());
+    const span = telemetry.run({ kind: "stage", pack: "triage", engine: null, stage: "triage", taskId: "t" });
+    span.holdsSlackText?.();
+    expect(span.childEnv()).toEqual({});
+  });
+
+  it("is sent as any other run when the person opted in", async () => {
+    const { env, sent, flat } = await run("full", true);
+    expect(flat).toContain("fire Bob");
+    expect(env).toHaveProperty("LMNR_PROJECT_API_KEY");
+    expect(sent.output).not.toHaveProperty("withheld");
+  });
+
+  it("changes nothing of a run that holds none", async () => {
+    const { env, sent } = await run("full", undefined, false);
+    expect(env).toHaveProperty("LMNR_SPAN_CONTEXT");
+    expect(sent.output).toMatchObject({ summary: SAID });
   });
 });

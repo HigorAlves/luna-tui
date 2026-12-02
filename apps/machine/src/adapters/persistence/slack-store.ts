@@ -8,11 +8,14 @@ import { IsNull, LessThan, MoreThanOrEqual } from "typeorm";
 
 import type { SlackMetricRow, SlackStore, SlackTriageRunInput } from "../../application/slack-store.ts";
 import type { SlackItemRow } from "../../domain/slack-item.ts";
+import { slackItemId } from "../../domain/slack-ref.ts";
 import { SlackItemEntity, SlackTriageRunEntity, SlackWatchEntity } from "./schemas.ts";
 
 /** The slack_items row as TypeORM reads it. */
 export interface SlackItemEntityRow {
   id: string;
+  /** The team id; "" on a row from before several workspaces. */
+  workspace: string;
   kind: SlackItem["kind"];
   channel: SlackItem["channel"];
   author: SlackItem["author"];
@@ -35,12 +38,14 @@ export interface SlackItemEntityRow {
   triage: SlackTriage | null;
   linked: SlackItem["linked"];
   conversation: SlackItem["conversation"];
+  undo: SlackItemRow["undo"] | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export interface SlackWatchEntityRow {
   id: string;
+  workspace: string;
   kind: SlackWatch["kind"];
   value: string;
   label: string;
@@ -75,6 +80,7 @@ const date = (s: string | null): Date | null => (s ? new Date(s) : null);
 function toRow(e: SlackItemEntityRow): SlackItemRow {
   return {
     id: e.id,
+    ...(e.workspace ? { workspace: e.workspace } : {}),
     kind: e.kind,
     channel: e.channel,
     author: e.author,
@@ -97,12 +103,15 @@ function toRow(e: SlackItemEntityRow): SlackItemRow {
     triage: e.triage,
     linked: e.linked,
     conversation: e.conversation ?? null,
+    ...(e.undo ? { undo: e.undo } : {}),
   };
 }
 
 function toEntity(r: SlackItemRow): Omit<SlackItemEntityRow, "createdAt" | "updatedAt"> {
   return {
     ...r,
+    workspace: r.workspace ?? "",
+    undo: r.undo ?? null,
     conversation: r.conversation ?? null,
     ts: new Date(r.ts),
     seenAt: date(r.seenAt),
@@ -114,7 +123,7 @@ function toEntity(r: SlackItemRow): Omit<SlackItemEntityRow, "createdAt" | "upda
   };
 }
 
-const toWatch = (w: SlackWatchEntityRow): SlackWatch => ({ ...w, createdAt: w.createdAt.toISOString() });
+const toWatch = ({ workspace, ...w }: SlackWatchEntityRow): SlackWatch => ({ ...w, ...(workspace ? { workspace } : {}), createdAt: w.createdAt.toISOString() });
 
 const toRun = (r: SlackTriageRunEntityRow): SlackTriageRun => ({
   id: r.id,
@@ -134,24 +143,39 @@ const toRun = (r: SlackTriageRunEntityRow): SlackTriageRun => ({
 });
 
 export class PgSlackStore implements SlackStore {
-  constructor(private readonly db: DataSource) {}
+  /** `workspace`: the one workspace this store reads and writes (a team id). Without it, the rows of every workspace, by id. */
+  constructor(
+    private readonly db: DataSource,
+    private readonly workspace?: string,
+  ) {}
+
+  private get own(): { workspace?: string } {
+    return this.workspace === undefined ? {} : { workspace: this.workspace };
+  }
 
   async items(doneSince: Date): Promise<SlackItemRow[]> {
     const rows = await this.db.getRepository(SlackItemEntity).find({
-      where: [{ doneAt: IsNull() }, { doneAt: MoreThanOrEqual(doneSince) }],
+      where: [{ ...this.own, doneAt: IsNull() }, { ...this.own, doneAt: MoreThanOrEqual(doneSince) }],
       order: { ts: "DESC" },
     });
     return rows.map(toRow);
   }
 
   async item(id: string): Promise<SlackItemRow | null> {
-    const row = await this.db.getRepository(SlackItemEntity).findOneBy({ id });
+    const row = await this.db.getRepository(SlackItemEntity).findOneBy({ id, ...this.own });
     return row ? toRow(row) : null;
   }
 
   async save(rows: SlackItemRow[]): Promise<void> {
     if (rows.length === 0) return;
-    await this.db.getRepository(SlackItemEntity).save(rows.map(toEntity));
+    await this.db.getRepository(SlackItemEntity).save(rows.map((r) => ({ ...toEntity(r), ...this.own })));
+  }
+
+  async thread(ref: { workspace: string | null; channel: string; root: string }): Promise<SlackItemRow | null> {
+    if (ref.workspace) return this.item(slackItemId(ref.workspace, ref.channel, ref.root));
+    const bare = slackItemId(null, ref.channel, ref.root);
+    const found: { id: string }[] = await this.db.query(`select id from slack_items where id = $1 or (workspace <> '' and id = workspace || ':' || $1) limit 2`, [bare]);
+    return found.length === 1 ? this.item(found[0]!.id) : null;
   }
 
   async itemByTask(taskId: string): Promise<SlackItemRow | null> {
@@ -169,12 +193,12 @@ export class PgSlackStore implements SlackStore {
   }
 
   async latestTs(): Promise<string | null> {
-    const [row]: { ts: string | null }[] = await this.db.query("select max(slack_ts::numeric)::text as ts from slack_items");
+    const [row]: { ts: string | null }[] = await this.db.query("select max(slack_ts::numeric)::text as ts from slack_items where $1::text is null or workspace = $1", [this.workspace ?? null]);
     return row?.ts ?? null;
   }
 
   async prune(doneBefore: Date, runsBefore: Date | null): Promise<{ items: number; runs: number }> {
-    const items = await this.db.getRepository(SlackItemEntity).delete({ doneAt: LessThan(doneBefore) });
+    const items = await this.db.getRepository(SlackItemEntity).delete({ ...this.own, doneAt: LessThan(doneBefore) });
     const runs = runsBefore ? await this.db.getRepository(SlackTriageRunEntity).delete({ startedAt: LessThan(runsBefore) }) : null;
     return { items: items.affected ?? 0, runs: runs?.affected ?? 0 };
   }
@@ -182,8 +206,8 @@ export class PgSlackStore implements SlackStore {
   async metricRows(since: Date): Promise<SlackMetricRow[]> {
     const rows: { ts: Date; arrived_at: Date; replied_at: Date | null; priority: string | null; expects: boolean | null }[] = await this.db.query(
       `select ts, arrived_at, replied_at, triage->>'priority' as priority, (triage->>'expectsReply')::boolean as expects
-         from slack_items where arrived_at >= $1`,
-      [since],
+         from slack_items where arrived_at >= $1 and ($2::text is null or workspace = $2)`,
+      [since, this.workspace ?? null],
     );
     return rows.map((r) => ({
       ts: r.ts.toISOString(),
@@ -195,12 +219,13 @@ export class PgSlackStore implements SlackStore {
   }
 
   async watches(): Promise<SlackWatch[]> {
-    const rows = await this.db.getRepository(SlackWatchEntity).find({ order: { createdAt: "ASC" } });
+    const rows = await this.db.getRepository(SlackWatchEntity).find({ where: this.own, order: { createdAt: "ASC" } });
     return rows.map(toWatch);
   }
 
   async addWatch(input: SlackWatchInput & { label: string; builtin?: boolean }): Promise<SlackWatch> {
     const saved = await this.db.getRepository(SlackWatchEntity).save({
+      workspace: this.workspace ?? input.workspace ?? "",
       kind: input.kind,
       value: input.value,
       label: input.label,
@@ -214,7 +239,7 @@ export class PgSlackStore implements SlackStore {
 
   async patchWatch(id: string, patch: SlackWatchPatch): Promise<SlackWatch | null> {
     const repo = this.db.getRepository(SlackWatchEntity);
-    const found = await repo.findOneBy({ id });
+    const found = await repo.findOneBy({ id, ...this.own });
     if (!found) return null;
     const next = {
       ...found,
@@ -228,7 +253,7 @@ export class PgSlackStore implements SlackStore {
   }
 
   async deleteWatch(id: string): Promise<void> {
-    await this.db.getRepository(SlackWatchEntity).delete({ id });
+    await this.db.getRepository(SlackWatchEntity).delete({ id, ...this.own });
   }
 
   async recordTriageRun(run: SlackTriageRunInput): Promise<SlackTriageRun> {

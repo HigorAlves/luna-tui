@@ -2,7 +2,7 @@
 // calls. The Laminar adapter (adapters/laminar/) implements it; without a key the no-op below
 // answers everything. Nothing here names a backend, and a stage container never sees one: the
 // host knows every fact a span needs (the run row, the result, the transcript on disk).
-import type { EngineId, PackId, RunInfo, TaskState } from "@hardness/contracts";
+import type { EngineId, PackId, RunInfo, TaskState, TokensIn } from "@hardness/contracts";
 
 /** `MACHINE_TRACES`: nothing, the facts of each run, or the facts and the transcript. */
 export type TracesMode = "off" | "metadata" | "host" | "full";
@@ -36,6 +36,8 @@ export interface RunEnd {
   model?: string | null;
   turns?: number | null;
   costUsd?: number | null;
+  /** The runtime's own token count, when the run reported one. */
+  tokens?: TokensIn | null;
   durationMs?: number | null;
   /** The result's `run`: runtime, pinned model, SDK version, fingerprint (RFC 0003 §7). */
   info?: RunInfo | null;
@@ -54,6 +56,9 @@ export interface RunSpan {
   event(name: string, payload?: Record<string, unknown>): void;
   /** The backend's trace id for this run, once started; null when nothing is traced. */
   traceId(): string | null;
+  /** This run reads Slack text (a conversation's, or a card's that came from Slack): from here on the span carries ids and lengths, never text, and no
+   *  container is handed it, unless the person opted in (`MACHINE_TRACES_SLACK_TEXT=on`). Called before `childEnv` and `end`. */
+  holdsSlackText(): void;
   /** What a child process (the stage container) needs in its environment to continue this run's
    *  trace: the backend's address and key and the serialized parent span. Empty when nothing is traced. */
   childEnv(): Record<string, string>;
@@ -144,7 +149,7 @@ export interface Telemetry {
   flush(): Promise<void>;
 }
 
-const NO_SPAN: RunSpan = { event: () => {}, traceId: () => null, childEnv: () => ({}), end: () => Promise.resolve() };
+const NO_SPAN: RunSpan = { event: () => {}, holdsSlackText: () => {}, traceId: () => null, childEnv: () => ({}), end: () => Promise.resolve() };
 const NO_EVALUATION: Evaluation = { id: null, record: () => Promise.resolve(), finish: () => Promise.resolve() };
 
 /** The telemetry of a machine with no backend configured: every call answers, nothing is kept. */

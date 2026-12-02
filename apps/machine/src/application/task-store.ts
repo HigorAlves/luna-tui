@@ -1,11 +1,16 @@
 // Everything Pipeline needs from storage. Every method here is plain CRUD except
 // `withTaskLock`, whose Postgres implementation takes a row lock inside a transaction —
 // the one seam where the transition engine's correctness depends on the storage layer.
-import type { CardFields, EngineId, JiraLink, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskState, EvidencePack, TriageRecord } from "@hardness/contracts";
+import type { CardFields, EngineId, EntityName, JiraLink, PlanFields, PlanFieldsInput, StageEngines, StageRunCase, TaskClassification, TaskRefs, TaskRoute, TaskState, EvidencePack, TriageRecord } from "@hardness/contracts";
 
 import type { ApprovalRow, ArtifactRow, Decision, EventRow, StageRunRow, StageRunStatus, TaskRow } from "../domain/task.ts";
 
 export interface NewTaskRow {
+  /** The client's choice; the store mints one when it is left out. `id_taken` when a task has it, or had. */
+  id?: string;
+  /** The planner's fields to start with; a project gives the number. */
+  plan?: PlanFieldsInput;
+  repo?: string | null;
   title: string;
   description: string;
   criteria: string[];
@@ -61,6 +66,9 @@ export interface UpdateStageRunInput {
   modelId?: string;
   sdkVersion?: string;
   fingerprint?: string;
+  effort?: string;
+  tokens?: { input: number; output: number } | null;
+  error?: string | null;
   /** Marks the run as ended now (`clock_timestamp()` on Postgres — not a value the caller computes). */
   ended: true;
 }
@@ -79,6 +87,22 @@ export interface TaskTx {
   listStageRuns(taskId: string): Promise<StageRunRow[]>;
   /** The task's approvals, oldest first, read on the lock's own connection, for the same reason. */
   listApprovals(taskId: string): Promise<ApprovalRow[]>;
+  /** Notes a session's report key; false when it was noted before. */
+  noteSessionReport(taskId: string, sessionId: string, key: string): Promise<boolean>;
+  /** The ticket other than `exceptTaskId` whose session holds this pull request, if any. Holds the pull request's own lock until the transaction ends, so two
+   *  tickets that name it at once are answered one after the other. */
+  sessionPrHolder(pr: { repo: string; number: number }, exceptTaskId: string): Promise<string | null>;
+}
+
+/** One row of a batch: how it is made once every reference has an id. */
+export interface BatchRow {
+  ref: string;
+  key: string;
+  hash: string;
+  /** The id a new ticket takes. */
+  id: string;
+  refs: readonly string[];
+  make(dependsOn: string[]): NewTaskRow;
 }
 
 /** What a task's stage runs add up to: dollars, and wall time in them. */
@@ -106,16 +130,52 @@ export interface ClaimOptions {
 export interface GlanceRows {
   runs: Array<{ taskId: string; stage: TaskState; engine: EngineId | null; outcome: string | null; status: StageRunStatus; endedAt: Date; finished: Record<string, unknown> | null }>;
   gates: Array<{ id: string; taskId: string; kind: TaskState; requested: Record<string, unknown> }>;
+  /** The ones that wait for a slot. */
+  queued: Array<{ id: string; repoPath: string | null }>;
+}
+
+/** The rows a card's criteria, Build phase and Evidence Pack are read from, for a list of tasks: each a query of its own, none per task. */
+export interface CardRows {
+  tasks: Array<{ id: string; criteria: string[]; sha: string | null; media: number | null; /** The pack's media list as stored, for the thumbnails. */ files: unknown }>;
+  /** Each task's latest plan gate, latest test-check gate and latest gate holding cases, oldest first. */
+  approvals: Array<{ taskId: string; id: string; kind: TaskState; createdAt: Date; requested: Record<string, unknown> }>;
+  /** Each task's newest Verify run that reported per-case verdicts. */
+  verdicts: Array<{ taskId: string; cases: StageRunCase[] }>;
+  /** The feature tasks that have a Build run. */
+  built: string[];
+  /** Every Build slice row (the ui-designer's left out), oldest first. */
+  slices: Array<{ taskId: string; kind: string; slice: string | null; title: string | null; at: Date }>;
+  /** The packs a person gave feedback on, by short sha. */
+  rated: Array<{ taskId: string; sha: string }>;
+  /** Each task's latest CI watch (`stage.finished` of `ci_watch`) and the checks it kept. */
+  watches: Array<{ taskId: string; checks: unknown }>;
 }
 
 /** One change past a sequence number: a task as it is now, or a task deleted since. */
 export type TaskChange = { seq: number; task: TaskRow } | { seq: number; deleted: string };
+
+/** One planner entity changed (its value as it is now) or deleted (null). */
+export interface EntityChange {
+  seq: number;
+  entity: EntityName;
+  id: string;
+  value: Record<string, unknown> | null;
+}
+
+/** What a stream replays. */
+export type StreamChange = TaskChange | EntityChange;
 
 export interface TaskStore {
   createTask(input: NewTaskRow): Promise<TaskRow>;
   /** Makes the task unless one already holds `key`, which it then answers instead; two calls
    *  racing on one key make one task. `created` says which happened. */
   createTaskOnce(input: NewTaskRow, key: string, requestHash: string): Promise<{ task: TaskRow; created: boolean }>;
+  /** All the rows' tasks or none, in one transaction: a row whose key already made a task answers it. A reference is a `ref` of the batch, else the key of a task made before; any other is `unknown_ref`. */
+  createBatch(rows: readonly BatchRow[]): Promise<Array<{ task: TaskRow; created: boolean }>>;
+  /** The planner's fields of each task. */
+  planRows(ids: readonly string[]): Promise<Map<string, PlanFields>>;
+  /** Each task's project and labels as references, and its comment and subtask counts: three queries for a whole list. */
+  refRows(ids: readonly string[]): Promise<Map<string, TaskRefs>>;
   /** The task made under `key` by `createTaskOnce`, or null. */
   taskByKey(key: string): Promise<TaskRow | null>;
   listTasks(): Promise<TaskRow[]>;
@@ -124,13 +184,13 @@ export interface TaskStore {
   findTaskBySource(repo: string, number: number, kind?: "github" | "github_pr"): Promise<TaskRow | null>;
   /** Every task of this PR (`github_pr`) or issue that has not ended, newest first. */
   findOpenTasksBySource(repo: string, number: number, kind?: "github" | "github_pr"): Promise<TaskRow[]>;
-  /** The latest task linked to a Jira issue, by its `jira` column, its intake source or a notch task's `jiraKey`. */
-  findTaskByJiraKey(key: string): Promise<TaskRow | null>;
+  /** The latest task linked to a Jira issue, by its `jira` column, its intake source or a notch task's `jiraKey`; with `site`, only one on that site or on one nothing says. */
+  findTaskByJiraKey(key: string, site?: string | null): Promise<TaskRow | null>;
   updateTask(id: string, patch: Partial<TaskRow>): Promise<void>;
   /** Deletes the task; its tombstone's sequence number comes back. */
   deleteTask(id: string): Promise<number>;
-  /** Every task changed and every task deleted after `since`, oldest first; `sourceKind` keeps one source's. */
-  changesSince(since: number, sourceKind?: string | null): Promise<TaskChange[]>;
+  /** Every task and planner entity changed or deleted after `since`, oldest first; `sourceKind` keeps one source's tasks (entities pass). */
+  changesSince(since: number, sourceKind?: string | null): Promise<StreamChange[]>;
   /** The highest sequence number any committed change holds; 0 before the first. */
   lastSeq(): Promise<number>;
   findStuckTasks(running: ReadonlySet<TaskState>): Promise<TaskRow[]>;
@@ -154,6 +214,10 @@ export interface TaskStore {
   runningStageStarts(): Promise<Map<string, Date>>;
   /** Per task of `ids`: its latest ended stage run with that run's `stage.finished` payload, and its open approval. Two queries for a whole list. */
   glanceRows(ids: readonly string[]): Promise<GlanceRows>;
+  /** What the card's criteria, Build phase and Evidence Pack are read from, for every one of these tasks. */
+  cardRows(ids: readonly string[]): Promise<CardRows>;
+  /** The task's place in the line for a slot, 1 being next, in the order the tickets joined it (`queued_at`, then `updated_at`); null when it is not queued. The claim also weighs a repo's load, so another ticket may pass it. */
+  queuePosition(taskId: string): Promise<number | null>;
   /** What the task's stage runs have cost so far, in USD. */
   taskSpendUsd(taskId: string): Promise<number>;
   /** Spend and worked time per task, for the tasks that have any run; one query for a whole list. */

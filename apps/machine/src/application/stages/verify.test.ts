@@ -994,6 +994,21 @@ describe("verify on a fresh clone", () => {
 });
 
 describe("with no sandbox to run the repository's checks in", () => {
+  it("hands a check no credential of the machine's, whatever runs it", async () => {
+    vi.stubEnv("GH_TOKEN", "gh-secret-value");
+    try {
+      const { run, context, exec } = setup({ noPack: true });
+      await run(context);
+      expect(exec).toHaveBeenCalled();
+      for (const [, , options] of exec.mock.calls) {
+        expect(Object.values(options?.env ?? {})).not.toContain("gh-secret-value");
+        expect(options?.env).toMatchObject({ HARDNESS_STAGE: "verifying", GIT_AUTHOR_NAME: "Ada L" });
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("runs nothing on the host and escalates as an environment problem", async () => {
     const pack = vi.fn();
     const runner = verifyRunner({ exec: null, runPack: pack, stateDir: "/tmp/state", detect: async () => ({ test: ["t"] }) as never, gitIdentity: async () => ({ name: "a", email: "a@b" }), changedPaths: async () => null });

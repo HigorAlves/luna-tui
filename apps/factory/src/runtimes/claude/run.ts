@@ -2,7 +2,7 @@
 // (its role as `agent`, its helpers as `agents`, the plugin's skills, its access as tool lists, the
 // guards as PreToolUse hooks, the luna tools as an in-process MCP server) and `query()` is
 // followed to its result, its messages and the hooks' decisions turned into run events as it goes.
-import { claudeTokens } from "../../core/usage.ts";
+import { claudeTokens, sumTokens } from "../../core/usage.ts";
 import type { Options, Query } from "@anthropic-ai/claude-agent-sdk";
 import { type Pack, answerJsonSchema, lowestBar } from "@hardness/contracts";
 import { appendFileSync } from "node:fs";
@@ -24,7 +24,7 @@ import { type Instructions, NO_INSTRUCTIONS, type RunContext, type Runtime, dead
 import { claudeTools } from "./access.ts";
 import { PLUGIN_NAME, agentDefinitions } from "./agents.ts";
 import { slotClient } from "../../core/economy/slot-mailbox.ts";
-import { branchPrefixFor, isGuarded, postToolUseEconomy, postToolUseSlots, preToolUseGuards } from "./guards.ts";
+import { answerOnly, branchPrefixFor, isGuarded, postToolUseEconomy, postToolUseSlots, preToolUseGuards } from "./guards.ts";
 import { lunaServer } from "./luna.ts";
 
 const env = process.env;
@@ -154,7 +154,26 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
   }
 
   // Whatever ends the run (a finished call, an interrupted one, an abort), no slot stays held.
-  return drive(ctx, transport, prompt, options, calls, end).finally(() => slots?.close());
+  const began = Date.now();
+  const first = await drive(ctx, transport, prompt, options, calls, end).finally(() => slots?.close());
+  if (ctx.closing === undefined || !end.turnsSpent || first.ok || !first.sessionId) return first;
+  return answerFromRead(ctx, ctx.closing, transport, options, first, input.limits.timeoutMs - (Date.now() - began));
+}
+
+/** The turns a run at its cap gets to answer: the answer's own, and one more for an answer off the schema. */
+const CLOSING_TURNS = 3;
+/** Less time than this left is not worth resuming for. */
+const MIN_CLOSING_MS = 20_000;
+
+/** A run that reached its turn cap, resumed once to answer from what it has read (`RunContext.closing`): its session as it was, a few turns, every call
+ *  refused but the answer. With no answer again it ends as it did. What it cost is in both: the SDK's cost of a resumed session counts the turns before it,
+ *  its usage and its turns do not. */
+async function answerFromRead(ctx: RunContext, closing: string, transport: Transport | undefined, options: Options, first: RunOutcome, leftMs: number): Promise<RunOutcome> {
+  if (leftMs < MIN_CLOSING_MS) return first;
+  const limits = { ...ctx.input.limits, maxTurns: CLOSING_TURNS, timeoutMs: leftMs };
+  const closed = await drive({ ...ctx, input: { ...ctx.input, limits } }, transport, closing, { ...options, resume: first.sessionId!, maxTurns: CLOSING_TURNS, hooks: { PreToolUse: answerOnly("the turns are used: answer now, from what you have read") } }, new CallJoin(ctx.emit, isGuarded));
+  const spent = { turns: first.turns + closed.turns, costUsd: closed.costUsd ?? first.costUsd, tokens: sumTokens(first.tokens, closed.tokens), durationMs: first.durationMs + closed.durationMs };
+  return closed.ok ? { ...closed, ...spent, partial: true } : { ...first, ...spent, rateLimited: first.rateLimited || closed.rateLimited, resetsAt: closed.resetsAt ?? first.resetsAt };
 }
 
 /** The shell's command list as one more rule line. The SDK refuses an unlisted command with a generic message that names
@@ -213,6 +232,8 @@ function dryRun({ engine, emit }: RunContext, printed: string): RunOutcome {
 interface Ending {
   reason: string | null;
   abort?: () => void;
+  /** The run ended because it used its turns (set by `drive`). */
+  turnsSpent?: boolean;
 }
 
 /** Follows `query()` to its result: the messages become run events, and the deadline, or the loop
@@ -260,6 +281,7 @@ async function drive(ctx: RunContext, transport: Transport | undefined, prompt: 
         }
       } else if (msg.type === "result") {
         run.ok = msg.subtype === "success" && !msg.is_error;
+        end.turnsSpent = msg.subtype === "error_max_turns";
         run.structured = msg.subtype === "success" && msg.structured_output && typeof msg.structured_output === "object" ? (msg.structured_output as Record<string, unknown>) : null;
         run.text = msg.subtype === "success" && typeof msg.result === "string" ? msg.result : "";
         run.turns = msg.num_turns ?? 0;

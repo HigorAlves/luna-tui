@@ -4,7 +4,7 @@
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
-STEPS=7
+STEPS=6
 ui_header "Luna setup" "Tools, credentials, integrations, the machine, the board and your repos."
 
 ui_step 1 $STEPS "Tools"
@@ -34,13 +34,9 @@ else
   info "Later: make board"
 fi
 
-ui_step 7 $STEPS "Your repos"
-while ui_confirm "Write a luna.yaml for a repo?"; do
-  bash "$SETUP_DIR/luna-yaml.sh" || true
-done
-
 echo
 bash "$SETUP_DIR/doctor.sh" || true
 echo
 info "Open the board: herdr plugin action invoke hardness.board.open"
-info "Run any step again: make tools | credentials | integrations | luna-yaml REPO=<path> | up | board | doctor"
+info "Run any step again: make tools | credentials | integrations | up | board | doctor"
+info "Each repository's settings are set in Luna (Machine → Projects); the machine keeps them."

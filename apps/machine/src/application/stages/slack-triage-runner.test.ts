@@ -97,6 +97,15 @@ describe("createSlackTriager", () => {
     ]);
   });
 
+  it("never logs or keeps what a failed run said of the messages", async () => {
+    const store = new MemorySlackStore();
+    const lines: string[] = [];
+    const sandbox = fakeSandbox(() => ({ ...output({ items: [] }), ok: false, summary: "marta says the launch slipped" }));
+    const triager = createSlackTriager({ image: "img", credentials: fixedCredentials({ ANTHROPIC_API_KEY: "k" }), stateDir, store, sandbox, now: () => NOW, log: (line) => void lines.push(line) });
+    await expect(triager.triage([item("C1:1")], context)).rejects.toThrow("the run gave no answer");
+    expect(JSON.stringify([lines, store.runs])).not.toContain("launch");
+  });
+
   it("validates the answer (a summary over 90 fails it), keeps only the ids it asked about, and runs 25 items per container", async () => {
     const store = new MemorySlackStore();
     // Each run skips its last item and adds one nobody asked for.

@@ -9,7 +9,8 @@ import { pipeline } from "node:stream/promises";
 
 const FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
-async function openRegular(path: string): Promise<{ handle: FileHandle; size: number }> {
+/** Opens a regular file to read, never following a link at its end and never blocking on a FIFO; the caller closes it. */
+export async function openRegular(path: string): Promise<{ handle: FileHandle; size: number }> {
   // A file that is not there keeps its own error (ENOENT), which callers read as "not written yet".
   const info = await lstat(path);
   if (!info.isFile()) throw new Error(`${path} is not a regular file`);

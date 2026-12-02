@@ -2,6 +2,7 @@
 // credential and the runner image are available), the host-only runners that always run
 // for real, and the stub fallback.
 import { FACTORY_DEFAULTS, PACKS, credentialOwner, designSettings, parityBarOf } from "@hardness/contracts";
+import { checkEnv } from "../domain/check-env.ts";
 import { cardOf } from "../domain/card-fields.ts";
 import { designRefOf } from "../domain/design-ref.ts";
 import type { EvidencePack, QuestionsContext, ShipContext, TaskRoute, TaskState } from "@hardness/contracts";
@@ -42,6 +43,7 @@ import { withBaseMerge } from "../application/stages/base-merge.ts";
 import { mergeRound } from "../application/stages/ship-merge.ts";
 import type { DeliverDeps } from "../application/stages/deliver.ts";
 import { type ShipMonitorDeps, shipMonitor } from "../application/stages/ship-monitor.ts";
+import { threadSettled } from "../application/stages/thread-settled.ts";
 import { excerptOf, verifyRunner } from "../application/stages/verify.ts";
 import { loadCredential } from "../adapters/credentials/claude.ts";
 import { type ApprovedBases, approvedBases } from "../adapters/fs/approved-bases.ts";
@@ -51,7 +53,7 @@ import { ensureGraphReady } from "../application/graph-ready.ts";
 import { type RepoImageEvent, repoImages as makeRepoImages } from "../application/repo-images.ts";
 import { type RepoImageSource, repoImageSource } from "../application/repo-image-source.ts";
 import { homedir } from "node:os";
-import { repoSecrets } from "../adapters/credentials/repo-secrets.ts";
+import { machineProjectSecrets } from "../adapters/credentials/project-secrets.ts";
 import { PACKAGE_MANAGER_CONFIG, configFilesChanged } from "../application/install.ts";
 import { InstallFailedError, type InstallInput, type InstallOutcome, ensureInstalled } from "../application/install.ts";
 import { checkGit, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "../adapters/git/helper.ts";
@@ -200,12 +202,14 @@ export async function buildRealStages(
   stack?: { baseFor: NonNullable<AgentDeps["baseFor"]>; clearBase: NonNullable<AgentDeps["clearBase"]>; /** The checklist's and the merge rule's view of the parent. */ facts: NonNullable<ShipMonitorDeps["stack"]>["facts"]; defaultBranch: NonNullable<ShipMonitorDeps["stack"]>["defaultBranch"]; /** Whether another open card is stacked on a card (its branch is kept). */ hasChildren?: (id: string) => Promise<boolean> },
   /** The token economy: what each run starts with; absent, a run gets none. */
   economy?: AgentDeps["economy"],
-  /** The Jira port when Jira is configured (the review route reads the tickets a PR names); null or absent gives the reviewer none. */
-  jira?: Jira | null,
+  /** The Jira site of a repository (the review route reads the tickets a PR names); null or absent gives the reviewer none. */
+  jira?: ((repoPath: string | null) => Promise<{ site: string; jira: Jira } | null>) | null,
   /** What the review route links a PR to (the board's cards, the Jev fallback, where the links are kept); absent, only the keys a PR names are read. */
   reviewLinks?: PrReviewDeps["links"],
   /** The designer agents' budget and a card's "design off" (RFC 0013), bound once the pipeline exists; absent, no budget applies and design stays on. */
   designDecisions?: DesignDecisions,
+  /** What ends a pass of the ship watch and of the CI watch. */
+  githubWatch?: Pick<ShipMonitorDeps, "fence">,
 ): Promise<RealStagesResult> {
   if (!config.agents) {
     console.log("agents off (MACHINE_AGENTS=off): every stage is a stub");
@@ -263,7 +267,8 @@ export async function buildRealStages(
     onEvent: (event) => imageEvents.sink(event),
   });
   const egress = buildEgress(config, policies);
-  const secrets = repoSecrets({ home: homedir() });
+  // A project's secrets: the machine's store (set from Luna), the owner's old files imported once.
+  const secrets = machineProjectSecrets(config.credentialsDir, (repoPath) => policies.settings.keyOf(repoPath), homedir());
   // The secret files of a check, a seed, a deploy and the app live under the state dir (the host daemon mounts them, also when the machine is a container); a killed machine leaves none behind.
   setSecretsRoot(join(config.stateDir, "run-secrets"));
   // What the Docker host has, read once: no container is asked for more than it can give (docker.ts `sandboxLimits`). Unread, every size stays as asked.
@@ -447,6 +452,14 @@ export async function buildRealStages(
       return runAgent(deps, subContext, pack, { ...(more.threads ? { threads: more.threads } : {}), ...(more.baseCommit ? { baseCommit: more.baseCommit } : {}), ...(more.ci ? { ci: more.ci } : {}), ...(more.install === false ? { install: false as const } : {}) });
     },
     checks: deltaChecks,
+    // Before the machine resolves a thread it answered: a confident yes on the code, read at call time (the decisions bind late); anything else leaves it open.
+    settled: (input) =>
+      threadSettled({
+        decide: verifyDecisions?.decide ?? null,
+        git: { fileAt: fileAtRev, diffSince: (worktree, since) => diffSince(worktree, since), commitDiff: async (worktree, sha) => (await readCommitDiff(worktree, sha).catch(() => null))?.diff ?? null },
+        readNow: (worktree, path, line) => excerptOf(worktree, { path, line, severity: "nit", title: "", body: "", confidence: 1 }),
+        decisions: async (repoPath) => (repoPath ? (await policies.for(repoPath)).decisions : {}),
+      })(input),
     // A fix is made on a fresh clone at the PR's head and comes back as a fast-forward.
     fresh: { ...hostFreshWorkspace, keep: (path: string, taskId: string, runId: string) => keepFolder({ stateDir: config.stateDir, taskId, runId, path }) },
   };
@@ -532,7 +545,7 @@ export async function buildRealStages(
               return { checks: withReproduce(policy.checks, reproduced), services: policy.services, wholeSuiteMinutes: policy.factory.build.regression_full_suite_minutes };
             },
           },
-          { worktree: task.worktreePath, repoPath: task.repoPath, trust: trustOf(task), signal: context.signal, env: process.env, onBlocked, reuse: { head: await headCommit(task.worktreePath).catch(() => `unknown-${Date.now()}`), memory: sweepMemories.for(task.id), run: context.runId } },
+          { worktree: task.worktreePath, repoPath: task.repoPath, trust: trustOf(task), signal: context.signal, env: checkEnv(process.env), onBlocked, reuse: { head: await headCommit(task.worktreePath).catch(() => `unknown-${Date.now()}`), memory: sweepMemories.for(task.id), run: context.runId } },
         );
         // What the sweep ends as for this commit is remembered below, after the base comparison; a sweep that was only answered from memory is not run or remembered again.
         const remember = (outcome: SweepOutcome): SweepOutcome => {
@@ -563,7 +576,7 @@ export async function buildRealStages(
           base: () => branchBase(worktree, repoPath),
           clone: (sha) => hostBaselineWorkspace.clone(worktree, branch, `${context.runId}-sweepbase`, sha),
           remove: (path) => hostBaselineWorkspace.remove(path),
-          run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: process.env, services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
+          run: (commands, cwd) => runChecks({ commands, exec: checksExec, cwd, signal: context.signal, env: checkEnv(process.env), services: policy.services, repoPath, trust: trustOf(task), stage: "implementing", timeoutMs: 30 * 60_000, onBlocked }),
         });
         if ("redOnBase" in confirmed && confirmed.redOnBase?.length) await context.emit?.("build.sweep_red_on_base", { checks: confirmed.redOnBase, base: confirmed.base ?? null }).catch(() => {});
         return remember(confirmed);
@@ -640,6 +653,7 @@ export async function buildRealStages(
     // ci_watch polls the PR's checks on the host and only calls its pack when one is red.
     ci_watch: ciWatchRunner({
       github,
+      ...githubWatch,
       runPack: (context, ci) => runAgent(deps, context, "ci_watch", { ci }),
       // A conflict the rebase cannot settle goes to the same merge round Deliver uses (declared below, called later).
       resolveConflicts: (context, input) => resolveConflicts!(context, input),
@@ -808,7 +822,7 @@ export async function buildRealStages(
       ...(reviewLinks ? { links: reviewLinks } : {}),
       ...(jira
         ? {
-            jira,
+            jiraFor: jira,
             // The repo's own luna.yaml names its Jira project; a PR's keys of other projects are not read.
             projects: async (repoPath: string | null) => {
               const project = repoPath ? (await policies.for(repoPath)).jira?.project : null;
@@ -817,7 +831,8 @@ export async function buildRealStages(
           }
         : {}),
     }),
-    addressing: prAddressRunner({ github, runPack: (context, threads) => runAgent(deps, context, "addressing", { threads }) }),
+    // `t` on a PR: the same answering round as the ship watch (`answerOwed`), on the review loop the watch uses.
+    addressing: prAddressRunner({ github, loop: reviewLoop, policies, evidence: { load: async () => null } }),
     // The watch: the PR is made ready with the pack on it, then watched until a merge is due or a person is needed.
     awaiting_ship: shipWatchRunner({
         exec,
@@ -829,6 +844,7 @@ export async function buildRealStages(
         stateDir: config.stateDir,
         monitor: shipMonitor({
           github,
+          ...githubWatch,
           ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, clearBase: stack.clearBase, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}),
           // A merged card's repository gets its graph rebuilt at once (D8).
           ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}),
@@ -840,11 +856,16 @@ export async function buildRealStages(
           evidence: { load: evidenceDeps.load, save: saveEvidence, publish: publishByPolicy, store: evidenceStore },
           loop: reviewLoop,
           stateDir: config.stateDir,
-          pollMs: config.shipPoll.intervalMs,
+          // Read at each look: settings/machine may change it.
+          get pollMs() {
+            return config.shipPoll.intervalMs;
+          },
         }),
     }),
     // The merge (decided again on GitHub's facts at that moment).
-    shipping: mergeRunner({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}), policies, evidence: { load: evidenceDeps.load }, truth: truth ?? null, stateDir: config.stateDir, ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}), pollMs: config.shipPoll.intervalMs ?? FACTORY_DEFAULTS.ship.poll_minutes * 60_000 }),
+    shipping: mergeRunner({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}), policies, evidence: { load: evidenceDeps.load }, truth: truth ?? null, stateDir: config.stateDir, ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}), get pollMs() {
+        return config.shipPoll.intervalMs ?? FACTORY_DEFAULTS.ship.poll_minutes * 60_000;
+      } }),
     // The retro, after the merge: its proposal waits at the same state for a person, and a card with nothing to learn closes by itself.
     reviewing_memory: memoryReviewRunner({
       runPack: async (context, ship, factCandidates) => runAgent(deps, context, "reviewing_memory", { history: (await history?.(context.task.id)) ?? null, ...(ship ? { ship } : {}), ...(factCandidates?.length ? { factCandidates } : {}) }),
@@ -898,8 +919,6 @@ export interface RunnerForDeps {
   pr?: {
     /** `verifying` on ci_fix and address: the project's checks, never the review pack. */
     checksOnlyVerifyRunner: StageRunner;
-    /** `delivering` on address: push, reply, resolve. */
-    followUpRunner: StageRunner;
     /** `shipping` on review: post the verdict the gate carried. */
     postVerdictRunner: StageRunner;
   };
@@ -916,7 +935,7 @@ export function buildRunnerFor(deps: RunnerForDeps): (stage: TaskState) => Stage
       (pr[context.task.route] ?? feature)(context);
   return (stage) => {
     const pr = deps.pr;
-    if (stage === "delivering") return pr ? byRoute(deps.realDeliverRunner, { address: pr.followUpRunner }) : deps.realDeliverRunner;
+    if (stage === "delivering") return deps.realDeliverRunner;
     if (stage === "verifying") {
       return pr ? byRoute(deps.realVerifyRunner, { ci_fix: pr.checksOnlyVerifyRunner, address: pr.checksOnlyVerifyRunner }) : deps.realVerifyRunner;
     }

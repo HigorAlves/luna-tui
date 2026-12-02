@@ -44,7 +44,7 @@ function world(over: { limit?: number } = {}) {
   const wiki: Wiki = { readPages: async () => [], writePages };
   const slack = fakeSlack({ postMessage: async () => "9.1" });
   const jira = fakeJira({ issues: [{ key: "SEC-42" }] });
-  const writers = questionnaireWriters({ wiki, sender: new SlackSender(slack), jira, stateDir, now: () => new Date("2026-11-16T12:00:00Z"), ...(over.limit ? { slackLimit: over.limit, jiraLimit: over.limit } : {}) });
+  const writers = questionnaireWriters({ wiki, sender: new SlackSender(slack), jira: () => jira, stateDir, now: () => new Date("2026-11-16T12:00:00Z"), ...(over.limit ? { slackLimit: over.limit, jiraLimit: over.limit } : {}) });
   return { writers, writePages, slack, jira };
 }
 const tap = tapOf("POST /compliance/drafts/:id/approve");
