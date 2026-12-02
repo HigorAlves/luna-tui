@@ -104,7 +104,7 @@ describe("the project is a planner field and nothing else", () => {
     expect(planned.projectId).not.toBeNull();
     expect(bare.projectId).toBeNull();
     const plain = (task: Record<string, unknown>, id: string) => {
-      const { id: _id, projectId: _p, number: _n, seq: _s, createdAt: _c, updatedAt: _u, ...rest } = task;
+      const { id: _id, projectId: _p, projectRef: _r, identifier: _i, number: _n, seq: _s, createdAt: _c, updatedAt: _u, ...rest } = task;
       return JSON.parse(JSON.stringify(rest).replaceAll(id, "ID").replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "UUID").replace(/"(\w*[Aa]t|\w*Since)":"[^"]*"/g, '"$1":"T"').replace(/"(seq|workedMs)":\d+/g, '"$1":0'));
     };
     expect([plannedMove.status, plannedMove.body.error]).toEqual([bareMove.status, bareMove.body.error]);
