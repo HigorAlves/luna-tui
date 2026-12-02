@@ -22,6 +22,7 @@ import { inboxValues } from "../application/inbox-values.ts";
 import { jiraValues } from "../application/jira-values.ts";
 import { moveJiraRepo, moveJiraRepos } from "../application/jira-repos-move.ts";
 import { Planner } from "../application/planner.ts";
+import { backfillProjects } from "../application/project-backfill.ts";
 import { ProjectDirectory } from "../application/project-directory.ts";
 import { plannerSettingsOf, plannerValues } from "../application/planner-settings.ts";
 import { shippedStream } from "../application/ship-loop.ts";
@@ -108,6 +109,8 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   };
 
   const projectDirectory = new ProjectDirectory(new Planner(stores.planner));
+  // Once: the tickets that have a repository and no project (made before a ticket took its repository's project) join it.
+  await backfillProjects({ store: stores.planner, directory: projectDirectory });
 
   m.pipeline = new Pipeline(db, runnerFor, {
     ...stores.pipelineOptions,

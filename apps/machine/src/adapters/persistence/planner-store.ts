@@ -11,7 +11,7 @@ import type { FocusValue, Made, Once, PlannerRow, PlannerStore, PlannerTicket, R
 import { toItem } from "../../application/planner-store.ts";
 import { Refusal, checkFresh, idTaken, notFound } from "../../application/refusal.ts";
 import type { Rolled } from "../../domain/planner-days.ts";
-import { type PlanRowSql, lockNamed, nextNumber, planOfRow, writePlan } from "./task-plan.ts";
+import { type PlanRowSql, lockCounter, lockNamed, lockProject, nextNumber, planOfRow, writePlan } from "./task-plan.ts";
 
 interface Raw {
   entity: StreamEntity;
@@ -216,6 +216,25 @@ export class PgPlannerStore implements PlannerStore {
         await tx.query("update tasks set number = $2 where id = $1", [taskId, number]);
       }
       await writePlan(tx, taskId, fields);
+    });
+  }
+
+  /** The GitHub repositories (lower case) of the tickets that have no project, with how many tickets each has. */
+  async unprojected(): Promise<Array<{ repo: string; tickets: number }>> {
+    return (await this.db.query("select lower(t.repo) as repo, count(*)::int as tickets from tasks t join task_plan p on p.task_id = t.id where p.project_id is null and lower(t.repo) like 'github.com/%' group by 1 order by 1")) as Array<{ repo: string; tickets: number }>;
+  }
+
+  /** Puts up to `limit` of the project-less tickets of `repo` (the oldest first) in the project, with the numbers it gives. SQL on the plan row, as `setPlan`: `updated_at` stays and the change is stamped. */
+  assignProject(repo: string, projectId: string, limit: number): Promise<number> {
+    return this.write(async (tx) => {
+      await lockProject(tx, projectId);
+      await lockCounter(tx, projectId);
+      const ids = (await tx.query("select t.id from tasks t join task_plan p on p.task_id = t.id where lower(t.repo) = $1 and p.project_id is null order by t.created_at, t.id limit $2 for update of t", [repo, limit])) as Array<{ id: string }>;
+      for (const { id } of ids) {
+        await tx.query("update tasks set number = $2 where id = $1", [id, await nextNumber(tx, projectId)]);
+        await writePlan(tx, id, { projectId });
+      }
+      return ids.length;
     });
   }
 
