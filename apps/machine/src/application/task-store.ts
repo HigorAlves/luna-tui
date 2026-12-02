@@ -134,6 +134,21 @@ export interface GlanceRows {
   queued: Array<{ id: string; repoPath: string | null }>;
 }
 
+/** The rows a card's criteria, Build phase and Evidence Pack are read from, for a list of tasks: each a query of its own, none per task. */
+export interface CardRows {
+  tasks: Array<{ id: string; criteria: string[]; sha: string | null; media: number | null }>;
+  /** The plan and test gates, oldest first. */
+  approvals: Array<{ taskId: string; kind: TaskState; requested: Record<string, unknown> }>;
+  /** Each task's newest Verify run that reported per-case verdicts. */
+  verdicts: Array<{ taskId: string; cases: StageRunCase[] }>;
+  /** The feature tasks that have a Build run. */
+  built: string[];
+  /** Slice rows since each task's latest plan gate, oldest first. */
+  slices: Array<{ taskId: string; kind: string; slice: string | null; title: string | null }>;
+  /** The packs a person gave feedback on, by short sha. */
+  rated: Array<{ taskId: string; sha: string }>;
+}
+
 /** One change past a sequence number: a task as it is now, or a task deleted since. */
 export type TaskChange = { seq: number; task: TaskRow } | { seq: number; deleted: string };
 
@@ -197,6 +212,8 @@ export interface TaskStore {
   runningStageStarts(): Promise<Map<string, Date>>;
   /** Per task of `ids`: its latest ended stage run with that run's `stage.finished` payload, and its open approval. Two queries for a whole list. */
   glanceRows(ids: readonly string[]): Promise<GlanceRows>;
+  /** What the card's criteria, Build phase and Evidence Pack are read from, for every one of these tasks. */
+  cardRows(ids: readonly string[]): Promise<CardRows>;
   /** What the task's stage runs have cost so far, in USD. */
   taskSpendUsd(taskId: string): Promise<number>;
   /** Spend and worked time per task, for the tasks that have any run; one query for a whole list. */

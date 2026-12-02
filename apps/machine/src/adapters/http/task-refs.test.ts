@@ -1,4 +1,4 @@
-// What a task carries for the board's rows: its identifier, its project and labels as references, and its comment and subtask counts.
+// What a task carries for the board's rows: its identifier, its project and labels as references, its comment and subtask counts, and the card's facts (criteria met, Build's phase, the Evidence Pack).
 // Read-only projections: the list answers them with a fixed number of queries, however many tasks it lists.
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -34,6 +34,12 @@ async function queriesDuring(work: () => Promise<unknown>): Promise<number> {
   }
   return count;
 }
+
+/** Rows the machine would have written: a plan gate that maps criteria to cases, a Verify run's verdicts, Build's slices, an Evidence Pack. */
+const plan = (id: string, requested: object) => db.query("insert into approvals (task_id, kind, requested) values ($1, 'awaiting_approval', $2)", [id, JSON.stringify(requested)]);
+const run = (id: string, stage: string, cases: object | null = null) => db.query("insert into stage_runs (task_id, stage, attempt, status, cases, started_at, ended_at) values ($1, $2, 1, 'passed', $3, now(), now())", [id, stage, cases === null ? null : JSON.stringify(cases)]);
+const event = (id: string, kind: string, payload: object) => db.query("insert into events (task_id, kind, payload) values ($1, $2, $3)", [id, kind, JSON.stringify(payload)]);
+const pack = (id: string, commitSha: string, media: number) => db.query("update tasks set evidence = $2 where id = $1", [id, JSON.stringify({ summary: "s", format: "captures", scenarios: [], findings: [], outOfMap: [], risk: "low", rollback: "revert", howToVerify: "run it", at: new Date().toISOString(), commitSha, media: Array.from({ length: media }, (_, i) => ({ kind: "screenshot", label: `m${i}`, url: `/m${i}` })) })]);
 
 describe("a task's references", () => {
   it("name its identifier, its project and its labels, and count its comments and subtasks", async () => {
@@ -94,5 +100,67 @@ describe("a task's references", () => {
     for (let i = 0; i < 9; i++) await make();
     const many = await queriesDuring(async () => expect((await w.call("GET", "/tasks")).body).toHaveLength(10));
     expect(many).toBe(few);
+  });
+
+  it("count the criteria the Verify run passed, by the rule criteriaStatus uses", async () => {
+    const t = await w.ticket({ criteria: ["c1", "c2", "c3"] });
+    await plan(t.id, { brief: "b", criteria: ["c1", "c2"], cases: [{ title: "t1", criterion: "c1" }, { title: "t2", criterion: "c2" }, { title: "t3", criterion: "c2" }] });
+    await run(t.id, "verifying", [{ title: "t1", ok: true }, { title: "t2", ok: true }, { title: "t3", ok: false }]);
+    const detail = (await w.call("GET", `/tasks/${t.id}`)).body;
+    const listed = (await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id);
+    for (const task of [detail.task, listed]) expect(task).toMatchObject({ criteriaDone: 1, criteriaTotal: 3 });
+    expect(detail.criteriaStatus.filter((c: { verdict: string }) => c.verdict === "pass")).toHaveLength(1);
+  });
+
+  it("count the ticket's own criteria with none done before any plan", async () => {
+    const t = await w.ticket({ criteria: ["a", "b"] });
+    expect((await w.task(t.id))).toMatchObject({ criteriaDone: 0, criteriaTotal: 2, buildPhase: null, evidenceSummary: null });
+  });
+
+  it("name Build's phase: the slices it committed of the plan's steps, and the slice it is on", async () => {
+    const t = await w.ticket();
+    expect((await w.task(t.id)).buildPhase).toBeNull();
+    await plan(t.id, { brief: "b", plan: { steps: [{ description: "Parse" }, { description: "Render" }, { description: "Ship" }] } });
+    expect((await w.task(t.id)).buildPhase).toBeNull();
+    await run(t.id, "implementing");
+    expect((await w.task(t.id)).buildPhase).toEqual({ n: 0, of: 3, name: "Parse" });
+    await event(t.id, "stage.slice.red", { id: 1, title: "Parse" });
+    await event(t.id, "stage.slice.committed", { id: 1, title: "Parse", commit: "abc1234" });
+    await event(t.id, "stage.slice.green", { id: 2, title: "Render" });
+    const listed = (await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id);
+    expect(listed.buildPhase).toEqual({ n: 1, of: 3, name: "Render" });
+    expect(await w.task(t.id)).toMatchObject({ buildPhase: { n: 1, of: 3, name: "Render" } });
+  });
+
+  it("count the Evidence Pack's media, and say it is seen once the person gave feedback on that pack", async () => {
+    const t = await w.ticket();
+    expect((await w.task(t.id)).evidenceSummary).toBeNull();
+    await pack(t.id, "abcdef1234", 3);
+    expect((await w.task(t.id)).evidenceSummary).toEqual({ count: 3, seen: false });
+    expect((await w.call("POST", `/tasks/${t.id}/evidence/feedback`, { useful: true })).status).toBe(200);
+    expect((await w.task(t.id)).evidenceSummary).toEqual({ count: 3, seen: true });
+    await pack(t.id, "fedcba9876", 4);
+    expect((await w.call("GET", "/tasks")).body.find((row: { id: string }) => row.id === t.id).evidenceSummary).toEqual({ count: 4, seen: false });
+  });
+
+  it("answer the list with the same queries for 1 task as for 50, card facts included", async () => {
+    const make = async () => {
+      const t = await w.ticket({ criteria: ["c1"] });
+      await plan(t.id, { brief: "b", criteria: ["c1"], cases: [{ title: "t1", criterion: "c1" }], plan: { steps: [{ description: "Parse" }] } });
+      await run(t.id, "verifying", [{ title: "t1", ok: true }]);
+      await run(t.id, "implementing");
+      await event(t.id, "stage.slice.committed", { id: 1, title: "Parse" });
+      await pack(t.id, "abcdef1234", 2);
+      await event(t.id, "evidence.feedback", { useful: true, format: "text", sha: "abcdef1" });
+    };
+    await make();
+    const one = await queriesDuring(async () => expect((await w.call("GET", "/tasks")).body).toHaveLength(1));
+    for (let i = 0; i < 49; i++) await make();
+    const fifty = await queriesDuring(async () => {
+      const body = (await w.call("GET", "/tasks")).body;
+      expect(body).toHaveLength(50);
+      expect(body.every((row: { criteriaDone: number; buildPhase: unknown; evidenceSummary: unknown }) => row.criteriaDone === 1 && row.buildPhase !== null && row.evidenceSummary !== null)).toBe(true);
+    });
+    expect(fifty).toBe(one);
   });
 });

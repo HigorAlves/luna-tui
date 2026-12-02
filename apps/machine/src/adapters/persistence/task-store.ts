@@ -14,6 +14,7 @@ import type {
   StreamChange,
   TaskUsage,
   DecideApprovalInput,
+  CardRows,
   GlanceRows,
   InsertStageRunInput,
   NewTaskRow,
@@ -434,6 +435,34 @@ export class PgTaskStore implements TaskStore {
       this.db.query(`select id, repo_path as "repoPath" from tasks where id = any($1::uuid[]) and queued`, [ids]) as Promise<GlanceRows["queued"]>,
     ]);
     return { queued, runs: runs.map((run) => ({ ...run, endedAt: new Date(run.endedAt) })), gates };
+  }
+
+  async cardRows(ids: readonly string[]): Promise<CardRows> {
+    if (ids.length === 0) return { tasks: [], approvals: [], verdicts: [], built: [], slices: [], rated: [] };
+    const [tasks, approvals, verdicts, built, slices, rated] = (await Promise.all([
+      this.db.query("select id, criteria, case when jsonb_typeof(evidence) = 'object' then evidence->>'commitSha' end as sha, case when jsonb_typeof(evidence) = 'object' then jsonb_array_length(coalesce(evidence->'media', '[]'::jsonb)) end as media from tasks where id = any($1::uuid[])", [ids]),
+      // Only what the plan and test views read of a gate, so a gate's whole conversation is not carried for every card.
+      this.db.query(
+        `select task_id as "taskId", kind, jsonb_strip_nulls(jsonb_build_object('brief', requested->'brief', 'outcome', requested->'outcome', 'criteria', requested->'criteria', 'cases', requested->'cases', 'slices', requested->'slices', 'plan', jsonb_build_object('steps', requested->'plan'->'steps'))) as requested
+         from approvals where task_id = any($1::uuid[]) and kind in ('awaiting_approval', 'awaiting_test_check') order by task_id, created_at, id`,
+        [ids],
+      ),
+      this.db.query(
+        `select distinct on (task_id) task_id as "taskId", cases from stage_runs
+         where task_id = any($1::uuid[]) and stage = 'verifying' and jsonb_typeof(cases) = 'array' and jsonb_array_length(cases) > 0 order by task_id, started_at desc`,
+        [ids],
+      ),
+      this.db.query("select distinct r.task_id as id from stage_runs r join tasks t on t.id = r.task_id where r.task_id = any($1::uuid[]) and r.stage = 'implementing' and t.route = 'feature'", [ids]),
+      this.db.query(
+        `select e.task_id as "taskId", e.kind, e.payload->>'id' as slice, e.payload->>'title' as title from events e
+         where e.task_id = any($1::uuid[]) and e.kind in ('stage.slice.red', 'stage.slice.green', 'stage.slice.committed')
+           and e.at >= (select max(a.created_at) from approvals a where a.task_id = e.task_id and a.kind = 'awaiting_approval' and a.requested->>'outcome' is null and jsonb_typeof(a.requested->'brief') = 'string')
+         order by e.id`,
+        [ids],
+      ),
+      this.db.query("select distinct task_id as \"taskId\", payload->>'sha' as sha from events where task_id = any($1::uuid[]) and kind = 'evidence.feedback' and payload->>'sha' is not null", [ids]),
+    ])) as [CardRows["tasks"], CardRows["approvals"], CardRows["verdicts"], Array<{ id: string }>, CardRows["slices"], CardRows["rated"]];
+    return { tasks, approvals, verdicts, built: built.map((row) => row.id), slices, rated };
   }
 
   listStageRuns(taskId: string): Promise<StageRunRow[]> {

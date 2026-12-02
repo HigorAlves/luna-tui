@@ -16,6 +16,7 @@ import {
   type TaskTests,
   type CriterionStatus,
   type TaskReports,
+  type TaskCardFacts,
   type TriageRecord,
   type StageEngines,
 } from "@hardness/contracts";
@@ -27,19 +28,19 @@ const object = (value: unknown): Record<string, unknown> | null => (value !== nu
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
+/** The part of an approval the task views read. */
+type Gate = Pick<ApprovalRow, "kind" | "requested">;
+
 /** The plan gate: the latest `awaiting_approval` approval that carries a plan (the conversation and archive outcomes carry none). */
-export const planGateOf = (approvals: readonly ApprovalRow[]): ApprovalRow | null => approvals.findLast((a) => a.kind === "awaiting_approval" && a.requested.outcome === undefined && typeof a.requested.brief === "string") ?? null;
+export const planGateOf = <A extends Gate>(approvals: readonly A[]): A | null => approvals.findLast((a) => a.kind === "awaiting_approval" && a.requested.outcome === undefined && typeof a.requested.brief === "string") ?? null;
 
 /** The approval that carries the cases: a legacy test check, else the plan gate that holds them (what the TUI reads). */
-const casesGateOf = (approvals: readonly ApprovalRow[]): ApprovalRow | null =>
+const casesGateOf = <A extends Gate>(approvals: readonly A[]): A | null =>
   approvals.findLast((a) => a.kind === "awaiting_test_check") ?? approvals.findLast((a) => a.kind === "awaiting_approval" && Array.isArray(a.requested.cases)) ?? null;
 
-export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
-  const gate = planGateOf(approvals);
-  if (!gate) return null;
-  const r = gate.requested;
-  const document = object(r.plan);
-  const steps = (Array.isArray(document?.steps) ? document.steps : Array.isArray(r.slices) ? r.slices : []).flatMap((raw): TaskPlan["steps"] => {
+/** The plan's steps as the gate asks them (the plan document's `steps`, else the legacy `slices`). */
+const planStepsOf = (requested: Record<string, unknown>): TaskPlan["steps"] =>
+  (Array.isArray(object(requested.plan)?.steps) ? (object(requested.plan)!.steps as unknown[]) : Array.isArray(requested.slices) ? requested.slices : []).flatMap((raw): TaskPlan["steps"] => {
     const step = object(raw);
     if (!step) return [];
     return [{
@@ -49,6 +50,13 @@ export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
       est_loc: typeof step.est_loc === "number" ? step.est_loc : 0,
     }];
   });
+
+export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
+  const gate = planGateOf(approvals);
+  if (!gate) return null;
+  const r = gate.requested;
+  const document = object(r.plan);
+  const steps = planStepsOf(r);
   const risk = object(r.risk);
   const council = object(r.council);
   const scores = object(risk?.scores);
@@ -71,11 +79,11 @@ export function planViewOf(approvals: readonly ApprovalRow[]): TaskPlan | null {
 }
 
 /** The newest verifying run that reported per-case verdicts. */
-const verdictsOf = (runs: readonly StageRunRow[]): Map<string, boolean> => new Map((runs.findLast((r) => r.stage === "verifying" && r.cases && r.cases.length > 0)?.cases ?? []).map((c) => [c.title, c.ok]));
+const verdictsOf = (runs: ReadonlyArray<Pick<StageRunRow, "stage" | "cases">>): Map<string, boolean> => new Map((runs.findLast((r) => r.stage === "verifying" && r.cases && r.cases.length > 0)?.cases ?? []).map((c) => [c.title, c.ok]));
 
 const verifyingStage: Column = COLUMN_OF.verifying;
 
-export function testsViewOf(approvals: readonly ApprovalRow[], runs: readonly StageRunRow[], reports: TaskReports | null | undefined): TaskTests {
+export function testsViewOf(approvals: readonly Gate[], runs: ReadonlyArray<Pick<StageRunRow, "stage" | "cases">>, reports: TaskReports | null | undefined): TaskTests {
   const verdicts = verdictsOf(runs);
   const rows = reports?.verify?.e2e.rows ?? [];
   const cases = (Array.isArray(casesGateOf(approvals)?.requested.cases) ? (casesGateOf(approvals)!.requested.cases as unknown[]) : []).flatMap((raw, index): TaskTestCase[] => {
@@ -106,7 +114,7 @@ export function testsViewOf(approvals: readonly ApprovalRow[], runs: readonly St
 }
 
 /** One row per acceptance criterion: the plan's first, then the ticket's own that the plan dropped (what the TUI's `criteria_summary` does). */
-export function criteriaStatusOf(task: Pick<Task, "criteria">, approvals: readonly ApprovalRow[], tests: TaskTests): CriterionStatus[] {
+export function criteriaStatusOf(task: Pick<Task, "criteria">, approvals: readonly Gate[], tests: TaskTests): CriterionStatus[] {
   const planned = planGateOf(approvals) ? strings(planGateOf(approvals)!.requested.criteria) : null;
   const names = [...(planned ?? []), ...task.criteria.filter((own) => !planned?.includes(own))];
   return names.map((criterion) => {
@@ -171,4 +179,37 @@ export function enginesViewOf(runs: readonly StageRunRow[], stages: StageEngines
       turns: mine.reduce((sum, run) => sum + (run.turns ?? 0), 0),
     }];
   });
+}
+
+/** What `cardFactsOf` reads for one task: the rows its criteria, Build's slices and the Evidence Pack are made of. */
+export interface CardInput {
+  criteria: readonly string[];
+  /** The plan and test gates, oldest first. */
+  approvals: readonly Gate[];
+  /** The newest Verify run's per-case verdicts, if it reported any. */
+  verdicts: StageRunRow["cases"];
+  /** Whether a Build run exists (a feature task's). */
+  built: boolean;
+  /** Build's slice rows since the latest plan gate, oldest first. */
+  slices: ReadonlyArray<{ kind: string; slice: string | null; title: string | null }>;
+  /** The Evidence Pack's media and commit; null without one. */
+  pack: { media: number; sha: string } | null;
+  /** The short shas of the packs the person gave feedback on. */
+  rated: ReadonlySet<string>;
+}
+
+/** The facts the board's card shows, by the same rules as the detail: `criteriaStatus` counts the criteria (done = verdict `pass`), the plan's steps and the slice rows say where Build is, and `evidence.feedback` is the only record of a pack being seen. */
+export function cardFactsOf(rows: CardInput): TaskCardFacts {
+  const status = criteriaStatusOf({ criteria: [...rows.criteria] }, rows.approvals, testsViewOf(rows.approvals, [{ stage: "verifying", cases: rows.verdicts }], null));
+  const gate = planGateOf(rows.approvals);
+  const steps = gate ? planStepsOf(gate.requested) : [];
+  const committed = new Set(rows.slices.filter((s) => s.kind === "stage.slice.committed").map((s) => s.slice));
+  const on = rows.slices.at(-1);
+  const n = Math.min(committed.size, steps.length);
+  return {
+    criteriaDone: status.filter((c) => c.verdict === "pass").length,
+    criteriaTotal: status.length,
+    buildPhase: rows.built && steps.length > 0 ? { n, of: steps.length, name: on?.title ?? on?.slice ?? steps[Math.min(n, steps.length - 1)]!.description } : null,
+    evidenceSummary: rows.pack ? { count: rows.pack.media, seen: rows.rated.has(rows.pack.sha.slice(0, 7)) } : null,
+  };
 }

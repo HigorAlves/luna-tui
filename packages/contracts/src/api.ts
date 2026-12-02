@@ -446,6 +446,13 @@ export interface Task extends CardFields, PlanFields {
   commentCount: number;
   subtaskCount: number;
   subtasksDone: number;
+  /** The acceptance criteria that passed Verify, of all of them (what `criteriaStatus` of the detail counts as `pass`, of its rows). */
+  criteriaDone: number;
+  criteriaTotal: number;
+  /** Build while it runs or after it last ran: the plan's slices committed, of the plan's steps, and the slice it is on; null before a Build run, or without a plan. */
+  buildPhase: BuildPhase | null;
+  /** The latest Evidence Pack in short: its media, and whether the person gave feedback on that very pack (`POST /tasks/{id}/evidence/feedback`, the only record of it); null without a pack. `evidence` keeps the whole pack. */
+  evidenceSummary: EvidenceSummary | null;
   /** The repository as `host/owner/name`; null when the machine does not know it by one. */
   repo: string | null;
   execution: TaskExecution;
@@ -478,8 +485,26 @@ export interface LabelRef {
   hue: number;
 }
 
+/** Where Build stands in the plan, for a card. */
+export interface BuildPhase {
+  /** Slices committed so far. */
+  n: number;
+  /** The plan's steps. */
+  of: number;
+  /** The slice Build is on (or last was on), else the next step's. */
+  name: string;
+}
+
+export interface EvidenceSummary {
+  count: number;
+  seen: boolean;
+}
+
 /** What a task's rows carry beside the planner fields: its project and labels as references, and its comment and subtask counts. */
 export type TaskRefs = Pick<Task, "projectRef" | "labelRefs" | "commentCount" | "subtaskCount" | "subtasksDone">;
+
+/** What the board's card says of the task's criteria, Build and Evidence Pack, read off rows the machine already keeps. */
+export type TaskCardFacts = Pick<Task, "criteriaDone" | "criteriaTotal" | "buildPhase" | "evidenceSummary">;
 
 export const NO_REFS: TaskRefs = { projectRef: null, labelRefs: [], commentCount: 0, subtaskCount: 0, subtasksDone: 0 };
 

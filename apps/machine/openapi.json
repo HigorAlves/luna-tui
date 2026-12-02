@@ -7754,6 +7754,60 @@
           "subtasksDone": {
             "type": "integer"
           },
+          "criteriaDone": {
+            "type": "integer",
+            "description": "The acceptance criteria that passed Verify (the `pass` rows of `criteriaStatus` on the detail), of `criteriaTotal`"
+          },
+          "criteriaTotal": {
+            "type": "integer"
+          },
+          "buildPhase": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "n": {
+                "type": "integer",
+                "description": "Slices committed so far"
+              },
+              "of": {
+                "type": "integer",
+                "description": "The plan's steps"
+              },
+              "name": {
+                "type": "string",
+                "description": "The slice Build is on or last was on, else the next step's"
+              }
+            },
+            "required": [
+              "n",
+              "of",
+              "name"
+            ],
+            "description": "Where Build stands in the plan, once a Build run exists; null before, or without a plan"
+          },
+          "evidenceSummary": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "description": "The latest Evidence Pack's media"
+              },
+              "seen": {
+                "type": "boolean",
+                "description": "The person gave feedback on this very pack (`POST /tasks/{id}/evidence/feedback` is the only record of it)"
+              }
+            },
+            "required": [
+              "count",
+              "seen"
+            ],
+            "description": "The latest Evidence Pack in short; null without one. `evidence` keeps the whole pack"
+          },
           "repo": {
             "type": [
               "string",
@@ -8104,6 +8158,10 @@
           "commentCount",
           "subtaskCount",
           "subtasksDone",
+          "criteriaDone",
+          "criteriaTotal",
+          "buildPhase",
+          "evidenceSummary",
           "repo",
           "execution",
           "session",
