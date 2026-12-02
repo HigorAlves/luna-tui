@@ -20,6 +20,7 @@ import { withTriageSignals } from "./stages/triage-signals.ts";
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { ApprovalEntity } from "../adapters/persistence/schemas.ts";
+import { ProjectSettings } from "./project-settings.ts";
 import { ApproverRequiredError, FindingNotFoundError, type BudgetAlert, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, Pipeline, PlanApprovedError, testPathsIn, RejectNotAllowedError, QuestionsCarrySecretError, RecordNotEditableError, SameApproverError, SourceImmutableError, TaskMovedError, TaskNotFoundError, NotWatchingError, WorktreeUnpushedError } from "./pipeline.ts";
 import { NO_PROGRESS } from "../domain/build-progress.ts";
 import { DEFAULT_POLICY } from "../domain/policy.ts";
@@ -1586,6 +1587,21 @@ describe("the setup gate", () => {
     expect(approved.state).toBe("awaiting_approval");
     expect(await stagesRun(task.id)).toEqual(["setup", "triage", "test_design"]);
     expect((await p.events(task.id)).map((e) => e.kind)).toContain("config.written");
+  });
+
+  it("sends a repo with no settings through setup, saves the approved settings in the machine (no file), and skips setup after", async () => {
+    const dir = repoDir();
+    const settings = new ProjectSettings({ warn: () => {} });
+    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, settings });
+    stubs.plan("setup", { outcome: "pass", detail: { config: "checks:\n  - { name: unit, run: make test }\n", proof: [], summary: "one check" } });
+    const task = await p.createTask({ title: "Login page", repoPath: dir });
+    expect((await p.start(task.id)).state).toBe("awaiting_setup");
+    await p.decide(task.id, "approved");
+    expect((await settings.forCheckout(dir)).row).toMatchObject({ rev: 1, source: "setup", values: { checks: [{ name: "unit", run: "make test" }] } });
+    expect(existsSync(join(dir, "luna.yaml"))).toBe(false);
+    const next = await p.createTask({ title: "Second", repoPath: dir });
+    await p.start(next.id);
+    expect(await stagesRun(next.id)).not.toContain("setup");
   });
 
   it("skips setup for a repo that already has a luna.yaml", async () => {

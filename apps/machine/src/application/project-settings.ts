@@ -1,5 +1,13 @@
 // A repository's settings (RFC 0015, B9): what its luna.yaml held, kept in the machine's database by the repository's address and set from Luna.
-// This module is the port and an in-memory store; the service that imports a file once and answers the policy is `PolicyStore` (policy.ts).
+// This module is the port, an in-memory store and the service that imports a repository's file once; `PolicyStore` (policy.ts) reads the policy through it.
+import { readFile, realpath, stat } from "node:fs/promises";
+import { join, resolve } from "node:path";
+
+import { parse as parseYaml } from "yaml";
+
+import { CONFIG_FILE, policyOf, validateLunaConfig } from "../domain/luna-config.ts";
+import { PolicyParseError } from "../domain/policy.ts";
+
 export const SETTINGS_SOURCES = ["imported", "setup", "person"] as const;
 /** Where a row's values came from: the repository's luna.yaml, read once (`imported`), the setup gate (`setup`), or a person through the API. */
 export type SettingsSource = (typeof SETTINGS_SOURCES)[number];
@@ -25,8 +33,8 @@ export interface ProjectSettingsStore {
   write(repo: string, rev: number, next: ProjectSettingsWrite): Promise<ProjectSettingsRow | null>;
 }
 
-/** The key a repository is kept under: its address lowercased. */
-export const settingsKey = (repo: string): string => repo.toLowerCase();
+/** The key a repository is kept under: its address lowercased; a `local:` path as it is. */
+export const settingsKey = (repo: string): string => (repo.startsWith("local:") ? repo : repo.toLowerCase());
 
 /** A store in memory: the default of a `PolicyStore` built without a database (tests, tools). */
 export function memoryProjectSettings(): ProjectSettingsStore {
@@ -55,4 +63,189 @@ export function memoryProjectSettings(): ProjectSettingsStore {
       return copy(row);
     },
   };
+}
+
+/** A write named a rev the row is no longer at: `current` is the row as it is now (null when there is none). */
+export class StaleSettingsError extends Error {
+  constructor(readonly current: ProjectSettingsRow | null) {
+    super(`the repository's settings changed since you read them; they are at rev ${current?.rev ?? 0} now`);
+  }
+}
+
+/** `POST /projects/{id}/settings/import` on a repository whose checkout has no luna.yaml, or no checkout. */
+export class NoConfigFileError extends Error {
+  constructor(readonly repo: string) {
+    super(`${repo} has no ${CONFIG_FILE} to import`);
+  }
+}
+
+export interface ProjectSettingsOptions {
+  /** Where the rows are kept; in memory when absent. */
+  store?: ProjectSettingsStore;
+  /** A checkout's address (`github.com/owner/name`); absent or null, the checkout is kept under its real path. */
+  addressOf?: (repoPath: string) => Promise<string | null>;
+  /** The machine's own checkout of an address: the only folder a first import reads, so a card's work folder is never imported. */
+  checkoutOf?: (repo: string) => Promise<string | null>;
+  warn?: (message: string) => void;
+  now?: () => Date;
+}
+
+type Listener = (key: string, row: ProjectSettingsRow) => void;
+
+/**
+ * Every repository's settings, by address. The first time a repository is seen (no row, and not looked at since the machine started) its
+ * checkout's luna.yaml is imported once (`source: imported`); a repository with no file runs on the defaults until settings are written for
+ * it. After that the file is never read again: a change comes through `write`, `save` or `importFile` (a person asked), each of which tells
+ * the listeners (the policy cache, `project.changed`).
+ */
+export class ProjectSettings {
+  private readonly store: ProjectSettingsStore;
+  private readonly addressOf: (repoPath: string) => Promise<string | null>;
+  private readonly checkoutOf: (repo: string) => Promise<string | null>;
+  private readonly warn: (message: string) => void;
+  private readonly now: () => Date;
+  /** Each repository looked at since the machine started, and its row then (null: none). Kept up to date by this service's own writes. */
+  private readonly rows = new Map<string, Promise<ProjectSettingsRow | null>>();
+  private readonly listeners = new Set<Listener>();
+
+  constructor(options: ProjectSettingsOptions = {}) {
+    this.store = options.store ?? memoryProjectSettings();
+    this.addressOf = options.addressOf ?? (async () => null);
+    this.checkoutOf = options.checkoutOf ?? (async () => null);
+    this.warn = options.warn ?? ((message) => console.warn(message));
+    this.now = options.now ?? (() => new Date());
+  }
+
+  /** The key of a checkout: its address, else `local:` and its real path. */
+  async keyOf(repoPath: string): Promise<string> {
+    const address = await this.addressOf(repoPath).catch(() => null);
+    if (address) return settingsKey(address);
+    return `local:${await realpath(repoPath).catch(() => resolve(repoPath))}`;
+  }
+
+  /** A checkout's row, imported from its luna.yaml the first time the repository is seen. */
+  async forCheckout(repoPath: string): Promise<{ key: string; row: ProjectSettingsRow | null }> {
+    const key = await this.keyOf(repoPath);
+    let row = this.rows.get(key);
+    if (!row) {
+      row = this.firstSight(key, repoPath);
+      this.rows.set(key, row);
+      row.catch(() => this.rows.delete(key));
+    }
+    return { key, row: await row };
+  }
+
+  async hasSettings(repoPath: string): Promise<boolean> {
+    return (await this.forCheckout(repoPath)).row !== null;
+  }
+
+  /** The row under `key` as it is now; no file is read. */
+  async get(key: string): Promise<ProjectSettingsRow | null> {
+    const k = settingsKey(key);
+    const known = this.rows.get(k);
+    if (known) return known;
+    const row = await this.store.get(k);
+    if (row) this.rows.set(k, Promise.resolve(row));
+    return row;
+  }
+
+  list(): Promise<ProjectSettingsRow[]> {
+    return this.store.list();
+  }
+
+  /** Writes `values` (validated) at `rev`; rev 0 makes the row. Throws `StaleSettingsError` when the row moved, `PolicyParseError` for a bad value. */
+  async write(key: string, rev: number, values: unknown, source: SettingsSource = "person"): Promise<ProjectSettingsRow> {
+    const valid = checkedValues(values);
+    const k = settingsKey(key);
+    const before = await this.store.get(k);
+    if ((before?.rev ?? 0) !== rev) throw new StaleSettingsError(before);
+    const next = { values: valid, source, importedAt: before?.importedAt ?? null };
+    const written = before ? await this.store.write(k, rev, next) : await this.store.create(k, next).then(({ row, made }) => (made ? row : null));
+    if (!written) throw new StaleSettingsError(await this.store.get(k));
+    return this.changed(k, written);
+  }
+
+  /** Makes or replaces the row with `values`, whatever its rev (the setup gate's approval, an import a person asked for). */
+  async save(key: string, values: unknown, source: SettingsSource, importedAt: string | null = null): Promise<ProjectSettingsRow> {
+    const valid = checkedValues(values);
+    const k = settingsKey(key);
+    for (let tries = 0; tries < 5; tries++) {
+      const before = await this.store.get(k);
+      const next = { values: valid, source, importedAt: importedAt ?? before?.importedAt ?? null };
+      const written = before ? await this.store.write(k, before.rev, next) : await this.store.create(k, next).then(({ row, made }) => (made ? row : null));
+      if (written) return this.changed(k, written);
+    }
+    throw new StaleSettingsError(await this.store.get(k));
+  }
+
+  /** Reads the repository's luna.yaml again, on a person's request, and saves it (`source: imported`). */
+  async importFile(key: string, repoPath: string | null): Promise<ProjectSettingsRow> {
+    const text = repoPath ? await readFile(join(repoPath, CONFIG_FILE), "utf8").catch(() => null) : null;
+    if (text === null) throw new NoConfigFileError(key);
+    return this.save(key, valuesOfText(text), "imported", this.now().toISOString());
+  }
+
+  onChange(listener: Listener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private changed(key: string, row: ProjectSettingsRow): ProjectSettingsRow {
+    this.rows.set(key, Promise.resolve(row));
+    for (const listener of this.listeners) {
+      try {
+        listener(key, row);
+      } catch (error) {
+        console.error(`project settings: a listener of ${key} failed`, error);
+      }
+    }
+    return row;
+  }
+
+  private async firstSight(key: string, repoPath: string): Promise<ProjectSettingsRow | null> {
+    const there = await this.store.get(key);
+    if (there) return there;
+    // The machine's own checkout of the address, never the folder that asked (a card's work folder carries a file its agent may have written).
+    const checkout = key.startsWith("local:") ? repoPath : ((await this.checkoutOf(key).catch(() => null)) ?? repoPath);
+    const file = join(checkout, CONFIG_FILE);
+    const text = await readFile(file, "utf8").catch(() => null);
+    if (text === null) {
+      if (await stat(join(checkout, LEGACY_POLICY_FILE)).catch(() => null)) this.warn(`${join(checkout, LEGACY_POLICY_FILE)}: PIPELINE.md is no longer read; set this repository's settings in Luna (Machine → Projects)`);
+      return null;
+    }
+    let values: Record<string, unknown>;
+    try {
+      values = valuesOfText(text, (message) => this.warn(`${file}: ${message}`));
+    } catch (error) {
+      this.warn(`${file}: ${error instanceof Error ? error.message : String(error)}; not imported, the repository runs on the defaults until its settings are set in Luna`);
+      return null;
+    }
+    const { row, made } = await this.store.create(key, { values, source: "imported", importedAt: this.now().toISOString() });
+    if (made) console.log(`project settings: imported ${file} for ${key}; the file is not read again`);
+    return row;
+  }
+}
+
+/** The deprecated per-repo file, no longer read; a repository that still has one is told so once. */
+const LEGACY_POLICY_FILE = "PIPELINE.md";
+
+/** A luna.yaml's text as settings values: validated, in LunaConfig's shape; an empty file is `{}`. Throws `PolicyParseError`. */
+export function valuesOfText(text: string, warn?: (message: string) => void): Record<string, unknown> {
+  let raw: unknown;
+  try {
+    raw = parseYaml(text);
+  } catch (error) {
+    throw new PolicyParseError(`not valid YAML: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (raw === null || raw === undefined) return {};
+  if (typeof raw !== "object" || Array.isArray(raw)) throw new PolicyParseError("the file must be a YAML mapping");
+  return checkedValues(raw, warn);
+}
+
+/** Values as they are kept: LunaConfig's schema, then the rules past it (engines, durations, jira patterns) as the policy reads them. Throws `PolicyParseError` naming the path. */
+export function checkedValues(raw: unknown, warn?: (message: string) => void): Record<string, unknown> {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new PolicyParseError("settings must be an object");
+  const config = validateLunaConfig(raw, warn);
+  policyOf(config, warn);
+  return config as Record<string, unknown>;
 }

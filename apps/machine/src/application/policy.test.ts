@@ -6,8 +6,10 @@ import { MachinePolicySchema } from "@hardness/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DEFAULT_POLICY } from "../domain/policy.ts";
-import { CONFIG_FILE, POLICY_FILE, PolicyStore } from "./policy.ts";
+import { CONFIG_FILE, PolicyStore } from "./policy.ts";
+import { ProjectSettings, StaleSettingsError, memoryProjectSettings } from "./project-settings.ts";
 
+const POLICY_FILE = "PIPELINE.md";
 const dirs: string[] = [];
 const repo = () => {
   const dir = mkdtempSync(join(tmpdir(), "policy-"));
@@ -18,97 +20,113 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
+const NOW = new Date("2026-12-02T10:00:00Z");
+
 describe("PolicyStore", () => {
-  it("is the defaults for a repo with no file, and for no repo at all", async () => {
+  it("is the defaults for a repo with no settings and no file, and for no repo at all", async () => {
     const store = new PolicyStore();
     expect(await store.for(repo())).toEqual(DEFAULT_POLICY);
     expect(await store.for(null)).toEqual(DEFAULT_POLICY);
   });
 
-  it("reads the file, and sees an edit without a restart", async () => {
+  it("imports the repo's luna.yaml once, the first time it sees the repo, and never reads the file again", async () => {
     const dir = repo();
-    writeFileSync(join(dir, POLICY_FILE), "---\nqa: none\n---\n");
-    const store = new PolicyStore();
-    expect((await store.for(dir)).qa).toBe("none");
-    writeFileSync(join(dir, POLICY_FILE), "---\nqa: web\nmax_concurrent: 2\n---\n");
-    expect(await store.for(dir)).toMatchObject({ qa: "web", maxConcurrent: 2 });
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none, max_concurrent: 2 }\n");
+    const rows = memoryProjectSettings();
+    const settings = new ProjectSettings({ store: rows, now: () => NOW });
+    const store = new PolicyStore({ settings });
+    expect(await store.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
+    const [row] = await rows.list();
+    expect(row).toMatchObject({ rev: 1, source: "imported", importedAt: NOW.toISOString(), values: { policy: { qa: "none", max_concurrent: 2 } } });
+    // An edit of the file changes nothing: not now, and not after a restart (a new store over the same rows).
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: web, max_concurrent: 5 }\n");
+    expect(await store.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
+    const restarted = new PolicyStore({ settings: new ProjectSettings({ store: rows }) });
+    expect(await restarted.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
+    expect(await rows.list()).toHaveLength(1);
   });
 
-  it("keeps the last good policy when the file goes bad, and says so once", async () => {
+  it("reads a repo with no file as the defaults, and does not look for the file again while it runs", async () => {
     const dir = repo();
-    writeFileSync(join(dir, POLICY_FILE), "---\nmax_concurrent: 2\n---\n");
+    const settings = new ProjectSettings({ store: memoryProjectSettings() });
+    const store = new PolicyStore({ settings });
+    expect((await store.for(dir)).qa).toBe(DEFAULT_POLICY.qa);
+    expect(await settings.hasSettings(dir)).toBe(false);
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none }\n");
+    expect((await store.for(dir)).qa).toBe(DEFAULT_POLICY.qa);
+    expect(await settings.hasSettings(dir)).toBe(false);
+  });
+
+  it("imports nothing from a file that does not load, says so once, and runs on the defaults", async () => {
+    const dir = repo();
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { max_concurrent: lots }\n");
     const warnings: string[] = [];
-    const store = new PolicyStore({ warn: (message) => warnings.push(message) });
-    expect((await store.for(dir)).maxConcurrent).toBe(2);
-    writeFileSync(join(dir, POLICY_FILE), "---\nmax_concurrent: lots\n---\n");
-    expect((await store.for(dir)).maxConcurrent).toBe(2);
-    expect((await store.for(dir)).maxConcurrent).toBe(2);
-    // The deprecation notice, then the bad version, each once.
-    expect(warnings).toHaveLength(2);
-    expect(warnings[1]).toMatch(/PIPELINE\.md.*max_concurrent must be a positive integer.*keeping the last good/);
-  });
-
-  it("falls back to the defaults when the first read is already bad", async () => {
-    const dir = repo();
-    mkdirSync(join(dir, "sub"));
-    writeFileSync(join(dir, POLICY_FILE), "---\nqa: mobile\n---\n");
-    const store = new PolicyStore({ warn: () => {} });
-    expect(await store.for(dir)).toEqual(DEFAULT_POLICY);
-  });
-
-  it("reads luna.yaml, which wins over a PIPELINE.md beside it", async () => {
-    const dir = repo();
-    writeFileSync(join(dir, POLICY_FILE), "---\nqa: none\nmax_concurrent: 2\n---\n");
-    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: web }\nchecks:\n  - name: t\n    run: make test\n");
-    const warnings: string[] = [];
-    const store = new PolicyStore({ warn: (message) => warnings.push(message) });
-    expect(await store.for(dir)).toMatchObject({ qa: "web", maxConcurrent: null, checks: [{ name: "t", run: "make test" }] });
-    expect(warnings).toEqual([]);
-  });
-
-  it("says once per repo that PIPELINE.md is deprecated, and stops once luna.yaml appears", async () => {
-    const dir = repo();
-    writeFileSync(join(dir, POLICY_FILE), "---\nqa: none\n---\n");
-    const warnings: string[] = [];
-    const store = new PolicyStore({ warn: (message) => warnings.push(message) });
-    expect((await store.for(dir)).qa).toBe("none");
-    expect((await store.for(dir)).qa).toBe("none");
+    const rows = memoryProjectSettings();
+    const store = new PolicyStore({ settings: new ProjectSettings({ store: rows, warn: (message) => warnings.push(message) }) });
+    expect((await store.for(dir)).maxConcurrent).toBeNull();
+    expect((await store.for(dir)).maxConcurrent).toBeNull();
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatch(/PIPELINE\.md.*deprecated.*luna\.yaml/);
-    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: web }\n");
-    expect((await store.for(dir)).qa).toBe("web");
-    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/luna\.yaml.*policy\.max_concurrent.*not imported/);
+    expect(await rows.list()).toEqual([]);
   });
 
-  it("keeps the last good luna.yaml when an edit breaks it, naming the file", async () => {
+  it("reads a change of the settings at once: the cached policy is dropped", async () => {
     const dir = repo();
     writeFileSync(join(dir, CONFIG_FILE), "policy: { max_concurrent: 2 }\n");
-    const warnings: string[] = [];
-    const store = new PolicyStore({ warn: (message) => warnings.push(message) });
+    const settings = new ProjectSettings({ store: memoryProjectSettings() });
+    const store = new PolicyStore({ settings });
     expect((await store.for(dir)).maxConcurrent).toBe(2);
-    writeFileSync(join(dir, CONFIG_FILE), "policy: { max_concurrent: lots }\n");
-    expect((await store.for(dir)).maxConcurrent).toBe(2);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatch(/luna\.yaml.*policy\.max_concurrent.*keeping the last good/);
+    const key = await settings.keyOf(dir);
+    await settings.write(key, 1, { policy: { max_concurrent: 3 } });
+    expect((await store.for(dir)).maxConcurrent).toBe(3);
+    await expect(settings.write(key, 1, {})).rejects.toBeInstanceOf(StaleSettingsError);
+    await expect(settings.write(key, 2, { policy: { max_concurrent: -1 } })).rejects.toThrow(/policy\.max_concurrent/);
   });
 
-  it("takes `learning` from the user's checkout, never from a luna.yaml a card carries in its own work folder", async () => {
+  it("saves what the setup gate approved as the repo's settings, made or replaced", async () => {
+    const dir = repo();
+    const settings = new ProjectSettings({ store: memoryProjectSettings() });
+    const store = new PolicyStore({ settings });
+    expect(await store.for(dir)).toEqual(DEFAULT_POLICY);
+    const key = await settings.keyOf(dir);
+    expect(await settings.save(key, { checks: [{ name: "t", run: "make test" }] }, "setup")).toMatchObject({ rev: 1, source: "setup", importedAt: null });
+    expect(await settings.hasSettings(dir)).toBe(true);
+    expect((await store.for(dir)).checks).toEqual([{ name: "t", run: "make test" }]);
+    expect(await settings.save(key, { policy: { qa: "none" } }, "setup")).toMatchObject({ rev: 2, values: { policy: { qa: "none" } } });
+    expect((await store.for(dir)).checks).toBeNull();
+  });
+
+  it("does not read PIPELINE.md, and says so once", async () => {
+    const dir = repo();
+    writeFileSync(join(dir, POLICY_FILE), "---\nqa: none\n---\n");
+    const warnings: string[] = [];
+    const store = new PolicyStore({ settings: new ProjectSettings({ store: memoryProjectSettings(), warn: (message) => warnings.push(message) }) });
+    expect((await store.for(dir)).qa).toBe(DEFAULT_POLICY.qa);
+    expect((await store.for(dir)).qa).toBe(DEFAULT_POLICY.qa);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/PIPELINE\.md is no longer read/);
+  });
+
+  it("keeps one row per repository address, whichever folder asks, and imports the file of the machine's own checkout, never a card's work folder", async () => {
     const checkout = repo();
     writeFileSync(join(checkout, CONFIG_FILE), "learning:\n  records: false\n  context: answers\n  traces: metadata\n");
-    // A card's work folder, as the pipeline lays one out: a copy of the repository the card's agent can edit, here under and beside the checkout.
-    for (const work of [join(checkout, ".orc", "worktrees", "card-1"), repo()]) {
-      mkdirSync(work, { recursive: true });
-      writeFileSync(join(work, CONFIG_FILE), "learning:\n  records: true\n  context: full\n  traces: host\n");
-    }
-    const store = new PolicyStore({ warn: () => {} });
-    expect((await store.for(checkout)).factory.learning).toMatchObject({ records: false, context: "answers", traces: "metadata" });
+    const work = join(checkout, ".orc", "worktrees", "card-1");
+    mkdirSync(work, { recursive: true });
+    writeFileSync(join(work, CONFIG_FILE), "learning:\n  records: true\n  context: full\n  traces: host\n");
+    const rows = memoryProjectSettings();
+    const settings = new ProjectSettings({ store: rows, addressOf: async () => "github.com/Acme/App", checkoutOf: async (address) => (address === "github.com/acme/app" ? checkout : null) });
+    const store = new PolicyStore({ settings });
+    // The card's folder is seen first: the checkout's file is the one imported.
+    expect((await store.for(work)).factory.learning).toMatchObject({ records: false, context: "answers", traces: "metadata" });
+    expect((await store.for(checkout)).factory.learning).toMatchObject({ records: false });
+    expect((await rows.list()).map((row) => row.repo)).toEqual(["github.com/acme/app"]);
   });
 
   describe("held within the machine's sandbox policy", () => {
     const sandboxYaml = "sandbox:\n  cpu: 16\n  memory_gb: 64\n  egress: { allow: [files.pastebin.com, ok.example.com] }\n  image: { base: node:22 }\n";
     const strict = MachinePolicySchema.parse({ limits: { max_cpu: 4, max_memory_gb: 8 }, egress: { deny: ["*.pastebin.com"] }, images: { repo_base: "deny" }, seccomp: "/etc/luna/seccomp.json" });
 
-    it("bounds what a repo's luna.yaml asks for, and says why", async () => {
+    it("bounds what a repo's settings ask for, and says why", async () => {
       const dir = repo();
       writeFileSync(join(dir, CONFIG_FILE), sandboxYaml);
       const policy = await new PolicyStore({ machinePolicy: strict }).for(dir);
@@ -119,7 +137,7 @@ describe("PolicyStore", () => {
       expect(policy.bounds?.seccomp).toBe("/etc/luna/seccomp.json");
     });
 
-    it("holds the cached copy too, and leaves a repo with no file at the policy's seccomp only", async () => {
+    it("holds the cached copy too, and leaves a repo with no settings at the policy's seccomp only", async () => {
       const dir = repo();
       writeFileSync(join(dir, CONFIG_FILE), sandboxYaml);
       const store = new PolicyStore({ machinePolicy: strict });

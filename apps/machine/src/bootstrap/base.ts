@@ -9,12 +9,19 @@ import { DecisionTruth } from "../application/decision-truth.ts";
 import { useTruthSecrets } from "../application/ground-truth.ts";
 import type { LearningPolicy } from "../application/pack-runs.ts";
 import { PolicyStore } from "../application/policy.ts";
+import { ProjectSettings } from "../application/project-settings.ts";
+import { pgProjectSettings } from "../adapters/persistence/project-settings-store.ts";
+import { originSlugOf } from "../adapters/git/worktree.ts";
+import { GITHUB_HOST } from "../domain/credential-host.ts";
 import { sandboxPolicyNotes } from "../config.ts";
 import { machineSecrets } from "./machine-secrets.ts";
 import { watchLaminar } from "./telemetry.ts";
 import type { Machine } from "./machine.ts";
 
-export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "policies" | "telemetry" | "decisionLog" | "decisionTruth" | "repoKeepsTruth" | "learningOf" | "secretsNow">> {
+/** A checkout's address is asked of git again after this long. */
+const ADDRESS_MS = 60_000;
+
+export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "policies" | "telemetry" | "decisionLog" | "decisionTruth" | "repoKeepsTruth" | "learningOf" | "secretsNow" | "repoAddressOf">> {
   const { config } = m;
   // Each card has a git directory of the machine's own here, never mounted into a container.
   configureMachineRepos(join(config.stateDir, "repos"));
@@ -26,9 +33,22 @@ export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "polic
     console.log(`applied migrations: ${applied.map((m) => m.name).join(", ")}`);
   }
 
-  /** Every repo's luna.yaml (or older PIPELINE.md), read on demand; shared so a bad edit warns once. */
+  // Asked at each reading of a repository's policy: git is not started every time.
+  const addresses = new Map<string, { at: number; repo: string | null }>();
+  const repoAddressOf = async (repoPath: string): Promise<string | null> => {
+    const kept = addresses.get(repoPath);
+    if (kept && Date.now() - kept.at < ADDRESS_MS) return kept.repo;
+    const slug = await originSlugOf(repoPath).catch(() => null);
+    const repo = slug ? `${GITHUB_HOST}/${slug}` : null;
+    addresses.set(repoPath, { at: Date.now(), repo });
+    return repo;
+  };
+
+  /** Every repository's settings, in the database by address: its luna.yaml is imported once, the first time the machine sees it, and never read again. */
   for (const line of sandboxPolicyNotes(config.sandboxPolicy).warnings) console.warn(line);
-  const policies = new PolicyStore({ machinePolicy: config.sandboxPolicy });
+  // The machine's own checkout of an address is known once the pipeline is built (`m.checkoutOf`); until then the folder that asks is read.
+  const settings = new ProjectSettings({ store: pgProjectSettings(db), addressOf: repoAddressOf, checkoutOf: async (repo) => (m.checkoutOf ? m.checkoutOf(repo) : null) });
+  const policies = new PolicyStore({ machinePolicy: config.sandboxPolicy, settings });
   /** Run traces: a local Laminar (`MACHINE_TRACES`, `LMNR_*`); the no-op without a key. Built before
    *  the pipeline so the first stage run after boot is traced. */
   const tracesOffWhy = process.env.MACHINE_TRACES?.trim() ? "MACHINE_TRACES=off" : "no trace key";
@@ -55,5 +75,5 @@ export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "polic
     if (!repoPath) return { repo: null, learning: FACTORY_DEFAULTS.learning };
     return { repo: basename(repoPath), learning: (await policies.for(repoPath)).factory.learning };
   }
-  return { db, policies, telemetry, decisionLog, decisionTruth, repoKeepsTruth, learningOf, secretsNow };
+  return { db, policies, telemetry, decisionLog, decisionTruth, repoKeepsTruth, learningOf, secretsNow, repoAddressOf };
 }

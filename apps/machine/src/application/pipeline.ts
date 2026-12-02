@@ -21,7 +21,7 @@ import type { BatchRow, NewTaskRow, StreamChange, TaskStore, TaskTx } from "./ta
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
 import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
-import { NO_PLAN, PLAN_FIELDS, type PlanFields, type PlanFieldsInput, type TaskHold } from "@hardness/contracts";
+import { type LunaConfig, NO_PLAN, PLAN_FIELDS, type PlanFields, type PlanFieldsInput, type TaskHold } from "@hardness/contracts";
 import { type BudgetInput, type CardFields, type TaskBudget, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
 import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.ts";
 import { type DedupAnswer, checkDuplicates } from "./intake-dedup.ts";
@@ -55,12 +55,12 @@ import { shippedEvent } from "./ship-loop.ts";
 import { buildProgressOf, buildReportOf, prFactsOf, verifyReportOf } from "./reports.ts";
 import { stageFactRows } from "./stage-facts.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, normalize } from "node:path";
 
 import { PolicyParseError, type Policy } from "../domain/policy.ts";
-import { CONFIG_FILE, POLICY_FILE, PolicyStore } from "./policy.ts";
+import { PolicyStore } from "./policy.ts";
+import { ProjectSettings, valuesOfText } from "./project-settings.ts";
+import { renderLunaConfig } from "../domain/luna-config.ts";
 
 import { type CommitFact, type PriorityTruthEntry, truthName } from "./ground-truth.ts";
 import { safe } from "../domain/evidence-markdown.ts";
@@ -292,8 +292,10 @@ export interface PipelineOptions {
   economy?: Economy;
   /** Runs the fact_propose pack when a card closes; bound late (once PackRuns exists). Absent or null, no card asks for facts. */
   proposer?: { run: Propose | null };
-  /** Whether the repo already has a luna.yaml; a task on one without runs setup first. Tests pass a fake. */
-  hasConfig?: (repoPath: string) => boolean;
+  /** Every repository's settings, in the database (RFC 0015, B9); absent, the policy store's own, else a store in memory. */
+  settings?: ProjectSettings;
+  /** Whether the repo has settings (a row, imported from its luna.yaml the first time it is seen); a task on one without runs setup first. Tests pass a fake. */
+  hasConfig?: (repoPath: string) => boolean | Promise<boolean>;
   /** Resolves a card's repository, project, owners and history by script when it starts; absent, a card starts as it is. */
   contextSetup?: ContextDeps;
   /** Intake's duplicate check; absent, no card is checked. */
@@ -302,8 +304,8 @@ export interface PipelineOptions {
   publicBoardUrl?: string;
   /** The repositories the machine knows (the repository map, remembered checkouts): the only ones a person may give the context gate. Absent, none. */
   knownRepos?: () => Promise<string[]>;
-  /** Writes the approved luna.yaml into the checkout. Tests pass a fake. */
-  writeConfig?: (repoPath: string, text: string) => Promise<void>;
+  /** Saves the approved settings (the gate's luna.yaml text) as the repository's; no file is written. Tests pass a fake. */
+  writeConfig?: (repoPath: string, text: string, route: TaskRow["route"]) => Promise<void>;
   /** Run stages inside the request instead of in the background. Tests use this. */
   inline?: boolean;
   /** Tasks that can be driving a stage at once, across every repo. The rest queue. */
@@ -509,7 +511,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export class Pipeline {
   private readonly store: TaskStore;
   private readonly onEvent: (event: EventRow) => void;
-  private readonly hasConfig: (repoPath: string) => boolean;
+  private readonly hasConfig: (repoPath: string) => boolean | Promise<boolean>;
+  private readonly settings: ProjectSettings;
   private readonly syncPrHead: (repoPath: string, headRef: string, path: string) => Promise<void>;
   private readonly contextDeps: ContextDeps | null;
   private readonly dedupDeps: DedupPort | null;
@@ -527,7 +530,7 @@ export class Pipeline {
   private readonly escalationTruth: NonNullable<PipelineOptions["escalationTruth"]> | undefined;
   private readonly commitsSince: NonNullable<PipelineOptions["commitsSince"]> | undefined;
   private readonly headOf: PipelineOptions["headOf"];
-  private readonly writeConfig: (repoPath: string, text: string) => Promise<void>;
+  private readonly writeConfig: (repoPath: string, text: string, route: TaskRow["route"]) => Promise<void>;
   private readonly inline: boolean;
   private maxConcurrentTasks: number;
   /** Taking no new work: running stages finish, the queue waits. `drain()` / `resumeClaims()`. */
@@ -602,9 +605,11 @@ export class Pipeline {
     this.dedupDeps = options.dedup ?? null;
     this.boardUrl = options.publicBoardUrl ?? null;
     this.knownRepos = options.knownRepos ?? null;
-    this.hasConfig = options.hasConfig ?? ((repoPath) => existsSync(join(repoPath, CONFIG_FILE)));
+    const ownPolicies = options.policies ? null : new PolicyStore();
+    this.settings = options.settings ?? (options.policies instanceof PolicyStore ? options.policies.settings : (ownPolicies?.settings ?? new ProjectSettings()));
+    this.hasConfig = options.hasConfig ?? ((repoPath) => this.settings.hasSettings(repoPath));
     this.syncPrHead = options.syncPrHead ?? syncPrHead;
-    this.writeConfig = options.writeConfig ?? ((repoPath, text) => writeFile(join(repoPath, CONFIG_FILE), text));
+    this.writeConfig = options.writeConfig ?? (async (repoPath, text, route) => void (await this.settings.save(await this.settings.keyOf(repoPath), valuesOfText(text), route === "config" ? "person" : "setup")));
     this.inline = options.inline ?? false;
     this.maxConcurrentTasks = options.maxConcurrentTasks ?? 4;
     this.maxPerRepo = options.maxPerRepo ?? null;
@@ -629,7 +634,7 @@ export class Pipeline {
     this.shipProbeMs = options.shipProbeMs === undefined ? 0 : options.shipProbeMs;
     this.budget = { taskUsd: options.budget?.taskUsd ?? null, dailyUsd: options.budget?.dailyUsd ?? null };
     this.restartPolicy = options.restartPolicy ?? "requeue";
-    this.policies = options.policies ?? new PolicyStore();
+    this.policies = options.policies ?? ownPolicies!;
     this.onAlert = options.onAlert ?? (() => {});
     const oneSite = siteName(options.jiraSite);
     this.jiraSites = options.jiraSites ?? (() => (oneSite ? [oneSite] : []));
@@ -916,11 +921,11 @@ export class Pipeline {
   }
 
   /** `:setup <repo>`: a setup-only task for the checkout, started at once. Its one gate is the
-   *  proposed luna.yaml; approving writes the file and closes the task. */
+   *  proposed settings (as luna.yaml text); approving saves them as the repository's and closes the task. No file is written. */
   async setupRepo(repoPath: string): Promise<TaskRow> {
     const task = await this.createTask({
       title: `Set up ${basename(repoPath)}`,
-      description: `Propose the ${CONFIG_FILE} for ${repoPath}: its checks, the services its code needs, its toolchains and policy.`,
+      description: `Propose the settings for ${repoPath}: its checks, the services its code needs, its toolchains and policy.`,
       repoPath,
       route: "setup",
     });
@@ -951,7 +956,6 @@ export class Pipeline {
 
   private async proposeConfigNow(repoPath: string, changes: ConfigChange[]): Promise<TaskRow> {
     const previous = await this.currentConfigText(repoPath);
-    await this.refuseLegacyPolicy(repoPath, previous);
     const config = renderProposal(previous, changes);
     const requested = { config, previous, changes };
     const title = `Config proposal: ${changes.length} ${changes.length === 1 ? "change" : "changes"}`;
@@ -966,7 +970,7 @@ export class Pipeline {
       await this.log(open.id, "config.proposal_replaced", { changes: changes.length });
       return this.get(open.id);
     }
-    const task = await this.createTask({ title, description: `Change the engines and efforts in ${join(repoPath, CONFIG_FILE)}: ${changes.map((c) => c.pack).join(", ")}.`, repoPath, route: "config" });
+    const task = await this.createTask({ title, description: `Change the engines and efforts in the settings of ${repoPath}: ${changes.map((c) => c.pack).join(", ")}.`, repoPath, route: "config" });
     return this.dispatch(task.id, { type: "needs_context" }, { detail: requested });
   }
 
@@ -988,27 +992,15 @@ export class Pipeline {
     return out;
   }
 
-  /** The engines and efforts the repo's luna.yaml sets today, for the proposal rule. */
+  /** The engines and efforts the repo's settings set today, for the proposal rule. */
   async configChoices(repoPath: string): Promise<ProposalInput["current"]> {
-    const text = await this.currentConfigText(repoPath);
-    await this.refuseLegacyPolicy(repoPath, text);
-    return choicesOf(text);
+    return choicesOf(await this.currentConfigText(repoPath));
   }
 
-  /** A repo with a PIPELINE.md and no luna.yaml: writing a luna.yaml would make the machine stop reading PIPELINE.md, so the proposal is refused. */
-  private async refuseLegacyPolicy(repoPath: string, configText: string): Promise<void> {
-    if (configText !== "" || existsSync(join(repoPath, CONFIG_FILE)) || !existsSync(join(repoPath, POLICY_FILE))) return;
-    throw new PolicyParseError(`${repoPath} sets its policy in ${POLICY_FILE} and has no ${CONFIG_FILE}: a new ${CONFIG_FILE} would override ${POLICY_FILE}. Move its keys to ${CONFIG_FILE} first`);
-  }
-
-  /** The repo's luna.yaml as text; an empty string when it has none. */
+  /** The repo's settings as luna.yaml text, from the database; an empty string when it has none. */
   private async currentConfigText(repoPath: string): Promise<string> {
-    try {
-      return await readFile(join(repoPath, CONFIG_FILE), "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
-      throw error;
-    }
+    const { row } = await this.settings.forCheckout(repoPath);
+    return row ? renderLunaConfig(row.values as LunaConfig) : "";
   }
 
   /** Stage slots: how many tasks may drive a stage at once, how many do right now, whether the
@@ -1712,7 +1704,7 @@ export class Pipeline {
       const held = await this.holdOrRelease(task);
       if (held) return held;
     }
-    const setup = task.route === "setup" || (task.repoPath !== null && !this.hasConfig(task.repoPath));
+    const setup = task.route === "setup" || (task.repoPath !== null && !(await this.hasConfig(task.repoPath)));
     return this.dispatch(id, { type: "start", setup });
   }
 
@@ -1883,7 +1875,7 @@ export class Pipeline {
   /** A card at an Intake gate goes on as a start would: through setup when its repo has no luna.yaml, else to its entry. */
   private async continueFromGate(id: string, decision: DecisionRecord): Promise<TaskRow> {
     const after = await this.get(id);
-    const setup = after.repoPath !== null && !this.hasConfig(after.repoPath);
+    const setup = after.repoPath !== null && !(await this.hasConfig(after.repoPath));
     return this.dispatch(id, { type: "context_given", setup }, { decision });
   }
 
@@ -3095,7 +3087,7 @@ export class Pipeline {
     if (before.state === "awaiting_setup" && event.type === "approved" && (await this.approvals(id)).some((a) => a.decision === null && a.requested.kind === "context")) return this.provideContext(id, {});
     // Approving the dedup gate is "neither": the card is not a duplicate and goes on.
     if (before.state === "awaiting_setup" && event.type === "approved" && (await this.approvals(id)).some((a) => a.decision === null && a.requested.kind === "dedup")) return this.answerDedup(id, { choice: "neither" });
-    // Approving the setup gate writes the file first: if that fails the task stays at the gate.
+    // Approving the setup gate saves the settings first: if that fails the task stays at the gate.
     if (before.state === "awaiting_setup" && event.type === "approved") await this.writeApprovedConfig(before);
     const step = await this.apply(id, event, extra);
     if (step.effect.kind === "run") {
@@ -3105,13 +3097,13 @@ export class Pipeline {
     return this.get(id);
   }
 
-  /** The luna.yaml the open setup gate proposes, into the checkout, logged. */
+  /** The settings the open setup gate proposes (luna.yaml text), saved as the repository's in the database, logged. */
   private async writeApprovedConfig(task: TaskRow): Promise<void> {
     const open = (await this.approvals(task.id)).find((a) => a.kind === "awaiting_setup" && a.decision === null);
     const proposed = open?.requested.config;
-    if (!task.repoPath || typeof proposed !== "string") throw new Error("no proposed luna.yaml to write");
+    if (!task.repoPath || typeof proposed !== "string") throw new Error("no proposed settings to save");
     let text: string = proposed;
-    // A config proposal was built over the file as it was; a file edited since is rebuilt, so the edit is not lost.
+    // A config proposal was built over the settings as they were; settings edited since are rebuilt, so the edit is not lost.
     if (task.route === "config" && typeof open?.requested.previous === "string") {
       const current = await this.currentConfigText(task.repoPath);
       if (current !== open.requested.previous) {
@@ -3126,8 +3118,8 @@ export class Pipeline {
         }
       }
     }
-    await this.writeConfig(task.repoPath, text);
-    await this.log(task.id, "config.written", { path: join(task.repoPath, CONFIG_FILE), bytes: text.length });
+    await this.writeConfig(task.repoPath, text, task.route);
+    await this.log(task.id, "config.written", { saved: "settings", bytes: text.length });
   }
 
   /** The memory review's proposal and whether the approval kept it, if the gate carried one. */
