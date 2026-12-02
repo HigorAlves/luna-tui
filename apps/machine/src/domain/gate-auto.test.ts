@@ -334,3 +334,16 @@ describe("a suggestion that repeats what already failed", () => {
     expect(answers.suggestions.get("a")).toEqual(["run the stage again"]);
   });
 });
+
+describe("a wait of the machine's own that ran out, labelled as an environment step", () => {
+  it("is still retried at once: the harness rule wins over the steps waiting does not fix (a CI watch that did not settle sat 3.5 h at a gate)", () => {
+    const stuck = facts({ escalation: "env_broken", reason: "CI did not settle in 45m", requested: { step: "checks", fault: "harness", options: ["watch CI again: the jobs may have finished since"] } });
+    expect(plan({ facts: stuck })).toMatchObject({ auto: { at: OPENED.toISOString(), attempt: 1 } });
+    expect(plan({ facts: stuck, sameStop: 1 })).toMatchObject({ autoOff: expect.stringMatching(/came back/) });
+  });
+
+  it("leaves a real environment step to a person when the stop is not the machine's own", () => {
+    const secret = facts({ escalation: "env_broken", reason: "a secret is missing", requested: { step: "checks", fault: "environment" } });
+    expect(plan({ facts: secret })).toMatchObject({ autoOff: expect.stringMatching(/environment needs a change/) });
+  });
+});
