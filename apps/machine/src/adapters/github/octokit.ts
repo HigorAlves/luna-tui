@@ -306,6 +306,8 @@ export class OctokitGitHub implements GitHub {
 
   async selfLogins(): Promise<string[]> {
     const { data } = await call("reading the token's user", () => this.octokit.rest.users.getAuthenticated());
+    // An answer with no login is no answer: a set with a hole in it would take the machine's own comments for a person's.
+    if (typeof data.login !== "string" || data.login === "") throw new GitHubError("GitHub did not say who the token's user is");
     return [data.login];
   }
 

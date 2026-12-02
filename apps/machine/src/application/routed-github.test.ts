@@ -241,3 +241,23 @@ describe("a token GitHub refuses", () => {
     expect(said).toEqual(["a: Bad credentials", "a: ok"]);
   });
 });
+
+describe("the logins of the machine's accounts, after a rename", () => {
+  it("are GitHub's own answer, asked again after an hour; the stored login stands in only while GitHub cannot be asked", async () => {
+    let at = 0;
+    let said: string | Error = "renamed";
+    const asked: number[] = [];
+    const a = fakeGitHub({ selfLogins: async () => (asked.push(at), said instanceof Error ? Promise.reject(said) : [said]) });
+    const routed = new RoutedGitHub({ store: { list: () => [account("a", "t", "old-name")] }, picks: memoryPicks(), connect: () => a, now: () => at });
+    expect(await routed.github.selfLogins()).toEqual(["renamed"]);
+    at = 30 * 60_000;
+    said = "again";
+    expect(await routed.github.selfLogins()).toEqual(["renamed"]);
+    at = 61 * 60_000;
+    expect(await routed.github.selfLogins()).toEqual(["again"]);
+    at = 200 * 60_000;
+    said = new GitHubError("boom", 502);
+    expect(await routed.github.selfLogins()).toEqual(["old-name"]);
+    expect(asked).toEqual([0, 61 * 60_000, 200 * 60_000]);
+  });
+});

@@ -15,7 +15,12 @@ export interface RoutedGitHubOptions {
   /** GitHub refused an account's token (401): said once, until a call of it works again. */
   refused?: (account: string, message: string) => void;
   welcome?: (account: string) => void;
+  /** The clock, in ms; tests pass their own. */
+  now?: () => number;
 }
+
+/** How long GitHub's answer for who a token is stands: a login renamed on GitHub is learned within it. */
+const LOGIN_MS = 60 * 60_000;
 
 /** The methods whose first argument says which repository or organisation they are about: all but the ones over every account. */
 type Routed = Exclude<keyof GitHub, "selfLogins" | "searchMyPrs" | "listOpenPrs" | "threadResolved">;
@@ -46,7 +51,7 @@ export class RoutedGitHub {
   readonly github: GitHub;
   private clients = new Map<string, Client>();
   /** The login GitHub gave for a token, once asked; shared with the ports of the passes. */
-  private logins = new Map<string, Promise<string[]>>();
+  private logins = new Map<string, { at: number; asked: Promise<string[]> }>();
   /** What each token was found to be when it was last used: said when it changes, and at its first call (a note of an earlier run may be wrong by now). */
   private found = new Map<string, "refused" | "taken">();
 
@@ -73,7 +78,7 @@ export class RoutedGitHub {
     const { store, picks, connect } = this.options;
     const all = once(() => picks.all());
     const list = once(async () => (await store.list()).map((account) => ({ ...account, token: once(() => account.token()) })));
-    const frozen = new RoutedGitHub({ store: { list }, picks: { all, setOwner: (...args) => picks.setOwner(...args), setRepo: (...args) => picks.setRepo(...args), forget: (account) => picks.forget(account) }, connect: (token) => connect(token, () => !pass.ended), ...(this.options.refused ? { refused: this.options.refused } : {}), ...(this.options.welcome ? { welcome: this.options.welcome } : {}) });
+    const frozen = new RoutedGitHub({ store: { list }, picks: { all, setOwner: (...args) => picks.setOwner(...args), setRepo: (...args) => picks.setRepo(...args), forget: (account) => picks.forget(account) }, connect: (token) => connect(token, () => !pass.ended), ...(this.options.refused ? { refused: this.options.refused } : {}), ...(this.options.welcome ? { welcome: this.options.welcome } : {}), ...(this.options.now ? { now: this.options.now } : {}) });
     frozen.logins = this.logins;
     frozen.found = this.found;
     return frozen.github;
@@ -167,20 +172,22 @@ export class RoutedGitHub {
   private async selfLogins(): Promise<string[]> {
     const accounts = await this.listed();
     if (accounts.length === 0) return noTokenGitHub().selfLogins();
-    // All of them or none: a set that misses one would take its comments for another person's.
-    const logins = await Promise.all(accounts.map(async (account) => (account.login ? [account.login] : this.loginOf(account))));
+    // All of them or none: a set that misses one would take its comments for another person's. GitHub's answer first: the login stored when the account was
+    // added is stale once its user is renamed, and would take the machine's own comments for a reviewer's. The stored one stands in only while GitHub cannot say.
+    const logins = await Promise.all(accounts.map(async (account) => this.loginOf(account).catch((error: unknown) => (account.login ? [account.login] : Promise.reject(error)))));
     return logins.flat();
   }
 
   private async loginOf(account: GitHubAccount): Promise<string[]> {
     const { token, github } = await this.connected(account);
+    const now = (this.options.now ?? Date.now)();
     const kept = this.logins.get(token);
-    if (kept) return kept;
+    if (kept && now - kept.at < LOGIN_MS) return kept.asked;
     const asked = github.selfLogins().catch((error: unknown) => {
-      this.logins.delete(token);
+      if (this.logins.get(token)?.asked === asked) this.logins.delete(token);
       throw error;
     });
-    this.logins.set(token, asked);
+    this.logins.set(token, { at: now, asked });
     return asked;
   }
 
