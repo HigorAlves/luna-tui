@@ -1,9 +1,11 @@
 // A repository's settings (RFC 0015, B9): what its luna.yaml held, kept in the machine's database by the repository's address and set from Luna.
 // This module is the port, an in-memory store and the service that imports a repository's file once; `PolicyStore` (policy.ts) reads the policy through it.
-import { readFile, realpath } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import { parse as parseYaml } from "yaml";
+
+import { readRegularFile } from "../adapters/fs/bounded.ts";
 
 import { CONFIG_FILE, policyOf, validateLunaConfig } from "../domain/luna-config.ts";
 import { PolicyParseError, settingsOfPolicyFile } from "../domain/policy.ts";
@@ -90,6 +92,8 @@ export interface ProjectSettingsOptions {
   addressOf?: (repoPath: string) => Promise<string | null>;
   /** The machine's own checkout of an address: the only folder a first import reads, so a card's work folder is never imported. */
   checkoutOf?: (repo: string) => Promise<string | null>;
+  /** Whether a path is under the machine's work folders (card workspaces): never imported from, whatever asks. */
+  workFolder?: (path: string) => boolean;
   warn?: (message: string) => void;
   now?: () => Date;
 }
@@ -106,8 +110,15 @@ export class ProjectSettings {
   private readonly store: ProjectSettingsStore;
   private readonly addressOf: (repoPath: string) => Promise<string | null>;
   private readonly checkoutOf: (repo: string) => Promise<string | null>;
+  private readonly workFolder: (path: string) => boolean;
   private readonly warn: (message: string) => void;
   private readonly now: () => Date;
+  /** Told when a repository's luna.yaml was imported at first sight, before that first read is answered. */
+  private imported: ((key: string) => Promise<void>) | null = null;
+  /** The address each checkout had when git last said it: git failing for a moment never moves a checkout to a `local:` key. */
+  private readonly lastAddress = new Map<string, string>();
+  /** The version of a config file that did not load, per repository, so a warning is said once per version and the file is not read again until it changes. */
+  private readonly badVersion = new Map<string, string>();
   /** Each repository looked at since the machine started, and its row then (null: none). Kept up to date by this service's own writes. */
   private readonly rows = new Map<string, Promise<ProjectSettingsRow | null>>();
   private readonly listeners = new Set<Listener>();
@@ -120,14 +131,18 @@ export class ProjectSettings {
     this.store = options.store ?? memoryProjectSettings();
     this.addressOf = options.addressOf ?? (async () => null);
     this.checkoutOf = options.checkoutOf ?? (async () => null);
+    this.workFolder = options.workFolder ?? (() => false);
     this.warn = options.warn ?? ((message) => console.warn(message));
     this.now = options.now ?? (() => new Date());
   }
 
   /** The key of a checkout: its address, else `local:` and its real path. */
   async keyOf(repoPath: string): Promise<string> {
-    const address = await this.addressOf(repoPath).catch(() => null);
-    if (address) return settingsKey(address);
+    const address = (await this.addressOf(repoPath).catch(() => null)) ?? this.lastAddress.get(repoPath) ?? null;
+    if (address) {
+      this.lastAddress.set(repoPath, address);
+      return settingsKey(address);
+    }
     return `local:${await realpath(repoPath).catch(() => resolve(repoPath))}`;
   }
 
@@ -138,9 +153,15 @@ export class ProjectSettings {
     if (!row) {
       row = this.firstSight(key, repoPath);
       this.rows.set(key, row);
-      row.catch(() => this.rows.delete(key));
+      // Only a row is kept: a repository with no config file is looked at again, so a luna.yaml that appears later is seen.
+      void row.then((found) => found === null && this.rows.get(key) === row && this.rows.delete(key), () => this.rows.delete(key));
     }
     return { key, row: await row };
+  }
+
+  /** Said once by the wiring: what to do with a repository whose luna.yaml was just imported (the Jira mapping that waited for it moves in). */
+  onImported(listener: (key: string) => Promise<void>): void {
+    this.imported = listener;
   }
 
   /** Whether the repository has a config of its own, as it had a luna.yaml: settings from a luna.yaml, the setup gate or a person, or a luna.yaml that did not
@@ -163,13 +184,8 @@ export class ProjectSettings {
   }
 
   /** The row under `key` as it is now; no file is read. */
-  async get(key: string): Promise<ProjectSettingsRow | null> {
-    const k = settingsKey(key);
-    const known = this.rows.get(k);
-    if (known) return known;
-    const row = await this.store.get(k);
-    if (row) this.rows.set(k, Promise.resolve(row));
-    return row;
+  get(key: string): Promise<ProjectSettingsRow | null> {
+    return this.store.get(settingsKey(key));
   }
 
   list(): Promise<ProjectSettingsRow[]> {
@@ -203,9 +219,10 @@ export class ProjectSettings {
 
   /** Reads the repository's luna.yaml again, on a person's request, and saves it (`source: imported`). */
   async importFile(key: string, repoPath: string | null): Promise<ProjectSettingsRow> {
-    const text = repoPath ? await readFile(join(repoPath, CONFIG_FILE), "utf8").catch(() => null) : null;
-    if (text === null) throw new NoConfigFileError(key);
-    return this.save(key, valuesOfText(text), "imported", this.now().toISOString());
+    const read = repoPath ? await configText(join(repoPath, CONFIG_FILE)) : { missing: true as const };
+    if ("missing" in read) throw new NoConfigFileError(key);
+    if ("problem" in read) throw new PolicyParseError(read.problem);
+    return this.save(key, valuesOfText(read.text), "imported", this.now().toISOString());
   }
 
   onChange(listener: Listener): () => void {
@@ -231,33 +248,69 @@ export class ProjectSettings {
     const there = await this.store.get(key);
     if (there) return there;
     // The machine's own checkout of the address, never the folder that asked (a card's work folder carries a file its agent may have written).
-    const checkout = key.startsWith("local:") ? repoPath : ((await this.checkoutOf(key).catch(() => null)) ?? repoPath);
+    let checkout = repoPath;
+    if (!key.startsWith("local:")) {
+      const own = await this.checkoutOf(key).catch(() => null);
+      if (own) checkout = own;
+      else if (this.workFolder(repoPath)) return null;
+    }
     // luna.yaml, else the deprecated PIPELINE.md, as the machine read them before.
     let file = join(checkout, CONFIG_FILE);
-    let text = await readFile(file, "utf8").catch(() => null);
-    let read = (body: string) => valuesOfText(body, (message) => this.warn(`${file}: ${message}`));
+    let read = await configText(file);
     let legacy = false;
-    if (text === null) {
+    if ("missing" in read) {
       legacy = true;
       file = join(checkout, LEGACY_POLICY_FILE);
-      text = await readFile(file, "utf8").catch(() => null);
-      if (text === null) return null;
-      this.warn(`${file}: PIPELINE.md is deprecated; its keys are imported once into this repository's settings, which are set in Luna from now on`);
-      read = (body: string) => checkedValues(settingsOfPolicyFile(body));
+      read = await configText(file);
+      if ("missing" in read) {
+        this.badVersion.delete(key);
+        return null;
+      }
     }
-    let values: Record<string, unknown>;
-    try {
-      values = read(text);
-    } catch (error) {
-      const why = error instanceof Error ? error.message : String(error);
+    const version = "problem" in read ? `${file}\n${read.problem}` : read.stamp;
+    let values: Record<string, unknown> | null = null;
+    let why: string | null = "problem" in read ? read.problem : null;
+    if (!("problem" in read)) {
+      if (this.badVersion.get(key) === `${file}\n${read.stamp}`) return null;
+      try {
+        values = legacy ? checkedValues(settingsOfPolicyFile(read.text)) : valuesOfText(read.text, (message) => this.warn(`${file}: ${message}`));
+      } catch (error) {
+        why = error instanceof Error ? error.message : String(error);
+      }
+    }
+    if (values === null) {
+      const mark = "problem" in read ? version : `${file}\n${read.stamp}`;
       if (legacy) this.legacyBad.add(key);
-      else this.unreadable.set(key, why);
-      this.warn(`${file}: ${why}; not imported, the repository runs on the defaults until its settings are set in Luna`);
+      else this.unreadable.set(key, why!);
+      if (this.badVersion.get(key) !== mark) {
+        this.badVersion.set(key, mark);
+        this.warn(`${file}: ${why}; not imported, the repository runs on the defaults until its settings are set in Luna or the file is fixed`);
+      }
       return null;
     }
+    this.badVersion.delete(key);
+    this.unreadable.delete(key);
+    this.legacyBad.delete(key);
+    if (legacy) this.warn(`${file}: PIPELINE.md is deprecated; its keys are imported once into this repository's settings, which are set in Luna from now on`);
     const { row, made } = await this.store.create(key, { values, source: legacy ? "pipeline_md" : "imported", importedAt: this.now().toISOString() });
     if (made) console.log(`project settings: imported ${file} for ${key}; the file is not read again`);
-    return row;
+    if (made && !legacy && this.imported) await this.imported(key).catch((error: unknown) => console.warn(`project settings: what waited for ${key}'s import did not move`, error));
+    return (await this.store.get(key)) ?? row;
+  }
+}
+
+/** The most a config file may hold, as a proof always read it. */
+const CONFIG_CAP = 256 * 1024;
+
+/** A config file as text and its version, `missing` when it is not there, or the problem with one that is there and cannot be read (a link, too big, not a file). */
+async function configText(file: string): Promise<{ text: string; stamp: string } | { missing: true } | { problem: string }> {
+  const info = await stat(file).catch(() => null);
+  if (!info) return { missing: true };
+  try {
+    return { text: await readRegularFile(file, CONFIG_CAP), stamp: `${info.mtimeMs}:${info.size}` };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { problem: /too big|larger|exceeds|cap/i.test(message) ? `the file is too big (over 256 KB)` : "the file is not a regular file the machine can read" };
   }
 }
 

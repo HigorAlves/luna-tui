@@ -1,7 +1,7 @@
 // The machine's ground: the database migrated, every repository's policy, run traces, and what decisions leave behind.
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative, isAbsolute } from "node:path";
 import { configureMachineRepos, configureWorkspacesDir } from "../adapters/git/machine-repo.ts";
 import { createDataSource, poolSizeFor } from "../adapters/persistence/data-source.ts";
 import { DecisionLog } from "../application/decision-log.ts";
@@ -21,6 +21,12 @@ import type { Machine } from "./machine.ts";
 /** A checkout's address is asked of git again after this long. */
 const ADDRESS_MS = 60_000;
 
+/** Whether `path` is `root` or inside it. */
+const isWithin = (root: string, path: string): boolean => {
+  const rel = relative(root, path);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+};
+
 export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "policies" | "telemetry" | "decisionLog" | "decisionTruth" | "repoKeepsTruth" | "learningOf" | "secretsNow" | "repoAddressOf">> {
   const { config } = m;
   // Each card has a git directory of the machine's own here, never mounted into a container.
@@ -34,12 +40,13 @@ export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "polic
   }
 
   // Asked at each reading of a repository's policy: git is not started every time.
-  const addresses = new Map<string, { at: number; repo: string | null }>();
+  const addresses = new Map<string, { at: number; repo: string }>();
   const repoAddressOf = async (repoPath: string): Promise<string | null> => {
     const kept = addresses.get(repoPath);
     if (kept && Date.now() - kept.at < ADDRESS_MS) return kept.repo;
     const slug = await originSlugOf(repoPath).catch(() => null);
-    const repo = slug ? `${GITHUB_HOST}/${slug}` : null;
+    if (!slug) return null;
+    const repo = `${GITHUB_HOST}/${slug}`;
     addresses.set(repoPath, { at: Date.now(), repo });
     return repo;
   };
@@ -47,7 +54,7 @@ export async function buildBase(m: Machine): Promise<Pick<Machine, "db" | "polic
   /** Every repository's settings, in the database by address: its luna.yaml is imported once, the first time the machine sees it, and never read again. */
   for (const line of sandboxPolicyNotes(config.sandboxPolicy).warnings) console.warn(line);
   // The machine's own checkout of an address is known once the pipeline is built (`m.checkoutOf`); until then the folder that asks is read.
-  const settings = new ProjectSettings({ store: pgProjectSettings(db), addressOf: repoAddressOf, checkoutOf: async (repo) => (m.checkoutOf ? m.checkoutOf(repo) : null) });
+  const settings = new ProjectSettings({ store: pgProjectSettings(db), addressOf: repoAddressOf, checkoutOf: async (repo) => (m.checkoutOf ? m.checkoutOf(repo) : null), workFolder: (path) => isWithin(config.worktreesDir, path) });
   const policies = new PolicyStore({ machinePolicy: config.sandboxPolicy, settings });
   /** Run traces: a local Laminar (`MACHINE_TRACES`, `LMNR_*`); the no-op without a key. Built before
    *  the pipeline so the first stage run after boot is traced. */

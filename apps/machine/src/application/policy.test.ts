@@ -47,15 +47,67 @@ describe("PolicyStore", () => {
     expect(await rows.list()).toHaveLength(1);
   });
 
-  it("reads a repo with no file as the defaults, and does not look for the file again while it runs", async () => {
+  it("reads a repo with no file as the defaults, makes no row for it, and sees a luna.yaml that appears later (once a row exists the file is never read again)", async () => {
     const dir = repo();
-    const settings = new ProjectSettings({ store: memoryProjectSettings() });
+    const rows = memoryProjectSettings();
+    const settings = new ProjectSettings({ store: rows });
     const store = new PolicyStore({ settings });
     expect((await store.for(dir)).qa).toBe(DEFAULT_POLICY.qa);
     expect(await settings.hasSettings(dir)).toBe(false);
+    expect(await rows.list()).toEqual([]);
     writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none }\n");
-    expect((await store.for(dir)).qa).toBe(DEFAULT_POLICY.qa);
-    expect(await settings.hasSettings(dir)).toBe(false);
+    expect((await store.for(dir)).qa).toBe("none");
+    expect(await settings.hasSettings(dir)).toBe(true);
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: web }\n");
+    expect((await store.for(dir)).qa).toBe("none");
+  });
+
+  it("warns once per version of a luna.yaml that does not load, and imports the fixed one when it appears", async () => {
+    const dir = repo();
+    const warnings: string[] = [];
+    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: (message) => warnings.push(message) });
+    const store = new PolicyStore({ settings });
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: sometimes }\n");
+    await store.for(dir);
+    await store.for(dir);
+    expect(warnings).toHaveLength(1);
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: sometimes, max_concurrent: 1 }\n");
+    await store.for(dir);
+    expect(warnings).toHaveLength(2);
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none }\n");
+    expect((await store.for(dir)).qa).toBe("none");
+    expect(await settings.importProblem(dir)).toBeNull();
+  });
+
+  it("never reads a luna.yaml over 256 KB or a link: it is a file that does not load", async () => {
+    const dir = repo();
+    writeFileSync(join(dir, CONFIG_FILE), `# ${"x".repeat(300 * 1024)}\npolicy: { qa: none }\n`);
+    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: () => {} });
+    expect((await new PolicyStore({ settings }).for(dir)).qa).toBe(DEFAULT_POLICY.qa);
+    expect(await settings.importProblem(dir)).toMatch(/too big|256/);
+    expect(await settings.hasSettings(dir)).toBe(true);
+  });
+
+  it("keeps a checkout under the github key it had, when git cannot say its address for a moment, and makes no local row", async () => {
+    const dir = repo();
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none }\n");
+    let address: string | null = "github.com/acme/app";
+    const rows = memoryProjectSettings();
+    const settings = new ProjectSettings({ store: rows, addressOf: async () => address, checkoutOf: async () => dir, warn: () => {} });
+    expect(await settings.keyOf(dir)).toBe("github.com/acme/app");
+    address = null;
+    expect(await settings.keyOf(dir)).toBe("github.com/acme/app");
+    await new PolicyStore({ settings }).for(dir);
+    expect((await rows.list()).map((row) => row.repo)).toEqual(["github.com/acme/app"]);
+  });
+
+  it("never imports from a folder under the work folders when the machine has no checkout of the address", async () => {
+    const dir = repo();
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none }\n");
+    const rows = memoryProjectSettings();
+    const settings = new ProjectSettings({ store: rows, addressOf: async () => "github.com/acme/app", checkoutOf: async () => null, workFolder: (path) => path === dir, warn: () => {} });
+    expect((await new PolicyStore({ settings }).for(dir)).qa).toBe(DEFAULT_POLICY.qa);
+    expect(await rows.list()).toEqual([]);
   });
 
   it("imports nothing from a file that does not load, says so once, and runs on the defaults", async () => {
