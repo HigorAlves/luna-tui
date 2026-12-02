@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "class": "a time limit or a timing bound ('timed out in 5000ms', 'expected 126 to be less than 100'), a teardown or ordering race (an error after the test environment was torn down: 'window is not defined'), or an intermittent failure in a test the change does not touch; likely to pass on a re-run"
+      "class": "a time limit or a timing bound ('timed out in 5000ms', 'expected 126 to be less than 100'), a teardown or ordering race (an error after the test environment was torn down: 'window is not defined'), or an intermittent failure the change cannot have caused; likely to pass on a re-run"
     },
     "why": "A timing test timed out and the log says it failed 3 of the last 40 runs on main with the same timeout: flaky, a re-run is the move.",
     "ruledOut": [
