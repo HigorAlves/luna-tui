@@ -100,7 +100,7 @@ export interface JiraListQuery {
 
 export interface JiraIssuesOptions {
   sites: JiraSites;
-  mapping: Pick<JiraMapping, "for" | "siteOf" | "reposOf">;
+  mapping: Pick<JiraMapping, "for" | "siteOf" | "reposOf" | "named">;
   pipeline: {
     list(): Promise<TaskRow[]>;
     createTask(input: NewTask & { projectId?: string }): Promise<TaskRow>;
@@ -277,13 +277,13 @@ export class JiraIssues {
     for (const path of await this.options.checkouts()) {
       const repo = await this.options.repoOf(path).catch(() => null);
       if (!repo || out.has(repo)) continue;
-      const [found, policy] = await Promise.all([this.options.mapping.siteOf(path), this.options.mapping.for(path)]);
+      const [found, policy, named] = await Promise.all([this.options.mapping.siteOf(path), this.options.mapping.for(path), this.options.mapping.named(path)]);
       const jira = policy.jira;
       out.set(repo, {
         repo,
         site: found.site?.site ?? null,
         problem: found.site ? null : found.why,
-        mapped: jira?.site != null,
+        mapped: named,
         project: jira?.project ?? null,
         intake: jira?.intake ?? null,
         on: defined(jira?.on ?? {}),

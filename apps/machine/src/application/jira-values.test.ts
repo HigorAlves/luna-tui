@@ -8,16 +8,16 @@ const both = () => ({ incidents: { site: "beta.atlassian.net" }, actionItems: { 
 
 describe("a patch of settings/jira", () => {
   it("removes a member with null, leaves what {} names and every key it does not name", () => {
-    expect(mergeJiraValues(both(), { actionItems: { project: null }, incidents: null })).toEqual({ actionItems: { site: "acme.atlassian.net" }, incidents: {} });
-    for (const patch of [{}, { incidents: {} }, { actionItems: {} }]) expect(mergeJiraValues(both(), patch)).toEqual(both());
-    expect(mergeJiraValues(both(), both())).toEqual(both());
-    expect(mergeJiraValues({}, both())).toEqual(both());
+    expect(mergeJiraValues(both(), { actionItems: { project: null }, incidents: null })).toEqual({ repos: {}, actionItems: { site: "acme.atlassian.net" }, incidents: {} });
+    for (const patch of [{}, { incidents: {} }, { actionItems: {} }]) expect(mergeJiraValues(both(), patch)).toEqual({ repos: {}, ...both() });
+    expect(mergeJiraValues(both(), both())).toEqual({ repos: {}, ...both() });
+    expect(mergeJiraValues({}, both())).toEqual({ repos: {}, ...both() });
   });
 
-  it("takes no repository's mapping: a repository's Jira is its project's settings", () => {
+  it("takes no repository's mapping: a repository's Jira is its project's settings, and what has not moved stays", () => {
     expect(() => mergeJiraValues(both(), { repos: { "github.com/acme/app": { site: "acme.atlassian.net", project: "OPS" } } })).toThrow(ZodError);
-    // What an older machine kept under repos is not carried into a patch.
-    expect(mergeJiraValues({ ...both(), repos: { "github.com/acme/app": {} } }, {})).toEqual(both());
+    const repos = { "github.com/acme/app": { site: "acme.atlassian.net", project: "OPS" } };
+    expect(mergeJiraValues({ ...both(), repos }, {})).toEqual({ ...both(), repos });
   });
 
   it("is validated once merged, and a refused patch changes nothing", () => {
@@ -27,9 +27,9 @@ describe("a patch of settings/jira", () => {
   });
 
   it("reads what is stored with its defaults, and a value that does not fit any more without the rest", () => {
-    expect(jiraValues.read({})).toEqual({ incidents: {}, actionItems: {} });
-    expect(jiraValues.read(both())).toEqual(both());
-    expect(jiraValues.read({ repos: { x: 1 }, incidents: { site: 1 }, actionItems: both().actionItems, old: true })).toEqual({ incidents: {}, actionItems: both().actionItems });
+    expect(jiraValues.read({})).toEqual({ repos: {}, incidents: {}, actionItems: {} });
+    expect(jiraValues.read(both())).toEqual({ repos: {}, ...both() });
+    expect(jiraValues.read({ repos: { x: 1 }, incidents: { site: 1 }, actionItems: both().actionItems, old: true })).toEqual({ repos: {}, incidents: {}, actionItems: both().actionItems });
   });
 });
 
@@ -55,6 +55,6 @@ describe("patches made at once", () => {
     expect(answers.filter((answer) => answer === "stale_rev")).toHaveLength(1);
     const lost = answers[0] === "stale_rev" ? one : two;
     expect(await s.patch(s.get().rev, lost)).toMatchObject({ rev: 3 });
-    expect(s.get().values).toEqual({ incidents: { site: "acme.atlassian.net" }, actionItems: { site: "acme.atlassian.net", project: "OPS" } });
+    expect(s.get().values).toEqual({ repos: {}, incidents: { site: "acme.atlassian.net" }, actionItems: { site: "acme.atlassian.net", project: "OPS" } });
   });
 });

@@ -20,7 +20,7 @@ import { Pipeline } from "../application/pipeline.ts";
 import { repoRefs } from "../application/repo-refs.ts";
 import { inboxValues } from "../application/inbox-values.ts";
 import { jiraValues } from "../application/jira-values.ts";
-import { moveJiraRepos } from "../application/jira-repos-move.ts";
+import { moveJiraRepo, moveJiraRepos } from "../application/jira-repos-move.ts";
 import { plannerSettingsOf, plannerValues } from "../application/planner-settings.ts";
 import { shippedStream } from "../application/ship-loop.ts";
 import { SlaClocks } from "../application/sla.ts";
@@ -96,7 +96,10 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   const { repoAddressOf } = m;
   const checkoutOf = async (repo: string): Promise<string | null> => (repo.toLowerCase().startsWith(`${GITHUB_HOST}/`) ? repoMap.resolve(repo.slice(GITHUB_HOST.length + 1)) : null);
   // Once: settings/jira's per-repository mapping moves into each project's own settings, before anything reads a policy.
-  await moveJiraRepos({ port: m.settings.port("jira"), settings: policies.settings, checkoutOf });
+  const moveDeps = { port: m.settings.port("jira"), settings: policies.settings, checkoutOf };
+  // A luna.yaml imported later (a repository cloned or its file written after boot) takes the entry that waited for it.
+  policies.settings.onImported((key) => moveJiraRepo(moveDeps, key).then(() => undefined));
+  await moveJiraRepos(moveDeps);
   const addressedRepos = async () => {
     const paths = [...new Set([...Object.values(config.repoMap), ...(await repoMap.remembered())])];
     return (await Promise.all(paths.map(async (path) => ({ path, repo: await repoAddressOf(path).catch(() => null) })))).flatMap(({ path, repo }) => (repo ? [{ path, repo }] : []));

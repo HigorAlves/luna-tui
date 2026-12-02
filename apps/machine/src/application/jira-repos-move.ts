@@ -1,6 +1,8 @@
-// Once, at boot (RFC 0015, B9): what `settings/jira.repos` mapped for each repository is laid over that repository's own `jira` settings, and the key is taken
-// out of settings/jira, whose other values stay. A repository not seen before has its luna.yaml imported first, so the mapping lands over what the file said,
-// as it was read before. Each project is saved before the key goes: a stop in between moves the same mappings again, to the same result.
+// RFC 0015, B9: what `settings/jira.repos` maps for a repository moves into that repository's own `jira` settings, laid over what its luna.yaml said (as it
+// was read before), and the entry leaves settings/jira. It moves only when the repository has settings that came from a file or a person: an entry whose
+// repository has no checkout, or no luna.yaml yet, stays in settings/jira (shown, and read over the policy as ever) and moves when the file has been imported,
+// at the next boot or the moment it appears. Moving never makes a row for a repository that has none, so a repository is never marked set up by it. The project
+// is saved before the entry goes: a stop in between moves the same entry again, to the same result.
 import { JiraRepoMapping } from "@hardness/contracts";
 
 import { jiraConfigOver } from "../domain/jira-mapping.ts";
@@ -10,42 +12,63 @@ import type { SettingsPort } from "./settings.ts";
 export interface JiraReposMoveDeps {
   port: SettingsPort;
   settings: ProjectSettings;
-  /** The machine's checkout of `host/owner/name`, whose luna.yaml a repository not seen before is imported from. */
+  /** The machine's checkout of `host/owner/name`; null when it has none. */
   checkoutOf: (repo: string) => Promise<string | null>;
   warn?: (message: string) => void;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const reposOf = (stored: Record<string, unknown>): Record<string, unknown> => (isObject(stored.repos) ? stored.repos : {});
+const moving = new Set<string>();
 
-/** How many repositories' mappings were moved. */
-export async function moveJiraRepos(deps: JiraReposMoveDeps): Promise<number> {
-  const warn = deps.warn ?? ((message: string) => console.warn(message));
+/** Takes `name` out of settings/jira's `repos`, on the rev it was read at. */
+async function leave(port: SettingsPort, name: string): Promise<void> {
   for (let tries = 0; tries < 5; tries++) {
-    // The raw values: the area's read leaves `repos` out.
-    const area = await deps.port.read();
-    const stored = (await deps.port.raw?.()) ?? (area.values as Record<string, unknown>);
-    const repos = isObject(stored.repos) ? stored.repos : null;
-    if (!repos) return 0;
-    let moved = 0;
-    for (const [repo, entry] of Object.entries(repos)) {
-      const mapping = JiraRepoMapping.safeParse(entry);
-      if (!mapping.success) {
-        warn(`settings/jira: the mapping of ${repo.slice(0, 200)} does not read any more; not moved`);
-        continue;
-      }
-      const key = repo.toLowerCase();
-      const checkout = await deps.checkoutOf(key).catch(() => null);
-      const row = checkout ? (await deps.settings.forCheckout(checkout)).row : await deps.settings.get(key);
-      const values = row?.values ?? {};
-      const jira = jiraConfigOver(values.jira as never, mapping.data);
-      await deps.settings.save(key, { ...values, jira }, row?.source ?? "person", row?.importedAt ?? null);
-      moved += 1;
-    }
-    const rest = Object.fromEntries(Object.entries(stored).filter(([name]) => name !== "repos"));
-    if (await deps.port.write(rest, area.rev)) {
-      if (moved > 0) console.log(`settings/jira: the Jira mapping of ${moved} repositor${moved === 1 ? "y" : "ies"} moved into their project settings`);
-      return moved;
-    }
+    const area = await port.read();
+    const stored = (await port.raw?.()) ?? (area.values as Record<string, unknown>);
+    const { [name]: _gone, ...rest } = reposOf(stored);
+    const next = Object.fromEntries(Object.entries(stored).filter(([key]) => key !== "repos"));
+    if (Object.keys(rest).length > 0) next.repos = rest;
+    if (await port.write(next, area.rev)) return;
   }
   throw new Error("settings/jira kept changing while its repos were moved");
+}
+
+/** Moves the entry of `repo` (`github.com/owner/name`, any case) if its repository has settings from a file or a person; true when it moved. */
+export async function moveJiraRepo(deps: JiraReposMoveDeps, repo: string): Promise<boolean> {
+  const key = repo.toLowerCase();
+  if (moving.has(key)) return false;
+  moving.add(key);
+  try {
+    const stored = (await deps.port.raw?.()) ?? ((await deps.port.read()).values as Record<string, unknown>);
+    const found = Object.entries(reposOf(stored)).find(([name]) => name.toLowerCase() === key);
+    if (!found) return false;
+    const mapping = JiraRepoMapping.safeParse(found[1]);
+    if (!mapping.success) {
+      (deps.warn ?? ((message: string) => console.warn(message)))(`settings/jira: the mapping of ${key.slice(0, 200)} does not read any more; not moved`);
+      return false;
+    }
+    const row = await deps.settings.get(key);
+    if (!row || row.source === "pipeline_md") return false;
+    const jira = jiraConfigOver(row.values.jira as never, mapping.data);
+    await deps.settings.save(key, { ...row.values, jira }, row.source, row.importedAt);
+    await leave(deps.port, found[0]);
+    return true;
+  } finally {
+    moving.delete(key);
+  }
+}
+
+/** At boot: every entry whose repository has a checkout is looked at, which imports its luna.yaml (and moves the entry then) when it has one; the others stay. */
+export async function moveJiraRepos(deps: JiraReposMoveDeps): Promise<number> {
+  const before = Object.keys(reposOf((await deps.port.raw?.()) ?? ((await deps.port.read()).values as Record<string, unknown>)));
+  for (const name of before) {
+    if (await moveJiraRepo(deps, name)) continue;
+    const checkout = await deps.checkoutOf(name.toLowerCase()).catch(() => null);
+    if (checkout) await deps.settings.forCheckout(checkout);
+  }
+  const after = Object.keys(reposOf((await deps.port.raw?.()) ?? ((await deps.port.read()).values as Record<string, unknown>)));
+  const moved = before.length - after.length;
+  if (moved > 0) console.log(`settings/jira: the Jira mapping of ${moved} repositor${moved === 1 ? "y" : "ies"} moved into their project settings${after.length > 0 ? `; ${after.length} wait for a checkout or a luna.yaml` : ""}`);
+  return moved;
 }

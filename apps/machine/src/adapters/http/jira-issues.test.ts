@@ -24,7 +24,7 @@ const two = (): Record<string, FakeJiraOptions> => ({ [ACME]: { issues: [{ key: 
 function wire(options = two()) {
   const set = siteSet(options);
   const policies = { for: async () => ({ ...DEFAULT_POLICY, jira: null }) };
-  const mapping = new JiraMapping({ sites: set.sites, repoOf: async () => null, policies });
+  const mapping = new JiraMapping({ sites: set.sites, settings: () => JiraSettings.parse({}), repoOf: async () => null, policies });
   const rows = new Map<string, TaskRow>();
   let n = 0;
   const pipeline = {

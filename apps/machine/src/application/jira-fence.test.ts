@@ -1,6 +1,5 @@
 // What ends a pass under way: a credential that changes, an area that is turned off, a loop that is stopped. None of the pass's later calls reaches Jira or
 // the board, the pass that comes after does the work once, and another site's pass goes on.
-import { mappedPolicies } from "../test/jira-mapped.ts";
 import { JiraSettings, type JiraIntakeAnswer, type JiraLink, type TaskState } from "@hardness/contracts";
 import { describe, expect, it, vi } from "vitest";
 
@@ -72,8 +71,7 @@ function world(sites: string[] = [ACME, BETA], now: () => Date = () => new Date(
     findByJiraKey: async (key: string, site?: string | null) => [...rows.values()].find((r) => (r.jira?.key === key && (!site || siteOfLink(r.jira) === site)) || (r.source?.kind === "jira" && r.source.key === key && (!site || siteOfSource(r.source) === site))) ?? null,
   };
   const policies = { for: async () => ({ ...DEFAULT_POLICY, jira: POLICY }) };
-  const fenceRepoOf = async (p: string) => ({ "/r/acme": "github.com/o/acme", "/r/beta": "github.com/o/beta" })[p] ?? null;
-  const mapping = new JiraMapping({ sites: all, repoOf: fenceRepoOf, checkouts: async () => ["/r/acme", "/r/beta"], policies: mappedPolicies(policies, { "github.com/o/acme": { site: ACME, project: "PLAT" }, "github.com/o/beta": { site: BETA, project: "PLAT" } }, fenceRepoOf) });
+  const mapping = new JiraMapping({ sites: all, settings: () => JiraSettings.parse({ repos: { "github.com/o/acme": { site: ACME, project: "PLAT" }, "github.com/o/beta": { site: BETA, project: "PLAT" } } }), repoOf: async (p) => ({ "/r/acme": "github.com/o/acme", "/r/beta": "github.com/o/beta" })[p] ?? null, policies });
   const add = (id: string, site: string, state: TaskState = "implementing") => void rows.set(id, { id, title: id, state, source: null, jira: bareLink("PLAT-1", `https://${site}/browse/PLAT-1`), repoPath: "/r/acme", criteria: [], branch: null, worktreePath: null, description: "", seq: ++seq } as unknown as TaskRow);
   const rotate = (site: string) => void (credentials = credentials.map((c) => (c.site === site ? { ...c, token: "new" } : c)));
   const remove = (site: string) => void (credentials = credentials.filter((c) => c.site !== site));

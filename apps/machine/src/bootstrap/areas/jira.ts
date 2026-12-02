@@ -106,7 +106,7 @@ export function jiraArea(deps: JiraAreaDeps): JiraArea {
     ...(deps.noted ? { noted: deps.noted } : {}),
     ...now,
   });
-  const mapping = new JiraMapping({ sites, repoOf: deps.repos.repoOf, checkouts: deps.repos.checkouts, policies: deps.policies });
+  const mapping = new JiraMapping({ sites, settings: values, repoOf: deps.repos.repoOf, checkouts: deps.repos.checkouts, policies: deps.policies });
   const locks = new KeyedLock();
   const pipeline = { ...bound(deps.pipeline), policyFor: (repoPath: string | null) => mapping.for(repoPath) };
 
