@@ -64,3 +64,32 @@ describe("a criterion proved by the machine's checks", () => {
     expect((await unknown.runner(unknown.context)).detail).toMatchObject({ machineProof: [{ status: "unknown" }] });
   });
 });
+
+describe("the second opinion on the report", () => {
+  const withHelpers = async (helpers: unknown) => {
+    const runner = verifyRunner({
+      exec: async () => ok,
+      runPack: async () => ({ outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [], summary: "ok" }, ...(helpers === undefined ? {} : { helpers }) } }),
+      stateDir: mkdtempSync(join(tmpdir(), "verify-opinion-")),
+      gitIdentity: async () => ({ name: "a", email: "a@b" }),
+      changedPaths: async () => null,
+      imageOf: async () => "sha256:image",
+      policy: async () => ({ checks: [{ name: "lint", run: "pnpm run lint", minutes: 1 }] as never, services: {} }),
+    });
+    return runner(rig({ lint: ok }).context);
+  };
+
+  it("is a note when the reviewer had none, and the stage still passes", async () => {
+    const result = await withHelpers([{ role: "second-opinion", engine: "claude:opus", status: "failed", error: "Reached maximum number of turns (25)" }]);
+    expect(result.outcome).toBe("pass");
+    expect(result.detail).toMatchObject({ secondOpinion: { status: "missing" } });
+    expect(result.findings).toMatchObject([{ severity: "nit", title: "this review had no second opinion" }]);
+  });
+
+  it("says nothing for a whole one, or when the run had no helper to ask", async () => {
+    expect((await withHelpers([{ role: "second-opinion", engine: "claude:opus", status: "answered" }])).findings ?? []).toEqual([]);
+    const none = await withHelpers(undefined);
+    expect(none.findings ?? []).toEqual([]);
+    expect(none.detail!.secondOpinion).toBeUndefined();
+  });
+});

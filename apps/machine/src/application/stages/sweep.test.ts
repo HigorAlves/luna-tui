@@ -286,6 +286,14 @@ describe("runSweep and the git identity", () => {
   });
 });
 
+describe("tailOf: a quality gate's message is a failure line", () => {
+  it('keeps "does not meet threshold" from a long output whose last lines are only the runner exiting', () => {
+    const noise = Array.from({ length: 400 }, (_, i) => `line ${i} of a passing run`);
+    const text = [...noise, 'ERROR: Coverage for lines (35.48%) does not meet "src/billing/**" threshold (85%)', ...noise.slice(0, 120)].join("\n");
+    expect(tailOf(text)).toContain('does not meet "src/billing/**" threshold (85%)');
+  });
+});
+
 describe("tailOf: a long check output keeps its failures", () => {
   // DISC-53: turbo's last 60 lines were all `outputs` warnings, and the implementer never saw which test failed.
   const noise = Array.from({ length: 300 }, (_, i) => `WARNING no output files found for task @discover/pkg${i}#test:unit. Please check your \`outputs\` key in \`turbo.json\``);
@@ -298,6 +306,13 @@ describe("tailOf: a long check output keeps its failures", () => {
     expect(tail).toContain("AssertionError: expected 404 to be 200");
     expect(tail.trimEnd().split("\n").at(-1)).toMatch(/forms\.service\.test\.ts:42:17|AssertionError|FAIL/);
     expect(tail).toContain("ERROR run failed: command exited (1)");
+  });
+
+  it("keeps a failing line wherever it is, the last 60 lines included", () => {
+    for (const at of [10, 250, 262, 270, 285, 295]) {
+      const out = [...noise.slice(0, at), " FAIL  src/forms/forms.service.test.ts > save", ...noise.slice(at)].join("\n");
+      expect(tailOf(out), `at ${at}`).toContain("FAIL  src/forms/forms.service.test.ts > save");
+    }
   });
 
   it("keeps the line before each failing line, where a linter names the file (DISC-53: Biome's `×` lines carry no path)", () => {
@@ -368,5 +383,40 @@ describe("tailOf: a long check output keeps its failures", () => {
     expect(tailOf("a\nb\nc")).toBe("a\nb\nc");
     const quiet = noise.join("\n");
     expect(tailOf(quiet)).toBe(noise.slice(-60).join("\n"));
+  });
+});
+
+// DISC-54: five apps/api test files the change never touched timed out in Build's sweep, round after round, while Verify (which reruns them alone) passed.
+describe("runSweep: a failing test file is run again on its own before the change is blamed", () => {
+  const RED = "@acme/api:test:unit:  FAIL  src/boot.test.ts > boots\n@acme/api:test:unit: Error: Test timed out in 20000ms.\nFailed:    @acme/api#test:unit";
+  const unit = check("unit", { run: "yarn turbo run test:unit --filter='./apps/api'", paths: ["apps/**"] });
+  const sweepWith = (answers: (script: string, n: number) => { code: number; stdout: string; stderr: string }, changed = ["apps/web/a.ts"]) => {
+    const scripts: string[] = [];
+    const exec = async (_c: string, args: string[]) => {
+      const script = args[args.length - 1]!;
+      scripts.push(script);
+      return answers(script, scripts.filter((s) => s === script).length);
+    };
+    const deps = { exec: exec as never, changedPaths: async () => changed, impact: async () => [], policy: async () => ({ checks: [unit] as CheckSpec[], services: {}, wholeSuiteMinutes: 10 }) };
+    return { run: () => runSweep(deps, { worktree: "/w", repoPath: "/r", env: {} }), scripts };
+  };
+  const narrowed = (s: string) => s.includes("-- 'src/boot.test.ts'");
+
+  it("passes, with the flake noted, when the file passes alone; the whole check is not run again", async () => {
+    const t = sweepWith((script) => (narrowed(script) ? ok : { code: 1, stdout: RED, stderr: "" }));
+    const out = await t.run();
+    expect(out).toMatchObject({ status: "passed", failed: [], flaky: [{ name: "unit", tests: ["@acme/api:src/boot.test.ts"], reruns: 1, outsideChange: true }] });
+    expect(out.note).toMatch(/passed when run again alone/);
+    expect(t.scripts.filter(narrowed)).toHaveLength(1);
+  });
+
+  it("runs a file the change does not reach up to twice, and one it reaches once; still red, the check fails as before", async () => {
+    const outside = sweepWith((script, n) => (narrowed(script) && n === 2 ? ok : { code: 1, stdout: RED, stderr: "" }));
+    expect(await outside.run()).toMatchObject({ status: "passed", flaky: [{ reruns: 2 }] });
+    const reached = sweepWith((script, n) => (narrowed(script) && n === 2 ? ok : { code: 1, stdout: RED, stderr: "" }), ["apps/api/src/boot.ts", "src/boot.test.ts"]);
+    const out = await reached.run();
+    expect(out).toMatchObject({ status: "failed", failed: [{ name: "unit" }] });
+    expect(out.flaky).toBeUndefined();
+    expect(reached.scripts.filter(narrowed)).toHaveLength(1);
   });
 });

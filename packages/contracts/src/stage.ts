@@ -336,6 +336,8 @@ export const CiContext = z.object({
   pr: z.object({ number: z.number().int(), url: z.string().nullable() }).nullable(),
   checks: z.array(z.object({ name: z.string(), state: z.string(), url: z.string().nullable() })),
   logs: z.string().nullable(),
+  /** The failed jobs were re-run this many times and stayed red: the failure is not intermittent, whatever its look. Absent when they were not re-run. */
+  reruns: z.object({ rounds: z.number().int().min(1) }).optional(),
 });
 export type CiContext = z.infer<typeof CiContext>;
 
@@ -1878,6 +1880,17 @@ export const RunInfo = z.object({
 });
 export type RunInfo = z.infer<typeof RunInfo>;
 
+/** What a delegated helper of the run did: its whole answer, an answer from a part of the reading, or none. */
+export const HelperRun = z.object({
+  role: z.string(),
+  engine: z.string(),
+  status: z.enum(["answered", "partial", "failed"]),
+  /** What a helper that answered in part says it did not read. */
+  notCovered: z.array(z.string()).optional(),
+  error: z.string().optional(),
+});
+export type HelperRun = z.infer<typeof HelperRun>;
+
 export const StageOutput = z.object({
   schema: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   ok: z.boolean(),
@@ -1911,6 +1924,8 @@ export const StageOutput = z.object({
   /** What the run ran on and the fingerprint of everything that shaped the model's input besides
    *  the task's data (RFC 0003 §7). Null for a script pack, absent from an older runner. */
   run: RunInfo.nullable().optional(),
+  /** The helpers the run asked through `delegate`, in order: empty when it could ask and did not, absent when it had none to ask. */
+  helpers: z.array(HelperRun).optional(),
 }).refine((output) => output.schema >= 2 || output.outcome !== "escalated", {
   message: "outcome escalated needs schema 2",
   path: ["outcome"],

@@ -23,9 +23,9 @@ export async function startHelper(input: DelegateInput): Promise<{ prompt: strin
   return (await bridge("helper_start", input)) as { prompt: string } | { error: string };
 }
 
-/** `delegate` over the bridge: a helper that gave no answer fails the call. */
-export async function delegateOverBridge(input: DelegateInput): Promise<unknown> {
+/** `delegate` over the bridge: the helper's answer, or why it gave none. Not an exception: this runs as a step, and eve runs a step that throws again, which
+ *  would start another helper for the same request. The workflow tool fails the call itself. */
+export async function delegateOverBridge(input: DelegateInput): Promise<{ answer: unknown } | { error: string }> {
   const value = await bridge("delegate", input);
-  if (typeof value === "object" && value !== null && "error" in value) throw new Error(String(value.error));
-  return value;
+  return typeof value === "object" && value !== null && "error" in value ? { error: String(value.error) } : { answer: value };
 }

@@ -3,7 +3,6 @@ import { type CheckSpec, FACTORY_DEFAULTS, Ledger } from "@hardness/contracts";
 import { imageId } from "../adapters/docker/docker.ts";
 import { hostBaselineWorkspace, hostFreshWorkspace } from "../adapters/git/clone.ts";
 import { originSlugOf, lockfilesAt, reformattedSince } from "../adapters/git/worktree.ts";
-import { exec } from "../adapters/process/exec.ts";
 import { designPairsPublished } from "../application/design-publish.ts";
 import { keepFolder } from "../application/kept-sandboxes.ts";
 import { ownCalls } from "../application/pack-runs.ts";
@@ -12,7 +11,6 @@ import { withReproduce } from "../application/reproduce-checks.ts";
 import { loadCursor } from "../application/ship-cursor.ts";
 import { realDeliverRunner } from "../application/stages/deliver.ts";
 import { retroFactsOf } from "../application/stages/memory.ts";
-import { prFollowUpRunner } from "../application/stages/pr-address.ts";
 import { postVerdictRunner } from "../application/stages/pr-review.ts";
 import { shipRunner } from "../application/stages/ship.ts";
 import { verifyRunner } from "../application/stages/verify.ts";
@@ -145,11 +143,6 @@ export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReaso
     pr: {
       // A PR task runs the project's checks before pushing, never the review pack.
       checksOnlyVerifyRunner: verifyRunner({ exec: checksExec, runPack: null, stateDir: config.stateDir }),
-      followUpRunner: prFollowUpRunner({
-        github,
-        exec,
-        latestAnswer: async (taskId) => (await m.pipeline.latestStageFinish(taskId, "addressing"))?.detail?.answer,
-      }),
       postVerdictRunner: postVerdictRunner({ github, truth: decisionTruth, stateDir: config.stateDir }),
     },
   });

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { delegatedHelpers, delegation, delegationFor, missingCredential, withChildren, withDelegate } from "./delegate.ts";
-import { EMPTY_RUN } from "./output.ts";
+import { EMPTY_RUN, type RunOutcome } from "./output.ts";
 import type { RunContext, Runtime } from "./runtime.ts";
 
 const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -41,17 +41,17 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 /** A helper runtime that answers and keeps what it was given. */
-const answering = (given: RunContext[]): Runtime => ({
+const answering = (given: RunContext[], outcome?: Partial<RunOutcome>): Runtime => ({
   id: "eve",
   sdk: "eve",
   instructions: () => ({ role: "", rules: "", skills: [] }),
   run: async (ctx) => {
     given.push(ctx);
-    return { ...EMPTY_RUN, ok: true, structured: { answer: `ok ${given.length}` }, turns: 3, costUsd: 0.5 };
+    return { ...EMPTY_RUN, ok: true, structured: { answer: `ok ${given.length}` }, turns: 3, costUsd: 0.5, ...outcome };
   },
 });
 
-function delegating(over: { limits?: { maxTurns: number; timeoutMs: number }; turnsUsed?: number; startedAt?: number; env?: NodeJS.ProcessEnv; economy?: EconomyInput } = {}) {
+function delegating(over: { limits?: { maxTurns: number; timeoutMs: number }; turnsUsed?: number; startedAt?: number; env?: NodeJS.ProcessEnv; economy?: EconomyInput; outcome?: Partial<RunOutcome> } = {}) {
   const given: RunContext[] = [];
   const events: RunEvent[] = [];
   const d = delegation({
@@ -59,7 +59,7 @@ function delegating(over: { limits?: { maxTurns: number; timeoutMs: number }; tu
     helpers: [HELPER],
     input: input(over.limits, over.economy),
     paths: { factoryRoot: FACTORY_ROOT, work: root, out: join(root, "out"), input: root },
-    runtimes: { eve: answering(given) },
+    runtimes: { eve: answering(given, over.outcome) },
     emit: (e) => events.push(e),
     env: over.env ?? { CODEX_HOME: codexHome },
     startedAt: over.startedAt ?? Date.now(),
@@ -152,6 +152,47 @@ describe("delegate", () => {
     const { d } = delegating();
     expect(await d.call({ helper: HELPER.role, message: "" })).toEqual({ error: expect.stringMatching(/^message: /) });
     expect(await d.call({ helper: HELPER.role, message: "now a real one" })).toEqual({ answer: "ok 1" });
+  });
+
+  it("gives a helper more turns when the stage's own were grown for its work, up to a bound, and tells it how many it has", async () => {
+    const turnsFor = async (maxTurns: number) => {
+      const { d, given } = delegating({ limits: { maxTurns, timeoutMs: 60 * 60_000 } });
+      await d.call({ helper: HELPER.role, message: "m" });
+      return given[0]!;
+    };
+    expect((await turnsFor(PACK.maxTurns)).input.limits.maxTurns).toBe(HELPER_LIMITS.maxTurns);
+    expect((await turnsFor(Math.round(PACK.maxTurns / 2))).input.limits.maxTurns).toBe(HELPER_LIMITS.maxTurns);
+    const doubled = await turnsFor(PACK.maxTurns * 2);
+    expect(doubled.input.limits.maxTurns).toBe(HELPER_LIMITS.maxTurns * 2);
+    expect(doubled.prompt).toContain(`You have ${HELPER_LIMITS.maxTurns * 2} turns`);
+    expect((await turnsFor(PACK.maxTurns * 10)).input.limits.maxTurns).toBe(HELPER_LIMITS.maxScaledTurns);
+    expect(doubled.closing).toMatch(/notCovered/);
+  });
+
+  it("marks an answer given from a part of the reading, and keeps what each helper did for the stage's result", async () => {
+    const partial = delegating({ outcome: { partial: true, structured: { answer: "half", notCovered: ["src/b.ts"] } } });
+    expect(await partial.d.call({ helper: HELPER.role, message: "m" })).toEqual({ answer: "half", notCovered: ["src/b.ts"], partial: true });
+    expect(withChildren(EMPTY_RUN, partial.d).helpers).toEqual([{ role: HELPER.role, engine: HELPER.engine, status: "partial", notCovered: ["src/b.ts"] }]);
+    const whole = delegating();
+    await whole.d.call({ helper: HELPER.role, message: "m" });
+    expect(withChildren(EMPTY_RUN, whole.d).helpers).toEqual([{ role: HELPER.role, engine: HELPER.engine, status: "answered" }]);
+    // A run that could ask and did not says so; one with no helper to ask says nothing.
+    expect(withChildren(EMPTY_RUN, delegating().d).helpers).toEqual([]);
+    expect(withChildren(EMPTY_RUN, null).helpers).toBeUndefined();
+    // What a helper says it did not read makes its answer a part, whichever way it ended.
+    const said = delegating({ outcome: { structured: { answer: "most", notCovered: ["src/c.ts"] } } });
+    expect(await said.d.call({ helper: HELPER.role, message: "m" })).toMatchObject({ partial: true });
+  });
+
+  it("answers a repeat of a request that failed with the same error, and starts no second helper for it", async () => {
+    const { d, given } = delegating({ outcome: { ok: false, structured: null, error: "Reached maximum number of turns (25)" } });
+    const first = await d.call({ helper: HELPER.role, message: "review it" });
+    expect(first).toEqual({ error: expect.stringMatching(/gave no answer: Reached maximum/) });
+    expect(await d.call({ helper: HELPER.role, message: "review it" })).toEqual(first);
+    expect(given).toHaveLength(1);
+    await d.call({ helper: HELPER.role, message: "another question" });
+    expect(given).toHaveLength(2);
+    expect(withChildren(EMPTY_RUN, d).helpers).toMatchObject([{ status: "failed", error: "Reached maximum number of turns (25)" }, { status: "failed" }]);
   });
 
   it("routes only `delegate` to the delegation", async () => {

@@ -8,7 +8,7 @@
 // at most `maxCount` per stage) and what is left of the parent's time. A refusal for time or count is
 // final: later requests get it at once. The parent's stream gets a `child` event as each starts and as it ends,
 // and the parent's usage the children's cost (`withChildren`).
-import { type AgentPack, type AgentRole, type EngineId, HELPER_LIMITS, type Helper, type Pack, type ResolvedEngine, type RunEvent, type RuntimeId, type StageInput, credentialOwner, helperPack, helpersOn, resolveEngine } from "@hardness/contracts";
+import { type AgentPack, type AgentRole, type EngineId, HELPER_LIMITS, type Helper, type HelperRun, type Pack, type ResolvedEngine, type RunEvent, type RuntimeId, type StageInput, credentialOwner, helperPack, helperTurns, helpersOn, resolveEngine } from "@hardness/contracts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,7 +51,7 @@ export function delegateTool(helpers: Helper[], rolesDir: string): DelegateTool 
       "Ask a helper for an independent answer. It runs on its own engine, reads /work but changes nothing, and never sees this conversation: put everything it needs in `message`.",
       "Helpers:",
       ...list,
-      "Returns { answer, findings? }, or an error when the helper could not answer: go on without it then.",
+      "Returns { answer, findings? }, or an error when the helper could not answer: go on without it then. `partial` means it read only a part; `notCovered` says what it did not read.",
     ].join("\n"),
     input: { helper: z.enum(roles).describe("The helper's role"), message: z.string().min(1).describe("Everything the helper needs: what to look at and what to answer") },
   };
@@ -98,6 +98,8 @@ export interface Delegation {
   call(args: unknown): Promise<unknown>;
   /** What the children have spent: the parent's usage adds the cost. */
   spent: { costUsd: number | null; turns: number };
+  /** What each helper that was asked did, in order. */
+  helpers: HelperRun[];
 }
 
 /** The run's delegation when its pack hands work to a helper `runtime` does not run itself; null otherwise. */
@@ -115,11 +117,18 @@ export function delegation(o: DelegationOptions): Delegation {
   /** Why no helper can start in this run, once a request was refused for the stage's time or its count: every later request gets it at once, with no child folder, no event and no model call. */
   let stopped: string | null = null;
   let queue: Promise<unknown> = Promise.resolve();
+  const helpers: HelperRun[] = [];
+  /** Requests that failed, by helper and message: the same one again gets the same error. A runtime that repeats a failed call (eve repeats a failed step three
+   *  times) must not start a helper from nothing each time, with the stage's whole allowance of helpers spent on one request. */
+  const failures = new Map<string, { error: string }>();
 
   const one = async (args: unknown): Promise<unknown> => {
     const parsed = z.object(tool.input).safeParse(args ?? {});
     if (!parsed.success) return { error: parsed.error.issues.map((i) => `${i.path.join(".") || "(input)"}: ${i.message}`).join("; ") };
     if (stopped) return { error: stopped };
+    const key = JSON.stringify([parsed.data.helper, parsed.data.message]);
+    const before = failures.get(key);
+    if (before) return before;
     const helper = o.helpers.find((h) => h.role === parsed.data.helper)!;
     const n = ++children;
     const ids = { runId: `child-${n}`, pack: o.pack.id, role: helper.role, engine: helper.engine };
@@ -127,16 +136,22 @@ export function delegation(o: DelegationOptions): Delegation {
     const run = await runChild(o, helper, parsed.data.message, n, { started, onStart: () => void started++ });
     spent.turns += run.turns;
     if (run.costUsd !== null) spent.costUsd = (spent.costUsd ?? 0) + run.costUsd;
-    o.emit({ kind: "child", payload: { phase: "end", ...ids, ok: run.ok, ...(run.error !== null && { error: run.error }), costUsd: run.costUsd } });
-    if (run.ok) return run.structured;
+    const said = run.structured?.notCovered;
+    const notCovered = Array.isArray(said) ? said.filter((x): x is string => typeof x === "string") : [];
+    const partial = run.ok && (run.partial === true || notCovered.length > 0);
+    o.emit({ kind: "child", payload: { phase: "end", ...ids, ok: run.ok, ...(partial && { partial }), ...(run.error !== null && { error: run.error }), costUsd: run.costUsd } });
+    helpers.push({ role: helper.role, engine: helper.engine, status: !run.ok ? "failed" : partial ? "partial" : "answered", ...(partial && notCovered.length > 0 && { notCovered }), ...(!run.ok && { error: run.error ?? "no answer" }) });
+    if (run.ok) return { ...run.structured, ...(partial && { partial }) };
     const error = `${helper.role} on ${helper.engine} gave no answer: ${run.error ?? "no answer"}. Go on without it.`;
     if (run.error?.includes(GO_ON)) stopped = error;
+    failures.set(key, { error });
     return { error };
   };
 
   return {
     tool,
     spent,
+    helpers,
     // One child at a time: each takes what the last left of the budget, and a Codex login is used by one run at once.
     call: (args) => {
       const next = queue.then(() => one(args));
@@ -160,7 +175,7 @@ export type ChildOptions = Pick<DelegationOptions, "pack" | "input" | "paths" | 
 const GO_ON = "Go on without a helper and do not ask again: none can start in this run.";
 
 /** The child's limits, or why it cannot start. */
-export function childLimits(o: Pick<ChildOptions, "input" | "startedAt" | "turnsUsed" | "ownBudget" | "startedHelpers">, childTurns: number): StageInput["limits"] | { error: string } {
+export function childLimits(o: Pick<ChildOptions, "pack" | "input" | "startedAt" | "turnsUsed" | "ownBudget" | "startedHelpers">, childTurns: number): StageInput["limits"] | { error: string } {
   const { maxTurns, timeoutMs } = o.input.limits;
   const left = o.startedAt + deadlineMs(timeoutMs) - Date.now();
   // The parent keeps a margin to read the answer and give its own.
@@ -168,7 +183,7 @@ export function childLimits(o: Pick<ChildOptions, "input" | "startedAt" | "turns
   if (time < MIN_CHILD_MS) return { error: `the stage has ${Math.max(0, Math.round(left / 1000))} s left, not enough for a helper. ${GO_ON}` };
   if (o.ownBudget) {
     if ((o.startedHelpers ?? 0) >= HELPER_LIMITS.maxCount) return { error: `this stage has already started ${HELPER_LIMITS.maxCount} helpers, the most one stage may. ${GO_ON}` };
-    return { maxTurns: HELPER_LIMITS.maxTurns, timeoutMs: time };
+    return { maxTurns: helperTurns(maxTurns, o.pack.maxTurns), timeoutMs: time };
   }
   const turnsLeft = maxTurns - o.turnsUsed() - childTurns;
   const turns = Math.min(HELPER_LIMITS.maxTurns, turnsLeft - 1);
@@ -197,9 +212,13 @@ export function prepareChild(o: ChildOptions, helper: Helper, message: string, n
   if ("error" in limits) return limits;
   const pack = helperPack(o.pack, helper);
   const template = readFileSync(join(o.paths.factoryRoot, "prompts", pack.template), "utf8");
-  const prompt = template.replaceAll("{{agent}}", helper.role).replaceAll("{{parent}}", o.pack.id).replaceAll("{{message}}", () => message);
+  const prompt = template.replaceAll("{{agent}}", helper.role).replaceAll("{{parent}}", o.pack.id).replaceAll("{{turns}}", String(limits.maxTurns)).replaceAll("{{message}}", () => message);
   return { pack, engine: resolveEngine(helper.engine), out: join(o.paths.out, "children", String(n)), template, prompt, limits };
 }
+
+/** What a helper at its turn cap is asked once more. */
+const CLOSING =
+  "You have used your turns: you cannot read anything more. Answer now, from what you have already read. Report only what you saw in the code, and list in `notCovered` every file or area you were asked about and did not read. Do not say that what you did not read is right.";
 
 /** Runs one child to its settled outcome and writes its folder, however it ended. */
 async function runChild(o: DelegationOptions, helper: Helper, message: string, n: number, bridge: { started: number; onStart: () => void }): Promise<RunOutcome> {
@@ -235,7 +254,7 @@ async function runChild(o: DelegationOptions, helper: Helper, message: string, n
         // A helper has its own pack: the parent's guard envelope, mask and facts are not its own, and it has no judge.
         const { economy: _parents, ...context } = o.input.context;
         const input: StageInput = { ...o.input, context, engine: helper.engine, limits: prepared.limits };
-        run = settle(await runtime.run({ pack, engine, input, effort, prompt: prepared.prompt, paths: { ...o.paths, out, scratch }, luna, dry: false, emit, delegate: null }), pack);
+        run = settle(await runtime.run({ pack, engine, input, effort, prompt: prepared.prompt, paths: { ...o.paths, out, scratch }, luna, dry: false, emit, delegate: null, closing: CLOSING }), pack);
       }
     } catch (e) {
       run = refused(`the helper's run failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -252,8 +271,8 @@ async function runChild(o: DelegationOptions, helper: Helper, message: string, n
 export const withDelegate = (luna: RunContext["luna"], d: Delegation | null): RunContext["luna"] =>
   d ? { call: (tool, args) => (tool === DELEGATE ? d.call(args) : luna.call(tool, args)) } : luna;
 
-/** The parent's outcome with its children's cost added. */
+/** The parent's outcome with its children's cost added, and what each did. */
 export function withChildren(run: RunOutcome, d: Delegation | null): RunOutcome {
-  if (!d || d.spent.costUsd === null) return run;
-  return { ...run, costUsd: (run.costUsd ?? 0) + d.spent.costUsd };
+  if (!d) return run;
+  return { ...run, helpers: d.helpers, ...(d.spent.costUsd !== null && { costUsd: (run.costUsd ?? 0) + d.spent.costUsd }) };
 }

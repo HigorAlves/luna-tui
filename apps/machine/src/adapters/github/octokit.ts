@@ -670,9 +670,12 @@ export class OctokitGitHub implements GitHub {
   async prMerged(slug: string, number: number): Promise<{ merged: boolean; mergedSha: string | null; state: "open" | "closed"; mergedAt: string | null }> {
     const { owner, repo } = repoRef(slug);
     const { data } = await call(`reading ${slug}#${number}`, () => this.octokit.rest.pulls.get({ owner, repo, pull_number: number }));
-    const pr = data as { merged?: boolean; merge_commit_sha?: string | null; state?: string; merged_at?: string | null };
+    const pr = (data ?? {}) as { merged?: boolean; merge_commit_sha?: string | null; state?: unknown; merged_at?: string | null };
+    // Only GitHub's own word: a reply without it (an empty body, a page a broken network served) says nothing about the PR, and a card is
+    // archived on "closed" (an open PR's card was, after a DNS failure).
+    if (typeof pr !== "object" || (pr.state !== "open" && pr.state !== "closed")) throw new GitHubError(`reading ${slug}#${number}: GitHub's reply has no PR state`);
     const merged = pr.merged === true;
-    return { merged, mergedSha: merged ? (pr.merge_commit_sha ?? null) : null, state: pr.state === "open" ? "open" : "closed", mergedAt: merged ? (pr.merged_at ?? null) : null };
+    return { merged, mergedSha: merged ? (pr.merge_commit_sha ?? null) : null, state: pr.state, mergedAt: merged ? (pr.merged_at ?? null) : null };
   }
 
   async postReview(slug: string, number: number, review: ReviewPost): Promise<void> {
@@ -812,6 +815,7 @@ export class OctokitGitHub implements GitHub {
     const { data } = await call(`searching ${slug}`, () =>
       this.octokit.rest.search.issuesAndPullRequests({ q: `repo:${slug} is:${kind} ${words}`.trim(), sort: "updated", order: "desc", per_page: 20 }),
     );
+    if (!Array.isArray((data as { items?: unknown } | null)?.items)) throw new GitHubError(`searching ${slug}: GitHub's reply has no search results`);
     return data.items.map((item) => ({ number: item.number, title: item.title ?? "", url: item.html_url ?? "", state: item.state === "open" ? "open" : "closed", author: item.user?.login ?? null }));
   }
 

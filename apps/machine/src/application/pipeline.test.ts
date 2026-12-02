@@ -2743,6 +2743,29 @@ describe("test_change undoes verifying's tests", () => {
     expect((await pipeline.events(task.id)).map((e) => e.kind)).toContain("tests.reverted");
   });
 
+  it("reverts verifying's tests once: a second test change after the re-plan does not revert them again, nor escalate on git's \"nothing to commit\"", async () => {
+    const reverted: string[] = [];
+    pipeline = new Pipeline(db, stubs.runnerFor, {
+      inline: true, policies: previewOn, hasConfig: () => true,
+      revertCommit: async (_worktree, sha) => {
+        if (reverted.includes(sha)) throw new Error("git revert failed: nothing to commit, working tree clean");
+        reverted.push(sha);
+      },
+    });
+    stubs.plan(
+      "implementing",
+      { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } },
+      { outcome: "test_change", detail: { request: "web/cart.test.ts asserts the old path" } },
+      { outcome: "test_change", detail: { request: "web/cart.test.ts still asserts the old path" } },
+    );
+    stubs.plan("verifying", { outcome: "fail", run: { inputCommit: "aaa", outputCommit: "bbb" }, detail: { findings: [] } });
+    const task = await newTask();
+    expect((await startAndApprove(task.id)).state).toBe("awaiting_approval");
+    const again = await pipeline.decide(task.id, "approved");
+    expect(again.state).toBe("awaiting_approval");
+    expect(reverted).toEqual(["bbb"]);
+  });
+
   it("escalates when the revert fails, instead of sending the task round a loop it cannot win", async () => {
     pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => { throw new Error("conflict in test/cart.test.js"); } });
     stubs.plan(
@@ -3091,11 +3114,12 @@ describe("the supervisor tick", () => {
 
     await pipeline.tick();
 
-    expect(await pipeline.get(task.id)).toMatchObject({
-      state: "escalated",
-      reason: "stage loop crashed: no stage loop was driving it",
-      resumeTo: "implementing",
-    });
+    // The machine's own fault: escalated with the reason, and answered at once by the machine (one retry), not after the gate's wait.
+    const events = await pipeline.events(task.id);
+    expect(events.some((e) => e.kind === "transition" && e.payload.to === "escalated" && e.payload.reason === "stage loop crashed: no stage loop was driving it")).toBe(true);
+    const gate = (await pipeline.approvals(task.id)).find((a) => a.kind === "escalated");
+    expect(gate?.requested).toMatchObject({ fault: "harness", auto: { attempt: 1 } });
+    expect(Math.abs(Date.parse(String((gate?.requested.auto as { at?: unknown }).at)) - gate!.createdAt.getTime())).toBeLessThan(1000);
     // Inside the grace period it may be a task between its transition and its slot: left alone.
     expect((await pipeline.get(fresh.id)).state).toBe("implementing");
   });

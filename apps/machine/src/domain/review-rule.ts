@@ -1,5 +1,6 @@
 // Whether the repository itself requires a review before a PR merges, and whether a review that counts is on the head. Pure scripts over
 // GitHub's facts; nothing a PR comment, a review body or a model says reaches them. An unreadable rule is not a rule: it means manual.
+import { TRUSTED_ASSOCIATIONS } from "./trust.ts";
 import { type CodeownersRule, requiredOwners } from "./codeowners.ts";
 import { type Self, isSelf, selfOf } from "./self.ts";
 
@@ -23,7 +24,7 @@ export function reviewRequirement(input: { rule: ReviewRule; seenRequired: boole
 }
 
 /** Only these author associations are the repository's own people. */
-const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+const TRUSTED = TRUSTED_ASSOCIATIONS;
 
 export interface ReviewOf {
   author: string | null;

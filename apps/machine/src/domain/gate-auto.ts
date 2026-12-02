@@ -181,6 +181,8 @@ export interface AutoPlanInput {
   /** Automatic answers this card already had in all. */
   onCard: number;
   held: boolean;
+  /** The suggestions the machine already answered this same stop with: none is given again. */
+  used?: readonly string[];
 }
 
 const times = (n: number): string => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
@@ -196,16 +198,41 @@ export function autoPlan(input: AutoPlanInput): { auto: GateAuto } | { autoOff: 
   if (person) return { autoOff: person };
   if (input.onCard >= config.cardMax) return { autoOff: `answered ${config.cardMax} times by itself on this card, the most it may` };
   if (input.sameStop >= config.max) return { autoOff: `answered ${times(config.max)} by itself, the same stop came back` };
+  // A stop the machine itself caused (a revert it could not make, a wait of its own that ran out) is retried at once, once; back again, a person looks.
+  const harness = facts.requested.fault === "harness";
+  if (harness && input.sameStop >= 1) return { autoOff: "a stop the machine itself caused came back after a retry: a person looks at why" };
+  const suggestion = pickSuggestion(facts, input.used ?? []);
+  if (suggestion === null) return { autoOff: "every suggestion repeats what already failed on this card: a person decides what to do instead" };
   const own = Array.isArray(facts.requested.options) && facts.requested.options.some((o) => typeof o === "string" && o.trim() !== "");
   return {
     auto: {
-      at: new Date(input.openedAt.getTime() + config.afterMinutes * 60_000).toISOString(),
+      at: new Date(input.openedAt.getTime() + (harness ? 0 : config.afterMinutes * 60_000)).toISOString(),
       action: own ? "suggestion" : (STOPS[kind].auto ?? "retry"),
       attempt: input.sameStop + 1,
       of: config.max,
       ...(input.held ? { held: true } : {}),
+      ...(suggestion ? { suggestion } : {}),
     },
   };
+}
+
+/** A suggestion to re-run what was re-run already, and the words that say a re-run was tried. */
+const RERUN = /\bre-?run\b|\brun the failing tests again\b/i;
+const RERAN = /\bre-?ran\b/i;
+
+/**
+ * The instruction the machine answers with: the stop's first option (else the table's) that does not repeat what already failed, an option it already
+ * answered this stop with, or a re-run after the re-runs stayed red. Null when every one does: then a person decides. An empty string is a plain retry.
+ */
+export function pickSuggestion(facts: StopFacts, used: readonly string[]): string | null {
+  const given = strings(facts.requested.options);
+  const table = STOPS[stopKindOf(facts)].suggest;
+  const candidates = [...new Set(given.length > 0 ? given : [table])];
+  const done = new Set(used.map(normalise));
+  const reran = strings(facts.requested.tried).some((t) => RERAN.test(t));
+  const fresh = candidates.filter((c) => !done.has(normalise(c)) && !(reran && RERUN.test(c)));
+  if (fresh.length > 0) return fresh[0]!;
+  return candidates.length === 0 || (candidates.length === 1 && candidates[0] === "" && done.size === 0) ? "" : null;
 }
 
 /** The instruction the machine answers with: the stop's own first option, else the table's for its kind. */
@@ -215,6 +242,8 @@ export function suggestionOf(facts: StopFacts): string {
 }
 
 const FAULTS: ReadonlySet<string> = new Set(["change", "base", "environment", "harness", "unknown"]);
+/** The reasons of stops the machine itself caused, for stops that name no fault of their own. */
+const HARNESS_REASONS: readonly RegExp[] = [/^could not revert verifying's tests/i, /^stage loop crashed/i];
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.trim() !== "") : []);
 
 /** The contract's fields for a stop: what it gave, completed from the table. Never touches anything else in the gate's payload. */
@@ -227,7 +256,8 @@ export function explainGate(facts: StopFacts): Pick<GatePayload, "reason" | "opt
   if (reason === "") reason = `The card stopped${facts.resumeTo ? ` at ${facts.resumeTo}` : ""}.`;
   const given = strings(facts.requested.options);
   const options = given.length > 0 ? given : stop.auto !== null && personReason(facts, kind) === null ? [`${stop.suggest}${kind === "merge_conflict" && conflicts.length > 0 ? `. Conflicting files: ${conflicts.join(", ")}` : ""}`] : [];
-  const fault = typeof facts.requested.fault === "string" && FAULTS.has(facts.requested.fault) ? (facts.requested.fault as GateFault) : stop.fault;
+  const stated = typeof facts.requested.fault === "string" && FAULTS.has(facts.requested.fault) ? (facts.requested.fault as GateFault) : null;
+  const fault: GateFault = stated && stated !== "unknown" ? stated : HARNESS_REASONS.some((r) => r.test(reason)) ? "harness" : (stated ?? stop.fault);
   const failures = Array.isArray(facts.requested.failures) ? (facts.requested.failures as Array<{ line?: unknown }>) : [];
   const lastFailure = failures.length > 0 ? str(failures[failures.length - 1]?.line) : "";
   const failing = str(facts.requested.failing) || lastFailure;
@@ -235,17 +265,19 @@ export function explainGate(facts: StopFacts): Pick<GatePayload, "reason" | "opt
   return { reason, options, fault, ...(failing ? { failing } : {}), ...(tried.length > 0 ? { tried } : {}) };
 }
 
-/** The automatic answers a card already had: the escalated gates the machine itself approved, in all and by the signature of the stop they answered. */
-export function machineAnswers(approvals: ReadonlyArray<{ kind: string; decision: string | null; response: Record<string, unknown> | null }>): { total: number; bySignature: Map<string, number> } {
+/** The automatic answers a card already had: the escalated gates the machine itself approved, in all, by the signature of the stop they answered, and the suggestions given for each. */
+export function machineAnswers(approvals: ReadonlyArray<{ kind: string; decision: string | null; response: Record<string, unknown> | null }>): { total: number; bySignature: Map<string, number>; suggestions: Map<string, string[]> } {
   const bySignature = new Map<string, number>();
+  const suggestions = new Map<string, string[]>();
   let total = 0;
   for (const a of approvals) {
     if (a.kind !== "escalated" || a.decision !== "approved" || a.response?.by !== "machine") continue;
     total += 1;
     const signature = typeof a.response.signature === "string" ? a.response.signature : "";
     bySignature.set(signature, (bySignature.get(signature) ?? 0) + 1);
+    if (typeof a.response.suggestion === "string") suggestions.set(signature, [...(suggestions.get(signature) ?? []), a.response.suggestion]);
   }
-  return { total, bySignature };
+  return { total, bySignature, suggestions };
 }
 
 /** A person asked to hold a gate that is not open, or that is not an escalation. */
@@ -287,6 +319,7 @@ export function openGate(input: { facts: StopFacts; config: GateClock; approvals
   const requested = { ...input.facts.requested, ...explained };
   const facts: StopFacts = { ...input.facts, requested };
   const history = machineAnswers(input.approvals);
-  const planned = autoPlan({ facts, openedAt: input.now, config: clockOf(input.config), sameStop: history.bySignature.get(stopSignature(facts)) ?? 0, onCard: history.total, held: false });
+  const signature = stopSignature(facts);
+  const planned = autoPlan({ facts, openedAt: input.now, config: clockOf(input.config), sameStop: history.bySignature.get(signature) ?? 0, onCard: history.total, held: false, used: history.suggestions.get(signature) ?? [] });
   return { requested: { ...requested, ...("auto" in planned ? { auto: planned.auto } : { auto: null, autoOff: planned.autoOff }) }, reason: explained.reason ?? input.facts.reason };
 }

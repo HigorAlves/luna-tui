@@ -68,6 +68,22 @@ describe("taskDiff", () => {
     expect(await taskDiff(viaRepo.exec, "/wt", "/repo")).toEqual({ base, head, files: [] });
   });
 
+  it("uses the repository's default branch as origin has it, before main or the repository's own HEAD, so a base merged in is not counted as the card's work", async () => {
+    // The card has no recorded base and origin/HEAD is not set, but the card's repository holds origin/develop (the fetch of a merge or push
+    // brought it). The repository's own HEAD is a stale checkout: diffing against it counts every commit the branch merged in from develop.
+    const git = fakeGit({
+      "rev-parse HEAD": ok(head),
+      "symbolic-ref --quiet refs/remotes/origin/HEAD": failed,
+      "symbolic-ref --quiet --short HEAD": ok("develop\n"),
+      "rev-parse --verify --quiet refs/remotes/origin/develop^{commit}": ok("dddd\n"),
+      "merge-base HEAD origin/develop": ok(base),
+      [`diff -M --numstat ${base} HEAD`]: ok("5\t1\tsrc/a.ts\n"),
+      [`diff -M --name-status ${base} HEAD`]: ok("M\tsrc/a.ts\n"),
+    });
+    expect(await taskDiff(git.exec, "/wt", "/repo")).toEqual({ base, head, files: [{ path: "src/a.ts", status: "M", added: 5, removed: 1 }] });
+    expect(git.calls.some((c) => c.startsWith("fetch"))).toBe(false);
+  });
+
   it("adds the one file's patch when asked for it", async () => {
     const patch = "diff --git a/src/a.ts b/src/a.ts\n@@ -1 +1 @@\n-a\n+b\n";
     const git = fakeGit({

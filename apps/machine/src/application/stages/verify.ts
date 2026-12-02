@@ -5,10 +5,12 @@ import { FACTORY_DEFAULTS, type CheckSpec, type FactoryConfig, type CoverageSumm
 import { approvedPlan, sizeLinesOf } from "../../domain/stage-input.ts";
 import { appendFile, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
-import { alsoOnBase } from "./sweep-baseline.ts";
+import { secondOpinionNote, secondOpinionOf } from "../../domain/second-opinion.ts";
+import { alsoOnBase, failingLinesOnlyIn } from "./sweep-baseline.ts";
+import { rerunFailingFiles } from "./flaky-rerun.ts";
 import { seconds } from "./sweep.ts";
 import { baseAnswerStore } from "../../adapters/fs/base-answer-store.ts";
-import { type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "../../domain/base-answers.ts";
+import { BASE_OUTPUT_CAP, type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "../../domain/base-answers.ts";
 
 import { branchBase, branchDiffStat, changedPaths as hostChangedPaths, diffText, gitIdentity as hostGitIdentity, headCommit } from "../../adapters/git/worktree.ts";
 import { type Early, STEADY_GRACE_MS, type SteadyRun, startSteady } from "./verify-steady.ts";
@@ -135,10 +137,6 @@ interface CheckReport {
 export type { BaseAnswer };
 const SHA = /^[0-9a-f]{40,64}$/;
 const BASE_CHECK_TIMEOUT_MS = 15 * MINUTE;
-/** How many times failing files the change does not touch run again, alone, before they are blamed on anyone. */
-const UNTOUCHED_RERUNS = 2;
-/** How much of a failing base run is kept to compare against: the end of it, where runners print what failed. */
-const BASE_OUTPUT_CAP = 200_000;
 /** A test file without the turbo package `failingTestFiles` put before it. */
 const unqualified = (file: string): string => file.replace(/^@?[\w.-]+(?:\/[\w.-]+)?:/, "");
 /** How much code finding_classify gets around each finding. */
@@ -226,7 +224,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       return [];
     }
   };
-  const verify = async (context: StageContext, state: { radius: string[]; image?: string; /** The card's own folder, when the stage runs in a clone of it. */ card?: string; /** Set when steady checks run beside the review: removes their clone and stops them, whatever way the stage ends. */ cleanup?: () => Promise<void> }): Promise<StageResult> => {
+  const verify = async (context: StageContext, state: { radius: string[]; image?: string; /** The commit the review's clone was made at. */ freshCommit?: string; /** The card's own folder, when the stage runs in a clone of it. */ card?: string; /** Set when steady checks run beside the review: removes their clone and stops them, whatever way the stage ends. */ cleanup?: () => Promise<void> }): Promise<StageResult> => {
     const { task, signal } = context;
     // No worktree means implementing was stubbed (agents off): behave like the stub, not an escalation.
     if (!task.worktreePath) return { outcome: "pass", detail: { note: "no worktree; implementer was stubbed" } };
@@ -321,6 +319,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     // Step A: the review, before anything of the suite runs (when agents are on).
     let pack: StageResult | null = null;
     let reviewed: Finding[] = [];
+    let opinionFinding: Finding[] = [];
     let classification: Record<string, unknown> = {};
     // The checks that read only the code (lint, types, format) start in a clean clone and a container of their own once the reviewer's container runs, and
     // their answers are used when the review ends with the clone's head where it was; the test checks stay after the review (verify-steady.ts).
@@ -368,6 +367,11 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     if (deps.runPack) {
       pack = await deps.runPack(reviewContext, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}) });
       if (signal.aborted) return aborted();
+      // Whether a second reviewer read the change, and how much of it: said on the report whichever way the stage ends.
+      const opinion = secondOpinionOf(pack.detail?.helpers);
+      if (opinion) classification = { secondOpinion: opinion };
+      const note = secondOpinionNote(opinion);
+      if (note) opinionFinding = [normaliseFinding({ path: "", line: 0, start_line: null, severity: "nit", category: "tests", title: note.title, body: note.body, suggestion_code: null, confidence: 1 })];
       // A deliberate escalation is the pack's own answer, verbatim: it has no findings to compute a verdict from.
       if (pack.outcome === "escalated") return { ...pack, detail: { ...pack.detail, step: "review" } };
       const answer = answerOf(pack.detail);
@@ -380,7 +384,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
         if (compliance) {
           pack = { ...pack, usage: addUsage(pack.usage, compliance.usage) };
           reviewed = mergeDuplicateFindings([...reviewed, ...compliance.findings.map(normaliseFinding)]);
-          classification = { compliance: { regimesRun: compliance.regimesRun, summary: compliance.summary, findings: compliance.findings.length, notes: compliance.notes } };
+          classification = { ...classification, compliance: { regimesRun: compliance.regimesRun, summary: compliance.summary, findings: compliance.findings.length, notes: compliance.notes } };
         }
       }
       // A locked test the repo's formatter reflowed says what it said, and lint requires the reflow: the review is no place to ask for it back
@@ -406,12 +410,15 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     // The steady checks' answers, when they finished and the review left its clone's head where the checks' clone was made: a reviewer that committed
     // tests has them linted too, in its own clone, as before.
     let reuse = new Map<string, Early>();
+    /** The steady checks' answers on the card's own commit, when the reviewer committed on top of it: what the card's code answers without the reviewer's. */
+    let cardsOwn = new Map<string, Early>();
     if (steady) {
       steady.go();
       const done = await steady.result();
       if (signal.aborted) return aborted();
       const head = await (deps.headOf ?? headCommit)(cwd).catch(() => null);
       if (done && head && head === done.commit) reuse = done.early;
+      else if (done && head && done.commit === state.freshCommit) cardsOwn = done.early;
     }
 
     const log: string[] = [];
@@ -496,6 +503,40 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     const transcriptPath = join(runDir, "checks.log");
     await writeFile(transcriptPath, log.join("\n") || "no checks detected\n");
 
+    // A steady check (lint, types, format) that fails only for what the reviewer committed is the reviewer's, not the change's: its file is not on the
+    // branch, so Build could neither see nor fix it (a finished card went back to Build for a test the reviewer had left unformatted). The card's own
+    // answer stands in its place, and the reviewer's commit stays off the branch. A test check is never read this way: a reviewer's failing test is a finding.
+    const reviewersOwn: Array<{ name: string; lines: string[] }> = [];
+    for (const r of reports) {
+      const attempt = attempts.get(r.name ?? "");
+      const own = cardsOwn.get(r.name ?? "");
+      if (r.ok !== false || !attempt || attempt.timedOut || !own) continue;
+      const text = `${own.result.stdout}${own.result.stderr ? `\n${own.result.stderr}` : ""}`;
+      const lines = failingLinesOnlyIn(attempt.text, [text]);
+      if (own.result.code !== 0 && lines.length === 0) continue;
+      reviewersOwn.push({ name: r.name ?? "", lines });
+      r.ok = own.result.code === 0;
+      r.tail = tailOf(text);
+      r.ms = own.ms;
+      attempts.set(r.name ?? "", { ...attempt, text, ms: own.ms });
+    }
+    if (reviewersOwn.length > 0) await appendFile(transcriptPath, `\n--- the reviewer's own ---\n${reviewersOwn.map((o) => `${o.name}: failed on what the reviewer committed, so the card's own answer is used: ${o.lines.join("; ")}`).join("\n")}\n`).catch(() => {});
+    const reviewersNote = reviewersOwn.length > 0 ? { reviewerTests: { leftOut: true, checks: reviewersOwn.map((o) => o.name), lines: reviewersOwn.flatMap((o) => o.lines) } } : {};
+    // Said on a passing report only: a card that fails for its own code goes back to Build with what Build can fix.
+    const reviewersFinding: Finding[] = reviewersOwn.length === 0 ? [] : [
+        normaliseFinding({
+          path: "",
+          line: 0,
+          start_line: null,
+          severity: "nit",
+          category: "tests",
+          title: `the reviewer's own tests fail ${reviewersOwn.map((o) => o.name).join(", ")}, so they were left out of the branch`,
+          body: reviewersOwn.flatMap((o) => o.lines).join("\n"),
+          suggestion_code: null,
+          confidence: 1,
+        }),
+      ];
+
     let failed = reports.filter((r) => r.ok === false);
     // A failing check is asked again on the base. What fails there too is not the change's: it is the environment's (a service the container
     // lacks, the user it runs as) or the base's own. Only what passes on the base and fails here goes back to Build.
@@ -514,35 +555,33 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     for (const r of failed) {
       const attempt = attempts.get(r.name ?? "");
       if (!attempt || attempt.timedOut) continue;
-      const files = failingTestFiles(attempt.text);
-      const narrowed = narrowedArgv(attempt.argv, files);
-      if (!narrowed) continue;
-      const folder = selectedChecks.find((c) => c.name === r.name)?.cwd;
-      const outsideChange = files.every((f) => !touchesChange(f, reach, folder));
-      const most = outsideChange ? UNTOUCHED_RERUNS : 1;
-      let passedOn = 0;
-      let ran = 0;
-      for (; ran < most && passedOn === 0; ran++) {
-        let again: ExecResult;
-        try {
-          again = await checkExec(narrowed[0]!, narrowed.slice(1), {
-            cwd,
-            signal,
-            timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
-            env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }),
-            services,
-            ...(task.repoPath ? { repoPath: task.repoPath } : {}),
-            trust: trustOf(task),
-            ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
-            ...(state.image ? { image: state.image } : {}),
-          });
-        } catch {
-          if (signal.aborted) return aborted();
-          break;
-        }
-        if (signal.aborted) return aborted();
-        if (again.code === 0) passedOn = ran + 1;
-      }
+      const rerun = await rerunFailingFiles({
+        text: attempt.text,
+        argv: attempt.argv,
+        reach,
+        folder: selectedChecks.find((c) => c.name === r.name)?.cwd,
+        run: async (narrowed) => {
+          try {
+            const again = await checkExec(narrowed[0]!, narrowed.slice(1), {
+              cwd,
+              signal,
+              timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
+              env: checkEnv(process.env, { ...identityEnv, HARDNESS_STAGE: "verifying" }),
+              services,
+              ...(task.repoPath ? { repoPath: task.repoPath } : {}),
+              trust: trustOf(task),
+              ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
+              ...(state.image ? { image: state.image } : {}),
+            });
+            return signal.aborted ? null : again.code;
+          } catch {
+            return null;
+          }
+        },
+      });
+      if (signal.aborted) return aborted();
+      if (!rerun) continue;
+      const { files, passedOn, ran, most, outsideChange } = rerun;
       if (passedOn > 0) {
         flaky.push({ name: r.name ?? "", tests: files, reruns: passedOn, outsideChange });
         baseLog.push(`${r.name}: ${files.join(", ")} passed on run ${passedOn} of ${most} when run again on the change${outsideChange ? " (files the change does not touch)" : ""}, so it is a flake, not the change's`);
@@ -637,6 +676,9 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
                   redOnBase.push({ name: r.name ?? "", tests: files });
                   break;
                 }
+                // What Build must look at first: on a base with many failing lines, the one that is new can be outside the kept end of the output.
+                const mine = files.length === 0 ? failingLinesOnlyIn(attempt.text, seen) : [];
+                if (mine.length > 0) r.tail = `Only on this change, not on the base:\n${mine.slice(0, 20).join("\n")}\n\n${tailOf(attempt.text)}`;
                 baseLog.push(`base ${commit.slice(0, 8)}: ${r.name} failed there too, but not on every line or test file the change failed on, so it stays the change's`);
               }
             }
@@ -651,7 +693,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     // What fails on the base the same way is the repository's own: Verify goes on to its review and says so (the user's call, DISC-53), as the
     // regression sweep does. Only a failure the change alone has goes back to Build.
     if (baseLog.length > 0) await appendFile(transcriptPath, `\n--- asked again (on the change, on the base) ---\n${baseLog.join("\n")}\n`).catch(() => {});
-    const baseNote = { ...(redOnBase.length > 0 ? { redOnBase, base: baseSha } : {}), ...(flaky.length > 0 ? { flaky } : {}) };
+    const baseNote = { ...reviewersNote, ...(redOnBase.length > 0 ? { redOnBase, base: baseSha } : {}), ...(flaky.length > 0 ? { flaky } : {}) };
     // A check the budget ran out on says nothing about the change: it is not Build's to fix. When nothing else failed, a person decides
     // (more time, fewer checks); otherwise only the real failures go back, and these are noted.
     const notRun = failed.filter((r) => attempts.get(r.name ?? "")?.timedOut).map((r) => r.name ?? "");
@@ -710,7 +752,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
           error: `\`${failed[0]!.cmd}\` failed:\n${(failed[0]!.tail ?? "").slice(-4000)}`,
           findings,
           checks: reports,
-          ...(redOnBase.length > 0 ? { redOnBase, base: baseSha } : {}),
+          ...baseNote,
+          ...(classification.secondOpinion ? { secondOpinion: classification.secondOpinion } : {}),
           ...notRunNote,
           ...(tie && tie.proof.length > 0 ? { results: tie.results } : {}),
           ...proofNote,
@@ -775,7 +818,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     // The review's results with the machine-proved ones tied to their checks: the verdict below reads these.
     const tiedPack = tie && tie.proof.length > 0 ? { ...pack, detail: { ...pack.detail, answer: { ...answerOf(pack.detail), results: tie.results } } } : pack;
-    return assemble(tiedPack, [...reviewed, ...coverageFindings, ...(tie?.findings ?? [])], { checks: reports, ...coverageDetail, ...classification, ...noTestsNote, ...baseNote, ...proofNote });
+    return assemble(tiedPack, [...reviewed, ...reviewersFinding, ...opinionFinding, ...coverageFindings, ...(tie?.findings ?? [])], { checks: reports, ...coverageDetail, ...classification, ...noTestsNote, ...baseNote, ...proofNote });
   };
   /** One should_fix finding when the counted diff is over `size.hard_limit_loc`, unless an approved plan gate carries `keepWhole` (a person's recorded override). */
   const sizeFinding = async (context: StageContext, worktreePath: string | null | undefined, repoPath: string | null): Promise<Finding | null> => {
@@ -789,7 +832,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
   };
   return async (context) => {
     const { task } = context;
-    const state: { radius: string[]; image?: string; card?: string; cleanup?: () => Promise<void> } = { radius: [], ...(task.worktreePath ? { card: task.worktreePath } : {}) };
+    const state: { radius: string[]; image?: string; card?: string; cleanup?: () => Promise<void>; freshCommit?: string } = { radius: [], ...(task.worktreePath ? { card: task.worktreePath } : {}) };
     // The repository's image is chosen once here: the environment compared below, the checks and the review run in this one, so what is recorded
     // is what ran even when a floating base moves meanwhile. One that cannot be built is an environment problem with the reason.
     if (deps.imageOf && task.repoPath) {
@@ -805,6 +848,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     const cloning = Date.now();
     const fresh = deps.fresh && task.worktreePath && task.branch ? await deps.fresh.make(task.worktreePath, task.branch, context.runId, context.resume ? { reuse: true } : undefined) : null;
     const cloneMs = Math.max(0, Date.now() - cloning);
+    if (fresh) state.freshCommit = fresh.commit;
     // Whatever the stage reads and runs is the fresh clone's; the card's folder is only touched to take a fast-forward back.
     const inFresh: StageContext = fresh ? { ...context, task: { ...task, worktreePath: fresh.path } } : context;
     // The environment Verify has, against the one Build recorded: a lockfile that differs at the same commit is a blocker. A different image is a note.
@@ -834,7 +878,8 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       // The fresh folder is never the task's workspace.
       const { workspace: _fresh, ...rest } = result;
       result = { ...rest, detail: { ...result.detail, freshClone: { commit: fresh.commit, ms: cloneMs }, ...(envReproduction ? { envReproduction } : {}) } };
-      if (result.outcome === "pass") {
+      // What the reviewer committed stays off the branch when it fails a check the card's own code passes.
+      if (result.outcome === "pass" && !result.detail?.reviewerTests) {
         const back = await deps.fresh!.bringBack(task.worktreePath!, fresh.path, task.branch!, fresh.commit);
         if (!back.ok) result = { ...result, outcome: "fail", detail: { ...result.detail, error: `what the verifying stage added could not be brought back: ${back.reason ?? "unknown"}` } };
       }

@@ -439,6 +439,7 @@ export class PackRuns implements PackRunsPort {
         model: usage.model,
         turns: usage.turns,
         costUsd: usage.costUsd,
+        tokens: usage.tokens ?? null,
         durationMs: usage.durationMs,
         info,
         // A transcript holds the model's own text (the draft reply to a DM) and a client's context: only the machine's own call, and

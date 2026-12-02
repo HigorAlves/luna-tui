@@ -657,9 +657,9 @@ describe("PR task routes", () => {
     expect(transition(at("shipping", { route: "review" }), fail)).toMatchObject({ state: "escalated", resumeTo: "shipping" });
   });
 
-  it("address: addressing, checks, push, then ci_watch closes on green and loops like ci_fix on red", () => {
-    const steps = play(at("draft", { route: "address" }), [{ type: "start" }, pass, pass, pass, pass]);
-    expect(steps.map((s) => s.state)).toEqual(["addressing", "verifying", "delivering", "ci_watch", "pr_watch"]);
+  it("address: one answering round (it checks, pushes and replies itself), then ci_watch closes on green and loops like ci_fix on red", () => {
+    const steps = play(at("draft", { route: "address" }), [{ type: "start" }, pass, pass]);
+    expect(steps.map((s) => s.state)).toEqual(["addressing", "ci_watch", "pr_watch"]);
     const red = play(at("ci_watch", { route: "address" }), [fail, pass, pass, pass, pass]);
     expect(red.map((s) => s.state)).toEqual(["implementing", "verifying", "delivering", "ci_watch", "pr_watch"]);
     expect(transition(at("addressing", { route: "address" }), fail)).toMatchObject({ state: "escalated", resumeTo: "addressing" });
@@ -680,6 +680,14 @@ describe("PR task routes", () => {
     expect(() => transition(at("reviewing"), pass)).toThrow(TransitionError);
     expect(transition(at("draft", { route: "review" }), { type: "start" }).state).toBe("reviewing");
     expect(() => transition(at("awaiting_approval", { route: "ci_fix" }), approved)).toThrow(TransitionError);
+  });
+});
+
+describe("restore: an archived card whose PR is open after all", () => {
+  it("goes back to its ship watch (a feature card) or to watching its PR (a PR card); nothing else is restored", () => {
+    expect(transition(at("archived"), { type: "restore" })).toMatchObject({ state: "awaiting_ship", effect: { kind: "run", stage: "awaiting_ship" } });
+    expect(transition(at("archived", { route: "address" }), { type: "restore" })).toMatchObject({ state: "pr_watch", effect: { kind: "move" } });
+    for (const state of ["awaiting_ship", "closed", "implementing"] as const) expect(() => transition(at(state), { type: "restore" })).toThrow(TransitionError);
   });
 });
 

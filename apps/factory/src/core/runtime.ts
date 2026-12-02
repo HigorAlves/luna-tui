@@ -46,6 +46,9 @@ export interface RunContext {
   /** Laminar inside the container (core/telemetry.ts): wraps query(), registers the AI SDK; off
    *  (NO_TELEMETRY) when the machine passed no key, and when a test builds the context without it. */
   telemetry?: FactoryTelemetry;
+  /** What to ask when the run reaches its turn cap with no answer: the runtime resumes it once, for a few turns and no tools, so what it read is not lost.
+   *  Only a helper has it, and only the Claude runtime can do it. */
+  closing?: string;
   /** Where the loop guard's question goes and its answer comes from (core/economy/session.ts). Without
    *  one the guard asks nothing and keeps its backstop. */
   judge?: JudgePort | null;

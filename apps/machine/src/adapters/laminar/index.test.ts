@@ -116,6 +116,42 @@ beforeEach(() => {
   failDatasets = false;
 });
 
+describe("what Laminar's own model charts and prices read", () => {
+  const run = (over: Record<string, unknown> = {}) => ({ kind: "stage" as const, pack: "implementing" as const, engine: null, sessionId: "t", taskId: "t", stage: "implementing" as const, attempt: 1, ...over });
+  const TOKENS = { input: 1_000, output: 500, cached: 2_000, cacheWrite5m: 100, cacheWrite1h: 50 };
+
+  it("a run that used a model is an LLM span with its model and its tokens, the cached ones counted in the input as Laminar expects", async () => {
+    for (const mode of ["metadata", "host"] as const) {
+      const telemetry = await createLaminarTelemetry({ ...options, mode }, fakeSdk());
+      await telemetry.run(run()).end({ outcome: "pass", model: "claude-sonnet-5-5", costUsd: 0.5, tokens: TOKENS, info: { runtime: "claude", modelId: "claude-sonnet-5-5", sdk: { name: "s", version: "1" }, fingerprint: "f" } as never });
+      expect(spans.at(-1)!.attributes).toMatchObject({
+        "lmnr.span.type": "LLM", "gen_ai.request.model": "claude-sonnet-5-5", "gen_ai.response.model": "claude-sonnet-5-5", "gen_ai.usage.cost": 0.5,
+        "gen_ai.usage.input_tokens": 3_000, "gen_ai.usage.output_tokens": 500, "gen_ai.usage.cache_read_input_tokens": 2_000, "gen_ai.usage.cache_creation_input_tokens": 150,
+      });
+    }
+  });
+
+  it("a run with no cost of its own sends its tokens and no cost, so Laminar prices it", async () => {
+    const telemetry = await createLaminarTelemetry({ ...options, mode: "host" }, fakeSdk());
+    await telemetry.run(run({ kind: "pack" })).end({ outcome: "pass", model: "gpt-6-luna-fast", costUsd: null, tokens: { input: 10, output: 2 } });
+    expect(spans.at(-1)!.attributes).toMatchObject({ "lmnr.span.type": "LLM", "gen_ai.usage.input_tokens": 10, "gen_ai.usage.output_tokens": 2, "gen_ai.usage.cache_read_input_tokens": 0 });
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("gen_ai.usage.cost");
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("gen_ai.usage.cache_creation_input_tokens");
+  });
+
+  it("stays a plain span with no model, in full mode (the container's own spans carry the calls) and for an eval case", async () => {
+    const host = await createLaminarTelemetry({ ...options, mode: "host" }, fakeSdk());
+    await host.run(run()).end({ outcome: "pass" });
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("lmnr.span.type");
+    await host.run(run({ kind: "eval" })).end({ outcome: "pass", model: "claude-haiku-5-5", costUsd: 0.1, tokens: TOKENS });
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("lmnr.span.type");
+    const full = await createLaminarTelemetry({ ...options, mode: "full" }, fakeSdk());
+    await full.run(run()).end({ outcome: "pass", model: "claude-sonnet-5-5", costUsd: 0.5, tokens: TOKENS });
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("lmnr.span.type");
+    expect(spans.at(-1)!.attributes).not.toHaveProperty("gen_ai.usage.input_tokens");
+  });
+});
+
 describe("createLaminarTelemetry", () => {
   it("initializes the SDK against the self-hosted address with no auto-instrumentation", async () => {
     const telemetry = await createLaminarTelemetry({ ...options, mode: "metadata" }, fakeSdk());

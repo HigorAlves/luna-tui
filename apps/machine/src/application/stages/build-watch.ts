@@ -14,7 +14,7 @@ import { scopeFacts as diffFacts } from "../../domain/scope-facts.ts";
 import { type Decide, judgeCheck } from "./check-decide.ts";
 import type { CardHit } from "../../domain/card-search.ts";
 import { looksLikeTestPath } from "../../domain/locked-files.ts";
-import { type AddedLine, type ScopeFacts, type ScopeLocks, addedLinesOf, formattingOnly, removedLinesOf, sanitizeFacts, scopeFacts } from "../../domain/scope.ts";
+import { type AddedLine, type ScopeFacts, type ScopeLocks, addedLinesOf, assertionsKept, formattingOnly, removedLinesOf, sanitizeFacts, scopeFacts } from "../../domain/scope.ts";
 
 /** The most a request file the container writes may hold: a request is a few lines of JSON. */
 export const MAX_MAILBOX_BYTES = 64 * 1024;
@@ -911,13 +911,18 @@ export function buildChecks(deps: BuildChecksDeps) {
     const isUnlocked = (path: string) => unlocked.has(path) || (/(^|\/)(__fixtures__|fixtures)\//.test(path) && unlockedDirs.some((dir) => path.startsWith(dir)));
     // A scenario test the repo's formatter reflowed says the same as before: it is not weakened (the tests step's file failed Biome).
     const reformatted = formattingOnly([...new Set([...(deps.scenarioTests ?? []).map((t) => t.file), ...(deps.protectedPaths ?? [])])], addedLines, removedLinesOf(diff));
-    const scenarioTests = (deps.scenarioTests ?? []).filter((t) => !isUnlocked(t.file) && !reformatted.has(t.file));
-    const protectedPaths = (deps.protectedPaths ?? []).filter((p) => !isUnlocked(p) && !reformatted.has(p));
+    // A scenario test edited without touching an assertion or a test case (a moved path, a renamed import) checks what it did: no test change is needed,
+    // and the scope check names it for the review (`adjusted`).
+    const adjusted = assertionsKept([...new Set([...(deps.scenarioTests ?? []).map((t) => t.file), ...(deps.protectedPaths ?? [])])].filter((p) => !isUnlocked(p) && !reformatted.has(p)), addedLines, removedLinesOf(diff));
+    const scenarioTests = (deps.scenarioTests ?? []).filter((t) => !isUnlocked(t.file) && !reformatted.has(t.file) && !adjusted.has(t.file));
+    const protectedPaths = (deps.protectedPaths ?? []).filter((p) => !isUnlocked(p) && !reformatted.has(p) && !adjusted.has(p));
     const raw = sanitizeFacts(scopeFacts({ nameStatus, addedLines, removedLines, ...(sets.length > 0 ? { locks, picked: deps.picked?.() ?? new Set<string>() } : {}), planned: deps.planned, declared, planPresent: deps.planPresent === true, ...(scenarioTests.length ? { scenarioTests } : {}), ...(protectedPaths.length ? { protectedPaths } : {}), ...(deps.inlineTests?.length ? { inlineTests: deps.inlineTests } : {}) }));
     // Read from the two trees, so it holds whatever merges lie between; a commit that cannot be read excuses nothing.
     const changedSince = deps.passedAt && (raw.undeclared.length || raw.removedTests.length) ? await deps.git.nameStatus(deps.passedAt, "HEAD").then((text) => new Set(text.split("\n").flatMap((l) => l.split("\t").slice(1)).filter(Boolean)), () => null) : null;
     const scoped = changedSince ? { ...raw, undeclared: raw.undeclared.filter((p) => changedSince.has(p)), removedTests: raw.removedTests.filter((p) => changedSince.has(p)) } : raw;
-    const facts = unlocked.size ? { ...scoped, removedTests: scoped.removedTests.filter((p) => !isUnlocked(p)) } : scoped;
+    // Approving a test's change is the declaration: a plan's steps need not name the file as well.
+    const unlockedFacts = unlocked.size ? { ...scoped, undeclared: scoped.undeclared.filter((p) => !isUnlocked(p)), removedTests: scoped.removedTests.filter((p) => !isUnlocked(p)) } : scoped;
+    const facts = adjusted.size ? { ...unlockedFacts, adjusted: [...adjusted] } : unlockedFacts;
     if (harness.size === 0) return facts;
     return { ...facts, removedTests: facts.removedTests.filter((p) => !harness.has(p)), undeclared: facts.undeclared.filter((p) => !harness.has(p)) };
   };

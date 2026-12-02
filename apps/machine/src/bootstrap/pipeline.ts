@@ -2,6 +2,8 @@
 import { ENTITY_NAMES, FACTORY_DEFAULTS, SlackSettings, patchSlackSettings } from "@hardness/contracts";
 import { removeRunNetwork } from "../adapters/docker/egress.ts";
 import { sweepRunSecrets } from "../adapters/docker/leftover-secrets.ts";
+import { basename, join } from "node:path";
+import { ensurePrClone } from "../adapters/git/clone.ts";
 import { commitsSince, headCommit, originSlugOf } from "../adapters/git/worktree.ts";
 import { parseSince } from "../adapters/http/metrics.ts";
 import { toEvent, toTask } from "../adapters/http/serialize.ts";
@@ -119,6 +121,20 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     // A ticket that has a repository belongs to its project: the one there is, or one made from the address.
     projectOf: (repo) => projectDirectory.projectOf(repo),
     economy,
+    // A card archived as closed whose PR GitHub says is open: the PR's own state (open, not merged), and its workspace made again at the PR's head.
+    restoreCard: {
+      prOpen: async (pr) => {
+        const slug = "slugOf" in pr ? pr.slugOf : await originSlugOf(pr.repoPath);
+        if (!slug) return false;
+        const state = await github.prMerged(slug, pr.number);
+        return state.state === "open" && !state.merged;
+      },
+      seed: async (task) => {
+        const path = join(config.worktreesDir, basename(task.repoPath!), task.branch!.replaceAll("/", "-"));
+        await ensurePrClone(task.repoPath!, task.branch!, path);
+        return { path, branch: task.branch! };
+      },
+    },
     proposer: factProposer,
     // A card that came from a ticket is split into child tickets, created only after a person approves the split gate (never by a clock or a retry).
     splitTickets: {

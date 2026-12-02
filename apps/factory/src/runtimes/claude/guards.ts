@@ -49,6 +49,15 @@ function asHook(callOf: (input: HookInput) => GuardedCall, ctx: GuardContext, on
   };
 }
 
+/** The SDK's own tool that carries a structured answer. */
+const ANSWER_TOOL = "StructuredOutput";
+
+/** The hooks of a run that may only answer now: every call but the answer itself is refused. The tool list stays as it was, so the session's cached prompt
+ *  still holds. */
+export function answerOnly(reason: string): HookCallbackMatcher[] {
+  return [{ hooks: [async (input) => ("tool_name" in input && input.tool_name === ANSWER_TOOL ? {} : deny(reason))] }];
+}
+
 /** The shell command of a Bash call, or "". */
 function commandOf(input: HookInput): string {
   const target = toolInput(input);

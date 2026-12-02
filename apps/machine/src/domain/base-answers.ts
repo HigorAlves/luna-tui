@@ -13,6 +13,9 @@ export interface BaseAnswer {
   steady?: boolean;
 }
 
+/** How much of a failing base run is kept to compare against: the end of it, where runners print what failed. */
+export const BASE_OUTPUT_CAP = 200_000;
+
 /** Where answers are kept: a `Map` does for a process, the machine's store for the disk. */
 export interface BaseAnswerCache {
   get(key: string): BaseAnswer | undefined | Promise<BaseAnswer | undefined>;
@@ -34,7 +37,10 @@ export const isSteadyCheck = (name: string, argv: readonly string[]): boolean =>
 export const stillFresh = (answer: BaseAnswer | undefined, now: number = Date.now()): answer is BaseAnswer =>
   !!answer && now - answer.at < (answer.steady ? STEADY_TTL_MS : answer.red ? RED_TTL_MS : GREEN_TTL_MS);
 
+/** Answers kept before this was part of the key hold Build's shortened tail in place of the output: they are asked again. */
+const FORMAT = "whole-output";
+
 /** One question put to a base: the commit, the image the checks run in, the check's name and command, and the test files it was narrowed to (none: the whole check). */
 export function baseAnswerKey(q: { commit: string; image?: string; name: string; command: string; files: readonly string[] }): string {
-  return [q.commit, q.image ?? "", q.name, q.command, q.files.length > 0 ? "files" : "whole", [...q.files].sort().join(",")].join("\0");
+  return [q.commit, q.image ?? "", q.name, q.command, q.files.length > 0 ? "files" : "whole", [...q.files].sort().join(","), FORMAT].join("\0");
 }

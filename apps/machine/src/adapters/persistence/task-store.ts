@@ -258,14 +258,16 @@ export class PgTaskStore implements TaskStore {
   }
 
   async deleteTask(id: string): Promise<number> {
-    await this.db.transaction(async (tx) => {
+    return this.db.transaction(async (tx) => {
       // The row first, then what hangs on it: its comments and subtasks leave their own deletions in the stream.
       await tx.query("select 1 from tasks where id = $1 for update", [id]);
       await deleteChildren(tx as Tx, id, this.changes);
       await tx.getRepository(TaskEntity).delete({ id });
+      // The ticket the card was made from is free again: it reads as not assessed yet, and a new card can be made from it.
+      await tx.query("update tickets set card_id = null, card_claimed_at = null, machine_status = null, updated_at = now() where card_id = $1", [id]);
+      const [row] = (await tx.query("select seq from task_tombstones where id = $1", [id])) as { seq: string }[];
+      return Number(row?.seq ?? 0);
     });
-    const [row] = (await this.db.query("select seq from task_tombstones where id = $1", [id])) as { seq: string }[];
-    return Number(row?.seq ?? 0);
   }
 
   async changesSince(since: number, sourceKind: string | null = null): Promise<StreamChange[]> {
