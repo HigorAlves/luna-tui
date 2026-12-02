@@ -66,7 +66,7 @@ describe("GET /tasks/:id/pr", () => {
   it("reads the live facts, lightly: no thread, no review and no file, and a branch lookup only for a task with no pull request", async () => {
     const { desk, calls } = spyDesk(async () => ({ state: "merged", facts }));
     const w = await world(desk);
-    expect(await w.pr()).toEqual({ pr: null, problems: [] });
+    expect(await w.pr()).toEqual({ pr: null, at: null, problems: [] });
     expect(calls).toEqual(["lookup"]);
     await w.opened(7);
     const answer = await w.pr();
@@ -79,7 +79,7 @@ describe("GET /tasks/:id/pr", () => {
   it("is null and a pr_unreadable problem when GitHub fails", async () => {
     const failing = await world(spyDesk(async () => Promise.reject(new Error("GitHub is down"))).desk);
     await failing.opened(7);
-    expect(await failing.pr()).toEqual({ pr: null, problems: [{ code: "pr_unreadable", message: "the pull request could not be read: GitHub is down" }] });
+    expect(await failing.pr()).toEqual({ pr: null, at: null, problems: [{ code: "pr_unreadable", message: "the pull request could not be read: GitHub is down" }] });
   });
 
   it("is 404 for a task that is not there", async () => {

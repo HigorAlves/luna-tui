@@ -133,8 +133,16 @@ export const runFacts = (info: RunInfo | null | undefined): RunFacts =>
 /** The longest an error text is kept on a run and in its finish row. */
 export const RUN_ERROR_MAX = 2000;
 
-/** An error's text as a run keeps it: no NUL (Postgres refuses one in text and jsonb), cut at `RUN_ERROR_MAX`. The same line goes to the run and to its `stage.finished` row. */
-export const runErrorText = (text: string): string => text.replaceAll("\u0000", "").slice(0, RUN_ERROR_MAX);
+/** Text Postgres takes in text and jsonb: no NUL, and no half of a surrogate pair (it would not survive as UTF-8). */
+export const wellFormedText = (text: string): string => text.replaceAll("\u0000", "").replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd");
+
+/** An error's text as a run keeps it: well formed, no NUL (Postgres refuses one in text and jsonb), cut at `RUN_ERROR_MAX` characters and never inside a pair. The same line goes to the run and to its `stage.finished` row. */
+export const runErrorText = (text: string): string => {
+  const clean = wellFormedText(text);
+  const cut = clean.slice(0, RUN_ERROR_MAX);
+  // Never inside a surrogate pair: a cut that leaves a high half alone drops it.
+  return /[\ud800-\udbff]$/.test(cut) && clean.length > cut.length ? cut.slice(0, -1) : cut;
+};
 
 export interface EventRow {
   /** bigint, returned by pg as a string. */

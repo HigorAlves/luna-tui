@@ -77,6 +77,7 @@ describe("the live pull request of a task", () => {
   it("has the contract's words for the light facts, and the ship watch's auto merge and fix rounds", async () => {
     const r = reader();
     expect(await live(r).read(base({ ship }))).toEqual({
+      at: new Date(0).toISOString(),
       pr: {
         repo: "acme/app", number: 7, url: "https://github.com/acme/app/pull/7", state: "open", draft: false, headRef: "luna/14", baseRef: "main",
         checks: { state: "failing", passed: 3, total: 5, failed: ["unit", "lint"] },
@@ -90,6 +91,14 @@ describe("the live pull request of a task", () => {
     const r = reader({ state: "merged" });
     const answer = await live(r).read(base({ events: [opened(7)] }));
     expect(answer.pr).toMatchObject({ state: "merged", autoMerge: null, fixRounds: null });
+  });
+
+  it("says nothing of age for facts it has just read or still holds fresh, and when they are from", async () => {
+    const clock = { at: 5000 };
+    const l = live(reader(), {}, clock);
+    expect(await l.read(base({ ship }))).toMatchObject({ at: new Date(5000).toISOString(), problems: [] });
+    clock.at = 20_000;
+    expect(await l.read(base({ ship }))).toMatchObject({ at: new Date(5000).toISOString(), problems: [] });
   });
 
   it("asks GitHub once for a pull request read again within the minute, and again after the open one's 45 s", async () => {
@@ -153,12 +162,16 @@ describe("the live pull request of a task", () => {
     expect((await l.read(base({ ship }))).pr?.number).toBe(7);
     clock.at = 100_000;
     current = hung;
-    expect((await l.read(base({ ship }))).pr?.number).toBe(7);
+    const stale = await l.read(base({ ship }));
+    expect(stale.pr?.number).toBe(7);
+    // It says it is the old one, and when its facts are from.
+    expect(stale.at).toBe(new Date(0).toISOString());
+    expect(stale.problems).toEqual([{ code: "pr_stale", message: expect.stringContaining("last read") }]);
     clock.at = 200_000;
     current = failing;
-    expect((await l.read(base({ ship }))).pr?.number).toBe(7);
+    expect((await l.read(base({ ship }))).problems).toMatchObject([{ code: "pr_stale" }]);
     const fresh = await live(failing).read(base({ ship }));
-    expect(fresh).toEqual({ pr: null, problems: [{ code: "pr_unreadable", message: "the pull request could not be read: rate limited" }] });
+    expect(fresh).toEqual({ pr: null, at: null, problems: [{ code: "pr_unreadable", message: "the pull request could not be read: rate limited" }] });
   });
 
   it("frees its place after a read that never answers, so a hung GitHub does not stop the others", async () => {
@@ -170,7 +183,7 @@ describe("the live pull request of a task", () => {
   });
 
   it("is null, with no problem, for a task with none; and a problem on a machine with no GitHub connection that knows one", async () => {
-    expect(await live(reader()).read(base())).toEqual({ pr: null, problems: [] });
+    expect(await live(reader()).read(base())).toEqual({ pr: null, at: null, problems: [] });
     expect(await live(undefined).read(base({ ship }))).toMatchObject({ pr: null, problems: [{ code: "pr_unreadable" }] });
   });
 

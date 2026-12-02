@@ -94,24 +94,26 @@ export class LivePr {
   }
 
   async read(facts: TaskPrFacts): Promise<TaskPrView> {
-    const problem = (message: string): TaskPrView => ({ pr: null, problems: [{ code: "pr_unreadable", message }] as TaskProblem[] });
+    const problem = (message: string): TaskPrView => ({ pr: null, at: null, problems: [{ code: "pr_unreadable", message }] as TaskProblem[] });
+    const iso = (ms: number) => new Date(ms).toISOString();
     // The whole answer takes `timeoutMs`, the branch lookup and the read together.
     const started = Date.now();
     const left = () => Math.max(1, this.o.timeoutMs - (Date.now() - started));
     let ref: { repo: string; number: number } | null = localPr(facts);
     try {
       if (!ref) ref = await this.byBranch(facts, left);
-      if (!ref) return { pr: null, problems: [] };
+      if (!ref) return { pr: null, at: null, problems: [] };
       if (!this.reader) return problem(`this machine cannot read ${ref.repo}#${ref.number}: it has no GitHub connection`);
       const key = `${ref.repo}#${ref.number}`;
       const have = this.held.get(key);
       const withShip = (light: Light): TaskPr => ({ ...light, autoMerge: facts.ship ? facts.ship.autoMerge.allowed : null, fixRounds: facts.ship ? facts.ship.fixRounds : null });
-      if (have && this.o.now() - have.at < (have.value.state === "open" ? this.o.openTtlMs : this.o.doneTtlMs)) return { pr: withShip(have.value), problems: [] };
+      if (have && this.o.now() - have.at < (have.value.state === "open" ? this.o.openTtlMs : this.o.doneTtlMs)) return { pr: withShip(have.value), at: iso(have.at), problems: [] };
       try {
-        return { pr: withShip(await timed(this.load(key, ref.repo, ref.number), left(), "GitHub did not answer in time")), problems: [] };
+        const light = await timed(this.load(key, ref.repo, ref.number), left(), "GitHub did not answer in time");
+        return { pr: withShip(light), at: iso(this.held.get(key)?.at ?? this.o.now()), problems: [] };
       } catch (error) {
-        // The last thing it knew is better than nothing.
-        if (have) return { pr: withShip(have.value), problems: [] };
+        // The last thing it knew is better than nothing, and it says it is old.
+        if (have) return { pr: withShip(have.value), at: iso(have.at), problems: [{ code: "pr_stale", message: `GitHub did not answer: these are the facts as last read at ${iso(have.at)}` }] };
         throw error;
       }
     } catch (error) {

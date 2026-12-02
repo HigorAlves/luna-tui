@@ -672,6 +672,8 @@ export interface TaskPrRef {
 /** `GET /tasks/:id/pr`: the live facts of the task's pull request (merged and closed ones too), or null and a problem. */
 export interface TaskPrView {
   pr: TaskPr | null;
+  /** When the facts were read (ISO); null with no pull request. A `pr_stale` problem says it is an older read than the one asked for. */
+  at: string | null;
   problems: TaskProblem[];
 }
 

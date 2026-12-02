@@ -200,7 +200,7 @@ expectSame<Same<z.infer<typeof TaskEngineSchema>, TaskEngine>>();
 export const TaskProblemSchema = z.object({ code: z.string(), message: z.string() }).openapi("TaskProblem");
 expectSame<Same<z.infer<typeof TaskProblemSchema>, TaskProblem>>();
 
-export const TaskPrViewSchema = z.object({ pr: TaskPrSchema.nullable(), problems: z.array(TaskProblemSchema) }).openapi("TaskPrView");
+export const TaskPrViewSchema = z.object({ pr: TaskPrSchema.nullable(), at: z.string().nullable(), problems: z.array(TaskProblemSchema) }).openapi("TaskPrView");
 expectSame<Same<z.infer<typeof TaskPrViewSchema>, TaskPrView>>();
 
 export const taskPrRoute = createRoute({
@@ -211,7 +211,7 @@ export const taskPrRoute = createRoute({
   summary: "A task's pull request, live",
   description:
     "The facts of the task's pull request as GitHub says them now (merged and closed ones too), read lightly (its facts and whether it merged: no thread, review or file). " +
-    "It takes at most 4 s: then the last value held, else `pr: null` and a `pr_unreadable` problem (also when GitHub fails). Answers are kept per pull request for 45 s (open) or 5 minutes (merged, closed), one read at a time per pull request and four at once for the machine. " +
+    "It takes at most 4 s: then the last value held, with `at` (when its facts were read) and a `pr_stale` problem, else `pr: null` and a `pr_unreadable` problem (also when GitHub fails). Answers are kept per pull request for 45 s (open) or 5 minutes (merged, closed), one read at a time per pull request and four at once for the machine. " +
     "The pull request is found as the detail's `pr` is; a task with none and a branch looks the branch up (kept, and skipped for a task that is over). Only github.com is read.",
   request: { params: TaskIdParams },
   responses: { 200: jsonContent(TaskPrViewSchema, "The pull request, or null and why"), ...errorResponses(404) },
