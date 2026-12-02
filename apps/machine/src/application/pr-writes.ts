@@ -4,6 +4,7 @@ import type { PrFilePatch } from "@hardness/contracts";
 
 import { isShipCommand } from "../domain/review-rule.ts";
 import { type GitHub, type Posted, repoRef } from "./github.ts";
+import { refusedBeforeSending } from "./send-once.ts";
 import { NoPullError } from "./pulls.ts";
 import { failedChecks } from "./stages/ci.ts";
 
@@ -78,14 +79,19 @@ export class PrWrites {
     if (stranger !== undefined) throw new NoRunError(repo, number, stranger);
     const done: string[] = [];
     let refusal: unknown;
+    let unknown: unknown;
     for (const id of wanted) {
       try {
         await github.rerunFailedJobs(repo, id);
         done.push(id);
       } catch (error) {
-        refusal ??= error;
+        // A refusal says the run did not start; any other failure may have come after it did.
+        if (refusedBeforeSending(error)) refusal ??= error;
+        else unknown ??= error;
       }
     }
+    // Not known is said as not known: answered as done or refused, a retry under the key would start it twice, or nobody would look.
+    if (unknown !== undefined) throw unknown;
     if (done.length === 0 && refusal !== undefined) throw refusal;
     return done;
   }
