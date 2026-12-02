@@ -757,8 +757,8 @@ Upstream features that the port does not have:
 
 With `ship.preview: on`, approval of the preview gate (`awaiting_ship`) runs `git push -u origin <task branch>` from the task's worktree. It then runs `gh pr create`, or it reuses the PR if one is already open for that branch. It needs two things on the host:
 
-- A GitHub token in `GITHUB_TOKEN` (or `GH_TOKEN`) with repo scope: every GitHub call goes through the API with it. Git itself stays yours: pushes and clones use your own git credentials.
-- A repo with an `origin` remote you can push to.
+- A GitHub account with repo scope, stored under `settings/credentials` or given in `GITHUB_TOKEN` (or `GH_TOKEN`). Every GitHub call goes through the API with the account the repository uses. Git pushes with the same account: it asks the machine's credential helper, never your own (see [configuration](configuration.md)).
+- A repo whose `origin` is `https://github.com/<owner>/<name>`, which that account can push to.
 
 Without either, the stage fails with a clear reason and escalates — nothing silently retries a `git push` against a repo with no remote.
 

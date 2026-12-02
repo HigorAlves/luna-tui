@@ -46,7 +46,13 @@ Jev is the decision model behind `triage_signals`. It is opt-in and metered, unl
 - A new Slack user token drops the app token and the bot token. Send them again in the same request to keep them.
 - These routes answer 401 `token_required` on a machine with no API token.
 
-Until the git credential helper uses the store, git pushes with `GH_TOKEN`. `/health` has a note when the two hold different tokens. The note does not change its status.
+Git asks the machine for github.com credentials, through its credential helper. The machine answers with the token of the account the repository uses (its choice, the owner's default, or the only account). With no account for the repository it tells git to stop, with the reason. Git never falls back to another helper or to a login of yours.
+
+- Under compose this is always so.
+- On a host (`pnpm dev`), it is so while the machine has any GitHub credential, or a deleted one's tombstone. With neither, git uses your own credentials.
+- It stays so until the runs under way have stopped, at shutdown.
+
+Before a push the machine checks the remote. It must be `https://github.com/<owner>/<name>` with no user in it, and no other push URL. An ssh or other remote is refused. The push sends no extra header and follows no redirect: a repository that moved stops the card with "repository moved".
 
 Under compose the store is the Docker volume `credentials`. Only the machine container mounts it. `make down` and `pnpm stop` keep it. `docker compose down -v` and a volume prune delete it.
 

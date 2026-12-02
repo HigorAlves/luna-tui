@@ -85,7 +85,8 @@ describe("delivering", () => {
       const { run, context } = setup(github, { push: bad(stderr) });
       const result = await run(context);
       expect(result.outcome).toBe("fail");
-      expect(String(result.detail?.error)).toMatch(/no GitHub credential.*GH_TOKEN.*pnpm start/);
+      expect(String(result.detail?.error)).toMatch(/no GitHub credential git could push with.*settings\/credentials/);
+      expect(String(result.detail?.error)).not.toMatch(/GH_TOKEN|pnpm start/);
       expect(result.detail).toMatchObject({ escalation: "env_broken", envBroken: true });
       expect(github.calls).toEqual([]);
     }

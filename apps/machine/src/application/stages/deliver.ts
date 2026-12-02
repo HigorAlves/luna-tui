@@ -63,7 +63,7 @@ async function recordPushed(exec: ExecFn, cwd: string, name: string, commit: str
 
 /** What git says when it had no credential to push with (no token in the machine, no tty to ask on). */
 const NO_CREDENTIAL = /could not read (?:Username|Password)|terminal prompts disabled|Authentication failed/i;
-const NO_CREDENTIAL_SAID = "the machine has no GitHub credential: GH_TOKEN is empty in the machine container; restart it with `pnpm start`";
+const NO_CREDENTIAL_SAID = "there is no GitHub credential git could push with: none was given for the repository, or GitHub refused it; add or renew the account under settings/credentials";
 
 /** What the machine's own credential helper says when it stops git: no account is chosen for the repository, or it could not be read. */
 const REFUSED = /^luna: (.+)$/m;
