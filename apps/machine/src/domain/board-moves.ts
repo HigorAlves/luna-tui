@@ -9,7 +9,7 @@ export interface BoardFacts {
   resumeTo: TaskState | null;
   queued: boolean;
   /** A session's hand-off released the ticket and its start is still to come. */
-  handoffPending?: boolean;
+  handoffPending: boolean;
   session: { stage: SessionStage | null } | null;
   /** The open approval. */
   gate: { id?: string; state: TaskState; requested: Record<string, unknown> } | null;
@@ -57,7 +57,7 @@ const INTAKE_ONLY = "Moves happen in Intake only.";
 /** The columns a drag may reach from here, each with what it does: a draft's start where its route enters (past Intake), and its cancel. Nothing else moves by hand;
  *  a gate's decision and a session's release, hand-off and finish are the ticket's actions (`actionsOf`). */
 function legalMoves(f: BoardFacts): Partial<Record<Column, Legal>> {
-  if (f.state !== "draft" || f.queued || f.handoffPending === true) return {};
+  if (f.state !== "draft" || f.queued || f.handoffPending) return {};
   const entry = ENTRY_COLUMN[f.route];
   return { ...(entry && entry !== "Intake" ? { [entry]: { command: { kind: "start" } } } : {}), Done: { command: { kind: "cancel" }, confirm: CANCELS } };
 }
@@ -67,7 +67,7 @@ function refusal(f: BoardFacts): string {
   if (TERMINAL.has(f.state)) return "The ticket has ended.";
   if (f.state === "draft") {
     if (f.queued) return "The ticket waits for a free slot.";
-    if (f.handoffPending === true) return "The ticket is being handed to the pipeline.";
+    if (f.handoffPending) return "The ticket is being handed to the pipeline.";
     const entry = ENTRY_COLUMN[f.route];
     if (entry === null) return "A draft with no stage to start moves only to Done, to cancel.";
     return entry === "Intake" ? "Start it in the ticket, or move it to Done to cancel." : `A draft moves to ${entry} to start, or to Done to cancel.`;
@@ -195,7 +195,7 @@ export function actionsOf(f: BoardFacts): ItemAction[] {
     item("archive", piped(null), "This ends the ticket."),
     item("delete", held ? HELD : runs(f) ? "A stage is running. Stop it first." : null, "This deletes the ticket and its history."),
     item("remove_worktree", held ? HELD : !f.worktree ? "The ticket has no worktree." : runs(f) ? "A stage is running. Stop it first." : null, "This removes the ticket's folder."),
-    item("take_session", piped(f.state === "draft" && f.route === "feature" && !f.queued ? null : "Only a ticket that has not started can be worked by a session.")),
+    item("take_session", piped(f.state === "draft" && f.route === "feature" && !f.queued && !f.handoffPending ? null : "Only a ticket that has not started can be worked by a session.")),
     item("end_session", held ? null : "No session works on this ticket.", "This ends the session's hold on the ticket. The session is not stopped."),
     item("handoff", held ? null : "No session works on this ticket.", "This gives the ticket to the pipeline, which starts it. The session is not stopped."),
     item("finish_session", held ? null : "No session works on this ticket.", "This ends the session's hold and closes the ticket."),

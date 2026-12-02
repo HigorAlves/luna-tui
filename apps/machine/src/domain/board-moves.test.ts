@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { type BoardFacts, type MoveCommand, actionsOf, moveOf, movesOf } from "./board-moves.ts";
 import { NO_RETRIES, TransitionError, transition } from "./transition.ts";
 
-const facts = (state: TaskState, over: Partial<BoardFacts> = {}): BoardFacts => ({ state, route: "feature", resumeTo: null, queued: false, session: null, gate: null, worktree: false, branch: false, merged: false, ...over });
+const facts = (state: TaskState, over: Partial<BoardFacts> = {}): BoardFacts => ({ state, route: "feature", resumeTo: null, queued: false, handoffPending: false, session: null, gate: null, worktree: false, branch: false, merged: false, ...over });
 const gate = (state: TaskState, requested: Record<string, unknown> = {}) => ({ id: "g1", state, requested });
 const legal = (f: BoardFacts): Column[] => movesOf(f).filter((m) => m.allowed).map((m) => m.to);
 const action = (f: BoardFacts, id: string) => actionsOf(f).find((a) => a.id === id)!;
@@ -184,6 +184,8 @@ describe("a ticket's actions", () => {
     expect(action(facts("draft"), "take_session").allowed).toBe(true);
     expect(action(facts("draft", { route: "review" }), "take_session").allowed).toBe(false);
     expect(action(facts("triage", { queued: true }), "take_session").allowed).toBe(false);
+    expect(action(facts("draft", { queued: true }), "take_session").allowed).toBe(false);
+    expect(action(facts("draft", { handoffPending: true }), "take_session").allowed).toBe(false);
   });
 
   it("offers what the open gate takes", () => {

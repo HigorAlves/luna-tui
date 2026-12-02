@@ -17736,6 +17736,9 @@
                     "string",
                     "null"
                   ]
+                },
+                "needsReason": {
+                  "type": "boolean"
                 }
               },
               "required": [
