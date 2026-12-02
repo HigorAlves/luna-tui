@@ -956,8 +956,17 @@ export async function originSlugOf(cwd: string): Promise<string | null> {
   if (!pinned && isUnderWorkspaces(cwd)) return null;
   const url = await exec("git", [...HOST_GIT, ...(pinned ? at(cwd) : ["-C", cwd]), "remote", "get-url", "origin"]);
   if (url.code !== 0) return null;
-  const match = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?\s*$/.exec(url.stdout.trim());
-  return match ? `${match[1]}/${match[2]}` : null;
+  return slugOfRemote(url.stdout.trim());
+}
+
+/** github.com's host as the whole host of a remote URL (https, ssh, git or scp form), then exactly `owner/name`. */
+const GITHUB_REMOTE = /^(?:(?:https?|ssh|git):\/\/(?:[^@/\s]+@)?github\.com(?::\d+)?\/|(?:[^@/:\s]+@)?github\.com:)([A-Za-z0-9][A-Za-z0-9-]*)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/i;
+
+/** `owner/name` of a remote URL on github.com, or null: a URL that only names github.com somewhere in its path (another host's) is not. */
+export function slugOfRemote(url: string): string | null {
+  const match = GITHUB_REMOTE.exec(url.trim());
+  if (!match || match[2] === "." || match[2] === "..") return null;
+  return `${match[1]}/${match[2]}`;
 }
 
 /** A PR task's checkout: `<dir>/<repo>/pr-<number>-<head slug>`, beside the task worktrees. */
