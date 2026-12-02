@@ -63,7 +63,6 @@ import { SocketMode } from "./adapters/slack/socket-mode.ts";
 import { createSlack } from "./adapters/slack/web-api.ts";
 import { createPrTask } from "./application/pr-tasks.ts";
 import { PrWatch } from "./application/pr-watch.ts";
-import { prFollowUpRunner } from "./application/stages/pr-address.ts";
 import { postVerdictRunner } from "./application/stages/pr-review.ts";
 import { learnAtMerge } from "./application/review-truth.ts";
 import { RepoMap } from "./application/repo-map.ts";
@@ -461,11 +460,6 @@ const runnerFor = buildRunnerFor({
   pr: {
     // A PR task runs the project's checks before pushing, never the review pack.
     checksOnlyVerifyRunner: verifyRunner({ exec: checksExec, runPack: null, stateDir: config.stateDir }),
-    followUpRunner: prFollowUpRunner({
-      github,
-      exec,
-      latestAnswer: async (taskId) => (await pipeline.latestStageFinish(taskId, "addressing"))?.detail?.answer,
-    }),
     postVerdictRunner: postVerdictRunner({ github, truth: decisionTruth, stateDir: config.stateDir }),
   },
 });

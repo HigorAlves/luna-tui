@@ -375,7 +375,8 @@ function prStageDone(task: Snapshot, event: Extract<PipelineEvent, { type: "stag
   }
   switch (state) {
     case "addressing":
-      if (outcome === "pass") return run("verifying", retries);
+      // The round pushed, replied and resolved itself (pr-address.ts); the CI watch follows, as on every PR card.
+      if (outcome === "pass") return run("ci_watch", retries);
       if (outcome === "fail") return escalate("addressing the threads failed", "addressing", retries);
       break;
     case "ci_watch":

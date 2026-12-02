@@ -6,6 +6,7 @@
 // here; acting on them is the maintenance loop's.
 import { shipSla, quietDays } from "../../domain/ship-sla.ts";
 import { viewSnapshot } from "../ship-view.ts";
+import { BY_HAND, TRUSTED, awaitingAnswer, noReplyReason } from "./review-answers.ts";
 import { PrReplyAnswer, type EvidencePack, type Risk, type ShipContext, type ShipEventClass, type TaskState, eventClassOf } from "@hardness/contracts";
 
 import { HOST_GIT, type RebaseResult, isBranchName, leaveStack, rebaseOntoBase, rebaseOntoDefault, stackOf, unstack as hostUnstack, forgetBase } from "../../adapters/git/worktree.ts";
@@ -49,9 +50,6 @@ export const MAX_THREAD_FIX_ROUNDS = 2;
 export const MAX_CI_RERUNS = 1;
 export const MAX_REBASES = 1;
 /** What a stop says when only the reviewer's own thread can settle an item the machine could not read. */
-const BY_HAND = "answer the reviewer by hand on GitHub and resolve the thread, then approve: the comment is not dropped, it is read again";
-/** Only these may drive a reply or a fix: GitHub's own word for who the author is to the repo. */
-const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 /** A drafted answer below this confidence is not posted: a person answers. */
 const REPLY_MIN_CONFIDENCE = 0.5;
 /** Where GitHub reads CODEOWNERS; the monitor reads it at the PR's base branch, never from the PR's own head or the worktree. */
@@ -599,19 +597,15 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const candidates = Object.entries(cursor.threads).filter(([id, t]) => t.replies === 0 && !(cursor.forPerson ?? []).includes(id)).map(([id]) => id);
       const comments = cursor.owedComments ?? [];
       if (candidates.length === 0 && comments.length === 0) return {};
-      const mine = await login();
-      const trusted = (c: { author: string; association?: string | null }) => c.author.toLowerCase() === mine || TRUSTED.has(c.association ?? "");
       const open = candidates.length > 0 ? await deps.github.prThreads(slug, number) : [];
-      const owed = open
-        .filter((t) => candidates.includes(t.id) && t.comments.some(trusted) && !t.comments.some((c) => c.author.toLowerCase() === mine))
-        .map((t) => ({ ...t, comments: t.comments.filter(trusted) }));
+      // The same rule as the address card's: a thread waits when one of the repository's people wrote after our last reply.
+      const owed = awaitingAnswer(open.filter((t) => candidates.includes(t.id)), await login());
       const tries = cursor.answerTries ?? {};
       const left = owed.filter((t) => (tries[t.id] ?? 0) > 0);
       if (left.length > 0) {
         cursor.forPerson = [...new Set([...(cursor.forPerson ?? []), ...left.map((t) => t.id)])];
         await saveCursor(deps.stateDir, task.id, cursor);
-        const each = left.map((t) => `${t.path ?? "the PR"}${t.line ? `:${t.line}` : ""}: "${plain(t.comments[0]!.body, 120)}"`);
-        return { result: escalated(`${left.length} review comment${left.length === 1 ? " has" : "s have"} no reply: ${each.join("; ")}`.slice(0, 2000), "other", { fault: "change", options: [BY_HAND] }) };
+        return { result: escalated(noReplyReason(left), "other", { fault: "change", options: [BY_HAND] }) };
       }
       if (owed.length === 0 && comments.length === 0) return {};
       cursor.answerTries = { ...tries, ...Object.fromEntries(owed.map((t) => [t.id, 1])) };

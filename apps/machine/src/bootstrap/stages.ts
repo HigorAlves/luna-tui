@@ -826,7 +826,8 @@ export async function buildRealStages(
           }
         : {}),
     }),
-    addressing: prAddressRunner({ github, runPack: (context, threads) => runAgent(deps, context, "addressing", { threads }) }),
+    // `t` on a PR: the same answering round as the ship watch (`answerOwed`), on the review loop the watch uses.
+    addressing: prAddressRunner({ github, loop: reviewLoop, policies, evidence: { load: async () => null } }),
     // The watch: the PR is made ready with the pack on it, then watched until a merge is due or a person is needed.
     awaiting_ship: shipWatchRunner({
         exec,
@@ -907,8 +908,6 @@ export interface RunnerForDeps {
   pr?: {
     /** `verifying` on ci_fix and address: the project's checks, never the review pack. */
     checksOnlyVerifyRunner: StageRunner;
-    /** `delivering` on address: push, reply, resolve. */
-    followUpRunner: StageRunner;
     /** `shipping` on review: post the verdict the gate carried. */
     postVerdictRunner: StageRunner;
   };
@@ -925,7 +924,7 @@ export function buildRunnerFor(deps: RunnerForDeps): (stage: TaskState) => Stage
       (pr[context.task.route] ?? feature)(context);
   return (stage) => {
     const pr = deps.pr;
-    if (stage === "delivering") return pr ? byRoute(deps.realDeliverRunner, { address: pr.followUpRunner }) : deps.realDeliverRunner;
+    if (stage === "delivering") return deps.realDeliverRunner;
     if (stage === "verifying") {
       return pr ? byRoute(deps.realVerifyRunner, { ci_fix: pr.checksOnlyVerifyRunner, address: pr.checksOnlyVerifyRunner }) : deps.realVerifyRunner;
     }

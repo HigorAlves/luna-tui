@@ -1,65 +1,41 @@
-// The address PR task: the host fetches the unresolved review threads on your PR, the
-// implementer answers each with a commit and a reply, and after the project's checks pass the
-// follow-up runner (the route's `delivering`) pushes, posts the replies and resolves the
-// threads the agent marked. A thread someone resolved meanwhile is skipped, not re-opened.
-import { PrAddressAnswer, type ThreadsContext } from "@hardness/contracts";
-
-import { type GitHub, messageOf } from "../github.ts";
-import type { StageContext, StageResult, StageRunner } from "../ports.ts";
-import { type ExecFn, pushBranch } from "./deliver.ts";
-import { gatherPr, prOf } from "./pr-review.ts";
-import { type FollowedUp, followUp } from "./thread-followup.ts";
+// The address PR task (`t` on a PR): the same answering round as the ship watch's (`answerOwed`). The threads waiting for an answer (`awaitingAnswer`)
+// go to one fix round (`fixRound`): a fresh clone at the PR's head, the addressing pack, the project's checks only when it committed, the push, a reply
+// in every thread, and a thread resolved only when `thread_settle` confirms the code fixes it. A thread the round still left without a reply stops for a
+// person, named. The CI watch follows, as on every PR card.
+import type { StageRunner } from "../ports.ts";
+import { messageOf } from "../github.ts";
+import { BY_HAND, awaitingAnswer, noReplyReason } from "./review-answers.ts";
+import { type FixDeps, escalated, fixRound } from "./ship-fixes.ts";
+import { prOf } from "./pr-review.ts";
+import { followUp, type FollowedUp } from "./thread-followup.ts";
 
 export { type FollowedUp, followUp };
 
-export interface PrAddressDeps {
-  github: GitHub;
-  /** Runs the addressing pack with the threads the host fetched. */
-  runPack: (context: StageContext, threads: ThreadsContext) => Promise<StageResult>;
-}
-
-export function prAddressRunner(deps: PrAddressDeps): StageRunner {
+export function prAddressRunner(deps: FixDeps): StageRunner {
   const { github } = deps;
   return async (context) => {
     const pr = prOf(context);
     if (!pr) return { outcome: "fail", detail: { error: "not a PR task" } };
-    let threads: ThreadsContext;
+    let owed;
+    let me: string;
     try {
-      const [facts, open] = await Promise.all([gatherPr(github, pr.repo, pr.number), github.prThreads(pr.repo, pr.number)]);
-      threads = { pr: facts, threads: open };
+      me = (await github.viewer()).login;
+      owed = awaitingAnswer(await github.prThreads(pr.repo, pr.number), me);
     } catch (error) {
       return { outcome: "fail", detail: { error: messageOf(error) } };
     }
-    if (threads.threads.length === 0) return { outcome: "fail", detail: { error: `${pr.repo}#${pr.number} has no unresolved review threads` } };
-    return deps.runPack(context, threads);
-  };
-}
-
-export interface FollowUpDeps {
-  github: GitHub;
-  exec: ExecFn;
-  /** The latest addressing run's answer for the task, where the replies live. */
-  latestAnswer: (taskId: string) => Promise<unknown>;
-}
-
-/** The address route's `delivering`: push, then reply to and resolve the threads. */
-export function prFollowUpRunner(deps: FollowUpDeps): StageRunner {
-  const { github } = deps;
-  return async (context) => {
-    const { task } = context;
-    const pr = prOf(context);
-    if (!pr || !task.branch || !task.worktreePath) return { outcome: "fail", detail: { error: "not a PR task with a worktree" } };
-    const pushError = await pushBranch(deps.exec, task.branch, task.worktreePath);
-    if (pushError) return { outcome: "fail", detail: { error: pushError } };
-
-    const parsed = PrAddressAnswer.safeParse(await deps.latestAnswer(task.id));
-    const posted = await followUp(github, parsed.success ? parsed.data.replies : []);
-    const { replied, resolved, skipped } = posted;
-    if (!posted.ok) return { outcome: "fail", detail: { error: posted.error, replied, resolved, skipped } };
+    if (owed.length === 0) return { outcome: "fail", detail: { error: `${pr.repo}#${pr.number} has no review thread waiting for an answer` } };
+    const count = `${owed.length} review comment${owed.length === 1 ? "" : "s"}`;
+    const out = await fixRound(deps, context, { slug: pr.repo, number: pr.number, threads: owed, replyable: owed.map((t) => t.id), scope: "in_place", threadSummary: `answering ${count}`, label: "1", postReplies: true, pack: null });
+    if (!out.ok) return out.result;
+    // Every thread gets a reply: one still waiting after the round is a person's, named.
+    const ids = new Set(owed.map((t) => t.id));
+    const left = awaitingAnswer((await github.prThreads(pr.repo, pr.number).catch(() => [])).filter((t) => ids.has(t.id)), me);
+    if (left.length > 0) return escalated(noReplyReason(left), "other", { fault: "change", options: [BY_HAND], replied: out.replied, resolved: out.resolved });
     return {
       outcome: "pass",
-      detail: { prUrl: pr.url, replied, resolved, skipped, ...(parsed.success ? {} : { note: "no addressing answer to reply from" }) },
-      events: [{ at: new Date().toISOString(), kind: "pr.followed_up", payload: { url: pr.url, replied, resolved, skipped } }],
+      detail: { prUrl: pr.url, head: out.head, changed: out.changed, replied: out.replied, resolved: out.resolved, summary: out.summary },
+      events: [{ at: new Date().toISOString(), kind: "pr.followed_up", payload: { url: pr.url, replied: out.replied, resolved: out.resolved, skipped: [] } }],
     };
   };
 }
