@@ -149,7 +149,7 @@ describe("backfillProjects", () => {
 
   it("keeps a number a ticket already has, and leaves a ticket that took a project meanwhile", async () => {
     const { w, directory, run } = setup();
-    const [numbered, raced, plain] = await tickets(w, [{ repo: REPOS[0]!, count: 3 }]);
+    const [numbered = "", raced = "", plain = ""] = await tickets(w, [{ repo: REPOS[0]!, count: 3 }]);
     await db.query("update tasks set number = 77 where id = $1", [numbered]);
     const other = await directory.ensure("github.com/acme/other");
     let release!: () => void;
@@ -173,7 +173,7 @@ describe("backfillProjects", () => {
     const of = (id: string) => rows.find((r) => r.id === id)!;
     expect(of(raced).project_id).toBe(other.id);
     expect(of(numbered).number).toBe(77);
-    expect(of(plain!).project_id).not.toBeNull();
-    expect(of(plain!).project_id).not.toBe(other.id);
+    expect(of(plain).project_id).not.toBeNull();
+    expect(of(plain).project_id).not.toBe(other.id);
   });
 });
