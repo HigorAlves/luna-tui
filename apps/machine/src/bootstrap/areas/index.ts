@@ -34,7 +34,8 @@ export const AREAS: readonly AreaFactory[] = [
       once: keptSendOnce(m.idempotency),
       enabled: () => m.settings.enabled("github"),
       // Git is answered as the account of the repository it names. Started while the machine is built (`build.ts`): the pipeline goes on with its runs then.
-      loops: [{ name: "git credentials", start: () => m.gitCredentials.start(), stop: () => m.gitCredentials.stop() }],
+      // Stopped by `start.ts` after the pipeline, never with the areas: a run that is stopping still pushes.
+      loops: [{ name: "git credentials", start: () => m.gitCredentials.start(), stop: () => {} }],
     }),
   (m) => ({
     id: "jira",

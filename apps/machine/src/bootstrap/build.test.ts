@@ -203,8 +203,8 @@ describe("the machine", () => {
   it("pushes with the account the API uses, stored under the environment's id or with none in the environment, and says nothing else of it", async () => {
     const led = () => Object.values(process.env).some((value) => value?.includes("credential-helper.mjs"));
     const first = await machine({ GITHUB_TOKEN: OLD });
-    // The environment's own account: on a host git keeps the person's credentials.
-    expect(led()).toBe(false);
+    // Any GitHub account of the machine's: git asks the machine, never the person's own login, which knows one account and would push as it.
+    expect(led()).toBe(true);
     await first.call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW });
     expect(led()).toBe(true);
     expect((await first.call("GET", "/health")).text).not.toMatch(/git pushes with/);
@@ -296,6 +296,22 @@ describe("the machine", () => {
     expect([query.mock.calls.length, calls.length]).toEqual([asked, called]);
     expect(m.db.isInitialized).toBe(false);
     expect(outside).toEqual([]);
+  });
+});
+
+describe("git's credentials when the machine stops", () => {
+  it("are answered while the runs under way stop, and only then put away", async () => {
+    const { m, stop } = await machine({ GITHUB_TOKEN: OLD });
+    const seen: boolean[] = [];
+    const shutdown = m.pipeline.shutdown.bind(m.pipeline);
+    m.pipeline.shutdown = async () => {
+      seen.push(Boolean(process.env.LUNA_GIT_CREDENTIAL_SOCKET));
+      await shutdown();
+      seen.push(Boolean(process.env.LUNA_GIT_CREDENTIAL_SOCKET));
+    };
+    await stop();
+    expect(seen).toEqual([true, true]);
+    expect(process.env.LUNA_GIT_CREDENTIAL_SOCKET).toBeUndefined();
   });
 });
 

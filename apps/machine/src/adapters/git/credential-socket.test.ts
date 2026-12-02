@@ -55,23 +55,24 @@ describe("gitCredentialAnswer", () => {
     expect(await ask(one, { host: "ghe.acme.dev" })).toEqual({});
     expect(await ask(one, { host: "github.com.evil.dev" })).toEqual({});
     expect(await ask(one, { protocol: "http" })).toEqual({});
-    expect(await ask(routed([]))).toEqual({});
+    expect(await ask(routed([]))).toEqual({ quit: "no GitHub account is connected" });
   });
 });
 
 describe("GitCredentials: real git asks the machine", () => {
   /** A git of nobody's: no global or system config but the one given, no prompt, a home of its own. */
-  async function setup(accounts: GitHubAccount[], globalConfig = "") {
+  async function setup(accounts: GitHubAccount[], globalConfig = "", given: { buried?: boolean } = {}) {
     const home = mkdtempSync(join(tmpdir(), "git-cred-"));
     const config = join(home, "gitconfig");
     writeFileSync(config, globalConfig);
     const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, HOME: home, GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" };
-    const given = routed(accounts);
-    const credentials = new GitCredentials({ github: given.github, env, accounts: async () => accounts });
+    const given_ = given;
+    const routedWorld = routed(accounts);
+    const credentials = new GitCredentials({ github: routedWorld.github, env, accounts: async () => accounts, ...(given_.buried ? { deleted: () => true } : {}) });
     open.push(credentials);
     await credentials.start();
     const fill = (path: string, host = "github.com") => spawnGit(env, ["credential", "fill"], `protocol=https\nhost=${host}\npath=${path}\n\n`);
-    return { home, env, given, credentials, fill };
+    return { home, env, given: routedWorld, credentials, fill };
   }
   async function spawnGit(env: NodeJS.ProcessEnv, args: string[], input: string, cwd = env.HOME!) {
     // Asynchronous, since the machine that answers is this process.
@@ -102,16 +103,24 @@ describe("GitCredentials: real git asks the machine", () => {
     expect((await fill("x/y.git", "gitlab.com")).stdout).toContain("password=personal");
   });
 
-  it("with the environment's account alone, or none, changes nothing of git on the host", async () => {
-    for (const accounts of [[account("env-github")], []]) {
-      const { fill, env } = await setup(accounts, '[credential]\n\thelper = "!f() { echo username=u; echo password=personal; }; f"\n');
-      expect(env.GIT_CONFIG_COUNT).toBeUndefined();
-      expect((await fill("o/a.git")).stdout).toContain("password=personal");
-    }
+  it("with no GitHub credential and none deleted, changes nothing of git on the host", async () => {
+    const { fill, env } = await setup([], '[credential]\n\thelper = "!f() { echo username=u; echo password=personal; }; f"\n');
+    expect(env.GIT_CONFIG_COUNT).toBeUndefined();
+    expect((await fill("o/a.git")).stdout).toContain("password=personal");
+  });
+
+  it.each([["the environment's account alone", [account("env-github")], false], ["a deleted one, with none left", [], true]] as Array<[string, GitHubAccount[], boolean]>)("with %s, answers for github.com itself: the person's own login is not asked, and with no account git is stopped", async (_name, accounts, buried) => {
+    const { fill, env, home } = await setup(accounts, '[credential]\n\thelper = "!f() { touch $HOME/asked; echo username=u; echo password=personal; }; f"\n', { buried });
+    expect(env.GIT_CONFIG_COUNT).toBe("3");
+    const out = await fill("o/a.git");
+    expect(out.stdout).not.toContain("personal");
+    expect(existsSync(join(home, "asked"))).toBe(false);
+    if (accounts.length > 0) expect(out.stdout).toContain("password=secret-env-github");
+    else expect(out.stderr).toMatch(/no GitHub account is connected/);
   });
 
   it("follows the accounts: installed when one is stored, taken out again when the last goes", async () => {
-    const accounts: GitHubAccount[] = [account("env-github")];
+    const accounts: GitHubAccount[] = [];
     const { env, credentials } = await setup(accounts);
     Object.assign(env, { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "user.name", GIT_CONFIG_VALUE_0: "Ada" });
     accounts.push(account("stored"));
@@ -136,8 +145,8 @@ describe("GitCredentials: real git asks the machine", () => {
     const before = { ...env };
     await credentials.accountsChanged();
     expect({ ...env, LUNA_GIT_CREDENTIAL_SOCKET: undefined }).toEqual({ ...before, LUNA_GIT_CREDENTIAL_SOCKET: undefined });
-    // No account: git is told nothing and fails as it did with no token.
-    expect((await fill("o/a.git")).stderr).toMatch(/terminal prompts disabled|could not read Username/);
+    // No account: git is stopped with the reason, never left to ask anybody else.
+    expect((await fill("o/a.git")).stderr).toMatch(/no GitHub account is connected/);
   });
 
   /** Git as compose.yaml sets it in the machine's container, with the helper at its place here. */

@@ -162,6 +162,11 @@ export class ServiceCredentials {
     return this.active(kind)[0] ?? null;
   }
 
+  /** Whether a credential of the kind was deleted and stays so (its tombstone). */
+  deleted(kind: CredentialKind): boolean {
+    return FALLBACK_IDS(kind).some((id) => this.buried.has(id));
+  }
+
   /** Every secret known, for the redactor. */
   secrets(): Record<string, string> {
     return Object.fromEntries([...this.known].map(([value, name]) => [name, value]));

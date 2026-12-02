@@ -14,8 +14,6 @@ import { GITHUB_HOST, parseRepo } from "../../domain/github-routing.ts";
 export const HELPER_FILE = "credential-helper.mjs";
 export const HELPER_PATH = fileURLToPath(new URL(`./${HELPER_FILE}`, import.meta.url));
 export const SOCKET_ENV = "LUNA_GIT_CREDENTIAL_SOCKET";
-/** The environment's account: git on the host reaches GitHub with the person's own credentials while there is no other. */
-const ENV_ACCOUNT = "env-github";
 /** A request is a line of a few hundred bytes. */
 const REQUEST_MAX = 8 * 1024;
 
@@ -41,7 +39,8 @@ export function gitCredentialAnswer(github: { tokenOf(slug: string): Promise<str
     try {
       return { username: "x-access-token", password: await github.tokenOf(slug) };
     } catch (error) {
-      if (error instanceof NoAccountError) return error.none ? {} : { quit: error.message };
+      // No account is no reason to let git ask the person's own login instead: it would push as whoever that is.
+      if (error instanceof NoAccountError) return { quit: error.message };
       return { quit: `the account of ${slug} could not be read: ${messageOf(error)}` };
     }
   };
@@ -51,14 +50,16 @@ export interface GitCredentialsOptions {
   github: { tokenOf(slug: string): Promise<string> };
   /** Every account, to know whether the machine answers for git on this host. */
   accounts: () => Promise<readonly Pick<GitHubAccount, "id">[]> | readonly Pick<GitHubAccount, "id">[];
+  /** Whether a GitHub credential was deleted, and nothing was given in its place: git is still answered here then, and stopped. */
+  deleted?: () => boolean;
   /** The environment git inherits; the machine's own. */
   env?: NodeJS.ProcessEnv;
 }
 
 /**
  * The socket, and git's settings that lead to it. Under compose the settings are the container's own (compose.yaml) and stay. On a host (`pnpm dev`) git has the
- * person's credentials: they stay in use while the environment's account is the only one, and are replaced for github.com once an account is stored, since a
- * keychain knows one login and would push as it whatever was chosen.
+ * person's credentials: they are replaced for github.com while the machine has any GitHub credential, or had one that was deleted, since a keychain knows one
+ * login and would push as it whatever was chosen. With no credential ever, git is the person's.
  */
 export class GitCredentials {
   private readonly env: NodeJS.ProcessEnv;
@@ -122,10 +123,10 @@ export class GitCredentials {
     if (dir) rmSync(dir, { recursive: true, force: true });
   }
 
-  /** The accounts changed: git on this host is led here, or left to the person's own credentials again. */
+  /** The accounts changed: git on this host is led here while there is any GitHub credential, or one was deleted; else it is the person's own again. */
   async accountsChanged(): Promise<void> {
-    const stored = this.server !== null && (await this.options.accounts()).some((a) => a.id !== ENV_ACCOUNT);
-    if (stored) this.install();
+    const ours = this.server !== null && ((await this.options.accounts()).length > 0 || (this.options.deleted?.() ?? false));
+    if (ours) this.install();
     else this.uninstall();
   }
 
