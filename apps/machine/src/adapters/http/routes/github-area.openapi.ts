@@ -11,6 +11,9 @@ const GitHubAccountSchema = z
     id: z.string().openapi({ description: "The credential's id" }),
     host: z.string().openapi({ example: "github.com" }),
     login: z.string().nullable().openapi({ description: "Null until a first call told it" }),
+    kind: z.literal("token").openapi({ description: "How the machine holds the account: a token, the environment's (`GITHUB_TOKEN`) or one it keeps. It reads no CLI sign-in and runs no GitHub App, so no other value exists yet" }),
+    openPrCount: z.number().int().nullable().openapi({ description: "The open pull requests the machine's lists hold for this account (the inbox and the all-list, each PR once); null until a read of the account ended. Counted from the snapshots: no call to GitHub" }),
+    repoCount: z.number().int().nullable().openapi({ description: "The repositories those pull requests are in; null until a read of the account ended. A repository with no open pull request is not counted" }),
     polledAt: z.string().nullable().openapi({ description: "When its PRs were last read" }),
     error: z.string().nullable().openapi({ description: "What the last read of its PRs failed with" }),
   })
