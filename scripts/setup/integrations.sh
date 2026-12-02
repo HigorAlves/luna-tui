@@ -40,7 +40,7 @@ jira() {
   name=$(curl -fsS -m 10 -K <(printf 'user = "%s:%s"\n' "$(env_get MACHINE_JIRA_EMAIL)" "$(env_get MACHINE_JIRA_TOKEN)") \
     "${site%/}/rest/api/3/myself" 2>/dev/null | json_get 'j.displayName') || true
   if [ -n "$name" ]; then success "Jira answers: signed in as $name"; else warn "Jira did not accept these; check the site, email and token (make integrations again)."; fi
-  info "Each repo then says what Jira does for it in its luna.yaml: make luna-yaml REPO=<path>"
+  info "Each repository then says what Jira does for it in its settings, set in Luna (Machine → Projects → Jira)"
 }
 
 slack() {

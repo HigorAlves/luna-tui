@@ -1,5 +1,9 @@
 # Architecture
 
+## Per-repository settings (RFC 0015, B9)
+
+A repository's settings (the keys of a `luna.yaml`: checks, services, engines, Jira, clocks, the v2.2 sections) live in the machine's database, in `project_settings`, by the repository's address. `PolicyStore` (`application/policy.ts`) is the single reader: it maps a checkout to its address and reads the row through `ProjectSettings` (`application/project-settings.ts`), caching the policy per rev and dropping it on a change, with the `sandbox` held within the owner's `MachinePolicy`. The first time the machine sees a repository with no row, it imports its checkout's `luna.yaml` once (never a card's work folder); after that the file is never read. A repository with no row goes through the setup step; approving the setup gate (or a config proposal) saves the row. The settings are changed from Luna through the projects area (`/projects`, `adapters/http/routes/projects.routes.ts`): a project is one GitHub repository, its id the planner project's (one per repository), its secrets write-only in the credential store. `settings/machine` holds the machine-wide values the environment gave once; a change is laid over the config and told to the parts built with a value (the pipeline's slots and ceilings, the pollers, the graph watch), with no restart. This repository's own `luna.yaml` is not read by the machine; a CI parity test pins it.
+
 ## Pipeline
 
 Every ticket moves through these stages, from Intake (not ready yet) to Done ([diagrams of the whole path](#a-jira-ticket-end-to-end)):

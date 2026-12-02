@@ -33,13 +33,13 @@ export function reposRoutes(deps: RouteDeps) {
     return c.json(await serialize(await pipeline.setupRepo(repoPath)), 201);
   });
 
-  // A config proposal: the scorecards come in the body, the repo's luna.yaml and its own run signals are read here, a fixed rule picks the
+  // A config proposal: the scorecards come in the body, the repo's settings and its own run signals are read here, a fixed rule picks the
   // changes (domain/config-proposal.ts), and a non-empty result waits at the setup gate as a `config` card.
   app.openapi(proposalsRoute, async (c) => {
     const { repo: named, candidates } = c.req.valid("json");
     const given = await checkoutOf(resolveRepo, named);
     if (!isAbsolute(given)) throw new BadRequest("repo must be an absolute path");
-    // Approving the card writes luna.yaml into this path, so it is the normalised path of a repo the machine knows.
+    // Approving the card saves the settings of the repository at this path, so it is the normalised path of a repo the machine knows.
     const repo = resolvePath(given);
     if (!(await knownRepos()).some((known) => resolvePath(known) === repo)) return fail(c, 404, "unknown_repo", "the machine does not know that repository");
     const at = clock();
