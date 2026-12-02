@@ -17,6 +17,8 @@ export interface ModelEntry {
   runtime: RuntimeId;
   /** The exact ID the vendor SDK takes. */
   id: string;
+  /** The name a person reads ("Opus 5.5"). */
+  label: string;
   status: "preview" | "ga" | "deprecated";
   /** A deprecated model may still run until this date (YYYY-MM-DD), not after. */
   retireAfter?: string;
@@ -42,18 +44,19 @@ const SEES = { ...AGENT, vision: true };
 const BLIND = { ...AGENT, vision: false };
 
 const CATALOG = {
-  "anthropic/opus-5.5": { runtime: "claude", id: "claude-opus-5-5", status: "ga", caps: SEES },
-  "anthropic/sonnet-5.5": { runtime: "claude", id: "claude-sonnet-5-5", status: "ga", caps: SEES },
-  "anthropic/haiku-5.5": { runtime: "claude", id: "claude-haiku-5-5", status: "ga", caps: SEES },
-  "openai/gpt-6-sol": { runtime: "eve", id: "gpt-6-sol", status: "preview", caps: BLIND },
-  "openai/gpt-6-luna": { runtime: "eve", id: "gpt-6-luna-fast", status: "preview", caps: SEES },
+  "anthropic/opus-5.5": { runtime: "claude", id: "claude-opus-5-5", label: "Opus 5.5", status: "ga", caps: SEES },
+  "anthropic/sonnet-5.5": { runtime: "claude", id: "claude-sonnet-5-5", label: "Sonnet 5.5", status: "ga", caps: SEES },
+  "anthropic/haiku-5.5": { runtime: "claude", id: "claude-haiku-5-5", label: "Haiku 5.5", status: "ga", caps: SEES },
+  "openai/gpt-6-sol": { runtime: "eve", id: "gpt-6-sol", label: "GPT-6 Sol", status: "preview", caps: BLIND },
+  "openai/gpt-6-luna": { runtime: "eve", id: "gpt-6-luna-fast", label: "GPT-6 Luna", status: "preview", caps: SEES },
   // What a ChatGPT (Codex) login serves for the stronger engine: gpt-6-sol is API-only on it.
-  "openai/gpt-5.6-terra": { runtime: "eve", id: "gpt-5.6-terra", status: "preview", caps: SEES },
+  "openai/gpt-5.6-terra": { runtime: "eve", id: "gpt-5.6-terra", label: "GPT-5.6 Terra", status: "preview", caps: SEES },
   // A decision model: typed answers to typed questions, no tools and no effort setting. Billed per
   // input token only, through TypeSafe's API or the Vercel AI Gateway alike.
   "typesafe/jev": {
     runtime: "jev",
     id: "jev-latest",
+    label: "Jev",
     gatewayId: "typesafe-ai/jev",
     pricing: { inputPerMTokUsd: 0.042 },
     status: "preview",

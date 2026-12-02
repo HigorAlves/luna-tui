@@ -621,6 +621,8 @@ export interface EngineInfo {
   runtime: RuntimeId;
   /** The pinned ID the runtime passes to its SDK. */
   modelId: string;
+  /** The model's name as a person reads it ("Opus 5.5"), from the catalog. */
+  displayName: string;
   /** How a run is paid for: Claude's subscription (its API key is the fallback), the Codex login, or an API key. */
   auth: "subscription" | "chatgpt" | "api-key";
   /** The catalog model's status. */

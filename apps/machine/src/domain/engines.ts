@@ -13,6 +13,7 @@ export function engineInfo(
     id,
     runtime: model.runtime,
     modelId: model.id,
+    displayName: model.label,
     // An engine that names no auth pays the runtime's own way: Claude's subscription first, Jev's API key.
     auth: engine.auth ?? (model.runtime === "claude" ? "subscription" : "api-key"),
     status: model.status,
