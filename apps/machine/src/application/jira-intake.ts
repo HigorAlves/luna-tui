@@ -415,13 +415,17 @@ export function issueContext(issue: JiraIssue): IssueContext {
   return { title: issue.summary, description: issue.description, labels: issue.labels, source: `jira:${issue.key}` };
 }
 
-/** The checkouts one level under `reposDir` that carry a luna.yaml, for intake to look at. */
-export async function reposUnder(reposDir: string, deps: { readdir: (dir: string) => Promise<string[]>; exists: (path: string) => boolean }): Promise<string[]> {
-  let names: string[];
-  try {
-    names = await deps.readdir(reposDir);
-  } catch {
-    return [];
-  }
-  return names.map((name) => `${reposDir.replace(/\/+$/, "")}/${name}`).filter((path) => deps.exists(`${path}/luna.yaml`));
+/** The checkouts intake may look at, as it always did: the repository map, the immediate children of the repos folder (a folder one level down is not looked into) and the
+ *  repos of existing tasks, each once. Whether one asks for an intake is the project settings' (`intakeCandidates`). */
+export async function intakeCheckouts(options: { repoMap: readonly string[]; reposDir: string; taskPaths: readonly string[]; readdir: (dir: string) => Promise<string[]> }): Promise<string[]> {
+  const names = await options.readdir(options.reposDir).catch(() => [] as string[]);
+  const children = names.map((name) => `${options.reposDir.replace(/\/+$/, "")}/${name}`);
+  return [...new Set([...options.repoMap, ...children, ...options.taskPaths])];
+}
+
+/** The checkouts intake looks at: those whose project settings ask for a Jira intake, each once. A checkout whose settings cannot be read is left out. */
+export async function intakeCandidates(paths: readonly string[], intakeOf: (repoPath: string) => Promise<unknown>): Promise<string[]> {
+  const unique = [...new Set(paths)];
+  const asks = await Promise.all(unique.map((path) => intakeOf(path).then((intake) => intake !== null && intake !== undefined, () => false)));
+  return unique.filter((_, i) => asks[i]);
 }

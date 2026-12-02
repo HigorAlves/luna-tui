@@ -2,7 +2,7 @@
 // No shape here can hold a secret: a credential is answered by its last four characters at most.
 import { z } from "zod";
 
-export const SETTINGS_AREAS = ["github", "jira", "slack", "tickets", "planner", "budgets", "inbox"] as const;
+export const SETTINGS_AREAS = ["github", "jira", "slack", "tickets", "planner", "budgets", "inbox", "machine"] as const;
 export const SettingsArea = z.enum(SETTINGS_AREAS);
 export type SettingsArea = z.infer<typeof SettingsArea>;
 
@@ -17,6 +17,8 @@ export const AreaSettings = z.object({
    *  may still turn it on. */
   decided: z.boolean(),
   values: z.record(z.string(), z.unknown()),
+  /** `settings/machine` only: the structural settings, read-only, each a restart away; a secret's value is null. */
+  fixed: z.array(z.object({ name: z.string(), value: z.string().nullable(), restart: z.literal(true) })).optional(),
 });
 export type AreaSettings = z.infer<typeof AreaSettings>;
 

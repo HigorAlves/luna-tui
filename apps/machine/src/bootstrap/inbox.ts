@@ -19,7 +19,18 @@ export function inboxOf(m: Machine) {
     bus: m.bus,
     pipeline: m.pipeline,
     // Its own: the board's remember what they showed, and a reading here would hide a flip from it.
-    sla: new SlaClocks({ pipeline: m.pipeline, defaults: { gate: config.sla.gateSecs, cycle: config.sla.cycleSecs } }),
+    sla: new SlaClocks({
+      pipeline: m.pipeline,
+      // Read at each use: settings/machine may change them.
+      defaults: {
+        get gate() {
+          return config.sla.gateSecs;
+        },
+        get cycle() {
+          return config.sla.cycleSecs;
+        },
+      },
+    }),
     ticketActions: (row, gate) => actionsOf(boardFactsOf(row, gate)),
     pulls: m.pulls,
     slack: m.slack.hub,

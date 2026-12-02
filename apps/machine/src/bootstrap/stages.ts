@@ -52,7 +52,7 @@ import { ensureGraphReady } from "../application/graph-ready.ts";
 import { type RepoImageEvent, repoImages as makeRepoImages } from "../application/repo-images.ts";
 import { type RepoImageSource, repoImageSource } from "../application/repo-image-source.ts";
 import { homedir } from "node:os";
-import { repoSecrets } from "../adapters/credentials/repo-secrets.ts";
+import { machineProjectSecrets } from "../adapters/credentials/project-secrets.ts";
 import { PACKAGE_MANAGER_CONFIG, configFilesChanged } from "../application/install.ts";
 import { InstallFailedError, type InstallInput, type InstallOutcome, ensureInstalled } from "../application/install.ts";
 import { checkGit, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "../adapters/git/helper.ts";
@@ -266,7 +266,8 @@ export async function buildRealStages(
     onEvent: (event) => imageEvents.sink(event),
   });
   const egress = buildEgress(config, policies);
-  const secrets = repoSecrets({ home: homedir() });
+  // A project's secrets: the machine's store (set from Luna), the owner's old files imported once.
+  const secrets = machineProjectSecrets(config.credentialsDir, (repoPath) => policies.settings.keyOf(repoPath), homedir());
   // The secret files of a check, a seed, a deploy and the app live under the state dir (the host daemon mounts them, also when the machine is a container); a killed machine leaves none behind.
   setSecretsRoot(join(config.stateDir, "run-secrets"));
   // What the Docker host has, read once: no container is asked for more than it can give (docker.ts `sandboxLimits`). Unread, every size stays as asked.
@@ -845,11 +846,16 @@ export async function buildRealStages(
           evidence: { load: evidenceDeps.load, save: saveEvidence, publish: publishByPolicy, store: evidenceStore },
           loop: reviewLoop,
           stateDir: config.stateDir,
-          pollMs: config.shipPoll.intervalMs,
+          // Read at each look: settings/machine may change it.
+          get pollMs() {
+            return config.shipPoll.intervalMs;
+          },
         }),
     }),
     // The merge (decided again on GitHub's facts at that moment).
-    shipping: mergeRunner({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}), policies, evidence: { load: evidenceDeps.load }, truth: truth ?? null, stateDir: config.stateDir, ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}), pollMs: config.shipPoll.intervalMs ?? FACTORY_DEFAULTS.ship.poll_minutes * 60_000 }),
+    shipping: mergeRunner({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}), policies, evidence: { load: evidenceDeps.load }, truth: truth ?? null, stateDir: config.stateDir, ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}), get pollMs() {
+        return config.shipPoll.intervalMs ?? FACTORY_DEFAULTS.ship.poll_minutes * 60_000;
+      } }),
     // The retro, after the merge: its proposal waits at the same state for a person, and a card with nothing to learn closes by itself.
     reviewing_memory: memoryReviewRunner({
       runPack: async (context, ship, factCandidates) => runAgent(deps, context, "reviewing_memory", { history: (await history?.(context.task.id)) ?? null, ...(ship ? { ship } : {}), ...(factCandidates?.length ? { factCandidates } : {}) }),

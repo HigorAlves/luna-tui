@@ -5,7 +5,7 @@ import type { EngineId } from "./engines.ts";
 import type { TaskState } from "./index.ts";
 
 /** A planner entity of the stream (RFC 0015, "Messages"). */
-export const ENTITY_NAMES = ["project", "label", "template", "recurrence", "view", "day", "focus", "recipe", "comment", "subtask"] as const;
+export const ENTITY_NAMES = ["project", "label", "template", "recurrence", "view", "day", "focus", "focus_block", "recipe", "comment", "subtask"] as const;
 export type EntityName = (typeof ENTITY_NAMES)[number];
 
 /** An entity as it is now, or gone; both are replayed. */
@@ -33,11 +33,13 @@ export type Invalidation =
   | { type: "settings.changed"; area: string; rev: number }
   | { type: "credentials.changed"; id: string }
   | { type: "budgets.changed"; scope: "ticket" | "project" | "day" | "repo"; id: string }
-  | { type: "job.changed"; id: string; state: "queued" | "running" | "done" | "failed" | "cancelled" };
+  | { type: "job.changed"; id: string; state: "queued" | "running" | "done" | "failed" | "cancelled" }
+  /** A project or its settings changed (RFC 0015, B9): the client reads it again. */
+  | { type: "project.changed"; id: string };
 
 /** What `GET /events?areas=` may keep. Messages are grouped by `areaOf`; `reset`, `ready` and `ping` always pass. */
 export const STREAM_AREAS = [
-  "tasks", "runs", "planner", "metrics", "budgets", "github", "slack", "jira", "inbox", "notices", "floor", "backlog", "tickets", "compliance", "economy", "repos", "settings", "credentials", "jobs",
+  "tasks", "runs", "planner", "metrics", "budgets", "github", "slack", "jira", "inbox", "notices", "floor", "backlog", "tickets", "compliance", "economy", "repos", "settings", "credentials", "jobs", "projects",
 ] as const;
 export type StreamArea = (typeof STREAM_AREAS)[number];
 
@@ -50,7 +52,7 @@ const AREA_OF: Record<string, StreamArea> = {
   "slack.items": "slack", "slack.changed": "slack", "jira.changed": "jira",
   "inbox.changed": "inbox", "notices.changed": "notices", "floor.changed": "floor", "backlog.changed": "backlog", "tickets.changed": "tickets",
   "compliance.changed": "compliance", "economy.changed": "economy", "repos.changed": "repos",
-  "settings.changed": "settings", "credentials.changed": "credentials", "job.changed": "jobs",
+  "settings.changed": "settings", "credentials.changed": "credentials", "job.changed": "jobs", "project.changed": "projects",
 };
 
 /** The area of a message type; null for `reset`, which every stream gets. */

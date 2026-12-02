@@ -95,6 +95,7 @@ export function buildSlack(m: Machine): Pick<Machine, "slack" | "slackStore" | "
       },
       createTask: (input) => m.pipeline.createTask(input),
       resolveRepo: (slug) => repoMap.resolve(slug),
+      // Read when a workspace's inbox starts: settings/machine may change it.
       retentionDays: config.retentionDays,
       // The Conversation Machine's chain: only where agents are on (the triager exists); the pack runs through `packRuns`, built later.
       ...(triager ? { assessor: { assess: (row) => conversationMachine().assess(row) } } : {}),
@@ -163,7 +164,10 @@ export function buildSlack(m: Machine): Pick<Machine, "slack" | "slackStore" | "
     credentials: slackCredentials(m),
     settings,
     legacy,
-    retentionDays: config.retentionDays,
+    // Read at each retention pass: settings/machine may change it.
+    get retentionDays() {
+      return config.retentionDays;
+    },
     claims: channelClaims,
     inbox,
     client: (token) => createSlack(token, { fetch: doFetch }),

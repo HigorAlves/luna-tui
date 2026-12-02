@@ -178,7 +178,7 @@ describe("the settings routes", () => {
 
   it("know the contract's areas and no other", async () => {
     const { call } = await setup();
-    for (const area of ["github", "jira", "slack", "tickets", "planner", "budgets", "inbox"]) expect((await call("GET", `/settings/${area}`)).status, area).toBe(200);
+    for (const area of ["github", "jira", "slack", "tickets", "planner", "budgets", "inbox", "machine"]) expect((await call("GET", `/settings/${area}`)).status, area).toBe(200);
     expect((await call("GET", "/settings/nope")).status).toBe(404);
     expect((await call("PATCH", "/settings/nope", { enabled: true }, { "if-match": "1" })).status).toBe(404);
   });
@@ -197,7 +197,7 @@ describe("GET /capabilities", () => {
         { id: "github", enabled: true, accounts: ["env-github"] },
         { id: "jira", enabled: false, sites: ["https://acme.atlassian.net"] },
         { id: "slack", enabled: true, workspaces: ["T9"] },
-        { id: "tickets", enabled: false }, { id: "planner", enabled: false }, { id: "budgets", enabled: false }, { id: "inbox", enabled: false },
+        { id: "tickets", enabled: false }, { id: "planner", enabled: false }, { id: "budgets", enabled: false }, { id: "inbox", enabled: false }, { id: "machine", enabled: false },
         { id: "jobs", enabled: true },
       ],
     });

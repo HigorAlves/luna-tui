@@ -13,14 +13,23 @@ export function startLoops(m: Machine): { stop: () => void } {
     repos: knownRepos,
     skip: (repoPath) => pulls.isCloning(repoPath),
   });
-  const graphTicker = config.agents && config.graphIntervalSecs !== null ? new Ticker(() => void m.graphWatch?.tick(), config.graphIntervalSecs * 1000) : null;
-  if (graphTicker) {
-    graphTicker.start();
-    void m.graphWatch?.tick();
-    console.log(`graph: each repo's code graph rebuilt when its default branch moves, checked every ${config.graphIntervalSecs}s`);
-  } else {
-    console.log("graph: off (MACHINE_GRAPH_INTERVAL=off or agents off); stages run without a code graph");
-  }
+  // The graph watch's ticker, started again when settings/machine changes its interval.
+  let graphTicker: Ticker | null = null;
+  let graphEvery: number | null = null;
+  const startGraph = (): void => {
+    graphTicker?.stop();
+    graphEvery = config.graphIntervalSecs;
+    graphTicker = config.agents && graphEvery !== null ? new Ticker(() => void m.graphWatch?.tick(), graphEvery * 1000) : null;
+    if (graphTicker) {
+      graphTicker.start();
+      void m.graphWatch?.tick();
+      console.log(`graph: each repo's code graph rebuilt when its default branch moves, checked every ${graphEvery}s`);
+    } else {
+      console.log("graph: off (its interval is off in settings/machine, or agents are off); stages run without a code graph");
+    }
+  };
+  startGraph();
+  const offGraph = m.settings.onChange(({ area }) => (area === "machine" && config.graphIntervalSecs !== graphEvery ? startGraph() : undefined));
 
   /** The monthly evidence job: a daily tick that builds the previous month once per repo (the cursor says which are done), and a first one shortly after boot. Never one long timer: Node clamps a delay over about 24.8 days to 1 ms. */
   const complianceTicker = config.complianceEvidence ? new Ticker(() => void changeEvidence.tick().catch((error: unknown) => console.warn("compliance evidence failed", error)), 24 * 60 * MINUTE_MS) : null;
@@ -53,6 +62,7 @@ export function startLoops(m: Machine): { stop: () => void } {
   return {
     stop: () => {
       slaTicker.stop();
+      offGraph();
       graphTicker?.stop();
       complianceTicker?.stop();
       incidentTicker?.stop();

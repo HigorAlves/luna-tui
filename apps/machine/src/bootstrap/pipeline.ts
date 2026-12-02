@@ -20,6 +20,7 @@ import { Pipeline } from "../application/pipeline.ts";
 import { repoRefs } from "../application/repo-refs.ts";
 import { inboxValues } from "../application/inbox-values.ts";
 import { jiraValues } from "../application/jira-values.ts";
+import { moveJiraRepo, moveJiraRepos } from "../application/jira-repos-move.ts";
 import { plannerSettingsOf, plannerValues } from "../application/planner-settings.ts";
 import { shippedStream } from "../application/ship-loop.ts";
 import { SlaClocks } from "../application/sla.ts";
@@ -32,11 +33,8 @@ import { slackItemId } from "../domain/slack-ref.ts";
 import { repliesAllowed } from "./replies.ts";
 import type { Machine } from "./machine.ts";
 
-/** A checkout's address is asked of git again after this long. */
-const ADDRESS_MS = 60_000;
-
 /** Sets `pipeline`, `replies`, `jira` and `slaClocks` on the machine as it goes: what it recovers is already streamed and answered by them. */
-export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "serialize" | "ticketStores" | "repoAddressOf" | "checkoutOf" | "addressedRepos" | "repoRefs">> {
+export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "serialize" | "ticketStores" | "checkoutOf" | "addressedRepos" | "repoRefs">> {
   const { config, db, policies, telemetry, decisionTruth, github, bus, watcher, factProposer, economy, graph, raiseAlert, engineBudgets, buildDecisions, repoMap, agentDeps, shipGateProbe, runnerFor } = m;
 
   const METRICS_DEBOUNCE_MS = 2_000;
@@ -95,18 +93,13 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   m.settings.define("slack", { read: (values) => (SlackSettings.safeParse(values).data ?? values) as Record<string, unknown>, patch: (current, part) => patchSlackSettings(SlackSettings.parse(current), part) });
   const stores = ticketStores({ db, changes: streamChangeLog(), settings: async () => plannerSettingsOf(m.settings.get("planner").values) });
   for (const entity of ENTITY_NAMES) registerEntity(db, entity, (manager, ids) => stores.planner.values(manager, entity, ids));
-  // Asked at each reading of a repository's policy once settings/jira maps one: git is not started every time.
-  const addresses = new Map<string, { at: number; repo: string }>();
-  const repoAddressOf = async (repoPath: string): Promise<string | null> => {
-    const kept = addresses.get(repoPath);
-    if (kept && Date.now() - kept.at < ADDRESS_MS) return kept.repo;
-    const slug = await originSlugOf(repoPath);
-    if (!slug) return null;
-    const repo = `${GITHUB_HOST}/${slug}`;
-    addresses.set(repoPath, { at: Date.now(), repo });
-    return repo;
-  };
+  const { repoAddressOf } = m;
   const checkoutOf = async (repo: string): Promise<string | null> => (repo.toLowerCase().startsWith(`${GITHUB_HOST}/`) ? repoMap.resolve(repo.slice(GITHUB_HOST.length + 1)) : null);
+  // Once: settings/jira's per-repository mapping moves into each project's own settings, before anything reads a policy.
+  const moveDeps = { port: m.settings.port("jira"), settings: policies.settings, checkoutOf };
+  // A luna.yaml imported later (a repository cloned or its file written after boot) takes the entry that waited for it.
+  policies.settings.onImported((key) => moveJiraRepo(moveDeps, key).then(() => undefined));
+  await moveJiraRepos(moveDeps);
   const addressedRepos = async () => {
     const paths = [...new Set([...Object.values(config.repoMap), ...(await repoMap.remembered())])];
     return (await Promise.all(paths.map(async (path) => ({ path, repo: await repoAddressOf(path).catch(() => null) })))).flatMap(({ path, repo }) => (repo ? [{ path, repo }] : []));
@@ -196,6 +189,8 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     escalationDecide: buildDecisions,
     // settings/jira over each luna.yaml.
     policies: { for: (repoPath) => m.jira.mapping.for(repoPath) },
+    // Whether a repository has settings, and where the setup gate's approval is saved: the database, never a file.
+    settings: policies.settings,
     // The queue's usage windows go by the engine each stage really runs on, credential fallback included.
     ...(agentDeps ? { credentials: agentDeps.credentials } : {}),
     jiraSites: () => m.jira.siteNames(),
@@ -206,14 +201,29 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   /** Replies in the thread each task came from, on the moments that matter. */
   // Until Slack is there (`slack.ts`): on the issues alone.
   m.replies = new ThreadReplies({ pipeline: m.pipeline, github, enabled: config.threadReplies, allowed: repliesAllowed(m) });
-  Object.assign(m, { repoAddressOf, checkoutOf });
+  Object.assign(m, { checkoutOf });
   /** Moves the linked Jira issue as the task moves, and everything else of Jira. */
   m.jira = buildJira(m);
   /** The ticket clocks, computed whenever a task is serialized. */
-  m.slaClocks = new SlaClocks({ pipeline: m.pipeline, defaults: { gate: config.sla.gateSecs, cycle: config.sla.cycleSecs } });
+  // Read at each use: settings/machine may change them.
+  const slaDefaults = {
+    get gate() {
+      return config.sla.gateSecs;
+    },
+    get cycle() {
+      return config.sla.cycleSecs;
+    },
+  };
+  m.slaClocks = new SlaClocks({ pipeline: m.pipeline, defaults: slaDefaults });
+  // settings/machine changed (its values are already over the config, `live.ts`): the slots and the ceilings take them at once.
+  m.settings.onChange(({ area }) => {
+    if (area !== "machine") return;
+    m.pipeline.setSlots(config.maxConcurrentTasks);
+    m.pipeline.setLimits({ maxPerRepo: config.maxPerRepo, taskUsd: config.taskBudgetUsd, dailyUsd: config.dailyBudgetUsd, shipProbeMs: config.shipPoll.intervalMs });
+  });
   const recovered = await m.pipeline.recover();
   if (recovered > 0) console.log(`escalated ${recovered} task(s) left mid-stage by the last run`);
   m.pipeline.startSupervisor(SUPERVISOR_MS);
   const serialize: Machine["serialize"] = async (row) => toTask(row, await m.pipeline.taskUsage(row.id), await m.slaClocks.for(row), await m.pipeline.glance(row.id), m.pipeline.budgetOf(row));
-  return { channelClaims, serialize, ticketStores: stores, repoAddressOf, checkoutOf, addressedRepos, repoRefs: repoRefs({ resolve: (slug) => repoMap.resolve(slug), originOf: originSlugOf }) };
+  return { channelClaims, serialize, ticketStores: stores, checkoutOf, addressedRepos, repoRefs: repoRefs({ resolve: (slug) => repoMap.resolve(slug), originOf: originSlugOf }) };
 }

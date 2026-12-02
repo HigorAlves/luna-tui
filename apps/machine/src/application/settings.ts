@@ -20,6 +20,8 @@ export interface AreaValues {
   patch(current: Record<string, unknown>, part: unknown): Record<string, unknown>;
   /** What a GET shows for what is stored: the defaults filled in. */
   read?(stored: Record<string, unknown>): Record<string, unknown>;
+  /** What a GET adds beside the values, read-only (`settings/machine`'s structural settings). */
+  fixed?(): NonNullable<AreaSettings["fixed"]>;
 }
 const NO_VALUES: AreaValues = { patch: (current, part) => ({ ...current, ...z.object({}).strict().parse(part) }) };
 
@@ -40,6 +42,8 @@ type Listener = (change: SettingsChange) => void | Promise<void>;
 /** One area as its domain reads and writes it, without going through HTTP. */
 export interface SettingsPort {
   read(): Promise<{ rev: number; enabled: boolean; values: unknown }>;
+  /** The values as they are stored, without the area's read over them (what an older machine kept that the schema drops). */
+  raw?(): Promise<Record<string, unknown>>;
   /** The machine's own write, taken only when the area is still at `rev`; false when it moved. */
   write(values: Record<string, unknown>, rev: number): Promise<boolean>;
   onChange(listener: () => void): () => void;
@@ -88,8 +92,9 @@ export class Settings {
   get(area: SettingsArea): AreaSettings {
     const kept = this.areas.get(area) ?? undecided(area);
     const stored: AreaSettings = { ...kept, enabled: kept.enabled ?? false, decided: kept.enabled !== null };
-    const read = this.shapes.get(area)?.read;
-    return read ? { ...stored, values: read(stored.values) } : stored;
+    const shape = this.shapes.get(area);
+    const values = shape?.read ? shape.read(stored.values) : stored.values;
+    return { ...stored, values, ...(shape?.fixed ? { fixed: shape.fixed() } : {}) };
   }
 
   async patch(area: SettingsArea, rev: number, part: { enabled?: boolean | undefined; values?: unknown }): Promise<AreaSettings> {
@@ -103,6 +108,7 @@ export class Settings {
   port(area: SettingsArea): SettingsPort {
     return {
       read: async () => this.get(area),
+      raw: async () => structuredClone(this.areas.get(area)?.values ?? {}),
       write: async (values, rev) => {
         try {
           await this.put(area, rev, { enabled: this.areas.get(area)?.enabled ?? null, values });

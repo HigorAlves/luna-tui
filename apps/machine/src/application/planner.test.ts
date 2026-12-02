@@ -19,10 +19,31 @@ function world() {
 }
 
 describe("the planner's entities", () => {
+  it("keeps Luna's focus blocks like the other entities, streamed and read by nothing", async () => {
+    const w = world();
+    const made = await w.create("focus_block", { day: "2026-12-02", startMinute: 540, minutes: 90 });
+    expect(made).toMatchObject({ day: "2026-12-02", startMinute: 540, minutes: 90, taskId: null });
+    expect(w.sent).toContainEqual(expect.objectContaining({ type: "entity.updated", entity: "focus_block", id: made.id }));
+    expect((await w.planner.edit("focus_block", made.id, { minutes: 30 }, made.seq)).minutes).toBe(30);
+    for (const bad of [{ day: "today", startMinute: 0, minutes: 30 }, { day: "2026-12-02", startMinute: 1440, minutes: 30 }, { day: "2026-12-02", startMinute: 0, minutes: 0 }, { day: "2026-12-02", startMinute: 0, minutes: 30, nope: 1 }]) await expect(w.create("focus_block", bad)).rejects.toThrow();
+    await w.planner.remove("focus_block", made.id);
+    expect((await w.planner.list("focus_block")).items).toEqual([]);
+  });
+
+  it("keeps a project's client data as given, up to 16 KB, and reads none of it", async () => {
+    const w = world();
+    const made = await w.create("project", { id: ID, name: "Luna", prefix: "LUNA", client: { engine: "claude:opus", maxRuns: 2, recipe: "builtin.review" } });
+    expect(made.client).toEqual({ engine: "claude:opus", maxRuns: 2, recipe: "builtin.review" });
+    expect((await w.planner.edit("project", ID, { client: null }, made.seq)).client).toBeNull();
+    await expect(w.create("project", { name: "Big", prefix: "BIG", client: { blob: "x".repeat(17_000) } })).rejects.toThrow(/16 KB/);
+    // Counted in bytes: 6,000 three-byte characters are 18,000 bytes, though only 6,000 characters.
+    await expect(w.create("project", { name: "Wide", prefix: "WIDE", client: { blob: "€".repeat(6_000) } })).rejects.toThrow(/16 KB/);
+  });
+
   it("fills what a create leaves out, takes a client's id, and tells the stream", async () => {
     const w = world();
     const made = await w.create("project", { id: ID, name: "Luna", prefix: "luna" });
-    expect(made).toEqual({ id: ID, seq: 1, name: "Luna", prefix: "LUNA", hue: 0, repo: null, recipeId: null, archived: false, budgetUsd: null });
+    expect(made).toEqual({ id: ID, seq: 1, name: "Luna", prefix: "LUNA", hue: 0, repo: null, recipeId: null, archived: false, budgetUsd: null, client: null });
     expect(w.sent).toEqual([{ type: "entity.updated", entity: "project", id: ID, seq: 1, value: made }]);
     expect((await w.create("label", { name: "bug" })).id).toMatch(/^[0-9a-f-]{36}$/);
   });

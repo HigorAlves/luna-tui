@@ -176,7 +176,7 @@ describe("the machine", () => {
     expect((await call("GET", "/jira/status")).body).toMatchObject({ configured: true, site: "https://other.atlassian.net" });
   });
 
-  it("has every Jira site, each read with its own secret at its own host, and settings/jira says which repository is whose", async () => {
+  it("has every Jira site, each read with its own secret at its own host, and a project's settings say which site is its", async () => {
     const { m, call, calls } = await machine(JIRA);
     await call("PUT", "/settings/credentials/env-jira", { kind: "jira", site: "acme.atlassian.net", email: "me@acme.com", token: "acme-token-0123456789" });
     expect((await call("POST", "/settings/credentials", { kind: "jira", site: "beta.atlassian.net", email: "me@beta.com", token: "beta-token-0123456789" })).status).toBe(201);
@@ -193,9 +193,10 @@ describe("the machine", () => {
     const task = await m.pipeline.createTask({ title: "PLAT-1 Login", repoPath: "/r/a" });
     expect(task.jira).toBeNull();
     expect(await call("POST", `/tasks/${task.id}/jira`, { key: "PLAT-1" })).toMatchObject({ status: 409, body: { error: "site_required" } });
+    // A repository's Jira is its project's own settings (RFC 0015, B9): settings/jira takes no repos.
     const mapped = { values: { repos: { "github.com/acme/app": { site: "beta.atlassian.net", project: "OPS" } } } };
-    expect(await call("PATCH", "/settings/jira", mapped, { "if-match": String(m.settings.get("jira").rev) })).toMatchObject({ status: 200, body: mapped });
-    m.repoAddressOf = async () => "github.com/acme/app";
+    expect(await call("PATCH", "/settings/jira", mapped, { "if-match": String(m.settings.get("jira").rev) })).toMatchObject({ status: 400 });
+    await m.policies.settings.save(await m.policies.settings.keyOf("/r/a"), { jira: { site: "beta.atlassian.net", project: "OPS" } }, "person");
     expect((await m.pipeline.policyFor("/r/a")).jira).toMatchObject({ project: "OPS" });
     expect((await m.jira.forReview("/r/a"))?.site).toBe("beta.atlassian.net");
   });
@@ -258,6 +259,21 @@ describe("the machine", () => {
     // On, it asks who each is, and polls.
     await call("PATCH", "/settings/slack", { enabled: true }, { "if-match": String(m.settings.get("slack").rev) });
     await vi.waitFor(() => expect(domains.running().slack.sort()).toEqual(["T2", "T3"]));
+  });
+
+  it("applies settings/machine at once: the environment's values are the first ones, and a change of concurrency, ceilings and clocks takes effect with no restart", async () => {
+    const { m, call } = await machine({ MACHINE_MAX_CONCURRENT: "2", MACHINE_TASK_BUDGET_USD: "4" });
+    expect(m.settings.get("machine")).toMatchObject({ enabled: true, decided: true, values: { maxConcurrent: 2, taskBudgetUsd: 4 } });
+    expect(m.pipeline.slots.max).toBe(2);
+    const changed = await call("PATCH", "/settings/machine", { values: { maxConcurrent: 5, maxPerRepo: 1, taskBudgetUsd: 3, dayBudgetUsd: 9, sla: { gate: "4h" }, intervals: { graphMinutes: null } } }, { "if-match": String(m.settings.get("machine").rev) });
+    expect(changed).toMatchObject({ status: 200, body: { values: { maxConcurrent: 5 }, fixed: expect.arrayContaining([{ name: "DATABASE_URL", value: null, restart: true }]) as never } });
+    expect(m.pipeline.slots.max).toBe(5);
+    expect(m.pipeline.budget).toEqual({ taskUsd: 3, dailyUsd: 9 });
+    expect(m.config).toMatchObject({ maxPerRepo: 1, graphIntervalSecs: null, sla: { gateSecs: 14_400 } });
+    const refused = await call("PATCH", "/settings/machine", { values: { maxConcurrent: 0 } }, { "if-match": String(m.settings.get("machine").rev) });
+    expect(refused).toMatchObject({ status: 422, body: { error: "invalid", issues: [{ path: ["maxConcurrent"], message: expect.any(String) }] } });
+    const floor = await call("PATCH", "/settings/machine", { values: { intervals: { githubPrsSeconds: 5 } } }, { "if-match": String(m.settings.get("machine").rev) });
+    expect(floor).toMatchObject({ status: 422, body: { error: "invalid", issues: [{ path: ["intervals", "githubPrsSeconds"], message: "must be at least 30" }] } });
   });
 
   it("says why to a click that needs a workspace which Slack did not name", async () => {
@@ -529,7 +545,7 @@ describe("a card and the switches", () => {
 describe("the inbox, the floor and the jobs", () => {
   it("every area is mounted, each with routes of its own or loops", async () => {
     const { m } = await machine();
-    expect(m.areas.map((area) => area.id)).toEqual(["settings", "stream", "github", "jira", "slack", "inbox", "ops", "tickets"]);
+    expect(m.areas.map((area) => area.id)).toEqual(["settings", "stream", "github", "jira", "slack", "inbox", "ops", "projects", "tickets"]);
   });
 
   it("are served over the machine's own parts, with what a ticket can be asked, and name a repository by its name", async () => {

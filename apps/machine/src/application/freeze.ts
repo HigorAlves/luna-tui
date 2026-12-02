@@ -1,5 +1,5 @@
 // Where the machine learns when nothing may merge. The monitor reads freeze windows only through this port;
-// luna.yaml's `freeze[]` is the first adapter (`adapters/freeze/luna-yaml.ts`), a calendar service could be the next.
+// A repository's settings' `freeze[]` is the first adapter (`adapters/freeze/project-settings.ts`), a calendar service could be the next.
 import type { Freeze } from "../domain/policy.ts";
 
 export interface FreezeSource {

@@ -31,7 +31,24 @@ describe("JiraMapping", () => {
     expect((await mapping.for("/r/app")).jira).toMatchObject({ project: "OPS", on: { closed: "Shipped" } });
     expect((await mapping.for("/r/ops")).jira).toMatchObject({ project: "PLAT", on: {} });
     expect((await mapping.for("/unknown")).jira).toMatchObject({ project: "PLAT" });
-    expect(mapping.reposOf(ACME, "OPS")).toEqual(["github.com/acme/app"]);
-    expect(mapping.reposOf(BETA, "OPS")).toEqual([]);
+    expect(await mapping.reposOf(ACME, "OPS")).toEqual(["github.com/acme/app"]);
+    expect(await mapping.reposOf(BETA, "OPS")).toEqual([]);
+    // An entry that waits for its checkout is still its repository's, with no checkout to find it by.
+    expect(await wire([ACME], { "github.com/acme/far": { site: ACME, project: "FAR" } }).reposOf(ACME, "FAR")).toEqual(["github.com/acme/far"]);
+  });
+
+  it("takes the site and project a repository's own settings name, and finds the repositories of a site's project through its checkouts", async () => {
+    const own = new JiraMapping({
+      sites: siteSet({ [ACME]: {}, [BETA]: {} }).sites,
+      settings: () => JiraSettings.parse({}),
+      repoOf: async (path) => ({ "/r/app": "github.com/Acme/App" })[path] ?? null,
+      checkouts: async () => ["/r/app", "/r/ops"],
+      policies: { for: async (path) => ({ ...DEFAULT_POLICY, jira: path === "/r/app" ? { site: BETA, project: "OPS", intake: null, on: {}, comments: "milestones", fields: {}, branch: "{type}/{key}" } : null }) },
+    });
+    expect((await own.siteOf("/r/app")).site?.site).toBe(BETA);
+    expect(await own.siteOf("/r/ops")).toEqual({ site: null, why: "site_required" });
+    expect(await own.named("/r/app")).toBe(true);
+    expect(await own.named("/r/ops")).toBe(false);
+    expect(await own.reposOf(BETA, "OPS")).toEqual(["github.com/acme/app"]);
   });
 });

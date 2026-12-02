@@ -38,7 +38,7 @@ describe("the planner's bodies", () => {
     expect(PlannerSettings.safeParse({ timeZone: "Mars/Olympus" }).success).toBe(false);
   });
   it("name every entity of the stream", () => {
-    expect(StreamEntity.options).toEqual(["project", "label", "template", "recurrence", "view", "day", "focus", "recipe", "comment", "subtask"]);
+    expect(StreamEntity.options).toEqual(["project", "label", "template", "recurrence", "view", "day", "focus", "focus_block", "recipe", "comment", "subtask"]);
   });
 });
 

@@ -35,9 +35,9 @@ export const patchSettingsRoute = createRoute({
   path: "/settings/{area}",
   tags: TAGS,
   summary: "Change one area's settings",
-  description: "`If-Match: <rev>` (a bare number) is required: 428 `precondition_required` without it, 409 `stale_rev` with the area as it is now (`current`) when it changed since. The answer comes once the area's loops have started or stopped.",
+  description: "`If-Match: <rev>` (a bare number) is required: 428 `precondition_required` without it, 409 `stale_rev` with the area as it is now (`current`) when it changed since. The answer comes once the area's loops have started or stopped. `settings/machine` answers a value that does not validate as 422 `invalid` with `issues` (`path`, `message`), floors included.",
   request: { params: AreaParams, headers: z.object({ "if-match": z.string().optional().openapi({ example: "4" }) }), ...jsonBody(SettingsPatch) },
-  responses: { 200: jsonContent(AreaSettingsSchema, "The area after the change"), ...errorResponses(400, 404, 409, 428) },
+  responses: { 200: jsonContent(AreaSettingsSchema, "The area after the change"), ...errorResponses(400, 404, 409, 422, 428) },
 });
 
 export const listCredentialsRoute = createRoute({

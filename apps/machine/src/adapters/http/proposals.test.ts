@@ -5,6 +5,7 @@ import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { Pipeline } from "../../application/pipeline.ts";
+import { ProjectSettings } from "../../application/project-settings.ts";
 import type { RepoSignals } from "../../application/repo-signals.ts";
 import { StubStages } from "../../application/stages/stubs.ts";
 import { freshTestDatabase } from "../../test/database.ts";
@@ -28,7 +29,11 @@ const row = (engine: string, effort: string, quality: number, costPerCase: numbe
 const candidates = { plan: [row("claude:opus", "high", 0.67, 1), row("codex:sol", "high", 0.83, 1.2)] };
 
 describe("POST /repos/proposals", () => {
-  const pipeline = () => new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn });
+  let settings = new ProjectSettings({ warn: () => {} });
+  const pipeline = () => {
+    settings = new ProjectSettings({ warn: () => {} });
+    return new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, settings });
+  };
   const known: string[] = [];
   const knownRepos = async () => known;
   const repo = () => {
@@ -124,45 +129,46 @@ describe("POST /repos/proposals", () => {
     expect(await (await app.request("/repos/proposals", post({ repo: dir, candidates }))).json()).toEqual({ changes: [], taskId: null });
   });
 
-  it("answers 409 config_changed when approving a card whose file was edited into something the changes do not fit", async () => {
+  it("approving saves the new settings in the machine and writes no file", async () => {
     const p = pipeline();
     const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
     const app = createApp({ db, pipeline: p, bus: new Bus(), repoSignals, knownRepos });
     const dir = repo();
     const made = (await (await app.request("/repos/proposals", post({ repo: dir, candidates }))).json()) as { taskId: string };
-    writeFileSync(join(dir, "luna.yaml"), "engines: [broken\n");
-    const res = await app.request(`/tasks/${made.taskId}/decision`, post({ decision: "approved" }));
-    expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: "config_changed" });
-  });
-
-  it("answers 409 config_changed when a person edited a field the card changes, and leaves the edit alone", async () => {
-    const p = pipeline();
-    const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
-    const app = createApp({ db, pipeline: p, bus: new Bus(), repoSignals, knownRepos });
-    const dir = repo();
-    const made = (await (await app.request("/repos/proposals", post({ repo: dir, candidates }))).json()) as { taskId: string };
-    writeFileSync(join(dir, "luna.yaml"), "engines:\n  plan: codex:sol\n");
-    const res = await app.request(`/tasks/${made.taskId}/decision`, post({ decision: "approved" }));
-    expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: "config_changed" });
-    expect(readFileSync(join(dir, "luna.yaml"), "utf8")).toBe("engines:\n  plan: codex:sol\n");
-  });
-
-  it("still applies the changes when the edit was to something else", async () => {
-    const p = pipeline();
-    const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
-    const app = createApp({ db, pipeline: p, bus: new Bus(), repoSignals, knownRepos });
-    const dir = repo();
-    const made = (await (await app.request("/repos/proposals", post({ repo: dir, candidates }))).json()) as { taskId: string };
-    writeFileSync(join(dir, "luna.yaml"), "engines:\n  plan: claude:opus\n# edited\n");
     const res = await app.request(`/tasks/${made.taskId}/decision`, post({ decision: "approved" }));
     expect(res.status).toBe(200);
-    expect(readFileSync(join(dir, "luna.yaml"), "utf8")).toContain("# edited");
-    expect(readFileSync(join(dir, "luna.yaml"), "utf8")).toContain("plan: codex:sol");
+    expect((await settings.forCheckout(dir)).row).toMatchObject({ source: "person", values: { engines: { plan: "codex:sol" } } });
+    expect(readFileSync(join(dir, "luna.yaml"), "utf8")).toBe("engines:\n  plan: claude:opus\n");
   });
 
-  it("answers 422 invalid_config to a luna.yaml that does not load, and makes no card", async () => {
+  it("answers 409 config_changed when a person changed a field the card changes since, and leaves the change alone", async () => {
+    const p = pipeline();
+    const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
+    const app = createApp({ db, pipeline: p, bus: new Bus(), repoSignals, knownRepos });
+    const dir = repo();
+    const made = (await (await app.request("/repos/proposals", post({ repo: dir, candidates }))).json()) as { taskId: string };
+    const { key, row } = await settings.forCheckout(dir);
+    await settings.write(key, row!.rev, { engines: { plan: "codex:sol" } });
+    const res = await app.request(`/tasks/${made.taskId}/decision`, post({ decision: "approved" }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "config_changed" });
+    expect((await settings.get(key))?.values).toEqual({ engines: { plan: "codex:sol" } });
+  });
+
+  it("still applies the changes when the change since was to something else", async () => {
+    const p = pipeline();
+    const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
+    const app = createApp({ db, pipeline: p, bus: new Bus(), repoSignals, knownRepos });
+    const dir = repo();
+    const made = (await (await app.request("/repos/proposals", post({ repo: dir, candidates }))).json()) as { taskId: string };
+    const { key, row } = await settings.forCheckout(dir);
+    await settings.write(key, row!.rev, { engines: { plan: "claude:opus" }, learning: { records: false } });
+    const res = await app.request(`/tasks/${made.taskId}/decision`, post({ decision: "approved" }));
+    expect(res.status).toBe(200);
+    expect((await settings.get(key))?.values).toEqual({ engines: { plan: "codex:sol" }, learning: { records: false } });
+  });
+
+  it("answers 422 invalid_config to a luna.yaml that does not load (nothing was imported), and makes no card", async () => {
     const p = pipeline();
     const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
     const app = createApp({ db, pipeline: p, bus: new Bus(), repoSignals, knownRepos });
@@ -171,19 +177,6 @@ describe("POST /repos/proposals", () => {
     const res = await app.request("/repos/proposals", post({ repo: dir, candidates }));
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ error: "invalid_config" });
-    expect((await p.list()).filter((t) => t.route === "config")).toEqual([]);
-  });
-
-  it("answers 422 to a repo whose policy is in PIPELINE.md: a luna.yaml would override it", async () => {
-    const p = pipeline();
-    const repoSignals: RepoSignals = { forRepo: async () => ({ plan: { runs: 12, escalations: 4, stuck: 0, costUsd: 3 } }) };
-    const app = createApp({ db, pipeline: p, bus: new Bus(), repoSignals, knownRepos });
-    const dir = mkdtempSync(join(tmpdir(), "proposals-legacy-"));
-    writeFileSync(join(dir, "PIPELINE.md"), "max_concurrent: 2\n");
-    known.push(dir);
-    const res = await app.request("/repos/proposals", post({ repo: dir, candidates }));
-    expect(res.status).toBe(422);
-    expect(await res.json()).toMatchObject({ error: "invalid_config", message: expect.stringContaining("PIPELINE.md") });
     expect((await p.list()).filter((t) => t.route === "config")).toEqual([]);
   });
 

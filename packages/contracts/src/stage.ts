@@ -13,6 +13,7 @@ import { EngineBudgets, EngineId } from "./engines.ts";
 import { EffortId } from "./models.ts";
 import { DesignConfig, EvidenceConfigV22, FactoryConfigInput, SecretNameSchema } from "./config-v22.ts";
 import { BridgedTool } from "./mcp.ts";
+import { JiraSiteText } from "./jira-site.ts";
 import { Scenario } from "./plan.ts";
 import { SizeContext, SplitContext } from "./split.ts";
 import { ConfidencePolicySchema } from "./questions.ts";
@@ -868,6 +869,8 @@ export const Duration = z.string().regex(/^(\d+[mhd]|off)$/, "a duration like 30
  * transitioned to when the task enters that state; states left out are never touched.
  */
 export const JiraConfig = z.object({
+  /** The Jira site the repository's issues are on (`acme.atlassian.net`); needed when the machine has several. Moved here from settings/jira's `repos` (RFC 0015, B9). */
+  site: JiraSiteText.optional(),
   /** The project `J` creates issues in, and intake's default. */
   project: z.string().min(1).optional(),
   intake: z

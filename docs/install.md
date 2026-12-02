@@ -24,19 +24,20 @@ It walks a fresh Mac through everything below, one step at a time. Every step is
 | `make up`, `make down` | `pnpm start`, `pnpm stop` |
 | `make update` | the newest commit of this branch (fast-forward only), its packages, then `pnpm start` |
 | `make board` | `pnpm board:link` |
-| `make luna-yaml REPO=<path>` | a repo's `luna.yaml`: Jira (the statuses listed from your project when the Jira keys are set), engines, policy, budgets and SLAs; an existing file keeps its comments, the change is shown as a diff, and nothing is written that the machine would refuse. Checks and services come from the board's `:setup <repo>`, which proves them |
 | `make doctor` | what is installed, set and running, and what is missing; never prints a secret |
 
-**In Claude Code**, the `luna-setup` plugin sets up a repo with you. It writes the checks, the services, the app start for the browser check, and the hosts that the sandbox can reach. It proves each check in the machine's sandbox. Then it opens the file as a PR. Install the plugin once. Then ask Claude in any repo to set up Luna:
+**Each repository's settings live in the machine** (RFC 0015, B9) and are set from Luna: Machine → Projects, one modal per repository (checks, engines, Jira, clocks, ship and review, the rest as text the machine checks before saving). The machine-wide values (concurrency, budgets, intervals, retention, SLA defaults) are Integrations → Machine; they take effect with no restart. A repository the machine has never seen and that has a `luna.yaml` has that file imported once; after that the file is not read again (Luna's "Import from luna.yaml" reads it again on request). A repository with no settings goes through the setup step, whose approval saves them in the machine; no file is written.
+
+**In Claude Code**, the `luna-setup` plugin sets up a repo with you. It writes the checks, the services, the app start for the browser check, and the hosts that the sandbox can reach. It proves each check in the machine's sandbox. Then it opens the file as a PR: the machine imports it the first time it sees the repository. Install the plugin once. Then ask Claude in any repo to set up Luna:
 
 ```sh
 claude plugin marketplace add HigorAlves/luna-tui      # or the path of your Luna checkout
 claude plugin install luna-setup@luna-tui
 ```
 
-`make luna-yaml` asks only about preferences (Jira, engines, budgets, SLAs). `:setup <repo>` proves only checks and services. The skill does both. It also finds the app start and the egress hosts.
+`:setup <repo>` proves only checks and services. The skill also finds the app start and the egress hosts.
 
-No key ever goes into `luna.yaml`. That file lives in the repo, and you usually commit it. The scripts are in `scripts/setup/`. They use gum for the prompts when you have gum, and plain prompts otherwise. Each script opens with Luna's mark in the terminal. The mark moves on a real terminal. `LUNA_NO_ANIMATION=1` keeps it still. `NO_COLOR=1` drops the colours.
+No key ever goes into a repository's settings: a secret a check names is set in Luna (Machine → Projects → Checks), write-only, and kept in the machine's credential store. The secret files of `~/.config/hardness/secrets/<repo>/` are imported there once. The scripts are in `scripts/setup/`. They use gum for the prompts when you have gum, and plain prompts otherwise. Each script opens with Luna's mark in the terminal. The mark moves on a real terminal. `LUNA_NO_ANIMATION=1` keeps it still. `NO_COLOR=1` drops the colours.
 
 ## Quick start (by hand)
 
@@ -117,7 +118,7 @@ To connect the machine:
    MACHINE_JIRA_TOKEN=...
    ```
 
-2. In each repo's `luna.yaml`, say what the machine does in Jira:
+2. In each repository's settings (Luna: Machine → Projects → Jira, or `jira` in a `luna.yaml` the machine imports the first time it sees the repository), say what the machine does in Jira:
 
    ```yaml
    jira:

@@ -17,4 +17,14 @@ describe("the planner's settings", () => {
   it("read as the defaults when what is stored no longer fits", () => {
     expect(plannerSettingsOf({ timeZone: 5 }).timeZone).toBe("UTC");
   });
+  it("keep Luna's own client data as given, up to 16 KB, replaced whole by a patch, and read none of it", () => {
+    const client = { dueDates: true, templates: false, aiSuggestions: true, boardView: { layout: "list", groupBy: "status" }, collapsed: ["Done"] };
+    const next = plannerValues.patch({ rollover: false }, { client });
+    expect(next).toMatchObject({ rollover: false, client });
+    expect(plannerValues.patch(next, { client: { collapsed: [] } }).client).toEqual({ collapsed: [] });
+    expect(plannerValues.read({}).client).toEqual({});
+    expect(() => plannerValues.patch({}, { client: { blob: "x".repeat(17_000) } })).toThrow(/16 KB/);
+    expect(() => plannerValues.patch({}, { client: { blob: "€".repeat(6_000) } })).toThrow(/16 KB/);
+    expect(() => plannerValues.patch({}, { client: ["not", "an", "object"] })).toThrow();
+  });
 });

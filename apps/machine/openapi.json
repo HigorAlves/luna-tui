@@ -3131,6 +3131,7 @@
                   "view",
                   "day",
                   "focus",
+                  "focus_block",
                   "recipe",
                   "comment",
                   "subtask"
@@ -3174,6 +3175,7 @@
                   "view",
                   "day",
                   "focus",
+                  "focus_block",
                   "recipe",
                   "comment",
                   "subtask"
@@ -3526,6 +3528,24 @@
               "type",
               "id",
               "state"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project.changed"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
             ]
           }
         ],
@@ -16471,7 +16491,8 @@
               "tickets",
               "planner",
               "budgets",
-              "inbox"
+              "inbox",
+              "machine"
             ]
           },
           "rev": {
@@ -16486,6 +16507,34 @@
           "values": {
             "type": "object",
             "additionalProperties": {}
+          },
+          "fixed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "restart": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "value",
+                "restart"
+              ]
+            }
           }
         },
         "required": [
@@ -17461,7 +17510,7 @@
           },
           "mapped": {
             "type": "boolean",
-            "description": "Whether `settings/jira` maps it; else it is its luna.yaml's alone"
+            "description": "Whether its project settings name a Jira site (`jira.site`); else it is on the only site there is"
           },
           "project": {
             "type": [
@@ -19039,6 +19088,225 @@
           "startedAt",
           "finishedAt",
           "error"
+        ]
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hue": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "recipeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rev": {
+            "type": "integer"
+          },
+          "checkout": {
+            "type": "object",
+            "properties": {
+              "linked": {
+                "type": "boolean"
+              },
+              "cloned": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "linked",
+              "cloned"
+            ]
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "rev": {
+                "type": "integer"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "imported",
+                  "setup",
+                  "person",
+                  "none"
+                ]
+              },
+              "importedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "rev",
+              "source",
+              "importedAt"
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ]
+            }
+          },
+          "client": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "id",
+          "repo",
+          "slug",
+          "name",
+          "prefix",
+          "hue",
+          "recipeId",
+          "rev",
+          "checkout",
+          "settings",
+          "problems",
+          "client"
+        ]
+      },
+      "ProjectSettings": {
+        "type": "object",
+        "properties": {
+          "rev": {
+            "type": "integer"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "imported",
+              "setup",
+              "person",
+              "none"
+            ]
+          },
+          "importedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "effective": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "set": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "set"
+              ]
+            }
+          }
+        },
+        "required": [
+          "rev",
+          "source",
+          "importedAt",
+          "values",
+          "effective",
+          "secrets"
+        ]
+      },
+      "ProjectSettingsPatch": {
+        "type": "object",
+        "additionalProperties": {},
+        "description": "An RFC 7396 merge patch over `values`: null takes a key away, an object is merged member by member, anything else takes the place of what was there"
+      },
+      "ProjectSettingsCheck": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettingsIssue"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "issues"
+        ]
+      },
+      "SettingsIssue": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "message"
         ]
       },
       "PlannerItem": {
@@ -21637,11 +21905,11 @@
           {
             "schema": {
               "type": "string",
-              "description": "Comma-separated areas to keep, of tasks, runs, planner, metrics, budgets, github, slack, jira, inbox, notices, floor, backlog, tickets, compliance, economy, repos, settings, credentials, jobs; `reset`, `ready` and `ping` always pass",
+              "description": "Comma-separated areas to keep, of tasks, runs, planner, metrics, budgets, github, slack, jira, inbox, notices, floor, backlog, tickets, compliance, economy, repos, settings, credentials, jobs, projects; `reset`, `ready` and `ping` always pass",
               "example": "tasks,runs,planner"
             },
             "required": false,
-            "description": "Comma-separated areas to keep, of tasks, runs, planner, metrics, budgets, github, slack, jira, inbox, notices, floor, backlog, tickets, compliance, economy, repos, settings, credentials, jobs; `reset`, `ready` and `ping` always pass",
+            "description": "Comma-separated areas to keep, of tasks, runs, planner, metrics, budgets, github, slack, jira, inbox, notices, floor, backlog, tickets, compliance, economy, repos, settings, credentials, jobs, projects; `reset`, `ready` and `ping` always pass",
             "name": "areas",
             "in": "query"
           },
@@ -21907,7 +22175,7 @@
           "Repos"
         ],
         "summary": "Start a setup task for a checkout",
-        "description": "A setup-only task (route `setup`), started at once; its one gate is the proposed `luna.yaml` with the proof per check. Approving writes the file and closes the task.",
+        "description": "A setup-only task (route `setup`), started at once; its one gate is the proposed settings (as luna.yaml text) with the proof per check. Approving saves them as the repository's settings in the machine (no file is written) and closes the task.",
         "requestBody": {
           "required": true,
           "content": {
@@ -22007,8 +22275,8 @@
         "tags": [
           "Repos"
         ],
-        "summary": "Propose engine and effort changes to a repo's luna.yaml",
-        "description": "The scorecards come in the body; the repo's luna.yaml and its own run signals of the last 30 days are read here, a fixed rule picks at most 3 changes, and a non-empty result waits at the setup gate as a `config` card (`taskId`). 404 `unknown_repo` when the machine does not know the path; 422 `invalid_config` when the repo's luna.yaml does not load or the new file would not.",
+        "summary": "Propose engine and effort changes to a repo's settings",
+        "description": "The scorecards come in the body; the repo's settings and its own run signals of the last 30 days are read here, a fixed rule picks at most 3 changes, and a non-empty result waits at the setup gate as a `config` card (`taskId`). 404 `unknown_repo` when the machine does not know the path; 422 `invalid_config` when the new settings would not load.",
         "requestBody": {
           "required": true,
           "content": {
@@ -27880,8 +28148,8 @@
         "tags": [
           "Repos"
         ],
-        "summary": "Prove a repository's luna.yaml in the sandbox",
-        "description": "Starts a job that runs every check of the luna.yaml at the repository's root once in a throwaway clone; read it with `GET /repos/config/prove/{id}`. A proof already running for the repository is answered instead of a second one. 503 `sandbox_off` when the machine has no sandbox.",
+        "summary": "Prove a repository's settings in the sandbox",
+        "description": "Starts a job that runs every check of the repository's settings (in the machine, never its luna.yaml) once in a throwaway clone; read it with `GET /repos/config/prove/{id}`. A proof already running for the repository is answered instead of a second one. 503 `sandbox_off` when the machine has no sandbox.",
         "requestBody": {
           "required": true,
           "content": {
@@ -44333,7 +44601,7 @@
           "Settings"
         ],
         "summary": "Change one area's settings",
-        "description": "`If-Match: <rev>` (a bare number) is required: 428 `precondition_required` without it, 409 `stale_rev` with the area as it is now (`current`) when it changed since. The answer comes once the area's loops have started or stopped.",
+        "description": "`If-Match: <rev>` (a bare number) is required: 428 `precondition_required` without it, 409 `stale_rev` with the area as it is now (`current`) when it changed since. The answer comes once the area's loops have started or stopped. `settings/machine` answers a value that does not validate as 422 `invalid` with `issues` (`path`, `message`), floors included.",
         "parameters": [
           {
             "schema": {
@@ -44429,6 +44697,16 @@
           },
           "415": {
             "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
             "content": {
               "application/json": {
                 "schema": {
@@ -48987,7 +49265,7 @@
           "Jira"
         ],
         "summary": "Each repository's Jira as it is in force",
-        "description": "Its luna.yaml's `jira` block with `settings/jira` (`repos`) over it, field by field. The settings are changed with `PATCH /settings/jira`.",
+        "description": "Its project settings' `jira` block, as in force. It is changed with `PATCH /projects/{id}/settings`.",
         "responses": {
           "200": {
             "description": "The repositories the machine knows",
@@ -50224,6 +50502,1193 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Every project",
+        "description": "Every repository the machine knows: its repository map, the checkouts linked or cloned through the API, the repositories with settings, and the planner's projects of a repository. Each has one planner project, made the first time it is listed. A repository seen for the first time has its luna.yaml imported once (`settings.source: imported`).",
+        "responses": {
+          "200": {
+            "description": "The projects, by repository",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Project"
+                      }
+                    }
+                  },
+                  "required": [
+                    "projects"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProject",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Link or clone a repository",
+        "description": "`repo` is `owner/name` on github.com. With `clone: true` and no checkout on the machine, a clone into the repositories folder starts (`POST /github/clone`'s); the project is answered at once. A repository that has a project answers that one. `Idempotency-Key` is required (428 without it) and really replays: a retry answers what the first request answered and starts no second clone; the key with another body is 409 `idempotency_conflict`. A clone that cannot start is 409 `clone_refused` (no path in the message), and the key may be used again. A clone already under way is a success.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "1 to 200 characters. Without it: 428 `precondition_required`"
+            },
+            "required": false,
+            "description": "1 to 200 characters. Without it: 428 `precondition_required`",
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "repo": {
+                    "type": "string",
+                    "pattern": "^[\\w.-]+\\/[\\w.-]+$"
+                  },
+                  "clone": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "repo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}": {
+      "get": {
+        "operationId": "getProject",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "One project",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The project's id: its planner project's"
+            },
+            "required": true,
+            "description": "The project's id: its planner project's",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "editProject",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Change a project's own fields",
+        "description": "Its name, prefix, hue, recipe and Luna's own `client` data (never read by the machine). `If-Match: <rev>` (the project's `rev`) is required: 428 without it, 409 `stale_rev` with `current` when a field it names changed since. 409 `prefix_taken` for a prefix another live project has.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The project's id: its planner project's"
+            },
+            "required": true,
+            "description": "The project's id: its planner project's",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The `rev` the edit was made on, a bare decimal. Without it: 428 `precondition_required`",
+              "example": "3"
+            },
+            "required": false,
+            "description": "The `rev` the edit was made on, a bare decimal. Without it: 428 `precondition_required`",
+            "name": "if-match",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "prefix": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9]{0,9}$"
+                  },
+                  "hue": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  },
+                  "recipeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "client": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": {}
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/settings": {
+      "get": {
+        "operationId": "getProjectSettings",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "A project's settings",
+        "description": "`values` as stored (LunaConfig's keys, snake_case as in luna.yaml), `effective` the defaults with them laid over and `sandbox` held within the machine's policy, `source` where they came from (`none`: nothing is stored, the defaults run), and each secret by name with whether it is set. A secret's value is never answered.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The project's id: its planner project's"
+            },
+            "required": true,
+            "description": "The project's id: its planner project's",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchProjectSettings",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Change a project's settings",
+        "description": "An RFC 7396 merge patch over `values`. `If-Match: <settings rev>` is required (0 while nothing is stored): 428 without it, 409 `stale_rev` with `current` (the settings as they are) when they changed since. 422 `invalid` with every `issues` entry (`path`, `message`) when the result does not validate, a key the settings do not know included; nothing is saved then. Applied at the project's next stage, with no restart.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The project's id: its planner project's"
+            },
+            "required": true,
+            "description": "The project's id: its planner project's",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The `rev` the edit was made on, a bare decimal. Without it: 428 `precondition_required`",
+              "example": "3"
+            },
+            "required": false,
+            "description": "The `rev` the edit was made on, a bare decimal. Without it: 428 `precondition_required`",
+            "name": "if-match",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectSettingsPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "A precondition is missing: `If-Match`, `gate`, `confirm` or an `Idempotency-Key` (`precondition_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/settings/check": {
+      "post": {
+        "operationId": "checkProjectSettings",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Check settings without saving them",
+        "description": "The whole `values` as they would be saved; nothing is written.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The project's id: its planner project's"
+            },
+            "required": true,
+            "description": "The project's id: its planner project's",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "values": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "values"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether they validate, and every issue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettingsCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/settings/import": {
+      "post": {
+        "operationId": "importProjectSettings",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Import the repository's luna.yaml again",
+        "description": "Reads the luna.yaml of the machine's checkout and saves it as the settings (`source: imported`), whatever they were. 404 `no_file` when the checkout has none, or there is no checkout; 422 `invalid` when the file does not validate.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The project's id: its planner project's"
+            },
+            "required": true,
+            "description": "The project's id: its planner project's",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Understood, but refused (a secret in a draft, an invalid config, a failed run)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/settings/reset": {
+      "post": {
+        "operationId": "resetProjectSettings",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Reset a project's settings to the defaults",
+        "description": "`values` becomes `{}`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The project's id: its planner project's"
+            },
+            "required": true,
+            "description": "The project's id: its planner project's",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/secrets/{name}": {
+      "put": {
+        "operationId": "putProjectSecret",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Set a project's secret",
+        "description": "Write-only: kept in the machine's credential store, given to the project's stages that name it, never answered, logged or put in an event.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The project's id: its planner project's"
+            },
+            "required": true,
+            "description": "The project's id: its planner project's",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "NPM_TOKEN",
+              "description": "The secret's name, as the settings name it"
+            },
+            "required": true,
+            "description": "The secret's name, as the settings name it",
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 65536
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored"
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteProjectSecret",
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Take a project's secret away",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The project's id: its planner project's"
+            },
+            "required": true,
+            "description": "The project's id: its planner project's",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "NPM_TOKEN",
+              "description": "The secret's name, as the settings name it"
+            },
+            "required": true,
+            "description": "The secret's name, as the settings name it",
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Gone, or never there"
+          },
+          "400": {
+            "description": "The request is not valid (`invalid_request` and the route's own codes)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }

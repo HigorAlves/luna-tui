@@ -83,7 +83,7 @@ export interface JiraTasksOptions {
     findByJiraKey(key: string, site?: string | null): Promise<TaskRow | null>;
   };
   /** Which site and project a repository is tied to; absent, the only site and luna.yaml's project. */
-  mapping?: Pick<JiraMapping, "entry" | "for">;
+  mapping?: Pick<JiraMapping, "for">;
   /** Shared with the import and the intake, so two of them never take one issue at once. */
   locks?: KeyedLock;
   now?: () => Date;
@@ -183,11 +183,12 @@ export class JiraTasks implements JiraTasksPort {
       const linked = jiraOf(task);
       if (linked) throw new AlreadyLinkedError(taskId, linked.key);
       const { sites, mapping } = this.options;
-      const mapped = (await mapping?.entry(task.repoPath)) ?? null;
-      const site = sites.resolve(input.site ?? mapped?.site);
-      // A mapped project is one of its own site; luna.yaml's names no site and goes with the one that was named.
+      // The site the project's settings name is known before the policy is read for the project, as the mapping's was.
+      const named = mapping ? ((await mapping.for(task.repoPath)).jira?.site ?? null) : null;
+      const site = sites.resolve(input.site ?? named ?? undefined);
       const policy = mapping ? await mapping.for(task.repoPath) : await this.options.pipeline.policyFor(task.repoPath);
-      const project = input.project ?? (mapped ? (mapped.site === site.site ? mapped.project : null) : (policy.jira?.project ?? null));
+      // A project whose settings name a site is one of that site's; one with no site goes with the one that was named.
+      const project = input.project ?? (named ? (named === site.site ? (policy.jira?.project ?? null) : null) : (policy.jira?.project ?? null));
       if (!project) throw new NoProjectError();
       const issueType = input.issueType ?? DEFAULT_ISSUE_TYPE;
       const created = await site.jira.createIssue(project, issueType, task.title, issueDescription(task));

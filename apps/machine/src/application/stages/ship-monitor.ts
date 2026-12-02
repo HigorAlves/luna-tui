@@ -14,7 +14,7 @@ import { at } from "../../adapters/git/machine-repo.ts";
 import { mergeRound } from "./ship-merge.ts";
 import { exec as realExec } from "../../adapters/process/exec.ts";
 
-import { lunaYamlFreeze } from "../../adapters/freeze/luna-yaml.ts";
+import { settingsFreeze } from "../../adapters/freeze/project-settings.ts";
 import { type Freeze, type Policy } from "../../domain/policy.ts";
 import { shipEvents } from "../../domain/ship-events.ts";
 import { ownerApprovals, parseCodeownersChecked, requiredOwners } from "../../domain/codeowners.ts";
@@ -173,7 +173,7 @@ export async function readShipFacts(deps: ShipFactsDeps, context: StageContext, 
     }),
   );
   // The calendar is read only through the port; a window the port cannot give counts as frozen (an unreadable date fails closed in `inFreeze`).
-  const windows = await (deps.freeze ?? lunaYamlFreeze(deps.policies)).windows(task.repoPath).catch((): Freeze[] => [{ from: "", to: "", reason: "the freeze calendar could not be read" }]);
+  const windows = await (deps.freeze ?? settingsFreeze(deps.policies)).windows(task.repoPath).catch((): Freeze[] => [{ from: "", to: "", reason: "the freeze calendar could not be read" }]);
   // Both names of a renamed file: the old path is as much the PR's change as the new one (a CODEOWNERS file moved away is a CODEOWNERS change).
   const paths = (await deps.github.prFiles(slug, number)).flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path]));
   const changesCodeowners = paths.some((p) => CODEOWNERS_PATHS.includes(p));

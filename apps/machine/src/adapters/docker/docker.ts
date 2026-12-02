@@ -782,10 +782,12 @@ export class SecretsMissingError extends Error {
   readonly detail: Record<string, unknown>;
   constructor(missing: ReadonlyArray<{ name: string; reason: string }>, folder: string) {
     const names = missing.map((m) => m.name);
-    const reason = `the step declares secrets the machine cannot read: ${missing.map((m) => `${m.name} (${m.reason})`).join("; ")}; put each in ${folder}/<NAME> (mode 600)`;
+    // A folder is the owner's old files; anything else names where the project's secrets are set now (Luna).
+    const file = folder.startsWith("/");
+    const reason = `the step declares secrets the machine cannot read: ${missing.map((m) => `${m.name} (${m.reason})`).join("; ")}; ${file ? `put each in ${folder}/<NAME> (mode 600)` : `set each in ${folder}`}`;
     super(reason);
     this.name = "SecretsMissingError";
-    this.detail = { escalation: "env_broken", envBroken: true, step: "secrets", names, reason, options: [`put the secret file(s) in ${folder}, then resume`] };
+    this.detail = { escalation: "env_broken", envBroken: true, step: "secrets", names, reason, options: [file ? `put the secret file(s) in ${folder}, then resume` : `set the secret(s) in ${folder}, then resume`] };
   }
 }
 

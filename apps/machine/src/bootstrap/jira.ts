@@ -1,10 +1,9 @@
 // The Jira area over the machine's parts. Built right after the pipeline, whose events its sync answers; what is built later is read as it is called.
-import { existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 
 import { toTask } from "../adapters/http/serialize.ts";
 import { createJira } from "../adapters/jira/rest.ts";
-import { reposUnder } from "../application/jira-intake.ts";
+import { intakeCheckouts } from "../application/jira-intake.ts";
 import type { JiraCredential } from "../application/jira-sites.ts";
 import { keptSends } from "../application/jira-sends-kept.ts";
 import { mainSecret } from "../application/service-credentials.ts";
@@ -20,7 +19,7 @@ export const jiraCredentials = (m: Pick<Machine, "serviceCredentials">): JiraCre
   m.serviceCredentials.active("jira").flatMap((c) => (c.site && c.email ? [{ id: c.id, site: c.site, email: c.email, token: mainSecret(c)!, cloudId: c.cloudId, tokenExpiresAt: c.expiresAt }] : []));
 
 export function buildJira(m: Machine): JiraArea {
-  const { config, policies, repoMap, agentDeps, bus } = m;
+  const { config, policies, agentDeps, bus } = m;
   const publish = (task: TaskRow): void =>
     void Promise.all([m.slaClocks.for(task), m.pipeline.glance(task.id), m.pipeline.taskUsage(task.id)]).then(
       ([sla, glance, usage]) => bus.publish({ type: "task.updated", task: toTask(task, usage, sla, glance, m.pipeline.budgetOf(task)), seq: Number(task.seq) }),
@@ -37,12 +36,8 @@ export function buildJira(m: Machine): JiraArea {
     pipeline: m.pipeline,
     policies,
     repos: {
-      // The repo map, the repos dir, and the repos of existing tasks.
-      checkouts: async () => {
-        const paths = [...Object.values(config.repoMap), ...(await reposUnder(config.reposDir, { readdir, exists: existsSync }))];
-        for (const task of await m.pipeline.list()) if (task.repoPath) paths.push(task.repoPath);
-        return [...new Set(paths)];
-      },
+      // The repo map, the immediate children of the repos dir, and the repos of existing tasks; intake looks at those whose settings ask for one.
+      checkouts: async () => intakeCheckouts({ repoMap: Object.values(config.repoMap), reposDir: config.reposDir, taskPaths: (await m.pipeline.list()).flatMap((task) => (task.repoPath ? [task.repoPath] : [])), readdir }),
       repoOf: (repoPath) => m.repoAddressOf(repoPath),
       resolve: (repo) => m.checkoutOf(repo),
     },
