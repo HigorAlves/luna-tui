@@ -4,6 +4,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { errorResponses, expectSame, jsonBody, jsonContent, type Same, TaskIdParams } from "../openapi/schemas.ts";
 import { TaskSchema } from "../openapi/task.schema.ts";
+import { IdempotencyKeyHeader } from "../idempotency.ts";
 import { IfMatchHeader, RevHeader } from "./preconditions.ts";
 
 export const BatchResultSchema = z
@@ -32,8 +33,9 @@ export const batchRoute = createRoute({
 export const moveRoute = createRoute({
   operationId: "moveTask", method: "post", path: "/tasks/{id}/move", tags: ["Tasks"],
   summary: "Move a ticket to a column",
-  description: "`to` is a column. The move does what the ticket's `moves` say: it starts the ticket, decides its open gate (with `gate`, else 428), or ends its session. 409 `illegal_move` with the reason; 409 `stale_seq` when the state, the open gate or the session changed after `If-Match`; 400 `reason_required` for a move that needs a note; 428 with the sentence to show for a move that needs `confirm: true`.",
-  request: { params: TaskIdParams, headers: IfMatchHeader, ...jsonBody(MoveInput) },
+  description:
+    "`to` is a column. A person moves a ticket by hand only from Intake, as the ticket's `moves` say: a draft moved to the column its route starts in (Triage for a feature) is started; a draft moved to Done is cancelled, archived with reason `cancelled` (it needs `confirm: true`, else 428 with the sentence to show), and stays in Done. Every other move is 409 `illegal_move` with the reason: a gate's decision and a session's release, hand-off and finish are the ticket's actions and their routes, never a move. `gate`, `reason` and `approver` are accepted and not read. 409 `stale_seq` when the state, the open gate or the session changed after `If-Match`. An optional `Idempotency-Key` answers a retry what the first request answered.",
+  request: { params: TaskIdParams, headers: IfMatchHeader.extend(IdempotencyKeyHeader.shape), ...jsonBody(MoveInput) },
   responses: { 200: jsonContent(TaskSchema, "The task after the move"), ...errorResponses(400, 404, 409, 428) },
 });
 
@@ -58,6 +60,13 @@ export const releaseSessionRoute = createRoute({
   description: "By its holder, or with `force` from a person's click. The ticket is a draft again.",
   request: { params: TaskIdParams, ...jsonBody(ReleaseSessionInput) },
   responses: { 204: { description: "Released" }, ...errorResponses(400, 404, 409) },
+});
+export const finishSessionRoute = createRoute({
+  operationId: "finishTaskSession", method: "post", path: "/tasks/{id}/session/finish", tags: SESSIONS,
+  summary: "Close a session's ticket",
+  description: "By its holder, or with `force` from a person's click (the ticket's `finish_session` action). The session's hold ends and the ticket is closed; the session stays on the card. 409 `session_mismatch` for a wrong id or a ticket no session holds.",
+  request: { params: TaskIdParams, ...jsonBody(ReleaseSessionInput) },
+  responses: { 200: jsonContent(TaskSchema, "The task, closed"), ...errorResponses(400, 404, 409) },
 });
 export const handoffRoute = createRoute({
   operationId: "handOffTask", method: "post", path: "/tasks/{id}/handoff", tags: SESSIONS,

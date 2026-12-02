@@ -65,7 +65,7 @@ export const AREAS: readonly AreaFactory[] = [
   inboxOf,
   opsOf,
   // The planner's entities reach the stream through its change feed; a budget has no row there, and is said at once.
-  (m) => ticketsArea({ stores: m.ticketStores, pipeline: m.pipeline, bus: m.bus, serialize: m.serialize, repoOf: m.repoAddressOf, repos: m.addressedRepos, enabled: () => m.settings.enabled("planner"), prReader: sessionPrReader(m.github), prReady: () => m.live.has("github"), send: (message) => void (message.type === "budgets.changed" && m.bus.publish(message)) }),
+  (m) => ticketsArea({ stores: m.ticketStores, pipeline: m.pipeline, bus: m.bus, serialize: m.serialize, repoOf: m.repoAddressOf, repos: m.addressedRepos, enabled: () => m.settings.enabled("planner"), prReader: sessionPrReader(m.github), prReady: () => m.live.has("github"), idempotency: m.idempotency, send: (message) => void (message.type === "budgets.changed" && m.bus.publish(message)) }),
 ];
 
 export const buildAreas = (deps: AreaDeps): Area[] => AREAS.map((area) => area(deps));
