@@ -253,6 +253,9 @@ export function journeyOf(input: TimelineInput): Journey {
         events: events.filter((e) => stageOf(e.at.getTime()) === i),
         approvals: input.approvals.filter((a) => stageOf(a.createdAt.getTime()) === i),
         left: segment.last + 1 < changes.length ? changes[segment.last + 1]!.event : null,
+        start: segment.start,
+        end: current ? Number.POSITIVE_INFINITY : segment.end,
+        all: events,
         waits: queueGaps.filter((gap) => gap.change >= segment.first && gap.change <= segment.last),
       }),
       waitingOnYouMs: pieces.filter((p) => p.kind === "onYou" && p.change >= segment.first && p.change <= segment.last).reduce((sum, p) => sum + (p.to - p.from), 0),
@@ -282,9 +285,13 @@ function byOf(input: TimelineInput, change: Change, opening: boolean): TimelineB
 /** What the person presses, as the page names it, by the transition's event. */
 const YOUR: Record<string, string> = { start: "Start", approved: "Approve", replied: "Approve", sent_back: "Send back", answered: "answer", context_given: "context", stop: "Stop", abort: "Abort" };
 
+/** A person's archive, by its reason. */
+const ARCHIVE_VERB: Record<string, string> = { cancelled: "Cancel", rejected: "Reject", split: "Split" };
+
 /** "your Approve, plan v2", "your Start", else "moved by <who>": a card first started from Intake was only moved. */
 function howOf(input: TimelineInput, event: EventRow | null, actor: TimelineActor): string {
   const p = event?.payload ?? {};
+  if (p.event === "archive") return actor.kind === "person" ? `your ${ARCHIVE_VERB[String(p.archiveReason)] ?? "Archive"}` : `archived by ${actor.name}`;
   const verb = YOUR[String(p.event)];
   if (verb === undefined || actor.kind === "agent" || (p.event === "start" && p.from === "draft")) return `moved by ${actor.name}`;
   const gate = p.event === "approved" || p.event === "sent_back" ? approvalNear(input.approvals, p.from as TaskState, event!.at, "decidedAt") : undefined;
@@ -337,8 +344,13 @@ function actorOfTransition(input: TimelineInput, event: EventRow | null): Timeli
       const gate = approvalNear(input.approvals, p.from as TaskState, event!.at, "decidedAt");
       return gate?.response?.by === "machine" || gate?.response?.auto === true ? SYSTEM : PERSON;
     }
-    case "archive":
-      return p.archiveReason === "rejected" ? PERSON : SYSTEM;
+    case "archive": {
+      // Decided at a gate (a rejection, a split): whoever decided it. Else a draft a person moved to Done (`cancelled`, only `POST /move` makes it) and a
+      // rejection are the person's; the clock's and the PR watch's archives decide no gate and are the machine's.
+      const gate = approvalNear(input.approvals, p.from as TaskState, event!.at, "decidedAt");
+      if (gate) return gate.response?.by === "machine" || gate.response?.auto === true ? SYSTEM : PERSON;
+      return p.archiveReason === "rejected" || p.archiveReason === "cancelled" ? PERSON : SYSTEM;
+    }
     case "stage_done":
       return ranBy(lastRunBefore(input.runs, p.from as TaskState, event!.at)?.engine);
     default:
@@ -591,13 +603,29 @@ function transitionEntry(input: TimelineInput, event: EventRow): Made {
 }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
-const ORDINAL = ["", "1st", "2nd", "3rd"];
+/** 1st, 2nd, 3rd, 4th, 11th, 21st, 112th. */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return `${n}${teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+}
 const times = (n: number): string => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 
 /** What one stage reads as in a line: the facts its own entries and gates hold, in the design's words; null when it has none. */
 function summaryOf(
   input: TimelineInput,
-  stage: { column: Column; current: boolean; events: readonly EventRow[]; approvals: readonly ApprovalRow[]; left: EventRow | null; waits: ReadonlyArray<{ ms: number; open: boolean }> },
+  stage: {
+    column: Column;
+    current: boolean;
+    /** The stage's own events, and every event of the task, oldest first. */
+    events: readonly EventRow[];
+    all: readonly EventRow[];
+    approvals: readonly ApprovalRow[];
+    /** When it began and ended (infinity while it lasts), in ms. */
+    start: number;
+    end: number;
+    left: EventRow | null;
+    waits: ReadonlyArray<{ ms: number; open: boolean }>;
+  },
 ): string | null {
   const { column, events } = stage;
   const finished = (name: string) => events.findLast((e) => e.kind === "stage.finished" && e.payload.stage === name && e.payload.status === "passed");
@@ -634,10 +662,13 @@ function summaryOf(
   }
 
   if (column === "Build") {
-    const plan = planGateOf(input.approvals);
+    // The plan this visit builds is the latest one when it began; its slices count from that plan's gate on, over every visit (as the card's `buildPhase` counts them).
+    const plan = planGateOf(input.approvals.filter((a) => a.createdAt.getTime() <= stage.start));
     const steps = plan ? planStepsOf(plan.requested) : [];
     if (plan && steps.length > 0 && events.some((e) => e.kind === "stage.started")) {
-      const committed = new Set(events.filter((e) => e.kind === "stage.slice.committed" && e.payload.by !== "ui-designer" && e.at >= plan.createdAt).map((e) => String(e.payload.id)));
+      const committed = new Set(
+        stage.all.filter((e) => e.kind === "stage.slice.committed" && e.payload.by !== "ui-designer" && e.at >= plan.createdAt && e.at.getTime() < stage.end).map((e) => String(e.payload.id)),
+      );
       const n = Math.min(committed.size, steps.length);
       facts.push(stage.current ? `Phase ${Math.min(n + 1, steps.length)} of ${steps.length}, ${steps[Math.min(n, steps.length - 1)]!.description}` : `${n} of ${steps.length} phases committed`);
     }
@@ -645,7 +676,7 @@ function summaryOf(
   const waited = stage.waits.reduce((sum, w) => sum + w.ms, 0);
   if (waited > 0) {
     const open = stage.waits.some((w) => w.open);
-    const place = open && input.queuePosition !== null ? `, ${ORDINAL[input.queuePosition] ?? `${input.queuePosition}th`} in the queue` : "";
+    const place = open && input.queuePosition !== null ? `, ${ordinal(input.queuePosition)} in the queue` : "";
     notes.push(`${open ? "waiting" : "waited"} ${duration(waited)} for a free slot${place}`);
   }
 

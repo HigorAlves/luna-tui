@@ -133,6 +133,12 @@ describe("GET /tasks/:id/timeline", () => {
     expect(stages.every((s) => s.by.how.length > 0)).toBe(true);
   });
 
+  it("reads a draft a person cancelled by moving it to Done as the person's Cancel", async () => {
+    const t = await w.ticket({ title: "Never mind" });
+    expect((await w.call("POST", `/tasks/${t.id}/move`, { to: "Done", confirm: true }, w.at(t.seq))).status).toBe(200);
+    expect((await timeline(t.id)).body.stages.at(-1)).toMatchObject({ stage: "Done", by: { kind: "person", name: "you", how: "your Cancel" } });
+  });
+
   it("puts a waiting ticket's place in the line on its open wait for a slot, in the order the tickets joined", async () => {
     const [first, second] = [await w.ticket({ title: "first" }), await w.ticket({ title: "second" })];
     const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);

@@ -1,7 +1,7 @@
 import type { TaskState } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { duration, journeyOf, pageOf, type TimelineInput } from "./task-timeline.ts";
+import { duration, journeyOf, ordinal, pageOf, type TimelineInput } from "./task-timeline.ts";
 import type { ApprovalRow, EventRow, StageRunRow } from "./task.ts";
 
 /** Minutes after Tuesday 09:00. */
@@ -141,6 +141,55 @@ describe("the line under each stage", () => {
   });
 });
 
+describe("Build's line across its visits and plans", () => {
+  const steps = (n: number) => ({ steps: Array.from({ length: n }, (_, i) => ({ description: `step ${i + 1}` })) });
+  const commit = (at: Date, ids: number[]) => ids.map((i) => event(at, "stage.slice.committed", { id: i, title: `step ${i}` }, "r2"));
+  /** A re-plan from Build: back to the plan gate with a new plan, approved, and Build again. */
+  const replan = (w: World, at: number, brief: string, n: number) => {
+    w.events.push(move(t(at), "implementing", "awaiting_approval", "stage_done"), move(t(at + 10), "awaiting_approval", "implementing", "approved"), event(t(at + 10, 30), "stage.started", { stage: "implementing", attempt: 2 }, "r3"));
+    w.approvals.push(gate("awaiting_approval", t(at), t(at + 10), { requested: { brief, plan: steps(n) } }));
+    w.task = { ...w.task, stateSince: t(at + 10) };
+    w.now = t(at + 20);
+  };
+  const builds = (w: World) => journeyOf(w).stages.filter((s) => s.stage === "Build").map((s) => s.summary);
+
+  it("counts the slices committed on an earlier visit when Build comes back from Verify, as the card's phase does", () => {
+    const w = world();
+    w.events.push(...commit(t(1505), [1, 2, 3, 4, 5]), move(t(1520), "implementing", "verifying", "stage_done"), move(t(1530), "verifying", "implementing", "stage_done"), event(t(1530, 30), "stage.started", { stage: "implementing", attempt: 2 }, "r3"));
+    w.task = { ...w.task, stateSince: t(1530) };
+    w.now = t(1540);
+    expect(builds(w)).toEqual(["5 of 5 phases committed · waited 18h for a free slot", "Phase 5 of 5, docs"]);
+  });
+
+  it("reads each visit by the plan it was built from: a re-plan does not rewrite the Build before it", () => {
+    const w = world();
+    w.approvals[2] = { ...w.approvals[2]!, requested: { brief: "v2", plan: steps(3) } };
+    w.events.push(...commit(t(1505), [1, 2]));
+    replan(w, 1520, "v3", 5);
+    expect(builds(w)).toEqual(["2 of 3 phases committed · waited 18h for a free slot", "Phase 1 of 5, step 1"]);
+  });
+
+  it("keeps every plan's count through two re-plans", () => {
+    const w = world();
+    w.approvals[2] = { ...w.approvals[2]!, requested: { brief: "v2", plan: steps(3) } };
+    w.events.push(...commit(t(1505), [1, 2]));
+    replan(w, 1520, "v3", 4);
+    w.events.push(...commit(t(1535), [1]));
+    replan(w, 1540, "v4", 2);
+    expect(builds(w)).toEqual(["2 of 3 phases committed · waited 18h for a free slot", "1 of 4 phases committed", "Phase 1 of 2, step 1"]);
+  });
+});
+
+describe("an ordinal", () => {
+  it("is 1st, 2nd, 3rd, then th, with the teens apart", () => {
+    const of = (ns: number[]) => ns.map(ordinal);
+    expect(of([1, 2, 3, 4])).toEqual(["1st", "2nd", "3rd", "4th"]);
+    expect(of([11, 12, 13])).toEqual(["11th", "12th", "13th"]);
+    expect(of([21, 22, 23, 24])).toEqual(["21st", "22nd", "23rd", "24th"]);
+    expect(of([101, 102, 103, 104, 111, 112, 113])).toEqual(["101st", "102nd", "103rd", "104th", "111th", "112th", "113th"]);
+  });
+});
+
 describe("how the card came into each stage", () => {
   it("is the verb phrase the page draws: created by, moved by, your Approve with the plan's version", () => {
     const w = world();
@@ -157,6 +206,40 @@ describe("how the card came into each stage", () => {
     const auto = world();
     auto.approvals[2] = { ...auto.approvals[2]!, response: { by: "machine" } };
     expect(journeyOf(auto).stages.at(-1)!.by.how).toBe("Luna's Approve, plan v2");
+  });
+});
+
+describe("how a card was archived", () => {
+  const draft = (): World => {
+    const w = world();
+    w.events = [event(t(0), "task.created", { title: "x" })];
+    w.approvals = [];
+    w.runs = [];
+    w.comments = [];
+    w.task = { ...w.task, state: "draft", stateSince: t(0) };
+    return w;
+  };
+  const archived = (w: World, more: Record<string, unknown>, from: TaskState = "draft") => {
+    w.events.push(move(t(10), from, "archived", "archive", more));
+    w.task = { ...w.task, state: "archived", stateSince: t(10) };
+    return journeyOf(w).stages.at(-1)!.by;
+  };
+
+  it("reads a draft a person moved to Done as the person's Cancel", () => {
+    expect(archived(draft(), { archiveReason: "cancelled" })).toMatchObject({ kind: "person", name: "you", how: "your Cancel" });
+  });
+
+  it("reads an archive decided at a gate as whoever decided it, and one the machine made on its own as the machine's", () => {
+    const split = draft();
+    split.approvals = [gate("awaiting_approval", t(5), t(10), { decision: "approved" })];
+    expect(archived(split, { archiveReason: "split" }, "awaiting_approval")).toMatchObject({ kind: "person", how: "your Split" });
+    const auto = draft();
+    auto.approvals = [gate("awaiting_approval", t(5), t(10), { decision: "rejected", response: { by: "machine" } })];
+    expect(archived(auto, { archiveReason: "rejected" }, "awaiting_approval")).toMatchObject({ kind: "system", how: "archived by Luna" });
+    // The clock's archive at an unanswered gate decides nothing: the machine's.
+    const late = draft();
+    late.approvals = [gate("awaiting_answers", t(5), null)];
+    expect(archived(late, { archiveReason: "no_answer" }, "awaiting_answers")).toMatchObject({ kind: "system", how: "archived by Luna" });
   });
 });
 
