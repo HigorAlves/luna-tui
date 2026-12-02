@@ -124,7 +124,7 @@ These rules apply to all of them:
 
 ### Capabilities, settings and credentials
 
-A settings area is `github`, `jira`, `slack`, `tickets`, `inbox`, `planner`, `budgets` or `machine`. An area that is off starts no work by itself. A person's click does not need it. `machine` holds the machine-wide values (concurrency, budgets, intervals, issue intake, retention, SLA defaults): the environment's are its first values, a change takes effect with no restart, and its GET adds `fixed`, the structural settings, read-only and a restart away. `settings/jira` no longer takes `repos`: a repository's Jira is its project's settings. `settings/planner` keeps Luna's own `client` object (16 KB at most), which the machine never reads.
+A settings area is `github`, `jira`, `slack`, `tickets`, `inbox`, `planner`, `budgets` or `machine`. An area that is off starts no work by itself. A person's click does not need it. `machine` holds the machine-wide values (concurrency, budgets, intervals, issue intake, retention, SLA defaults): the environment's are its first values, a change takes effect with no restart, and its GET adds `fixed`, the structural settings, read-only and a restart away. `settings/jira` takes no `repos` in a PATCH: a repository's Jira is its project's settings (an older mapping that waits for its checkout or luna.yaml is still shown there until it moves). A value of `settings/machine` that does not validate is 422 `invalid` with `issues`. `settings/planner` keeps Luna's own `client` object (16 KB at most), which the machine never reads.
 
 | Method | Path | Does |
 |---|---|---|
