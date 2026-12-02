@@ -124,7 +124,7 @@ These rules apply to all of them:
 
 ### Capabilities, settings and credentials
 
-A settings area is `github`, `jira`, `slack`, `tickets`, `inbox`, `planner` or `budgets`. An area that is off starts no work by itself. A person's click does not need it.
+A settings area is `github`, `jira`, `slack`, `tickets`, `inbox`, `planner`, `budgets` or `machine`. An area that is off starts no work by itself. A person's click does not need it. `machine` holds the machine-wide values (concurrency, budgets, intervals, issue intake, retention, SLA defaults): the environment's are its first values, a change takes effect with no restart, and its GET adds `fixed`, the structural settings, read-only and a restart away. `settings/jira` no longer takes `repos`: a repository's Jira is its project's settings. `settings/planner` keeps Luna's own `client` object (16 KB at most), which the machine never reads.
 
 | Method | Path | Does |
 |---|---|---|
@@ -136,6 +136,24 @@ A settings area is `github`, `jira`, `slack`, `tickets`, `inbox`, `planner` or `
 | PUT | `/settings/credentials/{id}` | Replaces a credential. A secret that the body omits stays. A new host clears it. |
 | DELETE | `/settings/credentials/{id}` | Removes a credential. The environment's credential does not take its place. |
 | POST | `/settings/credentials/{id}/test` | Asks the service if the credential works. `ok: false` means that it does not. |
+
+### Projects
+
+A project is one GitHub repository; its id is its planner project's (one per repository). Its settings are what its luna.yaml held, kept by the machine: the file is imported once, the first time the machine sees the repository, and never read again. No answer has a host path or a secret. A change is `project.changed { id }` on `/events` (area `projects`).
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/projects` | Every repository the machine knows, with its checkout (`linked`, `cloned`), its settings' `rev` and `source`, and its problems. |
+| POST | `/projects` | Links `owner/name`, or clones it with `clone: true`. Needs an `Idempotency-Key`. A repository that has a project answers that one. |
+| GET | `/projects/{id}` | One project. |
+| PATCH | `/projects/{id}` | Its name, prefix, hue, recipe and Luna's `client` object. Needs `If-Match: <rev>`. |
+| GET | `/projects/{id}/settings` | `values` (luna.yaml's keys), `effective` (the defaults with them, the sandbox held within the machine's policy), `source` and the secrets by name. |
+| PATCH | `/projects/{id}/settings` | A JSON merge patch over `values`. Needs `If-Match: <settings rev>`. 422 `invalid` with every `issues` entry when the result does not validate. |
+| POST | `/projects/{id}/settings/check` | Checks `values` without saving them. |
+| POST | `/projects/{id}/settings/import` | Reads the repository's luna.yaml again. 404 `no_file` when there is none. |
+| POST | `/projects/{id}/settings/reset` | `values` becomes `{}`. |
+| PUT | `/projects/{id}/secrets/{name}` | Sets a secret, write-only, in the machine's credential store. |
+| DELETE | `/projects/{id}/secrets/{name}` | Takes a secret away. |
 
 ### Sessions
 
@@ -184,6 +202,8 @@ The ticket's `editedBySession` lists the fields that a session wrote. While the 
 | POST | `/tasks/{id}/subtasks` | Adds a subtask. Without `order`, it goes last. |
 | PATCH | `/tasks/{id}/subtasks/{subtaskId}` | Edits a subtask. |
 | DELETE | `/tasks/{id}/subtasks/{subtaskId}` | Removes a subtask. |
+
+`focus_block` (`day`, `startMinute`, `minutes`, `taskId`) is Luna's own planning and a project's `client` its own data: the machine stores and streams them and reads neither.
 
 ### Budgets
 
@@ -240,7 +260,7 @@ A call uses the account of its repository. If no account is right, the answer is
 | GET | `/jira/sites/{site}/projects/{project}/issue-types/{issueType}/fields` | The create form of an issue type. |
 | GET | `/jira/sites/{site}/fields` | All fields of a site. |
 | GET | `/jira/count` | The approximate number of issues that a JQL finds. |
-| GET | `/jira/mapping` | The Jira mapping of each repository. |
+| GET | `/jira/mapping` | The Jira settings of each repository, as its project settings say them. |
 
 ### Slack
 
