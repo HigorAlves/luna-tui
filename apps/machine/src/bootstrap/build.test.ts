@@ -57,7 +57,7 @@ function world() {
     if (url.host === "slack.com") return json({ ok: true, user_id: "U1", user: "ada", ...(new Headers(init.headers).get("authorization")?.includes("second") ? { team_id: "T2", team: "Beta" } : new Headers(init.headers).get("authorization")?.includes("third") ? { team_id: "T3", team: "Gamma" } : { team_id: "T1", team: "Acme" }), channels: [], usergroups: [], messages: { matches: [] } });
     if (url.host.endsWith("atlassian.net")) return json({ accountId: "a1", displayName: "Ada", timeZone: null, issues: [] });
     if (url.pathname === "/graphql" && String(init.body).includes("pullRequest(")) return json({ data: { repository: { pullRequest: { number: 7, headRefName: "luna/login", headRepository: { nameWithOwner: "acme/web" }, commits: { nodes: [] }, reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } }, reviewRequests: { nodes: [] } } } } });
-    if (/\/repos\/acme\/web\/pulls\/7$/.test(url.pathname)) return json({ number: 7, state: "open", merged: false, merged_at: null, merge_commit_sha: null });
+    if (/\/repos\/acme\/web\/pulls\/[78]$/.test(url.pathname)) return json({ number: Number(url.pathname.slice(-1)), state: "open", merged: false, merged_at: null, merge_commit_sha: null });
     if (url.pathname === "/graphql") return json({ data: { viewer: { login: "ada", organizations: { nodes: [] } }, search: { nodes: [], issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } });
     if (/\/commits\/.*\/check-runs$/.test(url.pathname)) return json({ total_count: 1, check_runs: [{ name: "test", status: "completed", conclusion: "success", html_url: "https://github.com/acme/web/runs/1" }] });
     if (/\/commits\/.*\/status$/.test(url.pathname)) return json({ state: "success", statuses: [] });
@@ -482,7 +482,7 @@ describe("a card and the switches", () => {
       const { id } = await m.pipeline.createTask({ title: "Login", repo: "github.com/acme/web", source: { kind: "luna", by: "person" } });
       const sessionId = crypto.randomUUID();
       expect((await call("POST", `/tasks/${id}/session`, { sessionId, agent: "codex", client: "notch" })).status).toBe(201);
-      const open = () => call("PATCH", `/tasks/${id}/session`, { sessionId, reportKey: crypto.randomUUID(), branch: "luna/login", pr: { repo: "github.com/acme/web", number: 7, state: "open" } });
+      const open = () => call("PATCH", `/tasks/${id}/session`, { sessionId, reportKey: crypto.randomUUID(), branch: "luna/login", pr: { repo: "github.com/acme/web", number: pr ? 7 : 8, state: "open" } });
       if (pr) expect((await open()).status).toBe(200);
       return { id, open };
     };
@@ -494,7 +494,8 @@ describe("a card and the switches", () => {
     await off(m, call, "tickets");
     // One whose PR comes while it is off says so too.
     expect(await notes(m, bare.id)).toEqual([]);
-    await bare.open();
+    // Its own pull request: one another session holds is refused (M6).
+    expect((await bare.open()).status).toBe(200);
     await vi.waitFor(async () => expect(await notes(m, bare.id)).toHaveLength(1));
     expect(await notes(m, held.id)).toHaveLength(1);
     await off(m, call, "github", true);
