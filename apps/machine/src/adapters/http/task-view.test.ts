@@ -38,7 +38,6 @@ describe("a task with nothing planned", () => {
       questions: [],
       engines: [],
       pr: null,
-      problems: [],
     });
   });
 });

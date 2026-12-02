@@ -74,6 +74,10 @@ function fakeDesk(): PrDeskPort & { did: string[] } {
       if (number !== 7) throw new NoPullError(repo, number);
       return detail;
     },
+    async light(repo, number) {
+      if (number !== 7) throw new NoPullError(repo, number);
+      return { state: detail.state, facts: detail.facts };
+    },
     async ready(repo, number) {
       if (number === 8) throw new GitHubError("marking o/a#8 ready failed (422): not a draft", 422);
       did.push(`ready ${repo}#${number}`);

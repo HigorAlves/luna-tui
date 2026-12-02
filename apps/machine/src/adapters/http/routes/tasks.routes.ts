@@ -9,14 +9,14 @@ import { IDEMPOTENCY_KEY_MAX, RECENT_EVENTS, BadRequest, taskId, checkStages, ty
 import * as r from "./tasks.openapi.ts";
 import { answerRefusals } from "./preconditions.ts";
 import { Refusal } from "../../../application/refusal.ts";
-import { taskPr } from "../../../application/task-pr.ts";
+import { localPr } from "../../../application/task-pr.ts";
 import { PgPlannerStore } from "../../persistence/planner-store.ts";
 import { toComment } from "../../../application/planner-store.ts";
 import { decodeCursor, encodeCursor, journeyOf, pageOf } from "../../../domain/task-timeline.ts";
 import { criteriaStatusOf, enginesViewOf, planViewOf, questionsViewOf, testsViewOf } from "../../../domain/task-view.ts";
 
 export function tasksRoutes(deps: RouteDeps) {
-  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, prDesk, policies, runs, serialize, db, clock } = deps;
+  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, livePr, policies, runs, serialize, db, clock } = deps;
   const app = createOpenApiRouter();
   answerRefusals(app);
   app.openapi(r.listTasksRoute, async (c) => {
@@ -60,7 +60,6 @@ export function tasksRoutes(deps: RouteDeps) {
       pipeline.buildProgress(id),
     ]);
     const ship = (await shipView?.(id).catch(() => null)) ?? null;
-    const { pr, problems } = await taskPr(prDesk, { task, events, ship });
     const tests = testsViewOf(approvals, stageRuns, reports);
     const defaults = (await policies?.for(task.repoPath).catch(() => null))?.engines ?? {};
     return c.json({
@@ -72,14 +71,21 @@ export function tasksRoutes(deps: RouteDeps) {
       reports,
       buildProgress,
       ship,
-      pr,
-      problems,
+      pr: localPr({ task, events, ship }),
       plan: planViewOf(approvals),
       tests,
       criteriaStatus: criteriaStatusOf(task, approvals, tests),
       questions: questionsViewOf(approvals, task.record ?? null),
       engines: enginesViewOf(stageRuns, task.stages ?? {}, defaults),
     }, 200);
+  });
+
+  /** The live facts of the task's pull request: a light read, kept, within a few seconds. */
+  app.openapi(r.taskPrRoute, async (c) => {
+    const id = taskId(c);
+    const [task, events] = await Promise.all([pipeline.get(id), pipeline.events(id)]);
+    const ship = (await shipView?.(id).catch(() => null)) ?? null;
+    return c.json(await livePr.read({ task, events, ship }), 200);
   });
 
   /** Every event, gate, run and comment of the task, as the journey the task page draws; read-only. */

@@ -3,7 +3,7 @@
 import {
   AddFindingInput, AnswersInput, ArchiveInput, ArtifactKind, type Approval, type Artifact, type BuildProgress, CardEventName, ContextInput, DecisionInput, DedupAnswerInput, DismissFindingInput,
   EditCasesInput, EditPlanInput, EditRecordInput, EditStagesInput, EngineId, BudgetInput, EscalationReasonInput, EvidenceFeedbackInput, GateHoldInput, MergeCardInput, NewTaskInput, type ShipView, type StageRun, type TaskDetail,
-  type TaskDiff, type TaskDiffFile, ENTRY_KINDS, type TaskEngine, type TaskTimeline, type TimelineEntry, type TimelineStageView, type TaskEvent, type TaskPlan, type TaskPr, type TaskProblem, type TaskQuestion, type TaskTests, type CriterionStatus, COLUMNS, PackId, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
+  type TaskDiff, type TaskDiffFile, ENTRY_KINDS, type TaskEngine, type TaskTimeline, type TimelineEntry, type TimelineStageView, type TaskEvent, type TaskPlan, type TaskPr, type TaskPrRef, type TaskPrView, type TaskProblem, type TaskQuestion, type TaskTests, type CriterionStatus, COLUMNS, PackId, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
@@ -111,6 +111,18 @@ export const ShipViewSchema = z
   .openapi("ShipView");
 expectSame<Same<z.infer<typeof ShipViewSchema>, ShipView>>();
 
+export const TaskPrRefSchema = z
+  .object({
+    repo: z.string().openapi({ example: "acme/app" }),
+    number: z.number().int(),
+    url: z.string(),
+    state: z.enum(["open", "merged", "closed"]).nullable(),
+    headRef: z.string().nullable(),
+    baseRef: z.string().nullable(),
+  })
+  .openapi("TaskPrRef");
+expectSame<Same<z.infer<typeof TaskPrRefSchema>, TaskPrRef>>();
+
 export const TaskPrSchema = z
   .object({
     repo: z.string().openapi({ example: "acme/app" }),
@@ -188,6 +200,23 @@ expectSame<Same<z.infer<typeof TaskEngineSchema>, TaskEngine>>();
 export const TaskProblemSchema = z.object({ code: z.string(), message: z.string() }).openapi("TaskProblem");
 expectSame<Same<z.infer<typeof TaskProblemSchema>, TaskProblem>>();
 
+export const TaskPrViewSchema = z.object({ pr: TaskPrSchema.nullable(), problems: z.array(TaskProblemSchema) }).openapi("TaskPrView");
+expectSame<Same<z.infer<typeof TaskPrViewSchema>, TaskPrView>>();
+
+export const taskPrRoute = createRoute({
+  operationId: "getTaskPr",
+  method: "get",
+  path: "/tasks/{id}/pr",
+  tags: TAGS,
+  summary: "A task's pull request, live",
+  description:
+    "The facts of the task's pull request as GitHub says them now (merged and closed ones too), read lightly (its facts and whether it merged: no thread, review or file). " +
+    "It takes at most 4 s: then the last value held, else `pr: null` and a `pr_unreadable` problem (also when GitHub fails). Answers are kept per pull request for 45 s (open) or 5 minutes (merged, closed), one read at a time per pull request and four at once for the machine. " +
+    "The pull request is found as the detail's `pr` is; a task with none and a branch looks the branch up (kept, and skipped for a task that is over). Only github.com is read.",
+  request: { params: TaskIdParams },
+  responses: { 200: jsonContent(TaskPrViewSchema, "The pull request, or null and why"), ...errorResponses(404) },
+});
+
 export const TaskDetailSchema = z
   .object({
     task: TaskSchema,
@@ -198,8 +227,7 @@ export const TaskDetailSchema = z
     reports: TaskReports.optional(),
     buildProgress: BuildProgressSchema.nullable().optional(),
     ship: ShipViewSchema.nullable().optional(),
-    pr: TaskPrSchema.nullable().openapi({ description: "The task's pull request as GitHub says it now (merged or closed too); null when there is none or it could not be read" }),
-    problems: z.array(TaskProblemSchema).openapi({ description: "What the detail could not read; empty when everything was read" }),
+    pr: TaskPrRefSchema.nullable().openapi({ description: "The task's pull request as the machine holds it (ship watch, session, last PR it opened); no call to GitHub: `GET /tasks/{id}/pr` has the live facts" }),
     plan: TaskPlanSchema.nullable().openapi({ description: "The latest plan gate, typed; null before there is one" }),
     tests: TaskTestsSchema,
     criteriaStatus: z.array(CriterionStatusSchema),

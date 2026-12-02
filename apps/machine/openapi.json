@@ -12655,14 +12655,7 @@
             "$ref": "#/components/schemas/ShipView"
           },
           "pr": {
-            "$ref": "#/components/schemas/TaskPr"
-          },
-          "problems": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TaskProblem"
-            },
-            "description": "What the detail could not read; empty when everything was read"
+            "$ref": "#/components/schemas/TaskPrRef"
           },
           "plan": {
             "$ref": "#/components/schemas/TaskPlan"
@@ -12696,7 +12689,6 @@
           "events",
           "artifacts",
           "pr",
-          "problems",
           "plan",
           "tests",
           "criteriaStatus",
@@ -13360,7 +13352,7 @@
           "at"
         ]
       },
-      "TaskPr": {
+      "TaskPrRef": {
         "type": [
           "object",
           "null"
@@ -13377,87 +13369,28 @@
             "type": "string"
           },
           "state": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "open",
               "merged",
-              "closed"
+              "closed",
+              null
             ]
-          },
-          "draft": {
-            "type": "boolean"
           },
           "headRef": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "baseRef": {
-            "type": "string"
-          },
-          "checks": {
-            "type": "object",
-            "properties": {
-              "state": {
-                "type": "string",
-                "enum": [
-                  "pending",
-                  "passing",
-                  "failing",
-                  "none"
-                ]
-              },
-              "passed": {
-                "type": "integer"
-              },
-              "total": {
-                "type": "integer"
-              },
-              "failed": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            },
-            "required": [
-              "state",
-              "passed",
-              "total",
-              "failed"
-            ]
-          },
-          "reviewDecision": {
-            "type": "string",
-            "enum": [
-              "approved",
-              "changes_requested",
-              "review_required",
-              "none"
-            ]
-          },
-          "mergeable": {
-            "type": "string",
-            "enum": [
-              "mergeable",
-              "conflicting",
-              "unknown"
-            ]
-          },
-          "unresolvedThreads": {
-            "type": "integer"
-          },
-          "autoMerge": {
             "type": [
-              "boolean",
+              "string",
               "null"
-            ],
-            "description": "Whether the machine may merge by itself, from the ship watch; null when none watches it"
-          },
-          "fixRounds": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "description": "The fixes after review so far, from the ship watch; null when none watches it"
+            ]
           }
         },
         "required": [
@@ -13465,32 +13398,10 @@
           "number",
           "url",
           "state",
-          "draft",
           "headRef",
-          "baseRef",
-          "checks",
-          "reviewDecision",
-          "mergeable",
-          "unresolvedThreads",
-          "autoMerge",
-          "fixRounds"
+          "baseRef"
         ],
-        "description": "The task's pull request as GitHub says it now (merged or closed too); null when there is none or it could not be read"
-      },
-      "TaskProblem": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ]
+        "description": "The task's pull request as the machine holds it (ship watch, session, last PR it opened); no call to GitHub: `GET /tasks/{id}/pr` has the live facts"
       },
       "TaskPlan": {
         "type": [
@@ -14076,6 +13987,155 @@
           "runs",
           "costUsd",
           "turns"
+        ]
+      },
+      "TaskPrView": {
+        "type": "object",
+        "properties": {
+          "pr": {
+            "$ref": "#/components/schemas/TaskPr"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskProblem"
+            }
+          }
+        },
+        "required": [
+          "pr",
+          "problems"
+        ]
+      },
+      "TaskPr": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "example": "acme/app"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "merged",
+              "closed"
+            ]
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "headRef": {
+            "type": "string"
+          },
+          "baseRef": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "passing",
+                  "failing",
+                  "none"
+                ]
+              },
+              "passed": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "state",
+              "passed",
+              "total",
+              "failed"
+            ]
+          },
+          "reviewDecision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "changes_requested",
+              "review_required",
+              "none"
+            ]
+          },
+          "mergeable": {
+            "type": "string",
+            "enum": [
+              "mergeable",
+              "conflicting",
+              "unknown"
+            ]
+          },
+          "unresolvedThreads": {
+            "type": "integer"
+          },
+          "autoMerge": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the machine may merge by itself, from the ship watch; null when none watches it"
+          },
+          "fixRounds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The fixes after review so far, from the ship watch; null when none watches it"
+          }
+        },
+        "required": [
+          "repo",
+          "number",
+          "url",
+          "state",
+          "draft",
+          "headRef",
+          "baseRef",
+          "checks",
+          "reviewDecision",
+          "mergeable",
+          "unresolvedThreads",
+          "autoMerge",
+          "fixRounds"
+        ]
+      },
+      "TaskProblem": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
         ]
       },
       "TaskTimeline": {
@@ -32824,6 +32884,91 @@
           },
           "409": {
             "description": "The card or item is not in a state that allows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A body that is not `application/json` (`unsupported_media_type`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The machine failed (`internal`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/pr": {
+      "get": {
+        "operationId": "getTaskPr",
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "A task's pull request, live",
+        "description": "The facts of the task's pull request as GitHub says them now (merged and closed ones too), read lightly (its facts and whether it merged: no thread, review or file). It takes at most 4 s: then the last value held, else `pr: null` and a `pr_unreadable` problem (also when GitHub fails). Answers are kept per pull request for 45 s (open) or 5 minutes (merged, closed), one read at a time per pull request and four at once for the machine. The pull request is found as the detail's `pr` is; a task with none and a branch looks the branch up (kept, and skipped for a task that is over). Only github.com is read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "b933eac0-7593-4564-ac9b-906df1577792",
+              "description": "The task's id (a UUID)"
+            },
+            "required": true,
+            "description": "The task's id (a UUID)",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pull request, or null and why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskPrView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing or wrong (`unauthorized`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A foreign `Host` or `Origin` (`forbidden_host`, `forbidden_origin`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing by that id (`not_found` and the route's own codes)",
             "content": {
               "application/json": {
                 "schema": {

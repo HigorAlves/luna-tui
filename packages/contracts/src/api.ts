@@ -650,13 +650,32 @@ export interface ShipView {
   at: string | null;
 }
 
-/** Something the detail could not read, said beside the field it left empty (`pr: null`): a code and a sentence, as a project's `problems` are. */
+/** Something a read could not do, said beside the field it left empty (`pr: null`): a code and a sentence, as a project's `problems` are. */
 export interface TaskProblem {
   code: string;
   message: string;
 }
 
-/** The task's pull request, read from GitHub when the detail is asked (merged and closed ones too). */
+/** The pull request a task holds as far as the machine knows locally (the ship watch, the session, the last PR it opened): the detail makes no call to GitHub. `state` is what the log says (null when it says none); the live facts are `GET /tasks/:id/pr`. */
+export interface TaskPrRef {
+  /** `owner/name` on github.com */
+  repo: string;
+  number: number;
+  url: string;
+  state: "open" | "merged" | "closed" | null;
+  /** The task's branch; null when it has none. */
+  headRef: string | null;
+  /** Not known locally. */
+  baseRef: string | null;
+}
+
+/** `GET /tasks/:id/pr`: the live facts of the task's pull request (merged and closed ones too), or null and a problem. */
+export interface TaskPrView {
+  pr: TaskPr | null;
+  problems: TaskProblem[];
+}
+
+/** The task's pull request as GitHub says it, read lightly (its facts and whether it merged), merged and closed ones too. */
 export interface TaskPr {
   /** `owner/name` */
   repo: string;
@@ -843,10 +862,8 @@ export interface TaskDetail {
   buildProgress?: BuildProgress | null;
   /** The watched PR's checklist and clocks; null for a card with no ship cursor. */
   ship?: ShipView | null;
-  /** The task's pull request as GitHub says it now (merged or closed too), found from the ship watch, the session, the PRs the machine opened or the branch; null when there is none or it could not be read (`problems` says which). */
-  pr: TaskPr | null;
-  /** What the detail could not read: today a pull request GitHub did not answer. Empty when everything was read. */
-  problems: TaskProblem[];
+  /** The task's pull request as the machine holds it (the ship watch, the session, the last PR it opened); null when none. No GitHub call: `GET /tasks/:id/pr` has the live facts. */
+  pr: TaskPrRef | null;
   /** The latest plan gate, typed; null before there is one. */
   plan: TaskPlan | null;
   tests: TaskTests;
