@@ -1,6 +1,6 @@
 // A repository's settings in Postgres, and the planner's one project per repository.
 import type { DataSource } from "typeorm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { freshTestDatabase } from "../../test/database.ts";
 import { memoryProjectSettings, type ProjectSettingsStore } from "../../application/project-settings.ts";
@@ -49,11 +49,14 @@ describe.each<[string, () => ProjectSettingsStore]>([
 
 describe("the planner's projects", () => {
   const project = (id: string, repo: string | null, at: string) =>
-    db.query(`insert into planner_items (entity, id, value, created_at) values ('project', $1, $2, $3)`, [id, JSON.stringify({ name: id, prefix: id.slice(0, 3).toUpperCase(), hue: 0, repo, recipeId: null, archived: false, budgetUsd: null }), at]);
+    db.query(`insert into planner_items (entity, id, value, created_at) values ('project', $1, $2, $3)`, [id, JSON.stringify({ name: id, prefix: id.replace(/[^a-z0-9]/gi, "").toUpperCase(), hue: 0, repo, recipeId: null, archived: false, budgetUsd: null }), at]);
 
-  it("hold one live project per repository, whatever the case", async () => {
+  it("hold one live, unarchived project per repository, whatever the case; an archived one and an empty repo are free", async () => {
     await project("aaa-1", "github.com/acme/app", NOW);
     await expect(project("bbb-1", "github.com/Acme/App", NOW)).rejects.toMatchObject({ code: "23505" });
+    await db.query(`insert into planner_items (entity, id, value) values ('project', 'arc-1', $1)`, [JSON.stringify({ name: "arc", prefix: "ARC", repo: "github.com/acme/app", archived: true })]);
+    await project("emp-1", "", NOW);
+    await project("emp-2", "", NOW);
     await project("ccc-1", null, NOW);
     await project("ddd-1", null, NOW);
   });
@@ -66,19 +69,29 @@ describe("the planner's projects", () => {
     await expect(store.create("project", "22222222-2222-4222-8222-222222222222", value("TWO"), once("b"))).rejects.toMatchObject({ status: 409, code: "repo_taken" });
   });
 
-  it("keep the oldest of the projects that named one repository before, and free the others' repo", async () => {
+  it("keep the oldest of the projects that named one repository before, free the others' repo and name each in the log; archived projects and empty repos are left alone", async () => {
     const migration = new AddProjectSettings1795900000000();
     const runner = db.createQueryRunner();
+    const logged: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((line: unknown) => void logged.push(String(line)));
     try {
       await migration.down(runner);
       await project("old-1", "github.com/acme/app", "2026-01-01T00:00:00Z");
       await project("new-1", "github.com/acme/APP", "2026-02-01T00:00:00Z");
+      await db.query(`insert into planner_items (entity, id, value, created_at) values ('project', 'arc-1', $1, '2026-03-01T00:00:00Z')`, [JSON.stringify({ name: "arc", prefix: "ARC", repo: "github.com/acme/app", archived: true })]);
+      await project("emp-1", "", "2026-03-01T00:00:00Z");
+      await project("emp-2", "", "2026-03-02T00:00:00Z");
       await migration.up(runner);
     } finally {
+      log.mockRestore();
       await runner.release();
     }
-    const rows = (await db.query(`select id, value->>'repo' as repo from planner_items where entity = 'project' order by id`)) as Array<{ id: string; repo: string | null }>;
+    expect(logged.join("\n")).toMatch(/new-1/);
+    expect(logged.join("\n")).toMatch(/github\.com\/acme\/APP/);
+    expect(logged.join("\n")).not.toMatch(/arc-1|emp-/);
+    const rows = (await db.query(`select id, value->>'repo' as repo from planner_items where entity = 'project' and id in ('old-1', 'new-1', 'arc-1') order by id`)) as Array<{ id: string; repo: string | null }>;
     expect(rows).toEqual([
+      { id: "arc-1", repo: "github.com/acme/app" },
       { id: "new-1", repo: null },
       { id: "old-1", repo: "github.com/acme/app" },
     ]);
