@@ -30,14 +30,14 @@ export class ConfigProofs {
       /** The owner's sandbox policy: the file's egress list is held within it. */
       machinePolicy?: MachinePolicy;
       /** Where the repository's settings are; absent, a store of its own (the checkout's luna.yaml imported once). */
-      settings?: Pick<ProjectSettings, "forCheckout" | "importProblem">;
+      settings?: Pick<ProjectSettings, "forCheckout" | "importProblem" | "legacyOnly">;
       now?: () => Date;
     },
   ) {
     this.settings = deps.settings ?? new ProjectSettings();
   }
 
-  private readonly settings: Pick<ProjectSettings, "forCheckout" | "importProblem">;
+  private readonly settings: Pick<ProjectSettings, "forCheckout" | "importProblem" | "legacyOnly">;
 
   /** Starts proving the settings of the repository at `repoPath`; a path that is not an absolute directory is refused at once. */
   async start(repoPath: string): Promise<ProofJob> {
@@ -68,7 +68,7 @@ export class ConfigProofs {
     // A file that did not load was not imported: it is not run, and the check says why, as before.
     const problem = row ? null : await this.settings.importProblem(job.repoPath);
     if (problem) return { ...job, state: "done", finishedAt: finished(), check: { ok: false, problems: [problem], warnings: [], unknownKeys: [] }, proof: null, suggestedAllow: [] };
-    if (!row) return { ...job, state: "failed", finishedAt: finished(), error: "this repository has no settings in the machine yet (set them in Luna, or approve its setup), then prove them" };
+    if (!row || (await this.settings.legacyOnly(job.repoPath))) return { ...job, state: "failed", finishedAt: finished(), error: "this repository has no settings in the machine yet (set them in Luna, or approve its setup), then prove them" };
     const check = checkLunaConfigText(renderLunaConfig(row.values as LunaConfig));
     // Settings the machine cannot read any more are not run: the check says why.
     if (!check.ok) return { ...job, state: "done", finishedAt: finished(), check, proof: null, suggestedAllow: [] };

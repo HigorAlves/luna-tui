@@ -10,7 +10,7 @@ import { policyOf, unknownKeysOf, validateLunaConfig } from "../domain/luna-conf
 import { PolicyParseError } from "../domain/policy.ts";
 import { boundSandbox } from "../domain/sandbox-bounds.ts";
 import type { Planner } from "./planner.ts";
-import { type ProjectSettings, type ProjectSettingsRow, checkedValues, settingsKey } from "./project-settings.ts";
+import { type ProjectSettings, type ProjectSettingsRow, checkedValues, settingsKey, wireSource } from "./project-settings.ts";
 import { Refusal, notFound } from "./refusal.ts";
 
 const GITHUB = "github.com/";
@@ -270,7 +270,7 @@ export class Projects {
       recipeId: typeof item.recipeId === "string" ? item.recipeId : null,
       rev: item.seq,
       checkout: { linked: path !== null, cloned: path !== null && remembered.has(path) },
-      settings: { rev: row?.rev ?? 0, source: row?.source ?? "none", importedAt: row?.importedAt ?? null },
+      settings: { rev: row?.rev ?? 0, source: row ? wireSource(row.source) : "none", importedAt: row?.importedAt ?? null },
       problems,
       client: isObject(item.client) ? item.client : null,
     };
@@ -280,6 +280,6 @@ export class Projects {
     const values = row?.values ?? {};
     const stored = new Set(await this.deps.secrets.names(key, path));
     const names = [...new Set([...declaredSecrets(values), ...stored])].sort();
-    return { rev: row?.rev ?? 0, source: row?.source ?? "none", importedAt: row?.importedAt ?? null, values, effective: effectiveSettings(values, this.deps.machinePolicy), secrets: names.map((name) => ({ name, set: stored.has(name) })) };
+    return { rev: row?.rev ?? 0, source: row ? wireSource(row.source) : "none", importedAt: row?.importedAt ?? null, values, effective: effectiveSettings(values, this.deps.machinePolicy), secrets: names.map((name) => ({ name, set: stored.has(name) })) };
   }
 }

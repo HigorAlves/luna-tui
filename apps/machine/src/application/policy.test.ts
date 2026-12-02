@@ -106,11 +106,27 @@ describe("PolicyStore", () => {
     expect(await store.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
     expect(await store.for(dir)).toMatchObject({ qa: "none", maxConcurrent: 2 });
     expect(warnings).toEqual([expect.stringMatching(/PIPELINE\.md is deprecated/)]);
-    expect((await rows.list())[0]).toMatchObject({ source: "imported", values: { policy: { qa: "none", max_concurrent: 2 } } });
+    expect((await rows.list())[0]).toMatchObject({ source: "pipeline_md", values: { policy: { qa: "none", max_concurrent: 2 } } });
+    // Still without a config of its own, as before: it goes through setup, and a proposal over it is refused until a luna.yaml or settings are saved.
+    const settings = store.settings;
+    expect(await settings.hasSettings(dir)).toBe(false);
+    expect(await settings.legacyOnly(dir)).toBe(true);
+    await settings.save(await settings.keyOf(dir), { policy: { qa: "none" } }, "setup");
+    expect(await settings.hasSettings(dir)).toBe(true);
+    expect(await settings.legacyOnly(dir)).toBe(false);
     const both = repo();
     writeFileSync(join(both, POLICY_FILE), "---\nqa: none\nmax_concurrent: 2\n---\n");
     writeFileSync(join(both, CONFIG_FILE), "policy: { qa: web }\n");
     expect(await store.for(both)).toMatchObject({ qa: "web", maxConcurrent: null });
+  });
+
+  it("counts a PIPELINE.md that does not load as no config either, and keeps it legacy for the refusal", async () => {
+    const dir = repo();
+    writeFileSync(join(dir, POLICY_FILE), "---\nmax_concurrent: lots\n---\n");
+    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: () => {} });
+    expect((await new PolicyStore({ settings }).for(dir)).maxConcurrent).toBeNull();
+    expect(await settings.hasSettings(dir)).toBe(false);
+    expect(await settings.legacyOnly(dir)).toBe(true);
   });
 
   it("counts a luna.yaml that does not load as there, as before: no setup, the defaults, and the problem kept for whoever asks", async () => {

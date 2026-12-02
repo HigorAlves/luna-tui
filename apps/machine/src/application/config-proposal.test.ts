@@ -167,6 +167,14 @@ describe("pipeline.proposeConfig", () => {
     expect((await p.list()).filter((t) => t.route === "config")).toEqual([]);
   });
 
+  it("refuses a proposal over a repo whose policy is only in PIPELINE.md, as before: a new config would override it", async () => {
+    const p = make();
+    const dir = mkdtempSync(join(tmpdir(), "config-proposal-"));
+    writeFileSync(join(dir, "PIPELINE.md"), "---\nmax_concurrent: 2\n---\n");
+    await expect(p.proposeConfig(dir, [toSol])).rejects.toThrow(/PIPELINE\.md/);
+    expect((await p.list()).filter((t) => t.route === "config")).toEqual([]);
+  });
+
   it("starts from no settings when the repo has none, and approving makes them", async () => {
     const p = make();
     const dir = mkdtempSync(join(tmpdir(), "config-proposal-"));

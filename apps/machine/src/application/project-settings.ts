@@ -8,9 +8,13 @@ import { parse as parseYaml } from "yaml";
 import { CONFIG_FILE, policyOf, validateLunaConfig } from "../domain/luna-config.ts";
 import { PolicyParseError, settingsOfPolicyFile } from "../domain/policy.ts";
 
-export const SETTINGS_SOURCES = ["imported", "setup", "person"] as const;
-/** Where a row's values came from: the repository's luna.yaml, read once (`imported`), the setup gate (`setup`), or a person through the API. */
+export const SETTINGS_SOURCES = ["imported", "setup", "person", "pipeline_md"] as const;
+/** Where a row's values came from: the repository's luna.yaml, read once (`imported`), the setup gate (`setup`), a person through the API, or the deprecated PIPELINE.md
+ *  (`pipeline_md`: the values fill the policy, but the repository still has no config of its own, so it goes through setup, as it did). */
 export type SettingsSource = (typeof SETTINGS_SOURCES)[number];
+
+/** A row's source as the wire names it: a PIPELINE.md import is `imported` there. */
+export const wireSource = (source: SettingsSource): "imported" | "setup" | "person" => (source === "pipeline_md" ? "imported" : source);
 
 export interface ProjectSettingsRow {
   /** The repository's address, lowercased: `github.com/owner/name`. A checkout with no GitHub origin is kept as `local:<real path>`, never on the wire. */
@@ -109,6 +113,8 @@ export class ProjectSettings {
   private readonly listeners = new Set<Listener>();
   /** Each repository whose luna.yaml did not load when it was first seen, and why: it counts as having settings (as the file did), on the defaults. */
   private readonly unreadable = new Map<string, string>();
+  /** Each repository whose only config file is a PIPELINE.md that did not load (one that did is a `pipeline_md` row). */
+  private readonly legacyBad = new Set<string>();
 
   constructor(options: ProjectSettingsOptions = {}) {
     this.store = options.store ?? memoryProjectSettings();
@@ -137,10 +143,17 @@ export class ProjectSettings {
     return { key, row: await row };
   }
 
-  /** Whether the repository has settings, or a luna.yaml that did not load (it counted as there before the settings moved, and still does). */
+  /** Whether the repository has a config of its own, as it had a luna.yaml: settings from a luna.yaml, the setup gate or a person, or a luna.yaml that did not
+   *  load. A PIPELINE.md alone is not one. */
   async hasSettings(repoPath: string): Promise<boolean> {
     const { key, row } = await this.forCheckout(repoPath);
-    return row !== null || this.unreadable.has(key);
+    return (row !== null && row.source !== "pipeline_md") || this.unreadable.has(key);
+  }
+
+  /** Whether the repository's only policy file is a PIPELINE.md (a new config would override it, so a proposal over it is refused). */
+  async legacyOnly(repoPath: string): Promise<boolean> {
+    const { key, row } = await this.forCheckout(repoPath);
+    return row?.source === "pipeline_md" || this.legacyBad.has(key);
   }
 
   /** Why the repository's luna.yaml was not imported when it was first seen; null when it was, or there was none. */
@@ -203,6 +216,7 @@ export class ProjectSettings {
   private changed(key: string, row: ProjectSettingsRow): ProjectSettingsRow {
     this.rows.set(key, Promise.resolve(row));
     this.unreadable.delete(key);
+    this.legacyBad.delete(key);
     for (const listener of this.listeners) {
       try {
         listener(key, row);
@@ -222,7 +236,9 @@ export class ProjectSettings {
     let file = join(checkout, CONFIG_FILE);
     let text = await readFile(file, "utf8").catch(() => null);
     let read = (body: string) => valuesOfText(body, (message) => this.warn(`${file}: ${message}`));
+    let legacy = false;
     if (text === null) {
+      legacy = true;
       file = join(checkout, LEGACY_POLICY_FILE);
       text = await readFile(file, "utf8").catch(() => null);
       if (text === null) return null;
@@ -234,11 +250,12 @@ export class ProjectSettings {
       values = read(text);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
-      this.unreadable.set(key, why);
+      if (legacy) this.legacyBad.add(key);
+      else this.unreadable.set(key, why);
       this.warn(`${file}: ${why}; not imported, the repository runs on the defaults until its settings are set in Luna`);
       return null;
     }
-    const { row, made } = await this.store.create(key, { values, source: "imported", importedAt: this.now().toISOString() });
+    const { row, made } = await this.store.create(key, { values, source: legacy ? "pipeline_md" : "imported", importedAt: this.now().toISOString() });
     if (made) console.log(`project settings: imported ${file} for ${key}; the file is not read again`);
     return row;
   }

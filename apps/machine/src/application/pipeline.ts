@@ -999,6 +999,8 @@ export class Pipeline {
 
   /** The repo's settings as luna.yaml text, from the database; an empty string when it has none. */
   private async currentConfigText(repoPath: string): Promise<string> {
+    // A repo whose policy is only in a PIPELINE.md: a new config would override it, so a proposal over it is refused, as before.
+    if (await this.settings.legacyOnly(repoPath)) throw new PolicyParseError(`${repoPath} sets its policy in PIPELINE.md and has no luna.yaml: a new config would override PIPELINE.md. Move its keys to its settings first`);
     const { row } = await this.settings.forCheckout(repoPath);
     if (row) return renderLunaConfig(row.values as LunaConfig);
     // A luna.yaml that did not load was not imported: a proposal over it is refused, as before.

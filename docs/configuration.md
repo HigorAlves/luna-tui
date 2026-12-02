@@ -294,7 +294,7 @@ A check with `coverage` names an lcov report that its run writes. The path is re
 
 Each `services` entry runs as its own container. It runs beside every stage that runs the repo's code (implementing, verifying, e2e) and beside every check run. It runs on a private docker network for that run. Other containers reach it by its key as hostname. The `exports` become env in the stage or check container. The machine tears the services down with the stage. A pass of checks (the regression sweep, or Verify's checks) starts them once for the whole pass, on one network, and tears them down when the pass ends. So the pass pays for one database start, not one per check. Two tasks of one repo never share a database. A service whose `ready` line does not exit 0 within a minute escalates the stage with the service's log tail.
 
-`PIPELINE.md` is the earlier per-repo file, with front matter that holds the `policy` keys and `qa_target` lines. A repository the machine sees for the first time with a `PIPELINE.md` and no `luna.yaml` has its keys imported once into its settings, with a deprecation notice; `luna.yaml` wins when both exist.
+`PIPELINE.md` is the earlier per-repo file, with front matter that holds the `policy` keys and `qa_target` lines. A repository the machine sees for the first time with a `PIPELINE.md` and no `luna.yaml` has its keys imported once into its settings, with a deprecation notice (the settings show `source: imported`), but it still counts as having no config of its own: it goes through the setup step, a config proposal over it is refused, and a proof says there is nothing to prove, until a luna.yaml is imported or settings are saved. `luna.yaml` wins when both exist.
 
 ### The `conversation` section (the Conversation Machine)
 

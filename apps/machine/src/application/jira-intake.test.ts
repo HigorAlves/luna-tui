@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { IssueContext, JiraIntakeAnswer, TaskClassification } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -7,7 +10,9 @@ import { DEFAULT_POLICY, type JiraPolicy } from "../domain/policy.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { fakeJira, issueOf, intakeOn } from "../test/jira.ts";
 import type { JiraIssue } from "./jira.ts";
-import { JiraIntake, briefComment, intakeCandidates } from "./jira-intake.ts";
+import { PolicyStore } from "./policy.ts";
+import { ProjectSettings, memoryProjectSettings } from "./project-settings.ts";
+import { JiraIntake, briefComment, intakeCandidates, intakeCheckouts } from "./jira-intake.ts";
 import { Pipeline } from "./pipeline.ts";
 import { StubStages } from "./stages/stubs.ts";
 
@@ -241,5 +246,32 @@ describe("JiraIntake", () => {
     });
     expect(repos).toEqual(["/r/a", "/r/c"]);
     expect(briefComment({ verdict: "needs_brief", reason: "the issue names a service this repo does not have" })).toContain("- the issue names a service this repo does not have");
+  });
+});
+
+describe("the checkouts intake looks at", () => {
+  it("are the repository map, the immediate children of the repos folder and the repos of tasks, kept to those whose settings ask for an intake (a luna.yaml imported on first sight counts; a non-GitHub checkout one level down does)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "intake-repos-"));
+    const make = (dir: string, yaml: string | null) => {
+      mkdirSync(dir, { recursive: true });
+      if (yaml !== null) writeFileSync(join(dir, "luna.yaml"), yaml);
+      return dir;
+    };
+    const intake = "jira:\n  project: OPS\n  intake: { jql: 'project = OPS' }\n";
+    const child = make(join(root, "plain-checkout"), intake);
+    const noIntake = make(join(root, "no-intake"), "checks: []\n");
+    const noFile = make(join(root, "no-file"), null);
+    // Two levels down: the old code never looked there, and neither does this.
+    const deep = make(join(root, "group", "deep"), intake);
+    const mapped = make(join(tmpdir(), `intake-mapped-${Date.now()}`), intake);
+    const settings = new ProjectSettings({ store: memoryProjectSettings(), warn: () => {} });
+    const policies = new PolicyStore({ settings });
+    const paths = await intakeCheckouts({ repoMap: [mapped], reposDir: root, taskPaths: [noIntake, child], readdir: async (dir) => (await import("node:fs/promises")).readdir(dir) });
+    expect(paths.sort()).toEqual([mapped, child, noIntake, noFile, join(root, "group")].sort());
+    const asks = await intakeCandidates(paths, async (path) => (await policies.for(path)).jira?.intake ?? null);
+    expect(asks.sort()).toEqual([child, mapped].sort());
+    expect(asks).not.toContain(deep);
+    rmSync(root, { recursive: true, force: true });
+    rmSync(mapped, { recursive: true, force: true });
   });
 });

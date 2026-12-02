@@ -110,6 +110,13 @@ describe("ConfigProofs: the setup skill's proof of a repository's own luna.yaml"
     expect(exec).not.toHaveBeenCalled();
   });
 
+  it("fails a repository that has only a PIPELINE.md, as it had no luna.yaml to prove", async () => {
+    const repo = repoWith(null);
+    writeFileSync(join(repo, "PIPELINE.md"), "---\nmax_concurrent: 2\n---\n");
+    const proofs = new ConfigProofs({ exec: vi.fn<ProofExec>(), rig: fakeRig().rig, gitIdentity: async () => null, settings: new ProjectSettings({ warn: () => {} }) });
+    expect(await settled(proofs, (await proofs.start(repo)).id)).toMatchObject({ state: "failed", error: expect.stringContaining("no settings") });
+  });
+
   it("proves the repository's settings in the machine, not its luna.yaml", async () => {
     const repo = repoWith("checks:\n  - { name: from-file, run: make file }\n");
     const settings = new ProjectSettings();
