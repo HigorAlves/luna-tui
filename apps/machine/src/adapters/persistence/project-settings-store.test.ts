@@ -69,6 +69,21 @@ describe("the planner's projects", () => {
     await expect(store.create("project", "22222222-2222-4222-8222-222222222222", value("TWO"), once("b"))).rejects.toMatchObject({ status: 409, code: "repo_taken" });
   });
 
+  it("hold one live board order per project and column, the machine's own and each project's, and say a duplicate as a 409 board_order_taken", async () => {
+    const store = new PgPlannerStore(db);
+    const once = (key: string) => ({ route: "POST /planner/board_order", key, hash: key, answer: (row: object) => row as Record<string, unknown> });
+    const P = "11111111-1111-4111-8111-111111111111";
+    const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+    await store.create("board_order", id(1), { projectId: null, column: "Build", ids: [] }, once("a"));
+    await expect(store.create("board_order", id(2), { projectId: null, column: "Build", ids: [] }, once("b"))).rejects.toMatchObject({ status: 409, code: "board_order_taken" });
+    await store.create("board_order", id(3), { projectId: null, column: "Plan", ids: [] }, once("c"));
+    await store.create("board_order", id(4), { projectId: P, column: "Build", ids: [] }, once("d"));
+    await expect(store.create("board_order", id(5), { projectId: P, column: "Build", ids: [] }, once("e"))).rejects.toMatchObject({ status: 409, code: "board_order_taken" });
+    await expect(store.patch("board_order", id(3), { column: "Build" }, null)).rejects.toMatchObject({ status: 409, code: "board_order_taken" });
+    await store.remove("board_order", id(1));
+    await store.create("board_order", id(6), { projectId: null, column: "Build", ids: [] }, once("f"));
+  });
+
   it("keep the oldest of the projects that named one repository before, free the others' repo and name each in the log; archived projects and empty repos are left alone", async () => {
     const migration = new AddProjectSettings1795900000000();
     const runner = db.createQueryRunner();

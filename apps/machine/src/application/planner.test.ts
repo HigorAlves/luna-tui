@@ -30,6 +30,19 @@ describe("the planner's entities", () => {
     expect((await w.planner.list("focus_block")).items).toEqual([]);
   });
 
+  it("keeps Luna's card order of a column like the other entities, replaces its ids on an edit, and checks the project it names", async () => {
+    const w = world();
+    const A = "33333333-3333-4333-8333-333333333333";
+    const made = await w.create("board_order", { column: "Build", ids: [ID, TASK] });
+    expect(made).toMatchObject({ projectId: null, column: "Build", ids: [ID, TASK] });
+    expect(w.sent).toContainEqual(expect.objectContaining({ type: "entity.updated", entity: "board_order", id: made.id }));
+    expect((await w.planner.edit("board_order", made.id, { ids: [TASK] }, made.seq)).ids).toEqual([TASK]);
+    await expect(w.planner.edit("board_order", made.id, { ids: [TASK, TASK] }, made.seq + 1)).rejects.toThrow();
+    await expect(w.create("board_order", { projectId: A, column: "Build", ids: [] })).rejects.toMatchObject({ code: "unknown_project" });
+    await w.planner.remove("board_order", made.id);
+    expect(w.sent).toContainEqual(expect.objectContaining({ type: "entity.deleted", entity: "board_order", id: made.id }));
+  });
+
   it("keeps a project's client data as given, up to 16 KB, and reads none of it", async () => {
     const w = world();
     const made = await w.create("project", { id: ID, name: "Luna", prefix: "LUNA", client: { engine: "claude:opus", maxRuns: 2, recipe: "builtin.review" } });

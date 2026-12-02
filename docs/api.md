@@ -214,6 +214,8 @@ The ticket's `editedBySession` lists the fields that a session wrote. While the 
 
 `focus_block` (`day`, `startMinute`, `minutes`, `taskId`) is Luna's own planning and a project's `client` its own data: the machine stores and streams them and reads neither.
 
+`board_order` (`projectId` or null, `column` one of the eight board columns, `ids` up to 2000 unique ticket ids) is Luna's manual order of a column's cards, with the same rules: one live row per project and column (a second POST is `409 board_order_taken`; PATCH its `ids` to replace them), a `projectId` must name a project, and nothing on the machine reads it.
+
 ### Budgets
 
 | Method | Path | Does |

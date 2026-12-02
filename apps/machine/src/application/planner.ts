@@ -126,7 +126,7 @@ export class Planner {
 
   /** What an entity names must be there. */
   private async check(entity: PlannerEntity, value: Record<string, unknown>): Promise<void> {
-    const named: Array<[StreamEntity, unknown]> = entity === "recurrence" ? [["template", value.templateId]] : entity === "project" ? [["recipe", value.recipeId]] : entity === "template" ? [["project", value.projectId], ...((value.labels as string[] | undefined) ?? []).map((id): [StreamEntity, unknown] => ["label", id])] : [];
+    const named: Array<[StreamEntity, unknown]> = entity === "recurrence" ? [["template", value.templateId]] : entity === "project" ? [["recipe", value.recipeId]] : entity === "board_order" ? [["project", value.projectId]] : entity === "template" ? [["project", value.projectId], ...((value.labels as string[] | undefined) ?? []).map((id): [StreamEntity, unknown] => ["label", id])] : [];
     for (const [kind, id] of named) if (typeof id === "string" && !(await this.store.get(kind, id))) throw new Refusal(400, `unknown_${kind}`, `there is no ${kind} ${id}`);
   }
 

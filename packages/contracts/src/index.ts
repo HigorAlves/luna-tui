@@ -1,6 +1,7 @@
 // Types shared by the machine and the board. HTTP and SSE shapes are in ./api.ts.
 import { z } from "zod";
 
+import type { Column } from "./columns.ts";
 import type { SessionStage } from "./session.ts";
 
 export * from "./api.ts";
@@ -58,18 +59,7 @@ export * from "./design-spec.ts";
 export * from "./a11y.ts";
 export * from "./settings.ts";
 
-/** Board columns: the diagram's seven stages, then Done. Same order as the Rust board, which reads the column of each task from `COLUMN_OF` through the API. */
-export const COLUMNS = [
-  "Intake",
-  "Triage",
-  "Plan",
-  "Build",
-  "Verify",
-  "Evidence",
-  "Ship",
-  "Done",
-] as const;
-export type Column = (typeof COLUMNS)[number];
+export * from "./columns.ts";
 
 /** Every state a task can be in, from the stage graph in docs/architecture.md. */
 export const TaskState = z.enum([

@@ -247,7 +247,7 @@ export class PgPlannerStore implements PlannerStore {
     return items + keys;
   }
 
-  /** One transaction; a project's prefix or repository that another live project has is said as such. */
+  /** One transaction; a project's prefix or repository that another live project has, and a board order's project and column that another has, are said as such. */
   private async write<T>(work: (tx: EntityManager) => Promise<T>): Promise<T> {
     try {
       return await this.db.transaction(work);
@@ -255,6 +255,7 @@ export class PgPlannerStore implements PlannerStore {
       const driver = error as { code?: unknown; constraint?: unknown } | null;
       if (driver?.code === "23505" && driver.constraint === "IDX_planner_items_prefix") throw new Refusal(409, "prefix_taken", "another project has this prefix");
       if (driver?.code === "23505" && driver.constraint === "IDX_planner_items_project_repo") throw new Refusal(409, "repo_taken", "another project is this repository's: a repository has one project");
+      if (driver?.code === "23505" && driver.constraint === "IDX_planner_items_board_order") throw new Refusal(409, "board_order_taken", "this project and column already have an order: PUT or PATCH it");
       throw error;
     }
   }
