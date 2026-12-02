@@ -10,6 +10,7 @@ import { type CheckCommand, checkCommand, reachOf } from "../../domain/checks.ts
 import { envBrokenDetail, noIdentityDetail } from "../env-broken.ts";
 import type { Trust } from "../../domain/trust.ts";
 import { type SessionExec, openChecksSession } from "./checks-session.ts";
+import { rerunFailingFiles } from "./flaky-rerun.ts";
 
 const TAIL_LINES = 60;
 const GATE_NAME = /lint|type-?check|tsc|format|fmt|prettier|eslint|biome/i;
@@ -301,6 +302,8 @@ export interface SweepOutcome {
   memoryRetry?: Array<{ name: string; factor: number }>;
   /** The outcome is the one already found for this commit and these checks: nothing ran. */
   reused?: boolean;
+  /** Failing test files that passed when run again alone (`rerunFailingFiles`, the rule Verify follows): a flake, not the change's. */
+  flaky?: Array<{ name: string; tests: string[]; reruns: number; outsideChange: boolean }>;
 }
 
 const SWEEP_TIMEOUT_MS = 30 * 60_000;
@@ -367,7 +370,33 @@ export async function runSweep(deps: SweepDeps, input: { worktree: string; repoP
       if (whole) outputs[r.name] = whole;
     }
   }
+  // A red test check's failing files run again on their own before the change is blamed, as Verify does (`flaky-rerun.ts`).
+  const flaky: NonNullable<SweepOutcome["flaky"]> = [];
+  const rerunLog: string[] = [];
+  const reach = changed ? [...changed, ...impact] : null;
+  for (const f of [...failed]) {
+    const command = commands.find((c) => c.name === f.name);
+    const end = (retried.has(f.name) ? final : run).ended?.[f.name];
+    if (!command || !end || end.timedOut) continue;
+    const rerun = await rerunFailingFiles({
+      text: end.text,
+      argv: command.argv,
+      reach,
+      folder: selected.find((c) => c.name === f.name)?.cwd,
+      run: async (argv) => {
+        const alone = await pass([{ ...command, argv, cmd: argv[argv.length - 1]! }]).catch(() => null);
+        if (!alone || alone.aborted) return null;
+        rerunLog.push(...alone.log);
+        return alone.ended?.[command.name]?.code ?? null;
+      },
+    });
+    if (!rerun || rerun.passedOn === 0) continue;
+    flaky.push({ name: f.name, tests: rerun.files, reruns: rerun.passedOn, outsideChange: rerun.outsideChange });
+    failed.splice(failed.indexOf(f), 1);
+    delete outputs[f.name];
+  }
   const missingTool = again ? again.missingTool : run.missingTool;
-  const log = [...run.log, ...(again?.log ?? [])];
-  return { status: failed.length > 0 || environmental.length > 0 ? "failed" : "passed", ran: reports.map((r) => r.name), failed, ...(Object.keys(outputs).length > 0 ? { outputs } : {}), log, timings: reports.flatMap((r) => (r.ms === undefined ? [] : [{ name: r.name, ms: r.ms }])), ...(memoryRetry.length ? { memoryRetry } : {}), ...(environmental.length ? { environmental } : {}), ...(missingTool ? { missingTool } : {}), ...(run.aborted ? { aborted: true } : {}), ...(key ? { key } : {}) };
+  const log = [...run.log, ...(again?.log ?? []), ...rerunLog];
+  const flakyNote = flaky.length > 0 ? `${flaky.map((f) => `${f.name}: ${f.tests.join(", ")}`).join("; ")} passed when run again alone, so not the change's` : undefined;
+  return { status: failed.length > 0 || environmental.length > 0 ? "failed" : "passed", ran: reports.map((r) => r.name), failed, ...(Object.keys(outputs).length > 0 ? { outputs } : {}), log, ...(flaky.length > 0 ? { flaky, note: flakyNote } : {}), timings: reports.flatMap((r) => (r.ms === undefined ? [] : [{ name: r.name, ms: r.ms }])), ...(memoryRetry.length ? { memoryRetry } : {}), ...(environmental.length ? { environmental } : {}), ...(missingTool ? { missingTool } : {}), ...(run.aborted ? { aborted: true } : {}), ...(key ? { key } : {}) };
 }

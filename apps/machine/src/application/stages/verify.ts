@@ -7,6 +7,7 @@ import { appendFile, mkdir, readFile, realpath, stat, writeFile } from "node:fs/
 import { basename, join, resolve, sep } from "node:path";
 import { secondOpinionNote, secondOpinionOf } from "../../domain/second-opinion.ts";
 import { alsoOnBase, failingLinesOnlyIn } from "./sweep-baseline.ts";
+import { rerunFailingFiles } from "./flaky-rerun.ts";
 import { seconds } from "./sweep.ts";
 import { baseAnswerStore } from "../../adapters/fs/base-answer-store.ts";
 import { BASE_OUTPUT_CAP, type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "../../domain/base-answers.ts";
@@ -135,8 +136,6 @@ interface CheckReport {
 export type { BaseAnswer };
 const SHA = /^[0-9a-f]{40,64}$/;
 const BASE_CHECK_TIMEOUT_MS = 15 * MINUTE;
-/** How many times failing files the change does not touch run again, alone, before they are blamed on anyone. */
-const UNTOUCHED_RERUNS = 2;
 /** A test file without the turbo package `failingTestFiles` put before it. */
 const unqualified = (file: string): string => file.replace(/^@?[\w.-]+(?:\/[\w.-]+)?:/, "");
 /** How much code finding_classify gets around each finding. */
@@ -555,35 +554,33 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     for (const r of failed) {
       const attempt = attempts.get(r.name ?? "");
       if (!attempt || attempt.timedOut) continue;
-      const files = failingTestFiles(attempt.text);
-      const narrowed = narrowedArgv(attempt.argv, files);
-      if (!narrowed) continue;
-      const folder = selectedChecks.find((c) => c.name === r.name)?.cwd;
-      const outsideChange = files.every((f) => !touchesChange(f, reach, folder));
-      const most = outsideChange ? UNTOUCHED_RERUNS : 1;
-      let passedOn = 0;
-      let ran = 0;
-      for (; ran < most && passedOn === 0; ran++) {
-        let again: ExecResult;
-        try {
-          again = await checkExec(narrowed[0]!, narrowed.slice(1), {
-            cwd,
-            signal,
-            timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
-            env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
-            services,
-            ...(task.repoPath ? { repoPath: task.repoPath } : {}),
-            trust: trustOf(task),
-            ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
-            ...(state.image ? { image: state.image } : {}),
-          });
-        } catch {
-          if (signal.aborted) return aborted();
-          break;
-        }
-        if (signal.aborted) return aborted();
-        if (again.code === 0) passedOn = ran + 1;
-      }
+      const rerun = await rerunFailingFiles({
+        text: attempt.text,
+        argv: attempt.argv,
+        reach,
+        folder: selectedChecks.find((c) => c.name === r.name)?.cwd,
+        run: async (narrowed) => {
+          try {
+            const again = await checkExec(narrowed[0]!, narrowed.slice(1), {
+              cwd,
+              signal,
+              timeoutMs: Math.max(BASE_CHECK_TIMEOUT_MS, Math.round(attempt.ms * 1.5)),
+              env: { ...process.env, ...identityEnv, HARDNESS_STAGE: "verifying" },
+              services,
+              ...(task.repoPath ? { repoPath: task.repoPath } : {}),
+              trust: trustOf(task),
+              ...(attempt.secrets.length > 0 ? { secrets: attempt.secrets } : {}),
+              ...(state.image ? { image: state.image } : {}),
+            });
+            return signal.aborted ? null : again.code;
+          } catch {
+            return null;
+          }
+        },
+      });
+      if (signal.aborted) return aborted();
+      if (!rerun) continue;
+      const { files, passedOn, ran, most, outsideChange } = rerun;
       if (passedOn > 0) {
         flaky.push({ name: r.name ?? "", tests: files, reruns: passedOn, outsideChange });
         baseLog.push(`${r.name}: ${files.join(", ")} passed on run ${passedOn} of ${most} when run again on the change${outsideChange ? " (files the change does not touch)" : ""}, so it is a flake, not the change's`);
