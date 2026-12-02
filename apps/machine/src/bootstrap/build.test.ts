@@ -283,7 +283,10 @@ describe("the machine", () => {
   });
 
   it("says why to a click that needs a workspace which Slack did not name", async () => {
-    const { m, call } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-silent-0123456789" });
+    const { m, call, calls } = await machine({ MACHINE_SLACK_USER_TOKEN: "xoxp-silent-0123456789" });
+    // Slack was asked, and its refusal is what the hub kept: switching the area off before that leaves it nothing to say.
+    await vi.waitFor(() => expect(calls.some((c) => c.host === "slack.com" && c.authorization.includes("silent"))).toBe(true));
+    await m.slack.hub.settled();
     await call("PATCH", "/settings/slack", { enabled: false }, { "if-match": String(m.settings.get("slack").rev) });
     expect(await call("POST", "/slack/watches", { kind: "keyword", value: "deploy" })).toMatchObject({ status: 409, body: { error: "workspace_unknown", message: expect.stringMatching(/token|auth/) } });
   });
