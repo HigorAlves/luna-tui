@@ -2,7 +2,7 @@
 // mid-stage, then serves the API on localhost.
 import { expireKept, keepFolder } from "./application/kept-sandboxes.ts";
 import { checkGit } from "./adapters/git/helper.ts";
-import { hostBaselineWorkspace, hostFreshWorkspace, readCopy, removeLeftovers, syncPrHead } from "./adapters/git/clone.ts";
+import { ensurePrClone, hostBaselineWorkspace, hostFreshWorkspace, readCopy, removeLeftovers, syncPrHead } from "./adapters/git/clone.ts";
 import { type BudgetAlert, type CheckSpec, type EvidenceContext, FACTORY_DEFAULTS, Ledger, PrAction, type PullRequest, RUN_OR_GATE, type TicketContext, WAITING_ON_USER, isTerminal } from "@hardness/contracts";
 import { serve } from "@hono/node-server";
 
@@ -522,6 +522,20 @@ const channelClaims = new ChannelClaims(
 
 pipeline = new Pipeline(db, runnerFor, {
   economy,
+  // A card archived as closed whose PR GitHub says is open: the PR's own state (open, not merged), and its workspace made again at the PR's head.
+  restoreCard: {
+    prOpen: async (pr) => {
+      const slug = "slugOf" in pr ? pr.slugOf : await originSlugOf(pr.repoPath);
+      if (!slug) return false;
+      const state = await github.prMerged(slug, pr.number);
+      return state.state === "open" && !state.merged;
+    },
+    seed: async (task) => {
+      const path = join(config.worktreesDir, basename(task.repoPath!), task.branch!.replaceAll("/", "-"));
+      await ensurePrClone(task.repoPath!, task.branch!, path);
+      return { path, branch: task.branch! };
+    },
+  },
   proposer: factProposer,
   // A card that came from a ticket is split into child tickets, created only after a person approves the split gate (never by a clock or a retry).
   splitTickets: {

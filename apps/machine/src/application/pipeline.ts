@@ -131,6 +131,14 @@ export class NoContextGateError extends Error {
 }
 
 /** The gate was opened for one way of splitting (cards or tickets) and the approval would now do the other: the person read something else. */
+/** A card asked to be restored is not one archived because its PR closed, or GitHub does not say its PR is open. */
+export class NotRestorableError extends Error {
+  constructor(id: string, why: string) {
+    super(`task ${id} cannot be restored: ${why}`);
+    this.name = "NotRestorableError";
+  }
+}
+
 /** A card asked to look at its PR again is not watching one: it runs, waits on a person, or has ended. */
 export class NotWatchingError extends Error {
   constructor(id: string, state: string) {
@@ -242,6 +250,12 @@ export interface NewTask extends Omit<CardFieldsInput, "source"> {
 export interface PipelineOptions {
   /** Moves a watching card's workspace to its PR's head as it is now, before a person loops it back from the board; tests inject a fake, the default runs git. */
   syncPrHead?: (repoPath: string, headRef: string, path: string) => Promise<void>;
+  /** Bringing back a card archived as `pr_closed` whose PR is open (`restore`): what GitHub says of the PR (`open` only when it is open and not merged), and
+   *  the card's workspace made again at the PR's head (its branch fetched from origin, never started from the default branch). Absent, nothing is restored. */
+  restoreCard?: {
+    prOpen: (pr: { slugOf: string; number: number } | { repoPath: string; number: number }) => Promise<boolean>;
+    seed: (task: TaskRow) => Promise<{ path: string; branch: string }>;
+  };
   /** A card that came from a ticket the tracker port knows is split into child tickets, never child cards (slice 11 wires it): `knows` answers where the card's ticket lives, `create` makes the children there once a person approved. */
   splitTickets?: {
     knows(task: TaskRow): Promise<{ tool: string; key: string } | null>;
@@ -489,6 +503,7 @@ export class Pipeline {
   private readonly onEvent: (event: EventRow) => void;
   private readonly hasConfig: (repoPath: string) => boolean;
   private readonly syncPrHead: (repoPath: string, headRef: string, path: string) => Promise<void>;
+  private readonly restoreCard: PipelineOptions["restoreCard"] | null;
   private readonly contextDeps: ContextDeps | null;
   private readonly dedupDeps: DedupPort | null;
   private readonly boardUrl: string | null;
@@ -574,6 +589,7 @@ export class Pipeline {
     this.knownRepos = options.knownRepos ?? null;
     this.hasConfig = options.hasConfig ?? ((repoPath) => existsSync(join(repoPath, CONFIG_FILE)));
     this.syncPrHead = options.syncPrHead ?? syncPrHead;
+    this.restoreCard = options.restoreCard ?? null;
     this.writeConfig = options.writeConfig ?? ((repoPath, text) => writeFile(join(repoPath, CONFIG_FILE), text));
     this.inline = options.inline ?? false;
     this.maxConcurrentTasks = options.maxConcurrentTasks ?? 4;
@@ -1159,6 +1175,26 @@ export class Pipeline {
     if (task.state !== "pr_watch") throw new NotWatchingError(id, task.state);
     if (task.repoPath && task.worktreePath && task.source?.kind === "github_pr") await this.syncPrHead(task.repoPath, task.source.headRef, task.worktreePath);
     return this.rewatch(id);
+  }
+
+  /**
+   * A card archived because its PR closed, whose PR GitHub says is open after all (a reply that was not GitHub's once read as closed): its workspace is
+   * made again at the PR's head and it watches the PR again: a feature card at its ship watch (its cursor kept, so nothing is read twice), a PR card at
+   * `pr_watch`. Anything else refuses, and a PR that is closed or merged stays archived.
+   */
+  async restore(id: string): Promise<TaskRow> {
+    const task = await this.get(id);
+    if (task.state !== "archived" || task.archiveReason !== "pr_closed") throw new NotRestorableError(id, `it is ${task.state}${task.archiveReason ? ` (${task.archiveReason})` : ""}, not archived because its PR closed`);
+    if (!this.restoreCard || !task.repoPath || !task.branch) throw new NotRestorableError(id, "this machine cannot make its workspace again");
+    const source = task.source?.kind === "github_pr" ? task.source : null;
+    const number = source ? source.number : (await this.latestStageFinish(id, "delivering"))?.detail?.prNumber;
+    if (typeof number !== "number") throw new NotRestorableError(id, "it has no PR on record");
+    const open = await this.restoreCard.prOpen(source ? { slugOf: source.repo, number } : { repoPath: task.repoPath, number });
+    if (!open) throw new NotRestorableError(id, `GitHub does not say PR #${number} is open`);
+    const workspace = await this.restoreCard.seed(task);
+    await this.store.updateTask(id, { worktreePath: workspace.path });
+    await this.log(id, "task.restored", { pr: number, worktree: workspace.path });
+    return this.dispatch(id, { type: "restore" });
   }
 
   /** Edits the ticket's text. Stages started after this see the new text. The source never

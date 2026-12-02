@@ -681,6 +681,14 @@ describe("PR task routes", () => {
   });
 });
 
+describe("restore: an archived card whose PR is open after all", () => {
+  it("goes back to its ship watch (a feature card) or to watching its PR (a PR card); nothing else is restored", () => {
+    expect(transition(at("archived"), { type: "restore" })).toMatchObject({ state: "awaiting_ship", effect: { kind: "run", stage: "awaiting_ship" } });
+    expect(transition(at("archived", { route: "address" }), { type: "restore" })).toMatchObject({ state: "pr_watch", effect: { kind: "move" } });
+    for (const state of ["awaiting_ship", "closed", "implementing"] as const) expect(() => transition(at(state), { type: "restore" })).toThrow(TransitionError);
+  });
+});
+
 describe("pr_watch: a PR card waits in Ship until the PR is merged or closed", () => {
   const watching = (route: TaskRoute, retries: Partial<Snapshot["retries"]> = {}): Snapshot => at("pr_watch", { route, retries: { ...NO_RETRIES, ...retries } });
   const seen = (what: "merged" | "closed" | "responded"): PipelineEvent => ({ type: "pr_watch", what });
