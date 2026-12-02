@@ -1,8 +1,22 @@
 // Plain domain types for a task and everything attached to it. No TypeORM here — see
 // ../adapters/persistence/schemas.ts for the persistence mapping of these same shapes.
-import type { ArchiveReason, CardFields, ArtifactKind, EngineId, JiraLink, RunInfo, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskSource, TaskState, EvidencePack, TriageRecord } from "@hardness/contracts";
+import type { ArchiveReason, CardFields, ArtifactKind, EngineId, JiraLink, RunInfo, StageEngines, StageRunCase, TaskClassification, TaskRoute, TaskSource, TaskState, EvidencePack, TriageRecord, TaskExecution, TaskSession, TicketComments } from "@hardness/contracts";
 
 import type { Retries } from "./transition.ts";
+
+export interface Handoff {
+  branch: string | null;
+  note: string | null;
+  at: string;
+  pending: boolean;
+}
+
+export interface TaskHints {
+  /** Already fed: people's comments only, cut, marked untrusted and within the budget. */
+  comments: TicketComments;
+  labels: Array<{ id: string; name: string }>;
+  set: { estimateMinutes: boolean; labels: boolean };
+}
 
 export interface TaskRow {
   id: string;
@@ -51,8 +65,25 @@ export interface TaskRow {
   evidence: EvidencePack | null;
   /** What the card keeps of the entry contract; null on a row from before wave 14 (`cardOf` reads it as one source). */
   card?: CardFields | null;
+  /** Its number in its planner project; absent on a row read before the column. */
+  number?: number | null;
+  /** The repository as `host/owner/name`. */
+  repo?: string | null;
+  /** Who does the work: the machine's stages, or a session on someone's Mac. */
+  execution?: TaskExecution;
+  session?: TaskSession | null;
+  /** What a session left for the pipeline's first stage. `pending` until that start has been tried, so a machine that stops in between starts it on its next pass. */
+  handoff?: Handoff | null;
+  /** What a session wrote of it that no person has edited or approved since, field by field with when. */
+  editedBySession?: Record<string, string> | null;
+  /** The ticket's recipe as its stages read it; put on the row a stage is handed, never stored. */
+  recipe?: { name: string; text: string };
+  /** The planner side of the ticket as triage and plan read it: the comments on it, its project's labels, and what a person set; put on the row a stage is handed, never stored. */
+  hints?: TaskHints;
   /** The task's place in the change sequence (`task_seq`), bigint as pg returns it. */
   seq: string;
+  /** The sequence number each column (and `gate`, the open approval) last changed at, by its Postgres name; a column never changed since the row was made is absent. Kept by the trigger. */
+  fieldSeq?: Record<string, number>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -84,6 +115,12 @@ export interface StageRunRow {
   modelId: string | null;
   sdkVersion: string | null;
   fingerprint: string | null;
+  /** The effort the run ran at, as its result named it; null on runs from before it was recorded. */
+  effort: string | null;
+  /** What the runtime counted for the run; null where it cannot, and on runs from before it was recorded. */
+  tokens: { input: number; output: number } | null;
+  /** What ended the run: the text of the error it threw, else the one its result named; null for a run that did not fail so. */
+  error: string | null;
   startedAt: Date;
   endedAt: Date | null;
 }
@@ -94,12 +131,27 @@ export interface RunFacts {
   modelId?: string;
   sdkVersion?: string;
   fingerprint?: string;
+  effort?: string;
 }
 
 /** The run's runtime, pinned model, SDK version and fingerprint; nothing for a result that named
  *  none (a script pack, an older runner). */
 export const runFacts = (info: RunInfo | null | undefined): RunFacts =>
-  info ? { runtime: info.runtime, modelId: info.modelId, sdkVersion: info.sdk.version, fingerprint: info.fingerprint } : {};
+  info ? { runtime: info.runtime, modelId: info.modelId, sdkVersion: info.sdk.version, fingerprint: info.fingerprint, ...(info.effort ? { effort: info.effort } : {}) } : {};
+
+/** The longest an error text is kept on a run and in its finish row. */
+export const RUN_ERROR_MAX = 2000;
+
+/** Text Postgres takes in text and jsonb: no NUL, and no half of a surrogate pair (it would not survive as UTF-8). */
+export const wellFormedText = (text: string): string => text.replaceAll("\u0000", "").replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd");
+
+/** An error's text as a run keeps it: well formed, no NUL (Postgres refuses one in text and jsonb), cut at `RUN_ERROR_MAX` characters and never inside a pair. The same line goes to the run and to its `stage.finished` row. */
+export const runErrorText = (text: string): string => {
+  const clean = wellFormedText(text);
+  const cut = clean.slice(0, RUN_ERROR_MAX);
+  // Never inside a surrogate pair: a cut that leaves a high half alone drops it.
+  return /[\ud800-\udbff]$/.test(cut) && clean.length > cut.length ? cut.slice(0, -1) : cut;
+};
 
 export interface EventRow {
   /** bigint, returned by pg as a string. */
@@ -355,8 +407,8 @@ export function sameSource(a: unknown, b: unknown): boolean {
     if (value === null || typeof value !== "object") return value ?? null;
     return Object.fromEntries(
       Object.entries(value)
-        // `labels` are what intake saw, never part of a source's identity.
-        .filter(([k, v]) => k !== "labels" && v !== undefined && v !== null)
+        // `labels` are what intake saw, never part of a source's identity; a Jira source's `site` is its url's host, which a source from before sites lacks.
+        .filter(([k, v]) => k !== "labels" && k !== "site" && v !== undefined && v !== null)
         .sort(([x], [y]) => (x < y ? -1 : 1))
         .map(([k, v]) => [k, canonical(v)]),
     );

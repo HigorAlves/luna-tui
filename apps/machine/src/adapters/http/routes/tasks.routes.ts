@@ -2,14 +2,26 @@
 import { TransitionError } from "../../../domain/transition.ts";
 import { NoWorktreeError } from "../../git/diff.ts";
 import { toApproval, toArtifact, toEvent, toStageRun, toTask } from "../serialize.ts";
+import { edited, sessionWrites } from "../edited-by.ts";
+import { ifMatch, withCurrent } from "../if-match.ts";
 import { createOpenApiRouter } from "../openapi/router.ts";
 import { IDEMPOTENCY_KEY_MAX, RECENT_EVENTS, BadRequest, taskId, checkStages, type RouteDeps } from "./kit.ts";
 import * as r from "./tasks.openapi.ts";
+import { answerRefusals } from "./preconditions.ts";
+import { Refusal } from "../../../application/refusal.ts";
+import { localPr } from "../../../application/task-pr.ts";
+import { PgPlannerStore } from "../../persistence/planner-store.ts";
+import { toComment } from "../../../application/planner-store.ts";
+import { decodeCursor, encodeCursor, journeyOf, pageOf } from "../../../domain/task-timeline.ts";
+import { criteriaStatusOf, enginesViewOf, planViewOf, questionsViewOf, testsViewOf } from "../../../domain/task-view.ts";
 
 export function tasksRoutes(deps: RouteDeps) {
-  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, runs, serialize } = deps;
+  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, livePr, policies, runs, serialize, db, clock } = deps;
   const app = createOpenApiRouter();
+  answerRefusals(app);
   app.openapi(r.listTasksRoute, async (c) => {
+    // Read before the rows, so it is never past what the list shows: a client connects with `since` from here, and what changed meanwhile is replayed.
+    c.header("X-Luna-Seq", String(await pipeline.lastSeq()));
     const [rows, usage] = await Promise.all([pipeline.list(), pipeline.usageByTask()]);
     const glances = await pipeline.glances(rows.map((row) => row.id));
     const clocks = slaAll ? await slaAll(rows) : new Map(await Promise.all(rows.map(async (row) => [row.id, sla ? await sla(row) : null] as const)));
@@ -28,6 +40,8 @@ export function tasksRoutes(deps: RouteDeps) {
     // A retry may race the first call's start, or follow a first call that died before it: start once.
     const started = input.start && task.state === "draft" ? await pipeline.start(task.id).catch((error: unknown) => {
       if (error instanceof TransitionError) return pipeline.get(task.id);
+      // The ticket was made: the refusal says which one, and a retry under the same key answers it.
+      if (error instanceof Refusal) throw new Refusal(error.status, error.code, error.message, { ...error.extra, taskId: task.id });
       throw error;
     }) : task;
     return c.json(await serialize(started), created ? 201 : 200);
@@ -45,6 +59,10 @@ export function tasksRoutes(deps: RouteDeps) {
       pipeline.reports(id),
       pipeline.buildProgress(id),
     ]);
+    const ship = (await shipView?.(id).catch(() => null)) ?? null;
+    const comments = (await new PgPlannerStore(db).list("comment", id)).rows.map(toComment);
+    const tests = testsViewOf(approvals, stageRuns, reports);
+    const defaults = (await policies?.for(task.repoPath).catch(() => null))?.engines ?? {};
     return c.json({
       task: await serialize(task, usage),
       stageRuns: stageRuns.map(toStageRun),
@@ -53,14 +71,45 @@ export function tasksRoutes(deps: RouteDeps) {
       artifacts: artifacts.map(toArtifact),
       reports,
       buildProgress,
-      ship: (await shipView?.(id).catch(() => null)) ?? null,
+      ship,
+      pr: localPr({ task, events, ship }),
+      plan: planViewOf(approvals, comments),
+      tests,
+      criteriaStatus: criteriaStatusOf(task, approvals, tests),
+      questions: questionsViewOf(approvals, task.record ?? null),
+      engines: enginesViewOf(stageRuns, task.stages ?? {}, defaults),
     }, 200);
+  });
+
+  /** The live facts of the task's pull request: a light read, kept, within a few seconds. */
+  app.openapi(r.taskPrRoute, async (c) => {
+    const id = taskId(c);
+    const [task, events] = await Promise.all([pipeline.get(id), pipeline.events(id)]);
+    const ship = (await shipView?.(id).catch(() => null)) ?? null;
+    return c.json(await livePr.read({ task, events, ship }), 200);
+  });
+
+  /** Every event, gate, run and comment of the task, as the journey the task page draws; read-only. */
+  app.openapi(r.taskTimelineRoute, async (c) => {
+    const id = taskId(c);
+    const { view, before, limit } = c.req.valid("query");
+    const cursor = before === undefined ? null : decodeCursor(before);
+    if (before !== undefined && cursor === null) throw new BadRequest("before is not a cursor this timeline gave");
+    const [task, events, approvals, runs, comments, glance, queuePosition] = await Promise.all([pipeline.get(id), pipeline.events(id), pipeline.approvals(id), pipeline.stageRuns(id), new PgPlannerStore(db).list("comment", id), pipeline.glance(id), pipeline.queuePosition(id)]);
+    const stageClock = (await sla?.(task))?.stage;
+    const journey = journeyOf({ task, events, approvals, runs, comments: comments.rows.map(toComment), now: clock(), plan: { estimateMinutes: glance.plan.estimateMinutes, labels: glance.refs.labelRefs.map((l) => l.name) }, limitMs: stageClock ? stageClock.targetSecs * 1000 : null, queuePosition });
+    const { stages, nextCursor } = pageOf(journey, { view, before: cursor, limit });
+    return c.json({ since: journey.since, totals: journey.totals, stages, next: journey.next, movesBack: journey.movesBack, nextCursor: nextCursor ? encodeCursor(nextCursor) : null }, 200);
   });
 
   app.openapi(r.updateTaskRoute, async (c) => {
     const id = taskId(c);
-    const patch = c.req.valid("json");
-    const task = await serialize(await pipeline.update(id, patch));
+    const { editedBy, ...patch } = c.req.valid("json");
+    const fields = Object.entries(patch).filter(([, value]) => value !== undefined).map(([field]) => field);
+    // Its pull request is held to the ticket's repository: a session that could change that could name any.
+    if (sessionWrites(c, editedBy) && (patch.repo !== undefined || patch.repoPath !== undefined) && (await pipeline.get(id)).state === "in_session") throw new Refusal(409, "local_session", "a session cannot move the ticket it holds to another repository");
+    await withCurrent(async () => serialize(await pipeline.get(id)), () => edited(c, pipeline, id, fields, () => pipeline.update(id, patch, ifMatch(c)), { editedBy }));
+    const task = await serialize(await pipeline.get(id));
     bus.publish({ type: "task.updated", task, seq: task.seq });
     return c.json(task, 200);
   });
@@ -68,7 +117,8 @@ export function tasksRoutes(deps: RouteDeps) {
   app.openapi(r.editPlanRoute, async (c) => {
     const id = taskId(c);
     const patch = c.req.valid("json");
-    const task = await serialize(await pipeline.editPlan(id, patch));
+    await edited(c, pipeline, id, ["plan"], () => pipeline.editPlan(id, patch));
+    const task = await serialize(await pipeline.get(id));
     bus.publish({ type: "task.updated", task, seq: task.seq });
     return c.json(task, 200);
   });
@@ -77,7 +127,8 @@ export function tasksRoutes(deps: RouteDeps) {
   app.openapi(r.editRecordRoute, async (c) => {
     const id = taskId(c);
     const patch = c.req.valid("json");
-    const task = await serialize(await pipeline.editRecord(id, patch));
+    await edited(c, pipeline, id, ["record"], () => pipeline.editRecord(id, patch));
+    const task = await serialize(await pipeline.get(id));
     bus.publish({ type: "task.updated", task, seq: task.seq });
     return c.json(task, 200);
   });
@@ -92,7 +143,8 @@ export function tasksRoutes(deps: RouteDeps) {
   app.openapi(r.editCasesRoute, async (c) => {
     const id = taskId(c);
     const { cases } = c.req.valid("json");
-    const task = await serialize(await pipeline.editCases(id, cases));
+    await edited(c, pipeline, id, ["cases"], () => pipeline.editCases(id, cases));
+    const task = await serialize(await pipeline.get(id));
     bus.publish({ type: "task.updated", task, seq: task.seq });
     return c.json(task, 200);
   });

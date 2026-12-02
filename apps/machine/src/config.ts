@@ -45,6 +45,10 @@ export interface Config {
   runnerVideoImage: string;
   /** Task worktrees go in `<worktreesDir>/<repo>/<branch>`, like `herdr worktree`. */
   worktreesDir: string;
+  /** Where the GitHub, Jira and Slack credentials stored through the API are kept (`MACHINE_CREDENTIALS_DIR`, a named volume under compose; else `<stateDir>/credentials`). */
+  credentialsDir: string;
+  /** What this build calls itself (`LUNA_VERSION`); `dev` when it was not said. */
+  version: string;
   /** Run inputs, outputs and transcripts. */
   stateDir: string;
   /** Poll GitHub issues carrying `label` in `repos` (`owner/name`) and create tasks. No repos: off. */
@@ -91,6 +95,8 @@ export interface Config {
   slackInbox: SlackInboxConfig;
   /** Jira Cloud: the site, your Atlassian email and API token. Null means Jira is off (unset, or `MACHINE_JIRA=off`). */
   jira: JiraConfig | null;
+  /** False with `MACHINE_JIRA=off`: no Jira loop runs, whatever credential is stored. */
+  jiraEnabled: boolean;
   /** Datadog, for incident detection: your API and application keys (both empty when unset), the site and a query appended to the monitor and Error Tracking searches. */
   datadog: DatadogConfig;
   /** Sentry, for incident detection: an auth token and organization, optional project slugs and the address. Null means Sentry is off. */
@@ -190,6 +196,8 @@ export type TracesConfig =
         httpPort: number;
         grpcPort: number;
       };
+      /** `MACHINE_TRACES_SLACK_TEXT=on`: a run that reads Slack text is traced like any other. Absent: its trace holds ids and lengths only. */
+      slackText?: true;
       /** Said at boot: why the mode is not the default `host` (the collector is not on this computer). Absent otherwise. */
       note?: string;
     };
@@ -300,6 +308,8 @@ export function tracesConfig(env: NodeJS.ProcessEnv, home: string): TracesConfig
   const key = env.LMNR_PROJECT_API_KEY?.trim() || secretFileSync(join(home, ".config", "hardness", LMNR_KEY_FILE));
   const raw = env.MACHINE_TRACES?.trim();
   if (raw !== undefined && raw !== "" && !TRACES_MODES.includes(raw as TracesMode)) throw new Error(`MACHINE_TRACES must be off, metadata, host or full, got "${raw}"`);
+  const slackText = env.MACHINE_TRACES_SLACK_TEXT?.trim() || "off";
+  if (slackText !== "off" && slackText !== "on") throw new Error(`MACHINE_TRACES_SLACK_TEXT must be off or on, got "${slackText}"`);
   if (raw === "off") return { mode: "off" };
   // `host` keeps contexts, answers and transcripts: it is the default only where the collector is on this computer. A hosted one
   // gets `metadata` until the owner asks for more with MACHINE_TRACES.
@@ -318,6 +328,7 @@ export function tracesConfig(env: NodeJS.ProcessEnv, home: string): TracesConfig
       httpPort: portFrom(env, "LMNR_HTTP_PORT", 8000),
       grpcPort: portFrom(env, "LMNR_GRPC_PORT", 8001),
     },
+    ...(slackText === "on" ? { slackText: true as const } : {}),
     ...(note ? { note } : {}),
   };
 }
@@ -436,7 +447,9 @@ function checkSeccompProfile(profile: string, policyFile: string): void {
   }
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
+  // Compose passes a variable you did not set as an empty one: empty is unset, for every variable alike.
+  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined && value.trim() !== ""));
   const port = env.MACHINE_PORT === undefined ? DEFAULT_PORT : Number(env.MACHINE_PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error(`MACHINE_PORT must be a port number, got "${env.MACHINE_PORT}"`);
@@ -608,6 +621,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     runnerVideoImage: env.RUNNER_VIDEO_IMAGE ?? "hardness-runner-video:dev",
     worktreesDir: env.WORKTREES_DIR ?? join(home, "Developer", "worktrees"),
     stateDir,
+    credentialsDir: credentialsDirFrom(env, stateDir),
+    version: versionFrom(env),
     githubPoll: { repos, intervalMs: pollSeconds * 1000, label: env.MACHINE_GITHUB_LABEL ?? "ready-for-agent" },
     githubPrs: { enabled: env.MACHINE_GITHUB_PRS !== "off", intervalMs: prsSeconds * 1000, allIntervalMs: prsAllSeconds * 1000 },
     shipPoll: { intervalMs: shipSeconds === null ? null : shipSeconds * 1000 },
@@ -638,6 +653,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       scope: slackScope,
     },
     jira,
+    jiraEnabled: env.MACHINE_JIRA !== "off",
     sentry,
     datadog: { apiKey: ddApiKey, appKey: ddAppKey, site: normaliseSite(env.MACHINE_DATADOG_SITE ?? "datadoghq.com") || "datadoghq.com", scope: (env.MACHINE_DATADOG_SCOPE ?? "").trim() },
     sla,
@@ -654,6 +670,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     sandboxPolicy: sandboxPolicyFrom(env, home),
     mcp: mcpServersFrom(env, home),
   };
+}
+
+/** `MACHINE_CREDENTIALS_DIR`, an absolute path; else `credentials` in the state dir. */
+export function credentialsDirFrom(env: NodeJS.ProcessEnv, stateDir: string): string {
+  const dir = env.MACHINE_CREDENTIALS_DIR?.trim();
+  if (!dir) return join(stateDir, "credentials");
+  if (!isAbsolute(dir)) throw new Error(`MACHINE_CREDENTIALS_DIR must be an absolute path, got "${dir}"`);
+  return dir;
+}
+
+function versionFrom(env: NodeJS.ProcessEnv): string {
+  const version = env.LUNA_VERSION?.trim() ?? "";
+  return /^[\w.+-]{1,64}$/.test(version) ? version : "dev";
 }
 
 /** An http(s) URL with no whitespace, angle bracket or quote, without its trailing slash; null for anything else. */

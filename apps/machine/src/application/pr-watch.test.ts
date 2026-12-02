@@ -250,3 +250,36 @@ describe("the PR watch", () => {
     expect(github.calls).toEqual([]);
   });
 });
+
+describe("the PR watch with several accounts", () => {
+  const world = (logins: () => Promise<string[]>, threads: Array<{ author: string; at: string }>) => {
+    const s = setup({ threads: [{ id: "T1", comments: threads }] }, { cards: [card({ route: "address" })] });
+    s.github.selfLogins.mockImplementation(logins);
+    return s;
+  };
+
+  it("counts a comment by any of the machine's own accounts as its own", async () => {
+    const own = world(async () => [ME, "luna-home"], [{ author: "Luna-Home", at: at(5) }]);
+    await own.watch.tick();
+    expect(own.sent).toEqual([]);
+    const theirs = world(async () => [ME, "luna-home"], [{ author: THEM, at: at(5) }]);
+    await theirs.watch.tick();
+    expect(theirs.sent).toMatchObject([{ what: "responded" }]);
+  });
+
+  it("asks again on each pass, so an account added while it runs counts at once", async () => {
+    let logins = [ME];
+    const s = world(async () => logins, [{ author: "luna-home", at: at(5) }]);
+    await s.watch.tick();
+    expect(s.sent).toHaveLength(1);
+    logins = [ME, "luna-home"];
+    await s.watch.tick();
+    expect(s.sent).toHaveLength(1);
+  });
+
+  it("sends nothing while the set cannot be read", async () => {
+    const s = world(async () => Promise.reject(new Error("401")), [{ author: THEM, at: at(5) }]);
+    await s.watch.tick();
+    expect(s.sent).toEqual([]);
+  });
+});

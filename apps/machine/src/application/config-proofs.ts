@@ -1,18 +1,16 @@
-// Proofs of a repository's own luna.yaml on demand, for the setup skill (`POST /repos/config/prove`): the file is read and checked, then every
+// Proofs of a repository's settings on demand (`POST /repos/config/prove`): its settings in the machine (never its luna.yaml) are checked, then every
 // check it names runs once in the sandbox, as the setup stage proves a proposal. A proof can take as long as a check suite, longer than an HTTP
 // request should stay open, so it is a job: started, then read by id. Jobs live in memory; a restart forgets them, and the skill starts again.
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute } from "node:path";
 
-import type { MachinePolicy } from "@hardness/contracts";
+import type { LunaConfig, MachinePolicy } from "@hardness/contracts";
 
-import { readRegularFile } from "../adapters/fs/bounded.ts";
-import { CONFIG_FILE, type ConfigCheck, checkLunaConfigText, validateLunaConfig } from "../domain/luna-config.ts";
-import { parse as parseYaml } from "yaml";
+import { type ConfigCheck, checkLunaConfigText, renderLunaConfig, validateLunaConfig } from "../domain/luna-config.ts";
+import { ProjectSettings } from "./project-settings.ts";
 import { type Proof, type ProofExec, type ProofRig, allowEntriesOf, proveConfig } from "./config-proof.ts";
 
-const FILE_CAP = 256 * 1024;
 const JOBS_KEPT = 20;
 
 export type ProofJob =
@@ -31,11 +29,17 @@ export class ConfigProofs {
       gitIdentity: (repoPath: string) => Promise<{ name: string; email: string } | null>;
       /** The owner's sandbox policy: the file's egress list is held within it. */
       machinePolicy?: MachinePolicy;
+      /** Where the repository's settings are; absent, a store of its own (the checkout's luna.yaml imported once). */
+      settings?: Pick<ProjectSettings, "forCheckout" | "importProblem" | "legacyOnly">;
       now?: () => Date;
     },
-  ) {}
+  ) {
+    this.settings = deps.settings ?? new ProjectSettings();
+  }
 
-  /** Starts proving `<repoPath>/luna.yaml`; a path that is not an absolute directory is refused at once. */
+  private readonly settings: Pick<ProjectSettings, "forCheckout" | "importProblem" | "legacyOnly">;
+
+  /** Starts proving the settings of the repository at `repoPath`; a path that is not an absolute directory is refused at once. */
   async start(repoPath: string): Promise<ProofJob> {
     if (!isAbsolute(repoPath)) throw new ConfigProofError("repoPath must be an absolute path to the repository checkout");
     const info = await stat(repoPath).catch(() => null);
@@ -60,12 +64,15 @@ export class ConfigProofs {
 
   private async run(job: ProofJob): Promise<ProofJob> {
     const finished = () => this.now().toISOString();
-    const text = await readRegularFile(join(job.repoPath, CONFIG_FILE), FILE_CAP).catch(() => null);
-    if (text === null) return { ...job, state: "failed", finishedAt: finished(), error: `no readable ${CONFIG_FILE} at the repository's root (write it first, then prove it)` };
-    const check = checkLunaConfigText(text);
-    // A file the machine cannot read is not run: the check says why.
+    const { row } = await this.settings.forCheckout(job.repoPath);
+    // A file that did not load was not imported: it is not run, and the check says why, as before.
+    const problem = row ? null : await this.settings.importProblem(job.repoPath);
+    if (problem) return { ...job, state: "done", finishedAt: finished(), check: { ok: false, problems: [problem], warnings: [], unknownKeys: [] }, proof: null, suggestedAllow: [] };
+    if (!row || (await this.settings.legacyOnly(job.repoPath))) return { ...job, state: "failed", finishedAt: finished(), error: "this repository has no settings in the machine yet (set them in Luna, or approve its setup), then prove them" };
+    const check = checkLunaConfigText(renderLunaConfig(row.values as LunaConfig));
+    // Settings the machine cannot read any more are not run: the check says why.
     if (!check.ok) return { ...job, state: "done", finishedAt: finished(), check, proof: null, suggestedAllow: [] };
-    const config = validateLunaConfig(parseYaml(text) ?? {});
+    const config = validateLunaConfig(row.values);
     const identity = await this.deps.gitIdentity(job.repoPath).catch(() => null);
     const env = identity ? { GIT_AUTHOR_NAME: identity.name, GIT_AUTHOR_EMAIL: identity.email, GIT_COMMITTER_NAME: identity.name, GIT_COMMITTER_EMAIL: identity.email } : {};
     const proof = await proveConfig(config, { exec: this.deps.exec, rig: this.deps.rig, repoPath: job.repoPath, signal: new AbortController().signal, env, stage: "setup", ...(this.deps.machinePolicy ? { machinePolicy: this.deps.machinePolicy } : {}) });

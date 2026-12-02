@@ -15,7 +15,7 @@ import { messageOf } from "../github.ts";
 import type { StageContext, StageResult } from "../ports.ts";
 import { pushBranch } from "./deliver.ts";
 import { failureGist } from "../../domain/failure-gist.ts";
-import { type FixDeps, escalated, headOfWorktree, resetTo, showPushed, subContext } from "./ship-fixes.ts";
+import { type FixDeps, escalated, headOfWorktree, pushStop, resetTo, showPushed, subContext } from "./ship-fixes.ts";
 import { gatherPr } from "./pr-review.ts";
 
 const SHA = /^[0-9a-f]{40,64}$/;
@@ -259,7 +259,7 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
   // With no PR yet nothing is pushed: Deliver pushes the branch when it opens one.
   if (input.number !== null) {
     const pushError = await pushBranch(run, branch, wt);
-    if (pushError) return stop(escalated(pushError));
+    if (pushError) return stop(pushStop(pushError));
     // The merge shows in the user's repository only now, from the card's own workspace: the pack's temporary commit (the markers) never does.
     await showPushed(context, task.repoPath ?? null, wt, branch);
   }

@@ -4,7 +4,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 SETUP := scripts/setup
 
-.PHONY: help setup doctor tools credentials integrations luna-yaml up down board
+.PHONY: help setup doctor tools credentials integrations up down update board
 
 help: ## Show these targets
 	@bash -c 'source $(SETUP)/helpers/banner.sh && banner_show "make <target>"'
@@ -26,14 +26,14 @@ credentials: ## Engine credentials (Claude, Codex, OpenAI, Jev), the API token, 
 integrations: ## Jira, the Slack inbox and machine settings, into .env
 	@bash $(SETUP)/integrations.sh
 
-luna-yaml: ## Write or update a repo's luna.yaml (make luna-yaml REPO=~/Developer/app)
-	@bash $(SETUP)/luna-yaml.sh $(REPO)
-
 up: ## Build the stage images, start Laminar (~2 GB of images and RAM, restarts with Docker, LUNA_OBSERVE=off skips it), Postgres and the machine (pnpm start)
 	@pnpm start
 
-down: ## Stop the machine, Postgres and Laminar, keeping their data
+down: ## Stop the machine, Postgres and Laminar, keeping their data and the credentials
 	@pnpm stop
+
+update: ## Take the newest version of this branch (fast-forward only), then make up
+	@bash $(SETUP)/update.sh
 
 board: ## Build the board and link it into herdr
 	@pnpm board:link

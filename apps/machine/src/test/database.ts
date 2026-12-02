@@ -3,6 +3,7 @@
 import pg from "pg";
 import type { DataSource } from "typeorm";
 
+import { guardPool } from "./pool-guard.ts";
 import { createDataSource } from "../adapters/persistence/data-source.ts";
 
 export const TEST_DATABASE_URL =
@@ -28,5 +29,5 @@ export async function freshTestDatabase(): Promise<DataSource> {
   await db.initialize();
   await db.query("drop schema public cascade; create schema public");
   await db.runMigrations();
-  return db;
+  return guardPool(db);
 }

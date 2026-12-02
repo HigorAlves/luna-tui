@@ -8,7 +8,8 @@ import { type DecisionOverrides, PACKS, type PrLinkContext, type TaskSource, app
 import { searchCards } from "../domain/card-search.ts";
 import { tokens } from "../domain/graph-locate.ts";
 import type { TaskRow } from "../domain/task.ts";
-import { type Jira, messageOf } from "./jira.ts";
+import { siteOfLink, siteOfSource } from "../domain/jira-site.ts";
+import { type Jira, jiraWhy, messageOf } from "./jira.ts";
 import { findPrJiraKeys } from "./review-tickets.ts";
 
 /** The part of a board card the linking reads: a `TaskRow` fits. */
@@ -78,16 +79,17 @@ export interface PrLinkDeps {
 const normalUrl = (url: string): string => url.trim().replace(/\/+$/, "").toLowerCase();
 const sameRepo = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
-/** Every Jira key a card is tied to: its link, and each source that names one. */
-export function jiraKeysOf(card: LinkableCard): string[] {
+/** Every Jira key a card is tied to: its link, and each source that names one. With `site`, only those on that site or on one nothing says. */
+export function jiraKeysOf(card: LinkableCard, site: string | null = null): string[] {
+  const on = (theirs: string | null): boolean => site === null || theirs === null || theirs === site;
   const keys: string[] = [];
   const add = (key: string | null | undefined) => {
     if (key && !keys.includes(key)) keys.push(key);
   };
-  add(card.jira?.key);
+  if (card.jira && on(siteOfLink(card.jira))) add(card.jira.key);
   const sources = [...(card.source ? [card.source] : []), ...(card.card?.sources ?? [])] as Array<TaskSource | { type?: string }>;
   for (const s of sources) {
-    if ("kind" in s && s.kind === "jira") add(s.key);
+    if ("kind" in s && s.kind === "jira" && on(siteOfSource(s))) add(s.key);
     if ("kind" in s && s.kind === "notch") add(s.jiraKey);
   }
   return keys;
@@ -100,14 +102,14 @@ function sourceNamesPr(card: LinkableCard, pr: LinkedPr): boolean {
 }
 
 /** The open cards (any state but closed or archived) that match the PR by a recorded fact, in the order of the board, each by the first fact that matched. A review task never matches, nor does `selfId`. */
-export async function matchByFact(cards: LinkableCard[], pr: LinkedPr, keys: readonly string[], selfId: string, prUrls: (cardId: string) => Promise<string[]>): Promise<FactMatch[]> {
+export async function matchByFact(cards: LinkableCard[], pr: LinkedPr, keys: readonly string[], selfId: string, prUrls: (cardId: string) => Promise<string[]>, site: string | null = null): Promise<FactMatch[]> {
   const named = new Set(keys);
   const wanted = normalUrl(pr.url);
   const found: FactMatch[] = [];
   for (const card of cards) {
     if (found.length >= MAX_LINKED_CARDS) break;
     if (card.id === selfId || card.route === "review" || ENDED.has(card.state)) continue;
-    if (named.size > 0 && jiraKeysOf(card).some((k) => named.has(k))) found.push({ card, fact: "jira" });
+    if (named.size > 0 && jiraKeysOf(card, site).some((k) => named.has(k))) found.push({ card, fact: "jira" });
     else if (card.branch && card.branch === pr.headRef) found.push({ card, fact: "branch" });
     else if (sourceNamesPr(card, pr)) found.push({ card, fact: "pr" });
     // A card with a branch has had a worktree, so a PR may have been opened from it: its events are the last, dearest fact to read.
@@ -120,6 +122,8 @@ export interface LinkDeps {
   links: PrLinkDeps;
   /** The Jira port; absent, there is nothing to search for the fallback. */
   jira?: Jira | null;
+  /** The Jira site of the PR's repository: a card on another site is not matched by its key. Null or absent: not known. */
+  site?: string | null;
   /** The Jira projects the machine knows for the repo; none, and a key of any project counts, and no Jira search is made. */
   projects?: () => Promise<readonly string[]>;
   log?: (line: string) => void;
@@ -160,11 +164,11 @@ export async function linkReview(deps: LinkDeps, input: LinkInput): Promise<PrLi
   } catch (error) {
     log(`review: the board could not be read for links (${messageOf(error)})`);
   }
-  const matches = await matchByFact(board, pr, named, input.selfId, deps.links.prUrls);
+  const matches = await matchByFact(board, pr, named, input.selfId, deps.links.prUrls, deps.site ?? null);
 
   const jira: JiraLink[] = named.map((key) => ({ key, how: "key" as const }));
   for (const m of matches) {
-    for (const key of jiraKeysOf(m.card)) {
+    for (const key of jiraKeysOf(m.card, deps.site ?? null)) {
       if (jira.length < MAX_LINKED_TICKETS && !jira.some((j) => j.key === key)) jira.push({ key, how: "fact" });
     }
   }
@@ -197,7 +201,7 @@ async function decide(deps: LinkDeps, decision: NonNullable<PrLinkDeps["decision
         candidates.push({ slot: candidates.length + 1, kind: "jira", id: issue.key, title: cap(issue.summary, 500), excerpt: cap(issue.description, EXCERPT_CAP), url: issue.url });
       }
     } catch (error) {
-      log(`review: the Jira search for link candidates failed (${messageOf(error)}); judging the board's cards alone`);
+      log(`review: the Jira search for link candidates failed (${jiraWhy(error)}); judging the board's cards alone`);
     }
   }
   // Open feature cards of the repository. The asker is the operator, who chose this PR: no source filter applies (`selfSource` null).

@@ -53,7 +53,7 @@ function codexTokens(home: string, env: NodeJS.ProcessEnv): Record<string, strin
   return found;
 }
 
-export function machineSecrets(config: Source, env: NodeJS.ProcessEnv, home: string = homedir()): Record<string, string> {
+export function machineSecrets(config: Source, env: NodeJS.ProcessEnv, home: string = homedir(), /** What the credential store holds and has held (`ServiceCredentials.secrets`), asked at each call: a new one is redacted at once. */ stored: Record<string, string> = {}): Record<string, string> {
   const found: Record<string, string | null | undefined> = {
     GITHUB_TOKEN: config.githubToken,
     MACHINE_API_TOKEN: config.apiToken,
@@ -68,6 +68,7 @@ export function machineSecrets(config: Source, env: NodeJS.ProcessEnv, home: str
     ...codexTokens(home, env),
     ...(config.stateDir ? storedMcpSecrets(config.stateDir) : {}),
     ...resolvedRefSecrets(),
+    ...stored,
   };
   return Object.fromEntries(Object.entries(found).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].length >= MIN_LENGTH));
 }

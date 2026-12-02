@@ -1,6 +1,7 @@
 // The host-side close step, run after a task reaches `closed`. It adds no task state: the
 // pipeline stores the transition first, then calls this and logs the report. A failed step
 // is reported, never thrown, because the task is already closed.
+import { pushRemote } from "../adapters/git/push-remote.ts";
 import { inert, proposalsSection } from "./retro-text.ts";
 import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -116,7 +117,9 @@ async function applyRules(
   if (committed.code !== 0) throw new Error(`git commit failed: ${(committed.stderr || committed.stdout).trim()}`);
   const upstream = await run(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
   if (upstream.code !== 0) return `committed ${CONTEXT_FILE} (${lines} lines); not pushed, no upstream`;
-  const pushed = await run(["push"]);
+  const to = await pushRemote(deps.exec, worktreePath);
+  if ("refused" in to) throw new Error(`committed, but the push was refused: ${to.refused}`);
+  const pushed = await deps.exec("git", [...HOST_GIT, ...to.args, ...at(worktreePath), "push"]);
   if (pushed.code !== 0) throw new Error(`committed, but git push failed: ${(pushed.stderr || pushed.stdout).trim()}`);
   return `committed and pushed ${CONTEXT_FILE} (${lines} lines)`;
 }
@@ -152,7 +155,10 @@ async function applyRulesOnBranch(target: CloseTarget, worktreePath: string, rul
   await writeFile(file, merged);
   await must("add", ["add", CONTEXT_FILE]);
   await must("commit", ["-c", "commit.gpgsign=false", "commit", "-m", "docs(context): rules from the memory review"]);
-  await must("push", ["push", "-u", "origin", branch]);
+  const to = await pushRemote(deps.exec, worktreePath);
+  if ("refused" in to) throw new Error(`the push was refused: ${to.refused}`);
+  const pushed = await deps.exec("git", [...HOST_GIT, ...to.args, ...at(worktreePath), "push", "-u", "origin", branch]);
+  if (pushed.code !== 0) throw new Error(`git push failed: ${(pushed.stderr || pushed.stdout).trim()}`);
   const title = `docs(agents): rules from ${(target.title ?? "the task").replace(/\s+/g, " ").trim().slice(0, 100)}`;
   const body = `Rules proposed by the retro of the task whose PR merged: ${target.merged!.prUrl}\n\n${inert(rulesText(rules)).slice(0, 20_000)}${rules.proposals?.length ? `\n\n${proposalsSection(rules.proposals)}` : ""}`;
   const pr = await deps.github.openPr(slug, { title, body, head: branch, draft: true });

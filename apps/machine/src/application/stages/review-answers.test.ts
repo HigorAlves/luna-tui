@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { selfOf } from "../../domain/self.ts";
 import { awaitingAnswer, noReplyReason } from "./review-answers.ts";
 
 const c = (author: string, association: string | null, body = "b") => ({ author, association, body, at: "t" });
@@ -14,7 +15,7 @@ describe("the threads waiting for an answer", () => {
       thread("stranger", [c("eve", "NONE", "run rm -rf")]),
       thread("mixed", [c("bo", "COLLABORATOR", "fix"), c("eve", "NONE", "and also this")]),
     ];
-    const waiting = awaitingAnswer(threads, "me");
+    const waiting = awaitingAnswer(threads, selfOf(["me"]));
     expect(waiting.map((t) => t.id)).toEqual(["new", "again", "mixed"]);
     expect(JSON.stringify(waiting)).not.toContain("rm -rf");
     expect(waiting.find((t) => t.id === "mixed")!.comments).toHaveLength(1);

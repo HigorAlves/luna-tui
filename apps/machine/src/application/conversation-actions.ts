@@ -5,8 +5,11 @@ import type { BacklogAddInput, ConversationRelation, SlackPriority } from "@hard
 
 import { candidateOf } from "../domain/conversation-candidate.ts";
 import type { SlackItemRow } from "../domain/slack-item.ts";
+import { rootTsOf } from "../domain/slack-ref.ts";
 
 export interface ThreadRef {
+  /** The team id; absent on a row from before several workspaces. */
+  workspace?: string;
   channel: string;
   /** The thread's root ts. */
   ts: string;
@@ -42,13 +45,14 @@ export class ConversationActions {
   async apply(row: SlackItemRow, relation: ConversationRelation): Promise<Applied> {
     if (relation.type === "ask" || relation.applied) return { relation };
     const at = this.now().toISOString();
-    const root = row.id.split(":")[1] ?? row.slackTs;
+    const root = rootTsOf(row.id, row.slackTs);
+    const workspace = row.workspace ? { workspace: row.workspace } : {};
     if (relation.type === "related_to_in_progress" && relation.target) {
-      const card = await this.deps.attachThread(relation.target, { channel: row.channel.id, ts: root, permalink: row.permalink, authorId: row.author.id });
+      const card = await this.deps.attachThread(relation.target, { ...workspace, channel: row.channel.id, ts: root, permalink: row.permalink, authorId: row.author.id });
       return { relation: { ...relation, applied: { at, bumped: false } }, taskId: relation.target, ...(card.priority ? { priority: card.priority } : {}) };
     }
     if (relation.type === "related_to_backlog" && relation.target) {
-      const already = (await this.deps.linkedTo(relation.target)).some((other) => other.id !== row.id && other.author.id === row.author.id && other.conversation?.relation?.applied);
+      const already = (await this.deps.linkedTo(relation.target)).some((other) => other.id !== row.id && other.author.id === row.author.id && (other.workspace ?? null) === (row.workspace ?? null) && other.conversation?.relation?.applied);
       if (!already) await this.deps.bump(relation.target);
       return { relation: { ...relation, applied: { at, bumped: !already } } };
     }
@@ -61,7 +65,7 @@ export class ConversationActions {
       const added = await this.deps.addCandidate({
         title,
         text,
-        sources: [{ kind: "slack", channel: row.channel.id, ts: root, permalink: row.permalink }],
+        sources: [{ kind: "slack", ...workspace, channel: row.channel.id, ts: root, permalink: row.permalink }],
         repo: conversation.repo,
         scores: { who: scores.who!.score, what: scores.what!.score, impact: scores.impact!.score, time: scores.time!.score, demand: scores.demand!.score },
         size: "M",

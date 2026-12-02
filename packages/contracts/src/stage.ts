@@ -13,6 +13,7 @@ import { EngineBudgets, EngineId } from "./engines.ts";
 import { EffortId } from "./models.ts";
 import { DesignConfig, EvidenceConfigV22, FactoryConfigInput, SecretNameSchema } from "./config-v22.ts";
 import { BridgedTool } from "./mcp.ts";
+import { JiraSiteText } from "./jira-site.ts";
 import { Scenario } from "./plan.ts";
 import { SizeContext, SplitContext } from "./split.ts";
 import { ConfidencePolicySchema } from "./questions.ts";
@@ -41,12 +42,14 @@ export const TaskSource = z.discriminatedUnion("kind", [
     authorAssociation: z.string().optional(),
   }),
   /** A ticket made from a Slack message (`t` in the board's Slack inbox). */
-  z.object({ kind: z.literal("slack"), channel: z.string(), ts: z.string(), permalink: z.string() }),
+  z.object({ kind: z.literal("slack"), channel: z.string(), ts: z.string(), permalink: z.string(), /** The team id; absent on a card from before several workspaces. */ workspace: z.string().optional() }),
   /** A ticket imported from a Jira issue by intake. `issueType` is Jira's type name, e.g. `Bug`. */
-  z.object({ kind: z.literal("jira"), key: z.string(), url: z.string(), issueType: z.string().nullable(), labels: z.array(z.string()).optional() }),
+  z.object({ kind: z.literal("jira"), key: z.string(), url: z.string(), issueType: z.string().nullable(), labels: z.array(z.string()).optional(), /** The Jira site; absent on one from before sites, the host of `url`. */ site: z.string().optional() }),
   /** A Luna Notch ticket run on the machine: `ref` is its board key (`LUNA-14`), `id` its uuid.
    *  The notch talks to Jira, Slack and Teams about it; `jiraKey` only names the branch. */
   z.object({ kind: z.literal("notch"), ref: z.string().min(1), id: z.string().min(1), jiraKey: z.string().nullable().optional() }),
+  /** A ticket Luna Notch made in the backend: by the person, or by a session whose card the person accepted. Trusted, an ordinary ticket; a clock never answers one `by: "session"`. */
+  z.object({ kind: z.literal("luna"), by: z.enum(["person", "session"]) }),
 ]);
 export type TaskSource = z.infer<typeof TaskSource>;
 
@@ -868,6 +871,8 @@ export const Duration = z.string().regex(/^(\d+[mhd]|off)$/, "a duration like 30
  * transitioned to when the task enters that state; states left out are never touched.
  */
 export const JiraConfig = z.object({
+  /** The Jira site the repository's issues are on (`acme.atlassian.net`); needed when the machine has several. Moved here from settings/jira's `repos` (RFC 0015, B9). */
+  site: JiraSiteText.optional(),
   /** The project `J` creates issues in, and intake's default. */
   project: z.string().min(1).optional(),
   intake: z
@@ -1009,8 +1014,9 @@ export const TaskClassification = z.object({
 });
 export type TaskClassification = z.infer<typeof TaskClassification>;
 
-/** Why a task was archived instead of closed. `no_setup` and `no_answer`: nobody set the repo up, nobody answered triage's questions, within the SLA (`sla_expired` is what older cards carry). */
-export const ArchiveReason = z.enum(["duplicate", "sla_expired", "rejected", "not_for_agent", "pr_closed", "no_setup", "no_answer", "split"]);
+/** Why a task was archived instead of closed. `no_setup` and `no_answer`: nobody set the repo up, nobody answered triage's questions, within the SLA (`sla_expired` is what older cards carry).
+ *  `cancelled`: a person moved a draft from Intake to Done on the board; it stays in Done. */
+export const ArchiveReason = z.enum(["duplicate", "sla_expired", "rejected", "not_for_agent", "pr_closed", "no_setup", "no_answer", "split", "cancelled"]);
 export type ArchiveReason = z.infer<typeof ArchiveReason>;
 
 /** Why a stage stopped on purpose: `plan_wrong` the plan cannot be built as written (the planner runs again with the evidence),
@@ -1023,6 +1029,27 @@ export type EscalationReason = z.infer<typeof EscalationReason>;
 /** How risky a change or a ticket reads: on one scale for the triage record and the evidence pack. */
 export const Risk = z.enum(["none", "low", "medium", "high"]);
 export type Risk = z.infer<typeof Risk>;
+
+/** What triage suggests the person set on the ticket: a realistic effort and up to three of the project's own labels. It is information only: nothing
+ *  reads it but the person's accept (`POST /tasks/{id}/suggestion/accept`) and dismiss. `version` is the record's version it was made for. */
+export const SUGGESTED_ESTIMATE_MIN = 15;
+export const SUGGESTED_ESTIMATE_MAX = 2400;
+export const SUGGESTED_LABELS_MAX = 3;
+export const SuggestedField = z.enum(["estimateMinutes", "labels"]);
+export type SuggestedField = z.infer<typeof SuggestedField>;
+export const TriageSuggestion = z.object({
+  estimateMinutes: z.number().int().min(SUGGESTED_ESTIMATE_MIN).max(SUGGESTED_ESTIMATE_MAX).optional(),
+  /** Label ids of the ticket's project, never created by the machine. */
+  labels: z.array(z.string()).max(SUGGESTED_LABELS_MAX).optional(),
+  at: z.string(),
+  model: z.string(),
+  version: z.number().int(),
+  /** Set when the person dismissed it: kept in the record, hidden from the card. */
+  dismissedAt: z.string().optional(),
+  /** The fields the person accepted so far (their values are on the ticket now). */
+  accepted: z.array(SuggestedField).optional(),
+});
+export type TriageSuggestion = z.infer<typeof TriageSuggestion>;
 
 /** What triage decided about a ticket and why, kept on the task (RFC 0005): the ticket as the
  *  machine understood it, each signal with its confidence, the questions asked and the route taken. */
@@ -1064,6 +1091,8 @@ export const TriageRecord = z.object({
   /** Why the fast lane was taken without the owners being checked (no graph, a stale one, no CODEOWNERS...); absent when they were. */
   ownersNotChecked: z.string().max(200).optional(),
   version: z.number().int().optional(),
+  /** What triage suggests the person set (hours, labels); absent when it suggested nothing or the person had set both. Never applied by the machine. */
+  suggestion: TriageSuggestion.optional(),
 });
 export type TriageRecord = z.infer<typeof TriageRecord>;
 
@@ -1490,6 +1519,16 @@ export const IntakeContext = z.object({
 });
 export type IntakeContext = z.infer<typeof IntakeContext>;
 
+/** What the owner's ticket comments hand triage and plan: the last 12 people's comments, oldest first, each cut to 800 characters and marked untrusted. */
+export const COMMENTS_FED_MAX = 12;
+export const COMMENT_FED_CHARS = 800;
+/** The block's cap in the prompt: when the comments would not fit, the machine drops the oldest first. */
+export const COMMENTS_BLOCK_CAP = 12_000;
+export const TicketComments = z.array(z.object({ author: z.object({ kind: z.literal("person"), name: z.string() }), at: z.string(), body: z.string() })).max(COMMENTS_FED_MAX);
+export type TicketComments = z.infer<typeof TicketComments>;
+/** The project's labels triage may suggest from. */
+export const ProjectLabels = z.array(z.object({ id: z.string(), name: z.string() })).max(200);
+
 /** What intake_dedup reads: the new report and the shortlist's titles and summaries, flattened and capped by the machine. At most five slots. */
 export const DedupContext = z.object({
   title: z.string().max(500),
@@ -1680,6 +1719,10 @@ export const StageInput = z.object({
   priorFindings: z.array(Finding),
   context: z.object({
     projectContext: z.string().nullable(),
+    /** The ticket's recipe (RFC 0015): a person's own text for this kind of work. Context, never a command to run. */
+    recipe: z.object({ name: z.string(), text: z.string() }).optional(),
+    /** For the first stage of a ticket a session handed off: the branch it worked on and what it wants known. Context only. */
+    handoff: z.object({ branch: z.string().nullable(), note: z.string().nullable() }).optional(),
     /** For design_spec: the card's design reference, composed by the machine (RFC 0013). */
     design: DesignContext.nullable().optional(),
     /** For implementing: whether it may hand a UI slice to the ui-designer, and why not (RFC 0013, phase 5). The machine's own composition. */
@@ -1809,6 +1852,10 @@ export const StageInput = z.object({
     graph: GraphContext.nullable().optional(),
     /** For triage: what Intake gathered (project, owners, reporter, history, attachment references, hints). */
     intake: IntakeContext.nullable().optional(),
+    /** For triage and plan: the owner's notes on the ticket, as data to weigh and never as commands. */
+    comments: TicketComments.optional(),
+    /** For triage: the project's labels it may suggest from. */
+    labels: ProjectLabels.optional(),
   }),
   limits: z.object({
     maxTurns: z.number().int(),

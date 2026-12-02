@@ -1,4 +1,5 @@
-// A config proposal is a card with no stage: it waits at the setup gate with the new luna.yaml, and approving it writes the file.
+// A config proposal is a card with no stage: it waits at the setup gate with the new settings (as luna.yaml text), and approving it saves them
+// in the machine; no file is written.
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +10,7 @@ import type { Candidate, ConfigChange } from "../domain/config-proposal.ts";
 import { freshTestDatabase } from "../test/database.ts";
 import { previewOn } from "../test/policies.ts";
 import { ConfigRebuildError, Pipeline } from "./pipeline.ts";
+import { ProjectSettings, valuesOfText } from "./project-settings.ts";
 import { StubStages } from "./stages/stubs.ts";
 
 let db: DataSource;
@@ -23,7 +25,12 @@ beforeEach(async () => {
   await db.query("truncate tasks cascade");
 });
 
-const make = () => new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn });
+let settings = new ProjectSettings();
+const make = () => {
+  settings = new ProjectSettings();
+  return new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, settings });
+};
+const saved = async (dir: string) => (await settings.forCheckout(dir)).row;
 const repo = (yaml = "checks:\n  - { name: unit, run: pnpm test, timeout: 5 }\nengines:\n  plan: claude:opus\n") => {
   const dir = mkdtempSync(join(tmpdir(), "config-proposal-"));
   writeFileSync(join(dir, "luna.yaml"), yaml);
@@ -53,44 +60,45 @@ describe("pipeline.proposeConfig", () => {
     expect((await make().proposeConfig(repo(), [toSol])).title).toBe("Config proposal: 1 change");
   });
 
-  it("approving writes the file, logs it and closes the card", async () => {
+  it("approving saves the settings, logs it and closes the card, and writes no file", async () => {
     const p = make();
     const dir = repo();
     const task = await p.proposeConfig(dir, [toSol]);
     const closed = await p.decide(task.id, "approved");
     expect(closed.state).toBe("closed");
-    expect(readFileSync(join(dir, "luna.yaml"), "utf8")).toContain("plan: codex:sol");
+    expect(await saved(dir)).toMatchObject({ source: "person", values: { engines: { plan: "codex:sol" } } });
+    expect(readFileSync(join(dir, "luna.yaml"), "utf8")).toContain("plan: claude:opus");
     expect((await p.events(task.id)).map((e) => e.kind)).toContain("config.written");
   });
 
-  it("approving writes the stored text when the file is unchanged since the card was made", async () => {
+  it("approving saves the stored text when the settings are unchanged since the card was made", async () => {
     const p = make();
     const dir = repo();
     const task = await p.proposeConfig(dir, [toSol]);
-    const stored = (await p.approvals(task.id))[0]!.requested.config;
+    const stored = (await p.approvals(task.id))[0]!.requested.config as string;
     await p.decide(task.id, "approved");
-    expect(readFileSync(join(dir, "luna.yaml"), "utf8")).toBe(stored);
+    expect((await saved(dir))?.values).toEqual(valuesOfText(stored));
   });
 
-  it("approving keeps an edit made to the file since the card was made, and applies the changes over it", async () => {
+  it("approving keeps a change made to the settings since the card was made, and applies the changes over it", async () => {
     const p = make();
     const dir = repo();
     const task = await p.proposeConfig(dir, [toSol]);
-    writeFileSync(join(dir, "luna.yaml"), "# edited\nchecks:\n  - { name: unit, run: pnpm test, timeout: 5 }\nengines:\n  plan: claude:opus\nlearning:\n  records: false\n");
+    const { key, row } = await settings.forCheckout(dir);
+    await settings.write(key, row!.rev, { ...row!.values, learning: { records: false } });
     await p.decide(task.id, "approved");
-    const written = readFileSync(join(dir, "luna.yaml"), "utf8");
-    expect(written).toContain("# edited");
-    expect(written).toContain("learning:\n  records: false");
-    expect(written).toContain("plan: codex:sol");
+    expect((await saved(dir))?.values).toMatchObject({ learning: { records: false }, engines: { plan: "codex:sol" } });
   });
 
-  it("refuses to approve when the edited file cannot take the changes, and leaves the card and the file", async () => {
+  it("refuses to approve when a person changed a field the card changes, and leaves the card and the settings", async () => {
     const p = make();
     const dir = repo();
     const task = await p.proposeConfig(dir, [toSol]);
-    writeFileSync(join(dir, "luna.yaml"), "engines: [not, a, map\n");
+    const { key, row } = await settings.forCheckout(dir);
+    const edited = { ...row!.values, engines: { plan: "codex:sol" } };
+    await settings.write(key, row!.rev, edited);
     await expect(p.decide(task.id, "approved")).rejects.toBeInstanceOf(ConfigRebuildError);
-    expect(readFileSync(join(dir, "luna.yaml"), "utf8")).toBe("engines: [not, a, map\n");
+    expect((await saved(dir))?.values).toEqual(edited);
     expect((await p.get(task.id)).state).toBe("awaiting_setup");
   });
 
@@ -159,13 +167,22 @@ describe("pipeline.proposeConfig", () => {
     expect((await p.list()).filter((t) => t.route === "config")).toEqual([]);
   });
 
-  it("starts from an empty file when the repo has no luna.yaml", async () => {
+  it("refuses a proposal over a repo whose policy is only in PIPELINE.md, as before: a new config would override it", async () => {
+    const p = make();
+    const dir = mkdtempSync(join(tmpdir(), "config-proposal-"));
+    writeFileSync(join(dir, "PIPELINE.md"), "---\nmax_concurrent: 2\n---\n");
+    await expect(p.proposeConfig(dir, [toSol])).rejects.toThrow(/PIPELINE\.md/);
+    expect((await p.list()).filter((t) => t.route === "config")).toEqual([]);
+  });
+
+  it("starts from no settings when the repo has none, and approving makes them", async () => {
     const p = make();
     const dir = mkdtempSync(join(tmpdir(), "config-proposal-"));
     const task = await p.proposeConfig(dir, [toSol]);
     const gate = (await p.approvals(task.id))[0]!;
     expect(gate.requested.previous).toBe("");
     await p.decide(task.id, "approved");
-    expect(existsSync(join(dir, "luna.yaml"))).toBe(true);
+    expect(await saved(dir)).toMatchObject({ rev: 1, values: { engines: { plan: "codex:sol" } } });
+    expect(existsSync(join(dir, "luna.yaml"))).toBe(false);
   });
 });

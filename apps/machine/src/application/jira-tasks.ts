@@ -7,7 +7,13 @@ import { JiraCreateInput, JiraIssueHit, JiraLink, JiraStatus, isTerminal } from 
 import { bareLink, fromNotch, jiraOf } from "../domain/jira-link.ts";
 import type { TaskRow } from "../domain/task.ts";
 import type { Policy } from "../domain/policy.ts";
-import { JIRA_KEY, type Jira, JiraAuthError, type JiraIssue, JiraNotFoundError, messageOf } from "./jira.ts";
+import { issueId, siteOfLink } from "../domain/jira-site.ts";
+import { JIRA_KEY, type JiraIssue, JiraNotFoundError, NoJiraTokenError, messageOf } from "./jira.ts";
+import type { JiraMapping } from "./jira-mapping.ts";
+import type { JiraSite, JiraSites } from "./jira-sites.ts";
+import { KeyedLock } from "./keyed-lock.ts";
+
+export { TokenExpiry } from "./jira-sites.ts";
 
 /** `POST /tasks/:id/jira` named an issue Jira does not have: 404 `no_issue`. */
 export class NoIssueError extends Error {
@@ -56,44 +62,30 @@ export class NoProjectError extends Error {
   }
 }
 
-/** What the routes need; the real class and a test fake both fit. */
+/** What the routes need; the real class and a test fake both fit. `site` is optional while one is configured. */
 export interface JiraTasksPort {
   status(): Promise<JiraStatus>;
-  search(q: string): Promise<JiraIssueHit[]>;
-  link(taskId: string, key: string): Promise<TaskRow>;
+  search(q: string, site?: string | null): Promise<JiraIssueHit[]>;
+  link(taskId: string, key: string, site?: string | null): Promise<TaskRow>;
   unlink(taskId: string): Promise<TaskRow>;
   create(taskId: string, input: JiraCreateInput): Promise<TaskRow>;
 }
 
-/** When the token expires, for `GET /jira/status` and JiraWatch's daily warning: what you set in
- *  `MACHINE_JIRA_TOKEN_EXPIRES` (Jira never tells the machine ahead of time), overridden by the
- *  date a 401 names once the token has actually gone. */
-export class TokenExpiry {
-  at: string | null;
-
-  constructor(configured: string | null = null) {
-    this.at = configured;
-  }
-
-  /** Notes the expiry from an auth error, when it carries one. */
-  note(error: unknown): void {
-    if (error instanceof JiraAuthError && error.expiresAt) this.at = error.expiresAt;
-  }
-}
-
 export interface JiraTasksOptions {
-  jira: Jira;
-  /** Null when Jira is not configured: status says so and every other call fails as the port does. */
-  site: string | null;
+  /** The configured sites; with none, status says so and every other call fails as an unconfigured port does. */
+  sites: JiraSites;
   pipeline: {
     get(id: string): Promise<TaskRow>;
     setJira(id: string, link: JiraLink | null): Promise<TaskRow>;
     record(id: string, kind: string, payload: Record<string, unknown>): Promise<void>;
     policyFor(repoPath: string | null): Promise<Policy>;
-    /** The latest task on an issue, if any; an open one keeps a second task off the same key. */
-    findByJiraKey(key: string): Promise<TaskRow | null>;
+    /** The latest task on an issue of a site, if any; an open one keeps a second task off the same issue. */
+    findByJiraKey(key: string, site?: string | null): Promise<TaskRow | null>;
   };
-  expiry?: TokenExpiry;
+  /** Which site and project a repository is tied to; absent, the only site and luna.yaml's project. */
+  mapping?: Pick<JiraMapping, "for">;
+  /** Shared with the import and the intake, so two of them never take one issue at once. */
+  locks?: KeyedLock;
   now?: () => Date;
 }
 
@@ -106,7 +98,7 @@ export function linkOf(issue: JiraIssue, now: Date): JiraLink {
   return { ...bareLink(issue.key, issue.url, issue.issueType, now.toISOString()), status: issue.status, priority: issue.priority, dueAt: issue.dueAt, syncedAt: now.toISOString() };
 }
 
-const hit = (issue: JiraIssue): JiraIssueHit => ({ key: issue.key, summary: issue.summary, status: issue.status, issueType: issue.issueType, url: issue.url });
+const hit = (issue: JiraIssue, site: string): JiraIssueHit => ({ key: issue.key, summary: issue.summary, status: issue.status, issueType: issue.issueType, url: issue.url, site });
 
 /** The markdown an issue created from a ticket carries: the description, then the criteria as a checklist. */
 export function issueDescription(task: Pick<TaskRow, "description" | "criteria">): string {
@@ -116,65 +108,61 @@ export function issueDescription(task: Pick<TaskRow, "description" | "criteria">
 }
 
 export class JiraTasks implements JiraTasksPort {
-  private readonly expiry: TokenExpiry;
   private readonly now: () => Date;
+  private readonly locks: KeyedLock;
 
   constructor(private readonly options: JiraTasksOptions) {
-    this.expiry = options.expiry ?? new TokenExpiry();
     this.now = options.now ?? (() => new Date());
+    this.locks = options.locks ?? new KeyedLock();
   }
 
+  /** Asks every site who the credential is. The fields from before sites are the first one's. */
   async status(): Promise<JiraStatus> {
-    if (!this.options.site) return { configured: false, site: null, tokenExpiresAt: null, error: null };
-    try {
-      await this.options.jira.me();
-      return { configured: true, site: this.options.site, tokenExpiresAt: this.expiry.at, error: null };
-    } catch (error) {
-      this.expiry.note(error);
-      return { configured: true, site: this.options.site, tokenExpiresAt: this.expiry.at, error: messageOf(error) };
-    }
+    const { sites } = this.options;
+    const list = sites.list();
+    const errors = await Promise.all(list.map((s) => s.jira.me().then(() => null, (error: unknown) => messageOf(error))));
+    const first = list[0];
+    return { configured: first !== undefined, site: first?.url ?? null, tokenExpiresAt: first?.expiry.at ?? null, error: errors[0] ?? null, sites: sites.statuses() };
   }
 
-  /** A key answers that issue; text searches `text ~ "q"`, your open issues first, at most 15. */
-  async search(q: string): Promise<JiraIssueHit[]> {
+  /** A key answers that issue; text searches `text ~ "q"`, your open issues first, at most 15 per site. Without a site every one is asked, and
+   *  one that fails leaves the others' hits; only when none answered is it the caller's error. */
+  async search(q: string, site?: string | null): Promise<JiraIssueHit[]> {
     const query = q.trim();
     if (query === "") return [];
-    if (new RegExp(`^${JIRA_KEY.source.slice(2, -2)}$`, "i").test(query)) {
-      try {
-        return [hit(await this.options.jira.issue(query.toUpperCase()))];
-      } catch (error) {
-        if (error instanceof JiraNotFoundError) return [];
-        throw error;
-      }
-    }
-    const text = query.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-    const mine = await this.options.jira.search(`text ~ "${text}" AND assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC`, { maxResults: SEARCH_MAX });
-    const hits = new Map(mine.issues.map((i) => [i.key, hit(i)]));
-    if (hits.size < SEARCH_MAX) {
-      const all = await this.options.jira.search(`text ~ "${text}" ORDER BY updated DESC`, { maxResults: SEARCH_MAX });
-      for (const issue of all.issues) if (!hits.has(issue.key) && hits.size < SEARCH_MAX) hits.set(issue.key, hit(issue));
-    }
-    return [...hits.values()];
+    const asked = site ? [this.options.sites.resolve(site)] : this.options.sites.list();
+    if (asked.length === 0) throw new NoJiraTokenError();
+    const found = await Promise.allSettled(asked.map((s) => searchOn(s, query)));
+    const hits = found.flatMap((f) => (f.status === "fulfilled" ? f.value : []));
+    const failed = found.find((f) => f.status === "rejected");
+    if (failed && found.every((f) => f.status === "rejected")) throw failed.reason;
+    return hits;
   }
 
-  async link(taskId: string, key: string): Promise<TaskRow> {
+  async link(taskId: string, key: string, site?: string | null): Promise<TaskRow> {
     const before = await this.options.pipeline.get(taskId);
     if (fromNotch(before)) throw new NotchTaskError(taskId);
-    const current = jiraOf(before);
-    // A ticket already on its branch keeps the issue the branch was named from; the same key again only refreshes.
-    if (before.worktreePath && before.branch && current && current.key !== key) throw new HasWorktreeError(taskId, before.branch, current.key);
-    const holder = await this.options.pipeline.findByJiraKey(key);
-    if (holder && holder.id !== taskId && !isTerminal(holder.state)) throw new AlreadyLinkedElsewhereError(key, holder.id);
-    let issue: JiraIssue;
-    try {
-      issue = await this.options.jira.issue(key);
-    } catch (error) {
-      if (error instanceof JiraNotFoundError) throw new NoIssueError(key);
-      throw error;
-    }
-    const task = await this.options.pipeline.setJira(taskId, linkOf(issue, this.now()));
-    await this.options.pipeline.record(taskId, "jira.linked", { key: issue.key, url: issue.url });
-    return task;
+    const on = this.options.sites.resolve(site);
+    const pass = on.pass();
+    return this.locks.run(issueId(on.site, key), async () => {
+      const current = jiraOf(before);
+      // A ticket already on its branch keeps the issue the branch was named from; the same issue again only refreshes.
+      if (before.worktreePath && before.branch && current && (current.key !== key || (siteOfLink(current) ?? on.site) !== on.site)) throw new HasWorktreeError(taskId, before.branch, current.key);
+      const holder = await this.options.pipeline.findByJiraKey(key, on.site);
+      if (holder && holder.id !== taskId && !isTerminal(holder.state)) throw new AlreadyLinkedElsewhereError(key, holder.id);
+      let issue: JiraIssue;
+      try {
+        issue = await on.jira.issue(key);
+      } catch (error) {
+        if (error instanceof JiraNotFoundError) throw new NoIssueError(key);
+        throw error;
+      }
+      // Read with a credential that is not in use any more: not kept.
+      pass.check();
+      const task = await this.options.pipeline.setJira(taskId, { ...linkOf(issue, this.now()), site: on.site });
+      await this.options.pipeline.record(taskId, "jira.linked", { key: issue.key, url: issue.url, site: on.site });
+      return task;
+    });
   }
 
   async unlink(taskId: string): Promise<TaskRow> {
@@ -183,23 +171,54 @@ export class JiraTasks implements JiraTasksPort {
     if (before.worktreePath && before.branch && current) throw new HasWorktreeError(taskId, before.branch, current.key);
     const task = await this.options.pipeline.setJira(taskId, null);
     const key = current?.key;
-    if (key) await this.options.pipeline.record(taskId, "jira.unlinked", { key });
+    if (key) await this.options.pipeline.record(taskId, "jira.unlinked", { key, site: siteOfLink(current) });
     return task;
   }
 
-  async create(taskId: string, input: JiraCreateInput): Promise<TaskRow> {
-    const task = await this.options.pipeline.get(taskId);
-    if (fromNotch(task)) throw new NotchTaskError(taskId);
-    const linked = jiraOf(task);
-    if (linked) throw new AlreadyLinkedError(taskId, linked.key);
-    const policy = await this.options.pipeline.policyFor(task.repoPath);
-    const project = input.project ?? policy.jira?.project ?? null;
-    if (!project) throw new NoProjectError();
-    const issueType = input.issueType ?? DEFAULT_ISSUE_TYPE;
-    const created = await this.options.jira.createIssue(project, issueType, task.title, issueDescription(task));
-    const now = this.now().toISOString();
-    const after = await this.options.pipeline.setJira(taskId, { ...bareLink(created.key, created.url, issueType, now), syncedAt: now });
-    await this.options.pipeline.record(taskId, "jira.linked", { key: created.key, url: created.url, created: true });
-    return after;
+  /** One at a time per ticket: a second click finds the issue the first one made. */
+  create(taskId: string, input: JiraCreateInput): Promise<TaskRow> {
+    return this.locks.run(`create:${taskId}`, async () => {
+      const task = await this.options.pipeline.get(taskId);
+      if (fromNotch(task)) throw new NotchTaskError(taskId);
+      const linked = jiraOf(task);
+      if (linked) throw new AlreadyLinkedError(taskId, linked.key);
+      const { sites, mapping } = this.options;
+      // The site the project's settings name is known before the policy is read for the project, as the mapping's was.
+      const named = mapping ? ((await mapping.for(task.repoPath)).jira?.site ?? null) : null;
+      const site = sites.resolve(input.site ?? named ?? undefined);
+      const policy = mapping ? await mapping.for(task.repoPath) : await this.options.pipeline.policyFor(task.repoPath);
+      // A project whose settings name a site is one of that site's; one with no site goes with the one that was named.
+      const project = input.project ?? (named ? (named === site.site ? (policy.jira?.project ?? null) : null) : (policy.jira?.project ?? null));
+      if (!project) throw new NoProjectError();
+      const issueType = input.issueType ?? DEFAULT_ISSUE_TYPE;
+      const created = await site.jira.createIssue(project, issueType, task.title, issueDescription(task));
+      const now = this.now().toISOString();
+      const after = await this.options.pipeline.setJira(taskId, { ...bareLink(created.key, created.url, issueType, now), site: site.site, syncedAt: now });
+      await this.options.pipeline.record(taskId, "jira.linked", { key: created.key, url: created.url, site: site.site, created: true });
+      return after;
+    });
   }
 }
+
+/** One site's hits for a key or a text. */
+async function searchOn({ jira, site }: JiraSite, query: string): Promise<JiraIssueHit[]> {
+  if (new RegExp(`^${JIRA_KEY.source.slice(2, -2)}$`, "i").test(query)) {
+    try {
+      return [hit(await jira.issue(query.toUpperCase()), site)];
+    } catch (error) {
+      if (error instanceof JiraNotFoundError) return [];
+      throw error;
+    }
+  }
+  const text = jqlText(query);
+  const mine = await jira.search(`text ~ "${text}" AND assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC`, { maxResults: SEARCH_MAX });
+  const hits = new Map(mine.issues.map((i) => [i.key, hit(i, site)]));
+  if (hits.size < SEARCH_MAX) {
+    const all = await jira.search(`text ~ "${text}" ORDER BY updated DESC`, { maxResults: SEARCH_MAX });
+    for (const issue of all.issues) if (!hits.has(issue.key) && hits.size < SEARCH_MAX) hits.set(issue.key, hit(issue, site));
+  }
+  return [...hits.values()];
+}
+
+/** A text inside a JQL string's quotes: nothing in it ends the string. */
+export const jqlText = (text: string): string => text.replace(/[\r\n\t]+/g, " ").replace(/\\/g, "\\\\").replace(/"/g, '\\"');

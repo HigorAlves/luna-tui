@@ -35,6 +35,10 @@ describe("originSlug", () => {
     expect(originSlug("https://gitlab.com/owner/name.git")).toBeNull();
     expect(originSlug("")).toBeNull();
   });
+
+  it.each(["https://evil.example/github.com/owner/name.git", "https://notgithub.com/owner/name.git", "https://github.com.evil.example/owner/name.git", "git@evil.example:github.com/owner/name.git", "https://github.com/owner/.."])("names no repository for %s, whose host is not github.com", (url) => {
+    expect(originSlug(url)).toBeNull();
+  });
 });
 
 describe("RepoMap.resolve", () => {

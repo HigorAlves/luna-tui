@@ -2,6 +2,7 @@ import type { PullRequest } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
 import type { TaskRow } from "../domain/task.ts";
+import { NoAccountError } from "./github.ts";
 import type { NewTask } from "./pipeline.ts";
 import { ForkError, NoCheckoutError, OwnPrError, PrBusyError, createPrTask } from "./pr-tasks.ts";
 
@@ -140,11 +141,22 @@ describe("createPrTask", () => {
     expect(created).toHaveLength(1);
     expect(rewatched).toEqual([]);
     await expect(createPrTask(setup([{ state: "pr_watch", route: "review" }, { id: "run", state: "ci_watch", route: "ci_fix" }]).deps, pr(), "address")).rejects.toThrow(PrBusyError);
+    // One a session holds runs nothing on the PR.
+    await expect(createPrTask(setup([{ id: "held", state: "in_session", route: "feature" }]).deps, pr(), "address")).resolves.toBeDefined();
   });
 
   it("reviews a fork PR read-only", async () => {
     const { deps, worktrees } = setup();
     await createPrTask(deps, pr({ fromFork: true }), "review");
     expect(worktrees).toHaveLength(1);
+  });
+});
+
+describe("a PR whose repository has no account", () => {
+  it.each(["ci_fix", "review", "address"] as const)("%s is refused before a clone or a task is made", async (action) => {
+    const { deps, created, worktrees } = setup();
+    const refuse = { ...deps, requireAccount: async () => Promise.reject(new NoAccountError("no GitHub account is chosen for o/a")) };
+    await expect(createPrTask(refuse, pr({ mine: action !== "review" }), action)).rejects.toBeInstanceOf(NoAccountError);
+    expect([...created, ...worktrees]).toEqual([]);
   });
 });

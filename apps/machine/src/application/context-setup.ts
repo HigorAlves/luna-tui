@@ -14,7 +14,7 @@ export interface ContextDeps {
   /** `owner/name` to a checkout (the repository map). */
   resolveRepo(slug: string): Promise<string | null>;
   /** The repository configured for a Slack channel id, or for a Jira project key. */
-  channelRepo(channel: string): string | null;
+  channelRepo(channel: string, workspace: string | null): string | null;
   projectRepo(project: string): Promise<string | null>;
   /** The Jira project `luna.yaml` of the repository names, if any. */
   configProject(repoPath: string): Promise<string | null>;
@@ -67,7 +67,7 @@ export async function contextSetup(deps: ContextDeps, row: CardInput): Promise<R
     for (const source of sources) {
       const channel = source.kind === "slack" ? source.channel : null;
       const key = jiraProject(source);
-      repoPath = (channel ? deps.channelRepo(channel) : null) ?? (key ? await deps.projectRepo(key).catch(() => null) : null);
+      repoPath = (channel ? deps.channelRepo(channel, (source.kind === "slack" ? source.workspace : undefined) ?? null) : null) ?? (key ? await deps.projectRepo(key).catch(() => null) : null);
       if (repoPath) break;
     }
     if (repoPath) repoFrom = "config";

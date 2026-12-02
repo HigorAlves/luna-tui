@@ -4,7 +4,7 @@
 // line; it never fails a review, and without a Jira port there are none.
 import type { ReviewTicket } from "@hardness/contracts";
 
-import { type Jira, messageOf } from "./jira.ts";
+import { type Jira, jiraWhy, messageOf } from "./jira.ts";
 
 /** More tickets than this on one PR is noise, and each is a Jira call. */
 export const MAX_REVIEW_TICKETS = 3;
@@ -81,7 +81,7 @@ export async function readTickets(jira: Jira, keys: readonly string[], log: (lin
           acceptanceCriteria: acceptanceCriteriaOf(issue.description),
         };
       } catch (error) {
-        log(`review: skipping ${key}, Jira did not give it (${messageOf(error)})`);
+        log(`review: skipping ${key}, Jira did not give it (${jiraWhy(error)})`);
         return null;
       }
     }),

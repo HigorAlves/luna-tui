@@ -18,6 +18,7 @@ import { HOST_GIT, headCommit } from "../../adapters/git/worktree.ts";
 import { ensureClone } from "../../adapters/git/clone.ts";
 import { helperWorkspace } from "../../adapters/git/helper.ts";
 import { DEFAULT_POLICY } from "../../domain/policy.ts";
+import { PolicyStore } from "../policy.ts";
 import type { TaskRow } from "../../domain/task.ts";
 import type { SandboxResult, SandboxRun } from "../../adapters/docker/docker.ts";
 import { EgressUnsupportedError } from "../../adapters/docker/egress.ts";
@@ -552,15 +553,16 @@ describe("agent stages through packs", () => {
     expect(result.detail).not.toHaveProperty("tests");
   });
 
-  it("keeps test_design's cases away from implementing when the repo's PIPELINE.md holds them out", async () => {
-    writeFileSync(join(repo, "PIPELINE.md"), "---\nholdout_cases: true\n---\n");
+  it("keeps test_design's cases away from implementing when the repo's settings hold them out", async () => {
+    writeFileSync(join(repo, "luna.yaml"), "policy:\n  holdout_cases: true\n");
     git(repo, "add", "-A");
     git(repo, "commit", "-q", "-m", "policy");
     const cases = [{ title: "t", criterion: null, approach: "run a.test.ts" }];
     const approvals = [
       { kind: "awaiting_test_check", requested: { cases }, decision: "approved", reason: null, response: null },
     ] as never;
-    const run = runners(fakeSandbox(output()));
+    // A store of its own: the repo's file is imported the first time it is seen, and the shared one saw the repo without it.
+    const run = agentRunners({ ...deps(fakeSandbox(output())), policies: new PolicyStore() });
     await run.implementing!({ ...context("implementing"), approvals });
     expect((seen!.input as unknown as StageInput).context.testCases).toEqual([]);
   });
@@ -1291,7 +1293,7 @@ describe("the engine a stage runs on", () => {
       const same = await runAgent(deps(fakeSandbox(output({ run: runInfo("low") }))), { ...context("triage"), note }, "triage");
       expect(same.events?.find((e) => e.kind === "engine")).toBeUndefined();
       writeFileSync(join(repo, "luna.yaml"), "policy:\n  graph: off\n");
-      await runAgent(deps(fakeSandbox(output({ run: runInfo("high") }))), { ...context("triage"), note }, "triage");
+      await runAgent({ ...deps(fakeSandbox(output({ run: runInfo("high") }))), policies: new PolicyStore() }, { ...context("triage"), note }, "triage");
       expect(note).not.toHaveBeenCalled();
     });
   });
@@ -2470,7 +2472,8 @@ describe("the ui-designer's own run (RFC 0013, phase 5)", () => {
     const pass = async (n: number) => {
       const ws = { path: `${cardPath}-pass-${n}.review`, branch: `luna-review/pass-${n}` };
       await ensureClone(repo, ws);
-      await runAgent(deps(box()), { ...context("reviewing"), suggested }, "review_security", { workspace: ws, review });
+      // A store of its own each pass: the repo's settings are imported from its file the first time a store sees it.
+      await runAgent({ ...deps(box()), policies: new PolicyStore() }, { ...context("reviewing"), suggested }, "review_security", { workspace: ws, review });
       return seen!.input as unknown as StageInput;
     };
     const suggestedRun = await pass(1);

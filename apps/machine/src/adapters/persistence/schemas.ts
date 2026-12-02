@@ -47,8 +47,15 @@ export const TaskEntity = new EntitySchema<TaskRow>({
     record: { type: "jsonb", nullable: true },
     evidence: { type: "jsonb", nullable: true },
     card: { type: "jsonb", nullable: true },
+    number: { type: "integer", nullable: true },
+    repo: { type: "text", nullable: true },
+    execution: { type: "text", default: "pipeline" },
+    session: { type: "jsonb", nullable: true },
+    handoff: { type: "jsonb", nullable: true },
+    editedBySession: { name: "edited_by_session", type: "jsonb", nullable: true },
     // Stamped by the `tasks_seq` trigger on every insert and update; never written from here.
     seq: { type: "bigint", insert: false, update: false },
+    fieldSeq: { name: "field_seq", type: "jsonb", insert: false, update: false, default: () => "'{}'::jsonb" },
     createdAt: { name: "created_at", type: "timestamptz", createDate: true },
     updatedAt: { name: "updated_at", type: "timestamptz", updateDate: true },
   },
@@ -78,6 +85,9 @@ export const StageRunEntity = new EntitySchema<StageRunRow & { task?: TaskRow }>
     modelId: { name: "model_id", type: "text", nullable: true },
     sdkVersion: { name: "sdk_version", type: "text", nullable: true },
     fingerprint: { type: "text", nullable: true },
+    effort: { type: "text", nullable: true },
+    tokens: { type: "jsonb", nullable: true },
+    error: { type: "text", nullable: true },
     startedAt: { name: "started_at", type: "timestamptz" },
     endedAt: { name: "ended_at", type: "timestamptz", nullable: true },
   },
@@ -148,6 +158,7 @@ export const SlackItemEntity = new EntitySchema<SlackItemEntityRow>({
   tableName: "slack_items",
   columns: {
     id: { type: "text", primary: true },
+    workspace: { type: "text", default: "" },
     kind: { type: "text" },
     channel: { type: "jsonb" },
     author: { type: "jsonb" },
@@ -170,10 +181,11 @@ export const SlackItemEntity = new EntitySchema<SlackItemEntityRow>({
     triage: { type: "jsonb", nullable: true },
     linked: { type: "jsonb" },
     conversation: { type: "jsonb", nullable: true },
+    undo: { type: "jsonb", nullable: true },
     createdAt: { name: "created_at", type: "timestamptz", createDate: true },
     updatedAt: { name: "updated_at", type: "timestamptz", updateDate: true },
   },
-  indices: [{ columns: ["doneAt"] }, { columns: ["arrivedAt"] }],
+  indices: [{ columns: ["doneAt"] }, { columns: ["arrivedAt"] }, { columns: ["workspace"] }],
 });
 
 export const SlackWatchEntity = new EntitySchema<SlackWatchEntityRow>({
@@ -181,6 +193,7 @@ export const SlackWatchEntity = new EntitySchema<SlackWatchEntityRow>({
   tableName: "slack_watches",
   columns: {
     id: { type: "uuid", primary: true, generated: "uuid" },
+    workspace: { type: "text", default: "" },
     kind: { type: "text" },
     value: { type: "text" },
     label: { type: "text" },
@@ -190,7 +203,7 @@ export const SlackWatchEntity = new EntitySchema<SlackWatchEntityRow>({
     priority: { type: "text", nullable: true },
     createdAt: { name: "created_at", type: "timestamptz", createDate: true },
   },
-  uniques: [{ columns: ["kind", "value"] }],
+  uniques: [{ columns: ["workspace", "kind", "value"] }],
 });
 
 /** One run of the slack_triage pack: what a batch cost, for the Floor. */

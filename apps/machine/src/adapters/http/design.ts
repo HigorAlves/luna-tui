@@ -11,7 +11,7 @@ import type { PolicyStore } from "../../application/policy.ts";
 import { a11yFindings } from "../../domain/a11y-findings.ts";
 import { designRefOf, figmaRefsIn } from "../../domain/design-ref.ts";
 import { createOpenApiRouter } from "./openapi/router.ts";
-import { realOrNull, fail } from "./routes/kit.ts";
+import { checkoutOf, realOrNull, fail, type RouteDeps } from "./routes/kit.ts";
 import { designAuditRoute, designSpecRoute } from "./routes/design.openapi.ts";
 
 type Ctx = Context;
@@ -23,12 +23,14 @@ export interface DesignRoutes {
   policies?: Pick<PolicyStore, "for">;
   /** Whether the QA image is built; the audit needs it. */
   qaImage: boolean;
+  resolveRepo?: RouteDeps["resolveRepo"];
 }
 
 export function designRoutes(deps: DesignRoutes) {
   const app = createOpenApiRouter();
   /** The repo as a real path, one of the machine's known ones; else null. */
-  const known = async (given: string): Promise<string | null> => {
+  const known = async (named: string): Promise<string | null> => {
+    const given = await checkoutOf(deps.resolveRepo, named);
     if (!isAbsolute(given)) return null;
     const repo = await realOrNull(given);
     if (repo === null) return null;

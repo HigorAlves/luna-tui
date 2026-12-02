@@ -2,6 +2,7 @@
 // waits when one of the repository's own people wrote in it after our last reply. Only their comments instruct; anyone else's never reach the fix pack.
 import type { ThreadsContext } from "@hardness/contracts";
 
+import { type Self, isSelf } from "../../domain/self.ts";
 import { TRUSTED_ASSOCIATIONS } from "../../domain/trust.ts";
 
 /** What a stop that only a person can clear asks of them. */
@@ -11,14 +12,13 @@ export const BY_HAND = "answer the reviewer by hand on GitHub and resolve the th
 export const TRUSTED = TRUSTED_ASSOCIATIONS;
 
 /** Whether a comment may instruct: ours, or one of the repository's people's. */
-export const isTrustedComment = (c: { author: string; association?: string | null }, me: string): boolean =>
-  c.author.toLowerCase() === me.toLowerCase() || TRUSTED.has(c.association ?? "");
+export const isTrustedComment = (c: { author: string; association?: string | null }, me: Self): boolean => isSelf(me, c.author) || TRUSTED.has(c.association ?? "");
 
 type Thread = ThreadsContext["threads"][number];
 
 /** The threads waiting for an answer, each with only the comments that may instruct (ours and the repository's people's). */
-export function awaitingAnswer<T extends Thread>(threads: readonly T[], me: string): T[] {
-  const mine = (author: string) => author.toLowerCase() === me.toLowerCase();
+export function awaitingAnswer<T extends Thread>(threads: readonly T[], me: Self): T[] {
+  const mine = (author: string) => isSelf(me, author);
   const trusted = (c: Thread["comments"][number]) => isTrustedComment(c, me);
   return threads.flatMap((t) => {
     const kept = t.comments.filter(trusted);

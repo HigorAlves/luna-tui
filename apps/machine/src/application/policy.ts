@@ -1,50 +1,37 @@
-// Reads each repo's luna.yaml on demand, so an edit takes effect at the next stage with no
-// restart; a repo with only the older PIPELINE.md still works, with one deprecation notice.
-// A file that stops parsing keeps the last policy that did (or the defaults), and says so
-// once per bad version rather than on every read.
-import { readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
-
-import { CONFIG_FILE, parseLunaConfig } from "../domain/luna-config.ts";
+// The single reader of a repository's policy. Its settings live in the machine's database (`ProjectSettings`): the repo's luna.yaml is imported
+// once, the first time the machine sees the repository, and never read again. The policy is kept per repository and rev, so a change through the
+// API takes effect at the next stage with no restart. Values that stop validating (a schema that moved on) run on the defaults, said once per rev.
+import { policyOf, validateLunaConfig } from "../domain/luna-config.ts";
 import type { MachinePolicy } from "@hardness/contracts";
 
 import { boundSandbox } from "../domain/sandbox-bounds.ts";
-import { DEFAULT_POLICY, type Policy, parsePolicy } from "../domain/policy.ts";
-
-export { CONFIG_FILE };
-/** The deprecated per-repo file; read only when there is no luna.yaml. */
-export const POLICY_FILE = "PIPELINE.md";
-
-interface Cached {
-  /** The file's name, mtime and size when `policy` was read; a change re-reads it. */
-  stamp: string | null;
-  policy: Policy;
-  /** The stamp of the version that failed to parse, so the warning fires once per version. */
-  badStamp: string | null;
-  /** Whether this repo was told its PIPELINE.md is deprecated. */
-  deprecationSaid: boolean;
-}
+import { DEFAULT_POLICY, type Policy } from "../domain/policy.ts";
+import { ProjectSettings } from "./project-settings.ts";
 
 export interface PolicyStoreOptions {
   warn?: (message: string) => void;
   /** The owner's sandbox policy: every policy this store hands out has its `factory.sandbox` held within it. Absent, a repo's values stand. */
   machinePolicy?: MachinePolicy;
+  /** Where the repositories' settings are; absent, a store of its own in memory (tests, tools). */
+  settings?: ProjectSettings;
 }
 
 const fresh = (): Policy => ({ ...DEFAULT_POLICY, qaTargets: [], services: {}, toolchains: {}, sla: {}, engines: {}, engineBudgets: {}, decisions: {}, freeze: [] });
 
 export class PolicyStore {
-  private readonly cache = new Map<string, Cached>();
+  private readonly cache = new Map<string, { rev: number; policy: Policy }>();
   private readonly warn: (message: string) => void;
-
   private readonly machinePolicy: MachinePolicy | null;
+  readonly settings: ProjectSettings;
 
   constructor(options: PolicyStoreOptions = {}) {
     this.warn = options.warn ?? ((message) => console.warn(message));
     this.machinePolicy = options.machinePolicy ?? null;
+    this.settings = options.settings ?? new ProjectSettings({ warn: this.warn });
+    this.settings.onChange((key) => this.cache.delete(key));
   }
 
-  /** The repo's policy right now, its sandbox held within the machine's policy; the defaults for a repo without one, or for no repo. */
+  /** The repo's policy right now, its sandbox held within the machine's policy; the defaults for a repo without settings, or for no repo. */
   async for(repoPath: string | null): Promise<Policy> {
     const policy = await this.read(repoPath);
     if (!this.machinePolicy) return policy;
@@ -54,42 +41,20 @@ export class PolicyStore {
 
   private async read(repoPath: string | null): Promise<Policy> {
     if (!repoPath) return fresh();
-    const cached = this.cache.get(repoPath) ?? { stamp: null, policy: fresh(), badStamp: null, deprecationSaid: false };
-    const found = await this.locate(repoPath);
-    if (!found) {
-      this.cache.set(repoPath, { ...cached, stamp: null, policy: fresh(), badStamp: null });
-      return fresh();
-    }
-    if (found.name === POLICY_FILE && !cached.deprecationSaid) {
-      this.warn(`${found.file}: PIPELINE.md is deprecated; move its keys to ${CONFIG_FILE} (the board's :setup writes one)`);
-      cached.deprecationSaid = true;
-    }
-    if (found.stamp === cached.stamp || found.stamp === cached.badStamp) return { ...cached.policy };
+    const { key, row } = await this.settings.forCheckout(repoPath);
+    if (!row) return fresh();
+    const cached = this.cache.get(key);
+    if (cached?.rev === row.rev) return { ...cached.policy };
+    let policy: Policy;
     try {
-      const text = await readFile(found.file, "utf8");
-      // A dropped key (an unknown task state under `jira.on`, say) is said once per version too.
-      const policy = found.name === CONFIG_FILE ? parseLunaConfig(text, (message) => this.warn(`${found.file}: ${message}`)) : parsePolicy(text);
-      this.cache.set(repoPath, { ...cached, stamp: found.stamp, policy, badStamp: null });
-      return { ...policy };
+      const said = new Set<string>();
+      const warn = (message: string) => void (said.has(message) || (said.add(message), this.warn(`${key} settings: ${message}`)));
+      policy = policyOf(validateLunaConfig(row.values, warn), warn);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.warn(`${found.file}: ${message}; keeping the last good policy`);
-      this.cache.set(repoPath, { ...cached, badStamp: found.stamp });
-      return { ...cached.policy };
+      this.warn(`${key} settings (rev ${row.rev}): ${error instanceof Error ? error.message : String(error)}; running on the defaults until they are fixed in Luna`);
+      policy = fresh();
     }
-  }
-
-  /** luna.yaml if present, else PIPELINE.md, else null; the stamp names the file so a switch re-reads. */
-  private async locate(repoPath: string): Promise<{ name: string; file: string; stamp: string } | null> {
-    for (const name of [CONFIG_FILE, POLICY_FILE]) {
-      const file = join(repoPath, name);
-      try {
-        const info = await stat(file);
-        return { name, file, stamp: `${name}:${info.mtimeMs}:${info.size}` };
-      } catch {
-        // not this one
-      }
-    }
-    return null;
+    this.cache.set(key, { rev: row.rev, policy });
+    return { ...policy };
   }
 }

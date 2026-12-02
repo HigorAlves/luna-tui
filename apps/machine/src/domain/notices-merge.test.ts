@@ -49,3 +49,14 @@ describe("the notice a split card's source hears", () => {
     expect(archivedNotice("split")).toBe("This was split into smaller changes; each one ships on its own.");
   });
 });
+
+describe("the notice a cancelled draft's source hears", () => {
+  it("is one fixed line, and no other reason's notice changed", async () => {
+    const { archivedNotice } = await import("./notices.ts");
+    expect(archivedNotice("cancelled")).toBe("Cancelled before it started.");
+    expect(archivedNotice("no_setup")).toBe("Archived: nobody set the repository up in time.");
+    expect(archivedNotice("no_answer")).toBe("Archived: nobody answered the questions in time.");
+    expect(archivedNotice("rejected")).toBe("Archived: rejected.");
+    expect(archivedNotice(undefined)).toBe("Archived: no reason given.");
+  });
+});

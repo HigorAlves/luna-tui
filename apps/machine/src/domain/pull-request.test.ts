@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PullRequest } from "@hardness/contracts";
 
-import { type PrNode, actionsOf, canPush, fromGraphQl, needsMe, prFields, splitOf } from "./pull-request.ts";
+import { type PrNode, actionsOf, canPush, firstOnPr, fromGraphQl, needsMe, prFields, splitOf, worksOnPr } from "./pull-request.ts";
 
 const checkRun = (name: string, status: string, conclusion: string | null) => ({
   __typename: "CheckRun",
@@ -229,6 +229,8 @@ describe("actionsOf: each action, and why it can't run", () => {
     const busy = reasons(base({ task: { id: "t1", state: "ci_watch", route: "ci_fix" } }));
     expect([busy.ci_fix, busy.address, busy.review, busy.close]).toEqual(Array(4).fill("a task is already running for it"));
     expect(reasons(base({ task: { id: "t1", state: "pr_watch", route: "ci_fix" } })).ci_fix).toBeNull();
+    // A ticket a session holds runs nothing here: the client adds its own session's busy.
+    expect(reasons(base({ task: { id: "t1", state: "in_session", route: "ci_fix" } })).ci_fix).toBeNull();
   });
 
   it("no checkout: the agents wait for a clone, and say whether a clone is all they need", () => {
@@ -261,5 +263,15 @@ describe("actionsOf: each action, and why it can't run", () => {
     // Threads cut short with none open among those read: Answer threads would find nothing, so it says why instead of offering it.
     expect(reasons(base({ threadsComplete: false })).address).toBe("not every review thread could be read; check them on GitHub");
     expect(reasons(base({ threadsComplete: false, unresolvedThreads: 1 })).address).toBeNull();
+  });
+});
+
+describe("the task shown on a PR's row", () => {
+  it("is one that runs, never first one that only watches or that a session holds", () => {
+    const of = (...states: ("pr_watch" | "in_session" | "ci_watch")[]) => firstOnPr(states.map((state) => ({ state })))?.state;
+    expect(of("pr_watch", "in_session", "ci_watch")).toBe("ci_watch");
+    expect(of("in_session", "pr_watch")).toBe("in_session");
+    expect(of()).toBeUndefined();
+    expect([worksOnPr("ci_watch"), worksOnPr("pr_watch"), worksOnPr("in_session")]).toEqual([true, false, false]);
   });
 });

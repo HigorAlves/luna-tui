@@ -1,6 +1,6 @@
 // A repo's `luna.yaml`: everything the machine needs to run that repo, in one file. Pure:
 // parsing and validation only; the store (application/policy.ts) reads it from disk.
-import { FACTORY_DEFAULTS, type JiraConfig, LunaConfig, RUNNING, type SlaConfig, TaskState, factoryConfigOf, hostPatternProblem, normalizeHostPattern } from "@hardness/contracts";
+import { FACTORY_DEFAULTS, type JiraConfig, jiraSiteOf, LunaConfig, RUNNING, type SlaConfig, TaskState, factoryConfigOf, hostPatternProblem, normalizeHostPattern } from "@hardness/contracts";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
 
 import { effortsProblem, limitsProblem, stagesProblem } from "./engine-choice.ts";
@@ -53,7 +53,10 @@ function legacyEgress(raw: unknown, warn: Warn): unknown {
 /** The file text for a config, sections in the order people read them, empty ones left out. */
 export function renderLunaConfig(config: LunaConfig): string {
   const ordered: Record<string, unknown> = {};
-  for (const key of ["checks", "services", "toolchains", "policy", "qa_targets", "jira", "sla", "engines", "effort", "limits", "compliance", "design", "budget", "evidence", "freeze", "dedup", "backlog", "tickets", "conversation", "triage", "scoring", "fast_lane", "plan", "size", "build", "sandbox", "verify", "ship", "review", "gates"] as const) {
+  // A key LunaConfig gains and this list does not name yet is written last, never dropped.
+  const order = ["checks", "services", "toolchains", "policy", "qa_targets", "jira", "sla", "engines", "effort", "limits", "compliance", "design", "budget", "evidence", "freeze", "dedup", "backlog", "tickets", "conversation", "triage", "scoring", "graph", "fast_lane", "plan", "size", "build", "sandbox", "verify", "learning", "economy", "ship", "review", "gates"] as const satisfies ReadonlyArray<keyof LunaConfig>;
+  const keys = [...order, ...(Object.keys(LunaConfig.shape) as Array<keyof LunaConfig>).filter((key) => !(order as readonly string[]).includes(key))];
+  for (const key of keys) {
     const value = config[key];
     if (value === undefined) continue;
     if (Array.isArray(value) ? value.length === 0 : typeof value === "object" && Object.keys(value as object).length === 0) continue;
@@ -114,7 +117,7 @@ export function checkLunaConfigText(text: string): ConfigCheck {
 }
 
 /** The dotted paths of keys in `raw` the parsed config dropped. With no parsed config (the schema refused it), only unknown top-level keys. */
-function unknownKeysOf(raw: unknown, parsed: unknown): string[] {
+export function unknownKeysOf(raw: unknown, parsed: unknown): string[] {
   const out: string[] = [];
   const top = new Set(Object.keys(LunaConfig.shape));
   const walk = (a: unknown, b: unknown, path: string): void => {
@@ -184,6 +187,7 @@ export function jiraPolicyOf(jira: JiraConfig, warn: Warn = quiet): JiraPolicy {
     branch = DEFAULT_JIRA_BRANCH;
   }
   return {
+    ...(jira.site ? { site: jiraSiteOf(jira.site) } : {}),
     project: jira.project ?? null,
     intake: jira.intake ? { jql: jira.intake.jql, everySecs: every ?? DEFAULT_INTAKE_EVERY_SECS } : null,
     on,

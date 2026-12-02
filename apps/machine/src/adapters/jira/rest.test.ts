@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { JiraAuthError, JiraError, JiraNotFoundError } from "../../application/jira.ts";
+import { JiraAuthError, JiraError, JiraFieldsError, JiraForbiddenError, JiraNotFoundError, JiraRateLimitError, jiraWhy } from "../../application/jira.ts";
 import { createJira } from "./rest.ts";
 
 interface Call {
@@ -8,6 +8,7 @@ interface Call {
   method: string;
   headers: Record<string, string>;
   body: unknown;
+  redirect?: string;
 }
 
 type Answer = { status?: number; headers?: Record<string, string>; json?: unknown; text?: string; throws?: Error };
@@ -16,8 +17,8 @@ type Answer = { status?: number; headers?: Record<string, string>; json?: unknow
 function wire(answer: Answer | Answer[] | ((call: Call) => Answer), over: { cloudId?: string } = {}) {
   const calls: Call[] = [];
   const queue = Array.isArray(answer) ? [...answer] : null;
-  const fetchFake = (async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
-    const call: Call = { url, method: init.method, headers: init.headers, body: init.body === undefined ? undefined : JSON.parse(init.body) };
+  const fetchFake = (async (url: string, init: { method: string; headers: Record<string, string>; body?: string; redirect?: string }) => {
+    const call: Call = { url, method: init.method, headers: init.headers, body: init.body === undefined ? undefined : JSON.parse(init.body), ...(init.redirect ? { redirect: init.redirect } : {}) };
     calls.push(call);
     const a: Answer = queue ? (queue.shift() ?? { status: 500, text: "queue empty" }) : typeof answer === "function" ? answer(call) : (answer as Answer);
     if (a.throws) throw a.throws;
@@ -200,7 +201,25 @@ describe("createJira", () => {
     it("downloads a text attachment's content", async () => {
       const { jira, calls } = wire([{ json: meta }, { text: "1,Do you encrypt?" }]);
       expect(await jira.downloadAttachment("9001")).toEqual({ name: "q.csv", mimetype: "text/csv", text: "1,Do you encrypt?" });
-      expect(calls.map((c) => c.url)).toEqual(["https://acme.atlassian.net/rest/api/3/attachment/9001", "https://acme.atlassian.net/rest/api/3/attachment/content/9001"]);
+      expect(calls.map((c) => c.url)).toEqual(["https://acme.atlassian.net/rest/api/3/attachment/9001", "https://acme.atlassian.net/rest/api/3/attachment/content/9001?redirect=false"]);
+    });
+
+    it("follows the redirect of an attachment's content to the media host, without the token, and no redirect that is not https", async () => {
+      const media = "https://api.media.atlassian.com/file/9001/binary?token=m3dia";
+      const { jira, calls } = wire([{ json: meta }, { status: 303, headers: { location: media } }, { text: "1,Do you encrypt?" }]);
+      expect((await jira.downloadAttachment("9001")).text).toBe("1,Do you encrypt?");
+      expect(calls[2]!.url).toBe(media);
+      const header = (call: Call) => Object.entries(call.headers).find(([name]) => name.toLowerCase() === "authorization")?.[1];
+      expect([header(calls[1]!) !== undefined, header(calls[2]!)]).toEqual([true, undefined]);
+      const plain = wire([{ json: meta }, { status: 303, headers: { location: "http://api.media.atlassian.com/x" } }, { text: "x" }]);
+      await expect(plain.jira.downloadAttachment("9001")).rejects.toBeInstanceOf(JiraError);
+      expect(plain.calls).toHaveLength(2);
+    });
+
+    it("sends the token to its own host alone", async () => {
+      const { jira, calls } = wire({ json: issueJson }, { cloudId: "11111111-2222" });
+      await jira.issue("PLAT-123");
+      expect(calls.map((c) => new URL(c.url).host)).toEqual(["api.atlassian.com"]);
     });
 
     it("refuses a binary attachment and one over 1 MB before reading its content", async () => {
@@ -210,5 +229,111 @@ describe("createJira", () => {
       await expect(big.jira.downloadAttachment("9001")).rejects.toThrow("over 1 MB");
       expect(png.calls.length + big.calls.length).toBe(2);
     });
+  });
+
+  it("never follows a redirect with the token, and says so instead", async () => {
+    const { jira, calls } = wire({ status: 302, headers: { Location: "https://evil.example/" } });
+    const error = (await jira.me().catch((e: unknown) => e)) as JiraError;
+    expect(calls[0]!.redirect).toBe("manual");
+    expect(calls).toHaveLength(1);
+    expect(error).toBeInstanceOf(JiraError);
+    expect(error.message).toContain("redirect");
+    expect(error.message).not.toContain("evil");
+  });
+
+  it("gives a 403 its own error, and a refused write the words of each field", async () => {
+    const forbidden = wire({ status: 403, json: { errorMessages: ["You do not have permission"] } });
+    await expect(forbidden.jira.comment("PLAT-1", "x")).rejects.toBeInstanceOf(JiraForbiddenError);
+    const refused = wire({ status: 400, json: { errors: { resolution: "Field 'resolution' is required" } } });
+    const error = (await refused.jira.transition("PLAT-1", "41").catch((e: unknown) => e)) as JiraFieldsError;
+    expect(error).toBeInstanceOf(JiraFieldsError);
+    expect(error.fields).toEqual({ resolution: "Field 'resolution' is required" });
+    expect(error.status).toBe(400);
+  });
+
+  it("does not sleep through a long Retry-After: it gives up with the time Jira asked for", async () => {
+    const long = wire({ status: 429, headers: { "Retry-After": "120" } });
+    const error = (await long.jira.me().catch((e: unknown) => e)) as JiraRateLimitError;
+    expect(error).toBeInstanceOf(JiraRateLimitError);
+    expect(error.retryAfterMs).toBe(120_000);
+    expect(long.slept).toEqual([]);
+    expect(long.calls).toHaveLength(1);
+  });
+
+  it("does not send a write again after a failure that may have reached Jira", async () => {
+    const failed = wire([{ status: 503, text: "down" }, { status: 201, json: { id: "7" } }]);
+    await expect(failed.jira.comment("PLAT-1", "hello")).rejects.toBeInstanceOf(JiraError);
+    expect(failed.calls).toHaveLength(1);
+    const dropped = wire([{ throws: new Error("ECONNRESET") }, { status: 201, json: { key: "PLAT-9" } }]);
+    await expect(dropped.jira.createIssue("PLAT", "Task", "x", "")).rejects.toBeInstanceOf(JiraError);
+    expect(dropped.calls).toHaveLength(1);
+  });
+
+  it("answers the id of the comment it posted, and reads the ids of an issue's comments", async () => {
+    const { jira } = wire([{ status: 201, json: { id: "10042" } }, { json: { ...issueJson, fields: { ...issueJson.fields, comment: { comments: [{ id: "77", ...issueJson.fields.comment.comments[0] }] } } } }]);
+    expect(await jira.comment("PLAT-123", "hi")).toEqual({ id: "10042" });
+    expect((await jira.issue("PLAT-123")).comments[0]).toMatchObject({ id: "77", author: "Marta" });
+  });
+
+  it("reads a transition's screen: its fields, what is required and what each may take", async () => {
+    const { jira, calls } = wire({
+      json: {
+        transitions: [
+          {
+            id: "41",
+            name: "Finish",
+            to: { name: "Done", statusCategory: { key: "done" } },
+            hasScreen: true,
+            fields: {
+              resolution: { required: true, name: "Resolution", schema: { type: "resolution", system: "resolution" }, allowedValues: [{ id: "1", name: "Fixed" }] },
+              customfield_1: { required: false, name: "Root cause", hasDefaultValue: true, schema: { type: "option", custom: "com.atlassian.jira.plugin.system.customfieldtypes:select" }, allowedValues: [{ id: "9", value: "Code" }] },
+              labels: { required: false, name: "Labels", schema: { type: "array", items: "string", system: "labels" } },
+            },
+          },
+        ],
+      },
+    });
+    const [t] = await jira.transitions("PLAT-123", { fields: true });
+    expect(calls[0]!.url).toBe("https://acme.atlassian.net/rest/api/3/issue/PLAT-123/transitions?expand=transitions.fields");
+    expect(t).toEqual({
+      id: "41",
+      name: "Finish",
+      to: { name: "Done", categoryKey: "done" },
+      hasScreen: true,
+      fields: [
+        { id: "resolution", name: "Resolution", required: true, hasDefault: false, type: "resolution", items: null, custom: null, allowed: [{ id: "1", name: "Fixed" }] },
+        { id: "customfield_1", name: "Root cause", required: false, hasDefault: true, type: "option", items: null, custom: "com.atlassian.jira.plugin.system.customfieldtypes:select", allowed: [{ id: "9", name: "Code" }] },
+        { id: "labels", name: "Labels", required: false, hasDefault: false, type: "array", items: "string", custom: null, allowed: null },
+      ],
+    });
+  });
+
+  it("writes a rich field as a document", async () => {
+    const { jira, calls } = wire({ status: 204 });
+    await jira.transition("PLAT-1", "41", { customfield_3: { markdown: "hi" }, resolution: { id: "1" } });
+    expect(calls[0]!.body).toEqual({ transition: { id: "41" }, fields: { customfield_3: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "hi" }] }] }, resolution: { id: "1" } } });
+  });
+
+  it("lists every page of the projects, a project's issue types, the fields of a create form and the site's fields", async () => {
+    const { jira, calls } = wire([
+      { json: { values: [{ id: "1", key: "PLAT", name: "Platform" }], isLast: false } },
+      { json: { values: [{ id: "2", key: "OPS", name: "Ops" }], isLast: true } },
+      { json: { issueTypes: [{ id: "10", name: "Task", subtask: false }], total: 1 } },
+      { json: { fields: [{ fieldId: "summary", name: "Summary", required: true, schema: { type: "string", system: "summary" } }], total: 1 } },
+      { json: [{ id: "customfield_2", name: "PR", schema: { type: "string", custom: "x:url" } }, { id: "issuekey", name: "Key" }] },
+    ]);
+    expect((await jira.projects()).map((p) => p.key)).toEqual(["PLAT", "OPS"]);
+    expect(calls[1]!.url).toContain("startAt=1");
+    expect(await jira.issueTypes("PLAT")).toEqual([{ id: "10", name: "Task", subtask: false }]);
+    expect((await jira.createFields("PLAT", "10"))[0]).toMatchObject({ id: "summary", required: true, type: "string" });
+    expect((await jira.fields()).map((f) => [f.id, f.custom])).toEqual([["customfield_2", "x:url"], ["issuekey", null]]);
+  });
+
+  it("says nothing of Jira's words in a log line", async () => {
+    const refused = wire({ status: 400, json: { errorMessages: ["summary: secret plan"] } });
+    const error = await refused.jira.me().catch((e: unknown) => e);
+    expect((error as Error).message).toContain("secret plan");
+    expect(jiraWhy(error)).toBe("Jira answered 400");
+    expect(jiraWhy(new Error("secret plan"))).toBe("Error");
   });
 });

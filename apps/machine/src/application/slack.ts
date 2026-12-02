@@ -4,15 +4,29 @@
 // rate limit. The task-thread replies in threads.ts keep their own bot token and stay apart.
 
 export class SlackError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** The call may have been done: Slack failed while it did it. False when Slack refused it, or never had it. */
+    readonly unknown = false,
+  ) {
     super(message);
     this.name = "SlackError";
+  }
+}
+
+/** A post whose outcome nobody knows: it is never made a second time by itself (HTTP 502 `slack_unknown`). */
+export class SlackUnknownError extends SlackError {
+  constructor(message: string) {
+    super(`the message may have been sent: ${message}`, true);
+    this.name = "SlackUnknownError";
   }
 }
 
 export interface SlackMe {
   id: string;
   name: string;
+  /** The workspace the token is for; a fake may leave it out. */
+  team?: { id: string; name: string; url: string | null };
 }
 
 /** One hit of `search.messages`. */
@@ -37,6 +51,8 @@ export interface Conversation {
   /** The channel's name; for a DM, the other person's id. */
   name: string;
   kind: "channel" | "group" | "dm" | "mpim";
+  /** Another organization is in it; absent where Slack did not say. */
+  external?: boolean;
 }
 
 /** One message of `conversations.history` / `conversations.replies`. */
@@ -57,6 +73,8 @@ export interface RawMessage {
 }
 
 export interface Usergroup {
+  /** The team id, in a listing of several workspaces. */
+  workspace?: string;
   id: string;
   /** Without the `@`. */
   handle: string;
@@ -74,9 +92,12 @@ export interface UserInfo {
 }
 
 export interface ChannelInfo {
+  /** The team id, in a listing of several workspaces. */
+  workspace?: string;
   id: string;
   name: string;
   kind: Conversation["kind"];
+  external?: boolean;
 }
 
 export interface Slack {
@@ -90,11 +111,15 @@ export interface Slack {
   history(channel: string, oldest: string, limit: number): Promise<RawMessage[]>;
   /** The thread's replies after `oldest` (exclusive), oldest first; the parent is left out. */
   replies(channel: string, threadTs: string, oldest: string): Promise<RawMessage[]>;
+  /** A thread with its first message, oldest first; `more`: it is longer than what was read. */
+  thread(channel: string, threadTs: string): Promise<{ messages: RawMessage[]; more: boolean }>;
   usergroups(): Promise<Usergroup[]>;
   /** Cached by the adapter. */
   userInfo(id: string): Promise<UserInfo>;
   /** Cached by the adapter. */
   channelInfo(id: string): Promise<ChannelInfo>;
+  /** The ids of who is in a conversation; cached. */
+  members(channel: string): Promise<string[]>;
   permalink(channel: string, ts: string): Promise<string>;
   /** Posts as you; answers the new message's ts. */
   postMessage(channel: string, text: string, threadTs?: string): Promise<string>;
@@ -132,9 +157,11 @@ export function noTokenSlack(): Slack {
     conversations: refuse,
     history: refuse,
     replies: refuse,
+    thread: refuse,
     usergroups: refuse,
     userInfo: refuse,
     channelInfo: refuse,
+    members: refuse,
     permalink: refuse,
     postMessage: refuse,
     mark: refuse,

@@ -3,6 +3,7 @@
 // same file near the line are compared, so the calls stay few. No decision, or an unsure one, keeps the finding.
 import type { DecisionOverrides, Finding, ReviewContext } from "@hardness/contracts";
 
+import { type Self, isSelf } from "../../domain/self.ts";
 import { type Decide, judgeCheck } from "./check-decide.ts";
 
 /** How far from a finding's line a comment still counts as the same place. */
@@ -15,8 +16,8 @@ export interface RaisedDeps {
   decide: Decide | null;
   repoPath: string | null;
   decisions: Record<string, DecisionOverrides>;
-  /** Our own login: its comments are our threads, never "already raised". */
-  me: string | null;
+  /** Our own logins: their comments are our threads, never "already raised". Null when they are not known. */
+  me: Self | null;
   log?: (line: string) => void;
 }
 
@@ -34,7 +35,7 @@ const gap = (comment: number | null, line: number): number => (comment === null 
 
 export async function dropAlreadyRaised(deps: RaisedDeps, findings: readonly Finding[], existing: ReviewContext["existingComments"]): Promise<{ kept: Finding[]; dropped: AlreadyRaised[] }> {
   if (!deps.decide || existing.length === 0) return { kept: [...findings], dropped: [] };
-  const others = existing.filter((c) => c.author !== deps.me && c.path !== null);
+  const others = existing.filter((c) => !(deps.me && isSelf(deps.me, c.author)) && c.path !== null);
   const judged = await Promise.all(
     findings.map(async (finding): Promise<AlreadyRaised | null> => {
       const candidates = others

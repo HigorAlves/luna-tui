@@ -143,7 +143,7 @@ export const setupRepoRoute = createRoute({
   path: "/repos/setup",
   tags: TAGS,
   summary: "Start a setup task for a checkout",
-  description: "A setup-only task (route `setup`), started at once; its one gate is the proposed `luna.yaml` with the proof per check. Approving writes the file and closes the task.",
+  description: "A setup-only task (route `setup`), started at once; its one gate is the proposed settings (as luna.yaml text) with the proof per check. Approving saves them as the repository's settings in the machine (no file is written) and closes the task.",
   request: jsonBody(SetupRepoInput),
   responses: { 201: jsonContent(TaskSchema, "The setup task"), ...errorResponses(400, 409) },
 });
@@ -153,8 +153,8 @@ export const proposalsRoute = createRoute({
   method: "post",
   path: "/repos/proposals",
   tags: TAGS,
-  summary: "Propose engine and effort changes to a repo's luna.yaml",
-  description: "The scorecards come in the body; the repo's luna.yaml and its own run signals of the last 30 days are read here, a fixed rule picks at most 3 changes, and a non-empty result waits at the setup gate as a `config` card (`taskId`). 404 `unknown_repo` when the machine does not know the path; 422 `invalid_config` when the repo's luna.yaml does not load or the new file would not.",
+  summary: "Propose engine and effort changes to a repo's settings",
+  description: "The scorecards come in the body; the repo's settings and its own run signals of the last 30 days are read here, a fixed rule picks at most 3 changes, and a non-empty result waits at the setup gate as a `config` card (`taskId`). 404 `unknown_repo` when the machine does not know the path; 422 `invalid_config` when the new settings would not load.",
   request: jsonBody(ProposalsInput),
   responses: { 200: jsonContent(ProposalAnswerSchema, "The changes proposed and the card that holds them"), ...errorResponses(400, 404, 409, 422) },
 });
@@ -175,8 +175,8 @@ export const proveConfigRoute = createRoute({
   method: "post",
   path: "/repos/config/prove",
   tags: TAGS,
-  summary: "Prove a repository's luna.yaml in the sandbox",
-  description: "Starts a job that runs every check of the luna.yaml at the repository's root once in a throwaway clone; read it with `GET /repos/config/prove/{id}`. A proof already running for the repository is answered instead of a second one. 503 `sandbox_off` when the machine has no sandbox.",
+  summary: "Prove a repository's settings in the sandbox",
+  description: "Starts a job that runs every check of the repository's settings (in the machine, never its luna.yaml) once in a throwaway clone; read it with `GET /repos/config/prove/{id}`. A proof already running for the repository is answered instead of a second one. 503 `sandbox_off` when the machine has no sandbox.",
   request: jsonBody(SetupRepoInput),
   responses: { 202: jsonContent(ProofJobSchema, "The proof job"), ...errorResponses(400, 503) },
 });

@@ -46,8 +46,8 @@ function cleanSource(source: Source): Source {
   ) as Source;
 }
 
-/** Keys sorted: jsonb hands an object back in its own key order. */
-const canon = (v: object): string => JSON.stringify(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)));
+/** Keys sorted: jsonb hands an object back in its own key order. A Jira source's `site` is its url's host, which a source from before sites lacks. */
+const canon = (v: object): string => JSON.stringify(Object.entries(v).filter(([k]) => k !== "site").sort(([a], [b]) => (a < b ? -1 : 1)));
 const sameSource = (a: Source, b: Source): boolean => canon(a) === canon(b);
 
 /** The card's sources with `extra` after them, the first one untouched, no repeats, at most MAX_SOURCES. */

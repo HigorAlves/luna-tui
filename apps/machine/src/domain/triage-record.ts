@@ -4,6 +4,8 @@
 // leaves triage with a record that is missing a field.
 import { type RecordDraft, type TaskClassification, TriageRecord, type TriageOutcome } from "@hardness/contracts";
 
+import { type SuggestInput, suggestionOf } from "./triage-suggestion.ts";
+
 export const MAX_SUMMARY_WORDS = 120;
 /** What the agent writes is capped when the machine composes the record: a model's text is not trusted to be short. */
 export const MAX_FIELD_CHARS = 2000;
@@ -23,7 +25,9 @@ export interface ComposeInput {
   /** Why the fast lane was taken without looking at the owners (no graph, a stale one...); the plan gate lists it. */
   ownersNotChecked?: string;
   /** The record this one replaces, when triage ran before. */
-  previous?: { version?: number | undefined } | null;
+  previous?: { version?: number | undefined; suggestion?: TriageRecord["suggestion"] } | null;
+  /** The agent's hours and labels, with the labels it may name and what a person set already; absent, nothing is suggested. */
+  suggest?: Pick<SuggestInput, "answer" | "known" | "set">;
   model: string;
   at: string;
 }
@@ -33,6 +37,7 @@ export function composeRecord(input: ComposeInput): Partial<TriageRecord> {
   const c = input.classification;
   const summary = (input.draft.summary ?? input.summary ?? "").trim().slice(0, MAX_FIELD_CHARS);
   const version = input.previous ? (input.previous.version ?? 1) + 1 : 1;
+  const suggestion = input.suggest ? suggestionOf({ ...input.suggest, previous: input.previous?.suggestion, model: input.model, at: input.at, version }) : undefined;
   return {
     source: input.source,
     goal: input.draft.goal.trim().slice(0, MAX_FIELD_CHARS),
@@ -55,6 +60,7 @@ export function composeRecord(input: ComposeInput): Partial<TriageRecord> {
     decisionBy: "machine",
     ...(input.ownersNotChecked ? { ownersNotChecked: input.ownersNotChecked.slice(0, 200) } : {}),
     version,
+    ...(suggestion ? { suggestion } : {}),
   };
 }
 

@@ -1,12 +1,14 @@
 // The Ticket Machine's taps.
 import type { Context } from "hono";
 import { createOpenApiRouter } from "../openapi/router.ts";
+import { onJiraError } from "./jira.errors.ts";
 import type { RouteDeps } from "./kit.ts";
 import { approveTicketRoute, cardTicketRoute, editTicketRoute, ignoreTicketRoute, listTicketsRoute, scheduleTicketRoute } from "./tickets.openapi.ts";
 
 export function ticketsRoutes(deps: RouteDeps) {
   const { backlog, tickets } = deps;
   const app = createOpenApiRouter();
+  app.onError(onJiraError);
   if (tickets) {
     // The taps. Each is a person's request; nothing else in the machine reaches a write on a ticket. `:key` is checked in the machine before any store or adapter sees it.
     const key = (c: Context): string => c.req.param("key") ?? "";

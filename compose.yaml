@@ -65,6 +65,7 @@ services:
       MACHINE_STAGE_USER: ${MACHINE_STAGE_USER:-}
       MACHINE_AGENTS: ${MACHINE_AGENTS:-on}
       MACHINE_MAX_CONCURRENT: ${MACHINE_MAX_CONCURRENT:-4}
+      MACHINE_RUN_SLOTS: ${MACHINE_RUN_SLOTS:-}
       MACHINE_MAX_PER_REPO: ${MACHINE_MAX_PER_REPO:-}
       MACHINE_RESTART_POLICY: ${MACHINE_RESTART_POLICY:-requeue}
       MACHINE_WORKTREE_RETENTION_DAYS: ${MACHINE_WORKTREE_RETENTION_DAYS:-7}
@@ -100,23 +101,80 @@ services:
       LMNR_HTTP_PORT: ${LMNR_HTTP_PORT:-8000}
       LMNR_GRPC_PORT: ${LMNR_GRPC_PORT:-8001}
       MACHINE_TRACES: ${MACHINE_TRACES:-}
+      MACHINE_TRACES_SLACK_TEXT: ${MACHINE_TRACES_SLACK_TEXT:-}
+      # The rest of what the machine reads (docs/configuration.md "Environment"): empty is unset, so each keeps its own default.
+      # Left out on purpose: the engines' keys (`~/.config/hardness` is mounted below, so a key exported in your shell for something else never
+      # becomes what Luna spends), GITHUB_TOKEN (GH_TOKEN above is the one git uses too), and MACHINE_SANDBOX_POLICY and MACHINE_MCP_SERVERS
+      # (host paths; their default files are in the mounted folder).
+      MACHINE_ACCESS_REVIEW: ${MACHINE_ACCESS_REVIEW:-}
+      MACHINE_COMPLIANCE_EVIDENCE: ${MACHINE_COMPLIANCE_EVIDENCE:-}
+      MACHINE_DATADOG_API_KEY: ${MACHINE_DATADOG_API_KEY:-}
+      MACHINE_DATADOG_APP_KEY: ${MACHINE_DATADOG_APP_KEY:-}
+      MACHINE_DATADOG_SCOPE: ${MACHINE_DATADOG_SCOPE:-}
+      MACHINE_DATADOG_SITE: ${MACHINE_DATADOG_SITE:-}
+      MACHINE_DECISIONS: ${MACHINE_DECISIONS:-}
+      MACHINE_DECISIONS_MAX_MB: ${MACHINE_DECISIONS_MAX_MB:-}
+      MACHINE_DECISIONS_RETENTION_DAYS: ${MACHINE_DECISIONS_RETENTION_DAYS:-}
+      MACHINE_ECONOMY: ${MACHINE_ECONOMY:-}
+      MACHINE_EGRESS: ${MACHINE_EGRESS:-}
+      MACHINE_EGRESS_ENGINE_HOSTS: ${MACHINE_EGRESS_ENGINE_HOSTS:-}
+      MACHINE_ENGINE_RELAY: ${MACHINE_ENGINE_RELAY:-}
+      MACHINE_GITHUB_POLL_INTERVAL: ${MACHINE_GITHUB_POLL_INTERVAL:-}
+      MACHINE_GITHUB_PRS: ${MACHINE_GITHUB_PRS:-}
+      MACHINE_GITHUB_PRS_ALL_INTERVAL: ${MACHINE_GITHUB_PRS_ALL_INTERVAL:-}
+      MACHINE_GITHUB_PRS_INTERVAL: ${MACHINE_GITHUB_PRS_INTERVAL:-}
+      MACHINE_GRAPH_INTERVAL: ${MACHINE_GRAPH_INTERVAL:-}
+      MACHINE_GROUND_TRUTH: ${MACHINE_GROUND_TRUTH:-}
+      MACHINE_INCIDENTS: ${MACHINE_INCIDENTS:-}
+      MACHINE_INCIDENT_JIRA_JQL: ${MACHINE_INCIDENT_JIRA_JQL:-}
+      MACHINE_INCIDENT_JIRA_PROJECT: ${MACHINE_INCIDENT_JIRA_PROJECT:-}
+      MACHINE_INCIDENT_SLACK_CHANNEL: ${MACHINE_INCIDENT_SLACK_CHANNEL:-}
+      MACHINE_MANAGER_WIKI_REPO: ${MACHINE_MANAGER_WIKI_REPO:-}
+      MACHINE_MAX_PER_STAGE: ${MACHINE_MAX_PER_STAGE:-}
+      MACHINE_PUBLIC_URL: ${MACHINE_PUBLIC_URL:-}
+      MACHINE_RETENTION_DAYS: ${MACHINE_RETENTION_DAYS:-}
+      MACHINE_SENTRY_ORG: ${MACHINE_SENTRY_ORG:-}
+      MACHINE_SENTRY_PROJECTS: ${MACHINE_SENTRY_PROJECTS:-}
+      MACHINE_SENTRY_TOKEN: ${MACHINE_SENTRY_TOKEN:-}
+      MACHINE_SENTRY_URL: ${MACHINE_SENTRY_URL:-}
+      MACHINE_SHIP_POLL_INTERVAL: ${MACHINE_SHIP_POLL_INTERVAL:-}
+      MACHINE_SLACK_CHANNEL: ${MACHINE_SLACK_CHANNEL:-}
+      MACHINE_SLACK_INBOX_INTERVAL: ${MACHINE_SLACK_INBOX_INTERVAL:-}
+      MACHINE_SLACK_SCOPE: ${MACHINE_SLACK_SCOPE:-}
+      MACHINE_SLACK_TOKEN: ${MACHINE_SLACK_TOKEN:-}
+      MACHINE_SLA_CYCLE: ${MACHINE_SLA_CYCLE:-}
+      MACHINE_SLA_GATE: ${MACHINE_SLA_GATE:-}
+      MACHINE_STATUS_REPORT: ${MACHINE_STATUS_REPORT:-}
+      MACHINE_STATUS_REPORT_DAY: ${MACHINE_STATUS_REPORT_DAY:-}
+      MACHINE_STATUS_SLACK_CHANNEL: ${MACHINE_STATUS_SLACK_CHANNEL:-}
+      MACHINE_THREAD_REPLIES: ${MACHINE_THREAD_REPLIES:-}
+      MACHINE_VULN_TRIAGE: ${MACHINE_VULN_TRIAGE:-}
+      # What this build calls itself on /health (`pnpm start` passes `git describe`).
+      LUNA_VERSION: ${LUNA_VERSION:-}
+      # Credentials entered over the API: the `credentials` volume, mounted into this container alone.
+      MACHINE_CREDENTIALS_DIR: /var/lib/luna/credentials
       RUNNER_IMAGE: ${RUNNER_IMAGE:-hardness-runner:dev}
       RUNNER_QA_IMAGE: ${RUNNER_QA_IMAGE:-hardness-runner-qa:dev}
       RUNNER_VIDEO_IMAGE: ${RUNNER_VIDEO_IMAGE:-hardness-runner-video:dev}
-      # gh and git push to GitHub over https with this token (`pnpm start` passes `gh auth token`).
+      # The environment's GitHub account (`pnpm start` passes `gh auth token`). Git never reads it: the machine answers git's helper below by repository.
       GH_TOKEN: ${GH_TOKEN:-}
       # The Codex (ChatGPT) login for `codex:*` engines: your Codex home, mounted below. The machine
       # copies auth.json into each run's folder and writes a refreshed token back here, so the stage
       # containers never see this folder.
       CODEX_HOME: /root/.codex-host
-      # Repos are owned by your user, not the container's; gh answers git's https auth;
+      # Repos are owned by your user, not the container's; the machine answers git's https auth with the account of the
+      # repository git names (useHttpPath), and refuses where none is chosen;
       # commits made here (the approved memory rules) carry your identity (`pnpm start` reads
       # it); and ssh GitHub remotes go over https, since there is no ssh key in here.
-      GIT_CONFIG_COUNT: "6"
+      # The empty helper comes first: it forgets every helper named before it, a repository's own included, which git would ask
+      # and would tell the machine's token to.
+      GIT_CONFIG_COUNT: "8"
       GIT_CONFIG_KEY_0: safe.directory
       GIT_CONFIG_VALUE_0: "*"
       GIT_CONFIG_KEY_1: credential.https://github.com.helper
-      GIT_CONFIG_VALUE_1: "!gh auth git-credential"
+      GIT_CONFIG_VALUE_1: ""
+      GIT_CONFIG_KEY_7: credential.https://github.com.helper
+      GIT_CONFIG_VALUE_7: "!node /app/apps/machine/src/adapters/git/credential-helper.mjs"
       GIT_CONFIG_KEY_2: user.name
       GIT_CONFIG_VALUE_2: ${LUNA_GIT_NAME:-}
       GIT_CONFIG_KEY_3: user.email
@@ -125,6 +183,8 @@ services:
       GIT_CONFIG_VALUE_4: "git@github.com:"
       GIT_CONFIG_KEY_5: "url.https://github.com/.insteadOf"
       GIT_CONFIG_VALUE_5: "ssh://git@github.com/"
+      GIT_CONFIG_KEY_6: credential.https://github.com.useHttpPath
+      GIT_CONFIG_VALUE_6: "true"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${LUNA_REPOS_DIR:-${HOME}/Developer}:${LUNA_REPOS_DIR:-${HOME}/Developer}
@@ -132,6 +192,8 @@ services:
       - ${HOME}/.config/hardness:/root/.config/hardness:ro
       # Read-write: a run that refreshed the Codex token writes it back (a temp file, then a rename).
       - ${CODEX_HOME:-${HOME}/.codex}:/root/.codex-host
+      # Never a folder of your home, so no session reads it as a file; `docker compose down` keeps it (docs/configuration.md "Credentials entered over the API").
+      - credentials:/var/lib/luna/credentials
 
   # Laminar (laminar.sh, Apache 2.0): traces of every stage and pack run, and the replay evals'
   # scorecards, in a UI at http://localhost:5667. `pnpm start` brings it up before the machine (and
@@ -307,6 +369,7 @@ configs:
 
 volumes:
   pgdata:
+  credentials:
   lmnr-pgdata:
   lmnr-clickhouse-data:
   lmnr-clickhouse-logs:

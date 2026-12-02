@@ -35,7 +35,7 @@ import type { StageContext, StageResult } from "../ports.ts";
 import { publishAndReady } from "../evidence-publish.ts";
 import { touchesRenderedSurface } from "../../domain/evidence-stale.ts";
 import { branchDiffStat, changedPaths } from "../../adapters/git/worktree.ts";
-import { pushBranch } from "./deliver.ts";
+import { notTheCards, pushBranch } from "./deliver.ts";
 import { followUp } from "./thread-followup.ts";
 import { gatherPr } from "./pr-review.ts";
 
@@ -152,6 +152,23 @@ export function transientThrow(error: unknown): boolean {
   const message = messageOf(error);
   return NOT_ABOUT_THE_ITEM.test(message) || transientError(message) !== null;
 }
+
+/** The stop when it is not known who the machine is on GitHub (an account's token refused, say): a comment of its own could be taken for a person's, so none is read. */
+export function selfUnknownStop(why: string, about: string): StageResult {
+  const message = postable(why, 300);
+  return escalated(`who the machine's GitHub accounts are cannot be read, so no review comment is: ${message}`, "env_broken", {
+    envBroken: true,
+    fault: "environment",
+    step: "github",
+    watchRetry: true,
+    about,
+    failing: message.slice(0, 200),
+    options: ["replace or delete the GitHub account that fails in the settings, then run the watch again: what was not read is read again"],
+  });
+}
+
+/** The stop when a push failed: as the environment's when it was not the card's (no credential, no account chosen, a repository that moved), else the card's. */
+export const pushStop = (error: string): StageResult => (notTheCards(error) ? escalated(error, "env_broken", { envBroken: true }) : escalated(error));
 
 /** The stop when a call about the PR failed for a moment: the environment's, the item left unread, run the watch again. */
 export function transientStop(error: unknown, about: string): StageResult {
@@ -338,7 +355,7 @@ function outOfLimits(result: StageResult): StageResult | null {
 async function confirmResolved<R extends { threadId: string; body: string; resolve: boolean }>(deps: FixDeps, input: FixInput, replies: R[], worktree: string, repoPath: string | null): Promise<R[]> {
   const { settled } = deps.loop;
   if (!settled || !replies.some((r) => r.resolve)) return replies;
-  const me = await deps.github.viewer().then((v) => v.login, () => "");
+  const me = await deps.github.viewer(input.slug).then((v) => v.login, () => "");
   return Promise.all(
     replies.map(async (r) => {
       const thread = input.threads.find((t) => t.id === r.threadId);
@@ -409,7 +426,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
     await resetTo(run, work, before).catch(() => {});
     await finish();
     const checked = await confirmResolved(deps, input, replies, wt, task.repoPath ?? null);
-    const posted = await followUp(deps.github, checked);
+    const posted = await followUp(deps.github, input.slug, checked);
     return { ok: true, head: before, changed: false, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: checked.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(posted.ok ? {} : { note: posted.error }) };
   }
 
@@ -446,13 +463,13 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
     if (!back.ok) return stop(escalated(`what the fix committed could not be brought back to the card: ${postable(back.reason ?? "unknown", 300)}; nothing was pushed`));
   }
   const pushError = await pushBranch(run, branch, wt);
-  if (pushError) return stop(escalated(pushError));
+  if (pushError) return stop(pushStop(pushError));
   await showPushed(context, task.repoPath ?? null, wt, branch);
   await finish();
 
   // From here the commit is on the PR: no reset, whatever else goes wrong.
   const confirmed = await confirmResolved(deps, input, replies, wt, task.repoPath ?? null);
-  const posted = replies.length > 0 ? await followUp(deps.github, confirmed) : { ok: true as const, replied: 0, resolved: 0, skipped: [] as string[] };
+  const posted = replies.length > 0 ? await followUp(deps.github, input.slug, confirmed) : { ok: true as const, replied: 0, resolved: 0, skipped: [] as string[] };
   const out = { ok: true as const, head: after, changed: true, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: confirmed.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(posted.ok ? {} : { note: posted.error }) };
 
   const pack = input.pack;

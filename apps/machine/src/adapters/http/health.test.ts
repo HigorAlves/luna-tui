@@ -6,6 +6,7 @@ import { previewOn } from "../../test/policies.ts";
 import type { TracingStatus } from "../../application/telemetry.ts";
 import { Pipeline } from "../../application/pipeline.ts";
 import { StubStages } from "../../application/stages/stubs.ts";
+import { instanceIdOf } from "../persistence/settings-store.ts";
 import { freshTestDatabase } from "../../test/database.ts";
 import { createApp } from "./app.ts";
 import { Bus } from "./bus.ts";
@@ -54,5 +55,28 @@ describe("GET /health", () => {
     const on: TracingStatus = { on: true, mode: "metadata", reason: null, checkedAt: "2026-12-01T10:01:00.000Z" };
     expect(await health(() => ["x"], undefined, () => on)).toMatchObject({ status: 503, body: { ok: false, tracing: on } });
     expect((await health()).body).not.toHaveProperty("tracing");
+  });
+
+  it("shows notes beside a 200, and has no field for them when there are none", async () => {
+    const ask = async (notes: string[]) => {
+      const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+      const response = await createApp({ db, pipeline, bus: new Bus(), problems: () => [], notes: () => notes }).request("/health");
+      return { status: response.status, body: await response.json() };
+    };
+    expect(await ask(["two accounts"])).toMatchObject({ status: 200, body: { ok: true, notes: ["two accounts"] } });
+    expect((await ask([])).body).not.toHaveProperty("notes");
+  });
+
+  it("shows the database's identity and the version, on a 200 and on a 503, and goes on without the identity", async () => {
+    const ask = async (about: () => Promise<{ instanceId?: string; version: string }>, problems: string[] = []) => {
+      const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+      const response = await createApp({ db, pipeline, bus: new Bus(), about, problems: () => problems }).request("/health");
+      return { status: response.status, body: await response.json() };
+    };
+    const id = await instanceIdOf(db);
+    expect(await ask(async () => ({ instanceId: id, version: "v1" }))).toMatchObject({ status: 200, body: { ok: true, instanceId: id, version: "v1" } });
+    expect(await ask(async () => ({ instanceId: id, version: "v1" }), ["x"])).toMatchObject({ status: 503, body: { instanceId: id, version: "v1" } });
+    expect((await ask(async () => ({ version: "v1" }))).body).not.toHaveProperty("instanceId");
+    expect((await health()).body).not.toHaveProperty("instanceId");
   });
 });

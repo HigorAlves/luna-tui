@@ -64,7 +64,7 @@ export const STAGE_WARN_SHARE = 0.8;
 
 const clock = (since: Date, targetSecs: number, now: Date): SlaClock => {
   const dueAt = new Date(since.getTime() + targetSecs * 1000);
-  return { dueAt: dueAt.toISOString(), overdue: dueAt.getTime() < now.getTime(), targetSecs };
+  return { dueAt: dueAt.toISOString(), overdue: dueAt.getTime() < now.getTime(), targetSecs, since: since.toISOString() };
 };
 
 /** The ticket's clocks right now; null when no clock applies at all. */
@@ -78,7 +78,7 @@ export function computeSla(input: SlaInput, now: Date): TaskSla | null {
   let gate: TaskSla["gate"] = null;
   if ((RUN_OR_GATE.has(state) ? input.gateOpen === true : WAITING_ON_USER.has(state)) && gateSecs !== null) {
     const since = input.stateSince ?? task.createdAt;
-    gate = { ...clock(since, gateSecs, now), since: since.toISOString(), state };
+    gate = { ...clock(since, gateSecs, now), state };
   }
 
   let stage: TaskSla["stage"] = null;
@@ -105,7 +105,7 @@ export function computeSla(input: SlaInput, now: Date): TaskSla | null {
       const linkedAt = task.jira?.linkedAt ? Date.parse(task.jira.linkedAt) : NaN;
       const from = Number.isNaN(linkedAt) ? task.createdAt.getTime() : Math.max(task.createdAt.getTime(), linkedAt);
       const targetSecs = Math.max(0, Math.round((end.getTime() - from) / 1000));
-      jiraDue = { dueAt: end.toISOString(), overdue: end.getTime() < now.getTime(), targetSecs };
+      jiraDue = { dueAt: end.toISOString(), overdue: end.getTime() < now.getTime(), targetSecs, since: new Date(from).toISOString() };
     }
   }
 

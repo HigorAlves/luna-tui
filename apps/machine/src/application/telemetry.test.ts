@@ -10,7 +10,7 @@ function fakeBackend() {
     mode: "host",
     run: (start) => {
       started.push(start);
-      return { event: () => {}, traceId: () => `trace-${started.length}`, childEnv: () => ({}), end: () => Promise.resolve() };
+      return { event: () => {}, traceId: () => `trace-${started.length}`, holdsSlackText: () => {}, childEnv: () => ({}), end: () => Promise.resolve() };
     },
   };
   return { started, telemetry };

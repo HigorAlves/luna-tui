@@ -36,6 +36,9 @@ const policy = {
   sandboxPolicy: MachinePolicySchema.optional(),
   notInForce: z.array(z.string()).optional(),
   tracing: TracingSchema.optional(),
+  notes: z.array(z.string()).optional().openapi({ description: "What a person should know of a machine that does its job; never a reason for a 503" }),
+  instanceId: z.string().optional().openapi({ description: "The database's identity: a client that sees another one drops its cursor. Absent while the database cannot be read" }),
+  version: z.string().optional().openapi({ example: "v2.1.0-14-g70c48ac0", description: "What this build calls itself" }),
   reposDir: z.string().optional().openapi({ example: "/Users/me/Developer", description: "The repositories folder the machine sees: a clone or a push outside it is refused (`outside_repos`)" }),
 };
 
@@ -100,6 +103,7 @@ export const EngineInfoSchema = z
     id: EngineId,
     runtime: z.enum(["claude", "eve", "jev"]),
     modelId: z.string().openapi({ description: "The pinned ID the runtime passes to its SDK" }),
+    displayName: z.string().openapi({ example: "Opus 5.5", description: "The model's name as a person reads it, from the catalog (`packages/contracts/src/models.ts`)" }),
     auth: z.enum(["subscription", "chatgpt", "api-key"]),
     status: z.enum(["preview", "ga", "deprecated"]),
     available: z.boolean().openapi({ description: "This machine has the credential the engine needs" }),
@@ -217,7 +221,7 @@ export const resumeRoute = createRoute({
 const StatsSchema = z.object({ median: z.number().nullable(), p90: z.number().nullable() });
 const FlowCountSchema = z.object({ value: z.number().nullable(), n: z.number() });
 const FlowStatsSchema = StatsSchema.extend({ n: z.number() });
-const TaskCountsSchema = z.object({ created: z.number(), closed: z.number(), open: z.number(), waitingOnYou: z.number(), running: z.number(), queued: z.number() });
+const TaskCountsSchema = z.object({ created: z.number(), closed: z.number(), open: z.number(), waitingOnYou: z.number(), running: z.number(), queued: z.number(), inSession: z.number() });
 
 export const MetricsSchema = z
   .object({
@@ -285,7 +289,7 @@ export const metricsRoute = createRoute({
     query: z.object({
       since: z.string().optional().openapi({ description: "`7d`, `30d` or an ISO date", example: "7d" }),
       groupBy: z.string().optional().openapi({ description: `One of ${METRICS_GROUP_BY.join(", ")}` }),
-      repo: z.string().optional().openapi({ description: "A repository's path; empty for tasks with no repository" }),
+      repo: z.string().optional().openapi({ description: "A repository's `owner/name`, `host/owner/name` or path; empty for tasks with no repository" }),
     }),
   },
   responses: { 200: jsonContent(MetricsSchema, "The metrics"), ...errorResponses(400) },

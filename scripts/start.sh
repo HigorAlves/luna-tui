@@ -45,5 +45,6 @@ start_laminar
 GH_TOKEN="${GH_TOKEN:-$(gh auth token 2>/dev/null)}" \
   LUNA_GIT_NAME="${LUNA_GIT_NAME:-$(git config user.name)}" \
   LUNA_GIT_EMAIL="${LUNA_GIT_EMAIL:-$(git config user.email)}" \
+  LUNA_VERSION="${LUNA_VERSION:-$(git describe --tags --always --dirty 2>/dev/null)}" \
   MACHINE_STAGE_USER="${MACHINE_STAGE_USER:-$(id -u):$(id -g)}" \
   exec docker compose up -d --build --wait

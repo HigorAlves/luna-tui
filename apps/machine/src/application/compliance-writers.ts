@@ -21,8 +21,10 @@ export const JIRA_CHUNK = 30_000;
 
 export interface QuestionnaireWriterDeps {
   wiki: Wiki;
-  sender: SlackSender;
-  jira: Pick<Jira, "comment">;
+  /** The one workspace's door, or the door of the workspace a target names: it throws when that one is not configured, or when the target names none and several are. */
+  sender: SlackSender | ((workspace: string | null) => SlackSender);
+  /** The client of the site a target names; none named, the only one. */
+  jira: (site?: string) => Pick<Jira, "comment">;
   stateDir: string;
   now?: () => Date;
   slackLimit?: number;
@@ -33,6 +35,7 @@ export function questionnaireWriters(deps: QuestionnaireWriterDeps): Pick<Target
   const now = deps.now ?? (() => new Date());
   const dir = join(deps.stateDir, COMPLIANCE_DIR, "posted");
   const keyOf = (parts: string[]) => createHash("sha256").update(parts.join("\u0000")).digest("hex").slice(0, 32);
+  const senderFor = (workspace: string | undefined): SlackSender => (typeof deps.sender === "function" ? deps.sender(workspace ?? null) : deps.sender);
   const done = (key: string) => access(join(dir, key)).then(() => true, () => false);
   const mark = async (key: string) => {
     await mkdir(dir, { recursive: true });
@@ -60,7 +63,8 @@ export function questionnaireWriters(deps: QuestionnaireWriterDeps): Pick<Target
 
     async slack_thread(draft, target, tap) {
       if (!tap) throw new Error("a Slack post needs a person's tap");
-      await sendOnce(["slack", draft.id, target.channel, target.ts], draft.text, deps.slackLimit ?? SLACK_CHUNK, (chunk) => deps.sender.postMessage(tap, target.channel, chunk, target.ts));
+      const sender = senderFor(target.workspace);
+      await sendOnce(["slack", draft.id, ...(target.workspace ? [target.workspace] : []), target.channel, target.ts], draft.text, deps.slackLimit ?? SLACK_CHUNK, (chunk) => sender.postMessage(tap, target.channel, chunk, target.ts));
     },
 
     /** The status report's post: the page's `## Summary` and, when the draft also goes to a wiki page, the link to it. One message, under the limit; the link is never cut. */
@@ -70,11 +74,13 @@ export function questionnaireWriters(deps: QuestionnaireWriterDeps): Pick<Target
       const wiki = draft.targets.find((t) => t.kind === "wiki");
       const link = wiki ? `\n\nFull report: ${wikiPageUrl(wiki.repo, wiki.path)}` : "";
       const text = `${summaryOf(draft.text).slice(0, Math.max(0, limit - link.length)).trimEnd()}${link}`;
-      await sendOnce(["slack", draft.id, target.channel], text, limit, (chunk) => deps.sender.postMessage(tap, target.channel, chunk));
+      const sender = senderFor(target.workspace);
+      await sendOnce(["slack", draft.id, ...(target.workspace ? [target.workspace] : []), target.channel], text, limit, (chunk) => sender.postMessage(tap, target.channel, chunk));
     },
 
     async jira_comment(draft, target) {
-      await sendOnce(["jira", draft.id, target.key], draft.text, deps.jiraLimit ?? JIRA_CHUNK, (chunk) => deps.jira.comment(target.key, chunk));
+      const jira = deps.jira(target.site);
+      await sendOnce(["jira", draft.id, target.key], draft.text, deps.jiraLimit ?? JIRA_CHUNK, async (chunk) => void (await jira.comment(target.key, chunk)));
     },
   };
 }
