@@ -28,7 +28,7 @@ const thread = { id: "T1", path: "src/export.ts", line: 12, comments: [{ author:
 const answer = (replies: Array<{ threadId: string; body: string; resolve: boolean }> = [{ threadId: "T1", body: "Renamed.", resolve: true }]) => ({ kind: "done", summary: "renamed", replies });
 
 /** A worktree whose head moves when the addressing pack "commits", and a git that records what it was asked. */
-function setup(over: { addressed?: StageResult; commit?: boolean; checks?: StageResult; verifying?: StageResult; valid?: string | Error; pushFails?: boolean; remote?: string; moveDuringChecks?: boolean; noSave?: boolean; branchRef?: string; symbolicRef?: string; names?: string; fresh?: { back?: { ok: boolean; reason?: string } } } = {}) {
+function setup(over: { addressed?: StageResult; commit?: boolean; checks?: StageResult; verifying?: StageResult; valid?: string | Error; pushFails?: boolean; pushStderr?: string; remote?: string; moveDuringChecks?: boolean; noSave?: boolean; branchRef?: string; symbolicRef?: string; names?: string; fresh?: { back?: { ok: boolean; reason?: string } } } = {}) {
   let head = B;
   const git: string[][] = [];
   const gitIn: Array<[string, string]> = [];
@@ -47,7 +47,7 @@ function setup(over: { addressed?: StageResult; commit?: boolean; checks?: Stage
     if (a[0] === "diff" && a.includes("--name-only")) return ok((over.names ?? "src/export.ts\nsrc/other.ts\n").split("\n").filter(Boolean).join("\0"));
     if (a[0] === "diff" && a.includes("--numstat")) return ok("");
     if (a[0] === "diff") return ok(" 2 files changed, 3 insertions(+)");
-    if (a[0] === "push") return over.pushFails ? { code: 1, stdout: "", stderr: "rejected" } : ok();
+    if (a[0] === "push") return over.pushFails ? { code: over.pushStderr ? 128 : 1, stdout: "", stderr: over.pushStderr ?? "rejected" } : ok();
     return ok();
   };
   const runPack = vi.fn(async (pack: string, _context: StageContext, _extra: unknown): Promise<StageResult> => {
@@ -196,6 +196,14 @@ describe("a fix round on the shipped PR", () => {
     const someoneElse = setup({ remote: "d".repeat(40) });
     expect(await fixRound(someoneElse.deps, someoneElse.context, someoneElse.input())).toMatchObject({ ok: false, result: { detail: { escalation: "head_moved" } } });
     expect(someoneElse.runPack).not.toHaveBeenCalled();
+  });
+
+  it("stops as the environment's, with the reason, and posts nothing, when git was refused an account for the push", async () => {
+    const stderr = "luna: no GitHub account is chosen for o/a: choose one for it or for o\nfatal: credential helper '!node x' told us to quit";
+    const refused = setup({ pushFails: true, pushStderr: stderr });
+    const out = await fixRound(refused.deps, refused.context, refused.input());
+    expect(out).toMatchObject({ ok: false, result: { outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, fault: "environment", reason: expect.stringContaining("no GitHub account is chosen") } } });
+    expect(refused.github.calls.filter((c) => ["replyToThread", "resolveThread", "postComment", "comment"].includes(String(c[0])) || /reply|resolve|comment/i.test(String(c[0])))).toEqual([]);
   });
 
   it("escalates a refused push and an addressing run that failed or gave up, resetting each time", async () => {
