@@ -130,7 +130,7 @@ describe("a ticket's item", () => {
   });
 
   it("is overdue when any of its clocks is", () => {
-    const clock = { dueAt: "x", overdue: true, targetSecs: 1 };
+    const clock = { dueAt: "x", overdue: true, targetSecs: 1, since: "x" };
     expect(one(ticket("a", "escalated", { sla: { gate: null, stage: null, cycle: clock, jiraDue: null } })).overdue).toBe(true);
     expect(one(ticket("a", "escalated", { sla: { gate: null, stage: null, cycle: { ...clock, overdue: false }, jiraDue: null } })).overdue).toBe(false);
   });

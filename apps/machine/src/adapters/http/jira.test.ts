@@ -31,7 +31,7 @@ beforeEach(async () => {
 });
 
 const NOW = new Date("2026-10-28T12:00:00Z");
-const sla: TaskSla = { gate: null, stage: null, cycle: { dueAt: "2026-10-31T12:00:00.000Z", overdue: false, targetSecs: 259_200 }, jiraDue: null };
+const sla: TaskSla = { gate: null, stage: null, cycle: { dueAt: "2026-10-31T12:00:00.000Z", overdue: false, targetSecs: 259_200, since: "2026-10-28T12:00:00.000Z" }, jiraDue: null };
 const app = (over: { jira?: boolean; token?: boolean } = {}) =>
   createApp({
     db,

@@ -33,10 +33,10 @@ export const JiraLinkSchema = z
   })
   .openapi("JiraLink");
 
-const SlaClockSchema = z.object({ dueAt: z.string(), overdue: z.boolean(), targetSecs: z.number() });
+const SlaClockSchema = z.object({ dueAt: z.string(), overdue: z.boolean(), targetSecs: z.number(), since: z.string().openapi({ description: "When it started counting: the wait's start (gate), the run's start or the state's (stage), the creation (cycle), the creation or the link (jiraDue)" }) });
 export const TaskSlaSchema = z
   .object({
-    gate: SlaClockSchema.extend({ since: z.string(), state: TaskState }).nullable(),
+    gate: SlaClockSchema.extend({ state: TaskState }).nullable(),
     stage: SlaClockSchema.extend({ stage: TaskState, warn: z.boolean() }).nullable(),
     cycle: SlaClockSchema.nullable(),
     jiraDue: SlaClockSchema.nullable(),

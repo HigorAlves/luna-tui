@@ -44,7 +44,7 @@ describe("a ticket", () => {
 
   it("a gate or stage going past its SLA is news once", () => {
     const gate = { dueAt: "2026-10-28T09:20:00Z", overdue: true, targetSecs: 3600, since: "2026-10-28T08:20:00Z", state: "awaiting_approval" as const };
-    const stage = { dueAt: "2026-10-28T13:00:00Z", overdue: false, targetSecs: 14400, stage: "implementing" as const, warn: true };
+    const stage = { dueAt: "2026-10-28T13:00:00Z", overdue: false, targetSecs: 14400, since: "2026-10-28T09:00:00Z", stage: "implementing" as const, warn: true };
     const late = (g: boolean, s: boolean) => ({ tickets: [ticket("a", "draft", { sla: { gate: { ...gate, overdue: g }, stage: { ...stage, overdue: s }, cycle: null, jiraDue: null } })] });
     const see = machine();
     expect(see(late(true, false)), "first sight overdue counts; the warning stage is not over yet").toEqual(["gate_overdue task a"]);
