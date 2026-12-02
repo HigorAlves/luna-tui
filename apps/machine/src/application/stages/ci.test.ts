@@ -490,6 +490,34 @@ describe("ci_watch", () => {
     expect(result.detail).toMatchObject({ fault: "harness", escalation: "env_broken", reason: expect.stringContaining("did not settle") });
     expect((result.detail?.options as string[])[0]).toMatch(/watch/i);
   });
+
+  it("shows the checks as the watch last read them when it gives up, not an earlier commit's list or none", async () => {
+    const { run, context } = setup({ polls: [checks(["lint", "PENDING"])], maxWaitMs: 0 });
+    const result = await run(context);
+    expect(result.detail?.checks).toEqual([expect.objectContaining({ name: "lint", state: "PENDING" })]);
+  });
+
+  it("shows the checks as the last poll of a re-run's wait read them, not the red list from before the re-run", async () => {
+    const { run, context } = setup({
+      polls: [checks(["lint", "FAILURE"]), checks(["lint", "PENDING"])],
+      pack: pack({ verdict: "flake", summary: "network" }),
+      maxWaitMs: 1_000,
+      realSleepMs: 5,
+    });
+    const realNow = Date.now;
+    // The re-run's wait is at least 15 minutes: the clock jumps past it shortly after the watch starts.
+    let jumped = false;
+    Date.now = () => (jumped ? realNow() + 3 * 60 * 60_000 : realNow());
+    try {
+      const done = run(context);
+      setTimeout(() => (jumped = true), 30);
+      const result = await done;
+      expect(String(result.detail?.reason)).toMatch(/did not settle/);
+      expect(result.detail?.checks).toEqual([expect.objectContaining({ name: "lint", state: "PENDING" })]);
+    } finally {
+      Date.now = realNow;
+    }
+  }, 5000);
 });
 
 describe("ci_watch on a conflicting PR", () => {

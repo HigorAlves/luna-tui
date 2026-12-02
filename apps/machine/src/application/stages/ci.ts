@@ -173,7 +173,7 @@ const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : undefined;
 
-type Settled = { kind: "settled"; checks: Check[] } | { kind: "conflict"; checks: Check[] } | { kind: "timeout" } | { kind: "aborted" } | { kind: "error"; error: string };
+type Settled = { kind: "settled"; checks: Check[] } | { kind: "conflict"; checks: Check[] } | { kind: "timeout"; /** The checks as the last poll read them. */ checks: Check[] } | { kind: "aborted" } | { kind: "error"; error: string };
 
 export function ciWatchRunner(deps: CiDeps): StageRunner {
   const pollMs = deps.pollMs ?? 30_000;
@@ -234,11 +234,13 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
     async function settle(waitMs: number, before?: readonly Check[], watchConflict = false): Promise<Settled> {
       const deadline = Date.now() + waitMs;
       const wasRed = before ? failedOf([...before]) : [];
+      let last: Check[] = [];
       for (;;) {
         if (signal.aborted) return { kind: "aborted" };
         let checks: Check[];
         try {
           checks = await deps.github.prChecks(slug, branch);
+          last = checks;
         } catch (error) {
           return { kind: "error", error: messageOf(error) };
         }
@@ -251,21 +253,22 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
           if (!missing && !rerunUnseen) return { kind: "settled", checks };
         }
         if (watchConflict && (await conflicting())) return { kind: "conflict", checks };
-        if (Date.now() >= deadline) return { kind: "timeout" };
+        if (Date.now() >= deadline) return { kind: "timeout", checks: last };
         await sleep(pollMs);
       }
     }
 
     /** A wait that ended without an answer asks a person, with a suggestion: a failure with no finding would send Build back with nothing to fix. */
-    const unsettled = (reason: string, fault: "harness" | "environment", tried: string[]): StageResult => ({
+    /** `seen` is the list the wait last read: the gate shows it, never an earlier read (a list from before a re-run, or the commit before a push). */
+    const unsettled = (reason: string, fault: "harness" | "environment", tried: string[], seen: Check[] = checks): StageResult => ({
       outcome: "escalated",
-      detail: { step: "checks", verdict: "infra", reason, summary: reason, options: ["watch CI again: the jobs may have finished since"], fault, tried, escalation: "env_broken", checks },
+      detail: { step: "checks", verdict: "infra", reason, summary: reason, options: ["watch CI again: the jobs may have finished since"], fault, tried, escalation: "env_broken", checks: seen },
     });
     const stopped = (s: Settled, waitMs = maxWaitMs): StageResult | null =>
       s.kind === "aborted"
         ? { outcome: "fail", detail: { error: "aborted" } }
         : s.kind === "timeout"
-          ? unsettled(`CI did not settle in ${Math.round(waitMs / MINUTE)}m`, "harness", [`watched the checks for ${Math.round(waitMs / MINUTE)} minutes`])
+          ? unsettled(`CI did not settle in ${Math.round(waitMs / MINUTE)}m`, "harness", [`watched the checks for ${Math.round(waitMs / MINUTE)} minutes`], s.checks)
           : s.kind === "error"
             ? unsettled(`the checks could not be read: ${s.error}`, "environment", ["asked GitHub for the checks"])
             : null;
