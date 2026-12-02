@@ -286,6 +286,14 @@ describe("runSweep and the git identity", () => {
   });
 });
 
+describe("tailOf: a quality gate's message is a failure line", () => {
+  it('keeps "does not meet threshold" from a long output whose last lines are only the runner exiting', () => {
+    const noise = Array.from({ length: 400 }, (_, i) => `line ${i} of a passing run`);
+    const text = [...noise, 'ERROR: Coverage for lines (35.48%) does not meet "src/billing/**" threshold (85%)', ...noise.slice(0, 120)].join("\n");
+    expect(tailOf(text)).toContain('does not meet "src/billing/**" threshold (85%)');
+  });
+});
+
 describe("tailOf: a long check output keeps its failures", () => {
   // DISC-53: turbo's last 60 lines were all `outputs` warnings, and the implementer never saw which test failed.
   const noise = Array.from({ length: 300 }, (_, i) => `WARNING no output files found for task @discover/pkg${i}#test:unit. Please check your \`outputs\` key in \`turbo.json\``);

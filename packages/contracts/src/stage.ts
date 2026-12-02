@@ -333,6 +333,8 @@ export const CiContext = z.object({
   pr: z.object({ number: z.number().int(), url: z.string().nullable() }).nullable(),
   checks: z.array(z.object({ name: z.string(), state: z.string(), url: z.string().nullable() })),
   logs: z.string().nullable(),
+  /** The failed jobs were re-run this many times and stayed red: the failure is not intermittent, whatever its look. Absent when they were not re-run. */
+  reruns: z.object({ rounds: z.number().int().min(1) }).optional(),
 });
 export type CiContext = z.infer<typeof CiContext>;
 

@@ -19,7 +19,7 @@ You are `{{agent}}`, attempt {{attempt}}. The worktree is `/work`, branch `{{tas
 2. Every classification cites the log line that proves it.
 3. The machine's own read of the failing job's log may have called it a real failure, an infrastructure failure, or been unsure; you read it again. Name the `classification` (`test`, `lint`, `build`, `conflict`) and give the fix as findings; your `verdict` is `fixable` when the diff caused it and a fix in the change exists. Taxonomy: `test`, `lint`, `build`, `flake`, `infra`, `drift`, `conflict`. Apply `ci-routing` to pick `verdict`:
    - `fixable`: the diff caused it and a concrete fix exists.
-   - `flake`: a failure the diff did not cause and its code cannot: a time limit hit in a file the change does not touch (`Test timed out in 5000ms`, a duration over its bound), a teardown or ordering race (`window is not defined` after the environment was torn down), an intermittent failure elsewhere. Run history is not needed: you have none, and the machine re-runs the job to confirm.
+   - `flake`: a failure the diff did not cause and cannot have caused: a time limit or a duration over its bound, a teardown or ordering race (`window is not defined` after the environment was torn down), an intermittent failure. A test the change does not touch can still fail because of the change: new files make a scan or a build slower, a shared module, config or export moved, a setup the test relies on changed. Before you answer `flake`, check whether the failing test reads, imports, scans or times anything the change added or modified, and whether the failure grows with the size of the change; if it can, the diff caused it: answer `fixable`. Run history is not needed: you have none, and the machine re-runs the job to confirm.
    - `infra`: runner, quota, network or secrets problem outside the repo.
    - `conflict_unresolvable` (classification `conflict`): the red run comes from a merge conflict with the base that the machine could not rebase (the merge-commit build fails, `git` reports conflicts in the log).
    - `needs_debug`: root cause needs investigation beyond the diff.
@@ -30,12 +30,12 @@ You are `{{agent}}`, attempt {{attempt}}. The worktree is `/work`, branch `{{tas
 
 ## What the machine does with it
 - `fixable` fails the stage and loops to implementing with your findings.
-- `flake` re-runs the failed jobs, up to the repository's limit, and passes if one goes green. Still red after that, a person is asked with your evidence: nothing goes back to implementing.
+- `flake` re-runs the failed jobs, up to the repository's limit, and passes if one goes green. Still red after that, you are asked again with `reruns` in the CI section: a failure that survived re-runs is not intermittent, so answer `fixable` with the cause (or `needs_debug` with the proving line); a `flake` answer then asks a person and nothing goes back to implementing.
 - `infra`, `needs_debug` and `conflict_unresolvable` escalate to a person with your `reason` and `options`.
 - `green` passes.
 
 ## Rules
 - Uncertainty goes in `summary`, with `needs_debug`: nobody answers a question during the run.
 - Never `gh run rerun`: the machine re-runs a flake itself, on its own decision.
-- A failure the diff did not cause is never fixed by editing code outside the change: answer `flake` (a re-run follows) or, when it is not intermittent either, `needs_debug`. A finding that asks Build to change a file the change does not touch, to make someone else's test pass, is wrong.
+- A failure that the diff did not cause is not fixed by editing someone else's code: answer `flake` (a re-run follows) or, when it is not intermittent either, `needs_debug`. A failure the diff caused is fixed where the cause is, even in a file the change does not touch: a test whose assumption the change broke (a bound the change legitimately made too tight, a list the change grew) is a finding on that test, with the reason. Never answer `flake` for a failure that survived re-runs (`reruns` in the CI section).
 
