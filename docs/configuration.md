@@ -53,7 +53,7 @@ Git asks the machine for github.com credentials, through its credential helper. 
 - On a host (`pnpm dev`), it is so while the machine has any GitHub credential, or a deleted one's tombstone. With neither, git uses your own credentials.
 - It stays so until the runs under way have stopped, at shutdown.
 
-Before a push the machine checks the remote. It must be `https://github.com/<owner>/<name>` with no user in it, and no other push URL. An ssh or other remote is refused. The push sends no extra header and follows no redirect: a repository that moved stops the card with "repository moved".
+Before a push the machine checks the remote. A GitHub ssh remote (`git@github.com:` or `ssh://git@github.com/`) is rewritten to https first. The result must be `https://github.com/<owner>/<name>` with no user in it, and no other push URL. Any other remote is refused, as is one the checkout's own settings would send elsewhere. The push sends no extra header and follows no redirect: a repository that moved stops the card with "repository moved".
 
 Under compose the store is the Docker volume `credentials`. Only the machine container mounts it. `make down` and `pnpm stop` keep it. `docker compose down -v` and a volume prune delete it.
 
