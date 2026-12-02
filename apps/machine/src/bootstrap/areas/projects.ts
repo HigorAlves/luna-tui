@@ -14,6 +14,7 @@ export const projectsArea: AreaFactory = (m) => {
   const projects = new Projects({
     // The planner's entities reach the stream through its change feed.
     planner: new Planner(m.ticketStores.planner),
+    directory: m.projectDirectory,
     settings: m.policies.settings,
     machinePolicy: m.config.sandboxPolicy,
     checkouts: () => m.addressedRepos(),

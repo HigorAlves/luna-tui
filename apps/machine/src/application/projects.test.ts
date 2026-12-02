@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FakePlannerStore } from "../test/planner-fakes.ts";
 import { Planner } from "./planner.ts";
 import { ProjectSettings, memoryProjectSettings } from "./project-settings.ts";
+import { ProjectDirectory } from "./project-directory.ts";
 import { Projects, SettingsInvalidError } from "./projects.ts";
 import { StaleSettingsError, NoConfigFileError } from "./project-settings.ts";
 import { OutsideReposError } from "./pr-desk.ts";
@@ -36,6 +37,7 @@ function world(paths: Record<string, string> = {}, over: { machinePolicy?: Retur
   const cloned: string[] = [];
   const projects = new Projects({
     planner,
+    directory: new ProjectDirectory(planner),
     settings,
     machinePolicy: over.machinePolicy ?? null,
     checkouts: async () => Object.entries(paths).map(([repo, path]) => ({ repo, path })),
@@ -161,7 +163,7 @@ describe("Projects", () => {
       const row = await w0.settings.get(key);
       await w0.settings.save(key, { ...row!.values, jira: { ...(row!.values.jira as object), ...entry } }, row!.source, row!.importedAt);
     };
-    const wired = new Projects({ planner: w0.planner, settings: w0.settings, machinePolicy: null, checkouts: async () => [{ repo: "github.com/acme/app", path: app }], checkoutOf: async () => app, remembered: async () => [], secrets: { names: async () => [], put: async () => {}, remove: async () => {} }, tell: () => {}, absorbJira: absorb });
+    const wired = new Projects({ planner: w0.planner, directory: new ProjectDirectory(w0.planner), settings: w0.settings, machinePolicy: null, checkouts: async () => [{ repo: "github.com/acme/app", path: app }], checkoutOf: async () => app, remembered: async () => [], secrets: { names: async () => [], put: async () => {}, remove: async () => {} }, tell: () => {}, absorbJira: absorb });
     const [p] = await wired.list();
     // A stale rev is refused before anything moves.
     await expect(wired.patchSettings(p!.id, { jira: { project: "NEW" } }, 9)).rejects.toBeInstanceOf(StaleSettingsError);

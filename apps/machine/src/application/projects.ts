@@ -1,8 +1,6 @@
 // Projects (RFC 0015, B9): a project is one GitHub repository, its id the planner `project` entity's (one per repository, made the first time the machine
 // lists the repository). Its settings are what its luna.yaml held, kept in the database (`ProjectSettings`) and changed here: a JSON merge patch at their
 // rev, a check that saves nothing, an import of the file on request, a reset. Its secrets are write-only. No host path ever leaves through here.
-import { randomUUID } from "node:crypto";
-
 import { FACTORY_DEFAULTS, LunaConfig, type MachinePolicy, type PlannerItem, type Project, type ProjectEditInput, type ProjectSettingsView, type SettingsCheckResult, type SettingsIssue, secretNameProblem } from "@hardness/contracts";
 
 import { parseRepo } from "../domain/github-routing.ts";
@@ -11,12 +9,11 @@ import { policyOf, unknownKeysOf, validateLunaConfig } from "../domain/luna-conf
 import { PolicyParseError } from "../domain/policy.ts";
 import { boundSandbox } from "../domain/sandbox-bounds.ts";
 import type { Planner } from "./planner.ts";
+import { GITHUB, type ProjectDirectory } from "./project-directory.ts";
 import { type ProjectSettings, type ProjectSettingsRow, StaleSettingsError, checkedValues, settingsKey, wireSource } from "./project-settings.ts";
 import { OutsideReposError } from "./pr-desk.ts";
 import { AlreadyCloningError, CloneError } from "./pulls.ts";
 import { Refusal, notFound } from "./refusal.ts";
-
-const GITHUB = "github.com/";
 
 /** A refusal before anything was done: an Idempotency-Key may be used again. */
 class RefusedFirst extends Refusal {
@@ -45,7 +42,9 @@ export interface ProjectSecretsPort {
 }
 
 export interface ProjectsDeps {
-  planner: Pick<Planner, "list" | "create" | "edit" | "current">;
+  planner: Pick<Planner, "edit" | "current">;
+  /** The planner's projects, and the one made for a repository the first time it is named. */
+  directory: ProjectDirectory;
   settings: ProjectSettings;
   /** The owner's sandbox policy: `effective.sandbox` is held within it. */
   machinePolicy: MachinePolicy | null;
@@ -122,26 +121,12 @@ const declaredSecrets = (values: unknown, out = new Set<string>()): Set<string> 
   return out;
 };
 
-/** A prefix from a repository's name: its letters and digits, a letter first, at most 10. */
-const prefixOf = (name: string): string => {
-  const plain = name.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^[0-9]+/, "");
-  return (plain || "P").slice(0, 10);
-};
-
 export class Projects {
-  /** One project is made at a time: two lists, or a list and an add, never make two for one repository nor refuse each other's prefix. */
-  private making: Promise<unknown> = Promise.resolve();
-  private serial<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.making.then(work, work);
-    this.making = run.catch(() => undefined);
-    return run;
-  }
-
   constructor(private readonly deps: ProjectsDeps) {
     // A change of a project's settings from anywhere (this API, the setup gate, a config proposal) is told once.
     deps.settings.onChange((key) => {
       if (!key.startsWith(GITHUB)) return;
-      void this.projectRows().then(
+      void deps.directory.rows().then(
         (rows) => {
           const project = rows.find((row) => settingsKey(String(row.repo ?? "")) === key);
           if (project) deps.tell({ type: "project.changed", id: project.id });
@@ -153,21 +138,17 @@ export class Projects {
 
   /** Every repository the machine knows: its checkouts with an address, the repositories with settings, and the planner's projects of one. */
   async list(): Promise<Project[]> {
-    return this.serial(() => this.listNow());
-  }
-
-  private async listNow(): Promise<Project[]> {
     const checkouts = await this.deps.checkouts();
     const paths = new Map<string, string>();
     for (const { repo, path } of checkouts) if (!paths.has(repo.toLowerCase())) paths.set(repo.toLowerCase(), path);
     const repos = new Set<string>([...paths.keys()].filter((repo) => repo.startsWith(GITHUB)));
     for (const row of await this.deps.settings.list()) if (row.repo.startsWith(GITHUB)) repos.add(row.repo);
-    let rows = await this.projectRows();
+    let rows = await this.deps.directory.rows();
     for (const row of rows) if (typeof row.repo === "string") repos.add(row.repo.toLowerCase());
     for (const repo of [...repos].sort()) {
       if (rows.some((row) => typeof row.repo === "string" && row.repo.toLowerCase() === repo)) continue;
-      await this.make(repo, rows);
-      rows = await this.projectRows();
+      await this.deps.directory.ensure(repo);
+      rows = await this.deps.directory.rows();
     }
     const remembered = new Set(await this.deps.remembered());
     const out: Project[] = [];
@@ -188,10 +169,7 @@ export class Projects {
     const named = parseRepo(`${GITHUB}${input.repo}`);
     if (!named) throw new RefusedFirst(400, "invalid_request", "repo must be owner/name on github.com");
     const repo = `${GITHUB}${named.slug.toLowerCase()}`;
-    const item = await this.serial(async () => {
-      const rows = await this.projectRows();
-      return rows.find((row) => typeof row.repo === "string" && row.repo.toLowerCase() === repo) ?? this.make(repo, rows);
-    });
+    const item = await this.deps.directory.ensure(repo);
     if (input.clone && !(await this.deps.checkoutOf(repo))) {
       if (!this.deps.clone) throw new RefusedFirst(400, "invalid_request", "this machine has no folder to clone into");
       await this.deps.clone(repo).catch((error: unknown) => {
@@ -269,26 +247,6 @@ export class Projects {
     const { key } = await this.where(id);
     await this.deps.secrets.remove(key, name);
     this.deps.tell({ type: "project.changed", id });
-  }
-
-  private async projectRows(): Promise<PlannerItem[]> {
-    return (await this.deps.planner.list("project")).items;
-  }
-
-  /** A planner project for `repo`, named after it, with a prefix no live project has. A project made meanwhile by another call is answered. */
-  private async make(repo: string, rows: PlannerItem[]): Promise<PlannerItem> {
-    const name = repo.split("/").at(-1)!;
-    const taken = new Set(rows.filter((row) => row.archived !== true).map((row) => String(row.prefix)));
-    const base = prefixOf(name);
-    let prefix = base;
-    for (let n = 2; taken.has(prefix); n++) prefix = `${base.slice(0, 10 - String(n).length)}${n}`;
-    try {
-      return await this.deps.planner.create("project", { name, prefix, repo }, { key: `project-of:${randomUUID()}`, sent: { repo } });
-    } catch (error) {
-      const there = (await this.projectRows()).find((row) => typeof row.repo === "string" && row.repo.toLowerCase() === repo);
-      if (there) return there;
-      throw error;
-    }
   }
 
   private async project(id: string): Promise<{ item: PlannerItem; repo: string }> {

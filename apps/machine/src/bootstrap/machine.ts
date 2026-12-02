@@ -59,6 +59,7 @@ import type { SlackStore } from "../application/slack-store.ts";
 import type { JiraArea } from "./areas/jira.ts";
 import type { slackArea } from "./areas/slack.ts";
 import type { ticketStores } from "./areas/tickets.ts";
+import type { ProjectDirectory } from "../application/project-directory.ts";
 import type { LivePorts } from "./live.ts";
 import type { mcpFactory } from "./mcp.ts";
 import type { DesignDecisions, RealStagesResult } from "./stages.ts";
@@ -136,6 +137,8 @@ export interface Machine {
   // pipeline.ts
   /** What stands under the pipeline of the tickets area: the planner, the budgets and the recipes. */
   ticketStores: ReturnType<typeof ticketStores>;
+  /** The planner's project of each repository: found, or made the first time a ticket or a person names the repository. */
+  projectDirectory: ProjectDirectory;
   /** `host/owner/name` of a checkout; null when its origin is not on GitHub. */
   repoAddressOf: (repoPath: string) => Promise<string | null>;
   /** A repository as a client names it, and as the wire names it. */
