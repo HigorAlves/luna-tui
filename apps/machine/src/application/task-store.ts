@@ -137,14 +137,14 @@ export interface GlanceRows {
 /** The rows a card's criteria, Build phase and Evidence Pack are read from, for a list of tasks: each a query of its own, none per task. */
 export interface CardRows {
   tasks: Array<{ id: string; criteria: string[]; sha: string | null; media: number | null }>;
-  /** The plan and test gates, oldest first. */
-  approvals: Array<{ taskId: string; kind: TaskState; requested: Record<string, unknown> }>;
+  /** Each task's latest plan gate, latest test-check gate and latest gate holding cases, oldest first. */
+  approvals: Array<{ taskId: string; id: string; kind: TaskState; createdAt: Date; requested: Record<string, unknown> }>;
   /** Each task's newest Verify run that reported per-case verdicts. */
   verdicts: Array<{ taskId: string; cases: StageRunCase[] }>;
   /** The feature tasks that have a Build run. */
   built: string[];
-  /** Slice rows since each task's latest plan gate, oldest first. */
-  slices: Array<{ taskId: string; kind: string; slice: string | null; title: string | null }>;
+  /** Every Build slice row (the ui-designer's left out), oldest first. */
+  slices: Array<{ taskId: string; kind: string; slice: string | null; title: string | null; at: Date }>;
   /** The packs a person gave feedback on, by short sha. */
   rated: Array<{ taskId: string; sha: string }>;
 }

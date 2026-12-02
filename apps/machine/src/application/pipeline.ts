@@ -1090,7 +1090,7 @@ export class Pipeline {
     const [{ runs, gates, queued }, plans, refs, cards] = await Promise.all([this.store.glanceRows(ids), this.store.planRows(ids), this.store.refRows(ids), this.store.cardRows(ids)]);
     const by = <T extends { taskId: string }>(rows: T[]) => {
       const grouped = new Map<string, T[]>();
-      for (const row of rows) grouped.set(row.taskId, [...(grouped.get(row.taskId) ?? []), row]);
+      for (const row of rows) (grouped.get(row.taskId) ?? grouped.set(row.taskId, []).get(row.taskId)!).push(row);
       return grouped;
     };
     const [approvals, slices, rated] = [by(cards.approvals), by(cards.slices), by(cards.rated)];

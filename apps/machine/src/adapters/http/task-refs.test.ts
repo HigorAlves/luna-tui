@@ -3,6 +3,7 @@
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { PgTaskStore } from "../persistence/task-store.ts";
 import { freshTestDatabase } from "../../test/database.ts";
 import { emptyPlanner, ticketsWorld } from "../../test/tickets-world.ts";
 
@@ -162,5 +163,47 @@ describe("a task's references", () => {
       expect(body.every((row: { criteriaDone: number; buildPhase: unknown; evidenceSummary: unknown }) => row.criteriaDone === 1 && row.buildPhase !== null && row.evidenceSummary !== null)).toBe(true);
     });
     expect(fifty).toBe(one);
+  });
+
+  it("leave the ui-designer's slices out of Build's phase, as the Build report does", async () => {
+    const t = await w.ticket();
+    await plan(t.id, { brief: "b", plan: { steps: [{ description: "Parse" }, { description: "Render" }] } });
+    await run(t.id, "implementing");
+    await event(t.id, "stage.slice.committed", { id: 1, title: "Design", by: "ui-designer" });
+    await event(t.id, "stage.slice.green", { id: 2, title: "Render" });
+    await event(t.id, "stage.slice.red", { id: 3, title: "Styled", by: "ui-designer" });
+    expect((await w.task(t.id)).buildPhase).toEqual({ n: 0, of: 2, name: "Render" });
+  });
+
+  it("start Build's phase again from a new plan", async () => {
+    const t = await w.ticket();
+    await plan(t.id, { brief: "b", plan: { steps: [{ description: "Parse" }] } });
+    await run(t.id, "implementing");
+    await event(t.id, "stage.slice.committed", { id: 1, title: "Parse" });
+    expect((await w.task(t.id)).buildPhase).toEqual({ n: 1, of: 1, name: "Parse" });
+    await plan(t.id, { brief: "b2", plan: { steps: [{ description: "One" }, { description: "Two" }] } });
+    expect((await w.task(t.id)).buildPhase).toEqual({ n: 0, of: 2, name: "One" });
+  });
+
+  it("read each task's latest gates only, and no correlated subquery over its events", async () => {
+    const t = await w.ticket();
+    for (const brief of ["a", "b", "c"]) await plan(t.id, { brief, criteria: ["x"], cases: [{ title: "t", criterion: "x" }] });
+    await event(t.id, "stage.slice.committed", { id: 1, title: "Parse" });
+    const asked: Array<{ sql: string; params: unknown[] }> = [];
+    const logger = db.logger;
+    (db as { logger: unknown }).logger = { ...logger, logQuery: (sql: string, params?: unknown[]) => void asked.push({ sql, params: params ?? [] }), logQueryError: () => {}, logQuerySlow: () => {}, logSchemaBuild: () => {}, logMigration: () => {}, log: () => {} };
+    let rows: Awaited<ReturnType<PgTaskStore["cardRows"]>>;
+    try {
+      rows = await new PgTaskStore(db).cardRows([t.id]);
+    } finally {
+      (db as { logger: unknown }).logger = logger;
+    }
+    expect(rows.approvals).toHaveLength(1);
+    const overEvents = asked.filter((q) => /from events/i.test(q.sql));
+    expect(overEvents.length).toBeGreaterThan(0);
+    for (const q of overEvents) {
+      const plan = ((await db.query(`explain ${q.sql}`, q.params)) as Array<Record<string, string>>).map((r) => r["QUERY PLAN"]).join("\n");
+      expect(plan, q.sql).not.toMatch(/SubPlan/);
+    }
   });
 });

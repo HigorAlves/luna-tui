@@ -175,7 +175,7 @@ export const TaskSchema = z
     criteriaDone: z.number().int().openapi({ description: "The acceptance criteria that passed Verify (the `pass` rows of `criteriaStatus` on the detail), of `criteriaTotal`" }),
     criteriaTotal: z.number().int(),
     buildPhase: z.object({ n: z.number().int().openapi({ description: "Slices committed so far" }), of: z.number().int().openapi({ description: "The plan's steps" }), name: z.string().openapi({ description: "The slice Build is on or last was on, else the next step's" }) }).nullable().openapi({ description: "Where Build stands in the plan, once a Build run exists; null before, or without a plan" }),
-    evidenceSummary: z.object({ count: z.number().int().openapi({ description: "The latest Evidence Pack's media" }), seen: z.boolean().openapi({ description: "The person gave feedback on this very pack (`POST /tasks/{id}/evidence/feedback` is the only record of it)" }) }).nullable().openapi({ description: "The latest Evidence Pack in short; null without one. `evidence` keeps the whole pack" }),
+    evidenceSummary: z.object({ count: z.number().int().openapi({ description: "The latest Evidence Pack's media" }), seen: z.boolean().openapi({ description: "The person rated this very pack (`POST /tasks/{id}/evidence/feedback` is the only record of it); the card's tick, not a read receipt" }) }).nullable().openapi({ description: "The latest Evidence Pack in short; null without one. `evidence` keeps the whole pack" }),
     repo: z.string().nullable().openapi({ example: "github.com/acme/app" }),
     execution: TaskExecution,
     session: TaskSession.nullable(),

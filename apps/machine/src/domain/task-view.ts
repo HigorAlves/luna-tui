@@ -185,13 +185,13 @@ export function enginesViewOf(runs: readonly StageRunRow[], stages: StageEngines
 export interface CardInput {
   criteria: readonly string[];
   /** The plan and test gates, oldest first. */
-  approvals: readonly Gate[];
+  approvals: ReadonlyArray<Gate & { createdAt: Date }>;
   /** The newest Verify run's per-case verdicts, if it reported any. */
   verdicts: StageRunRow["cases"];
   /** Whether a Build run exists (a feature task's). */
   built: boolean;
-  /** Build's slice rows since the latest plan gate, oldest first. */
-  slices: ReadonlyArray<{ kind: string; slice: string | null; title: string | null }>;
+  /** Build's slice rows, oldest first; those before the latest plan gate belong to an earlier plan. */
+  slices: ReadonlyArray<{ kind: string; slice: string | null; title: string | null; at: Date }>;
   /** The Evidence Pack's media and commit; null without one. */
   pack: { media: number; sha: string } | null;
   /** The short shas of the packs the person gave feedback on. */
@@ -203,8 +203,9 @@ export function cardFactsOf(rows: CardInput): TaskCardFacts {
   const status = criteriaStatusOf({ criteria: [...rows.criteria] }, rows.approvals, testsViewOf(rows.approvals, [{ stage: "verifying", cases: rows.verdicts }], null));
   const gate = planGateOf(rows.approvals);
   const steps = gate ? planStepsOf(gate.requested) : [];
-  const committed = new Set(rows.slices.filter((s) => s.kind === "stage.slice.committed").map((s) => s.slice));
-  const on = rows.slices.at(-1);
+  const mine = rows.slices.filter((s) => gate !== null && s.at >= gate.createdAt);
+  const committed = new Set(mine.filter((s) => s.kind === "stage.slice.committed").map((s) => s.slice));
+  const on = mine.at(-1);
   const n = Math.min(committed.size, steps.length);
   return {
     criteriaDone: status.filter((c) => c.verdict === "pass").length,
