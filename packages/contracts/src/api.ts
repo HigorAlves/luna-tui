@@ -437,6 +437,15 @@ export interface Task extends CardFields, PlanFields {
   gate: TaskGate | null;
   /** Its number in its planner project (`<prefix>-<number>`); null with no project. Only the machine gives one, and never twice. */
   number: number | null;
+  /** `<prefix>-<number>` (LUNA-14); null without a project that has a prefix, or without a number. */
+  identifier: string | null;
+  /** The project `projectId` names; null with none. */
+  projectRef: ProjectRef | null;
+  /** The labels `labels` names, in the same order. */
+  labelRefs: LabelRef[];
+  commentCount: number;
+  subtaskCount: number;
+  subtasksDone: number;
   /** The repository as `host/owner/name`; null when the machine does not know it by one. */
   repo: string | null;
   execution: TaskExecution;
@@ -453,6 +462,26 @@ export interface Task extends CardFields, PlanFields {
   createdAt: string;
   updatedAt: string;
 }
+
+/** A task's project as a row of the board draws it. */
+export interface ProjectRef {
+  id: string;
+  name: string;
+  prefix: string | null;
+  hue: number;
+}
+
+/** A task's label as a row of the board draws it. */
+export interface LabelRef {
+  id: string;
+  name: string;
+  hue: number;
+}
+
+/** What a task's rows carry beside the planner fields: its project and labels as references, and its comment and subtask counts. */
+export type TaskRefs = Pick<Task, "projectRef" | "labelRefs" | "commentCount" | "subtaskCount" | "subtasksDone">;
+
+export const NO_REFS: TaskRefs = { projectRef: null, labelRefs: [], commentCount: 0, subtaskCount: 0, subtasksDone: 0 };
 
 /** The latest ended stage run on a task, as a snapshot carries it. */
 export interface TaskLastRun {
@@ -494,6 +523,14 @@ export interface StageRun {
   modelId: string | null;
   sdkVersion: string | null;
   fingerprint: string | null;
+  /** The effort the run ran at; recorded from the version that added it on, so null on older runs. */
+  effort: string | null;
+  /** What the runtime counted for the run (input and output, cached reads apart); null where it cannot, and on older runs. */
+  tokens: { input: number; output: number } | null;
+  /** The error text a failed run ended with (the `stage.finished` event's, kept so it outlives the event window); null when none. */
+  error: string | null;
+  /** How long the run took; null while it runs. */
+  durationMs: number | null;
   startedAt: string;
   endedAt: string | null;
 }

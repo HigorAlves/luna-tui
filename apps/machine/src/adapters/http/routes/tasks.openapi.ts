@@ -28,6 +28,10 @@ export const StageRunSchema = z
     modelId: z.string().nullable(),
     sdkVersion: z.string().nullable(),
     fingerprint: z.string().nullable(),
+    effort: z.string().nullable(),
+    tokens: z.object({ input: z.number().int(), output: z.number().int() }).nullable(),
+    error: z.string().nullable(),
+    durationMs: z.number().int().nullable(),
     startedAt: z.string(),
     endedAt: z.string().nullable(),
   })

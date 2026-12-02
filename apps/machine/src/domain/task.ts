@@ -106,6 +106,12 @@ export interface StageRunRow {
   modelId: string | null;
   sdkVersion: string | null;
   fingerprint: string | null;
+  /** The effort the run ran at, as its result named it; null on runs from before it was recorded. */
+  effort: string | null;
+  /** What the runtime counted for the run; null where it cannot, and on runs from before it was recorded. */
+  tokens: { input: number; output: number } | null;
+  /** What ended the run: the text of the error it threw, else the one its result named; null for a run that did not fail so. */
+  error: string | null;
   startedAt: Date;
   endedAt: Date | null;
 }
@@ -116,12 +122,13 @@ export interface RunFacts {
   modelId?: string;
   sdkVersion?: string;
   fingerprint?: string;
+  effort?: string;
 }
 
 /** The run's runtime, pinned model, SDK version and fingerprint; nothing for a result that named
  *  none (a script pack, an older runner). */
 export const runFacts = (info: RunInfo | null | undefined): RunFacts =>
-  info ? { runtime: info.runtime, modelId: info.modelId, sdkVersion: info.sdk.version, fingerprint: info.fingerprint } : {};
+  info ? { runtime: info.runtime, modelId: info.modelId, sdkVersion: info.sdk.version, fingerprint: info.fingerprint, ...(info.effort ? { effort: info.effort } : {}) } : {};
 
 export interface EventRow {
   /** bigint, returned by pg as a string. */

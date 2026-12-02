@@ -7684,6 +7684,74 @@
               "null"
             ]
           },
+          "identifier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "LUNA-14",
+            "description": "The project's prefix and the task's number; null without a project that has a prefix, or without a number"
+          },
+          "projectRef": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hue": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "prefix",
+              "hue"
+            ]
+          },
+          "labelRefs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "hue": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "hue"
+              ]
+            }
+          },
+          "commentCount": {
+            "type": "integer"
+          },
+          "subtaskCount": {
+            "type": "integer"
+          },
+          "subtasksDone": {
+            "type": "integer"
+          },
           "repo": {
             "type": [
               "string",
@@ -8028,6 +8096,12 @@
           "lastRun",
           "gate",
           "number",
+          "identifier",
+          "projectRef",
+          "labelRefs",
+          "commentCount",
+          "subtaskCount",
+          "subtasksDone",
           "repo",
           "execution",
           "session",
@@ -12719,6 +12793,42 @@
               "null"
             ]
           },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tokens": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "input": {
+                "type": "integer"
+              },
+              "output": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "input",
+              "output"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "startedAt": {
             "type": "string"
           },
@@ -12743,6 +12853,10 @@
           "modelId",
           "sdkVersion",
           "fingerprint",
+          "effort",
+          "tokens",
+          "error",
+          "durationMs",
           "startedAt",
           "endedAt"
         ]
