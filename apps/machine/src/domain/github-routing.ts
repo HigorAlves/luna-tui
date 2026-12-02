@@ -38,5 +38,7 @@ export function routeOf(target: string, accounts: readonly string[], picks: Pick
   const forOwner = chosen(picks.owners, ownerKey(GITHUB_HOST, owner));
   if (forOwner !== undefined) return accounts.includes(forOwner) ? { ok: true, account: forOwner } : gone(owner);
   if (accounts.length === 1) return { ok: true, account: accounts[0]! };
+  // An owner's own call (its members, its teams) is no repository's: only the owner's default answers for it.
+  if (name === undefined) return { ok: false, why: `no GitHub account is chosen for ${owner}, whose own calls go as its default account: choose one for ${owner}` };
   return { ok: false, why: `no GitHub account is chosen for ${target}: choose one for it or for ${owner}` };
 }

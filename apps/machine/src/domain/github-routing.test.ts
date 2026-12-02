@@ -22,6 +22,7 @@ describe("routeOf: which account a call goes to", () => {
     ["nobody: the picked account is gone, and the only account does not stand in", "acme/web", [A], { repos: { "github.com/acme/web": "gone" } }, /the account chosen for acme\/web is not connected/],
     ["nobody: the owner's default is gone", "acme/web", [A], { owners: { "github.com/acme": "gone" } }, /the account chosen for acme is not connected/],
     ["nobody: no account at all", "acme/web", [], {}, /no GitHub account is connected/],
+    ["nobody, for an owner's own call: says to choose the owner's default", "acme", [A, B], { repos: { "github.com/acme/web": A } }, /^no GitHub account is chosen for acme, whose own calls go as its default account: choose one for acme$/],
   ])("%s", (_name, target, accounts, over, expected) => {
     const route = routeOf(target, accounts, picks(over));
     if (typeof expected === "string") expect(route).toEqual({ ok: true, account: expected });
