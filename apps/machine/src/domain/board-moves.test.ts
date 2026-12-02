@@ -47,7 +47,6 @@ describe("a move on the board", () => {
         expect(m.allowed).toBe(m.reason === null);
         expect(m.allowed).toBe(m.command !== null);
         if (!m.allowed) expect(m.reason!.length).toBeGreaterThan(5);
-        expect(m.needsReason).toBe(false);
       }
       for (const a of actionsOf(f)) expect(a.allowed).toBe(a.reason === null);
     }
@@ -68,8 +67,8 @@ describe("a move on the board", () => {
 
   it("starts a feature draft in Triage, and cancels any draft in Done after its sentence", () => {
     expect(legal(facts("draft"))).toEqual(["Triage", "Done"]);
-    expect(moveOf(facts("draft"), "Triage")).toEqual({ to: "Triage", allowed: true, reason: null, confirm: null, needsReason: false, command: { kind: "start" } });
-    expect(moveOf(facts("draft"), "Done")).toEqual({ to: "Done", allowed: true, reason: null, confirm: CANCEL, needsReason: false, command: { kind: "cancel" } });
+    expect(moveOf(facts("draft"), "Triage")).toEqual({ to: "Triage", allowed: true, reason: null, confirm: null, command: { kind: "start" } });
+    expect(moveOf(facts("draft"), "Done")).toEqual({ to: "Done", allowed: true, reason: null, confirm: CANCEL, command: { kind: "cancel" } });
     expect(legal(facts("draft", { route: "setup" }))).toEqual(["Done"]);
     expect(legal(facts("draft", { route: "config" }))).toEqual(["Done"]);
   });

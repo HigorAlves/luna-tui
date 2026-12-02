@@ -56,13 +56,10 @@ export interface BatchResult {
   tickets: Array<{ ref: string; id: string; number: number | null; created: boolean; start: { ok: true; state: TaskState } | { ok: false; error: string; message: string } | null }>;
 }
 
-/** `POST /tasks/:id/move`: the column a drag ends in. Only a draft moves, from Intake: to its entry column it starts, to Done it is cancelled. `gate`, `reason` and `approver` are accepted and not read. */
+/** `POST /tasks/:id/move`: the column a drag ends in. Only a draft moves, from Intake: to its entry column it starts, to Done it is cancelled (after `confirm`). */
 export const MoveInput = z.strictObject({
   to: z.string().max(20),
-  gate: z.string().max(100).optional(),
   confirm: z.boolean().optional(),
-  reason: z.string().trim().min(1).max(2000).optional(),
-  approver: z.string().trim().min(1).max(100).optional(),
 });
 export type MoveInput = z.infer<typeof MoveInput>;
 
@@ -72,8 +69,6 @@ export interface TaskMove {
   allowed: boolean;
   reason: string | null;
   confirm: string | null;
-  /** Always false: no move takes a note now. Kept so a client that reads it keeps parsing; a send-back's prompt comes from the action's `needsReason`. */
-  needsReason: boolean;
 }
 
 /** The `create_card` entry contract of the v2.2 diagram: `NewTaskInput` with its optional sources,

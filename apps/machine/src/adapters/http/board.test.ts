@@ -374,7 +374,7 @@ describe("POST /tasks/{id}/move", () => {
 
   it("starts a draft, and says why another column is not a move", async () => {
     const t = await w.ticket();
-    expect(t.moves.find((m) => m.to === "Triage")).toEqual({ to: "Triage", allowed: true, reason: null, confirm: null, needsReason: false });
+    expect(t.moves.find((m) => m.to === "Triage")).toEqual({ to: "Triage", allowed: true, reason: null, confirm: null });
     const refused = await move(t, { to: "Build" });
     expect(refused).toMatchObject({ status: 409, body: { error: "illegal_move", message: t.moves.find((m) => m.to === "Build")!.reason, current: { id: t.id, state: "draft" } } });
     expect((await move(t, { to: "Nowhere" })).status).toBe(400);
@@ -384,7 +384,7 @@ describe("POST /tasks/{id}/move", () => {
 
   it("cancels a draft moved to Done, once its sentence was confirmed: archived as cancelled, and in Done", async () => {
     const t = await w.ticket();
-    expect(t.moves.find((m) => m.to === "Done")).toEqual({ to: "Done", allowed: true, reason: null, confirm: CANCEL, needsReason: false });
+    expect(t.moves.find((m) => m.to === "Done")).toEqual({ to: "Done", allowed: true, reason: null, confirm: CANCEL });
     expect(await move(t, { to: "Done" })).toMatchObject({ status: 428, body: { error: "precondition_required", message: CANCEL } });
     expect((await w.task(t.id)).state).toBe("draft");
     const cancelled = await move(t, { to: "Done", confirm: true });
@@ -432,7 +432,9 @@ describe("POST /tasks/{id}/move", () => {
   it("decides no gate: approve and send back are the ticket's actions", async () => {
     const t = await w.ticket({ start: true });
     expect(t.moves.filter((m) => m.allowed)).toEqual([]);
-    expect(await move(t, { to: "Build", gate: t.gate!.id })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "Moves happen in Intake only. Approve or send it back in the ticket." } });
+    expect(await move(t, { to: "Build" })).toMatchObject({ status: 409, body: { error: "illegal_move", message: "Moves happen in Intake only. Approve or send it back in the ticket." } });
+    // A move carries no gate, note or approver: those are the decision route's.
+    expect((await move(t, { to: "Build", gate: t.gate!.id })).status).toBe(400);
     expect(t.actions.find((a) => a.id === "approve")).toMatchObject({ allowed: true });
     expect(t.actions.find((a) => a.id === "request_changes")).toMatchObject({ allowed: true });
   });

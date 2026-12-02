@@ -49,7 +49,8 @@ describe("the board's bodies", () => {
     for (const tickets of [[], [{ ...row, idempotencyKey: "" }], [{ ref: "a", title: "x" }], Array(51).fill(row)]) expect(BatchInput.safeParse({ tickets }).success).toBe(false);
   });
   it("take a move's column by name, and no field it does not know", () => {
-    expect(MoveInput.safeParse({ to: "Build", gate: "g", confirm: true, reason: "r", approver: "ana" }).success).toBe(true);
+    expect(MoveInput.safeParse({ to: "Build", confirm: true }).success).toBe(true);
+    for (const field of ["gate", "reason", "approver"]) expect(MoveInput.safeParse({ to: "Build", [field]: "x" }).success, field).toBe(false);
     expect(MoveInput.safeParse({ to: "Build", state: "closed" }).success).toBe(false);
   });
   it("never take a negative or an endless budget", () => {

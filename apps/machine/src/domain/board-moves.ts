@@ -33,8 +33,6 @@ export interface BoardMove {
   allowed: boolean;
   reason: string | null;
   confirm: string | null;
-  /** It takes a note (`reason`). No move does now: a send-back is the ticket's action. */
-  needsReason: boolean;
   /** Null when it is not allowed. */
   command: MoveCommand | null;
 }
@@ -103,11 +101,11 @@ function elsewhere(f: BoardFacts): string {
 }
 
 export function moveOf(f: BoardFacts, to: Column): BoardMove {
-  const no = (reason: string): BoardMove => ({ to, allowed: false, reason, confirm: null, needsReason: false, command: null });
+  const no = (reason: string): BoardMove => ({ to, allowed: false, reason, confirm: null, command: null });
   if (columnOf(f.state, f.resumeTo, f.session) === to) return no(`The ticket is already in ${to}.`);
-  const legal = f.queued ? undefined : legalMoves(f)[to];
+  const legal = legalMoves(f)[to];
   if (!legal) return no(refusal(f));
-  return { to, allowed: true, reason: null, confirm: legal.confirm ?? null, needsReason: false, command: legal.command };
+  return { to, allowed: true, reason: null, confirm: legal.confirm ?? null, command: legal.command };
 }
 
 /** Every column, in the board's order. */

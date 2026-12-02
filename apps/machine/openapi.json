@@ -7934,17 +7934,13 @@
                     "string",
                     "null"
                   ]
-                },
-                "needsReason": {
-                  "type": "boolean"
                 }
               },
               "required": [
                 "to",
                 "allowed",
                 "reason",
-                "confirm",
-                "needsReason"
+                "confirm"
               ]
             }
           },
@@ -54299,7 +54295,7 @@
           "Tasks"
         ],
         "summary": "Move a ticket to a column",
-        "description": "`to` is a column. A person moves a ticket by hand only from Intake, as the ticket's `moves` say: a draft moved to the column its route starts in (Triage for a feature) is started; a draft moved to Done is cancelled, archived with reason `cancelled` (it needs `confirm: true`, else 428 with the sentence to show), and stays in Done. Every other move is 409 `illegal_move` with the reason: a gate's decision and a session's release, hand-off and finish are the ticket's actions and their routes, never a move. `gate`, `reason` and `approver` are accepted and not read. 409 `stale_seq` when the state, the open gate or the session changed after `If-Match`. An optional `Idempotency-Key` answers a retry what the first request answered.",
+        "description": "`to` is a column. A person moves a ticket by hand only from Intake, as the ticket's `moves` say: a draft moved to the column its route starts in (Triage for a feature) is started; a draft moved to Done is cancelled, archived with reason `cancelled` (it needs `confirm: true`, else 428 with the sentence to show), and stays in Done. Every other move is 409 `illegal_move` with the reason: a gate's decision and a session's release, hand-off and finish are the ticket's actions and their routes, never a move. 409 `stale_seq` when the state, the open gate or the session changed after `If-Match`. An optional `Idempotency-Key` answers a retry what the first request answered.",
         "parameters": [
           {
             "schema": {
@@ -54345,22 +54341,8 @@
                     "type": "string",
                     "maxLength": 20
                   },
-                  "gate": {
-                    "type": "string",
-                    "maxLength": 100
-                  },
                   "confirm": {
                     "type": "boolean"
-                  },
-                  "reason": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 2000
-                  },
-                  "approver": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100
                   }
                 },
                 "required": [
