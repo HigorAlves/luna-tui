@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FakePlannerStore } from "../test/planner-fakes.ts";
 import { Planner } from "./planner.ts";
 import { ProjectSettings, memoryProjectSettings } from "./project-settings.ts";
-import { NoCheckoutError, Projects, SettingsInvalidError } from "./projects.ts";
+import { Projects, SettingsInvalidError } from "./projects.ts";
 import { StaleSettingsError, NoConfigFileError } from "./project-settings.ts";
 
 const dirs: string[] = [];
@@ -45,7 +45,7 @@ function world(paths: Record<string, string> = {}, over: { machinePolicy?: Retur
       put: async (key, name, value) => void (secretValues.get(key) ?? secretValues.set(key, new Map()).get(key)!).set(name, value),
       remove: async (key, name) => void secretValues.get(key)?.delete(name),
     },
-    publish: (message) => void sent.push(message),
+    tell: (message) => void sent.push(message),
   });
   return { projects, planner, store, rows, settings, sent, cloned, secretValues };
 }
@@ -148,6 +148,5 @@ describe("Projects", () => {
     await expect(w.projects.get("11111111-1111-4111-8111-111111111111")).rejects.toMatchObject({ status: 404 });
     const local = await w.planner.create("project", { name: "Local", prefix: "LOC" }, { key: "k", sent: {} });
     await expect(w.projects.settingsOf(local.id)).rejects.toMatchObject({ status: 404 });
-    void NoCheckoutError;
   });
 });

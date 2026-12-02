@@ -6,7 +6,8 @@ import { MachinePolicySchema } from "@hardness/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DEFAULT_POLICY } from "../domain/policy.ts";
-import { CONFIG_FILE, PolicyStore } from "./policy.ts";
+import { CONFIG_FILE } from "../domain/luna-config.ts";
+import { PolicyStore } from "./policy.ts";
 import { ProjectSettings, StaleSettingsError, memoryProjectSettings } from "./project-settings.ts";
 
 const POLICY_FILE = "PIPELINE.md";

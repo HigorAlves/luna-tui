@@ -22,9 +22,6 @@ export class SettingsInvalidError extends Error {
   }
 }
 
-/** A repository with no checkout on the machine cannot be cloned into or imported from. */
-export class NoCheckoutError extends Error {}
-
 export interface ProjectSecretsPort {
   /** The names stored for the project; `repoPath` is its checkout, whose owner's old files are imported the first time. */
   names(key: string, repoPath: string | null): Promise<string[]>;
@@ -46,7 +43,8 @@ export interface ProjectsDeps {
   /** Starts a clone of `github.com/owner/name` into the repositories folder; absent, `clone: true` is refused. */
   clone?: (repo: string) => Promise<void>;
   secrets: ProjectSecretsPort;
-  publish: (message: { type: "project.changed"; id: string }) => void;
+  /** Tells the stream a project changed. */
+  tell: (message: { type: "project.changed"; id: string }) => void;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -121,7 +119,7 @@ export class Projects {
       void this.projectRows().then(
         (rows) => {
           const project = rows.find((row) => settingsKey(String(row.repo ?? "")) === key);
-          if (project) deps.publish({ type: "project.changed", id: project.id });
+          if (project) deps.tell({ type: "project.changed", id: project.id });
         },
         (error: unknown) => console.warn("projects: could not say a project changed", error),
       );
@@ -165,14 +163,14 @@ export class Projects {
       if (!this.deps.clone) throw new Refusal(400, "invalid_request", "this machine has no folder to clone into");
       await this.deps.clone(repo);
     }
-    this.deps.publish({ type: "project.changed", id: item.id });
+    this.deps.tell({ type: "project.changed", id: item.id });
     return this.get(item.id);
   }
 
   async edit(id: string, change: ProjectEditInput, rev: number): Promise<Project> {
     await this.project(id);
     await this.deps.planner.edit("project", id, change, rev);
-    this.deps.publish({ type: "project.changed", id });
+    this.deps.tell({ type: "project.changed", id });
     return this.get(id);
   }
 
@@ -214,7 +212,7 @@ export class Projects {
     if (problem) throw new Refusal(400, "invalid_request", `not a secret name: ${problem}`);
     const { key } = await this.where(id);
     await this.deps.secrets.put(key, name, value);
-    this.deps.publish({ type: "project.changed", id });
+    this.deps.tell({ type: "project.changed", id });
   }
 
   async removeSecret(id: string, name: string): Promise<void> {
@@ -222,7 +220,7 @@ export class Projects {
     if (problem) throw new Refusal(400, "invalid_request", `not a secret name: ${problem}`);
     const { key } = await this.where(id);
     await this.deps.secrets.remove(key, name);
-    this.deps.publish({ type: "project.changed", id });
+    this.deps.tell({ type: "project.changed", id });
   }
 
   private async projectRows(): Promise<PlannerItem[]> {

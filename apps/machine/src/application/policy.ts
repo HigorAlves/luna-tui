@@ -1,14 +1,12 @@
 // The single reader of a repository's policy. Its settings live in the machine's database (`ProjectSettings`): the repo's luna.yaml is imported
 // once, the first time the machine sees the repository, and never read again. The policy is kept per repository and rev, so a change through the
 // API takes effect at the next stage with no restart. Values that stop validating (a schema that moved on) run on the defaults, said once per rev.
-import { CONFIG_FILE, policyOf, validateLunaConfig } from "../domain/luna-config.ts";
+import { policyOf, validateLunaConfig } from "../domain/luna-config.ts";
 import type { MachinePolicy } from "@hardness/contracts";
 
 import { boundSandbox } from "../domain/sandbox-bounds.ts";
 import { DEFAULT_POLICY, type Policy } from "../domain/policy.ts";
 import { ProjectSettings } from "./project-settings.ts";
-
-export { CONFIG_FILE };
 
 export interface PolicyStoreOptions {
   warn?: (message: string) => void;

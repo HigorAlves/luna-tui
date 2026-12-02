@@ -71,7 +71,12 @@ export function slackArea(deps: SlackAreaDeps) {
     changed: deps.changed,
     ...(deps.now ? { now: deps.now } : {}),
   });
-  const retention = new SlackRetention({ store: stores.retention, decisions: deps.decisions, stateDir: deps.stateDir, ...(deps.complianceDrafts ? { drafts: deps.complianceDrafts } : {}), ...(deps.incidents ? { incidents: deps.incidents } : {}), ...(deps.retentionDays !== undefined ? { retentionDays: deps.retentionDays } : {}), ...(deps.now ? { now: deps.now } : {}) });
+  const retention = new SlackRetention({ store: stores.retention, decisions: deps.decisions, stateDir: deps.stateDir, ...(deps.complianceDrafts ? { drafts: deps.complianceDrafts } : {}), ...(deps.incidents ? { incidents: deps.incidents } : {}), ...(deps.now ? { now: deps.now } : {}),
+    // Read at each pass: the machine's retention may change while it runs.
+    get retentionDays() {
+      return deps.retentionDays;
+    },
+  });
   return {
     hub,
     settings,

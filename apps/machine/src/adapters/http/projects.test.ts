@@ -33,7 +33,7 @@ function app() {
     checkoutOf: async (repo) => paths[repo] ?? null,
     remembered: async () => [],
     secrets: { names: async () => [...secrets.keys()], put: async (_k, name, value) => void secrets.set(name, value), remove: async (_k, name) => void secrets.delete(name) },
-    publish: (message) => void sent.push(message),
+    tell: (message) => void sent.push(message),
   });
   return { ...areaApp({ routes: projectsRoutes(projects), onError: projectsErrors }), dir, secrets, sent };
 }
