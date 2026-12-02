@@ -263,6 +263,8 @@ export interface PipelineOptions {
   /** The checkout of `host/owner/name`, and the address of a checkout; absent, neither is known. */
   checkoutOf?: (repo: string) => Promise<string | null>;
   repoOf?: (repoPath: string) => Promise<string | null>;
+  /** The planner project a ticket of `host/owner/name` belongs to (made the first time); null where the repository has none. Absent, a ticket keeps the project its creator gave, if any. */
+  projectOf?: (repo: string) => Promise<string | null>;
   /** Looks at an open release question (the ship approval) against GitHub: `merged` closes it as an automatic approval, `{ approvedBy, head }` names the reviewers whose approving review of the PR counts (the first the approver rules allow approves the release), `withdraw` takes it back so the watch asks again, `keep` leaves it. Nothing polls while a person is asked, so `tick` calls it at most once per `shipProbeMs`. */
   shipGateProbe?: ShipGateProbe;
   /** The shortest time between two probes of one card's release question (the repository's poll interval); 0 probes on every tick. */
@@ -525,6 +527,7 @@ export class Pipeline {
   private readonly recipes: RecipeSource | null;
   private readonly checkoutOf: (repo: string) => Promise<string | null>;
   private readonly repoOf: (repoPath: string) => Promise<string | null>;
+  private readonly projectOf: (repo: string) => Promise<string | null>;
   private readonly economy: Economy;
   private readonly proposer: { run: Propose | null } | undefined;
   private readonly escalationTruth: NonNullable<PipelineOptions["escalationTruth"]> | undefined;
@@ -596,6 +599,7 @@ export class Pipeline {
     this.recipes = options.recipes ?? null;
     this.checkoutOf = options.checkoutOf ?? (async () => null);
     this.repoOf = options.repoOf ?? (async () => null);
+    this.projectOf = options.projectOf ?? (async () => null);
     this.economy = options.economy ?? noEconomy();
     this.proposer = options.proposer;
     this.escalationTruth = options.escalationTruth;
@@ -748,11 +752,13 @@ export class Pipeline {
     return made;
   }
 
-  /** The order with both names of its repository, where the machine knows the other one. */
+  /** The order with both names of its repository, where the machine knows the other one, and the project of that repository when its creator gave none: a
+   *  planner field only, nothing the pipeline decides on reads it. */
   private async placed<T extends NewTask>(input: T): Promise<T> {
     const repoPath = input.repoPath ?? (input.repo ? await this.checkoutOf(input.repo).catch(() => null) : null);
     const repo = input.repo ?? (input.repoPath ? await this.addressOf(input.repoPath) : null);
-    return { ...input, repoPath, repo };
+    const projectId = input.projectId ?? (repo ? await this.projectOf(repo) : null);
+    return { ...input, repoPath, repo, ...(projectId ? { projectId } : {}) };
   }
 
   /** `host/owner/name` of a checkout; null when it has no such remote. */

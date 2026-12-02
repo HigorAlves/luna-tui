@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { memorySendOnce } from "../../application/send-once.ts";
+import { ProjectDirectory } from "../../application/project-directory.ts";
 import { Planner } from "../../application/planner.ts";
 import { ProjectSettings, memoryProjectSettings } from "../../application/project-settings.ts";
 import { Projects } from "../../application/projects.ts";
@@ -26,8 +27,10 @@ function app(clone?: (repo: string) => Promise<void>) {
   const settings = new ProjectSettings({ store: memoryProjectSettings(), addressOf: async (path) => (path === dir ? "github.com/acme/app" : null), warn: () => {} });
   const secrets = new Map<string, string>();
   const sent: unknown[] = [];
+  const planner = new Planner(new FakePlannerStore());
   const projects = new Projects({
-    planner: new Planner(new FakePlannerStore()),
+    planner,
+    directory: new ProjectDirectory(planner),
     settings,
     machinePolicy: null,
     checkouts: async () => [{ repo: "github.com/acme/app", path: dir }],

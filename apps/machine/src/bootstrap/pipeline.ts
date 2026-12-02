@@ -21,6 +21,8 @@ import { repoRefs } from "../application/repo-refs.ts";
 import { inboxValues } from "../application/inbox-values.ts";
 import { jiraValues } from "../application/jira-values.ts";
 import { moveJiraRepo, moveJiraRepos } from "../application/jira-repos-move.ts";
+import { Planner } from "../application/planner.ts";
+import { ProjectDirectory } from "../application/project-directory.ts";
 import { plannerSettingsOf, plannerValues } from "../application/planner-settings.ts";
 import { shippedStream } from "../application/ship-loop.ts";
 import { SlaClocks } from "../application/sla.ts";
@@ -34,7 +36,7 @@ import { repliesAllowed } from "./replies.ts";
 import type { Machine } from "./machine.ts";
 
 /** Sets `pipeline`, `replies`, `jira` and `slaClocks` on the machine as it goes: what it recovers is already streamed and answered by them. */
-export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "serialize" | "ticketStores" | "checkoutOf" | "addressedRepos" | "repoRefs">> {
+export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelClaims" | "serialize" | "ticketStores" | "projectDirectory" | "checkoutOf" | "addressedRepos" | "repoRefs">> {
   const { config, db, policies, telemetry, decisionTruth, github, bus, watcher, factProposer, economy, graph, raiseAlert, engineBudgets, buildDecisions, repoMap, agentDeps, shipGateProbe, runnerFor } = m;
 
   const METRICS_DEBOUNCE_MS = 2_000;
@@ -105,10 +107,14 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     return (await Promise.all(paths.map(async (path) => ({ path, repo: await repoAddressOf(path).catch(() => null) })))).flatMap(({ path, repo }) => (repo ? [{ path, repo }] : []));
   };
 
+  const projectDirectory = new ProjectDirectory(new Planner(stores.planner));
+
   m.pipeline = new Pipeline(db, runnerFor, {
     ...stores.pipelineOptions,
     checkoutOf,
     repoOf: repoAddressOf,
+    // A ticket that has a repository belongs to its project: the one there is, or one made from the address.
+    projectOf: (repo) => projectDirectory.projectOf(repo),
     economy,
     proposer: factProposer,
     // A card that came from a ticket is split into child tickets, created only after a person approves the split gate (never by a clock or a retry).
@@ -225,5 +231,5 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   if (recovered > 0) console.log(`escalated ${recovered} task(s) left mid-stage by the last run`);
   m.pipeline.startSupervisor(SUPERVISOR_MS);
   const serialize: Machine["serialize"] = async (row) => toTask(row, await m.pipeline.taskUsage(row.id), await m.slaClocks.for(row), await m.pipeline.glance(row.id), m.pipeline.budgetOf(row));
-  return { channelClaims, serialize, ticketStores: stores, checkoutOf, addressedRepos, repoRefs: repoRefs({ resolve: (slug) => repoMap.resolve(slug), originOf: originSlugOf }) };
+  return { channelClaims, serialize, ticketStores: stores, projectDirectory, checkoutOf, addressedRepos, repoRefs: repoRefs({ resolve: (slug) => repoMap.resolve(slug), originOf: originSlugOf }) };
 }
