@@ -650,6 +650,33 @@ export interface ShipView {
   at: string | null;
 }
 
+/** Something the detail could not read, said beside the field it left empty (`pr: null`): a code and a sentence, as a project's `problems` are. */
+export interface TaskProblem {
+  code: string;
+  message: string;
+}
+
+/** The task's pull request, read from GitHub when the detail is asked (merged and closed ones too). */
+export interface TaskPr {
+  /** `owner/name` */
+  repo: string;
+  number: number;
+  url: string;
+  state: "open" | "merged" | "closed";
+  draft: boolean;
+  headRef: string;
+  baseRef: string;
+  /** `failed` names the checks that are red. */
+  checks: { state: "pending" | "passing" | "failing" | "none"; passed: number; total: number; failed: string[] };
+  reviewDecision: "approved" | "changes_requested" | "review_required" | "none";
+  mergeable: "mergeable" | "conflicting" | "unknown";
+  unresolvedThreads: number;
+  /** Whether the machine may merge by itself, from the ship watch; null when none watches it. */
+  autoMerge: boolean | null;
+  /** The fixes after review so far, from the ship watch; null when none watches it. */
+  fixRounds: number | null;
+}
+
 /** `GET /tasks/:id` */
 export interface TaskDetail {
   task: Task;
@@ -663,6 +690,10 @@ export interface TaskDetail {
   buildProgress?: BuildProgress | null;
   /** The watched PR's checklist and clocks; null for a card with no ship cursor. */
   ship?: ShipView | null;
+  /** The task's pull request as GitHub says it now (merged or closed too), found from the ship watch, the session, the PRs the machine opened or the branch; null when there is none or it could not be read (`problems` says which). */
+  pr: TaskPr | null;
+  /** What the detail could not read: today a pull request GitHub did not answer. Empty when everything was read. */
+  problems: TaskProblem[];
 }
 
 /**

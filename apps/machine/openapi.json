@@ -12653,6 +12653,16 @@
           },
           "ship": {
             "$ref": "#/components/schemas/ShipView"
+          },
+          "pr": {
+            "$ref": "#/components/schemas/TaskPr"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskProblem"
+            },
+            "description": "What the detail could not read; empty when everything was read"
           }
         },
         "required": [
@@ -12660,7 +12670,9 @@
           "stageRuns",
           "approvals",
           "events",
-          "artifacts"
+          "artifacts",
+          "pr",
+          "problems"
         ]
       },
       "StageRun": {
@@ -13317,6 +13329,138 @@
           "quietSince",
           "lastEvent",
           "at"
+        ]
+      },
+      "TaskPr": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "example": "acme/app"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "merged",
+              "closed"
+            ]
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "headRef": {
+            "type": "string"
+          },
+          "baseRef": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "passing",
+                  "failing",
+                  "none"
+                ]
+              },
+              "passed": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "state",
+              "passed",
+              "total",
+              "failed"
+            ]
+          },
+          "reviewDecision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "changes_requested",
+              "review_required",
+              "none"
+            ]
+          },
+          "mergeable": {
+            "type": "string",
+            "enum": [
+              "mergeable",
+              "conflicting",
+              "unknown"
+            ]
+          },
+          "unresolvedThreads": {
+            "type": "integer"
+          },
+          "autoMerge": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the machine may merge by itself, from the ship watch; null when none watches it"
+          },
+          "fixRounds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The fixes after review so far, from the ship watch; null when none watches it"
+          }
+        },
+        "required": [
+          "repo",
+          "number",
+          "url",
+          "state",
+          "draft",
+          "headRef",
+          "baseRef",
+          "checks",
+          "reviewDecision",
+          "mergeable",
+          "unresolvedThreads",
+          "autoMerge",
+          "fixRounds"
+        ],
+        "description": "The task's pull request as GitHub says it now (merged or closed too); null when there is none or it could not be read"
+      },
+      "TaskProblem": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
         ]
       },
       "PostedTask": {

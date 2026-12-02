@@ -3,7 +3,7 @@
 import {
   AddFindingInput, AnswersInput, ArchiveInput, ArtifactKind, type Approval, type Artifact, type BuildProgress, CardEventName, ContextInput, DecisionInput, DedupAnswerInput, DismissFindingInput,
   EditCasesInput, EditPlanInput, EditRecordInput, EditStagesInput, EngineId, BudgetInput, EscalationReasonInput, EvidenceFeedbackInput, GateHoldInput, MergeCardInput, NewTaskInput, type ShipView, type StageRun, type TaskDetail,
-  type TaskDiff, type TaskDiffFile, type TaskEvent, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
+  type TaskDiff, type TaskDiffFile, type TaskEvent, type TaskPr, type TaskProblem, TaskReports, TaskState, UpdateTaskInput, WaiveDesignFindingInput,
 } from "@hardness/contracts";
 import { createRoute, z } from "@hono/zod-openapi";
 
@@ -111,6 +111,28 @@ export const ShipViewSchema = z
   .openapi("ShipView");
 expectSame<Same<z.infer<typeof ShipViewSchema>, ShipView>>();
 
+export const TaskPrSchema = z
+  .object({
+    repo: z.string().openapi({ example: "acme/app" }),
+    number: z.number().int(),
+    url: z.string(),
+    state: z.enum(["open", "merged", "closed"]),
+    draft: z.boolean(),
+    headRef: z.string(),
+    baseRef: z.string(),
+    checks: z.object({ state: z.enum(["pending", "passing", "failing", "none"]), passed: z.number().int(), total: z.number().int(), failed: z.array(z.string()) }),
+    reviewDecision: z.enum(["approved", "changes_requested", "review_required", "none"]),
+    mergeable: z.enum(["mergeable", "conflicting", "unknown"]),
+    unresolvedThreads: z.number().int(),
+    autoMerge: z.boolean().nullable().openapi({ description: "Whether the machine may merge by itself, from the ship watch; null when none watches it" }),
+    fixRounds: z.number().int().nullable().openapi({ description: "The fixes after review so far, from the ship watch; null when none watches it" }),
+  })
+  .openapi("TaskPr");
+expectSame<Same<z.infer<typeof TaskPrSchema>, TaskPr>>();
+
+export const TaskProblemSchema = z.object({ code: z.string(), message: z.string() }).openapi("TaskProblem");
+expectSame<Same<z.infer<typeof TaskProblemSchema>, TaskProblem>>();
+
 export const TaskDetailSchema = z
   .object({
     task: TaskSchema,
@@ -121,6 +143,8 @@ export const TaskDetailSchema = z
     reports: TaskReports.optional(),
     buildProgress: BuildProgressSchema.nullable().optional(),
     ship: ShipViewSchema.nullable().optional(),
+    pr: TaskPrSchema.nullable().openapi({ description: "The task's pull request as GitHub says it now (merged or closed too); null when there is none or it could not be read" }),
+    problems: z.array(TaskProblemSchema).openapi({ description: "What the detail could not read; empty when everything was read" }),
   })
   .openapi("TaskDetail");
 expectSame<Same<z.infer<typeof TaskDetailSchema>, TaskDetail>>();

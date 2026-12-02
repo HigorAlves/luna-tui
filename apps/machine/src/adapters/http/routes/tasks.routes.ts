@@ -9,9 +9,10 @@ import { IDEMPOTENCY_KEY_MAX, RECENT_EVENTS, BadRequest, taskId, checkStages, ty
 import * as r from "./tasks.openapi.ts";
 import { answerRefusals } from "./preconditions.ts";
 import { Refusal } from "../../../application/refusal.ts";
+import { taskPr } from "../../../application/task-pr.ts";
 
 export function tasksRoutes(deps: RouteDeps) {
-  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, runs, serialize } = deps;
+  const { pipeline, bus, watcher, taskDiff, sla, slaAll, shipView, prDesk, runs, serialize } = deps;
   const app = createOpenApiRouter();
   answerRefusals(app);
   app.openapi(r.listTasksRoute, async (c) => {
@@ -54,6 +55,8 @@ export function tasksRoutes(deps: RouteDeps) {
       pipeline.reports(id),
       pipeline.buildProgress(id),
     ]);
+    const ship = (await shipView?.(id).catch(() => null)) ?? null;
+    const { pr, problems } = await taskPr(prDesk, { task, events, ship });
     return c.json({
       task: await serialize(task, usage),
       stageRuns: stageRuns.map(toStageRun),
@@ -62,7 +65,9 @@ export function tasksRoutes(deps: RouteDeps) {
       artifacts: artifacts.map(toArtifact),
       reports,
       buildProgress,
-      ship: (await shipView?.(id).catch(() => null)) ?? null,
+      ship,
+      pr,
+      problems,
     }, 200);
   });
 
