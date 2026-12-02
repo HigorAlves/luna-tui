@@ -4129,6 +4129,21 @@ describe("the run record a stage run ended with", () => {
     expect(runs[0]).toMatchObject({ status: "failed", error: "the container never started", effort: null, tokens: null });
   });
 
+  it("keeps an error with a NUL byte and a megabyte of text as a capped line, so the run's finish can never fail on it", async () => {
+    const task = await newTask();
+    const huge = `boom\u0000${"x".repeat(1_000_000)}`;
+    const runnerFor = (stage: TaskState): StageRunner => (stage === "triage" ? async () => Promise.reject(new Error(huge)) : stubs.runnerFor(stage));
+    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    await p.start(task.id);
+    const [run] = await p.stageRuns(task.id);
+    expect(run).toMatchObject({ status: "failed" });
+    expect(run!.error).toHaveLength(2000);
+    expect(run!.error!.startsWith("boomxxx")).toBe(true);
+    expect(run!.error).not.toContain("\u0000");
+    const finished = (await p.events(task.id)).find((e) => e.kind === "stage.finished");
+    expect(finished?.payload.error).toBe(run!.error);
+  });
+
   it("is null on effort, tokens and error for a run that reported none, and has no duration while it runs", async () => {
     const task = await newTask();
     const [{ id }] = (await db.query("insert into stage_runs (task_id, stage, attempt, status, started_at) values ($1, 'triage', 1, 'running', now()) returning id", [task.id])) as [{ id: string }];

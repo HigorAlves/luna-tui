@@ -20,7 +20,7 @@ import { Refusal } from "./refusal.ts";
 import type { BatchRow, NewTaskRow, StreamChange, TaskStore, TaskTx } from "./task-store.ts";
 import { PgTaskStore } from "../adapters/persistence/task-store.ts";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "../domain/task.ts";
-import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
+import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runErrorText, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "../domain/task.ts";
 import { type LunaConfig, NO_PLAN, NO_REFS, PLAN_FIELDS, type PlanFields, type PlanFieldsInput, type TaskHold } from "@hardness/contracts";
 import { type BudgetInput, type CardFields, type TaskBudget, type ContextMissing, type DedupContext, type ReviewLinks, contextComplete } from "@hardness/contracts";
 import { type ContextDeps, contextSetup, correctionsOf } from "./context-setup.ts";
@@ -4433,7 +4433,10 @@ export class Pipeline {
           ? "failed"
           : "passed";
     const outcome = result.rateLimited ? "rate_limited" : result.outcome;
-    const runError = error ?? (typeof result.detail?.error === "string" ? result.detail.error : null);
+    const runError = (() => {
+      const text = error ?? (typeof result.detail?.error === "string" ? result.detail.error : null);
+      return text === null ? null : runErrorText(text);
+    })();
     await this.store.updateStageRun(runId, {
       status,
       outcome,
@@ -4491,7 +4494,7 @@ export class Pipeline {
         attempt,
         status,
         outcome,
-        ...(error ? { error } : {}),
+        ...(error ? { error: runErrorText(error) } : {}),
         ...(result.usage?.tokens ? { tokens: result.usage.tokens } : {}),
         ...(result.detail || report ? { detail: { ...result.detail, ...(report ? { report } : {}) } } : {}),
         // What the next implementing attempt is handed as prior findings (see latestVerifyingFindings).

@@ -130,6 +130,12 @@ export interface RunFacts {
 export const runFacts = (info: RunInfo | null | undefined): RunFacts =>
   info ? { runtime: info.runtime, modelId: info.modelId, sdkVersion: info.sdk.version, fingerprint: info.fingerprint, ...(info.effort ? { effort: info.effort } : {}) } : {};
 
+/** The longest an error text is kept on a run and in its finish row. */
+export const RUN_ERROR_MAX = 2000;
+
+/** An error's text as a run keeps it: no NUL (Postgres refuses one in text and jsonb), cut at `RUN_ERROR_MAX`. The same line goes to the run and to its `stage.finished` row. */
+export const runErrorText = (text: string): string => text.replaceAll("\u0000", "").slice(0, RUN_ERROR_MAX);
+
 export interface EventRow {
   /** bigint, returned by pg as a string. */
   id: string;
