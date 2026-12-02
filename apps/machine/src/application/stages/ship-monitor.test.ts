@@ -2207,3 +2207,14 @@ describe("no account chosen for the repository during the watch", () => {
     expect((await loadCursor(stateDir, "t1"))!.seen).toEqual(["review_comment:1"]);
   });
 });
+
+describe("a fix whose push git was refused an account for", () => {
+  it("stops as the environment's, with the reason, and says nothing on the PR", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request" } });
+    const exec = world.loop.exec!;
+    world.loop = { ...world.loop, exec: (async (...call: Parameters<typeof exec>) => (call[1].includes("push") ? { code: 128, stdout: "", stderr: "luna: no GitHub account is chosen for o/a: choose one for it or for o\nfatal: credential helper '!node x' told us to quit" } : exec(...call))) as typeof exec };
+    const { run, github } = review(world);
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, reason: expect.stringContaining("no GitHub account is chosen") } });
+    expect(calls(github, "replyToThread")).toEqual([]);
+  });
+});

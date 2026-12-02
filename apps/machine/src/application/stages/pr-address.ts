@@ -7,7 +7,7 @@ import { PrAddressAnswer, type ThreadsContext } from "@hardness/contracts";
 
 import { type GitHub, messageOf } from "../github.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
-import { type ExecFn, pushBranch } from "./deliver.ts";
+import { type ExecFn, pushBranch, pushFailure } from "./deliver.ts";
 import { gatherPr, prOf } from "./pr-review.ts";
 import { type FollowedUp, followUp } from "./thread-followup.ts";
 
@@ -51,7 +51,7 @@ export function prFollowUpRunner(deps: FollowUpDeps): StageRunner {
     const pr = prOf(context);
     if (!pr || !task.branch || !task.worktreePath) return { outcome: "fail", detail: { error: "not a PR task with a worktree" } };
     const pushError = await pushBranch(deps.exec, task.branch, task.worktreePath);
-    if (pushError) return { outcome: "fail", detail: { error: pushError } };
+    if (pushError) return pushFailure(pushError);
 
     const parsed = PrAddressAnswer.safeParse(await deps.latestAnswer(task.id));
     const posted = await followUp(github, pr.repo, parsed.success ? parsed.data.replies : []);

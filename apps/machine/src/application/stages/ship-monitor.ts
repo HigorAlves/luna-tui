@@ -43,7 +43,7 @@ import { approvedPlan } from "../../domain/stage-input.ts";
 import { prExtraOf, prTemplateOf, pushBranch } from "./deliver.ts";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import { type TruthSink, commentIntentTruth, eventClassTruth, fixScopeTruth } from "../decision-truth.ts";
-import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, restampPack, selfUnknownStop, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
+import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, pushStop, restampPack, selfUnknownStop, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
 
 /** Merge rounds (a conflict the addressing pack resolves) per watch, before a conflict is a person's. */
 export const MERGE_ROUNDS_MAX = 2;
@@ -818,7 +818,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         const pushError = await pushBranch(run, branch, wt, { force: true, lease: local });
         if (pushError) {
           await resetTo(run, wt, local).catch(() => {});
-          return { result: escalated(pushError) };
+          return { result: pushStop(pushError) };
         }
         const now2 = await headOfWorktree(run, wt);
         if (pack && now2) {
@@ -915,7 +915,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const pushError = await pushBranch(run, branch, wt, { force: true, lease: local });
       if (pushError) {
         await resetTo(run, wt, local).catch(() => {});
-        return { result: escalated(pushError) };
+        return { result: pushStop(pushError) };
       }
       const now2 = await headOfWorktree(run, wt);
       if (pack && now2) {

@@ -3,7 +3,7 @@
 // never fails the stage. Each push that lands is a `build.checkpoint` row: the sha and what it follows (`red` or `green`).
 import { PUSH_BACKOFF_MS, retryWithBackoff } from "../../domain/backoff.ts";
 import { safe } from "../../domain/evidence-markdown.ts";
-import { type ExecFn, pushCheckpoint } from "./deliver.ts";
+import { type ExecFn, notTheCards, pushCheckpoint } from "./deliver.ts";
 
 /** A checkpoint push that takes longer than this is given up (the final Deliver push is authoritative). */
 export const PUSH_TIMEOUT_MS = 60_000;
@@ -27,10 +27,25 @@ export interface CheckpointOptions {
 export async function checkpointPush(options: CheckpointOptions): Promise<string | null> {
   const sha = await options.tip().catch(() => null);
   if (!sha || sha === options.alreadyPushed) return null;
+  let refused = false;
+  let lastRefusal: string | null = null;
   const { error, tries } = await retryWithBackoff(
-    () => pushCheckpoint(options.exec, options.branch, options.cwd, { timeoutMs: PUSH_TIMEOUT_MS, ...(options.signal ? { signal: options.signal } : {}) }).catch((e: Error) => e.message),
+    async () => {
+      // A try after one that was not the card's to fix (no account chosen, a repository that moved) would be refused the same: none is made.
+      if (refused) return null;
+      const said = await pushCheckpoint(options.exec, options.branch, options.cwd, { timeoutMs: PUSH_TIMEOUT_MS, ...(options.signal ? { signal: options.signal } : {}) }).catch((e: Error) => e.message);
+      if (said !== null && notTheCards(said)) {
+        refused = true;
+        lastRefusal = said;
+      }
+      return said;
+    },
     { delaysMs: PUSH_BACKOFF_MS, ...(options.signal ? { signal: options.signal } : {}), ...(options.sleep ? { sleep: options.sleep } : {}) },
   );
+  if (refused) {
+    await options.note?.(`checkpoint not pushed: ${safe(lastRefusal ?? "").slice(0, 300)}`).catch(() => {});
+    return null;
+  }
   if (error !== null) {
     await options.note?.(`checkpoint not pushed after ${tries} ${tries === 1 ? "try" : "tries"}: ${safe(error).slice(0, 300)}`).catch(() => {});
     return null;

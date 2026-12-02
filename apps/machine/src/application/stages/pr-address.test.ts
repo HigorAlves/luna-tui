@@ -148,3 +148,13 @@ describe("followUp: the replies of an answer, posted and resolved", () => {
     expect((out as { error: string }).error).toMatch(/T2.*locked/);
   });
 });
+
+describe("a push that git was refused an account for", () => {
+  it("stops as the environment's, with the reason, and posts nothing", async () => {
+    const github = fakeGitHub({});
+    const exec = async () => ({ code: 128, stdout: "", stderr: "luna: no GitHub account is chosen for o/a: choose one for it or for o\nfatal: credential helper '!node x' told us to quit" });
+    const run = prFollowUpRunner({ github, exec, latestAnswer: async () => ({ kind: "done", summary: "s", replies: [] }) });
+    expect(await run(context({ stage: "delivering" }))).toMatchObject({ outcome: "fail", detail: { escalation: "env_broken", envBroken: true, error: expect.stringContaining("no GitHub account is chosen") } });
+    expect(github.calls).toEqual([]);
+  });
+});

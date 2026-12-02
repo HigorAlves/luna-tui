@@ -60,3 +60,12 @@ describe("checkpointPush", () => {
     expect(s.notes[0]).not.toContain(token);
   });
 });
+
+describe("a checkpoint git was refused an account for", () => {
+  it("is tried once, not again and again, and the note says why", async () => {
+    const s = setup([{ code: 128, stdout: "", stderr: "luna: no GitHub account is chosen for o/a: choose one for it or for o\nfatal: credential helper '!node x' told us to quit" }]);
+    expect(await checkpointPush({ ...s.deps, branch: "task/x", cwd: "/w", follows: "red" })).toBeNull();
+    expect(s.pushes).toHaveLength(1);
+    expect(s.notes.join()).toMatch(/no GitHub account is chosen/);
+  });
+});

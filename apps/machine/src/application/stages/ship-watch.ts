@@ -12,7 +12,7 @@ import { type PublishEvidence, publishAndReady } from "../evidence-publish.ts";
 import { messageOf } from "../github.ts";
 import type { StageResult, StageRunner } from "../ports.ts";
 import { emptyCursor, loadCursor, saveCursor } from "../ship-cursor.ts";
-import { type DeliverDeps, openTaskPr, pushBranch } from "./deliver.ts";
+import { type DeliverDeps, openTaskPr, pushBranch, pushFailure } from "./deliver.ts";
 import type { ShipMonitor, ShipMonitorDeps } from "./ship-monitor.ts";
 import { mergedIntoOther } from "../stack.ts";
 
@@ -99,7 +99,7 @@ export function shipWatchRunner(deps: ShipDeps): StageRunner {
     const already = head !== null && cursor?.published?.sha === head;
     if (!(resumed && already)) {
       const pushError = await pushBranch(deps.exec, task.branch, cwd);
-      if (pushError) return { outcome: "fail", detail: { error: pushError } };
+      if (pushError) return pushFailure(pushError);
     }
     const slug = resumed?.slug ?? (await slugOf(cwd));
     if (!slug) return { outcome: "fail", detail: { error: "the worktree's origin is not a GitHub repository" } };
