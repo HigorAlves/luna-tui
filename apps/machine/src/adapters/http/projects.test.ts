@@ -70,6 +70,12 @@ describe("the projects routes", () => {
     expect((await a.send("POST", "/projects", { repo: "acme/other", clone: true }, { "idempotency-key": "k1" })).status).toBe(409);
   });
 
+  it("free the key of a POST that was refused before it did anything", async () => {
+    const a = app();
+    expect((await a.send("POST", "/projects", { repo: "acme/.." }, { "idempotency-key": "k9" })).status).toBe(400);
+    expect((await a.send("POST", "/projects", { repo: "acme/fine" }, { "idempotency-key": "k9" })).status).toBe(201);
+  });
+
   it("patch the settings at their rev: 428 without it, 409 stale_rev with current, 422 invalid with every issue", async () => {
     const a = app();
     const id = (await a.get("/projects")).body.projects[0].id as string;

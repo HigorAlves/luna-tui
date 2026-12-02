@@ -62,6 +62,16 @@ describe("moveJiraRepos", () => {
     expect(w.area.get("jira").values.repos).toEqual({});
   });
 
+  it("moves an entry on demand even before its repository has settings: a person editing its Jira makes the row, with the entry in it", async () => {
+    const dir = checkout(null);
+    const w = await world({ repos: { "github.com/acme/far": FAR } }, { "github.com/acme/far": dir });
+    expect(await moveJiraRepo(w.deps, "github.com/acme/far")).toBe(false);
+    expect(await moveJiraRepo(w.deps, "github.com/acme/far", { force: true })).toBe(true);
+    expect(await w.rows.get("github.com/acme/far")).toMatchObject({ source: "person", values: { jira: { site: "acme.atlassian.net", project: "FAR" } } });
+    expect(w.area.get("jira").values.repos).toEqual({});
+    expect(await moveJiraRepo(w.deps, "github.com/acme/far", { force: true })).toBe(false);
+  });
+
   it("leaves an entry whose repository has only a PIPELINE.md, which is no config of its own", async () => {
     const dir = checkout("---\nqa: none\n---\n", "PIPELINE.md");
     const w = await world({ repos: { "github.com/acme/far": FAR } }, { "github.com/acme/far": dir });

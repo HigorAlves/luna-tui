@@ -34,8 +34,9 @@ async function leave(port: SettingsPort, name: string): Promise<void> {
   throw new Error("settings/jira kept changing while its repos were moved");
 }
 
-/** Moves the entry of `repo` (`github.com/owner/name`, any case) if its repository has settings from a file or a person; true when it moved. */
-export async function moveJiraRepo(deps: JiraReposMoveDeps, repo: string): Promise<boolean> {
+/** Moves the entry of `repo` (`github.com/owner/name`, any case) if its repository has settings from a file or a person; true when it moved. With `force` (a
+ *  person is editing that repository's Jira) it moves whatever the repository has: no row makes one, as the person's own. */
+export async function moveJiraRepo(deps: JiraReposMoveDeps, repo: string, options: { force?: boolean } = {}): Promise<boolean> {
   const key = repo.toLowerCase();
   if (moving.has(key)) return false;
   moving.add(key);
@@ -49,9 +50,9 @@ export async function moveJiraRepo(deps: JiraReposMoveDeps, repo: string): Promi
       return false;
     }
     const row = await deps.settings.get(key);
-    if (!row || row.source === "pipeline_md") return false;
-    const jira = jiraConfigOver(row.values.jira as never, mapping.data);
-    await deps.settings.save(key, { ...row.values, jira }, row.source, row.importedAt);
+    if (!options.force && (!row || row.source === "pipeline_md")) return false;
+    const values = row?.values ?? {};
+    await deps.settings.save(key, { ...values, jira: jiraConfigOver(values.jira as never, mapping.data) }, row?.source ?? "person", row?.importedAt ?? null);
     await leave(deps.port, found[0]);
     return true;
   } finally {

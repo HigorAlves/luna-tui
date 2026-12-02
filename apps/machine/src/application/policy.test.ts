@@ -91,14 +91,56 @@ describe("PolicyStore", () => {
   it("keeps a checkout under the github key it had, when git cannot say its address for a moment, and makes no local row", async () => {
     const dir = repo();
     writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none }\n");
-    let address: string | null = "github.com/acme/app";
+    let address: string | "fail" = "github.com/acme/app";
     const rows = memoryProjectSettings();
-    const settings = new ProjectSettings({ store: rows, addressOf: async () => address, checkoutOf: async () => dir, warn: () => {} });
+    const settings = new ProjectSettings({ store: rows, addressOf: async () => { if (address === "fail") throw new Error("git failed"); return address; }, checkoutOf: async () => dir, warn: () => {} });
     expect(await settings.keyOf(dir)).toBe("github.com/acme/app");
-    address = null;
+    address = "fail";
     expect(await settings.keyOf(dir)).toBe("github.com/acme/app");
     await new PolicyStore({ settings }).for(dir);
     expect((await rows.list()).map((row) => row.repo)).toEqual(["github.com/acme/app"]);
+  });
+
+  it("follows a definitive answer of git (origin gone or moved off github.com) and keeps the last address only when git fails", async () => {
+    const dir = repo();
+    let answer: string | null | "fail" = "github.com/acme/app";
+    const settings = new ProjectSettings({ store: memoryProjectSettings(), addressOf: async () => { if (answer === "fail") throw new Error("git failed"); return answer; }, warn: () => {} });
+    expect(await settings.keyOf(dir)).toBe("github.com/acme/app");
+    answer = "fail";
+    expect(await settings.keyOf(dir)).toBe("github.com/acme/app");
+    answer = null;
+    expect((await settings.keyOf(dir)).startsWith("local:")).toBe(true);
+    answer = "fail";
+    expect((await settings.keyOf(dir)).startsWith("local:")).toBe(true);
+    answer = "github.com/acme/moved";
+    expect(await settings.keyOf(dir)).toBe("github.com/acme/moved");
+  });
+
+  it("does not look again for a few seconds at a repo with no config or a bad one whose files have not changed, and sees a change at once", async () => {
+    const dir = repo();
+    let looks = 0;
+    let clock = Date.parse("2026-12-02T10:00:00Z");
+    const settings = new ProjectSettings({ store: memoryProjectSettings(), addressOf: async () => "github.com/acme/app", checkoutOf: async () => (looks++, dir), now: () => new Date(clock), warn: () => {} });
+    const store = new PolicyStore({ settings });
+    await store.for(dir);
+    await store.for(dir);
+    await store.for(dir);
+    expect(looks).toBe(1);
+    clock += 6_000;
+    await store.for(dir);
+    expect(looks).toBe(2);
+    writeFileSync(join(dir, CONFIG_FILE), "policy: { qa: none }\n");
+    expect((await store.for(dir)).qa).toBe("none");
+    // A bad file: read once per version, not at every stage.
+    const bad = repo();
+    writeFileSync(join(bad, CONFIG_FILE), "policy: { qa: sometimes }\n");
+    const again = new ProjectSettings({ store: memoryProjectSettings(), addressOf: async () => "github.com/acme/bad", checkoutOf: async () => (looks++, bad), now: () => new Date(clock), warn: () => {} });
+    const before = looks;
+    await new PolicyStore({ settings: again }).for(bad);
+    await new PolicyStore({ settings: again }).for(bad);
+    expect(looks - before).toBe(1);
+    writeFileSync(join(bad, CONFIG_FILE), "policy: { qa: none }\n");
+    expect((await new PolicyStore({ settings: again }).for(bad)).qa).toBe("none");
   });
 
   it("never imports from a folder under the work folders when the machine has no checkout of the address", async () => {

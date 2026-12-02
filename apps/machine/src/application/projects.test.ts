@@ -25,7 +25,7 @@ const checkout = (yaml: string | null) => {
   return dir;
 };
 
-function world(paths: Record<string, string> = {}, over: { machinePolicy?: ReturnType<typeof MachinePolicySchema.parse>; remembered?: string[]; clone?: (repo: string) => Promise<void> } = {}) {
+function world(paths: Record<string, string> = {}, over: { machinePolicy?: ReturnType<typeof MachinePolicySchema.parse>; remembered?: string[]; clone?: (repo: string) => Promise<void>; noClone?: boolean } = {}) {
   const store = new FakePlannerStore();
   const planner = new Planner(store);
   const addressOf = Object.fromEntries(Object.entries(paths).map(([repo, path]) => [path, repo]));
@@ -41,7 +41,7 @@ function world(paths: Record<string, string> = {}, over: { machinePolicy?: Retur
     checkouts: async () => Object.entries(paths).map(([repo, path]) => ({ repo, path })),
     checkoutOf: async (repo) => paths[repo.toLowerCase()] ?? null,
     remembered: async () => over.remembered ?? [],
-    clone: over.clone ?? (async (repo) => void cloned.push(repo)),
+    ...(over.noClone ? {} : { clone: over.clone ?? (async (repo: string) => void cloned.push(repo)) }),
     secrets: {
       names: async (key) => [...(secretValues.get(key)?.keys() ?? [])].sort(),
       put: async (key, name, value) => void (secretValues.get(key) ?? secretValues.set(key, new Map()).get(key)!).set(name, value),
@@ -95,6 +95,14 @@ describe("Projects", () => {
     await expect(other.projects.add({ repo: "acme/new", clone: true })).rejects.toThrow(/boom/);
   });
 
+  it("refuses with a key that may be used again: a bad name, and a clone with no folder to clone into", async () => {
+    const w = world();
+    const bad = await w.projects.add({ repo: "acme/.." }).catch((e: unknown) => e);
+    expect(bad).toMatchObject({ status: 400, refused: true });
+    const noFolder = world({}, { noClone: true }).projects;
+    expect(await noFolder.add({ repo: "acme/x", clone: true }).catch((e: unknown) => e)).toMatchObject({ status: 400, refused: true });
+  });
+
   it("checks the repository's name before it makes a project", async () => {
     const w = world();
     for (const repo of ["acme/..", "../app", "a/b/c", "acme/app name", ""]) await expect(w.projects.add({ repo }), repo).rejects.toMatchObject({ status: 400 });
@@ -140,6 +148,31 @@ describe("Projects", () => {
     expect(bad).toBeInstanceOf(SettingsInvalidError);
     expect((bad as SettingsInvalidError).issues).toEqual(expect.arrayContaining([{ path: ["policy", "qa"], message: expect.any(String) }, { path: ["nope"], message: "not a settings key" }]));
     expect(w.sent).toContainEqual({ type: "project.changed", id: p!.id });
+  });
+
+  it("takes a settings/jira entry that waits into the project before a patch of its jira block, so the person's edit is not overlaid later", async () => {
+    const app = checkout("checks: []\njira:\n  project: PLAT\n");
+    const entry = { site: "acme.atlassian.net", project: "OPS", comments: "gates" as const };
+    let waiting = true;
+    const w0 = world({ "github.com/acme/app": app });
+    const absorb = async (key: string) => {
+      if (!waiting) return;
+      waiting = false;
+      const row = await w0.settings.get(key);
+      await w0.settings.save(key, { ...row!.values, jira: { ...(row!.values.jira as object), ...entry } }, row!.source, row!.importedAt);
+    };
+    const wired = new Projects({ planner: w0.planner, settings: w0.settings, machinePolicy: null, checkouts: async () => [{ repo: "github.com/acme/app", path: app }], checkoutOf: async () => app, remembered: async () => [], secrets: { names: async () => [], put: async () => {}, remove: async () => {} }, tell: () => {}, absorbJira: absorb });
+    const [p] = await wired.list();
+    // A stale rev is refused before anything moves.
+    await expect(wired.patchSettings(p!.id, { jira: { project: "NEW" } }, 9)).rejects.toBeInstanceOf(StaleSettingsError);
+    expect(waiting).toBe(true);
+    const patched = await wired.patchSettings(p!.id, { jira: { project: "NEW" } }, 1);
+    expect(waiting).toBe(false);
+    expect(patched.values.jira).toEqual({ project: "NEW", site: "acme.atlassian.net", comments: "gates" });
+    // A patch of something else moves nothing.
+    waiting = true;
+    await wired.patchSettings(p!.id, { policy: { qa: "none" } }, patched.rev);
+    expect(waiting).toBe(true);
   });
 
   it("checks values without saving them", async () => {

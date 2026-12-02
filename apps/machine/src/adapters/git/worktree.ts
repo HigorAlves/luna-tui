@@ -953,15 +953,22 @@ export async function dirtyFiles(path: string): Promise<string[]> {
   return status === "" ? [] : status.split("\n");
 }
 
-/** `owner/name` of the checkout's `origin` remote, or null when it has none or it is not on GitHub. */
-export async function originSlugOf(cwd: string): Promise<string | null> {
+/** What git says of the checkout's `origin`: `slug` is `owner/name`, or null when git says it has none (exit 2, no such remote) or it is not on GitHub; null
+ *  itself when git could not say (it failed, or could not run), which is no answer about the remote. */
+export async function originAnswer(cwd: string): Promise<{ slug: string | null } | null> {
   // A card's workspace answers from the machine's repository; a repository's own path from itself; a folder under the workspaces
   // directory with no repository of the machine's is nobody's to ask, so it fails closed (git there would read the folder's own `.git`).
   const pinned = existsSync(machineGitDir(cwd));
-  if (!pinned && isUnderWorkspaces(cwd)) return null;
-  const url = await exec("git", [...HOST_GIT, ...(pinned ? at(cwd) : ["-C", cwd]), "remote", "get-url", "origin"]);
-  if (url.code !== 0) return null;
-  return slugOfRemote(url.stdout.trim());
+  if (!pinned && isUnderWorkspaces(cwd)) return { slug: null };
+  const url = await exec("git", [...HOST_GIT, ...(pinned ? at(cwd) : ["-C", cwd]), "remote", "get-url", "origin"]).catch(() => null);
+  if (!url) return null;
+  if (url.code === 0) return { slug: slugOfRemote(url.stdout.trim()) };
+  return url.code === 2 ? { slug: null } : null;
+}
+
+/** `owner/name` of the checkout's `origin` remote, or null when it has none or it is not on GitHub. */
+export async function originSlugOf(cwd: string): Promise<string | null> {
+  return (await originAnswer(cwd))?.slug ?? null;
 }
 
 

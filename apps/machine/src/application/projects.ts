@@ -11,16 +11,20 @@ import { policyOf, unknownKeysOf, validateLunaConfig } from "../domain/luna-conf
 import { PolicyParseError } from "../domain/policy.ts";
 import { boundSandbox } from "../domain/sandbox-bounds.ts";
 import type { Planner } from "./planner.ts";
-import { type ProjectSettings, type ProjectSettingsRow, checkedValues, settingsKey, wireSource } from "./project-settings.ts";
+import { type ProjectSettings, type ProjectSettingsRow, StaleSettingsError, checkedValues, settingsKey, wireSource } from "./project-settings.ts";
 import { OutsideReposError } from "./pr-desk.ts";
 import { AlreadyCloningError, CloneError } from "./pulls.ts";
 import { Refusal, notFound } from "./refusal.ts";
 
 const GITHUB = "github.com/";
 
-/** 409 `clone_refused`: the clone did not start, so nothing was done and an Idempotency-Key may be used again. The message names no path. */
-class CloneRefused extends Refusal {
+/** A refusal before anything was done: an Idempotency-Key may be used again. */
+class RefusedFirst extends Refusal {
   readonly refused = true;
+}
+
+/** 409 `clone_refused`: the clone did not start. The message names no path. */
+class CloneRefused extends RefusedFirst {
   constructor(message: string) {
     super(409, "clone_refused", message);
   }
@@ -54,6 +58,8 @@ export interface ProjectsDeps {
   /** Starts a clone of `github.com/owner/name` into the repositories folder; absent, `clone: true` is refused. */
   clone?: (repo: string) => Promise<void>;
   secrets: ProjectSecretsPort;
+  /** Moves the `settings/jira` entry that waits for this repository into its settings, before a person's edit of its `jira` block is laid on them. */
+  absorbJira?: (key: string) => Promise<void>;
   /** Tells the stream a project changed. */
   tell: (message: { type: "project.changed"; id: string }) => void;
 }
@@ -180,14 +186,14 @@ export class Projects {
   /** Links `owner/name`, or clones it when asked and the machine has no checkout; the same project to a second call. */
   async add(input: { repo: string; clone?: boolean | undefined }): Promise<Project> {
     const named = parseRepo(`${GITHUB}${input.repo}`);
-    if (!named) throw new Refusal(400, "invalid_request", "repo must be owner/name on github.com");
+    if (!named) throw new RefusedFirst(400, "invalid_request", "repo must be owner/name on github.com");
     const repo = `${GITHUB}${named.slug.toLowerCase()}`;
     const item = await this.serial(async () => {
       const rows = await this.projectRows();
       return rows.find((row) => typeof row.repo === "string" && row.repo.toLowerCase() === repo) ?? this.make(repo, rows);
     });
     if (input.clone && !(await this.deps.checkoutOf(repo))) {
-      if (!this.deps.clone) throw new Refusal(400, "invalid_request", "this machine has no folder to clone into");
+      if (!this.deps.clone) throw new RefusedFirst(400, "invalid_request", "this machine has no folder to clone into");
       await this.deps.clone(repo).catch((error: unknown) => {
         // A clone under way is the one that was asked for. Anything the machine's folders say is not told: no path leaves through here.
         if (error instanceof AlreadyCloningError) return;
@@ -215,11 +221,20 @@ export class Projects {
 
   async patchSettings(id: string, patch: unknown, rev: number): Promise<ProjectSettingsView> {
     const { key, path } = await this.where(id);
-    const row = path ? (await this.deps.settings.forCheckout(path)).row : await this.deps.settings.get(key);
+    let row = path ? (await this.deps.settings.forCheckout(path)).row : await this.deps.settings.get(key);
+    // The rev is the person's, checked before anything moves.
+    if ((row?.rev ?? 0) !== rev) throw new StaleSettingsError(row);
+    let at = rev;
+    // An edit of the Jira block lands on what the waiting entry says, never under it: the entry moves in first.
+    if (this.deps.absorbJira && isObject(patch) && "jira" in patch) {
+      await this.deps.absorbJira(key);
+      row = path ? (await this.deps.settings.forCheckout(path)).row : await this.deps.settings.get(key);
+      at = row?.rev ?? 0;
+    }
     const merged = mergePatch(row?.values ?? {}, patch);
     const issues = settingsIssues(merged);
     if (issues.length > 0) throw new SettingsInvalidError(issues);
-    const written = await this.deps.settings.write(key, rev, merged, "person");
+    const written = await this.deps.settings.write(key, at, merged, "person");
     return this.settingsView(key, path, written);
   }
 

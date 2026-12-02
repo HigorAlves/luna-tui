@@ -88,7 +88,7 @@ export class NoConfigFileError extends Error {
 export interface ProjectSettingsOptions {
   /** Where the rows are kept; in memory when absent. */
   store?: ProjectSettingsStore;
-  /** A checkout's address (`github.com/owner/name`); absent or null, the checkout is kept under its real path. */
+  /** A checkout's address (`github.com/owner/name`); null when git says it has none (the checkout is kept under its real path); throws when git could not say. */
   addressOf?: (repoPath: string) => Promise<string | null>;
   /** The machine's own checkout of an address: the only folder a first import reads, so a card's work folder is never imported. */
   checkoutOf?: (repo: string) => Promise<string | null>;
@@ -117,6 +117,8 @@ export class ProjectSettings {
   private imported: ((key: string) => Promise<void>) | null = null;
   /** The address each checkout had when git last said it: git failing for a moment never moves a checkout to a `local:` key. */
   private readonly lastAddress = new Map<string, string>();
+  /** A repository found to have no config, or a bad one, a moment ago: the folder looked in and the version of its files then. Looked at again when they change, or after a few seconds. */
+  private readonly looked = new Map<string, { at: number; checkout: string; stamp: string }>();
   /** The version of a config file that did not load, per repository, so a warning is said once per version and the file is not read again until it changes. */
   private readonly badVersion = new Map<string, string>();
   /** Each repository looked at since the machine started, and its row then (null: none). Kept up to date by this service's own writes. */
@@ -138,11 +140,17 @@ export class ProjectSettings {
 
   /** The key of a checkout: its address, else `local:` and its real path. */
   async keyOf(repoPath: string): Promise<string> {
-    const address = (await this.addressOf(repoPath).catch(() => null)) ?? this.lastAddress.get(repoPath) ?? null;
-    if (address) {
-      this.lastAddress.set(repoPath, address);
-      return settingsKey(address);
+    let address: string | null;
+    try {
+      address = await this.addressOf(repoPath);
+      // git said it: an origin that is gone or is not on GitHub any more is the answer, and the old address is forgotten.
+      if (address) this.lastAddress.set(repoPath, address);
+      else this.lastAddress.delete(repoPath);
+    } catch {
+      // git could not say: the last address it did say stands.
+      address = this.lastAddress.get(repoPath) ?? null;
     }
+    if (address) return settingsKey(address);
     return `local:${await realpath(repoPath).catch(() => resolve(repoPath))}`;
   }
 
@@ -219,8 +227,9 @@ export class ProjectSettings {
 
   /** Reads the repository's luna.yaml again, on a person's request, and saves it (`source: imported`). */
   async importFile(key: string, repoPath: string | null): Promise<ProjectSettingsRow> {
-    const read = repoPath ? await configText(join(repoPath, CONFIG_FILE)) : { missing: true as const };
-    if ("missing" in read) throw new NoConfigFileError(key);
+    const file = repoPath ? join(repoPath, CONFIG_FILE) : null;
+    if (!file || (await versionOf(file)) === null) throw new NoConfigFileError(key);
+    const read = await configText(file);
     if ("problem" in read) throw new PolicyParseError(read.problem);
     return this.save(key, valuesOfText(read.text), "imported", this.now().toISOString());
   }
@@ -247,6 +256,9 @@ export class ProjectSettings {
   private async firstSight(key: string, repoPath: string): Promise<ProjectSettingsRow | null> {
     const there = await this.store.get(key);
     if (there) return there;
+    // Nothing changed in the folder looked in a moment ago: no checkout is resolved and no file read again, at every stage and poll.
+    const memo = this.looked.get(key);
+    if (memo && this.now().getTime() - memo.at < LOOKED_MS && (await stampOf(memo.checkout)) === memo.stamp) return null;
     // The machine's own checkout of the address, never the folder that asked (a card's work folder carries a file its agent may have written).
     let checkout = repoPath;
     if (!key.startsWith("local:")) {
@@ -254,24 +266,29 @@ export class ProjectSettings {
       if (own) checkout = own;
       else if (this.workFolder(repoPath)) return null;
     }
+    const remember = async (): Promise<null> => {
+      this.looked.set(key, { at: this.now().getTime(), checkout, stamp: await stampOf(checkout) });
+      return null;
+    };
     // luna.yaml, else the deprecated PIPELINE.md, as the machine read them before.
     let file = join(checkout, CONFIG_FILE);
-    let read = await configText(file);
+    let version = await versionOf(file);
     let legacy = false;
-    if ("missing" in read) {
+    if (version === null) {
       legacy = true;
       file = join(checkout, LEGACY_POLICY_FILE);
-      read = await configText(file);
-      if ("missing" in read) {
+      version = await versionOf(file);
+      if (version === null) {
         this.badVersion.delete(key);
-        return null;
+        return remember();
       }
     }
-    const version = "problem" in read ? `${file}\n${read.problem}` : read.stamp;
+    // A version that did not load is not read again until it changes.
+    if (this.badVersion.get(key) === `${file}\n${version}`) return remember();
+    const read = await configText(file);
     let values: Record<string, unknown> | null = null;
     let why: string | null = "problem" in read ? read.problem : null;
-    if (!("problem" in read)) {
-      if (this.badVersion.get(key) === `${file}\n${read.stamp}`) return null;
+    if ("text" in read) {
       try {
         values = legacy ? checkedValues(settingsOfPolicyFile(read.text)) : valuesOfText(read.text, (message) => this.warn(`${file}: ${message}`));
       } catch (error) {
@@ -279,18 +296,16 @@ export class ProjectSettings {
       }
     }
     if (values === null) {
-      const mark = "problem" in read ? version : `${file}\n${read.stamp}`;
       if (legacy) this.legacyBad.add(key);
-      else this.unreadable.set(key, why!);
-      if (this.badVersion.get(key) !== mark) {
-        this.badVersion.set(key, mark);
-        this.warn(`${file}: ${why}; not imported, the repository runs on the defaults until its settings are set in Luna or the file is fixed`);
-      }
-      return null;
+      else this.unreadable.set(key, why ?? "the file cannot be read");
+      this.badVersion.set(key, `${file}\n${version}`);
+      this.warn(`${file}: ${why}; not imported, the repository runs on the defaults until its settings are set in Luna or the file is fixed`);
+      return remember();
     }
     this.badVersion.delete(key);
     this.unreadable.delete(key);
     this.legacyBad.delete(key);
+    this.looked.delete(key);
     if (legacy) this.warn(`${file}: PIPELINE.md is deprecated; its keys are imported once into this repository's settings, which are set in Luna from now on`);
     const { row, made } = await this.store.create(key, { values, source: legacy ? "pipeline_md" : "imported", importedAt: this.now().toISOString() });
     if (made) console.log(`project settings: imported ${file} for ${key}; the file is not read again`);
@@ -299,18 +314,30 @@ export class ProjectSettings {
   }
 }
 
+/** How long a repository found to have no config, or a bad one, is not looked at again while its files stay as they were. */
+const LOOKED_MS = 5_000;
+
 /** The most a config file may hold, as a proof always read it. */
 const CONFIG_CAP = 256 * 1024;
 
-/** A config file as text and its version, `missing` when it is not there, or the problem with one that is there and cannot be read (a link, too big, not a file). */
-async function configText(file: string): Promise<{ text: string; stamp: string } | { missing: true } | { problem: string }> {
+/** A file's version (mtime and size), null when it is not there. */
+async function versionOf(file: string): Promise<string | null> {
   const info = await stat(file).catch(() => null);
-  if (!info) return { missing: true };
+  return info ? `${info.mtimeMs}:${info.size}` : null;
+}
+
+/** The versions of both config files of a folder, for what was found there to be known again. */
+async function stampOf(checkout: string): Promise<string> {
+  return `${await versionOf(join(checkout, CONFIG_FILE))}|${await versionOf(join(checkout, LEGACY_POLICY_FILE))}`;
+}
+
+/** A config file as text, or the problem with one that is there and cannot be read (a link, too big, not a file). */
+async function configText(file: string): Promise<{ text: string } | { problem: string }> {
   try {
-    return { text: await readRegularFile(file, CONFIG_CAP), stamp: `${info.mtimeMs}:${info.size}` };
+    return { text: await readRegularFile(file, CONFIG_CAP) };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return { problem: /too big|larger|exceeds|cap/i.test(message) ? `the file is too big (over 256 KB)` : "the file is not a regular file the machine can read" };
+    return { problem: /too big|larger|exceeds|cap/i.test(message) ? "the file is too big (over 256 KB)" : "the file is not a regular file the machine can read" };
   }
 }
 
