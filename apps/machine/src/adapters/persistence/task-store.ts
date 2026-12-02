@@ -441,10 +441,14 @@ export class PgTaskStore implements TaskStore {
     if (ids.length === 0) return { tasks: [], approvals: [], verdicts: [], built: [], slices: [], rated: [] };
     const [tasks, approvals, verdicts, built, slices, rated] = (await Promise.all([
       this.db.query("select id, criteria, case when jsonb_typeof(evidence) = 'object' then evidence->>'commitSha' end as sha, case when jsonb_typeof(evidence) = 'object' then jsonb_array_length(coalesce(evidence->'media', '[]'::jsonb)) end as media from tasks where id = any($1::uuid[])", [ids]),
-      // Only what the plan and test views read of a gate, so a gate's whole conversation is not carried for every card.
+      // The latest plan gate, the latest test-check gate and the latest gate that holds cases, per task (the three the plan and test views pick), and only what they read of each.
       this.db.query(
-        `select task_id as "taskId", kind, jsonb_strip_nulls(jsonb_build_object('brief', requested->'brief', 'outcome', requested->'outcome', 'criteria', requested->'criteria', 'cases', requested->'cases', 'slices', requested->'slices', 'plan', jsonb_build_object('steps', requested->'plan'->'steps'))) as requested
-         from approvals where task_id = any($1::uuid[]) and kind in ('awaiting_approval', 'awaiting_test_check') order by task_id, created_at, id`,
+        `select task_id as "taskId", id, kind, created_at as "createdAt", jsonb_strip_nulls(jsonb_build_object('brief', requested->'brief', 'outcome', requested->'outcome', 'criteria', requested->'criteria', 'cases', requested->'cases', 'slices', requested->'slices', 'plan', jsonb_build_object('steps', requested->'plan'->'steps'))) as requested
+         from approvals where id in (
+           (select distinct on (task_id) id from approvals where task_id = any($1::uuid[]) and kind = 'awaiting_approval' and requested->>'outcome' is null and jsonb_typeof(requested->'brief') = 'string' order by task_id, created_at desc, id desc)
+           union (select distinct on (task_id) id from approvals where task_id = any($1::uuid[]) and kind = 'awaiting_test_check' order by task_id, created_at desc, id desc)
+           union (select distinct on (task_id) id from approvals where task_id = any($1::uuid[]) and kind = 'awaiting_approval' and jsonb_typeof(requested->'cases') = 'array' order by task_id, created_at desc, id desc))
+         order by task_id, created_at, id`,
         [ids],
       ),
       this.db.query(
@@ -453,11 +457,10 @@ export class PgTaskStore implements TaskStore {
         [ids],
       ),
       this.db.query("select distinct r.task_id as id from stage_runs r join tasks t on t.id = r.task_id where r.task_id = any($1::uuid[]) and r.stage = 'implementing' and t.route = 'feature'", [ids]),
+      // The ui-designer's slices are the helper's, not Build's progress (as the Build report counts them). The plan gate's time bound is applied in `cardFactsOf`.
       this.db.query(
-        `select e.task_id as "taskId", e.kind, e.payload->>'id' as slice, e.payload->>'title' as title from events e
-         where e.task_id = any($1::uuid[]) and e.kind in ('stage.slice.red', 'stage.slice.green', 'stage.slice.committed')
-           and e.at >= (select max(a.created_at) from approvals a where a.task_id = e.task_id and a.kind = 'awaiting_approval' and a.requested->>'outcome' is null and jsonb_typeof(a.requested->'brief') = 'string')
-         order by e.id`,
+        `select task_id as "taskId", kind, payload->>'id' as slice, payload->>'title' as title, at from events
+         where task_id = any($1::uuid[]) and kind in ('stage.slice.red', 'stage.slice.green', 'stage.slice.committed') and payload->>'by' is distinct from 'ui-designer' order by id`,
         [ids],
       ),
       this.db.query("select distinct task_id as \"taskId\", payload->>'sha' as sha from events where task_id = any($1::uuid[]) and kind = 'evidence.feedback' and payload->>'sha' is not null", [ids]),

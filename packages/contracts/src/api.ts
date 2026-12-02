@@ -451,7 +451,7 @@ export interface Task extends CardFields, PlanFields {
   criteriaTotal: number;
   /** Build while it runs or after it last ran: the plan's slices committed, of the plan's steps, and the slice it is on; null before a Build run, or without a plan. */
   buildPhase: BuildPhase | null;
-  /** The latest Evidence Pack in short: its media, and whether the person gave feedback on that very pack (`POST /tasks/{id}/evidence/feedback`, the only record of it); null without a pack. `evidence` keeps the whole pack. */
+  /** The latest Evidence Pack in short: its media, and whether the person rated that very pack (`POST /tasks/{id}/evidence/feedback`, the only record of it; `seen` is the card's tick, not a read receipt); null without a pack. `evidence` keeps the whole pack. */
   evidenceSummary: EvidenceSummary | null;
   /** The repository as `host/owner/name`; null when the machine does not know it by one. */
   repo: string | null;
@@ -497,6 +497,7 @@ export interface BuildPhase {
 
 export interface EvidenceSummary {
   count: number;
+  /** The person rated this pack (the card's tick). */
   seen: boolean;
 }
 

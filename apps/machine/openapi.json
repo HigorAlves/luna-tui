@@ -7799,7 +7799,7 @@
               },
               "seen": {
                 "type": "boolean",
-                "description": "The person gave feedback on this very pack (`POST /tasks/{id}/evidence/feedback` is the only record of it)"
+                "description": "The person rated this very pack (`POST /tasks/{id}/evidence/feedback` is the only record of it); the card's tick, not a read receipt"
               }
             },
             "required": [
