@@ -12,7 +12,7 @@ import { DEFAULT_POLICY, type Policy } from "../../domain/policy.ts";
 import type { PrNode } from "../../domain/pull-request.ts";
 import { type Given, fakeGitHub } from "../../test/github.ts";
 import { Fence } from "../fence.ts";
-import { GitHubError, type GitHub } from "../github.ts";
+import { GitHubError, NoAccountError, type GitHub } from "../github.ts";
 import type { GitExec } from "../../adapters/git/worktree.ts";
 import type { StageContext } from "../ports.ts";
 import { emptyCursor, loadCursor, saveCursor } from "../ship-cursor.ts";
@@ -2108,6 +2108,23 @@ describe("the watch, stopped during a poll (another account, or turned off)", ()
     expect(calls(run.github, "replyToThread").map((c) => c[2])).toEqual(["T1", "T2"]);
   });
 
+  it("between a fix's push and its reply (another account was chosen): the reply is not posted in that poll", async () => {
+    const fence = new Fence();
+    const w = loopWorld({ choices: { comment_intent: "change_request" } });
+    const exec = w.loop.exec!;
+    let pushed = 0;
+    w.loop = { ...w.loop, exec: (async (...call: Parameters<typeof exec>) => {
+      const out = await exec(...call);
+      if (call[1].includes("push") && ++pushed === 1) fence.renew();
+      return out;
+    }) as typeof exec };
+    const repliedAt: number[] = [];
+    const watch = review(w, { ...activity, replyToThread: async () => void repliedAt.push(watch.slept.length), resolveThread: async () => void repliedAt.push(watch.slept.length) }, [], { fence });
+    await watch.run();
+    expect(pushed).toBeGreaterThan(0);
+    expect(repliedAt.filter((slept) => slept === 0)).toEqual([]);
+  });
+
   it("before a flaky job is re-run: none is, and the next poll spends the one re-run the repository allows", async () => {
     const fence = new Fence();
     let first = true;
@@ -2128,5 +2145,76 @@ describe("the watch, stopped during a poll (another account, or turned off)", ()
     expect(await watch.run()).toMatchObject({ outcome: "pass" });
     expect(sleptAt).toEqual([1]);
     expect((await loadCursor(stateDir, "t1"))!.ciReruns).toBe(1);
+  });
+});
+
+describe("who the machine is, when it cannot be read", () => {
+  it.each(["Bad credentials (401)", "the store is locked"])("leaves every comment unread and stops as the environment's (%s): nothing is judged, posted or dropped", async (said) => {
+    const world = loopWorld();
+    const { run, github } = review(world, { selfLogins: async () => Promise.reject(new GitHubError(said, 401)) });
+    const result = await run();
+    expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, reason: expect.stringContaining("who the machine's GitHub accounts are") } });
+    expect(String(result.detail?.reason)).toContain(said.slice(0, 15));
+    expect(world.decide).not.toHaveBeenCalled();
+    expect([...calls(github, "replyToThread"), ...calls(github, "commentOnIssue")]).toEqual([]);
+    expect((await loadCursor(stateDir, "t1"))?.seen ?? []).toEqual([]);
+  });
+
+  it("asks again at each poll: an account added during the watch is the machine's own from the next poll on", async () => {
+    let logins = ["me"];
+    let polls = 0;
+    const world = loopWorld({ choices: { event_class: "noise" } });
+    const act = (n: number, actor: string) => commentAct({ id: `review_comment:${n}`, actor, at: `2026-11-04T12:0${n}:00Z` });
+    const { run } = review(world, {
+      selfLogins: async () => logins,
+      prMerged: async () => (++polls < 4 ? open : merged),
+      prActivity: async () => (polls === 1 ? [act(1, "bo")] : ((logins = ["me", "me-at-work"]), [act(1, "bo"), act(2, "Me-At-Work")])),
+    });
+    await run();
+    expect(world.decide.mock.calls.filter((c) => c[0] === "event_class").map((c) => (c[1] as { event: { actor: string } }).event.actor)).toEqual(["bo"]);
+  });
+
+  it("reads them once it is known again", async () => {
+    let down = true;
+    const first = review(loopWorld(), { selfLogins: async () => (down ? Promise.reject(new GitHubError("Bad credentials", 401)) : ["me"]) });
+    await first.run();
+    down = false;
+    const world = loopWorld();
+    const again = review(world, {});
+    expect(await again.run()).toMatchObject({ outcome: "pass" });
+    expect(world.decide).toHaveBeenCalled();
+  });
+});
+
+describe("no account chosen for the repository during the watch", () => {
+  it.each([["as the thread is read", { prThreads: async () => Promise.reject(new NoAccountError("no GitHub account is chosen for o/a")) }], ["as the answer is posted", { replyToThread: async () => Promise.reject(new NoAccountError("no GitHub account is chosen for o/a")) }]] as Array<[string, Partial<Given>]>)("%s: the comment stays unread with the reason on the card, and is answered once one is chosen", async (_name, failing) => {
+    const asked = (pack: string) => (pack === "event_class" ? { event: { choice: "comment", confidence: 0.95 } } : { intent: { choice: "question", confidence: 0.9 } });
+    const world = { ...loopWorld(), runPack: vi.fn(async () => ({ outcome: "pass" as const, detail: { answer: { reply: "Yes.", resolves: false, confidence: 0.9 } } })) };
+    world.loop = { ...world.loop, decide: (async (pack: string) => asked(pack)) as never, runPack: world.runPack as never };
+    const said: number[] = [];
+    let chosen = false;
+    let polls = 0;
+    const only = Object.keys(failing)[0] as keyof Given;
+    const run = review(world as never, {
+      prActivity: async () => [commentAct()],
+      prMerged: async () => (++polls < 4 ? ((chosen = polls > 1), open) : merged),
+      replyToThread: async () => void said.push(polls),
+      [only]: async (...args: unknown[]) => (chosen ? (only === "replyToThread" ? void said.push(polls) : [threadOf()]) : (failing[only] as (...a: unknown[]) => Promise<unknown>)(...args)),
+    } as Partial<Given>);
+    expect(await run.run()).toMatchObject({ outcome: "pass" });
+    expect(said).toEqual([2]);
+    expect(run.notes.some((n) => /no GitHub account is chosen for o\/a/.test(n))).toBe(true);
+    expect((await loadCursor(stateDir, "t1"))!.seen).toEqual(["review_comment:1"]);
+  });
+});
+
+describe("a fix whose push git was refused an account for", () => {
+  it("stops as the environment's, with the reason, and says nothing on the PR", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request" } });
+    const exec = world.loop.exec!;
+    world.loop = { ...world.loop, exec: (async (...call: Parameters<typeof exec>) => (call[1].includes("push") ? { code: 128, stdout: "", stderr: "luna: no GitHub account is chosen for o/a: choose one for it or for o\nfatal: credential helper '!node x' told us to quit" } : exec(...call))) as typeof exec };
+    const { run, github } = review(world);
+    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, reason: expect.stringContaining("no GitHub account is chosen") } });
+    expect(calls(github, "replyToThread")).toEqual([]);
   });
 });

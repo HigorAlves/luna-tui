@@ -21,6 +21,8 @@ export interface ServiceCredential {
   cloudId: string | null;
   expiresAt: string | null;
   identity: CredentialIdentity | null;
+  /** Who held the id before its secret was replaced, until the new one is known: another user under the same id is said. */
+  formerIdentity?: CredentialIdentity | null;
   scopes: string[] | null;
   problem: CredentialProblem | null;
   createdAt: string | null;
@@ -107,8 +109,10 @@ export interface ServiceCredentialsOptions {
   now?: () => Date;
 }
 
-type Listener = (change: { id: string; kind: CredentialKind }) => void | Promise<void>;
+/** `identityChanged`: the id holds another user's secret than before, so what was chosen for it was chosen for somebody else. */
+type Listener = (change: { id: string; kind: CredentialKind; identityChanged?: true }) => void | Promise<void>;
 
+const ENV_GITHUB = "env-github";
 const FALLBACK_IDS = (kind: CredentialKind): string[] => [`env-${kind}`, `file-${kind}`];
 
 export class ServiceCredentials {
@@ -118,6 +122,8 @@ export class ServiceCredentials {
   private readonly listeners = new Set<Listener>();
   /** Every secret this process has held: one that was replaced or deleted may still be in a log's text. */
   private readonly known = new Map<string, string>();
+  /** The ids found to hold another user than before, to be told with their change. */
+  private readonly otherUser = new Set<string>();
   /** Being asked about now. */
   private readonly filling = new Set<ServiceCredential>();
   private readonly now: () => Date;
@@ -139,11 +145,12 @@ export class ServiceCredentials {
     return () => this.listeners.delete(listener);
   }
 
-  /** The stored ones by age, then the environment's, then the legacy files': of each kind only the first source that has any. */
+  /** The stored ones by age, then the environment's, then the legacy files'. Of Jira and Slack only the first source that has any; GitHub's of the environment is
+   *  one more account and stays beside the stored ones, until its own PUT or its own delete: a first stored account would otherwise take every repository over. */
   all(): ServiceCredential[] {
     const stored = [...this.stored.values()].sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id));
     const kinds = new Set(stored.map((credential) => credential.kind));
-    const rest = [...this.given.values()].filter((credential) => !kinds.has(credential.kind) && !this.buried.has(credential.id));
+    const rest = [...this.given.values()].filter((credential) => !this.stored.has(credential.id) && !this.buried.has(credential.id) && (!kinds.has(credential.kind) || credential.id === ENV_GITHUB));
     return [...stored, ...rest.filter((c) => c.source === "env"), ...rest.filter((c) => c.source === "file")];
   }
 
@@ -158,6 +165,11 @@ export class ServiceCredentials {
 
   primary(kind: CredentialKind): ServiceCredential | null {
     return this.active(kind)[0] ?? null;
+  }
+
+  /** Whether a credential of the kind was deleted and stays so (its tombstone). */
+  deleted(kind: CredentialKind): boolean {
+    return FALLBACK_IDS(kind).some((id) => this.buried.has(id));
   }
 
   /** Every secret known, for the redactor. */
@@ -192,7 +204,9 @@ export class ServiceCredentials {
       // The tombstones come first: a stop between the two leaves the credential stored and in use, and the environment out of its place either way. They
       // are written though the environment gives nothing now: it may tomorrow.
       const another = [...this.stored.values()].some((other) => other.kind === credential.kind && other.id !== id);
-      for (const fixed of FALLBACK_IDS(credential.kind)) if (fixed === id || (!another && !this.buried.has(fixed))) this.bury(fixed);
+      // The environment's GitHub account was in use beside this one: it takes nobody's place, and its own delete is what ends it.
+      const beside = (fixed: string) => fixed === ENV_GITHUB && this.given.has(fixed);
+      for (const fixed of FALLBACK_IDS(credential.kind)) if (fixed === id || (!another && !this.buried.has(fixed) && !beside(fixed))) this.bury(fixed);
       this.options.store.remove(id);
       this.stored.delete(id);
       return [credential, undefined];
@@ -216,11 +230,16 @@ export class ServiceCredentials {
     return { ok: true, identity: found.identity, scopes: found.scopes, expiresAt: found.expiresAt ?? credential.expiresAt };
   }
 
-  /** Asks who the credential to use belongs to, when nobody has: once for a secret, unless the service could not be reached, and then `again` is worth a try
-   *  later and nothing is kept of it. Never throws. */
+  /** Asks who the credentials in use belong to, when nobody has: every GitHub account, since what one of them writes is the machine's own, and the first of
+   *  another kind. Once for a secret, unless the service could not be reached, and then `again` is worth a try later and nothing is kept of it. Never throws. */
   async fill(kind: CredentialKind): Promise<"done" | "again"> {
-    const credential = this.primary(kind);
-    if (!credential || credential.identity !== null || credential.problem !== null || this.filling.has(credential)) return "done";
+    const used = kind === "github" ? this.active(kind) : this.active(kind).slice(0, 1);
+    const said = await Promise.all(used.map((credential) => this.fillOne(credential)));
+    return said.includes("again") ? "again" : "done";
+  }
+
+  private async fillOne(credential: ServiceCredential): Promise<"done" | "again"> {
+    if (credential.identity !== null || credential.problem !== null || this.filling.has(credential)) return "done";
     this.filling.add(credential);
     try {
       const found = await this.options.identify(credential).catch((error: unknown) => problemOf(error, (text) => this.redact(text)));
@@ -248,13 +267,20 @@ export class ServiceCredentials {
 
   /** Keeps what a service said of a credential; the sentence to answer when another one has that identity, else null. */
   private learned(credential: ServiceCredential, found: Awaited<ReturnType<Identify>>): string | null {
-    const taken = this.takenBy(credential, found.identity);
+    let taken = this.takenBy(credential, found.identity);
+    // A stored account of the environment's own user is that user: the stored one is theirs to change, so it has the identity and the two are not two to choose from.
+    if (taken?.id === ENV_GITHUB && taken.source === "env" && credential.source === "store") {
+      this.write(taken, { identity: null, problem: { code: "identity_taken", message: `the credential ${credential.id} has this account` } });
+      taken = null;
+    }
     if (taken) {
       const message = `the credential ${taken.id} already has this ${credential.kind === "github" ? "account" : credential.kind === "jira" ? "site" : "workspace"}`;
       this.write(credential, { identity: null, problem: { code: "identity_taken", message } });
       return message;
     }
-    this.write(credential, { identity: found.identity, scopes: found.scopes, problem: null, ...(found.expiresAt ? { expiresAt: found.expiresAt } : {}) });
+    const former = this.find(credential.id)?.formerIdentity ?? null;
+    if (former && identityKey(credential.kind, former) !== identityKey(credential.kind, found.identity)) this.otherUser.add(credential.id);
+    this.write(credential, { identity: found.identity, scopes: found.scopes, problem: null, formerIdentity: null, ...(found.expiresAt ? { expiresAt: found.expiresAt } : {}) });
     return null;
   }
 
@@ -268,7 +294,7 @@ export class ServiceCredentials {
   }
 
   /** What was learned about a credential, unless its secret or its host is another by now. */
-  private write(credential: ServiceCredential, patch: Partial<Pick<ServiceCredential, "identity" | "scopes" | "problem" | "expiresAt">>): void {
+  private write(credential: ServiceCredential, patch: Partial<Pick<ServiceCredential, "identity" | "scopes" | "problem" | "expiresAt" | "formerIdentity">>): void {
     const now = this.find(credential.id);
     if (!now || now.host !== credential.host || mainSecret(now) !== mainSecret(credential)) return;
     const next = { ...now, ...patch };
@@ -302,9 +328,10 @@ export class ServiceCredentials {
   }
 
   private async tell(credential: ServiceCredential): Promise<void> {
+    const other = this.otherUser.delete(credential.id);
     for (const listener of this.listeners) {
       try {
-        await listener({ id: credential.id, kind: credential.kind });
+        await listener({ id: credential.id, kind: credential.kind, ...(other ? { identityChanged: true as const } : {}) });
       } catch (error) {
         console.error(`credentials: a listener failed on ${credential.kind}`, error instanceof Error ? this.redact(error.message) : "");
       }
@@ -352,6 +379,7 @@ function merged(before: ServiceCredential, input: CredentialInput | CredentialRe
   }
   // Another secret, host or account: what was known about the old one says nothing of it.
   if (main !== undefined || hostMoved || before.email !== next.email || before.cloudId !== next.cloudId) {
+    next.formerIdentity = before.identity ?? before.formerIdentity ?? null;
     next.identity = null;
     next.scopes = null;
     next.problem = null;

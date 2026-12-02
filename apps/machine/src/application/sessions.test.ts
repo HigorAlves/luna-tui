@@ -18,14 +18,19 @@ let events: string[];
 let started: number;
 let noCheckout: boolean;
 let sessions: Sessions;
+let others: TaskRow[];
 
 beforeEach(() => {
   row = { id: "t1", state: "draft", route: "feature", retries: { ...NO_RETRIES }, resumeTo: null, queued: false, session: null, handoff: null, execution: "pipeline", card: { startWhenReady: true, dependsOn: ["x"] } } as unknown as TaskRow;
   events = [];
   started = 0;
   noCheckout = false;
+  others = [];
   const keys = new Set<string>();
-  const tx = { noteSessionReport: async (_t: string, session: string, key: string) => !keys.has(`${session}/${key}`) && !!keys.add(`${session}/${key}`) } as unknown as TaskTx;
+  const tx = {
+    noteSessionReport: async (_t: string, session: string, key: string) => !keys.has(`${session}/${key}`) && !!keys.add(`${session}/${key}`),
+    sessionPrHolder: async (pr: { repo: string; number: number }, except: string) => others.find((t) => t.id !== except && t.state === "in_session" && t.session?.pr?.repo.toLowerCase() === pr.repo.toLowerCase() && t.session.pr.number === pr.number)?.id ?? null,
+  } as unknown as TaskTx;
   sessions = new Sessions(
     {
       get: async () => row,
@@ -55,7 +60,7 @@ beforeEach(() => {
       },
     },
     () => new Date("2026-12-01T12:00:00Z"),
-    { facts: async () => ({ state: "open", head: "luna/14", headRepo: "acme/app" }), repoOf: async () => "github.com/acme/app" },
+    { facts: async () => ({ state: "open", head: "luna/14", headRepo: "acme/app" }), repoOf: async () => "github.com/acme/app", held: async () => others },
   );
 });
 
@@ -113,6 +118,13 @@ describe("report", () => {
     await sessions.report("t1", { sessionId: A, reportKey: "3", branch: "luna/14", pr: { repo: "github.com/acme/app", number: 13 } });
     expect(row.session!.pr!.state).toBe("open");
     expect(events.filter((e) => e === "session.pr_opened")).toHaveLength(2);
+  });
+
+  it("refuses a pull request another ticket's session holds, whatever the case of its name", async () => {
+    others = [{ id: "t2", state: "in_session", session: { sessionId: B, pr: { repo: "github.com/Acme/app", number: 12, state: "open" } } } as unknown as TaskRow, { id: "t3", state: "closed", session: { pr: { repo: "github.com/acme/app", number: 13, state: "merged" } } } as unknown as TaskRow];
+    await expect(sessions.report("t1", { sessionId: A, reportKey: "1", branch: "luna/14", pr: { repo: "github.com/acme/app", number: 12 } })).rejects.toMatchObject({ code: "pr_mismatch", message: expect.stringMatching(/another ticket/) });
+    await sessions.report("t1", { sessionId: A, reportKey: "2", branch: "luna/14", pr: { repo: "github.com/acme/app", number: 13 } });
+    expect(row.session!.pr!.number).toBe(13);
   });
 
   it("is refused to another session, and after the session ended", async () => {

@@ -35,7 +35,11 @@ Jev is the decision model behind `triage_signals`. It is opt-in and metered, unl
 
 `POST /settings/credentials` stores a GitHub, Jira or Slack credential. The machine uses it at once, with no restart. No answer, log line or event contains a secret.
 
-- A stored credential of a kind blocks the environment's credential of that kind. It does so with or without a secret.
+- A stored Jira or Slack credential blocks the environment's credential of that kind. It does so with or without a secret.
+- The environment's GitHub account (`env-github`) stays beside the stored accounts. Only a PUT or a DELETE on `env-github` ends it.
+- With more than one GitHub account, a person chooses an account for each repository or for its owner. Without a choice the machine refuses a write with `no_account`. A card that needs the account stops with that reason. It goes on after the choice.
+- Two credentials of one GitHub user are one account. The stored credential has the identity.
+- A new token under an account's id puts its choices on hold until GitHub says whose the token is. Meanwhile a write for those repositories is refused with `no_account` and the reason. If the token is another user's, the choices are cleared; a person chooses again.
 - The environment comes before a legacy file.
 - A deleted credential leaves a tombstone. The environment never takes its place.
 - The machine sends a secret only to the hosts of its kind, over https. It never follows a redirect with a secret.
@@ -43,7 +47,13 @@ Jev is the decision model behind `triage_signals`. It is opt-in and metered, unl
 - A new Slack user token drops the app token and the bot token. Send them again in the same request to keep them.
 - These routes answer 401 `token_required` on a machine with no API token.
 
-Until the git credential helper uses the store, git pushes with `GH_TOKEN`. `/health` has a note when the two hold different tokens. The note does not change its status.
+Git asks the machine for github.com credentials, through its credential helper. The machine answers with the token of the account the repository uses (its choice, the owner's default, or the only account). With no account for the repository it tells git to stop, with the reason. Git never falls back to another helper or to a login of yours.
+
+- Under compose this is always so.
+- On a host (`pnpm dev`), it is so while the machine has any GitHub credential, or a deleted one's tombstone. With neither, git uses your own credentials.
+- It stays so until the runs under way have stopped, at shutdown.
+
+Before a push the machine checks the remote. A GitHub ssh remote (`git@github.com:` or `ssh://git@github.com/`) is rewritten to https first. The result must be `https://github.com/<owner>/<name>` with no user in it, and no other push URL. Any other remote is refused, as is one the checkout's own settings would send elsewhere. The push sends no extra header and follows no redirect: a repository that moved stops the card with "repository moved".
 
 Under compose the store is the Docker volume `credentials`. Only the machine container mounts it. `make down` and `pnpm stop` keep it. `docker compose down -v` and a volume prune delete it.
 

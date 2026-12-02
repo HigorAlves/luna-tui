@@ -43,6 +43,13 @@ afterAll(() => {
 function world() {
   const calls: Array<{ host: string; path: string; authorization: string }> = [];
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  // Each token is a user of its own.
+  const users = new Map<string, number>();
+  const userOf = (authorization: string) => {
+    if (!users.has(authorization)) users.set(authorization, 7 + users.size);
+    const id = users.get(authorization)!;
+    return { id, login: id === 7 ? "ada" : `user${id}` };
+  };
   const doFetch = (async (input: string, init: RequestInit = {}) => {
     const url = new URL(input);
     calls.push({ host: url.host, path: url.pathname, authorization: new Headers(init.headers).get("authorization") ?? "" });
@@ -50,11 +57,11 @@ function world() {
     if (url.host === "slack.com") return json({ ok: true, user_id: "U1", user: "ada", ...(new Headers(init.headers).get("authorization")?.includes("second") ? { team_id: "T2", team: "Beta" } : new Headers(init.headers).get("authorization")?.includes("third") ? { team_id: "T3", team: "Gamma" } : { team_id: "T1", team: "Acme" }), channels: [], usergroups: [], messages: { matches: [] } });
     if (url.host.endsWith("atlassian.net")) return json({ accountId: "a1", displayName: "Ada", timeZone: null, issues: [] });
     if (url.pathname === "/graphql" && String(init.body).includes("pullRequest(")) return json({ data: { repository: { pullRequest: { number: 7, headRefName: "luna/login", headRepository: { nameWithOwner: "acme/web" }, commits: { nodes: [] }, reviewThreads: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } }, reviewRequests: { nodes: [] } } } } });
-    if (/\/repos\/acme\/web\/pulls\/7$/.test(url.pathname)) return json({ number: 7, state: "open", merged: false, merged_at: null, merge_commit_sha: null });
+    if (/\/repos\/acme\/web\/pulls\/[78]$/.test(url.pathname)) return json({ number: Number(url.pathname.slice(-1)), state: "open", merged: false, merged_at: null, merge_commit_sha: null });
     if (url.pathname === "/graphql") return json({ data: { viewer: { login: "ada", organizations: { nodes: [] } }, search: { nodes: [], issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } });
     if (/\/commits\/.*\/check-runs$/.test(url.pathname)) return json({ total_count: 1, check_runs: [{ name: "test", status: "completed", conclusion: "success", html_url: "https://github.com/acme/web/runs/1" }] });
     if (/\/commits\/.*\/status$/.test(url.pathname)) return json({ state: "success", statuses: [] });
-    return json(url.pathname === "/user" ? { id: 7, login: "ada" } : url.pathname.startsWith("/search") ? { total_count: 0, incomplete_results: false, items: [] } : []);
+    return json(url.pathname === "/user" ? userOf(new Headers(init.headers).get("authorization") ?? "") : url.pathname.startsWith("/search") ? { total_count: 0, incomplete_results: false, items: [] } : []);
   }) as unknown as typeof fetch;
   return { calls, doFetch };
 }
@@ -196,8 +203,8 @@ describe("the machine", () => {
   it("pushes with the account the API uses, stored under the environment's id or with none in the environment, and says nothing else of it", async () => {
     const led = () => Object.values(process.env).some((value) => value?.includes("credential-helper.mjs"));
     const first = await machine({ GITHUB_TOKEN: OLD });
-    // The environment's own account: on a host git keeps the person's credentials.
-    expect(led()).toBe(false);
+    // Any GitHub account of the machine's: git asks the machine, never the person's own login, which knows one account and would push as it.
+    expect(led()).toBe(true);
     await first.call("PUT", "/settings/credentials/env-github", { kind: "github", host: "github.com", token: NEW });
     expect(led()).toBe(true);
     expect((await first.call("GET", "/health")).text).not.toMatch(/git pushes with/);
@@ -292,6 +299,22 @@ describe("the machine", () => {
   });
 });
 
+describe("git's credentials when the machine stops", () => {
+  it("are answered while the runs under way stop, and only then put away", async () => {
+    const { m, stop } = await machine({ GITHUB_TOKEN: OLD });
+    const seen: boolean[] = [];
+    const shutdown = m.pipeline.shutdown.bind(m.pipeline);
+    m.pipeline.shutdown = async () => {
+      seen.push(Boolean(process.env.LUNA_GIT_CREDENTIAL_SOCKET));
+      await shutdown();
+      seen.push(Boolean(process.env.LUNA_GIT_CREDENTIAL_SOCKET));
+    };
+    await stop();
+    expect(seen).toEqual([true, true]);
+    expect(process.env.LUNA_GIT_CREDENTIAL_SOCKET).toBeUndefined();
+  });
+});
+
 describe("the ceiling in money a ticket has", () => {
   it("is on what the stream says of it and on what an area answers with", async () => {
     const { m } = await machine({ MACHINE_TASK_BUDGET_USD: "40" });
@@ -355,7 +378,7 @@ describe("the GitHub accounts", () => {
     expect(calls.findLast((c) => c.path.startsWith("/repos/acme/web/issues/7"))?.authorization).toContain(OLD);
     const ids: string[] = [];
     for (const token of [NEW, "ghp_third0123456789abcdef"]) ids.push(((await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token })).body as unknown as { id: string }).id);
-    expect((await call("GET", "/github/accounts")).body).toMatchObject({ accounts: [{ id: ids[0] }, { id: ids[1] }] });
+    expect((await call("GET", "/github/accounts")).body).toMatchObject({ accounts: [{ id: ids[0] }, { id: ids[1] }, { id: "env-github" }] });
     // Two, and none chosen: not a guess. The core route of another area says the same.
     expect(await call("POST", PR, body, key("b"))).toMatchObject({ status: 409, body: { error: "no_account" } });
     expect(await call("POST", "/github/prs/acme/web/7/ready")).toMatchObject({ status: 409, body: { error: "no_account" } });
@@ -371,6 +394,20 @@ describe("the GitHub accounts", () => {
     expect(process.env.LUNA_GIT_CREDENTIAL_SOCKET).toBeTruthy();
     expect(Object.values(process.env).some((value) => value?.includes("credential-helper.mjs"))).toBe(true);
     expect(JSON.stringify(process.env)).not.toContain(NEW);
+  });
+
+  it("stop every pass that writes when another account is chosen, as another credential does: no pass goes on as two accounts", async () => {
+    const { m, call } = await machine({ GITHUB_TOKEN: OLD });
+    await call("POST", "/settings/credentials", { kind: "github", host: "github.com", token: NEW });
+    for (const [path, account] of [["owners/github.com/acme", "env-github"], ["repos/github.com/acme/web", "env-github"], ["repos/github.com/acme/web", null]] as const) {
+      const passes = [m.githubFence.pass(), m.prWatch.fence.pass(), m.pulls.fence.pass(), m.replies.fence.pass()];
+      expect(await call("PUT", `/github/accounts/${path}`, { account })).toMatchObject({ status: 200 });
+      expect(passes.map((pass) => pass.ended), path).toEqual([true, true, true, true]);
+    }
+    // One that is refused changes nothing.
+    const pass = m.githubFence.pass();
+    expect((await call("PUT", "/github/accounts/owners/github.com/acme", { account: "nobody" })).status).toBe(404);
+    expect(pass.ended).toBe(false);
   });
 
   it("stop the watches' passes when one changes, and not when an area goes off: they belong to a run under way", async () => {
@@ -445,7 +482,7 @@ describe("a card and the switches", () => {
       const { id } = await m.pipeline.createTask({ title: "Login", repo: "github.com/acme/web", source: { kind: "luna", by: "person" } });
       const sessionId = crypto.randomUUID();
       expect((await call("POST", `/tasks/${id}/session`, { sessionId, agent: "codex", client: "notch" })).status).toBe(201);
-      const open = () => call("PATCH", `/tasks/${id}/session`, { sessionId, reportKey: crypto.randomUUID(), branch: "luna/login", pr: { repo: "github.com/acme/web", number: 7, state: "open" } });
+      const open = () => call("PATCH", `/tasks/${id}/session`, { sessionId, reportKey: crypto.randomUUID(), branch: "luna/login", pr: { repo: "github.com/acme/web", number: pr ? 7 : 8, state: "open" } });
       if (pr) expect((await open()).status).toBe(200);
       return { id, open };
     };
@@ -457,7 +494,8 @@ describe("a card and the switches", () => {
     await off(m, call, "tickets");
     // One whose PR comes while it is off says so too.
     expect(await notes(m, bare.id)).toEqual([]);
-    await bare.open();
+    // Its own pull request: one another session holds is refused (M6).
+    expect((await bare.open()).status).toBe(200);
     await vi.waitFor(async () => expect(await notes(m, bare.id)).toHaveLength(1));
     expect(await notes(m, held.id)).toHaveLength(1);
     await off(m, call, "github", true);

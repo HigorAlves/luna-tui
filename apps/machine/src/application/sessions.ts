@@ -36,7 +36,7 @@ export class Sessions {
   constructor(
     private readonly pipeline: Pick<Pipeline, "get" | "sessionEvent" | "sessionReport" | "requireCheckout" | "startHandedOff">,
     private readonly now: () => Date = () => new Date(),
-    private readonly prs: { facts: SessionPrReader["facts"]; repoOf: (task: TaskRow) => Promise<string | null> } | null = null,
+    private readonly prs: { facts: SessionPrReader["facts"]; repoOf: (task: TaskRow) => Promise<string | null>; /** The tickets sessions hold now. */ held?: () => Promise<TaskRow[]> } | null = null,
   ) {}
 
   /** A session takes a draft. The same session again changes nothing. */
@@ -84,6 +84,11 @@ export class Sessions {
       if (said.branch !== undefined && session.pr && pr !== null && samePr(session.pr, pr ?? session.pr) && said.branch !== (session.branch ?? null)) throw wrongPr(`the branch is ${session.branch ?? "not known"}, as its pull request's is`);
       // What was read above is of this branch and of no other pull request than the one held then.
       if (pr && !samePr(session.pr, pr) && (said.branch ?? session.branch ?? null) !== (said.branch ?? holding.branch ?? null)) throw wrongPr("the branch changed meanwhile: report again");
+      // Under the lock as well as before it: another ticket's session may have named it since, its own lock not this one.
+      if (pr && !samePr(session.pr, pr)) {
+        const other = await tx.sessionPrHolder(pr, id);
+        if (other) throw wrongPr(`${pr.repo}#${pr.number} is another ticket's (${other.slice(0, 8)}), whose session holds it`);
+      }
       if (!(await tx.noteSessionReport(id, sessionId, reportKey))) return null;
       const given = Object.fromEntries(Object.entries(said).filter(([, value]) => value !== undefined));
       const same = pr && samePr(session.pr, pr);
@@ -111,6 +116,9 @@ export class Sessions {
     if (facts.state !== "open") throw wrongPr(`${pr.repo}#${pr.number} is ${facts.state}`);
     const own = facts.headRepo !== null && repo.toLowerCase().endsWith(`/${facts.headRepo.toLowerCase()}`) && repo.split("/").length === 3;
     if (facts.head !== branch || !own) throw wrongPr(`${pr.repo}#${pr.number} is not of the branch ${branch}`);
+    // One pull request is one ticket's: another's merge would close this one too.
+    const other = (await this.prs.held?.())?.find((t) => t.id !== task.id && t.state === "in_session" && samePr(t.session?.pr ?? null, pr));
+    if (other) throw wrongPr(`${pr.repo}#${pr.number} is another ticket's (${other.id.slice(0, 8)}), whose session holds it`);
   }
 
   /** The session lets go, or a person's click ends its hold: the ticket is a draft again. */

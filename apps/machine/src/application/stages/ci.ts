@@ -20,7 +20,7 @@ import { alreadyMerged } from "./already-merged.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
 import { type CiFact, type TruthSink, ciClassTruth } from "../decision-truth.ts";
 import { type Decide, judgeCheck } from "./check-decide.ts";
-import { followUpAfterMerge, headSha, parentWinsFor, pushBranch, restoreHead } from "./deliver.ts";
+import { followUpAfterMerge, headSha, parentWinsFor, pushBranch, pushFailure, restoreHead } from "./deliver.ts";
 import type { MergeInput, MergeOutcome } from "./ship-merge.ts";
 import { tailOf } from "./sweep.ts";
 
@@ -193,7 +193,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
 
   /** The watch itself. `carried` collects the events of a follow-up PR it opened on the way, for the stage's final result. */
   const watch = async (context: StageContext, carried: NonNullable<StageResult["events"]>, tracked: TrackedPass, soFar: SoFar): Promise<StageResult> => {
-    const github = tracked.guard(onePassOf(deps.github));
+    const github = tracked.guard(onePassOf(deps.github, tracked.pass));
     const run = tracked.git(hostGit);
     const runPack = tracked.call("runPack", deps.runPack);
     const resolveConflicts = deps.resolveConflicts ? tracked.call("resolveConflicts", deps.resolveConflicts) : undefined;
@@ -352,7 +352,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       if (pushError) {
         // Left rewritten, the branch would be refused as a non-fast-forward by every later push.
         if (before) await restoreHead(run, task.worktreePath!, before);
-        return { outcome: "fail", detail: { error: pushError } };
+        return pushFailure(pushError);
       }
       rebased = true;
       soFar.rebased = true;

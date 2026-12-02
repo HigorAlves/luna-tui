@@ -3,9 +3,12 @@
 // builds the real one from a token.
 import { isShipCommand, type ReviewRule } from "../../domain/review-rule.ts";
 import type { IssueHit, IssueKind, PrFilePatch } from "@hardness/contracts";
+import { createHash } from "node:crypto";
 import { Octokit } from "octokit";
 
-import { MOVED_HEADER, githubFetch } from "./github-fetch.ts";
+import { FencedError, isFenced } from "../../application/fence.ts";
+
+import { type GitHubFetchOptions, MOVED_HEADER, githubFetch } from "./github-fetch.ts";
 
 import { PR_QUERY, type PrNode, prFields } from "../../domain/pull-request.ts";
 import {
@@ -110,11 +113,15 @@ function refuseShipCommand(body: string): void {
   if (isShipCommand(body)) throw new GitHubError("refusing to post a comment that is only /ship: that is the release approval, and only a person gives it");
 }
 
+/** The fence refused a call as it was about to go out (github-fetch.ts); Octokit hands it on as its own error. */
+const fenced = (error: unknown): boolean => isFenced(error) || isFenced((error as { cause?: unknown })?.cause);
+
 /** Whether GitHub answered that the name a call used moved (github-fetch.ts). */
 const moved = (error: unknown): boolean => (error as { response?: { headers?: Record<string, unknown> } })?.response?.headers?.[MOVED_HEADER] !== undefined;
 
 /** A call GitHub refused, with its status: moved is never a status some call reads as absent. */
-function refusal(what: string, error: unknown): GitHubError {
+function refusal(what: string, error: unknown): Error {
+  if (fenced(error)) return new FencedError();
   if (moved(error)) return new RepositoryMovedError(what);
   const { status, message } = error as { status?: number; message?: string };
   return new GitHubError(`${what} failed${status ? ` (${status})` : ""}: ${message || String(error)}`, status);
@@ -126,6 +133,7 @@ async function call<T>(what: string, run: () => Promise<T>): Promise<T> {
     return await run();
   } catch (error) {
     if (error instanceof GitHubError) throw error;
+    if (fenced(error)) throw new FencedError();
     if (moved(error)) throw new RepositoryMovedError(what);
     const message = (error as { message?: string })?.message ?? String(error);
     const status = (error as { status?: number })?.status;
@@ -298,6 +306,8 @@ export class OctokitGitHub implements GitHub {
 
   async selfLogins(): Promise<string[]> {
     const { data } = await call("reading the token's user", () => this.octokit.rest.users.getAuthenticated());
+    // An answer with no login is no answer: a set with a hole in it would take the machine's own comments for a person's.
+    if (typeof data.login !== "string" || data.login === "") throw new GitHubError("GitHub did not say who the token's user is");
     return [data.login];
   }
 
@@ -1172,6 +1182,19 @@ function alertSeverity(level: string | null | undefined): AlertSeverity {
 
 /** The real port, from a token. `doFetch` is the fetch every call goes through (bound to GitHub's hosts in the machine); absent, the platform's.
  *  `elsewhere` reads a file that GitHub keeps on another host, with no credential in the request; absent, the same one. */
-export function createGitHub(token: string, doFetch?: typeof fetch, elsewhere?: typeof fetch): GitHub {
-  return new OctokitGitHub(new Octokit({ auth: token, request: { fetch: githubFetch(doFetch, elsewhere) } }) as unknown as OctokitLike);
+export function createGitHub(token: string, doFetch?: typeof fetch, elsewhere?: typeof fetch, options: GitHubFetchOptions = {}): GitHub {
+  const octokit = new Octokit({
+    auth: token,
+    request: { fetch: githubFetch(doFetch, elsewhere, options) },
+    // A call goes out once. Octokit would send it again by itself, a comment or a merge included, after a 5xx or a broken connection that may have come after
+    // GitHub did it, and would sleep until a rate limit resets, with a pass that ended long since. Who called decides.
+    retry: { enabled: false },
+    throttle: {
+      // Writes are paced for each account by itself: "no-id", the default, is one queue for all of them.
+      id: createHash("sha256").update(token).digest("hex"),
+      onRateLimit: () => false,
+      onSecondaryRateLimit: () => false,
+    },
+  });
+  return new OctokitGitHub(octokit as unknown as OctokitLike);
 }

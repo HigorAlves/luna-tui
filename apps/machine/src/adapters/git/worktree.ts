@@ -9,7 +9,10 @@ import { DEFAULT_JIRA_BRANCH } from "../../domain/policy.ts";
 import { rustTestRegions } from "../../domain/rust-test-regions.ts";
 import { addedLinesOf, formattingOnly, removedLinesOf } from "../../domain/scope.ts";
 import { exec, execOrThrow } from "../process/exec.ts";
+import { slugOfRemote } from "../../domain/github-routing.ts";
 import { assertNoNestedRepository, at, isUnderWorkspaces, machineGitDir } from "./machine-repo.ts";
+
+export { slugOfRemote };
 
 export { slug };
 
@@ -24,6 +27,10 @@ export const HOST_GIT = [
   "-c", "diff.external=",
   "-c", "submodule.recurse=false",
   "-c", "protocol.ext.allow=never",
+  // A redirect is a repository that was renamed or transferred: git would go on there with this one's token, and push to a repository nobody named.
+  "-c", "http.followRedirects=false",
+  // A repository's own setting for github.com would win over the line above: git takes the most specific URL that matches.
+  "-c", "http.https://github.com/.followRedirects=false",
 ] as const;
 
 export interface Workspace {
@@ -954,9 +961,9 @@ export async function originSlugOf(cwd: string): Promise<string | null> {
   if (!pinned && isUnderWorkspaces(cwd)) return null;
   const url = await exec("git", [...HOST_GIT, ...(pinned ? at(cwd) : ["-C", cwd]), "remote", "get-url", "origin"]);
   if (url.code !== 0) return null;
-  const match = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?\s*$/.exec(url.stdout.trim());
-  return match ? `${match[1]}/${match[2]}` : null;
+  return slugOfRemote(url.stdout.trim());
 }
+
 
 /** A PR task's checkout: `<dir>/<repo>/pr-<number>-<head slug>`, beside the task worktrees. */
 export function prWorktreePath(repoPath: string, worktreesDir: string, number: number, headRef: string): string {

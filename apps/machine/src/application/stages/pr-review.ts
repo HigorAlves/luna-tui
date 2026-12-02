@@ -2,6 +2,7 @@
 // comments already on it (the sandbox has no GitHub credential), the pr-reviewer pack answers
 // with line-anchored comments and a verdict, and the host posts one COMMENT review at once.
 // An approve / request-changes verdict waits at the gate; `postVerdictRunner` posts it on `a`.
+import { githubFailure } from "./github-stop.ts";
 import { type DecisionOverrides, type Finding, PrReviewAnswer, type RequestedAction, type ReviewContext, type ReviewLinks, mergeDuplicateFindings } from "@hardness/contracts";
 
 import { type Decide } from "./check-decide.ts";
@@ -338,7 +339,7 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
       if (jira) review.tickets = await readTickets(jira, links.jira.map((j) => j.key));
       if (links.cards.length > 0) review.cards = links.cards.map((l) => cardOf(l.card));
     } catch (error) {
-      return { outcome: "fail", detail: { error: messageOf(error) } };
+      return githubFailure(error);
     }
 
     // A PR we reviewed before is reviewed again on what changed since, and our open threads are settled first. Anything unreadable falls back to the whole diff.
@@ -742,7 +743,7 @@ export function postVerdictRunner(deps: { github: GitHub; truth?: TruthSink; /**
     try {
       await deps.github.postReview(pr.repo, pr.number, { event, body, comments, ...(commitId ? { commitId } : {}) });
     } catch (error) {
-      if (!commitId) return { outcome: "fail", detail: { error: messageOf(error) } };
+      if (!commitId) return githubFailure(error);
       // Never posted again without the commit: that would put this review on code it did not read.
       const reason = `the review of ${commitId.slice(0, 7)} was not posted: ${messageOf(error)}. Approve to try again, or send it back to review the PR as it is now.`;
       return { outcome: "escalated", detail: { reason, error: messageOf(error) } };

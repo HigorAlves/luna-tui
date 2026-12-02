@@ -34,7 +34,7 @@ import type { StageContext, StageResult } from "../ports.ts";
 import { publishAndReady } from "../evidence-publish.ts";
 import { touchesRenderedSurface } from "../../domain/evidence-stale.ts";
 import { branchDiffStat, changedPaths } from "../../adapters/git/worktree.ts";
-import { pushBranch } from "./deliver.ts";
+import { notTheCards, pushBranch } from "./deliver.ts";
 import { followUp } from "./pr-address.ts";
 import { gatherPr } from "./pr-review.ts";
 
@@ -149,6 +149,23 @@ export function transientThrow(error: unknown): boolean {
   const message = messageOf(error);
   return NOT_ABOUT_THE_ITEM.test(message) || transientError(message) !== null;
 }
+
+/** The stop when it is not known who the machine is on GitHub (an account's token refused, say): a comment of its own could be taken for a person's, so none is read. */
+export function selfUnknownStop(why: string, about: string): StageResult {
+  const message = postable(why, 300);
+  return escalated(`who the machine's GitHub accounts are cannot be read, so no review comment is: ${message}`, "env_broken", {
+    envBroken: true,
+    fault: "environment",
+    step: "github",
+    watchRetry: true,
+    about,
+    failing: message.slice(0, 200),
+    options: ["replace or delete the GitHub account that fails in the settings, then run the watch again: what was not read is read again"],
+  });
+}
+
+/** The stop when a push failed: as the environment's when it was not the card's (no credential, no account chosen, a repository that moved), else the card's. */
+export const pushStop = (error: string): StageResult => (notTheCards(error) ? escalated(error, "env_broken", { envBroken: true }) : escalated(error));
 
 /** The stop when a call about the PR failed for a moment: the environment's, the item left unread, run the watch again. */
 export function transientStop(error: unknown, about: string): StageResult {
@@ -429,7 +446,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
     if (!back.ok) return stop(escalated(`what the fix committed could not be brought back to the card: ${postable(back.reason ?? "unknown", 300)}; nothing was pushed`));
   }
   const pushError = await pushBranch(run, branch, wt);
-  if (pushError) return stop(escalated(pushError));
+  if (pushError) return stop(pushStop(pushError));
   await showPushed(context, task.repoPath ?? null, wt, branch);
   await finish();
 

@@ -37,7 +37,11 @@ export function settingsRoutes({ settings, credentials, tokenConfigured }: Setti
 
   // The credentials come before `/settings/{area}`, which would take their path.
   app.openapi(listCredentialsRoute, (c) => c.json({ credentials: credentials.list() }, 200));
-  app.openapi(createCredentialRoute, async (c) => c.json(await credentials.create(c.req.valid("json")), 201));
+  app.openapi(createCredentialRoute, async (c) => {
+    const made = await credentials.create(c.req.valid("json"));
+    const accounts = made.kind === "github" ? credentials.active("github").length : 1;
+    return c.json({ ...made, ...(accounts > 1 ? { notice: `there are ${accounts} GitHub accounts now: until an account is chosen for a repository or its owner, what would be written to it is refused (no_account); choose one under GET /github/accounts` } : {}) }, 201);
+  });
   app.openapi(replaceCredentialRoute, async (c) => c.json(await credentials.replace(c.req.valid("param").id, c.req.valid("json")), 200));
   app.openapi(deleteCredentialRoute, async (c) => {
     await credentials.remove(c.req.valid("param").id);

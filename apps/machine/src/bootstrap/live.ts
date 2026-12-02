@@ -11,7 +11,7 @@ import { pgSettings } from "../adapters/persistence/settings-store.ts";
 import { boundFetch } from "../adapters/settings/bound-fetch.ts";
 import { credentialFiles } from "../adapters/settings/credential-files.ts";
 import { hostsOf, identify } from "../adapters/settings/identify.ts";
-import { type GitHubAccountStore, type GitHubPicks, memoryPicks } from "../application/github-accounts.ts";
+import { type GitHubAccountStore, type GitHubPicks, heardPicks, memoryPicks } from "../application/github-accounts.ts";
 import { RoutedGitHub } from "../application/routed-github.ts";
 import { Fence } from "../application/fence.ts";
 import { type ServiceCredential, ServiceCredentials, mainSecret } from "../application/service-credentials.ts";
@@ -40,7 +40,7 @@ export function environmentCredentials(config: Given): ServiceCredential[] {
 /** What an area that is not there yet starts as: on where the environment's credential served it before there were settings, off where nothing ran, and
  *  undecided (null) while its credential is not there. A kind a person stored or deleted a credential of is that person's to turn on. */
 export function decided(credentials: Pick<ServiceCredentials, "all">, area: SettingsArea): boolean | null {
-  const ran = (kind: CredentialKind): boolean => credentials.all().some((credential) => credential.kind === kind && credential.source !== "store" && Object.keys(credential.secrets).length > 0);
+  const ran = (kind: CredentialKind): boolean => !credentials.all().some((c) => c.kind === kind && c.source === "store") && credentials.all().some((credential) => credential.kind === kind && credential.source !== "store" && Object.keys(credential.secrets).length > 0);
   if (area === "github" || area === "jira" || area === "slack") return ran(area) || null;
   if (area === "tickets") return ran("github") || ran("jira") || null;
   return false;
@@ -59,14 +59,29 @@ export interface LiveOptions {
 export function livePorts(credentials: ServiceCredentials, options: LiveOptions = {}) {
   // Every GitHub call goes as its repository's account (`RoutedGitHub`), read at the call: a credential that changes counts from the next one on.
   const accounts: GitHubAccountStore = {
-    list: () => credentials.active("github").map((c) => ({ id: c.id, host: c.host, login: (c.identity as { login?: string } | null)?.login ?? null, token: () => mainSecret(c)! })),
+    // One user is one account, whatever two credentials say so.
+    list: () => credentials.active("github").filter((c) => c.problem?.code !== "identity_taken").map((c) => ({ id: c.id, host: c.host, login: (c.identity as { login?: string } | null)?.login ?? null, token: () => mainSecret(c)!, ...(c.formerIdentity && !c.identity ? { suspended: true } : {}) })),
   };
-  const picks = options.picks ?? memoryPicks();
+  const picks = heardPicks(options.picks ?? memoryPicks());
+  /** What GitHub says of an account's token, kept on its credential; in fixed words, with nothing of the answer. */
+  const note = (id: string, refused: boolean) => {
+    const credential = credentials.all().find((c) => c.id === id);
+    if (!credential || (refused ? credential.problem !== null : credential.problem?.code !== "unauthorized")) return;
+    void credentials.note(credential, { problem: refused ? { code: "unauthorized", message: `${GITHUB_HOST} refused the token` } : null }).catch((error: unknown) => console.warn(`credentials: what ${GITHUB_HOST} said of ${id} was not kept`, error));
+  };
+  // Another user's token under an id: what was chosen for that id was chosen for somebody else, and is forgotten. A person chooses again.
+  credentials.onChange(async ({ id, kind, identityChanged }) => {
+    if (kind !== "github" || !identityChanged) return;
+    console.warn(`credentials: ${id} holds another GitHub user's token than before: the repositories chosen for it are chosen for none now`);
+    await picks.forget(id);
+  });
   const routed = new RoutedGitHub({
     store: accounts,
     picks,
+    refused: (id) => note(id, true),
+    welcome: (id) => note(id, false),
     // GitHub's logs and release files are elsewhere, behind a redirect (`githubFetch`): read there without the token.
-    connect: (token) => createGitHub(token, boundFetch({ hosts: hostsOf({ kind: "github", host: GITHUB_HOST, cloudId: null }), redirects: "answer", ...(options.fetch ? { fetch: options.fetch } : {}) }), options.fetch ?? fetch),
+    connect: (token, alive) => createGitHub(token, boundFetch({ hosts: hostsOf({ kind: "github", host: GITHUB_HOST, cloudId: null }), redirects: "answer", ...(options.fetch ? { fetch: options.fetch } : {}) }), options.fetch ?? fetch, alive ? { alive } : {}),
   });
   /** Any account, site or workspace, its secret or its place in the order. */
   const all = (kind: CredentialKind): string => JSON.stringify(credentials.active(kind).map(clientOf));
@@ -95,8 +110,9 @@ export async function buildLive(m: Machine): Promise<Pick<Machine, "settings" | 
   const live = livePorts(serviceCredentials, { ...m.seams, picks: new PgGitHubPicks(db) });
   const gitCredentials = new GitCredentials({
     github: live.routed,
-    // One stored under the environment's own id is a stored one: git is led to it as to any other.
-    accounts: () => serviceCredentials.active("github").map((c) => ({ id: c.source === "env" ? c.id : `stored ${c.id}` })),
+    // Any GitHub credential, one with no secret included: git is answered here, and stopped where no account is chosen.
+    accounts: () => serviceCredentials.all().filter((c) => c.kind === "github").map((c) => ({ id: c.id })),
+    deleted: () => serviceCredentials.deleted("github"),
   });
   serviceCredentials.onChange(({ kind }) => (kind === "github" ? gitCredentials.accountsChanged() : undefined));
   return { settings, serviceCredentials, live, idempotency: new PgIdempotencyStore(db), gitCredentials, githubFence: new Fence() };

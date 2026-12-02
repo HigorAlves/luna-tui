@@ -132,7 +132,7 @@ A settings area is `github`, `jira`, `slack`, `tickets`, `inbox`, `planner` or `
 | GET | `/settings/{area}` | One area's `enabled`, `values`, `rev` and `decided`. `rev` is 0 before the first write. |
 | PATCH | `/settings/{area}` | Changes an area. It needs `If-Match: <rev>`. The answer comes after the loops started or stopped. |
 | GET | `/settings/credentials` | The GitHub, Jira and Slack credentials, without their secrets. |
-| POST | `/settings/credentials` | Stores a credential. The server makes its id. The machine uses it at once. |
+| POST | `/settings/credentials` | Stores a credential. The server makes its id. The machine uses it at once. With more than one GitHub account, the answer has a `notice`: a write to a repository with no chosen account is 409 `no_account` until a person chooses one. |
 | PUT | `/settings/credentials/{id}` | Replaces a credential. A secret that the body omits stays. A new host clears it. |
 | DELETE | `/settings/credentials/{id}` | Removes a credential. The environment's credential does not take its place. |
 | POST | `/settings/credentials/{id}/test` | Asks the service if the credential works. `ok: false` means that it does not. |
@@ -156,7 +156,7 @@ A session is an agent that a person runs on their own computer. It can take a dr
 - open when the session first reports it
 - of the reported branch, and not of a fork.
 
-If not, the answer is 409 `pr_mismatch`, and the machine keeps nothing of that report. When that pull request merges, the ticket closes. The machine ignores all other merges.
+If not, or if another ticket's session holds that pull request, the answer is 409 `pr_mismatch`, and the machine keeps nothing of that report. When that pull request merges into the repository's default branch, the ticket closes. A merge into another branch does not close it. The machine ignores all other merges.
 
 **An edit by a session.** The client must say that a session makes the edit. Without this mark, the edit is a person's.
 

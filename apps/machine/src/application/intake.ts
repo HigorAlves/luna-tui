@@ -93,7 +93,7 @@ export class GitHubIntake {
   }
 
   private async poll(pass: Pass): Promise<void> {
-    const github = pass.guard(onePassOf(this.options.github));
+    const github = pass.guard(onePassOf(this.options.github, pass));
     for (const repo of this.options.repos) {
       if (pass.ended) return;
       try {

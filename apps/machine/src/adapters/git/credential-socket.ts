@@ -11,10 +11,9 @@ import type { GitHubAccount } from "../../application/github-accounts.ts";
 import { NoAccountError, messageOf } from "../../application/github.ts";
 import { GITHUB_HOST, parseRepo } from "../../domain/github-routing.ts";
 
-export const HELPER_PATH = fileURLToPath(new URL("./credential-helper.mjs", import.meta.url));
-const SOCKET_ENV = "LUNA_GIT_CREDENTIAL_SOCKET";
-/** The environment's account: git on the host reaches GitHub with the person's own credentials while there is no other. */
-const ENV_ACCOUNT = "env-github";
+export const HELPER_FILE = "credential-helper.mjs";
+export const HELPER_PATH = fileURLToPath(new URL(`./${HELPER_FILE}`, import.meta.url));
+export const SOCKET_ENV = "LUNA_GIT_CREDENTIAL_SOCKET";
 /** A request is a line of a few hundred bytes. */
 const REQUEST_MAX = 8 * 1024;
 
@@ -28,7 +27,10 @@ export type CredentialAnswer = { username?: string; password?: string; quit?: st
 
 /** The `owner/name` of the path git asks about (`owner/name.git`, a wiki's, an LFS address below it); null when it names none. */
 export function slugOfPath(path: string): string | null {
-  const [owner = "", name = ""] = path.replace(/^\/+/, "").split("/");
+  const parts = path.replace(/^\/+/, "").replace(/\/$/, "").split("/");
+  // A `.` or `..` anywhere, or an empty part, may lead the request to another repository than the one the token is chosen for.
+  if (parts.some((part) => part === "" || part === "." || part === "..")) return null;
+  const [owner = "", name = ""] = parts;
   return parseRepo(`${GITHUB_HOST}/${owner}/${name.replace(/\.git$/i, "").replace(/\.wiki$/i, "")}`)?.slug ?? null;
 }
 
@@ -40,7 +42,8 @@ export function gitCredentialAnswer(github: { tokenOf(slug: string): Promise<str
     try {
       return { username: "x-access-token", password: await github.tokenOf(slug) };
     } catch (error) {
-      if (error instanceof NoAccountError) return error.none ? {} : { quit: error.message };
+      // No account is no reason to let git ask the person's own login instead: it would push as whoever that is.
+      if (error instanceof NoAccountError) return { quit: error.message };
       return { quit: `the account of ${slug} could not be read: ${messageOf(error)}` };
     }
   };
@@ -50,14 +53,16 @@ export interface GitCredentialsOptions {
   github: { tokenOf(slug: string): Promise<string> };
   /** Every account, to know whether the machine answers for git on this host. */
   accounts: () => Promise<readonly Pick<GitHubAccount, "id">[]> | readonly Pick<GitHubAccount, "id">[];
+  /** Whether a GitHub credential was deleted, and nothing was given in its place: git is still answered here then, and stopped. */
+  deleted?: () => boolean;
   /** The environment git inherits; the machine's own. */
   env?: NodeJS.ProcessEnv;
 }
 
 /**
  * The socket, and git's settings that lead to it. Under compose the settings are the container's own (compose.yaml) and stay. On a host (`pnpm dev`) git has the
- * person's credentials: they stay in use while the environment's account is the only one, and are replaced for github.com once an account is stored, since a
- * keychain knows one login and would push as it whatever was chosen.
+ * person's credentials: they are replaced for github.com while the machine has any GitHub credential, or had one that was deleted, since a keychain knows one
+ * login and would push as it whatever was chosen. With no credential ever, git is the person's.
  */
 export class GitCredentials {
   private readonly env: NodeJS.ProcessEnv;
@@ -121,10 +126,10 @@ export class GitCredentials {
     if (dir) rmSync(dir, { recursive: true, force: true });
   }
 
-  /** The accounts changed: git on this host is led here, or left to the person's own credentials again. */
+  /** The accounts changed: git on this host is led here while there is any GitHub credential, or one was deleted; else it is the person's own again. */
   async accountsChanged(): Promise<void> {
-    const stored = this.server !== null && (await this.options.accounts()).some((a) => a.id !== ENV_ACCOUNT);
-    if (stored) this.install();
+    const ours = this.server !== null && ((await this.options.accounts()).length > 0 || (this.options.deleted?.() ?? false));
+    if (ours) this.install();
     else this.uninstall();
   }
 
@@ -132,7 +137,7 @@ export class GitCredentials {
     if (this.added) return;
     const from = Number(this.env.GIT_CONFIG_COUNT ?? "0") || 0;
     const values = Array.from({ length: from }, (_, i) => this.env[`GIT_CONFIG_VALUE_${i}`] ?? "");
-    if (values.some((v) => v.includes("credential-helper.mjs"))) return;
+    if (values.some((v) => v.includes(HELPER_FILE))) return;
     const settings: Array<[string, string]> = [
       // An empty helper forgets every one named before it: the person's keychain is not asked for github.com.
       [`credential.https://${GITHUB_HOST}.helper`, ""],

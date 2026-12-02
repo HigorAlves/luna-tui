@@ -11,6 +11,8 @@ export interface GitHubAccount {
   /** Null until a test or a first call filled it. */
   login: string | null;
   token(): string | Promise<string>;
+  /** Its secret was replaced and GitHub has not said yet whose the new one is: its picks answer for nothing until then. */
+  suspended?: boolean;
 }
 
 export interface GitHubAccountStore {
@@ -23,6 +25,39 @@ export interface GitHubPicks {
   /** Null clears the choice. */
   setOwner(host: string, owner: string, account: string | null): Promise<void>;
   setRepo(host: string, owner: string, name: string, account: string | null): Promise<void>;
+  /** Clears every choice of an account. */
+  forget(account: string): Promise<void>;
+}
+
+/** The picks, and who hears of a change of one before its answer. */
+export interface HeardPicks extends GitHubPicks {
+  onChange(listener: () => void): () => void;
+}
+
+export function heardPicks(picks: GitHubPicks): HeardPicks {
+  const listeners = new Set<() => void>();
+  const tell = () => {
+    for (const listener of listeners) listener();
+  };
+  return {
+    all: () => picks.all(),
+    setOwner: async (...args) => {
+      await picks.setOwner(...args);
+      tell();
+    },
+    setRepo: async (...args) => {
+      await picks.setRepo(...args);
+      tell();
+    },
+    forget: async (account) => {
+      await picks.forget(account);
+      tell();
+    },
+    onChange: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
 }
 
 /** An account with the client its calls go through. */
@@ -48,5 +83,8 @@ export function memoryPicks(): GitHubPicks {
     all: async () => ({ owners: Object.fromEntries(owners), repos: Object.fromEntries(repos) }),
     setOwner: async (host, owner, account) => set(owners, ownerKey(host, owner), account),
     setRepo: async (host, owner, name, account) => set(repos, repoKey(host, owner, name), account),
+    forget: async (account) => {
+      for (const map of [owners, repos]) for (const [key, value] of map) if (value === account) map.delete(key);
+    },
   };
 }

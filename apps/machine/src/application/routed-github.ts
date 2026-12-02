@@ -3,15 +3,24 @@
 // picks are read on every call, so a swap counts from the next one on. A client lives as long as its token.
 import { GITHUB_HOST, type Route, routeOf } from "../domain/github-routing.ts";
 import type { ConnectedAccount, GitHubAccount, GitHubAccountStore, GitHubPicks } from "./github-accounts.ts";
+import type { Pass } from "./fence.ts";
 import { capture } from "./hot-port.ts";
 import { type GitHub, GitHubError, NoAccountError, type OpenPrs, type PrSearchHit, messageOf, noTokenGitHub, refusingGitHub } from "./github.ts";
 
 export interface RoutedGitHubOptions {
   store: GitHubAccountStore;
   picks: GitHubPicks;
-  /** A client for a token (the Octokit adapter); tests pass fakes. */
-  connect: (token: string) => GitHub;
+  /** A client for a token (the Octokit adapter); tests pass fakes. With `alive`, one that sends nothing once it says no, whatever waits its turn. */
+  connect: (token: string, alive?: () => boolean) => GitHub;
+  /** GitHub refused an account's token (401): said once, until a call of it works again. */
+  refused?: (account: string, message: string) => void;
+  welcome?: (account: string) => void;
+  /** The clock, in ms; tests pass their own. */
+  now?: () => number;
 }
+
+/** How long GitHub's answer for who a token is stands: a login renamed on GitHub is learned within it. */
+const LOGIN_MS = 60 * 60_000;
 
 /** The methods whose first argument says which repository or organisation they are about: all but the ones over every account. */
 type Routed = Exclude<keyof GitHub, "selfLogins" | "searchMyPrs" | "listOpenPrs" | "threadResolved">;
@@ -20,17 +29,15 @@ const ROUTED = Object.keys(noTokenGitHub()).filter((m): m is Routed => !["selfLo
 interface Client {
   token: string;
   github: GitHub;
-  /** The login GitHub gave for this token, once asked. */
-  login?: Promise<string[]>;
 }
 
 const ROUTERS = new WeakMap<GitHub, RoutedGitHub>();
 
 /** The port as it stands now, for a pass of a loop: the accounts, the picks and the tokens are read once and kept, so the pass never changes account half-way.
  *  A port that is not routed (one behind a hot port is looked through) is itself. */
-export function onePassOf(github: GitHub): GitHub {
+export function onePassOf(github: GitHub, pass: Pick<Pass, "ended">): GitHub {
   const port = capture(github);
-  return ROUTERS.get(port)?.frozen() ?? port;
+  return ROUTERS.get(port)?.frozen(pass) ?? port;
 }
 
 const once = <T>(read: () => T | Promise<T>): (() => Promise<T>) => {
@@ -38,11 +45,17 @@ const once = <T>(read: () => T | Promise<T>): (() => Promise<T>) => {
   return () => (kept ??= Promise.resolve().then(read));
 };
 
+const suspendedOf = (accounts: readonly GitHubAccount[]): Set<string> => new Set(accounts.filter((a) => a.suspended).map((a) => a.id));
+
 const prKey = (repo: string, number: number): string => `${repo.toLowerCase()}#${number}`;
 
 export class RoutedGitHub {
   readonly github: GitHub;
   private clients = new Map<string, Client>();
+  /** The login GitHub gave for a token, once asked; shared with the ports of the passes. */
+  private logins = new Map<string, { at: number; asked: Promise<string[]> }>();
+  /** What each token was found to be when it was last used: said when it changes, and at its first call (a note of an earlier run may be wrong by now). */
+  private found = new Map<string, "refused" | "taken">();
 
   constructor(private readonly options: RoutedGitHubOptions) {
     const routed = Object.fromEntries(
@@ -62,13 +75,14 @@ export class RoutedGitHub {
     ROUTERS.set(this.github, this);
   }
 
-  /** A port over the accounts, picks and tokens of one moment (the first call's). */
-  frozen(): GitHub {
+  /** A port over the accounts, picks and tokens of one moment (the first call's), whose clients send nothing once the pass has ended. */
+  frozen(pass: Pick<Pass, "ended">): GitHub {
     const { store, picks, connect } = this.options;
     const all = once(() => picks.all());
     const list = once(async () => (await store.list()).map((account) => ({ ...account, token: once(() => account.token()) })));
-    const frozen = new RoutedGitHub({ store: { list }, picks: { all, setOwner: (...args) => picks.setOwner(...args), setRepo: (...args) => picks.setRepo(...args) }, connect });
-    frozen.clients = new Map(this.clients);
+    const frozen = new RoutedGitHub({ store: { list }, picks: { all, setOwner: (...args) => picks.setOwner(...args), setRepo: (...args) => picks.setRepo(...args), forget: (account) => picks.forget(account) }, connect: (token) => connect(token, () => !pass.ended), ...(this.options.refused ? { refused: this.options.refused } : {}), ...(this.options.welcome ? { welcome: this.options.welcome } : {}), ...(this.options.now ? { now: this.options.now } : {}) });
+    frozen.logins = this.logins;
+    frozen.found = this.found;
     return frozen.github;
   }
 
@@ -83,7 +97,8 @@ export class RoutedGitHub {
   async routing(): Promise<(target: string) => Route> {
     const [accounts, picks] = await Promise.all([this.listed(), this.options.picks.all()]);
     const ids = accounts.map((a) => a.id);
-    return (target) => routeOf(target, ids, picks);
+    const suspended = suspendedOf(accounts);
+    return (target) => routeOf(target, ids, picks, suspended);
   }
 
   /** The account `target` uses; throws `NoAccountError` when none is chosen, or there is none. */
@@ -110,7 +125,7 @@ export class RoutedGitHub {
   private async accountOf(target: string): Promise<{ account: GitHubAccount | null }> {
     const [accounts, picks] = await Promise.all([this.listed(), this.options.picks.all()]);
     if (accounts.length === 0) return { account: null };
-    const route = routeOf(target, accounts.map((a) => a.id), picks);
+    const route = routeOf(target, accounts.map((a) => a.id), picks, suspendedOf(accounts));
     if (!route.ok) throw new NoAccountError(route.why);
     return { account: accounts.find((a) => a.id === route.account)! };
   }
@@ -124,26 +139,59 @@ export class RoutedGitHub {
     const token = await account.token();
     const kept = this.clients.get(account.id);
     if (kept?.token === token) return kept;
-    const client: Client = { token, github: this.options.connect(token) };
+    const client: Client = { token, github: this.noting(account.id, token, this.options.connect(token)) };
     this.clients.set(account.id, client);
     return client;
+  }
+
+  /** The client, with what its answers say of the token: refused, or well again. */
+  private noting(id: string, token: string, github: GitHub): GitHub {
+    const { refused, welcome } = this.options;
+    if (!refused && !welcome) return github;
+    return Object.fromEntries(
+      (Object.keys(noTokenGitHub()) as Array<keyof GitHub>).map((method) => [
+        method,
+        async (...args: unknown[]) => {
+          try {
+            const answer = await (github[method] as (...given: unknown[]) => Promise<unknown>)(...args);
+            // A call that swallows what GitHub said says nothing of the token.
+            if (method !== "threadResolved" && this.found.get(token) !== "taken") {
+              this.found.set(token, "taken");
+              welcome?.(id);
+            }
+            return answer;
+          } catch (error) {
+            if (error instanceof GitHubError && error.status === 401 && this.found.get(token) !== "refused") {
+              this.found.set(token, "refused");
+              refused?.(id, error.message);
+            }
+            throw error;
+          }
+        },
+      ]),
+    ) as unknown as GitHub;
   }
 
   private async selfLogins(): Promise<string[]> {
     const accounts = await this.listed();
     if (accounts.length === 0) return noTokenGitHub().selfLogins();
-    // All of them or none: a set that misses one would take its comments for another person's.
-    const logins = await Promise.all(accounts.map(async (account) => (account.login ? [account.login] : this.loginOf(account))));
+    // All of them or none: a set that misses one would take its comments for another person's. GitHub's answer first: the login stored when the account was
+    // added is stale once its user is renamed, and would take the machine's own comments for a reviewer's. The stored one stands in only while GitHub cannot say.
+    const logins = await Promise.all(accounts.map(async (account) => this.loginOf(account).catch((error: unknown) => (account.login ? [account.login] : Promise.reject(error)))));
     return logins.flat();
   }
 
   private async loginOf(account: GitHubAccount): Promise<string[]> {
-    const client = await this.connected(account);
-    client.login ??= client.github.selfLogins().catch((error: unknown) => {
-      delete client.login;
+    const { token, github } = await this.connected(account);
+    const now = (this.options.now ?? Date.now)();
+    const kept = this.logins.get(token);
+    if (kept && now - kept.at < LOGIN_MS) return kept.asked;
+    const asked = github.selfLogins().catch((error: unknown) => {
+      if (this.logins.get(token)?.asked === asked) this.logins.delete(token);
       throw error;
     });
-    return client.login;
+    this.logins.set(token, { at: now, asked });
+    return asked;
   }
 
   private async searchMyPrs(): Promise<PrSearchHit[]> {

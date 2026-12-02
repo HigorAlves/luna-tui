@@ -4,6 +4,7 @@ import { fakeGitHub } from "../test/github.ts";
 import { GitHubError, NoAccountError } from "./github.ts";
 import { NoFileInPrError, NoRunError, NoThreadError, PrWrites, RefusedBodyError } from "./pr-writes.ts";
 import { NoPullError } from "./pulls.ts";
+import { refusedBeforeSending } from "./send-once.ts";
 
 const link = (run: number, repo = "o/a") => `https://github.com/${repo}/actions/runs/${run}/job/1`;
 const check = (name: string, state: string, url: string | null) => ({ name, state, link: url });
@@ -84,6 +85,20 @@ describe("PrWrites: re-running checks", () => {
     };
     expect(await new PrWrites({ github: github({ rerunFailedJobs: refuse("1") }) }).rerun("o/a", 3)).toEqual(["2"]);
     await expect(new PrWrites({ github: github({ rerunFailedJobs: refuse("*") }) }).rerun("o/a", 3)).rejects.toThrow("already running");
+  });
+
+  it("says a re-run whose outcome is not known so, though another was refused before it: it may have run, so the key is not given back", async () => {
+    let n = 0;
+    const g = github({ rerunFailedJobs: async () => Promise.reject(++n === 1 ? new GitHubError("already running", 403) : new GitHubError("bad gateway", 502)) });
+    const error = await new PrWrites({ github: g }).rerun("o/a", 3).catch((e: unknown) => e);
+    expect((error as GitHubError).status).toBe(502);
+    expect(refusedBeforeSending(error)).toBe(false);
+  });
+
+  it("answers what went out with what may have gone out as not known, rather than a list that leaves one out", async () => {
+    let n = 0;
+    const g = github({ rerunFailedJobs: async () => (++n === 2 ? Promise.reject(new GitHubError("bad gateway", 502)) : undefined) });
+    await expect(new PrWrites({ github: g }).rerun("o/a", 3)).rejects.toThrow("bad gateway");
   });
 
   it("re-runs nothing when nothing failed, and 404s a PR with no head", async () => {

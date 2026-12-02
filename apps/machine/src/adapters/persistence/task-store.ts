@@ -374,6 +374,15 @@ export class PgTaskStore implements TaskStore {
         listApprovals(taskId) {
           return manager.find(ApprovalEntity, { where: { taskId }, order: { createdAt: "ASC" } });
         },
+        async sessionPrHolder(pr, exceptTaskId) {
+          const key = `session-pr:${pr.repo.toLowerCase()}#${pr.number}`;
+          await manager.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [key]);
+          const rows = (await manager.query(
+            "select id from tasks where state = 'in_session' and id <> $3 and lower(session->'pr'->>'repo') = lower($1) and session->'pr'->>'number' = $2::text limit 1",
+            [pr.repo, pr.number, exceptTaskId],
+          )) as Array<{ id: string }>;
+          return rows[0]?.id ?? null;
+        },
       };
       return fn(task, tx);
     });

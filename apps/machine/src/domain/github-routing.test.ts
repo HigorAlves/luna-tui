@@ -6,6 +6,15 @@ const picks = (over: Partial<Picks>): Picks => ({ ...NO_PICKS, ...over });
 const A = "acc-a";
 const B = "acc-b";
 
+describe("routeOf: an account whose new token's user is not confirmed yet", () => {
+  it("answers for no pick of it, the repository's or the owner's, and says why", () => {
+    const suspended = new Set([B]);
+    expect(routeOf("acme/web", [A, B], picks({ repos: { "github.com/acme/web": B } }), suspended)).toEqual({ ok: false, why: expect.stringMatching(/the account chosen for acme\/web has a new token whose GitHub user is not confirmed yet/) });
+    expect(routeOf("acme/api", [A, B], picks({ owners: { "github.com/acme": B } }), suspended)).toEqual({ ok: false, why: expect.stringMatching(/the account chosen for acme has a new token/) });
+    expect(routeOf("acme/web", [A, B], picks({ repos: { "github.com/acme/web": A } }), suspended)).toEqual({ ok: true, account: A });
+  });
+});
+
 describe("routeOf: which account a call goes to", () => {
   it.each<[string, string, string[], Partial<Picks>, string | RegExp]>([
     ["the only account", "acme/web", [A], {}, A],
@@ -22,6 +31,7 @@ describe("routeOf: which account a call goes to", () => {
     ["nobody: the picked account is gone, and the only account does not stand in", "acme/web", [A], { repos: { "github.com/acme/web": "gone" } }, /the account chosen for acme\/web is not connected/],
     ["nobody: the owner's default is gone", "acme/web", [A], { owners: { "github.com/acme": "gone" } }, /the account chosen for acme is not connected/],
     ["nobody: no account at all", "acme/web", [], {}, /no GitHub account is connected/],
+    ["nobody, for an owner's own call: says to choose the owner's default", "acme", [A, B], { repos: { "github.com/acme/web": A } }, /^no GitHub account is chosen for acme, whose own calls go as its default account: choose one for acme$/],
   ])("%s", (_name, target, accounts, over, expected) => {
     const route = routeOf(target, accounts, picks(over));
     if (typeof expected === "string") expect(route).toEqual({ ok: true, account: expected });

@@ -22,6 +22,10 @@ export class PgGitHubPicks implements GitHubPicks {
     return this.set(repoKey(host, owner, name), "repo", account);
   }
 
+  async forget(account: string): Promise<void> {
+    await this.db.query("delete from github_picks where account = $1", [account]);
+  }
+
   private async set(key: string, scope: "owner" | "repo", account: string | null): Promise<void> {
     if (account === null) await this.db.query("delete from github_picks where key = $1", [key]);
     else await this.db.query("insert into github_picks (key, scope, account) values ($1, $2, $3) on conflict (key) do update set account = excluded.account, updated_at = now()", [key, scope, account]);

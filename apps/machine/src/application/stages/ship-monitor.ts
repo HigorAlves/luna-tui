@@ -4,6 +4,7 @@
 // the policy's risk. A PR a person merges ends the wait the same way. The cursor file lets a
 // machine restart resume instead of escalate. Review activity and a red CI are recorded and noted
 // here; acting on them is the maintenance loop's.
+import { accountProblem } from "./github-stop.ts";
 import { shipSla, quietDays } from "../../domain/ship-sla.ts";
 import { viewSnapshot } from "../ship-view.ts";
 import { PrReplyAnswer, type EvidencePack, type Risk, type ShipContext, type ShipEventClass, type TaskState, eventClassOf } from "@hardness/contracts";
@@ -42,7 +43,7 @@ import { approvedPlan } from "../../domain/stage-input.ts";
 import { prExtraOf, prTemplateOf, pushBranch } from "./deliver.ts";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import { type TruthSink, commentIntentTruth, eventClassTruth, fixScopeTruth } from "../decision-truth.ts";
-import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, restampPack, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
+import { type EvidenceHandle, type FixDeps, type Judged, type ReviewLoop, SECRET_REASON, carriesSecret, escalated, fixRound, headOfWorktree, judgeShip, packBroken, postable, resetTo, pushStop, restampPack, selfUnknownStop, subContext, transientStop, transientThrow } from "./ship-fixes.ts";
 
 /** Merge rounds (a conflict the addressing pack resolves) per watch, before a conflict is a person's. */
 export const MERGE_ROUNDS_MAX = 2;
@@ -303,10 +304,12 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     /** The poll under way: every call that leaves the machine goes through it, so one that was stopped reaches nothing more. Each poll begins its own. */
     let tracked = new TrackedPass(fence.pass());
     let gh: GitHub = deps.github;
+    let me: Self | null = null;
     let loop: ReviewLoop | undefined;
     const begin = () => {
       tracked = new TrackedPass(fence.pass());
-      gh = tracked.guard(onePassOf(deps.github));
+      me = null;
+      gh = tracked.guard(onePassOf(deps.github, tracked.pass));
       const given = deps.loop;
       loop = given && {
         ...given,
@@ -378,7 +381,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       };
     };
     type Facts = ReturnType<typeof fromGraphQl>;
-    let me: Self | null = null;
+    /** Asked once a poll and never kept for the watch, which may last for days: an account added or removed meanwhile counts. */
     const self = async () => (me ??= selfOf(await gh.selfLogins()));
     const settle = () => settleDecisions({ ...deps, github: gh, ...(deps.truth ? { truth: tracked.guard(deps.truth) } : {}) }, task.id, cursor, slug, number);
     const fixDeps = (): FixDeps => ({ github: gh, loop: loop!, policies: deps.policies, evidence: deps.evidence, stateDir: deps.stateDir, ...(deps.buildTests ? { buildTests: deps.buildTests } : {}) });
@@ -489,7 +492,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
           if (topLevel) await gh.commentOnIssue(slug, number, text);
           else await gh.replyToThread(slug, thread.id, text);
         } catch (error) {
-          if (isFenced(error)) throw error;
+          if (isFenced(error) || accountProblem(error)) throw error;
           if (transientThrow(error)) return { result: transientStop(error, quoted(thread)), unread: true };
           return { result: escalated(`the answer could not be posted: ${postable(messageOf(error), 300)}`, "other", { fault: "unknown", options: [BY_HAND] }) };
         }
@@ -611,7 +614,13 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
 
     /** One review event: classified, then acted on. */
     const handleActivity = async (a: PrActivity, pack: EvidencePack | null): Promise<Outcome> => {
-      if (isSelf(await self(), a.actor)) return {};
+      // Not knowing who the machine is says nothing about the item: it stays unread, and the card waits for the account to be put right.
+      const mine = await self().catch((error: unknown) => {
+        if (isFenced(error)) throw error;
+        return messageOf(error);
+      });
+      if (typeof mine === "string") return { result: selfUnknownStop(mine, `${a.actor ?? "ghost"} ${a.kind}`), unread: true };
+      if (isSelf(mine, a.actor)) return {};
       // Only the repo's own people drive a reply or a fix; a stranger's comment is noted and left, never an escalation (it must not page anyone).
       if (!TRUSTED.has(a.association ?? "")) {
         await note(`skipped a ${a.kind} from ${a.actor ?? "ghost"}: not a collaborator`);
@@ -651,7 +660,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
      * What is settled is returned, to be marked seen: an item that must stay unread (a decision that stopped the card, a ceiling, a failure that was not about it) is not,
      * and neither are the change requests collected before a stop, nor the items after it: they are read again when the card goes on.
      */
-    const handleBatch = async (items: PrActivity[], pack: EvidencePack | null): Promise<{ result?: StageResult; moved?: boolean; settled: string[]; fenced?: true }> => {
+    const handleBatch = async (items: PrActivity[], pack: EvidencePack | null): Promise<{ result?: StageResult; moved?: boolean; settled: string[]; fenced?: true; failed?: unknown }> => {
       const settled: string[] = [];
       const changes: Change[] = [];
       /** The poll was stopped on the way and nothing was posted about it: it is read again. What was posted is settled, whatever was refused after: never said twice. */
@@ -661,10 +670,13 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         // A throw about the item escalates once and the item is marked seen: it is not judged again every poll for two weeks. A failure that is not about
         // the item (GitHub or the network failed for a moment) leaves it unread and stops as the environment's: the watch reads it when the card goes on.
         const was = before();
+        let failed: unknown;
         const out = await handleActivity(a, pack).catch(
-          (error: unknown): Outcome => isFenced(error) ? { unread: true } : (transientThrow(error) ? { result: transientStop(error, `${a.actor ?? "ghost"} ${a.kind}`), unread: true } : { result: escalated(`a review event could not be handled: ${postable(messageOf(error), 300)}`, "other", { fault: "harness", options: [] }) }),
+          (error: unknown): Outcome => accountProblem(error) ? ((failed = error), { unread: true }) : isFenced(error) ? { unread: true } : (transientThrow(error) ? { result: transientStop(error, `${a.actor ?? "ghost"} ${a.kind}`), unread: true } : { result: escalated(`a review event could not be handled: ${postable(messageOf(error), 300)}`, "other", { fault: "harness", options: [] }) }),
         );
         if (cutShort(was)) return { settled, fenced: true };
+        // No account to act as, or a repository that moved: the item waits, unread, with the reason on the card.
+        if (failed !== undefined) return { settled, failed };
         if (out.change) {
           changes.push(out.change);
           continue;
@@ -806,7 +818,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         const pushError = await pushBranch(run, branch, wt, { force: true, lease: local });
         if (pushError) {
           await resetTo(run, wt, local).catch(() => {});
-          return { result: escalated(pushError) };
+          return { result: pushStop(pushError) };
         }
         const now2 = await headOfWorktree(run, wt);
         if (pack && now2) {
@@ -903,7 +915,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const pushError = await pushBranch(run, branch, wt, { force: true, lease: local });
       if (pushError) {
         await resetTo(run, wt, local).catch(() => {});
-        return { result: escalated(pushError) };
+        return { result: pushStop(pushError) };
       }
       const now2 = await headOfWorktree(run, wt);
       if (pack && now2) {
@@ -1030,6 +1042,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
               await saveCursor(deps.stateDir, task.id, cursor);
             }
             if (out.fenced) throw new FencedError();
+            if (out.failed !== undefined) throw out.failed;
             if (out.result) return out.result;
             if (out.moved) {
               moved = true;

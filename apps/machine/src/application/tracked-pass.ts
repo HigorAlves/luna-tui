@@ -2,7 +2,7 @@
 // anything was refused. A refusal may be swallowed on its way (a `.catch` that reads it as "nothing there"), so a pass that had one is not believed: its result is
 // dropped and the next pass reads again. What did reach a service stays counted, so it is not done twice.
 import type { GitExec } from "../adapters/git/worktree.ts";
-import type { Pass } from "./fence.ts";
+import { type Pass, isFenced } from "./fence.ts";
 
 export class TrackedPass {
   /** Calls the fence refused. */
@@ -49,13 +49,23 @@ export class TrackedPass {
 
   private counted<A extends unknown[], R>(name: string, fn: (...args: A) => R): (...args: A) => R {
     return (...args) => {
-      if (this.pass.ended) this.refused++;
+      const ended = this.pass.ended;
+      if (ended) this.refused++;
       else this.count(name);
-      return fn(...args);
+      const answer = fn(...args);
+      // Refused where it was about to go out, after it waited its turn: it never did.
+      if (!ended && answer instanceof Promise) {
+        answer.catch((error: unknown) => {
+          if (!isFenced(error)) return;
+          this.refused++;
+          this.count(name, -1);
+        });
+      }
+      return answer;
     };
   }
 
-  private count(name: string): void {
-    this.reached.set(name, (this.reached.get(name) ?? 0) + 1);
+  private count(name: string, by = 1): void {
+    this.reached.set(name, (this.reached.get(name) ?? 0) + by);
   }
 }

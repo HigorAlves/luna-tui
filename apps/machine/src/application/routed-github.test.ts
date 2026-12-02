@@ -4,7 +4,8 @@ import { type FakeGitHub, fakeGitHub } from "../test/github.ts";
 import { type GitHub, GitHubError, NoAccountError, noTokenGitHub } from "./github.ts";
 import type { GitHubAccount } from "./github-accounts.ts";
 import { memoryPicks } from "./github-accounts.ts";
-import { RoutedGitHub } from "./routed-github.ts";
+import { Fence } from "./fence.ts";
+import { RoutedGitHub, onePassOf } from "./routed-github.ts";
 
 const account = (id: string, token = `token-${id}`, login: string | null = id): GitHubAccount => ({ id, host: "github.com", login, token: () => token });
 
@@ -199,5 +200,64 @@ describe("RoutedGitHub.require", () => {
     await w.picks.setRepo("github.com", "o", "a", "b");
     expect(await w.routed.require("o/a")).toBe("b");
     await expect(world([], {}).routed.require("o/a")).rejects.toBeInstanceOf(NoAccountError);
+  });
+});
+
+describe("RoutedGitHub for one pass", () => {
+  it("gives the pass clients of its own that stop with it, and asks an account's login once for all of them", async () => {
+    const alive: Array<(() => boolean) | undefined> = [];
+    const asked: string[] = [];
+    const routed = new RoutedGitHub({ store: { list: () => [account("a", "t", null)] }, picks: memoryPicks(), connect: (token, live) => (alive.push(live), fakeGitHub({ prDiff: async () => "d", selfLogins: async () => (asked.push(token), ["me"]) })) });
+    const fence = new Fence();
+    const pass = fence.pass();
+    const port = onePassOf(routed.github, pass);
+    await port.prDiff("o/a", 1);
+    await routed.github.prDiff("o/a", 1);
+    expect(alive).toHaveLength(2);
+    expect([alive[0]!(), alive[1]]).toEqual([true, undefined]);
+    fence.renew();
+    expect(alive[0]!()).toBe(false);
+    await onePassOf(routed.github, fence.pass()).selfLogins();
+    await onePassOf(routed.github, fence.pass()).selfLogins();
+    await routed.github.selfLogins();
+    expect(asked).toEqual(["t"]);
+  });
+});
+
+describe("a token GitHub refuses", () => {
+  it("is said of its account, by any of its calls, once, and said to be well again by the next call that works", async () => {
+    let down = true;
+    const said: string[] = [];
+    const a = fakeGitHub({ prDiff: async () => (down ? Promise.reject(new GitHubError("Bad credentials", 401)) : "d"), searchMyPrs: async () => Promise.reject(new GitHubError("boom", 502)) });
+    const routed = new RoutedGitHub({ store: { list: () => [account("a")] }, picks: memoryPicks(), connect: () => a, refused: (id, message) => void said.push(`${id}: ${message}`), welcome: (id) => void said.push(`${id}: ok`) });
+    const [connected] = await routed.accounts();
+    await routed.github.prDiff("o/a", 1).catch(() => {});
+    await connected!.github.prDiff("o/a", 1).catch(() => {});
+    await connected!.github.searchMyPrs().catch(() => {});
+    expect(said).toEqual(["a: Bad credentials"]);
+    down = false;
+    await routed.github.prDiff("o/a", 1);
+    await routed.github.prDiff("o/a", 1);
+    expect(said).toEqual(["a: Bad credentials", "a: ok"]);
+  });
+});
+
+describe("the logins of the machine's accounts, after a rename", () => {
+  it("are GitHub's own answer, asked again after an hour; the stored login stands in only while GitHub cannot be asked", async () => {
+    let at = 0;
+    let said: string | Error = "renamed";
+    const asked: number[] = [];
+    const a = fakeGitHub({ selfLogins: async () => (asked.push(at), said instanceof Error ? Promise.reject(said) : [said]) });
+    const routed = new RoutedGitHub({ store: { list: () => [account("a", "t", "old-name")] }, picks: memoryPicks(), connect: () => a, now: () => at });
+    expect(await routed.github.selfLogins()).toEqual(["renamed"]);
+    at = 30 * 60_000;
+    said = "again";
+    expect(await routed.github.selfLogins()).toEqual(["renamed"]);
+    at = 61 * 60_000;
+    expect(await routed.github.selfLogins()).toEqual(["again"]);
+    at = 200 * 60_000;
+    said = new GitHubError("boom", 502);
+    expect(await routed.github.selfLogins()).toEqual(["old-name"]);
+    expect(asked).toEqual([0, 61 * 60_000, 200 * 60_000]);
   });
 });

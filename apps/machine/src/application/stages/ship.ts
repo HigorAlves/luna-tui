@@ -2,6 +2,7 @@
 // merge is due; this stage decides again on GitHub's facts at that moment (the readiness script, the head GitHub shows now) and merges
 // with the head's sha as the guard. What it records as merged is the merge commit GitHub reports, never the PR head. A PR that is not
 // ready any more is handed back to the watch (`notReady`), and nothing in a PR comment, a review or a log can reach this stage.
+import { accountProblem, githubFailure } from "./github-stop.ts";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 
 import { renderCommitTemplate } from "../../domain/commit-template.ts";
@@ -116,6 +117,7 @@ export function mergeRunner(deps: MergeDeps): StageRunner {
         } catch (error) {
           cursor.mergeRequested = false;
           await saveCursor(deps.stateDir, task.id, cursor);
+          if (accountProblem(error)) return githubFailure(error);
           if (attempt >= MERGE_ATTEMPTS) return { outcome: "escalated", detail: { escalation: "other", reason: `the merge failed twice: ${messageOf(error)}`, options: [] } };
           await sleep(deps.pollMs);
         }
@@ -132,7 +134,7 @@ export function mergeRunner(deps: MergeDeps): StageRunner {
       }
       return await recorded(last, mergeSha || last.mergedSha ? undefined : "GitHub did not report the merge commit", { sha: mergeSha, method: config.method });
     } catch (error) {
-      return { outcome: "fail", detail: { error: messageOf(error) } };
+      return githubFailure(error);
     }
   };
 }

@@ -166,11 +166,15 @@ services:
       # repository git names (useHttpPath), and refuses where none is chosen;
       # commits made here (the approved memory rules) carry your identity (`pnpm start` reads
       # it); and ssh GitHub remotes go over https, since there is no ssh key in here.
-      GIT_CONFIG_COUNT: "7"
+      # The empty helper comes first: it forgets every helper named before it, a repository's own included, which git would ask
+      # and would tell the machine's token to.
+      GIT_CONFIG_COUNT: "8"
       GIT_CONFIG_KEY_0: safe.directory
       GIT_CONFIG_VALUE_0: "*"
       GIT_CONFIG_KEY_1: credential.https://github.com.helper
-      GIT_CONFIG_VALUE_1: "!node /app/apps/machine/src/adapters/git/credential-helper.mjs"
+      GIT_CONFIG_VALUE_1: ""
+      GIT_CONFIG_KEY_7: credential.https://github.com.helper
+      GIT_CONFIG_VALUE_7: "!node /app/apps/machine/src/adapters/git/credential-helper.mjs"
       GIT_CONFIG_KEY_2: user.name
       GIT_CONFIG_VALUE_2: ${LUNA_GIT_NAME:-}
       GIT_CONFIG_KEY_3: user.email

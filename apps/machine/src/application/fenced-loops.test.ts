@@ -287,7 +287,7 @@ describe("onePassOf: a port that does not change account half-way", () => {
     const picks = memoryPicks();
     const asked: string[] = [];
     const routed = new RoutedGitHub({ store: { list: () => accounts }, picks, connect: (t) => fakeGitHub({ prDiff: async () => (asked.push(t), t) }) });
-    const pass = onePassOf(routed.github);
+    const pass = onePassOf(routed.github, { ended: false });
     expect(await pass.prDiff("o/a", 1)).toBe("old");
     token = "fresh";
     accounts = [...accounts, { id: "b", host: "github.com", login: "b", token: () => "b" }];
@@ -295,7 +295,7 @@ describe("onePassOf: a port that does not change account half-way", () => {
     expect(await pass.prDiff("o/a", 1)).toBe("old");
     expect(await routed.github.prDiff("o/a", 1)).toBe("b");
     const bare = fakeGitHub();
-    expect(onePassOf(bare)).toBe(bare);
+    expect(onePassOf(bare, { ended: false })).toBe(bare);
   });
 });
 

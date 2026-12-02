@@ -2,11 +2,12 @@
 // implementer answers each with a commit and a reply, and after the project's checks pass the
 // follow-up runner (the route's `delivering`) pushes, posts the replies and resolves the
 // threads the agent marked. A thread someone resolved meanwhile is skipped, not re-opened.
+import { githubFailure } from "./github-stop.ts";
 import { PrAddressAnswer, type ThreadsContext } from "@hardness/contracts";
 
 import { type GitHub, messageOf } from "../github.ts";
 import type { StageContext, StageResult, StageRunner } from "../ports.ts";
-import { type ExecFn, pushBranch } from "./deliver.ts";
+import { type ExecFn, pushBranch, pushFailure } from "./deliver.ts";
 import { gatherPr, prOf } from "./pr-review.ts";
 import { type FollowedUp, followUp } from "./thread-followup.ts";
 
@@ -28,7 +29,7 @@ export function prAddressRunner(deps: PrAddressDeps): StageRunner {
       const [facts, open] = await Promise.all([gatherPr(github, pr.repo, pr.number), github.prThreads(pr.repo, pr.number)]);
       threads = { pr: facts, threads: open };
     } catch (error) {
-      return { outcome: "fail", detail: { error: messageOf(error) } };
+      return githubFailure(error);
     }
     if (threads.threads.length === 0) return { outcome: "fail", detail: { error: `${pr.repo}#${pr.number} has no unresolved review threads` } };
     return deps.runPack(context, threads);
@@ -50,7 +51,7 @@ export function prFollowUpRunner(deps: FollowUpDeps): StageRunner {
     const pr = prOf(context);
     if (!pr || !task.branch || !task.worktreePath) return { outcome: "fail", detail: { error: "not a PR task with a worktree" } };
     const pushError = await pushBranch(deps.exec, task.branch, task.worktreePath);
-    if (pushError) return { outcome: "fail", detail: { error: pushError } };
+    if (pushError) return pushFailure(pushError);
 
     const parsed = PrAddressAnswer.safeParse(await deps.latestAnswer(task.id));
     const posted = await followUp(github, pr.repo, parsed.success ? parsed.data.replies : []);

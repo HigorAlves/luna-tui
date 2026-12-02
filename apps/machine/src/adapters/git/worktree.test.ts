@@ -455,6 +455,29 @@ describe("git that takes a path, near the workspaces", () => {
   });
 });
 
+describe("slugOfRemote: which GitHub repository a remote URL is", () => {
+  it.each([
+    ["https://github.com/acme/web.git", "acme/web"],
+    ["https://github.com/acme/web", "acme/web"],
+    ["https://GitHub.com/acme/web/", "acme/web"],
+    ["https://x-access-token@github.com/acme/web.git", "acme/web"],
+    ["git@github.com:acme/web.git", "acme/web"],
+    ["ssh://git@github.com/acme/web.git", "acme/web"],
+    ["ssh://git@github.com:22/acme/web.git", "acme/web"],
+    ["https://evil.example/github.com/acme/web.git", null],
+    ["https://notgithub.com/acme/web.git", null],
+    ["https://github.com.evil.example/acme/web.git", null],
+    ["git@evil.example:github.com/acme/web.git", null],
+    ["https://github.com/acme/web/tree/main", null],
+    ["https://github.com/acme/..", null],
+    ["https://github.com/../web", null],
+    ["", null],
+  ])("%s is %s", async (url, slug) => {
+    const { slugOfRemote } = await import("./worktree.ts");
+    expect(slugOfRemote(url)).toBe(slug);
+  });
+});
+
 describe("changedSince: the files a delta check is scoped to", () => {
   const exec = (stdout: string, code = 0) => async () => ({ code, stdout, stderr: "" });
   const SHA = "a".repeat(40);

@@ -1,6 +1,8 @@
 // The delivering stage: push the task's branch and open a draft PR on the host, so CI starts
 // early. The push is git with your own credentials; the PR is the GitHub port.
+import { githubFailure } from "./github-stop.ts";
 import { at } from "../../adapters/git/machine-repo.ts";
+import { pushRemote } from "../../adapters/git/push-remote.ts";
 import { HOST_GIT, type RebaseResult, branchBase, defaultBranchFile, isBranchName, leaveStack, originSlugOf, rebaseOntoBase, replayAfter, stackOf, unstack as hostUnstack } from "../../adapters/git/worktree.ts";
 import { type ExecResult, exec as realExec } from "../../adapters/process/exec.ts";
 import { PR_TEMPLATE_PATHS, type PrExtra, buildPr, mergePrSection } from "../../domain/prbody.ts";
@@ -61,23 +63,33 @@ async function recordPushed(exec: ExecFn, cwd: string, name: string, commit: str
 
 /** What git says when it had no credential to push with (no token in the machine, no tty to ask on). */
 const NO_CREDENTIAL = /could not read (?:Username|Password)|terminal prompts disabled|Authentication failed/i;
-const NO_CREDENTIAL_SAID = "the machine has no GitHub credential: GH_TOKEN is empty in the machine container; restart it with `pnpm start`";
+const NO_CREDENTIAL_SAID = "there is no GitHub credential git could push with: none was given for the repository, or GitHub refused it; add or renew the account under settings/credentials";
 
 /** What the machine's own credential helper says when it stops git: no account is chosen for the repository, or it could not be read. */
 const REFUSED = /^luna: (.+)$/m;
 const REFUSED_SAID = "git was refused a GitHub credential";
 
-/** What a push failed with, as the card says it. */
-function pushError(result: ExecResult): string {
+/** What git says of an answer it was not to follow: the repository was renamed or transferred. */
+const REDIRECTED = /returned error: 30[1278]\b|from redirection/i;
+const MOVED_SAID = "repository moved";
+/** The checkout's origin is nowhere a push may go as an account (push-remote.ts). */
+const PUSH_REFUSED = "the push was refused";
+
+/** What git failed with at `what` (a push, a fetch), as the card says it. */
+function gitError(result: ExecResult, what: string): string {
   const said = describe(result);
+  if (REDIRECTED.test(said)) return `${MOVED_SAID}: GitHub redirects the address of the checkout's origin; set origin to the repository's new one (git: ${said})`;
   const refused = /told us to quit/.test(said) ? REFUSED.exec(said)?.[1] : undefined;
   if (refused) return `${REFUSED_SAID}: ${refused}`;
-  return NO_CREDENTIAL.test(said) ? `${NO_CREDENTIAL_SAID} (git: ${said})` : `git push failed: ${said}`;
+  return NO_CREDENTIAL.test(said) ? `${NO_CREDENTIAL_SAID} (git: ${said})` : `git ${what} failed: ${said}`;
 }
+
+/** Whether a push (or a fetch) failed for a reason that is not the card's: no credential, no account chosen, a repository that moved. */
+export const notTheCards = (error: string): boolean => [NO_CREDENTIAL_SAID, REFUSED_SAID, MOVED_SAID, PUSH_REFUSED].some((said) => error.startsWith(said));
 
 /** A push failure as the stage's result: a missing credential is the machine's problem (`env_broken`), not something wrong with the card. */
 export function pushFailure(error: string): StageResult {
-  return { outcome: "fail", detail: error.startsWith(NO_CREDENTIAL_SAID) || error.startsWith(REFUSED_SAID) ? { error, escalation: "env_broken", envBroken: true } : { error } };
+  return { outcome: "fail", detail: notTheCards(error) ? { error, escalation: "env_broken", envBroken: true } : { error } };
 }
 
 /** Pushes the task's branch from its worktree. Returns an error message on failure. */
@@ -86,8 +98,10 @@ export async function pushBranch(exec: ExecFn, branch: string, cwd: string, opti
   // With `lease` (a sha the machine read) the lease is pinned to it, so a concurrent fetch cannot move what it is compared with.
   if (options.lease !== undefined && !/^[0-9a-f]{40,64}$/.test(options.lease)) return "git push refused: the lease is not a commit sha";
   const force = options.force ? [options.lease ? `--force-with-lease=refs/heads/${branch}:${options.lease}` : "--force-with-lease"] : [];
-  const pushed = await exec("git", [...HOST_GIT, ...at(cwd), "push", ...force, "-u", "origin", branch]);
-  if (pushed.code !== 0) return pushError(pushed);
+  const to = await pushRemote(exec, cwd);
+  if ("refused" in to) return `${PUSH_REFUSED}: ${to.refused}`;
+  const pushed = await exec("git", [...HOST_GIT, ...to.args, ...at(cwd), "push", ...force, "-u", "origin", branch]);
+  if (pushed.code !== 0) return gitError(pushed, "push");
   await recordPushed(exec, cwd, branch, `refs/heads/${branch}`);
   return null;
 }
@@ -113,8 +127,10 @@ export const checkpointRef = (branch: string): string => `refs/luna/wip/${branch
 
 /** Pushes the worktree's HEAD to the branch's checkpoint ref (forced: the ref is the machine's own). Returns an error message on failure. */
 export async function pushCheckpoint(exec: ExecFn, branch: string, cwd: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<string | null> {
-  const pushed = await exec("git", [...HOST_GIT, ...at(cwd), "push", "--force", "origin", `HEAD:${checkpointRef(branch)}`], options);
-  if (pushed.code !== 0) return `git push failed: ${describe(pushed)}`;
+  const to = await pushRemote((command, args) => exec(command, args, options), cwd);
+  if ("refused" in to) return `${PUSH_REFUSED}: ${to.refused}`;
+  const pushed = await exec("git", [...HOST_GIT, ...to.args, ...at(cwd), "push", "--force", "origin", `HEAD:${checkpointRef(branch)}`], options);
+  if (pushed.code !== 0) return gitError(pushed, "push");
   await recordPushed(exec, cwd, `wip/${branch}`, "HEAD");
   return null;
 }
@@ -208,7 +224,7 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
   const fetched = await git("fetch", "--quiet", "--end-of-options", "origin", `+refs/heads/${base}:${baseRef}`);
   if (fetched.code !== 0) {
     // Without the base nothing can be told from content: what was done before stands. With commits known to be left, a person decides.
-    return known ? stuckAfterMerge(merged, commits ?? [], `the default branch could not be fetched: ${describe(fetched)}`, []) : null;
+    return known ? stuckAfterMerge(merged, commits ?? [], `the default branch could not be fetched: ${gitError(fetched, "fetch")}`, []) : null;
   }
   // What the merge squashed is on the base exactly as the card has it: every file the card changed is `landed`, and nothing is left to deliver.
   const landed = await landedOnBase(deps.exec, wt, baseRef);
@@ -220,7 +236,7 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
   const moved = async (): Promise<StageResult | null> => {
     // The branch may have been deleted by the merge (nothing to lease), or still hold what the merged PR did: anything else is somebody's push.
     const listed = await git("ls-remote", "--heads", "origin", `refs/heads/${branch}`);
-    if (listed.code !== 0) return pushFailure(`git ls-remote failed: ${describe(listed)}`);
+    if (listed.code !== 0) return pushFailure(gitError(listed, "ls-remote"));
     const tip = /^([0-9a-f]{40,64})\s/.exec(listed.stdout)?.[1] ?? null;
     if (tip && ![before, since].includes(tip)) return stuckAfterMerge(merged, commits ?? [], `the branch on GitHub is at ${tip.slice(0, 7)}, which neither the merged PR nor this card made; nothing was pushed`, []);
     const error = await pushBranch(deps.exec, branch, wt, tip ? { force: true, lease: tip } : {});
@@ -265,7 +281,7 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
       [{ at: new Date().toISOString(), kind: "ship.merged_with_followup", payload: { merged: merged.number, followUp: ref.number, commits: (commits ?? []).slice(0, SHORT_COMMITS) } }],
     );
   } catch (error) {
-    return { outcome: "fail", detail: { error: messageOf(error) } };
+    return githubFailure(error);
   }
 }
 
@@ -315,7 +331,7 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
       try {
         parent = await deps.stacked.facts(stackSlug, task);
       } catch (error) {
-        return { outcome: "fail", detail: { error: messageOf(error) } };
+        return githubFailure(error);
       }
       const defaultOf = defaultFor(stackSlug);
       if (parent?.parent.state === "gone") {
@@ -443,7 +459,7 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
         events: [{ at: new Date().toISOString(), kind: "pr.opened", payload: { url: ref.url, number: ref.number } }],
       };
     } catch (error) {
-      return { outcome: "fail", detail: { error: messageOf(error) } };
+      return githubFailure(error);
     }
   };
 }

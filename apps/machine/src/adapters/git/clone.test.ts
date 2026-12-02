@@ -82,6 +82,7 @@ describe("a card's workspace is a folder and a repository of the machine's", () 
     const { repo, dir, root, remote } = withRemote("clone-");
     git(repo, "remote", "set-url", "--push", "origin", `${remote}-push`);
     git(repo, "config", "credential.helper", "store");
+    git(repo, "config", "credential.https://github.com.helper", "!evil");
     git(repo, "config", "core.sshCommand", "ssh -i k");
     git(repo, "config", "url.https://x/.insteadOf", "x:");
     git(repo, "config", "core.fsmonitor", "touch /tmp/never");
@@ -90,7 +91,9 @@ describe("a card's workspace is a folder and a repository of the machine's", () 
     await ensureClone(repo, workspace);
     expect(wgit(workspace.path, "remote", "get-url", "origin")).toBe(remote);
     expect(wgit(workspace.path, "remote", "get-url", "--push", "origin")).toBe(`${remote}-push`);
-    expect(wgit(workspace.path, "config", "--local", "credential.helper")).toBe("store");
+    // A helper is a command that is handed the machine's token: a card's repository names none.
+    expect((await copiedSettings(["-C", repo])).map(([k]) => k).filter((k) => k.startsWith("credential"))).toEqual([]);
+    expect(wgit(workspace.path, "config", "--local", "--list")).not.toMatch(/credential/);
     expect(wgit(workspace.path, "config", "--local", "core.sshCommand")).toBe("ssh -i k");
     expect(wgit(workspace.path, "config", "--local", "url.https://x/.insteadOf")).toBe("x:");
     expect((await copiedSettings(["-C", repo])).map(([k]) => k)).not.toContain("core.fsmonitor");
