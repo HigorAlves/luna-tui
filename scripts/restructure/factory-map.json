@@ -1,0 +1,1299 @@
+[
+  {
+    "from": "apps/factory/src/core/__golden__/a11y_audit.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/a11y_audit.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/access_review.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/access_review.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/addressing.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/addressing.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/build_tests.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/build_tests.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/change_exceptions.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/change_exceptions.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/chat_triage.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/chat_triage.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/ci_watch.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/ci_watch.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/code_map.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/code_map.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/compliance_review.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/compliance_review.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/conversation_reply.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/conversation_reply.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/council_second.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/council_second.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/council_security.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/council_security.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/decompose.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/decompose.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/design_parity.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/design_parity.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/design_spec.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/design_spec.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/docs_drift.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/docs_drift.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/e2e.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/e2e.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/eval_judge.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/eval_judge.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/evidence.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/evidence.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/fact_propose.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/fact_propose.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/foreman.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/foreman.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/implementing.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/implementing.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/jira_intake.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/jira_intake.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/loop_redirect.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/loop_redirect.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/plan.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/plan.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/plan_fast.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/plan_fast.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/postmortem.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/postmortem.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/pr_reply.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/pr_reply.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/question_council.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/question_council.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/questionnaire.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/questionnaire.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/recording.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/recording.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/release_notes.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/release_notes.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/reviewing.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/reviewing.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/reviewing_memory.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/reviewing_memory.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/setup.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/setup.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/slack_triage.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/slack_triage.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/status_report.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/status_report.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/test_design.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/test_design.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/test_design_fast.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/test_design_fast.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/ticket_chat.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/ticket_chat.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/ticket_reply.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/ticket_reply.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/triage.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/triage.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/ui_design.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/ui_design.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/verifying.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/verifying.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/video_fix.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/video_fix.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/video_qa.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/video_qa.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/video_script.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/video_script.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/__golden__/vuln_triage.txt",
+    "to": "apps/factory/src/core/render/__tests__/__golden__/vuln_triage.txt",
+    "kind": "fixture",
+    "feature": "core/render",
+    "action": "move",
+    "reason": "only reader is render.golden.test.ts (new URL('./__golden__/', import.meta.url)); moving it with the test keeps that URL unchanged"
+  },
+  {
+    "from": "apps/factory/src/core/argv.test.ts",
+    "to": "apps/factory/src/core/guards/__tests__/argv.test.ts",
+    "kind": "test",
+    "feature": "core/guards",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/argv.ts",
+    "to": "apps/factory/src/core/guards/argv.ts",
+    "kind": "src",
+    "feature": "core/guards",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/bundles.test.ts",
+    "to": "apps/factory/src/core/run/__tests__/bundles.test.ts",
+    "kind": "test",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/bundles.ts",
+    "to": "apps/factory/src/core/run/bundles.ts",
+    "kind": "src",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/conversation-text.test.ts",
+    "to": "apps/factory/src/core/render/__tests__/conversation-text.test.ts",
+    "kind": "test",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/conversation-text.ts",
+    "to": "apps/factory/src/core/render/conversation-text.ts",
+    "kind": "src",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/data-block.test.ts",
+    "to": "apps/factory/src/core/render/__tests__/data-block.test.ts",
+    "kind": "test",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/data-block.ts",
+    "to": "apps/factory/src/core/render/data-block.ts",
+    "kind": "src",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/decide-dedup.test.ts",
+    "to": "apps/factory/src/core/render/__tests__/decide-dedup.test.ts",
+    "kind": "test",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/decide-size.test.ts",
+    "to": "apps/factory/src/core/render/__tests__/decide-size.test.ts",
+    "kind": "test",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/decide.test.ts",
+    "to": "apps/factory/src/core/render/__tests__/decide.test.ts",
+    "kind": "test",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/decide.ts",
+    "to": "apps/factory/src/core/render/decide.ts",
+    "kind": "src",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/delegate.test.ts",
+    "to": "apps/factory/src/core/run/__tests__/delegate.test.ts",
+    "kind": "test",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/delegate.ts",
+    "to": "apps/factory/src/core/run/delegate.ts",
+    "kind": "src",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/fingerprint-failure.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/fingerprint-failure.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/fingerprint-failure.ts",
+    "to": "apps/factory/src/core/economy/fingerprint-failure.ts",
+    "kind": "src",
+    "feature": "core/economy",
+    "action": "keep",
+    "reason": "already a feature folder"
+  },
+  {
+    "from": "apps/factory/src/core/economy/guard-repeat.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/guard-repeat.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/guard.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/guard.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/guard.ts",
+    "to": "apps/factory/src/core/economy/guard.ts",
+    "kind": "src",
+    "feature": "core/economy",
+    "action": "keep",
+    "reason": "already a feature folder"
+  },
+  {
+    "from": "apps/factory/src/core/economy/judge-mailbox.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/judge-mailbox.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/judge-mailbox.ts",
+    "to": "apps/factory/src/core/economy/judge-mailbox.ts",
+    "kind": "src",
+    "feature": "core/economy",
+    "action": "keep",
+    "reason": "already a feature folder"
+  },
+  {
+    "from": "apps/factory/src/core/economy/mask.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/mask.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/mask.ts",
+    "to": "apps/factory/src/core/economy/mask.ts",
+    "kind": "src",
+    "feature": "core/economy",
+    "action": "keep",
+    "reason": "already a feature folder"
+  },
+  {
+    "from": "apps/factory/src/core/economy/observe.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/observe.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/observe.ts",
+    "to": "apps/factory/src/core/economy/observe.ts",
+    "kind": "src",
+    "feature": "core/economy",
+    "action": "keep",
+    "reason": "already a feature folder"
+  },
+  {
+    "from": "apps/factory/src/core/economy/rules.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/rules.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/rules.ts",
+    "to": "apps/factory/src/core/economy/rules.ts",
+    "kind": "src",
+    "feature": "core/economy",
+    "action": "keep",
+    "reason": "already a feature folder"
+  },
+  {
+    "from": "apps/factory/src/core/economy/session.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/session.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/session.ts",
+    "to": "apps/factory/src/core/economy/session.ts",
+    "kind": "src",
+    "feature": "core/economy",
+    "action": "keep",
+    "reason": "already a feature folder"
+  },
+  {
+    "from": "apps/factory/src/core/economy/shell-edits.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/shell-edits.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/shell-edits.ts",
+    "to": "apps/factory/src/core/economy/shell-edits.ts",
+    "kind": "src",
+    "feature": "core/economy",
+    "action": "keep",
+    "reason": "already a feature folder"
+  },
+  {
+    "from": "apps/factory/src/core/economy/slot-mailbox.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/slot-mailbox.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/slot-mailbox.ts",
+    "to": "apps/factory/src/core/economy/slot-mailbox.ts",
+    "kind": "src",
+    "feature": "core/economy",
+    "action": "keep",
+    "reason": "already a feature folder"
+  },
+  {
+    "from": "apps/factory/src/core/economy/test-status.test.ts",
+    "to": "apps/factory/src/core/economy/__tests__/test-status.test.ts",
+    "kind": "test",
+    "feature": "core/economy",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/economy/test-status.ts",
+    "to": "apps/factory/src/core/economy/test-status.ts",
+    "kind": "src",
+    "feature": "core/economy",
+    "action": "keep",
+    "reason": "already a feature folder"
+  },
+  {
+    "from": "apps/factory/src/core/events.test.ts",
+    "to": "apps/factory/src/core/events/__tests__/events.test.ts",
+    "kind": "test",
+    "feature": "core/events",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/events.ts",
+    "to": "apps/factory/src/core/events/events.ts",
+    "kind": "src",
+    "feature": "core/events",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/fingerprint.test.ts",
+    "to": "apps/factory/src/core/run/__tests__/fingerprint.test.ts",
+    "kind": "test",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/fingerprint.ts",
+    "to": "apps/factory/src/core/run/fingerprint.ts",
+    "kind": "src",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/guards.test.ts",
+    "to": "apps/factory/src/core/guards/__tests__/guards.test.ts",
+    "kind": "test",
+    "feature": "core/guards",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/guards.ts",
+    "to": "apps/factory/src/core/guards/guards.ts",
+    "kind": "src",
+    "feature": "core/guards",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/helper-tools.test.ts",
+    "to": "apps/factory/src/core/tools/__tests__/helper-tools.test.ts",
+    "kind": "test",
+    "feature": "core/tools",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/helper-tools.ts",
+    "to": "apps/factory/src/core/tools/helper-tools.ts",
+    "kind": "src",
+    "feature": "core/tools",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/image-roots.test.ts",
+    "to": "apps/factory/src/core/guards/__tests__/image-roots.test.ts",
+    "kind": "test",
+    "feature": "core/guards",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/luna-tools.test.ts",
+    "to": "apps/factory/src/core/tools/__tests__/luna-tools.test.ts",
+    "kind": "test",
+    "feature": "core/tools",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/luna-tools.ts",
+    "to": "apps/factory/src/core/tools/luna-tools.ts",
+    "kind": "src",
+    "feature": "core/tools",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/output.test.ts",
+    "to": "apps/factory/src/core/run/__tests__/output.test.ts",
+    "kind": "test",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/output.ts",
+    "to": "apps/factory/src/core/run/output.ts",
+    "kind": "src",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/render.golden.test.ts",
+    "to": "apps/factory/src/core/render/__tests__/render.golden.test.ts",
+    "kind": "test",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/render.test.ts",
+    "to": "apps/factory/src/core/render/__tests__/render.test.ts",
+    "kind": "test",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/render.ts",
+    "to": "apps/factory/src/core/render/render.ts",
+    "kind": "src",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/roles.test.ts",
+    "to": "apps/factory/src/core/run/__tests__/roles.test.ts",
+    "kind": "test",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/roles.ts",
+    "to": "apps/factory/src/core/run/roles.ts",
+    "kind": "src",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/roots.test.ts",
+    "to": "apps/factory/src/core/guards/__tests__/roots.test.ts",
+    "kind": "test",
+    "feature": "core/guards",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/roots.ts",
+    "to": "apps/factory/src/core/guards/roots.ts",
+    "kind": "src",
+    "feature": "core/guards",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/runtime.ts",
+    "to": "apps/factory/src/core/run/runtime.ts",
+    "kind": "src",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/stage-io.ts",
+    "to": "apps/factory/src/core/run/stage-io.ts",
+    "kind": "src",
+    "feature": "core/run",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/telemetry.test.ts",
+    "to": "apps/factory/src/core/telemetry/__tests__/telemetry.test.ts",
+    "kind": "test",
+    "feature": "core/telemetry",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/telemetry.ts",
+    "to": "apps/factory/src/core/telemetry/telemetry.ts",
+    "kind": "src",
+    "feature": "core/telemetry",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/transcript.test.ts",
+    "to": "apps/factory/src/core/events/__tests__/transcript.test.ts",
+    "kind": "test",
+    "feature": "core/events",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/transcript.ts",
+    "to": "apps/factory/src/core/events/transcript.ts",
+    "kind": "src",
+    "feature": "core/events",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/usage.test.ts",
+    "to": "apps/factory/src/core/telemetry/__tests__/usage.test.ts",
+    "kind": "test",
+    "feature": "core/telemetry",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/usage.ts",
+    "to": "apps/factory/src/core/telemetry/usage.ts",
+    "kind": "src",
+    "feature": "core/telemetry",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/core/verifying-prompt.test.ts",
+    "to": "apps/factory/src/core/render/__tests__/verifying-prompt.test.ts",
+    "kind": "test",
+    "feature": "core/render",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/main.test.ts",
+    "to": "apps/factory/src/__tests__/main.test.ts",
+    "kind": "test",
+    "feature": "(root)",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/main.ts",
+    "to": "apps/factory/src/main.ts",
+    "kind": "src",
+    "feature": "(root)",
+    "action": "keep",
+    "reason": "stage entrypoint: package.json 'stage' script, luna-stage, FACTORY_ROOT = dirname(main.ts)/.."
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/__fixtures__/pack-tools.json",
+    "to": "apps/factory/src/runtimes/claude/__tests__/__fixtures__/pack-tools.json",
+    "kind": "fixture",
+    "feature": "claude",
+    "action": "move",
+    "reason": "only reader is claude/access.test.ts (import './__fixtures__/pack-tools.json'); fixtures sit beside the tests that read them"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/access.test.ts",
+    "to": "apps/factory/src/runtimes/claude/__tests__/access.test.ts",
+    "kind": "test",
+    "feature": "claude",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/access.ts",
+    "to": "apps/factory/src/runtimes/claude/access.ts",
+    "kind": "src",
+    "feature": "claude",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/agents.test.ts",
+    "to": "apps/factory/src/runtimes/claude/__tests__/agents.test.ts",
+    "kind": "test",
+    "feature": "claude",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/agents.ts",
+    "to": "apps/factory/src/runtimes/claude/agents.ts",
+    "kind": "src",
+    "feature": "claude",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/fake.ts",
+    "to": "apps/factory/src/runtimes/claude/fake.ts",
+    "kind": "src",
+    "feature": "claude",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/guards.test.ts",
+    "to": "apps/factory/src/runtimes/claude/__tests__/guards.test.ts",
+    "kind": "test",
+    "feature": "claude",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/guards.ts",
+    "to": "apps/factory/src/runtimes/claude/guards.ts",
+    "kind": "src",
+    "feature": "claude",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/luna.test.ts",
+    "to": "apps/factory/src/runtimes/claude/__tests__/luna.test.ts",
+    "kind": "test",
+    "feature": "claude",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/luna.ts",
+    "to": "apps/factory/src/runtimes/claude/luna.ts",
+    "kind": "src",
+    "feature": "claude",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/mask.test.ts",
+    "to": "apps/factory/src/runtimes/claude/__tests__/mask.test.ts",
+    "kind": "test",
+    "feature": "claude",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/run.test.ts",
+    "to": "apps/factory/src/runtimes/claude/__tests__/run.test.ts",
+    "kind": "test",
+    "feature": "claude",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/claude/run.ts",
+    "to": "apps/factory/src/runtimes/claude/run.ts",
+    "kind": "src",
+    "feature": "claude",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/conformance/claude.test.ts",
+    "to": "apps/factory/src/runtimes/conformance/__tests__/claude.test.ts",
+    "kind": "test",
+    "feature": "conformance",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/conformance/decision.ts",
+    "to": "apps/factory/src/runtimes/conformance/decision.ts",
+    "kind": "src",
+    "feature": "conformance",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/conformance/eve-subagents.test.ts",
+    "to": "apps/factory/src/runtimes/conformance/__tests__/eve-subagents.test.ts",
+    "kind": "test",
+    "feature": "conformance",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/conformance/eve.test.ts",
+    "to": "apps/factory/src/runtimes/conformance/__tests__/eve.test.ts",
+    "kind": "test",
+    "feature": "conformance",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/conformance/instructions.test.ts",
+    "to": "apps/factory/src/runtimes/conformance/__tests__/instructions.test.ts",
+    "kind": "test",
+    "feature": "conformance",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/conformance/jev.test.ts",
+    "to": "apps/factory/src/runtimes/conformance/__tests__/jev.test.ts",
+    "kind": "test",
+    "feature": "conformance",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/conformance/table.ts",
+    "to": "apps/factory/src/runtimes/conformance/table.ts",
+    "kind": "src",
+    "feature": "conformance",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/bridge.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/bridge.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/channel.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/channel.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/delegate.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/delegate.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/economy.test.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/__tests__/economy.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/economy.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/economy.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/guard.test.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/__tests__/guard.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/guard.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/guard.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/laminar.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/laminar.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/model.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/model.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/secrets.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/secrets.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/tools.test.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/__tests__/tools.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/agent/tools.ts",
+    "to": "apps/factory/src/runtimes/eve/agent/tools.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/build.test.ts",
+    "to": "apps/factory/src/runtimes/eve/__tests__/build.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/build.ts",
+    "to": "apps/factory/src/runtimes/eve/build.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/children.test.ts",
+    "to": "apps/factory/src/runtimes/eve/__tests__/children.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/children.ts",
+    "to": "apps/factory/src/runtimes/eve/children.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/compile.test.ts",
+    "to": "apps/factory/src/runtimes/eve/__tests__/compile.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/compile.ts",
+    "to": "apps/factory/src/runtimes/eve/compile.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/decide.ts",
+    "to": "apps/factory/src/runtimes/eve/decide.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/economy.test.ts",
+    "to": "apps/factory/src/runtimes/eve/__tests__/economy.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/economy.ts",
+    "to": "apps/factory/src/runtimes/eve/economy.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/exec.test.ts",
+    "to": "apps/factory/src/runtimes/eve/__tests__/exec.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/exec.ts",
+    "to": "apps/factory/src/runtimes/eve/exec.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/fake.ts",
+    "to": "apps/factory/src/runtimes/eve/fake.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/follower.ts",
+    "to": "apps/factory/src/runtimes/eve/follower.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/run.test.ts",
+    "to": "apps/factory/src/runtimes/eve/__tests__/run.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/run.ts",
+    "to": "apps/factory/src/runtimes/eve/run.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/sandbox.test.ts",
+    "to": "apps/factory/src/runtimes/eve/__tests__/sandbox.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/sandbox.ts",
+    "to": "apps/factory/src/runtimes/eve/sandbox.ts",
+    "kind": "src",
+    "feature": "eve",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/eve/vision.live.test.ts",
+    "to": "apps/factory/src/runtimes/eve/__tests__/vision.live.test.ts",
+    "kind": "test",
+    "feature": "eve",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/index.ts",
+    "to": "apps/factory/src/runtimes/index.ts",
+    "kind": "src",
+    "feature": "(runtimes root)",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/jev/fake.ts",
+    "to": "apps/factory/src/runtimes/jev/fake.ts",
+    "kind": "src",
+    "feature": "jev",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/jev/gateway.ts",
+    "to": "apps/factory/src/runtimes/jev/gateway.ts",
+    "kind": "src",
+    "feature": "jev",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/jev/questions.test.ts",
+    "to": "apps/factory/src/runtimes/jev/__tests__/questions.test.ts",
+    "kind": "test",
+    "feature": "jev",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/jev/questions.ts",
+    "to": "apps/factory/src/runtimes/jev/questions.ts",
+    "kind": "src",
+    "feature": "jev",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/jev/run.test.ts",
+    "to": "apps/factory/src/runtimes/jev/__tests__/run.test.ts",
+    "kind": "test",
+    "feature": "jev",
+    "action": "move"
+  },
+  {
+    "from": "apps/factory/src/runtimes/jev/run.ts",
+    "to": "apps/factory/src/runtimes/jev/run.ts",
+    "kind": "src",
+    "feature": "jev",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  },
+  {
+    "from": "apps/factory/src/runtimes/jev/typesafe.ts",
+    "to": "apps/factory/src/runtimes/jev/typesafe.ts",
+    "kind": "src",
+    "feature": "jev",
+    "action": "keep",
+    "reason": "CLAUDE.md: runtimes/<sdk> keep their paths"
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "name": "@hardness/tsdown-config",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "peerDependencies": {
+    "tsdown": "0.23.7"
+  }
+}
