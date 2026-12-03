@@ -6,8 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { cacheVolumeFor } from "@hardness/adapters/docker";
-import { type SandboxExec } from "@application/shared/ports/sandbox.ts";
+import { type SandboxExec, type SandboxPort } from "@application/shared/ports/sandbox.ts";
 import { CACHE_DIR } from "@hardness/domain/sandbox";
 import type { BlockedRow } from "@application/shared/ports/sandbox.ts";
 import type { ExecResult } from "@application/shared/ports/process.ts";
@@ -33,6 +32,8 @@ export interface InstallDeps {
   lockfilesAt(path: string, commit: string, names: readonly string[]): Promise<Record<string, string>>;
   /** The lockfiles below the root at `commit` in the card's repository, path → blob id (`nestedLockfilesAt`); absent, only the root's install. */
   nestedLockfilesAt?(path: string, commit: string, names: readonly string[]): Promise<Record<string, string>>;
+  /** The repo's cache volume name (the sandbox port's `cacheVolumeFor`). */
+  sandbox: Pick<SandboxPort, "cacheVolumeFor">;
   exec(run: SandboxExec, options: { signal?: AbortSignal; timeoutMs?: number }): Promise<ExecResult & { blocked?: BlockedRow[] }>;
   egress?: EgressPolicy;
   /** Whether the USER's checkout has a `.yarnrc.yml`. */
@@ -151,7 +152,7 @@ export async function ensureInstalled(deps: InstallDeps, input: InstallInput): P
         // Temp files on the cache volume, not the container's 512 MB /tmp tmpfs: Yarn 4 zips every package through its temp folder, and a big
         // monorepo's install fills the tmpfs (ENOSPC). The volume is the repo's own and already holds the package caches.
         env: { ...containerEnv, ...step.env, TMPDIR: `${CACHE_DIR}/tmp` },
-        cacheVolume: cacheVolumeFor(input.repoPath, limits.cacheTrust),
+        cacheVolume: deps.sandbox.cacheVolumeFor(input.repoPath, limits.cacheTrust),
         ...(spec ? { egress: spec } : {}),
       },
       { ...(input.signal ? { signal: input.signal } : {}), timeoutMs: STEP_TIMEOUT_MS },

@@ -1,5 +1,6 @@
 // A run's log, live and finished: the same lines under the same numbers, redacted, read only while somebody
 // reads, and never from a file outside the run's own folder.
+import { fsPort } from "@hardness/testing/adapters/fs";
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,6 +51,7 @@ beforeEach(() => {
   opened = 0;
   logs = new RunLogs({
     stateDir: state,
+    fs: fsPort,
     runsOf: async () => [{ id: RUN, status } as StageRunRow],
     repoOf: async () => "/r/shop",
     live,

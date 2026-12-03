@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { sandboxExecArgs } from "@hardness/adapters/docker";
+import { sandboxExecArgs, sandboxPort } from "@hardness/testing/adapters/docker";
 import { type SandboxExec } from "@application/shared/ports/sandbox.ts";
 import { PolicyStore } from "@application/projects/policy.ts";
 import { type InstallDeps, configFilesChanged, ensureInstalled } from "../install.ts";
@@ -22,6 +22,7 @@ function setup(over: { stderr?: string; changed?: string[]; lockfiles?: Record<s
     stateDir: join(root, `state-${++n}`),
     policies: { for: async () => ({ ...(await policy.for(null)), factory: { ...(await policy.for(null)).factory, sandbox: { ...(await policy.for(null)).factory.sandbox, cpu: 6, memory_gb: 12, install: { run: over.run ?? "on", scripts: over.scripts ? "on" : "off" } } } }) },
     repoImages: { ensure: async () => ({ image: "repo-image:1" }) },
+    sandbox: sandboxPort,
     imageId: async () => state.imageId,
     lockfilesAt: async (path, commit) => (asked.push({ path, commit }), state.lockfiles),
     ...(over.sub ? { nestedLockfilesAt: async () => over.sub! } : {}),

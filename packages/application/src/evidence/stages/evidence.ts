@@ -18,7 +18,7 @@ import { approvedCases, approvedPlan, approvedScenarios, browserCases } from "@h
 import { EvidenceStore, MAX_MEDIA_BYTES, safeName } from "../evidence-store.ts";
 import { type PublishEvidence, publishAndReady } from "../evidence-publish.ts";
 import { type GitHub, GitHubError, NoAccountError, RepositoryMovedError } from "@application/shared/github.ts";
-import { copyRegularFile, hashRegularFile, readRegularFile } from "@hardness/adapters/fs";
+import type { FsPort } from "@application/shared/ports/fs.ts";
 import type { FindingKind } from "@hardness/domain/shared";
 import { screenFindings } from "@hardness/domain/evidence";
 import { scenariosKeyOf, staleParts } from "@hardness/domain/evidence";
@@ -28,6 +28,7 @@ import type { VideoPipeline } from "./video.ts";
 
 export interface EvidenceDeps {
   stateDir: string;
+  fs: Pick<FsPort, "copyRegularFile" | "hashRegularFile" | "readRegularFile">;
   /** The task's latest e2e run and the detail it finished with. */
   latestE2e: (taskId: string) => Promise<{ runId: string; detail?: Record<string, unknown> } | null>;
   /** The task's latest finish of a stage (`pipeline.latestStageFinish`): where the Verify Report's rows come from. Absent, the prelude reads the e2e finish and the manifest. */
@@ -120,7 +121,7 @@ async function prelude(deps: EvidenceDeps, context: StageContext): Promise<{ res
   let manifestState: "ok" | "missing" | "unreadable" = "missing";
   if (manifestPath) {
     try {
-      const parsed: unknown = JSON.parse(await readRegularFile(manifestPath, MANIFEST_MAX_BYTES));
+      const parsed: unknown = JSON.parse(await deps.fs.readRegularFile(manifestPath, MANIFEST_MAX_BYTES));
       // Anything but an object (null, a list, a number) is an unreadable manifest, not a crash.
       manifest = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Manifest) : {};
       verdict = typeof manifest.verdict === "string" ? manifest.verdict : "unreadable";
@@ -147,7 +148,7 @@ async function prelude(deps: EvidenceDeps, context: StageContext): Promise<{ res
   const artifacts: NonNullable<StageResult["artifacts"]> = [];
   for (const path of files) {
     // A file over the cap, a link swapped in or anything unreadable is listed with no hash, and the store never keeps it.
-    const sha256 = await hashRegularFile(path, MAX_MEDIA_BYTES).catch(() => null);
+    const sha256 = await deps.fs.hashRegularFile(path, MAX_MEDIA_BYTES).catch(() => null);
     artifacts.push({ kind: kindOf(path.slice(path.lastIndexOf("/") + 1)), path, label: relative(qaDir!, path), sha256: sha256 ?? "" });
   }
   const approved = verdict === "unreadable" ? [] : approvedCases(context.approvals);
@@ -307,7 +308,7 @@ const fileExists = (path: string): Promise<boolean> => stat(path).then((s) => s.
 
 /** The change's Evidence Pack: a format picked from the record and the browser run, the pack assembled on the host, a local copy of its media, the pack on the task. */
 export function evidenceStage(deps: EvidenceStageDeps): StageRunner {
-  const store = new EvidenceStore(deps.stateDir);
+  const store = new EvidenceStore(deps.stateDir, deps.fs);
   const now = deps.now ?? (() => new Date());
   return async (context) => {
     const { task } = context;
@@ -422,7 +423,7 @@ export function evidenceStage(deps: EvidenceStageDeps): StageRunner {
 
     // 2a. What this head made stale: a pack of another commit keeps what the new commit did not touch (a film above all) and makes the rest again.
     const approvedList = approvedScenarios(context.approvals);
-    const stepsSha = facts.qaDir ? await hashRegularFile(join(facts.qaDir, "steps.jsonl"), 20 * 1024 * 1024).catch(() => null) : null;
+    const stepsSha = facts.qaDir ? await deps.fs.hashRegularFile(join(facts.qaDir, "steps.jsonl"), 20 * 1024 * 1024).catch(() => null) : null;
     const source = { e2eRunId: facts.e2e?.runId ?? null, scenariosKey: scenariosKeyOf(approvedList.map((s) => ({ id: s.id ?? "", title: s.title }))), stepsSha };
     const previous = task.evidence;
     let reuse: { video: NonNullable<EvidencePack["video"]>; media: EvidencePack["media"] } | null = null;
@@ -526,7 +527,7 @@ export function evidenceStage(deps: EvidenceStageDeps): StageRunner {
         await mkdir(dir, { recursive: true });
         for (const [i, p] of shots.entries()) {
           const name = `${i}${IMAGES.has(extname(p.label).toLowerCase()) ? extname(p.label).toLowerCase() : ".png"}`;
-          if (await copyRegularFile(p.path, join(dir, name)).then(() => true, () => false)) copies.set(p, name);
+          if (await deps.fs.copyRegularFile(p.path, join(dir, name)).then(() => true, () => false)) copies.set(p, name);
         }
         frames = await deps.scanImages(dir, context.signal).catch(() => null);
       }

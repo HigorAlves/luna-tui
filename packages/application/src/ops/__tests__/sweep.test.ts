@@ -6,8 +6,9 @@ import { join } from "node:path";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ensureWorktree, workspaceFor } from "@hardness/adapters/git";
-import { TaskEntity } from "@hardness/adapters/persistence";
+import { ensureWorktree, gitPort, workspaceFor } from "@hardness/testing/adapters/git";
+import { processPort } from "@hardness/testing/adapters/process";
+import { TaskEntity } from "@hardness/testing/adapters/persistence";
 import type { ExecResult } from "@application/shared/ports/process.ts";
 import { NO_RETRIES } from "@hardness/domain/tasks";
 import { PACK_RUNS_DIR } from "@application/agents/pack-runs.ts";
@@ -58,7 +59,7 @@ describe("sweepWorktrees", () => {
     const { task, workspace } = await closedTask(repoPath, 10);
     const { task: recent, workspace: kept } = await closedTask(repoPath, 1, "22222222-2222-3333-4444-555555555555");
 
-    const result = await sweepWorktrees(db, 7);
+    const result = await sweepWorktrees(db, 7, { git: gitPort, process: processPort });
 
     expect(result).toEqual({ worktrees: 1, branches: 1 });
     expect(existsSync(workspace.path)).toBe(false);
@@ -75,7 +76,7 @@ describe("sweepWorktrees", () => {
       title: "y", description: "", criteria: [], repoPath, worktreePath: workspace.path,
       state: "reviewing", retries: { ...NO_RETRIES }, resumeTo: null, reason: null,
     });
-    expect(await sweepWorktrees(db, 1)).toEqual({ worktrees: 0, branches: 0 });
+    expect(await sweepWorktrees(db, 1, { git: gitPort, process: processPort })).toEqual({ worktrees: 0, branches: 0 });
     expect(existsSync(workspace.path)).toBe(true);
     expect((await db.getRepository(TaskEntity).findOneByOrFail({ id: task.id })).worktreePath).toBe(workspace.path);
     expect((await db.getRepository(TaskEntity).findOneByOrFail({ id: holder.id })).worktreePath).toBe(workspace.path);
@@ -88,14 +89,14 @@ describe("sweepWorktrees", () => {
       title: "z", description: "", criteria: [], repoPath, worktreePath: workspace.path,
       state: "archived", retries: { ...NO_RETRIES }, resumeTo: null, reason: null,
     });
-    expect(await sweepWorktrees(db, 1)).toMatchObject({ worktrees: 1 });
+    expect(await sweepWorktrees(db, 1, { git: gitPort, process: processPort })).toMatchObject({ worktrees: 1 });
     expect(existsSync(workspace.path)).toBe(false);
     expect((await db.getRepository(TaskEntity).findOneByOrFail({ id: second.id })).worktreePath).toBeNull();
   });
 
   it("keeps a clone with unpushed commits", async () => {
-    const { ensureClone } = await import("@hardness/adapters/git");
-    const { commitAll } = await import("@hardness/adapters/git");
+    const { ensureClone } = await import("@hardness/testing/adapters/git");
+    const { commitAll } = await import("@hardness/testing/adapters/git");
     const repoPath = repo();
     const workspace = workspaceFor({ id: "33333333-2222-3333-4444-555555555555", title: "Fix it" }, repoPath, join(repoPath, "..", "wt"));
     await ensureClone(repoPath, workspace);
@@ -107,7 +108,7 @@ describe("sweepWorktrees", () => {
     });
     await db.query("update tasks set updated_at = now() - make_interval(days => 10) where id = $1", [task.id]);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    expect(await sweepWorktrees(db, 1)).toEqual({ worktrees: 0, branches: 0 });
+    expect(await sweepWorktrees(db, 1, { git: gitPort, process: processPort })).toEqual({ worktrees: 0, branches: 0 });
     expect(existsSync(workspace.path)).toBe(true);
   });
 
@@ -118,7 +119,7 @@ describe("sweepWorktrees", () => {
     git(workspace.path, "add", "-A");
     git(workspace.path, "commit", "-q", "-m", "only here");
 
-    expect(await sweepWorktrees(db, 7)).toEqual({ worktrees: 1, branches: 0 });
+    expect(await sweepWorktrees(db, 7, { git: gitPort, process: processPort })).toEqual({ worktrees: 1, branches: 0 });
     expect(existsSync(workspace.path)).toBe(false);
     expect(git(repoPath, "branch", "--list", workspace.branch)).toContain(workspace.branch);
   });
@@ -126,7 +127,7 @@ describe("sweepWorktrees", () => {
   it("does nothing when the window is 0", async () => {
     const repoPath = repo();
     const { workspace } = await closedTask(repoPath, 10);
-    expect(await sweepWorktrees(db, 0)).toEqual({ worktrees: 0, branches: 0 });
+    expect(await sweepWorktrees(db, 0, { git: gitPort, process: processPort })).toEqual({ worktrees: 0, branches: 0 });
     expect(existsSync(workspace.path)).toBe(true);
   });
 });

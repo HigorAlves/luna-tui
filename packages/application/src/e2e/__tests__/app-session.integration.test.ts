@@ -6,10 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { execInSandbox } from "@hardness/adapters/docker";
-import { openCardNetwork, openPlainNetwork } from "@hardness/adapters/docker";
-import { startServices } from "@hardness/adapters/docker";
-import { exec } from "@hardness/adapters/process";
+import { execInSandbox, openCardNetwork, openPlainNetwork, sandboxPort, startServices } from "@hardness/testing/adapters/docker";
+import { processPort } from "@hardness/testing/adapters/process";
 import { parseLunaConfig } from "@hardness/domain/projects";
 import { openApp } from "../app-session.ts";
 
@@ -48,8 +46,9 @@ describe.skipIf(!ready)("openApp against Docker", () => {
         openCardNetwork,
         openPlainNetwork,
         startServices,
+        sandbox: sandboxPort,
         exec: execInSandbox,
-        docker: (args, options) => exec("docker", args, options ?? {}),
+        docker: (args, options) => processPort.exec("docker", args, options ?? {}),
       },
       { taskId: `${tag}00000000`, repoPath: work, workspace: work, commit: "c".repeat(40), attempt: 1, onBlocked: () => {} },
     );

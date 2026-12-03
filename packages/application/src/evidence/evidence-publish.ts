@@ -9,8 +9,8 @@ import { realpath, stat } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 
 import { findingKinds } from "@hardness/domain/shared";
-import { hashRegularFile, readRegularBytes } from "@hardness/adapters/fs";
-import { releaseAssetStorage } from "@hardness/adapters/evidence-storage";
+import type { FsPort } from "@application/shared/ports/fs.ts";
+import type { EvidenceStoragePort } from "@application/shared/ports/evidence-storage.ts";
 import { EVIDENCE_TAG as TAG } from "@hardness/domain/evidence";
 import { redact } from "@hardness/domain/shared";
 import { BODY_CAP, COMMENT_MARKER, mergeSection, renderEvidenceComment, renderEvidenceSection, sectionOf, stripSection } from "@hardness/domain/evidence";
@@ -100,8 +100,14 @@ async function uploadable(path: string, localDir: string, kind: string): Promise
   }
 }
 
-export const publishEvidence: PublishEvidence = async ({ github, slug, number, taskId, pack, localDir, storage: chosen, approved = false, commentId: knownId }) => {
-  const storage = chosen ?? releaseAssetStorage(github);
+/** What a publisher reaches the disk and the storage targets through. */
+export interface PublishDeps {
+  fs: Pick<FsPort, "hashRegularFile" | "readRegularBytes">;
+  evidenceStorage: Pick<EvidenceStoragePort, "releaseAssetStorage">;
+}
+
+export const createPublishEvidence = ({ fs, evidenceStorage }: PublishDeps): PublishEvidence => async ({ github, slug, number, taskId, pack, localDir, storage: chosen, approved = false, commentId: knownId }) => {
+  const storage = chosen ?? evidenceStorage.releaseAssetStorage(github);
   const notes: string[] = [];
   const files = new Map<number, { real: string; data?: Buffer }>();
   for (const [i, m] of pack.media.entries()) {
@@ -120,7 +126,7 @@ export const publishEvidence: PublishEvidence = async ({ github, slug, number, t
     // A text file is test output or a model's words: redacted whole, read through the bounded reader; one that cannot be read is not published.
     if (m.kind === "report" || m.kind === "captions" || TEXT_EXT.has(extname(real).toLowerCase())) {
       try {
-        const text = (await readRegularBytes(real, TEXT_MAX_BYTES)).toString("utf8");
+        const text = (await fs.readRegularBytes(real, TEXT_MAX_BYTES)).toString("utf8");
         // The same findings check as a picture's text, whatever the approval: a hit stays local, in fixed words.
         if (findingKinds(text).length > 0) notes.push(`${m.label} stays a local copy: it may hold a secret or personal data`);
         else files.set(i, { real, data: Buffer.from(redact(text), "utf8") });
@@ -143,7 +149,7 @@ export const publishEvidence: PublishEvidence = async ({ github, slug, number, t
     else await storage.has(slug, "");
     started = true;
     for (const [i, file] of files) {
-      const digest = file.data ? createHash("sha256").update(file.data).digest("hex") : await hashRegularFile(file.real, MAX_MEDIA_BYTES).catch(() => null);
+      const digest = file.data ? createHash("sha256").update(file.data).digest("hex") : await fs.hashRegularFile(file.real, MAX_MEDIA_BYTES).catch(() => null);
       if (!digest) continue;
       // From the task, the commit, the digest and an extension of letters and digits: nothing a container or a model wrote.
       const ext = /^\.[a-z0-9]{1,8}$/.exec(extname(file.real).toLowerCase())?.[0] ?? "";
@@ -203,8 +209,8 @@ export const publishEvidence: PublishEvidence = async ({ github, slug, number, t
 };
 
 /** `publishEvidence` on the target the repository chose (`evidence.storage`: `release_asset`, the default, or `local`). */
-export const publishChosen = (kindOf: (repoPath: string | null) => Promise<"release_asset" | "local">): PublishEvidence => async (input) =>
-  publishEvidence({ ...input, storage: (await kindOf(input.repoPath ?? null).catch(() => "release_asset" as const)) === "local" ? localStorage() : releaseAssetStorage(input.github) });
+export const publishChosen = (kindOf: (repoPath: string | null) => Promise<"release_asset" | "local">, deps: PublishDeps): PublishEvidence => async (input) =>
+  createPublishEvidence(deps)({ ...input, storage: (await kindOf(input.repoPath ?? null).catch(() => "release_asset" as const)) === "local" ? localStorage() : deps.evidenceStorage.releaseAssetStorage(input.github) });
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 

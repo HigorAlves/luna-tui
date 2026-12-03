@@ -9,6 +9,7 @@ import { TaskNotFoundError, type ArtifactRow, type StageRunRow } from "@hardness
 import { RunFiles } from "@hardness/application/ops";
 import { LiveRuns, RunLogs, keepRunLog } from "@hardness/application/ops";
 import { sse, until } from "@hardness/testing/sse";
+import { fsPort } from "../../../../fs/index.ts";
 import { responseConformance, violations } from "../../../openapi/conformance.ts";
 import { createOpenApiRouter } from "../../../openapi/router.ts";
 import { HttpProblem, problemOf } from "../../../problem.ts";
@@ -56,7 +57,7 @@ const app = (over: Partial<RunFilesRouteDeps> = {}) => {
   });
   root.route("/", runFilesRoutes({
     logs: new RunLogs({
-      stateDir: state, runsOf, repoOf: async () => null, live, machineSecrets: () => ({}), repoSecrets: async () => ({}), pollMs: 5,
+      stateDir: state, fs: fsPort, runsOf, repoOf: async () => null, live, machineSecrets: () => ({}), repoSecrets: async () => ({}), pollMs: 5,
       containers: {
         async *read(_container, { follow, signal }) {
           readers++;
@@ -72,7 +73,7 @@ const app = (over: Partial<RunFilesRouteDeps> = {}) => {
         },
       },
     }),
-    files: new RunFiles({ stateDir: state, artifactsOf: async () => artifacts, runsOf, evidenceShaOf: async () => null, packOf: async () => null, runFolders: async () => [] }),
+    files: new RunFiles({ stateDir: state, fs: fsPort, artifactsOf: async () => artifacts, runsOf, evidenceShaOf: async () => null, packOf: async () => null, runFolders: async () => [] }),
     taskExists: async (id) => {
       if (id !== TASK) throw new TaskNotFoundError(id);
     },

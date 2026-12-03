@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { StageInput, type StageOutput } from "@hardness/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { fixedCredentials } from "@hardness/adapters/credentials";
+import { fixedCredentials } from "@hardness/testing/adapters/credentials";
 import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { MemorySlackStore } from "@hardness/testing/slack";
 import { type TriageContext, type TriageItem, TriageRunError } from "../../slack-triage.ts";

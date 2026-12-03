@@ -5,12 +5,12 @@ import { basename, isAbsolute, join } from "node:path";
 
 import type { EvidencePack } from "@hardness/contracts";
 
-import { openInside } from "@hardness/adapters/fs";
-import { type OpenedFile } from "@application/shared/ports/fs.ts";
+import { type FsPort, type OpenedFile } from "@application/shared/ports/fs.ts";
 import type { ArtifactRow, StageRunRow } from "@hardness/domain/tasks";
 
 export interface RunFilesDeps {
   stateDir: string;
+  fs: Pick<FsPort, "openInside">;
   artifactsOf(taskId: string): Promise<ArtifactRow[]>;
   runsOf(taskId: string): Promise<Pick<StageRunRow, "id">[]>;
   /** The commit of the task's evidence pack; null with none. */
@@ -69,7 +69,7 @@ export class RunFiles {
   }
 
   private async open(taskId: string, path: string): Promise<ServedFile | null> {
-    const opened = await openInside(path, this.deps.stateDir, await this.roots(taskId));
+    const opened = await this.deps.fs.openInside(path, this.deps.stateDir, await this.roots(taskId));
     return opened ? { ...opened, name: basename(path) } : null;
   }
 

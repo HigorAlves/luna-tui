@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { FINDING_KINDS, type FindingKind } from "@hardness/domain/shared";
-import { readRegularFile } from "@hardness/adapters/fs";
+import type { FsPort } from "@application/shared/ports/fs.ts";
 import type { SandboxResult, SandboxRun, SandboxSize } from "@application/shared/ports/sandbox.ts";
 
 export type VideoTool = "narrate" | "cards" | "compose" | "measure" | "frames";
@@ -67,9 +67,9 @@ const FramesFile = z.object({ frames: z.array(z.object({ t: z.number().finite().
 export type FramesRead = z.infer<typeof FramesFile>["frames"];
 
 /** `qa/frames.json` as a container wrote it: a regular file of at most 2 MiB that parses; null otherwise (an old image, a link, nonsense). */
-export async function readFrames(dir: string): Promise<FramesRead | null> {
+export async function readFrames(fs: Pick<FsPort, "readRegularFile">, dir: string): Promise<FramesRead | null> {
   try {
-    const parsed = FramesFile.safeParse(JSON.parse(await readRegularFile(join(dir, "qa", "frames.json"), FRAMES_MAX_BYTES)));
+    const parsed = FramesFile.safeParse(JSON.parse(await fs.readRegularFile(join(dir, "qa", "frames.json"), FRAMES_MAX_BYTES)));
     return parsed.success ? parsed.data.frames : null;
   } catch {
     return null;
@@ -77,10 +77,10 @@ export async function readFrames(dir: string): Promise<FramesRead | null> {
 }
 
 /** Reads the text of the image files directly in `dir` with the frames tool (the folder is the job: it is mounted at /work). Null when the tool could not run. */
-export async function scanImages(deps: { sandbox: (run: SandboxRun) => Promise<SandboxResult>; image: string; limitsOf?: () => Promise<SandboxSize> }, run: { id: string; dir: string; signal: AbortSignal }): Promise<{ file: string; text: string; kinds?: FindingKind[]; truncated?: true }[] | null> {
+export async function scanImages(deps: { fs: Pick<FsPort, "readRegularFile">; sandbox: (run: SandboxRun) => Promise<SandboxResult>; image: string; limitsOf?: () => Promise<SandboxSize> }, run: { id: string; dir: string; signal: AbortSignal }): Promise<{ file: string; text: string; kinds?: FindingKind[]; truncated?: true }[] | null> {
   const limits = await deps.limitsOf?.();
   const done = await runVideoTool(deps.sandbox, { image: deps.image, id: run.id, jobDir: run.dir, tool: "frames", args: ["--images", "/work", "--out", "/work/qa"], timeoutMs: 15 * 60_000, signal: run.signal, ...(limits ? { limits } : {}) });
   if (!done.ok) return null;
-  const frames = await readFrames(run.dir);
+  const frames = await readFrames(deps.fs, run.dir);
   return frames ? frames.flatMap((f) => (f.file !== undefined ? [{ file: f.file, text: f.text, ...(f.kinds ? { kinds: f.kinds } : {}), ...(f.truncated ? { truncated: true as const } : {}) }] : [])) : null;
 }

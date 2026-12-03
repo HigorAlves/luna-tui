@@ -16,8 +16,7 @@ import { safe as safeLine } from "@hardness/domain/shared";
 import { Timeline, checkTimeline } from "@hardness/domain/shared";
 import type { SandboxResult, SandboxRun, SandboxSize } from "@application/shared/ports/sandbox.ts";
 import { type Trust, trustOf } from "@hardness/domain/shared";
-import { headCommit as worktreeHead, resetWorktree } from "@hardness/adapters/git";
-import { copyRegularFile, readRegularFile } from "@hardness/adapters/fs";
+import type { FsPort } from "@application/shared/ports/fs.ts";
 import type { TruthSink } from "@application/agents/decision-truth.ts";
 import { judgePrivacy, privacyTexts } from "../frame-privacy.ts";
 import type { Decide } from "@application/verify/stages/check-decide.ts";
@@ -31,12 +30,13 @@ type Media = EvidencePack["media"][number];
 type PackVideo = NonNullable<EvidencePack["video"]>;
 
 export interface VideoPipelineDeps {
+  fs: Pick<FsPort, "copyRegularFile" | "readRegularFile">;
   sandbox: (run: SandboxRun) => Promise<SandboxResult>;
   image: string;
   stateDir: string;
   runPack: (pack: VideoPack, context: StageContext, extra: AgentExtra) => Promise<StageResult>;
   /** The task worktree's head and a hard reset to a commit: a video sub-run that moved the branch is undone on the spot. Tests inject fakes. */
-  git?: { head: (worktreePath: string) => Promise<string>; reset: (worktreePath: string, ref: string) => Promise<void> };
+  git: { head: (worktreePath: string) => Promise<string>; reset: (worktreePath: string, ref: string) => Promise<void> };
   log?: (line: string) => void;
   /** The repository's `evidence` section of luna.yaml (`policies.for(repo).factory.evidence`): the voice and the language. Absent, the defaults. */
   config?: (repoPath: string | null) => Promise<FactoryConfig["evidence"]>;
@@ -100,11 +100,11 @@ async function trusted(root: string, rel: string, max: number): Promise<string |
   }
 }
 
-async function readJson(root: string, rel: string, max: number): Promise<unknown | null> {
+async function readJsonFrom(fs: Pick<FsPort, "readRegularFile">, root: string, rel: string, max: number): Promise<unknown | null> {
   const path = await trusted(root, rel, max);
   if (!path) return null;
   try {
-    return JSON.parse(await readRegularFile(path, max));
+    return JSON.parse(await fs.readRegularFile(path, max));
   } catch {
     return null;
   }
@@ -117,6 +117,9 @@ const LANGUAGES = new Set(["en", "en-us", "en-gb"]);
 
 export function videoPipeline(deps: VideoPipelineDeps): VideoPipeline {
   const log = deps.log ?? ((line: string) => console.warn(line));
+  const readJson = (root: string, rel: string, max: number) => readJsonFrom(deps.fs, root, rel, max);
+  const readRegularFile = (path: string, max: number) => deps.fs.readRegularFile(path, max);
+  const copyRegularFile = (from: string, to: string) => deps.fs.copyRegularFile(from, to);
   return async (context, input) => {
     const spent = { turns: 0, costUsd: 0 };
     const jobDir = join(deps.stateDir, "runs", `${context.runId}-video`);
@@ -128,7 +131,7 @@ export function videoPipeline(deps: VideoPipelineDeps): VideoPipeline {
     };
     const sub = (suffix: string, engine?: StageContext["engine"], signal?: AbortSignal): StageContext => ({ ...context, runId: `${context.runId}-${suffix}`, started: undefined, resume: undefined, engine, ...(signal ? { signal } : {}) });
     const subFiles = (runId: string) => join(deps.stateDir, "runs", runId, "files", "video");
-    const git = deps.git ?? { head: worktreeHead, reset: resetWorktree };
+    const git = deps.git;
     const worktree = context.task.worktreePath ?? null;
     const run = async (pack: VideoPack, suffix: string, extra: AgentExtra, engine?: StageContext["engine"], signal?: AbortSignal) => {
       const subContext = sub(suffix, engine, signal);
@@ -326,7 +329,7 @@ export function videoPipeline(deps: VideoPipelineDeps): VideoPipeline {
       const transcriptPath = await trusted(jobDir, "qa/transcript.txt", SMALL);
       const transcript = transcriptPath ? (await readRegularFile(transcriptPath, SMALL)).slice(0, TRANSCRIPT_CAP) : null;
       // What is on screen and in the narration is checked for what must not be shown. A hit is a measured P0 card (its kind and time, never its text).
-      const read = await readFrames(jobDir);
+      const read = await readFrames(deps.fs, jobDir);
       if (!read) return { shipped: false, answer: null, measured, report: reportRaw, error: "the frame check could not run" };
       // A text the tool cut for size was not read whole: the film is not shippable (the kinds it did find are cards below, but never alone enough).
       if (read.some((f) => f.truncated)) return { shipped: false, answer: null, measured, report: reportRaw, error: "the frame check could not read all the text of a frame" };

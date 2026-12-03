@@ -1,3 +1,4 @@
+import { fsPort } from "@hardness/testing/adapters/fs";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
@@ -56,7 +57,7 @@ describe("ingestStageOutput", () => {
     await ingestStageOutput({ outDir, runId: "e2e-run", stateDir });
 
     const { evidenceRunner } = await import("@application/evidence/stages/evidence.ts");
-    const runner = evidenceRunner({ stateDir, latestE2e: async () => ({ runId: "e2e-run" }) });
+    const runner = evidenceRunner({ stateDir, fs: fsPort, latestE2e: async () => ({ runId: "e2e-run" }) });
     const result = await runner({ task: { id: "t1" }, stage: "evidence", attempt: 1, runId: "ev", approvals: [] } as never);
     expect(result.outcome).toBe("pass");
     expect(result.detail).toMatchObject({ verdict: "pass" });

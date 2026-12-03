@@ -5,9 +5,7 @@
 import { dirname, join, posix } from "node:path";
 import type { MachinePolicy } from "@hardness/contracts";
 
-import { readRegularFile } from "@hardness/adapters/fs";
-import { insideRepo } from "@hardness/adapters/fs";
-import { type InsideRepo } from "@application/shared/ports/fs.ts";
+import { type FsPort, type InsideRepo } from "@application/shared/ports/fs.ts";
 import { safe } from "@hardness/domain/shared";
 import { devcontainerOf } from "@hardness/domain/sandbox";
 import { dockerfileKey } from "@hardness/domain/sandbox";
@@ -44,6 +42,7 @@ export interface RepoImageSource {
 }
 
 export interface RepoImageSourceDeps {
+  fs: Pick<FsPort, "readRegularFile" | "insideRepo">;
   policies: { for(repoPath: string): Promise<{ factory: { sandbox: { image: { base: string | null } } } }> };
   machinePolicy: Pick<MachinePolicy, "images">;
   /** The text of a file, or null when it is absent; the default reads a regular file of at most 256 KB and never follows a link. */
@@ -57,17 +56,17 @@ const MAX_BYTES = 256 * 1024;
 const DOCKERFILE_NOT_APPLIED = "devcontainer.json build.dockerfile: not applied:";
 const ARG_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-const readFileOrNull = async (path: string): Promise<string | null> => {
+const readFileOrNull = (fs: Pick<FsPort, "readRegularFile">) => async (path: string): Promise<string | null> => {
   try {
-    return await readRegularFile(path, MAX_BYTES);
+    return await fs.readRegularFile(path, MAX_BYTES);
   } catch {
     return null;
   }
 };
 
 export function repoImageSource(deps: RepoImageSourceDeps): RepoImageSource {
-  const read = deps.read ?? readFileOrNull;
-  const inside = deps.inside ?? insideRepo;
+  const read = deps.read ?? readFileOrNull(deps.fs);
+  const inside = deps.inside ?? ((repoPath, rel) => deps.fs.insideRepo(repoPath, rel));
   /** The Dockerfile and its context, both resolved inside the checkout; the path and context are relative to devcontainer.json's folder. */
   const dockerfileOf = async (repoPath: string, dir: string, build: { dockerfile: string; context: string | null; args: Record<string, string> }): Promise<{ ok: true; dockerfile: RepoDockerfile } | { ok: false; reason: string }> => {
     const file = await inside(repoPath, posix.join(dir, build.dockerfile));

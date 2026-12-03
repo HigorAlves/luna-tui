@@ -654,7 +654,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       if (await deps.design?.cardOff?.(task.id).catch(() => false)) return "design is off for this card";
       if (!designRef) return "the card has no design reference";
       if ((await deps.design?.budget?.(task.id).catch(() => null))?.spent) return "the design budget is spent";
-      const roots = await webRoots(workspace.path);
+      const roots = await webRoots(deps.fs, workspace.path);
       return planned.some((slice) => isUiSlice(slice.touchpoints, roots)) ? null : "no slice of the plan is a pure UI slice";
     })();
     const writer = writableHelper(PACKS.implementing)!;
@@ -741,7 +741,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
             const claude = PACKS.ui_design.engines.allowed.find((e) => credentialOwner(e) === "claude");
             return {
               slices: planned,
-              webRoots: await webRoots(workspace.path),
+              webRoots: await webRoots(deps.fs, workspace.path),
               designRef,
               designOff: off,
               designBudget: { spent: Boolean(budget?.spent), minutesLeft: budget?.minutesLeft ?? Number.POSITIVE_INFINITY },
@@ -1168,7 +1168,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     let kept: Record<string, unknown> | null = null;
     // A parallel writer's folder is dropped with the writer: its steps are built again by the ordinary run.
     if (limits.writable && !extra.checkout && !writerRun) {
-      const saved = await saveKept({ stateDir: deps.stateDir, taskId: task.id, runId: context.runId, path: workspace.path, keepHours: policy.factory.sandbox.keep_hours });
+      const saved = await saveKept({ stateDir: deps.stateDir, taskId: task.id, runId: context.runId, path: workspace.path, keepHours: policy.factory.sandbox.keep_hours, git: deps.git, process: deps.process });
       kept = saved.ok ? { path: saved.path, ref: saved.ref, until: saved.until, keepHours: policy.factory.sandbox.keep_hours } : { path: workspace.path, error: saved.reason };
     } else if (limits.writable) {
       await dirty(null);

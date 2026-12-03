@@ -1,4 +1,5 @@
 // A task's files are the ones its rows name, inside its own runs' files or its own evidence.
+import { fsPort } from "@hardness/testing/adapters/fs";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -38,6 +39,7 @@ beforeEach(() => {
   media = [];
   files = new RunFiles({
     stateDir: state,
+    fs: fsPort,
     artifactsOf: async (task) => (task === "t" ? rows : []),
     runsOf: async (task) => (task === "t" ? [{ id: RUN }] : [{ id: OTHER }]),
     evidenceShaOf: async (task) => (task === "t" && media.length > 0 ? "abc1234" : null),

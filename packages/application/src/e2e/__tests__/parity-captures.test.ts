@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { fsPort } from "@hardness/testing/adapters/fs";
 import { collectCaptures } from "../parity-captures.ts";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000005a000000384", "hex");
@@ -23,7 +24,7 @@ describe("collectCaptures", () => {
     const { qa, out } = setup();
     writeFileSync(join(qa, "parity", "S1", "1440x900-default.png"), PNG);
     writeFileSync(join(qa, "parity", "S1", "1440x900-default.styles.json"), JSON.stringify([style]));
-    const r = await collectCaptures(qa, plan, out);
+    const r = await collectCaptures(fsPort, qa, plan, out);
     expect(r.captures).toEqual([{ scenario: "S1", frame: "12:34", viewport: "1440x900", state: "default", image: "/evidence/parity/S1/1440x900-default.png", styles: "/evidence/parity/S1/1440x900-default.styles.json", elements: 1 }]);
     expect(readFileSync(join(out, "S1", "1440x900-default.png"))).toEqual(PNG);
     expect(existsSync(join(out, "S1", "1440x900-default.styles.json"))).toBe(true);
@@ -34,14 +35,14 @@ describe("collectCaptures", () => {
     writeFileSync(join(root, "elsewhere.png"), PNG);
     symlinkSync(join(root, "elsewhere.png"), join(qa, "parity", "S1", "1440x900-default.png"));
     writeFileSync(join(qa, "parity", "S1", "1440x900-hover.png"), "not a png");
-    const r = await collectCaptures(qa, plan, out);
+    const r = await collectCaptures(fsPort, qa, plan, out);
     expect(r.captures).toEqual([]);
     expect(r.missing).toHaveLength(2);
     expect(r.notes.join("\n")).toMatch(/S1\/1440x900-default.*not a regular file/);
     expect(r.notes.join("\n")).toMatch(/S1\/1440x900-hover.*not a PNG/);
     expect(existsSync(join(out, "S1", "1440x900-default.png"))).toBe(false);
     writeFileSync(join(qa, "parity", "S1", "1440x900-hover.png"), Buffer.concat([PNG, Buffer.alloc(64)]));
-    const big = await collectCaptures(qa, plan, out, { maxBytes: 32 });
+    const big = await collectCaptures(fsPort, qa, plan, out, { maxBytes: 32 });
     expect(big.captures).toEqual([]);
     expect(big.notes.join("\n")).toMatch(/S1\/1440x900-hover.*over the 32 byte cap/);
   });
@@ -53,7 +54,7 @@ describe("collectCaptures", () => {
     writeFileSync(join(host, "1440x900-default.styles.json"), JSON.stringify([style]));
     rmSync(join(qa, "parity", "S1"), { recursive: true });
     symlinkSync(host, join(qa, "parity", "S1"));
-    const r = await collectCaptures(qa, plan, out);
+    const r = await collectCaptures(fsPort, qa, plan, out);
     expect(r.captures).toEqual([]);
     expect(r.missing).toHaveLength(2);
     expect(r.notes.join("\n")).toMatch(/S1\/1440x900-default.*outside/);
@@ -64,7 +65,7 @@ describe("collectCaptures", () => {
     const { qa, out } = setup();
     writeFileSync(join(qa, "parity", "S1", "1440x900-default.png"), pngOf(1000));
     writeFileSync(join(qa, "parity", "S1", "1440x900-hover.png"), pngOf(2880));
-    const r = await collectCaptures(qa, plan, out);
+    const r = await collectCaptures(fsPort, qa, plan, out);
     expect(r.captures.map((c) => c.state)).toEqual(["hover"]);
     expect(r.missing.map((t) => t.state)).toEqual(["default"]);
     expect(r.notes.join("\n")).toMatch(/S1\/1440x900-default.*width 1000.*1440/);
@@ -75,7 +76,7 @@ describe("collectCaptures", () => {
     writeFileSync(join(qa, "parity", "S1", "1440x900-default.png"), PNG);
     writeFileSync(join(qa, "parity", "S1", "1440x900-default.styles.json"), "{oops");
     writeFileSync(join(qa, "parity", "S1", "1440x900-hover.png"), PNG);
-    const r = await collectCaptures(qa, plan, out);
+    const r = await collectCaptures(fsPort, qa, plan, out);
     expect(r.captures).toHaveLength(2);
     expect(r.captures.map((c) => [c.styles, c.elements])).toEqual([[null, 0], [null, 0]]);
     expect(existsSync(join(out, "S1", "1440x900-default.styles.json"))).toBe(false);

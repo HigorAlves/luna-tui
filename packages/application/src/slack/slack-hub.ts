@@ -3,8 +3,7 @@
 // `settings/slack` is enabled; a person's click does not need it.
 import type { SlackItem, SlackItemPatch, SlackMetrics, SlackRelationInput, SlackSnapshot, SlackTaskInput, SlackThread, SlackTriageRuns, SlackWatch, SlackWatchInput, SlackWatchPatch, SlackWorkspace } from "@hardness/contracts";
 
-import type { SocketEvent, SocketState } from "@hardness/adapters/slack";
-import { slackItemId, slackRef } from "@hardness/domain/slack";
+import { type SocketEvent, type SocketState, slackItemId, slackRef } from "@hardness/domain/slack";
 import { vipOf } from "@hardness/domain/slack";
 import { rulesOf } from "@hardness/domain/slack";
 import type { TaskRow } from "@hardness/domain/tasks";

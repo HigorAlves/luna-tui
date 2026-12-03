@@ -5,9 +5,9 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { at } from "@hardness/adapters/git";
+import type { GitPort } from "@application/shared/ports/git.ts";
+import type { ProcessPort } from "@application/shared/ports/process.ts";
 import { HOST_GIT } from "@hardness/domain/shared";
-import { exec } from "@hardness/adapters/process";
 
 const HOUR_MS = 3_600_000;
 const PLAIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/;
@@ -43,14 +43,14 @@ function read(stateDir: string, runId: string): KeptRecord | null {
  * Saves what an escalated run left in `path`: a commit of the whole working tree (tracked changes and untracked files,
  * built in a temporary index) on `refs/luna/kept/<run>`, on top of HEAD. The tree, the index and HEAD are not touched.
  */
-export async function saveKept(input: { stateDir: string; taskId: string; runId: string; path: string; keepHours: number; now?: Date }): Promise<{ ok: true; ref: string; path: string; until: string } | { ok: false; reason: string }> {
+export async function saveKept(input: { stateDir: string; taskId: string; runId: string; path: string; keepHours: number; now?: Date; git: Pick<GitPort, "at">; process: Pick<ProcessPort, "exec"> }): Promise<{ ok: true; ref: string; path: string; until: string } | { ok: false; reason: string }> {
   const { stateDir, taskId, runId, path } = input;
   const now = input.now ?? new Date();
   if (!PLAIN.test(runId)) return { ok: false, reason: "the run id is not a plain name" };
   const scratch = mkdtempSync(join(tmpdir(), "kept-index-"));
   try {
     const env = { ...process.env, GIT_INDEX_FILE: join(scratch, "index"), GIT_AUTHOR_NAME: "luna", GIT_AUTHOR_EMAIL: "luna@localhost", GIT_COMMITTER_NAME: "luna", GIT_COMMITTER_EMAIL: "luna@localhost" };
-    const git = (args: string[]) => exec("git", [...HOST_GIT, ...at(path), ...args], { env });
+    const git = (args: string[]) => input.process.exec("git", [...HOST_GIT, ...input.git.at(path), ...args], { env });
     const added = await git(["add", "-A"]);
     if (added.code !== 0) return { ok: false, reason: `git add failed: ${(added.stderr || added.stdout).trim()}` };
     const tree = await git(["write-tree"]);

@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { fsPort } from "@hardness/testing/adapters/fs";
 import { EvidenceStore, safeName, sweepEvidenceStore } from "../evidence-store.ts";
 
 let stateDir: string;
@@ -23,7 +24,7 @@ const file = (name: string, text = "x") => {
 
 describe("EvidenceStore.keepText", () => {
   it("writes a text file under the task's folder and answers its path, the name made safe", async () => {
-    const store = new EvidenceStore(stateDir);
+    const store = new EvidenceStore(stateDir, fsPort);
     const kept = await store.keepText("t1", "abc123", "terminal.txt", "red -> green\n");
     expect(kept).toEqual({ label: "terminal.txt", path: join(stateDir, "evidence", "t1", "abc123", "terminal.txt") });
     expect(readFileSync(kept.path, "utf8")).toBe("red -> green\n");
@@ -34,11 +35,11 @@ describe("EvidenceStore.keepText", () => {
 
 describe("EvidenceStore", () => {
   it("keeps a task's files under <stateDir>/evidence/<task>/<sha>/", () => {
-    expect(new EvidenceStore(stateDir).dirFor("t1", "abc123")).toBe(join(stateDir, "evidence", "t1", "abc123"));
+    expect(new EvidenceStore(stateDir, fsPort).dirFor("t1", "abc123")).toBe(join(stateDir, "evidence", "t1", "abc123"));
   });
 
   it("copies regular files, names sanitised, and answers where each one went", async () => {
-    const store = new EvidenceStore(stateDir);
+    const store = new EvidenceStore(stateDir, fsPort);
     const kept = await store.keep("t1", "abc", [
       { path: file("shot one.png", "png"), label: "shot one.png" },
       { path: file("sub/qa-manifest.json", "{}"), label: "sub/qa-manifest.json" },
@@ -53,7 +54,7 @@ describe("EvidenceStore", () => {
   });
 
   it("neutralises a hostile name and keeps two files of one name apart", async () => {
-    const store = new EvidenceStore(stateDir);
+    const store = new EvidenceStore(stateDir, fsPort);
     const kept = await store.keep("t1", "abc", [
       { path: file("a/x.png", "1"), label: "../../etc/passwd" },
       { path: file("b/x.png", "2"), label: "../../etc/passwd" },
@@ -66,7 +67,7 @@ describe("EvidenceStore", () => {
   });
 
   it("skips what is not a regular file: a symlink, a directory, a missing file, one over the size cap", async () => {
-    const store = new EvidenceStore(stateDir, { maxFileBytes: 4 });
+    const store = new EvidenceStore(stateDir, fsPort, { maxFileBytes: 4 });
     const real = file("real.txt", "abcd");
     symlinkSync(real, join(src, "link.txt"));
     mkdirSync(join(src, "dir"));
@@ -81,14 +82,14 @@ describe("EvidenceStore", () => {
   });
 
   it("refuses a task id or sha that climbs out of the store", async () => {
-    const store = new EvidenceStore(stateDir);
+    const store = new EvidenceStore(stateDir, fsPort);
     expect(() => store.dirFor("..", "abc")).toThrow();
     expect(() => store.dirFor("t1", "../x")).toThrow();
     expect(() => store.dirFor("t/1", "abc")).toThrow();
   });
 
   it("writes pack.json beside the media", async () => {
-    const store = new EvidenceStore(stateDir);
+    const store = new EvidenceStore(stateDir, fsPort);
     await store.keep("t1", "abc", [{ path: file("a.png"), label: "a.png" }]);
     await store.writePack("t1", "abc", { summary: "s" });
     expect(JSON.parse(readFileSync(join(store.dirFor("t1", "abc"), "pack.json"), "utf8"))).toEqual({ summary: "s" });
@@ -150,7 +151,7 @@ describe("safeName", () => {
 
 describe("EvidenceStore.readPack", () => {
   it("reads the pack the machine kept, and is null for none, for nonsense and for a link", async () => {
-    const store = new EvidenceStore(stateDir);
+    const store = new EvidenceStore(stateDir, fsPort);
     expect(await store.readPack("t1", "abc1234")).toBeNull();
     const pack = { summary: "s", format: "text", scenarios: [], findings: [], outOfMap: [], risk: "low", rollback: "r", howToVerify: "h", commitSha: "abc1234", media: [{ kind: "video", label: "w.mp4", url: "/local/w.mp4" }], at: "2026-11-03T00:00:00.000Z" };
     await store.writePack("t1", "abc1234", pack);

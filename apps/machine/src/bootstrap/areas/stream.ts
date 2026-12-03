@@ -4,6 +4,8 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { Task } from "@hardness/contracts";
+import { FS } from "@hardness/application/shared";
+import { Container } from "../../container.ts";
 import type { DataSource } from "typeorm";
 
 import { everyRepoSecret } from "@hardness/adapters/credentials";
@@ -43,10 +45,11 @@ export interface StreamAreaDeps {
 
 export function streamArea(deps: StreamAreaDeps) {
   const { db, bus, pipeline, stateDir } = deps;
-  const evidence = new EvidenceStore(stateDir);
+  const evidence = new EvidenceStore(stateDir, Container.get(FS));
   const runsOf = (taskId: string) => pipeline.stageRuns(taskId);
   const logs = new RunLogs({
     stateDir,
+    fs: Container.get(FS),
     runsOf,
     repoOf: async (taskId) => (await pipeline.get(taskId)).repoPath,
     live: deps.live ?? liveRuns,
@@ -56,6 +59,7 @@ export function streamArea(deps: StreamAreaDeps) {
   });
   const files = new RunFiles({
     stateDir,
+    fs: Container.get(FS),
     artifactsOf: (taskId) => pipeline.artifacts(taskId),
     runsOf,
     evidenceShaOf: async (taskId) => (await pipeline.get(taskId)).evidence?.commitSha ?? null,

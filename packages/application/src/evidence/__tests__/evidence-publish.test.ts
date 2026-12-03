@@ -7,7 +7,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COMMENT_MARKER, SECTION_END, SECTION_START } from "@hardness/domain/evidence";
 import { fakeGitHub } from "@hardness/testing/github";
-import { publishAndReady, publishChosen, publishEvidence } from "../evidence-publish.ts";
+import { fsPort } from "@hardness/testing/adapters/fs";
+import { evidenceStoragePort } from "@hardness/testing/adapters/evidence-storage";
+import { createPublishEvidence, publishAndReady, publishChosen } from "../evidence-publish.ts";
+
+const publishDeps = { fs: fsPort, evidenceStorage: evidenceStoragePort };
+const publishEvidence = createPublishEvidence(publishDeps);
 import { loadCursor } from "@application/ship/ship-cursor.ts";
 import { localStorage } from "../evidence-storage.ts";
 import { GitHubError, noTokenGitHub } from "@application/shared/github.ts";
@@ -358,7 +363,7 @@ describe("publishEvidence: what may be uploaded", () => {
 describe("publishChosen: the repository's evidence.storage picks the target", () => {
   it("local uploads nothing, release_asset uploads, and a card with no repository takes release_asset", async () => {
     const asked: (string | null)[] = [];
-    const publish = publishChosen(async (repoPath) => (asked.push(repoPath), repoPath === "/local" ? "local" : "release_asset"));
+    const publish = publishChosen(async (repoPath) => (asked.push(repoPath), repoPath === "/local" ? "local" : "release_asset"), publishDeps);
     const path = put("a.png");
     const media = [{ kind: "screenshot" as const, label: "a.png", url: path }];
     const local = github();
