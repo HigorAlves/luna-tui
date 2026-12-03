@@ -1,6 +1,6 @@
 // The machine's own timers, and how they stop. The GitHub, Jira and Slack loops are in `domains.ts`.
-import { GraphWatch } from "../application/graph-watch.ts";
-import { MINUTE_MS, Ticker } from "../application/ticker.ts";
+import { GraphWatch } from "@hardness/application/graph";
+import { MINUTE_MS, Ticker } from "@hardness/application/inbox";
 import type { Machine } from "./machine.ts";
 import { startSlaTick } from "./sla-tick.ts";
 

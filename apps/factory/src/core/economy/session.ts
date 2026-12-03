@@ -5,7 +5,7 @@
 // would without it.
 import type { EconomyInput, Observation, RunEvent } from "@hardness/contracts";
 
-import { callTarget } from "../render.ts";
+import { callTarget } from "../render/render.ts";
 import { LoopGuard, type GuardStep, type Verdict } from "./guard.ts";
 import { observe } from "./observe.ts";
 

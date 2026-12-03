@@ -9,7 +9,7 @@
 // Needs `gh` signed in as someone who administers the repo.
 import { execFileSync } from "node:child_process";
 
-import { RULESET_NAME, rulesetFor } from "../src/domain/github-gates.ts";
+import { RULESET_NAME, rulesetFor } from "@hardness/domain/github";
 
 const args = process.argv.slice(2);
 const repo = args.find((a) => !a.startsWith("--"));

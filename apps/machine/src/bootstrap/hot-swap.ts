@@ -2,9 +2,9 @@
 // swapped, they start again, and the change is said on the stream. A setting: the area's loops start or stop. The API's answer waits for it.
 import type { CredentialKind, SettingsArea, StreamMessage } from "@hardness/contracts";
 
-import type { DomainLoops } from "../application/domain-loops.ts";
-import type { ServiceCredentials } from "../application/service-credentials.ts";
-import type { Settings } from "../application/settings.ts";
+import type { DomainLoops } from "@hardness/application/projects";
+import type { ServiceCredentials } from "@hardness/application/projects";
+import type { Settings } from "@hardness/application/projects";
 import type { LivePorts } from "./live.ts";
 
 export interface HotSwapDeps {

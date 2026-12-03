@@ -17,12 +17,12 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { decisionSummary, renderDecision, stateOf } from "../../core/decide.ts";
-import { type GuardContext, branchPrefixFor } from "../../core/guards.ts";
-import { EMPTY_RUN, type RunOutcome, timeRanOut } from "../../core/output.ts";
-import { type Instructions, NO_INSTRUCTIONS, type RunContext, type Runtime, deadlineMs } from "../../core/runtime.ts";
-import { DELEGATE } from "../../core/delegate.ts";
-import { GRAPH_ROOT } from "../../core/roots.ts";
+import { decisionSummary, renderDecision, stateOf } from "../../core/render/decide.ts";
+import { type GuardContext, branchPrefixFor } from "../../core/guards/guards.ts";
+import { EMPTY_RUN, type RunOutcome, timeRanOut } from "../../core/run/output.ts";
+import { type Instructions, NO_INSTRUCTIONS, type RunContext, type Runtime, deadlineMs } from "../../core/run/runtime.ts";
+import { DELEGATE } from "../../core/run/delegate.ts";
+import { GRAPH_ROOT } from "../../core/guards/roots.ts";
 import { maskKey } from "../../core/economy/mask.ts";
 import { economySession } from "../../core/economy/session.ts";
 import { type ChildStream, type ParentSession, SubagentChildren } from "./children.ts";

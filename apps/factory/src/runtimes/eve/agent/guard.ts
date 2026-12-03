@@ -3,7 +3,7 @@
 // stage's, passed by the runner in LUNA_EVE_GUARD; without one every guarded call is refused.
 import type { ApprovalStatus } from "eve/tools/approval";
 
-import { type GuardContext, type GuardedCall, checkCall } from "../../../core/guards.ts";
+import { type GuardContext, type GuardedCall, checkCall } from "../../../core/guards/guards.ts";
 
 function policy(): GuardContext {
   try {

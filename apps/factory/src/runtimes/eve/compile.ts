@@ -9,10 +9,10 @@ import { type Access, type AgentPack, type AgentRole, type EngineId, HELPER_LIMI
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-import { DELEGATE, delegateTool } from "../../core/delegate.ts";
-import { LUNA_TOOLS } from "../../core/luna-tools.ts";
-import { EVE_TOOL_NAMES, bridgeRule, factoryRules } from "../../core/render.ts";
-import { readRole } from "../../core/roles.ts";
+import { DELEGATE, delegateTool } from "../../core/run/delegate.ts";
+import { LUNA_TOOLS } from "../../core/tools/luna-tools.ts";
+import { EVE_TOOL_NAMES, bridgeRule, factoryRules } from "../../core/render/render.ts";
+import { readRole } from "../../core/run/roles.ts";
 
 export interface CompileOptions {
   /** The factory package: roles/, plugin/skills/ and src/ are read from here. */

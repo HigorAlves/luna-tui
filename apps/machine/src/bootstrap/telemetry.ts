@@ -6,10 +6,10 @@ import { homedir } from "node:os";
 
 import { type TracesConfig, tracesConfig } from "../config.ts";
 import { COLLECTOR_HINT, type CollectorProbe, probeCollector } from "./collector.ts";
-import { type LaminarSdk, createLaminarTelemetry } from "../adapters/laminar/index.ts";
-import { type Telemetry, type TracingStatus, noTelemetry, tracingOf, watchTelemetry } from "../application/telemetry.ts";
+import { type LaminarSdk, createLaminarTelemetry } from "../../../../packages/adapters/src/laminar/index.ts";
+import { type Telemetry, type TracingStatus, noTelemetry, tracingOf, watchTelemetry } from "../../../../packages/application/src/agents/telemetry.ts";
 
-export type { Telemetry, RunSpan, RunStart, RunEnd, Evaluation, EvaluationCase, Datapoint, QueueItem } from "../application/telemetry.ts";
+export type { Telemetry, RunSpan, RunStart, RunEnd, Evaluation, EvaluationCase, Datapoint, QueueItem } from "../../../../packages/application/src/agents/telemetry.ts";
 export type { TracesConfig } from "../config.ts";
 
 export interface BuildTelemetryDeps {

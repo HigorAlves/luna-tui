@@ -2,23 +2,23 @@
 import { EngineId, isTerminal } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import type { Bus } from "../../adapters/http/bus.ts";
-import type { DesignRoutes } from "../../adapters/http/design.ts";
-import { jobRunners } from "../../adapters/http/job-runners.ts";
-import { parseSince } from "../../adapters/http/metrics.ts";
-import type { RouteDeps } from "../../adapters/http/routes/kit.ts";
-import { opsErrors, opsRoutes } from "../../adapters/http/routes/ops.routes.ts";
-import { toTask } from "../../adapters/http/serialize.ts";
-import { PgJobStore } from "../../adapters/persistence/job-store.ts";
-import { computeMetrics } from "../../adapters/persistence/metrics-query.ts";
-import type { FloorDeps } from "../../application/floor.ts";
-import type { JobKeys, JobStore } from "../../application/job-store.ts";
-import { Jobs, type JobsDeps } from "../../application/jobs.ts";
-import type { Pipeline } from "../../application/pipeline.ts";
-import { Poke } from "../../application/poke.ts";
-import type { RepoRefs } from "../../application/repo-refs.ts";
-import { economyMetrics } from "../../domain/economy/metrics.ts";
-import { engineInfo } from "../../domain/engines.ts";
+import type { Bus } from "../../../../../packages/adapters/src/http/bus.ts";
+import type { DesignRoutes } from "../../../../../packages/adapters/src/http/design.ts";
+import { jobRunners } from "../../../../../packages/adapters/src/http/job-runners.ts";
+import { parseSince } from "../../../../../packages/adapters/src/http/metrics.ts";
+import type { RouteDeps } from "../../../../../packages/adapters/src/http/routes/kit.ts";
+import { opsErrors, opsRoutes } from "../../../../../packages/adapters/src/http/routes/ops/ops.routes.ts";
+import { toTask } from "../../../../../packages/adapters/src/http/serialize.ts";
+import { PgJobStore } from "../../../../../packages/adapters/src/persistence/ops/job-store.ts";
+import { computeMetrics } from "../../../../../packages/adapters/src/persistence/economy/metrics-query.ts";
+import type { FloorDeps } from "../../../../../packages/application/src/ops/floor.ts";
+import type { JobKeys, JobStore } from "../../../../../packages/application/src/ops/job-store.ts";
+import { Jobs, type JobsDeps } from "../../../../../packages/application/src/ops/jobs.ts";
+import type { Pipeline } from "../../../../../packages/application/src/pipeline/pipeline.ts";
+import { Poke } from "../../../../../packages/application/src/ops/poke.ts";
+import type { RepoRefs } from "../../../../../packages/application/src/projects/repo-refs.ts";
+import { economyMetrics } from "../../../../../packages/domain/src/economy/metrics.ts";
+import { engineInfo } from "../../../../../packages/domain/src/agents/engines.ts";
 
 export interface OpsAreaDeps extends Pick<RouteDeps, "credentials" | "engineBudgets" | "repoHealth" | "economy" | "compliance"> {
   db: DataSource;

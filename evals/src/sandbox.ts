@@ -1,7 +1,7 @@
 // What an eval run's sandbox is made of, so it matches what the machine gives the same pack: the engine relay as the machine sets it,
 // the egress list the pack's `network` asks for, and a trusted card (the machine's own stages are trusted; only outside text is not).
 import { PACKS, type PackId } from "@hardness/contracts";
-import { egressKindOf } from "@hardness/machine/egress-kind";
+import { egressKindOf } from "@hardness/domain/build";
 
 export interface EvalSandbox {
   /** The options for `machineCredentials`: with the relay on, the real token stays out of the stage. */

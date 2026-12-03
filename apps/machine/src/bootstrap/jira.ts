@@ -1,15 +1,15 @@
 // The Jira area over the machine's parts. Built right after the pipeline, whose events its sync answers; what is built later is read as it is called.
 import { readdir } from "node:fs/promises";
 
-import { toTask } from "../adapters/http/serialize.ts";
-import { createJira } from "../adapters/jira/rest.ts";
-import { intakeCheckouts } from "../application/jira-intake.ts";
-import type { JiraCredential } from "../application/jira-sites.ts";
-import { keptSends } from "../application/jira-sends-kept.ts";
-import { mainSecret } from "../application/service-credentials.ts";
-import { createJiraTriager } from "../application/stages/jira-intake-runner.ts";
+import { toTask } from "@hardness/adapters/http";
+import { createJira } from "@hardness/adapters/jira";
+import { intakeCheckouts } from "@hardness/application/jira";
+import type { JiraCredential } from "@hardness/application/jira";
+import { keptSends } from "@hardness/application/jira";
+import { mainSecret } from "@hardness/application/projects";
+import { createJiraTriager } from "@hardness/application/jira";
 import { JiraSettings } from "@hardness/contracts";
-import type { TaskRow } from "../domain/task.ts";
+import type { TaskRow } from "@hardness/domain/tasks";
 import { type JiraArea, jiraArea } from "./areas/jira.ts";
 import { later } from "./later.ts";
 import type { Machine } from "./machine.ts";

@@ -226,9 +226,18 @@ importers:
 
   apps/machine:
     dependencies:
+      '@hardness/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
+      '@hardness/application':
+        specifier: workspace:*
+        version: link:../../packages/application
       '@hardness/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@hardness/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@hono/node-server':
         specifier: ^2.1.6
         version: 2.1.6(hono@4.13.13)
@@ -272,6 +281,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@hardness/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@hardness/typescript-config':
         specifier: workspace:*
         version: link:../../config/typescript-config
@@ -410,9 +422,18 @@ importers:
 
   evals:
     dependencies:
+      '@hardness/adapters':
+        specifier: workspace:*
+        version: link:../packages/adapters
+      '@hardness/application':
+        specifier: workspace:*
+        version: link:../packages/application
       '@hardness/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
+      '@hardness/domain':
+        specifier: workspace:*
+        version: link:../packages/domain
       '@hardness/machine':
         specifier: workspace:*
         version: link:../apps/machine
@@ -429,6 +450,146 @@ importers:
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@7.2.0))(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.8.1))
+
+  packages/adapters:
+    dependencies:
+      '@hardness/application':
+        specifier: workspace:*
+        version: link:../application
+      '@hardness/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@hardness/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@hono/swagger-ui':
+        specifier: ^0.6.2
+        version: 0.6.2(hono@4.13.13)
+      '@hono/zod-openapi':
+        specifier: ^1.6.3
+        version: 1.6.3(hono@4.13.13)(zod@4.6.7)
+      '@lmnr-ai/lmnr':
+        specifier: ^0.8.58
+        version: 0.8.58(supports-color@7.2.0)
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.1
+        version: 1.32.1(supports-color@7.2.0)(zod@4.6.7)
+      hono:
+        specifier: ^4.13.13
+        version: 4.13.13
+      octokit:
+        specifier: ^5.0.5
+        version: 5.0.5
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      picomatch:
+        specifier: 4.0.7
+        version: 4.0.7
+      pixelmatch:
+        specifier: 7.1.0
+        version: 7.1.0
+      pngjs:
+        specifier: 7.0.0
+        version: 7.0.0
+      typeorm:
+        specifier: ^1.1.2
+        version: 1.1.2(pg@8.23.1)(supports-color@7.2.0)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@hardness/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@hardness/tsdown-config':
+        specifier: workspace:*
+        version: link:../../config/tsdown-config
+      '@hardness/typescript-config':
+        specifier: workspace:*
+        version: link:../../config/typescript-config
+      '@hardness/vitest-config':
+        specifier: workspace:*
+        version: link:../../config/vitest-config
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      '@types/picomatch':
+        specifier: 4.0.2
+        version: 4.0.2
+      '@types/pngjs':
+        specifier: 6.0.5
+        version: 6.0.5
+      tsdown:
+        specifier: 0.23.7
+        version: 0.23.7(tsx@4.23.15)(typescript@7.0.2)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@7.2.0))(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.8.1))
+      yaml:
+        specifier: 2.8.1
+        version: 2.8.1
+
+  packages/application:
+    dependencies:
+      '@hardness/adapters':
+        specifier: workspace:*
+        version: link:../adapters
+      '@hardness/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@hardness/domain':
+        specifier: workspace:*
+        version: link:../domain
+      picomatch:
+        specifier: 4.0.7
+        version: 4.0.7
+      typeorm:
+        specifier: ^1.1.2
+        version: 1.1.2(pg@8.23.1)(supports-color@7.2.0)
+      yaml:
+        specifier: 2.8.1
+        version: 2.8.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@hardness/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@hardness/tsdown-config':
+        specifier: workspace:*
+        version: link:../../config/tsdown-config
+      '@hardness/typescript-config':
+        specifier: workspace:*
+        version: link:../../config/typescript-config
+      '@hardness/vitest-config':
+        specifier: workspace:*
+        version: link:../../config/vitest-config
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.1
+        version: 1.32.1(supports-color@7.2.0)(zod@4.6.7)
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      '@types/picomatch':
+        specifier: 4.0.2
+        version: 4.0.2
+      tsdown:
+        specifier: 0.23.7
+        version: 0.23.7(tsx@4.23.15)(typescript@7.0.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -460,6 +621,107 @@ importers:
       vitest:
         specifier: ^5.0.5
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@7.2.0))(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.8.1))
+
+  packages/domain:
+    dependencies:
+      '@hardness/adapters':
+        specifier: workspace:*
+        version: link:../adapters
+      '@hardness/application':
+        specifier: workspace:*
+        version: link:../application
+      '@hardness/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      picomatch:
+        specifier: 4.0.7
+        version: 4.0.7
+      yaml:
+        specifier: 2.8.1
+        version: 2.8.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@hardness/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@hardness/tsdown-config':
+        specifier: workspace:*
+        version: link:../../config/tsdown-config
+      '@hardness/typescript-config':
+        specifier: workspace:*
+        version: link:../../config/typescript-config
+      '@hardness/vitest-config':
+        specifier: workspace:*
+        version: link:../../config/vitest-config
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      '@types/picomatch':
+        specifier: 4.0.2
+        version: 4.0.2
+      tsdown:
+        specifier: 0.23.7
+        version: 0.23.7(tsx@4.23.15)(typescript@7.0.2)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@7.2.0))(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.8.1))
+
+  packages/testing:
+    dependencies:
+      '@hardness/adapters':
+        specifier: workspace:*
+        version: link:../adapters
+      '@hardness/application':
+        specifier: workspace:*
+        version: link:../application
+      '@hardness/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@hardness/domain':
+        specifier: workspace:*
+        version: link:../domain
+      hono:
+        specifier: ^4.13.13
+        version: 4.13.13
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      typeorm:
+        specifier: ^1.1.2
+        version: 1.1.2(pg@8.23.1)(supports-color@7.2.0)
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@7.2.0))(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.8.1))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@hardness/tsdown-config':
+        specifier: workspace:*
+        version: link:../../config/tsdown-config
+      '@hardness/typescript-config':
+        specifier: workspace:*
+        version: link:../../config/typescript-config
+      '@hardness/vitest-config':
+        specifier: workspace:*
+        version: link:../../config/vitest-config
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.5
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      tsdown:
+        specifier: 0.23.7
+        version: 0.23.7(tsx@4.23.15)(typescript@7.0.2)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
 
 packages:
 

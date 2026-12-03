@@ -3,7 +3,26 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./api": "./src/api/index.ts",
+    "./card": "./src/card/index.ts",
+    "./compliance": "./src/compliance/index.ts",
+    "./config": "./src/config/index.ts",
+    "./decisions": "./src/decisions/index.ts",
+    "./design": "./src/design/index.ts",
+    "./economy": "./src/economy/index.ts",
+    "./egress": "./src/egress/index.ts",
+    "./engines": "./src/engines/index.ts",
+    "./github": "./src/github/index.ts",
+    "./jira": "./src/jira/index.ts",
+    "./packs": "./src/packs/index.ts",
+    "./plan": "./src/plan/index.ts",
+    "./planner": "./src/planner/index.ts",
+    "./settings": "./src/settings/index.ts",
+    "./slack": "./src/slack/index.ts",
+    "./stage": "./src/stage/index.ts",
+    "./ticket": "./src/ticket/index.ts",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "test": "vitest run",

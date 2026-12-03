@@ -1,21 +1,21 @@
 // Each stage's runner: the real agent packs, Verify on a fresh clone, Deliver and Ship, and the stubs.
 import { type CheckSpec, FACTORY_DEFAULTS, Ledger } from "@hardness/contracts";
-import { imageId } from "../adapters/docker/docker.ts";
-import { hostBaselineWorkspace, hostFreshWorkspace } from "../adapters/git/clone.ts";
-import { originSlugOf, lockfilesAt, reformattedSince } from "../adapters/git/worktree.ts";
-import { designPairsPublished } from "../application/design-publish.ts";
-import { keepFolder } from "../application/kept-sandboxes.ts";
-import { ownCalls } from "../application/pack-runs.ts";
-import type { StageRunner } from "../application/ports.ts";
-import { withReproduce } from "../application/reproduce-checks.ts";
-import { loadCursor } from "../application/ship-cursor.ts";
-import { realDeliverRunner } from "../application/stages/deliver.ts";
-import { retroFactsOf } from "../application/stages/memory.ts";
-import { postVerdictRunner } from "../application/stages/pr-review.ts";
-import { shipRunner } from "../application/stages/ship.ts";
-import { verifyRunner } from "../application/stages/verify.ts";
-import { searchCards } from "../domain/card-search.ts";
-import { LOCKFILES, type EnvRecord, envOf } from "../domain/env-hash.ts";
+import { imageId } from "@hardness/adapters/docker";
+import { hostBaselineWorkspace, hostFreshWorkspace } from "@hardness/adapters/git";
+import { originSlugOf, lockfilesAt, reformattedSince } from "@hardness/adapters/git";
+import { designPairsPublished } from "@hardness/application/e2e";
+import { keepFolder } from "@hardness/application/sandbox";
+import { ownCalls } from "@hardness/application/agents";
+import type { StageRunner } from "@hardness/application/shared";
+import { withReproduce } from "@hardness/application/verify";
+import { loadCursor } from "@hardness/application/ship";
+import { realDeliverRunner } from "@hardness/application/ship";
+import { retroFactsOf } from "@hardness/application/pipeline";
+import { postVerdictRunner } from "@hardness/application/review";
+import { shipRunner } from "@hardness/application/ship";
+import { verifyRunner } from "@hardness/application/verify";
+import { searchCards } from "@hardness/domain/tasks";
+import { LOCKFILES, type EnvRecord, envOf } from "@hardness/domain/shared";
 import { buildRealStages, buildRunnerFor } from "./stages.ts";
 import type { Machine } from "./machine.ts";
 

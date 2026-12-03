@@ -1,17 +1,17 @@
 // Packs on demand, and the decisions of the stages bound to them.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { machineProjectSecrets } from "../adapters/credentials/project-secrets.ts";
-import { imageExists } from "../adapters/docker/docker.ts";
-import { readCopy } from "../adapters/git/clone.ts";
-import { PgPackRunStore } from "../adapters/persistence/pack-run-store.ts";
-import { createIssueClassifier } from "../application/classify.ts";
-import { tagged } from "../application/decision-truth.ts";
-import { ownCalls } from "../application/pack-runs.ts";
-import { similarCards } from "../application/size-estimate.ts";
-import { splitDepth } from "../application/split-depth.ts";
-import { currentTask } from "../application/task-scope.ts";
-import { OVERHEAD_PACKS } from "../domain/economy/ledger.ts";
+import { machineProjectSecrets } from "@hardness/adapters/credentials";
+import { imageExists } from "@hardness/adapters/docker";
+import { readCopy } from "@hardness/adapters/git";
+import { PgPackRunStore } from "@hardness/adapters/persistence";
+import { createIssueClassifier } from "@hardness/application/agents";
+import { tagged } from "@hardness/application/agents";
+import { ownCalls } from "@hardness/application/agents";
+import { similarCards } from "@hardness/application/planning";
+import { splitDepth } from "@hardness/application/pipeline";
+import { currentTask } from "@hardness/application/pipeline";
+import { OVERHEAD_PACKS } from "@hardness/domain/economy";
 import { mcpFactory } from "./mcp.ts";
 import { buildPackRuns } from "./stages.ts";
 import type { Machine } from "./machine.ts";

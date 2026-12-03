@@ -1,26 +1,26 @@
 // The manager's work (RFC 0008): drafts, evidence, access reviews, incidents, questionnaires, alerts, release notes and the weekly status.
-import { createDatadog } from "../adapters/datadog/rest.ts";
-import { sharedWiki } from "../adapters/git/wiki.ts";
-import { originSlugOf } from "../adapters/git/worktree.ts";
-import { computeMetrics } from "../adapters/persistence/metrics-query.ts";
-import { createSentry } from "../adapters/sentry/rest.ts";
-import { AccessReview, accessSlicesWriter } from "../application/access-review.ts";
-import { breachAssessor } from "../application/breach-assessment.ts";
-import { breachCards } from "../application/breach-card.ts";
-import { ChangeEvidence } from "../application/change-evidence.ts";
-import { INTAKE_CLIENT } from "../application/classify.ts";
-import { ComplianceDrafts, publisher as compliancePublisher } from "../application/compliance-drafts.ts";
-import { questionnaireWriters } from "../application/compliance-writers.ts";
-import { postmortemWriter } from "../application/incident-postmortem.ts";
-import { IncidentJob } from "../application/incidents.ts";
-import { jiraActionsWriter } from "../application/jira-actions.ts";
-import { ownCalls } from "../application/pack-runs.ts";
-import { Questionnaires } from "../application/questionnaires.ts";
-import { ReleaseNotes, githubReleaseWriter } from "../application/release-notes.ts";
-import { StatusReport } from "../application/status-report.ts";
-import { Vulns } from "../application/vulns.ts";
-import { mergeBreach } from "../domain/breach.ts";
-import type { Incident } from "../domain/incident.ts";
+import { createDatadog } from "@hardness/adapters/datadog";
+import { sharedWiki } from "@hardness/adapters/git";
+import { originSlugOf } from "@hardness/adapters/git";
+import { computeMetrics } from "@hardness/adapters/persistence";
+import { createSentry } from "@hardness/adapters/sentry";
+import { AccessReview, accessSlicesWriter } from "@hardness/application/compliance";
+import { breachAssessor } from "@hardness/application/compliance";
+import { breachCards } from "@hardness/application/compliance";
+import { ChangeEvidence } from "@hardness/application/compliance";
+import { INTAKE_CLIENT } from "@hardness/application/agents";
+import { ComplianceDrafts, publisher as compliancePublisher } from "@hardness/application/compliance";
+import { questionnaireWriters } from "@hardness/application/compliance";
+import { postmortemWriter } from "@hardness/application/compliance";
+import { IncidentJob } from "@hardness/application/compliance";
+import { jiraActionsWriter } from "@hardness/application/compliance";
+import { ownCalls } from "@hardness/application/agents";
+import { Questionnaires } from "@hardness/application/compliance";
+import { ReleaseNotes, githubReleaseWriter } from "@hardness/application/compliance";
+import { StatusReport } from "@hardness/application/compliance";
+import { Vulns } from "@hardness/application/compliance";
+import { mergeBreach } from "@hardness/domain/compliance";
+import type { Incident } from "@hardness/domain/compliance";
 import type { Machine } from "./machine.ts";
 
 export function buildCompliance(m: Machine): Pick<Machine, "incidentSources" | "changeEvidence" | "accessReview" | "incidentJob" | "questionnaires" | "vulns" | "statusReport" | "compliance"> {

@@ -5,12 +5,12 @@ export default mergeConfig(
   baseConfig,
   defineConfig({
     test: {
-      // Multiple test files share one Postgres database (freshTestDatabase() drops and
-      // recreates its schema in each file's beforeAll). Running files in parallel races
-      // that schema recreation against another file's migrations — serialize them instead.
+      // Tests share this package's Postgres database (freshTestDatabase() drops and recreates its schema in each file's beforeAll): serialize the files.
       fileParallelism: false,
-      // Every answer the tests see is held to GET /openapi.json (src/test/openapi-conformance.ts).
-      setupFiles: ["src/test/openapi-conformance.ts"],
+      // Its own database, so packages that run database tests never share one.
+      env: { TEST_DB_SUFFIX: "machine" },
+      // Every answer the tests see is held to GET /openapi.json (packages/testing/src/openapi-conformance.ts).
+      setupFiles: ["../../packages/testing/src/openapi-conformance.ts"],
     },
   }),
 );

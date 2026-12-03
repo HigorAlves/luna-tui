@@ -1,4 +1,21 @@
 {
   "extends": "@hardness/typescript-config/base.json",
-  "include": ["src", "runner/egress", "runner-video/tools/lib"]
+  "include": [
+    "src",
+    "runner/egress",
+    "runner-video/tools/lib"
+  ],
+  "compilerOptions": {
+    "paths": {
+      "@domain/*": [
+        "../../packages/domain/src/*"
+      ],
+      "@application/*": [
+        "../../packages/application/src/*"
+      ],
+      "@adapters/*": [
+        "../../packages/adapters/src/*"
+      ]
+    }
+  }
 }

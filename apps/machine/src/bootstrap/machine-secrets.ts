@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { resolvedRefSecrets, storedMcpSecrets } from "../adapters/mcp/tokens.ts";
+import { resolvedRefSecrets, storedMcpSecrets } from "@hardness/adapters/mcp";
 import type { Config } from "../config.ts";
 
 const ENV_KEYS = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "TYPESAFE_API_KEY", "AI_GATEWAY_API_KEY"] as const;

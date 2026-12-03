@@ -20,8 +20,8 @@
 //   pnpm eval scorecard                    evals/scorecard.md over every decision baseline
 //   pnpm eval defaults [--write] [--except <pack>...]              the default per slot by the scorecard's rule; --write updates packages/contracts/src/decision-defaults.json
 import { DECISION_DEFAULTS, EngineId, PACKS, PackId, decisionEngines } from "@hardness/contracts";
-import { machineCredentials } from "@hardness/machine/credentials";
-import { imageExists } from "@hardness/machine/docker";
+import { machineCredentials } from "@hardness/adapters/credentials";
+import { imageExists } from "@hardness/adapters/docker";
 import { DecisionLog, machineStateDir } from "@hardness/machine/decisions";
 import { buildTelemetry, tracesFromEnv } from "@hardness/machine/telemetry";
 import { collectorGate } from "./src/collector.ts";

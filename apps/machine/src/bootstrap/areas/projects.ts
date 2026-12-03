@@ -1,10 +1,10 @@
 // Projects (RFC 0015, B9): every repository the machine knows, its settings and its secrets, over the policy store's settings and the planner's projects.
-import { machineProjectSecrets, projectSecretFiles } from "../../adapters/credentials/project-secrets.ts";
-import { projectsErrors, projectsRoutes } from "../../adapters/http/routes/projects.routes.ts";
-import { keptSendOnce } from "../../application/send-once-kept.ts";
-import { moveJiraRepo } from "../../application/jira-repos-move.ts";
-import { Planner } from "../../application/planner.ts";
-import { Projects } from "../../application/projects.ts";
+import { machineProjectSecrets, projectSecretFiles } from "../../../../../packages/adapters/src/credentials/project-secrets.ts";
+import { projectsErrors, projectsRoutes } from "../../../../../packages/adapters/src/http/routes/projects/projects.routes.ts";
+import { keptSendOnce } from "../../../../../packages/application/src/ops/send-once-kept.ts";
+import { moveJiraRepo } from "../../../../../packages/application/src/jira/jira-repos-move.ts";
+import { Planner } from "../../../../../packages/application/src/tickets/planner.ts";
+import { Projects } from "../../../../../packages/application/src/projects/projects.ts";
 import { homedir } from "node:os";
 import type { AreaFactory } from "./index.ts";
 

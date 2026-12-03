@@ -1,8 +1,8 @@
 // The minute tick: a gate goes overdue, a stage passes 80% of its target, with no event to say so.
 import { RUN_OR_GATE, WAITING_ON_USER } from "@hardness/contracts";
-import { toTask } from "../adapters/http/serialize.ts";
-import { AUTO_ARCHIVE_GATES, type SlaRow, applySlaActions } from "../application/sla-actions.ts";
-import { MINUTE_MS, Ticker } from "../application/ticker.ts";
+import { toTask } from "@hardness/adapters/http";
+import { AUTO_ARCHIVE_GATES, type SlaRow, applySlaActions } from "@hardness/application/inbox";
+import { MINUTE_MS, Ticker } from "@hardness/application/inbox";
 import type { Machine } from "./machine.ts";
 
 export function startSlaTick(m: Machine): Ticker {

@@ -1,14 +1,14 @@
 // The GitHub area of RFC 0015: the accounts and which one each repository uses, and a client's own writes on a PR.
 import type { Context } from "hono";
 
-import { githubAreaRoutes, githubErrors, type PullsAccounts } from "../../adapters/http/routes/github-area.routes.ts";
-import { githubRefusal } from "../../adapters/http/routes/kit.ts";
-import type { GitHubAccountStore, GitHubPicks } from "../../application/github-accounts.ts";
-import { type GitHub, GitHubError } from "../../application/github.ts";
-import { NoPullError } from "../../application/pulls.ts";
-import { PrWrites } from "../../application/pr-writes.ts";
-import type { SendOnce } from "../../application/send-once.ts";
-import { GITHUB_HOST } from "../../domain/github-routing.ts";
+import { githubAreaRoutes, githubErrors, type PullsAccounts } from "../../../../../packages/adapters/src/http/routes/github/github-area.routes.ts";
+import { githubRefusal } from "../../../../../packages/adapters/src/http/routes/kit.ts";
+import type { GitHubAccountStore, GitHubPicks } from "../../../../../packages/application/src/github/github-accounts.ts";
+import { type GitHub, GitHubError } from "../../../../../packages/application/src/shared/github.ts";
+import { NoPullError } from "../../../../../packages/application/src/github/pulls.ts";
+import { PrWrites } from "../../../../../packages/application/src/github/pr-writes.ts";
+import type { SendOnce } from "../../../../../packages/application/src/ops/send-once.ts";
+import { GITHUB_HOST } from "../../../../../packages/domain/src/github/github-routing.ts";
 
 export interface GitHubAreaDeps {
   store: GitHubAccountStore;

@@ -3,18 +3,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./run-once": "./src/application/stages/run-once.ts",
-    "./pack-runner": "./src/application/stages/pack-runner.ts",
-    "./exec": "./src/adapters/process/exec.ts",
-    "./design-bridge": "./src/application/stages/design-bridge.ts",
-    "./mcp-replay": "./src/adapters/mcp/replay.ts",
-    "./credentials": "./src/adapters/credentials/index.ts",
-    "./docker": "./src/adapters/docker/docker.ts",
     "./telemetry": "./src/bootstrap/telemetry.ts",
     "./egress": "./src/bootstrap/egress.ts",
     "./config": "./src/config.ts",
-    "./egress-kind": "./src/domain/egress-kind.ts",
-    "./policy": "./src/application/policy.ts",
     "./decisions": "./src/bootstrap/decisions.ts"
   },
   "scripts": {
@@ -40,6 +31,7 @@
     "golden:live": "node scripts/golden-abort.mjs && node scripts/golden-retry.mjs && node scripts/golden-concurrency.mjs"
   },
   "devDependencies": {
+    "@hardness/testing": "workspace:*",
     "@hardness/typescript-config": "workspace:*",
     "@hardness/vitest-config": "workspace:*",
     "@types/node": "^26.6.5",
@@ -52,7 +44,10 @@
     "vitest": "^5.0.5"
   },
   "dependencies": {
+    "@hardness/adapters": "workspace:*",
+    "@hardness/application": "workspace:*",
     "@hardness/contracts": "workspace:*",
+    "@hardness/domain": "workspace:*",
     "@hono/node-server": "^2.1.6",
     "@hono/swagger-ui": "^0.6.2",
     "@hono/zod-openapi": "^1.6.3",

@@ -7,13 +7,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { EngineId } from "@hardness/contracts";
-import { machineCredentials } from "@hardness/machine/credentials";
+import { machineCredentials } from "@hardness/adapters/credentials";
 import { loadConfig } from "@hardness/machine/config";
 import { buildEgress } from "@hardness/machine/egress";
-import { exec } from "@hardness/machine/exec";
-import { replayMcp } from "@hardness/machine/mcp-replay";
-import { type AgentDeps, runAgent } from "@hardness/machine/pack-runner";
-import { PolicyStore } from "@hardness/machine/policy";
+import { exec } from "@hardness/adapters/process";
+import { replayMcp } from "@hardness/adapters/mcp";
+import { type AgentDeps, runAgent } from "@hardness/application/build";
+import { PolicyStore } from "@hardness/application/projects";
 import { tracesFromEnv } from "@hardness/machine/telemetry";
 
 import { type BuildTrial, type LoadedBuildCase } from "./build-helper.ts";

@@ -5,9 +5,9 @@ import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 import type { BridgedTool, LunaTool } from "@hardness/contracts";
 import { z } from "zod";
 
-import { DELEGATE, type DelegateTool } from "../../core/delegate.ts";
-import { LUNA_TOOLS } from "../../core/luna-tools.ts";
-import type { RunContext } from "../../core/runtime.ts";
+import { DELEGATE, type DelegateTool } from "../../core/run/delegate.ts";
+import { LUNA_TOOLS } from "../../core/tools/luna-tools.ts";
+import type { RunContext } from "../../core/run/runtime.ts";
 
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value) }] });
 

@@ -1,15 +1,15 @@
 // The backlog, the Ticket Machine and the checkouts the machine knows.
 import { FACTORY_DEFAULTS, type TicketContext, isTerminal } from "@hardness/contracts";
-import { PgBacklogStore } from "../adapters/persistence/backlog-store.ts";
-import { PgTicketStore } from "../adapters/persistence/ticket-store.ts";
-import { GitHubTickets } from "../adapters/tickets/github-tickets.ts";
-import { Backlog } from "../application/backlog.ts";
-import { INTAKE_CLIENT } from "../application/classify.ts";
-import { tagged } from "../application/decision-truth.ts";
-import { ticketTruthWriter } from "../application/ground-truth.ts";
-import { ownCalls } from "../application/pack-runs.ts";
-import { TicketEvents } from "../application/ticket-events.ts";
-import { TicketMachine, cardOnce, ticketSource } from "../application/ticket-machine.ts";
+import { PgBacklogStore } from "@hardness/adapters/persistence";
+import { PgTicketStore } from "@hardness/adapters/persistence";
+import { GitHubTickets } from "@hardness/adapters/tickets";
+import { Backlog } from "@hardness/application/tickets";
+import { INTAKE_CLIENT } from "@hardness/application/agents";
+import { tagged } from "@hardness/application/agents";
+import { ticketTruthWriter } from "@hardness/application/agents";
+import { ownCalls } from "@hardness/application/agents";
+import { TicketEvents } from "@hardness/application/tickets";
+import { TicketMachine, cardOnce, ticketSource } from "@hardness/application/tickets";
 import type { Machine } from "./machine.ts";
 
 export function buildTickets(m: Machine): Pick<Machine, "jiraTasks" | "backlog" | "ticketMachine" | "ticketEvents" | "knownRepos"> {

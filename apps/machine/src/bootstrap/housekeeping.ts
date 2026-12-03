@@ -1,12 +1,12 @@
 // The nightly housekeeping, once at boot and then daily.
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
-import { removeLeftovers } from "../adapters/git/clone.ts";
-import { checkGit } from "../adapters/git/helper.ts";
-import { pruneOldRuns, prunePackRuns, pruneTombstones, TOMBSTONE_RETENTION_DAYS } from "../adapters/persistence/prune.ts";
-import { evidenceRetentionDays, sweepEvidenceStore } from "../application/evidence-store.ts";
-import { expireKept } from "../application/kept-sandboxes.ts";
-import { openTaskIdsOf, pruneLearning } from "../application/learning-prune.ts";
-import { sweepImages, sweepJiraIntakeRuns, sweepRunFolders, sweepSlackTriageRuns, sweepTaskState, sweepWorktrees } from "../application/sweep.ts";
+import { removeLeftovers } from "@hardness/adapters/git";
+import { checkGit } from "@hardness/adapters/git";
+import { pruneOldRuns, prunePackRuns, pruneTombstones, TOMBSTONE_RETENTION_DAYS } from "@hardness/adapters/persistence";
+import { evidenceRetentionDays, sweepEvidenceStore } from "@hardness/application/evidence";
+import { expireKept } from "@hardness/application/sandbox";
+import { openTaskIdsOf, pruneLearning } from "@hardness/application/agents";
+import { sweepImages, sweepJiraIntakeRuns, sweepRunFolders, sweepSlackTriageRuns, sweepTaskState, sweepWorktrees } from "@hardness/application/ops";
 import type { Machine } from "./machine.ts";
 
 export async function startHousekeeping(m: Machine): Promise<void> {

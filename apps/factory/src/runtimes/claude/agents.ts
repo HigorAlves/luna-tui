@@ -4,7 +4,7 @@
 import type { AgentDefinition } from "@anthropic-ai/claude-agent-sdk";
 import { type AgentPack, type AgentRole, type Effort, helpersOn, resolveEngine } from "@hardness/contracts";
 
-import { readRole } from "../../core/roles.ts";
+import { readRole } from "../../core/run/roles.ts";
 
 /** How the plugin folder names its skills to the SDK: `<plugin name>:<skill>`. */
 export const PLUGIN_NAME = "luna-factory";

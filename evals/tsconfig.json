@@ -1,4 +1,20 @@
 {
   "extends": "@hardness/typescript-config/base.json",
-  "include": ["src","run.ts"]
+  "include": [
+    "src",
+    "run.ts"
+  ],
+  "compilerOptions": {
+    "paths": {
+      "@domain/*": [
+        "../packages/domain/src/*"
+      ],
+      "@application/*": [
+        "../packages/application/src/*"
+      ],
+      "@adapters/*": [
+        "../packages/adapters/src/*"
+      ]
+    }
+  }
 }

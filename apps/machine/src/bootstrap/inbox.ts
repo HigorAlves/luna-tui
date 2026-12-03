@@ -1,11 +1,11 @@
 // The inbox and the ops areas over the machine's parts: they read every other one, so they are built last.
 import { InboxSettings } from "@hardness/contracts";
-import { originSlugOf } from "../adapters/git/worktree.ts";
-import { createMcpApi } from "../adapters/http/mcp.ts";
-import { invalidations } from "../application/invalidations.ts";
-import { SlaClocks } from "../application/sla.ts";
-import { boardFactsOf } from "../domain/board-facts.ts";
-import { actionsOf } from "../domain/board-moves.ts";
+import { originSlugOf } from "../../../../packages/adapters/src/git/worktree.ts";
+import { createMcpApi } from "../../../../packages/adapters/src/http/mcp.ts";
+import { invalidations } from "../../../../packages/application/src/tasks/invalidations.ts";
+import { SlaClocks } from "../../../../packages/application/src/inbox/sla.ts";
+import { boardFactsOf } from "../../../../packages/domain/src/tasks/board-facts.ts";
+import { actionsOf } from "../../../../packages/domain/src/tasks/board-moves.ts";
 import { inboxArea } from "./areas/inbox.ts";
 import { opsArea } from "./areas/ops.ts";
 import type { Machine } from "./machine.ts";

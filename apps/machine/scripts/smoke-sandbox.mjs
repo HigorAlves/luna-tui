@@ -7,10 +7,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
-import { runSandbox } from "../src/adapters/docker/docker.ts";
-import { ensureClone, refreshScratch } from "../src/adapters/git/clone.ts";
-import { at, machineGitDir } from "../src/adapters/git/machine-repo.ts";
-import { HOST_GIT } from "../src/adapters/git/worktree.ts";
+import { runSandbox } from "@hardness/adapters/docker";
+import { ensureClone, refreshScratch } from "@hardness/adapters/git";
+import { at, machineGitDir } from "@hardness/adapters/git";
+import { HOST_GIT } from "@hardness/adapters/git";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = join(here, "..", "..", "..", "fixtures", "golden-task");

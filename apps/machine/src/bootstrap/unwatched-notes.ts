@@ -1,7 +1,7 @@
 // What waits for a loop of the GitHub area and says so on its own activity while the loop cannot run: a card at `pr_watch` (the PR watch), and a ticket that
 // a session holds with an open pull request (its merge closes the ticket). Once per reason, and once more when it is back: nothing waits for a switch that it
 // does not name.
-import type { TaskRow } from "../domain/task.ts";
+import type { TaskRow } from "@hardness/domain/tasks";
 import type { Machine } from "./machine.ts";
 
 type Why = "off" | "account";

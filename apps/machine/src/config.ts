@@ -8,10 +8,10 @@ import { z } from "zod";
 
 import { type EngineBudgets, type MachinePolicy, MachinePolicySchema, McpServerConfig, RUNNING, type RuntimeId, type TaskState, engineBudgetKeyProblem, hostPatternProblem, machinePolicyProblem, normalizeHostPattern } from "@hardness/contracts";
 
-import type { TracesMode } from "./application/telemetry.ts";
-import { isLoopback } from "./adapters/http/access.ts";
-import { normaliseSite } from "./domain/datadog-site.ts";
-import { DEFAULT_GATE_SECS, parseDuration } from "./domain/sla.ts";
+import type { TracesMode } from "../../../packages/application/src/agents/telemetry.ts";
+import { isLoopback } from "../../../packages/adapters/src/http/access.ts";
+import { normaliseSite } from "../../../packages/domain/src/compliance/datadog-site.ts";
+import { DEFAULT_GATE_SECS, parseDuration } from "../../../packages/domain/src/inbox/sla.ts";
 
 /** Settings read from the environment. Defaults match compose.dev.yml and herdr's config. */
 export const STATUS_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;

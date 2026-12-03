@@ -1,7 +1,7 @@
 // The runs' lists of hosts as the machine builds them, shared by the machine's bootstrap and the evals runner (so what an eval measures is what runs).
 import type { Config } from "../config.ts";
-import { type EgressPolicy, egressPolicy } from "../application/egress-policy.ts";
-import type { PolicyStore } from "../application/policy.ts";
+import { type EgressPolicy, egressPolicy } from "../../../../packages/application/src/sandbox/egress-policy.ts";
+import type { PolicyStore } from "../../../../packages/application/src/projects/policy.ts";
 
 /** The machine's trace endpoints a stage may reach, `host:port`: only in full mode (the stage exports spans then). */
 export function traceEntriesOf(traces: Config["traces"]): string[] {

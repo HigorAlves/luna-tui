@@ -8,9 +8,9 @@ import type { Observation } from "@hardness/contracts";
 import type { GuardStep } from "../../core/economy/guard.ts";
 import type { EconomySession } from "../../core/economy/session.ts";
 import { SLOT_WAIT_MS, type SlotClient } from "../../core/economy/slot-mailbox.ts";
-import { type GuardContext, type GuardDecision, type GuardedCall, checkCall } from "../../core/guards.ts";
+import { type GuardContext, type GuardDecision, type GuardedCall, checkCall } from "../../core/guards/guards.ts";
 
-export { branchPrefixFor, guardBash, guardWrite, type GuardContext } from "../../core/guards.ts";
+export { branchPrefixFor, guardBash, guardWrite, type GuardContext } from "../../core/guards/guards.ts";
 
 const WRITE_TOOLS = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 const READ_TOOLS = ["Read", "Glob", "Grep"];

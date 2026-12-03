@@ -6,21 +6,21 @@ import { join } from "node:path";
 import type { Task } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import { everyRepoSecret } from "../../adapters/credentials/repo-secrets.ts";
-import { dockerLogs } from "../../adapters/docker/container-logs.ts";
-import { liveRuns } from "../../adapters/docker/docker.ts";
-import type { Bus } from "../../adapters/http/bus.ts";
-import { ChangeFeed, type Listen } from "../../adapters/http/change-feed.ts";
-import { runFilesRoutes } from "../../adapters/http/routes/run-files.routes.ts";
-import { PgIdempotencyStore } from "../../adapters/persistence/idempotency-store.ts";
-import { listenTo } from "../../adapters/persistence/listen.ts";
-import { EvidenceStore } from "../../application/evidence-store.ts";
-import type { IdempotencyStore } from "../../application/idempotency.ts";
-import { RunFiles } from "../../application/run-files.ts";
-import { type ContainerLogs, type LiveRuns, RunLogs } from "../../application/run-logs.ts";
-import type { SecretStore } from "../../application/secrets.ts";
-import type { Pipeline } from "../../application/pipeline.ts";
-import type { TaskRow } from "../../domain/task.ts";
+import { everyRepoSecret } from "../../../../../packages/adapters/src/credentials/repo-secrets.ts";
+import { dockerLogs } from "../../../../../packages/adapters/src/docker/container-logs.ts";
+import { liveRuns } from "../../../../../packages/adapters/src/docker/docker.ts";
+import type { Bus } from "../../../../../packages/adapters/src/http/bus.ts";
+import { ChangeFeed, type Listen } from "../../../../../packages/adapters/src/http/change-feed.ts";
+import { runFilesRoutes } from "../../../../../packages/adapters/src/http/routes/ops/run-files.routes.ts";
+import { PgIdempotencyStore } from "../../../../../packages/adapters/src/persistence/ops/idempotency-store.ts";
+import { listenTo } from "../../../../../packages/adapters/src/persistence/listen.ts";
+import { EvidenceStore } from "../../../../../packages/application/src/evidence/evidence-store.ts";
+import type { IdempotencyStore } from "../../../../../packages/application/src/ops/idempotency.ts";
+import { RunFiles } from "../../../../../packages/application/src/ops/run-files.ts";
+import { type ContainerLogs, type LiveRuns, RunLogs } from "../../../../../packages/application/src/ops/run-logs.ts";
+import type { SecretStore } from "../../../../../packages/application/src/projects/secrets.ts";
+import type { Pipeline } from "../../../../../packages/application/src/pipeline/pipeline.ts";
+import type { TaskRow } from "../../../../../packages/domain/src/tasks/task.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

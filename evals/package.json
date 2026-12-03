@@ -9,7 +9,10 @@
     "eval": "node cli.ts"
   },
   "dependencies": {
+    "@hardness/adapters": "workspace:*",
+    "@hardness/application": "workspace:*",
     "@hardness/contracts": "workspace:*",
+    "@hardness/domain": "workspace:*",
     "@hardness/machine": "workspace:*",
     "zod": "^4.6.7"
   },

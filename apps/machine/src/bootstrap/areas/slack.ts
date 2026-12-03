@@ -2,17 +2,17 @@
 // Its routes are the core ones (`routes/slack.routes.ts`), which answer with the hub.
 import { mkdir, readFile } from "node:fs/promises";
 
-import { SocketMode } from "../../adapters/slack/socket-mode.ts";
-import { createSlack } from "../../adapters/slack/web-api.ts";
-import { PgSlackRetention } from "../../adapters/persistence/slack-retention.ts";
-import { PgSlackStore } from "../../adapters/persistence/slack-store.ts";
-import { PgSlackWorkspaces } from "../../adapters/persistence/slack-workspaces.ts";
-import { type SlackCredentialRow, type SlackCredentials, SlackHub, type SlackHubOptions } from "../../application/slack-hub.ts";
-import { SlackRetention, type SlackRetentionOptions, type SlackRetentionStore } from "../../application/slack-retention.ts";
-import { type LegacySlackConfig, type SlackSettingsPort, SlackSettingsReader } from "../../application/slack-settings.ts";
-import type { SlackStore } from "../../application/slack-store.ts";
-import type { SlackWorkspaceStore } from "../../application/slack-workspaces.ts";
-import { messageOf } from "../../application/slack.ts";
+import { SocketMode } from "../../../../../packages/adapters/src/slack/socket-mode.ts";
+import { createSlack } from "../../../../../packages/adapters/src/slack/web-api.ts";
+import { PgSlackRetention } from "../../../../../packages/adapters/src/persistence/slack/slack-retention.ts";
+import { PgSlackStore } from "../../../../../packages/adapters/src/persistence/slack/slack-store.ts";
+import { PgSlackWorkspaces } from "../../../../../packages/adapters/src/persistence/slack/slack-workspaces.ts";
+import { type SlackCredentialRow, type SlackCredentials, SlackHub, type SlackHubOptions } from "../../../../../packages/application/src/slack/slack-hub.ts";
+import { SlackRetention, type SlackRetentionOptions, type SlackRetentionStore } from "../../../../../packages/application/src/slack/slack-retention.ts";
+import { type LegacySlackConfig, type SlackSettingsPort, SlackSettingsReader } from "../../../../../packages/application/src/slack/slack-settings.ts";
+import type { SlackStore } from "../../../../../packages/application/src/slack/slack-store.ts";
+import type { SlackWorkspaceStore } from "../../../../../packages/application/src/slack/slack-workspaces.ts";
+import { messageOf } from "../../../../../packages/application/src/slack/slack.ts";
 import type { DataSource } from "typeorm";
 
 export interface SlackStores {

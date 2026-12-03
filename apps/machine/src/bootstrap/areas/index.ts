@@ -1,23 +1,23 @@
 // The areas of RFC 0015, in the order their routes are mounted. An area is one factory in this folder; adding one is its import and one line in `AREAS`.
 import { homedir } from "node:os";
 
-import { machineProjectSecrets } from "../../adapters/credentials/project-secrets.ts";
-import type { Area } from "../../adapters/http/area.ts";
+import { machineProjectSecrets } from "../../../../../packages/adapters/src/credentials/project-secrets.ts";
+import type { Area } from "../../../../../packages/adapters/src/http/area.ts";
 import type { Machine } from "../machine.ts";
-import { jiraFailure } from "../../adapters/http/routes/jira.errors.ts";
-import { jiraIssuesRoutes } from "../../adapters/http/routes/jira-issues.routes.ts";
-import { BadCursorError } from "../../application/jira-issues.ts";
-import { keptSends } from "../../application/jira-sends-kept.ts";
-import { keptSendOnce } from "../../application/send-once-kept.ts";
+import { jiraFailure } from "../../../../../packages/adapters/src/http/routes/jira/jira.errors.ts";
+import { jiraIssuesRoutes } from "../../../../../packages/adapters/src/http/routes/jira/jira-issues.routes.ts";
+import { BadCursorError } from "../../../../../packages/application/src/jira/jira-issues.ts";
+import { keptSends } from "../../../../../packages/application/src/jira/jira-sends-kept.ts";
+import { keptSendOnce } from "../../../../../packages/application/src/ops/send-once-kept.ts";
 import { githubArea } from "./github.ts";
-import { sessionPrReader } from "../../application/session-prs.ts";
+import { sessionPrReader } from "../../../../../packages/application/src/tickets/session-prs.ts";
 import { inboxOf, opsOf } from "../inbox.ts";
 import { projectsArea } from "./projects.ts";
 import { settingsArea } from "./settings.ts";
 import { streamArea } from "./stream.ts";
 import { ticketsArea } from "./tickets.ts";
 
-export type { Area, AreaLoop, CapabilityArea } from "../../adapters/http/area.ts";
+export type { Area, AreaLoop, CapabilityArea } from "../../../../../packages/adapters/src/http/area.ts";
 
 /** What a factory is given: every part of the machine. It is built once everything else is, so a part may be read as the factory runs. */
 export type AreaDeps = Machine;

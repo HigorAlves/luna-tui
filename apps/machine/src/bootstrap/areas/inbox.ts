@@ -3,20 +3,20 @@ import type { InboxAction, InboxSettings, McpServerConfig, RepoHealth, TaskGate,
 import { isTerminal } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import type { Bus } from "../../adapters/http/bus.ts";
-import { inboxErrors, inboxRoutes } from "../../adapters/http/routes/inbox.routes.ts";
-import { toTask } from "../../adapters/http/serialize.ts";
-import { PgInboxStore, PgTicketFacts } from "../../adapters/persistence/inbox-store.ts";
-import type { ComplianceDrafts } from "../../application/compliance-drafts.ts";
-import { Inbox, type InboxNews, type InboxReader } from "../../application/inbox.ts";
-import type { InboxStore } from "../../application/inbox-store.ts";
-import type { Pipeline } from "../../application/pipeline.ts";
-import type { PullsPort } from "../../application/pulls.ts";
-import type { SlaClocks } from "../../application/sla.ts";
-import type { SlackInboxPort } from "../../application/slack-inbox.ts";
-import type { TicketMachine } from "../../application/ticket-machine.ts";
-import type { TicketFacts } from "../../domain/inbox.ts";
-import type { TaskRow } from "../../domain/task.ts";
+import type { Bus } from "../../../../../packages/adapters/src/http/bus.ts";
+import { inboxErrors, inboxRoutes } from "../../../../../packages/adapters/src/http/routes/inbox/inbox.routes.ts";
+import { toTask } from "../../../../../packages/adapters/src/http/serialize.ts";
+import { PgInboxStore, PgTicketFacts } from "../../../../../packages/adapters/src/persistence/inbox/inbox-store.ts";
+import type { ComplianceDrafts } from "../../../../../packages/application/src/compliance/compliance-drafts.ts";
+import { Inbox, type InboxNews, type InboxReader } from "../../../../../packages/application/src/inbox/inbox.ts";
+import type { InboxStore } from "../../../../../packages/application/src/inbox/inbox-store.ts";
+import type { Pipeline } from "../../../../../packages/application/src/pipeline/pipeline.ts";
+import type { PullsPort } from "../../../../../packages/application/src/github/pulls.ts";
+import type { SlaClocks } from "../../../../../packages/application/src/inbox/sla.ts";
+import type { SlackInboxPort } from "../../../../../packages/application/src/slack/slack-inbox.ts";
+import type { TicketMachine } from "../../../../../packages/application/src/tickets/ticket-machine.ts";
+import type { TicketFacts } from "../../../../../packages/domain/src/inbox/inbox.ts";
+import type { TaskRow } from "../../../../../packages/domain/src/tasks/task.ts";
 
 export interface InboxAreaDeps {
   db: DataSource;
