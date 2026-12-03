@@ -14,7 +14,7 @@ import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
 import { CONTEXT_OF, type ContextPackId } from "@hardness/domain/agents";
 import { PackRuns, ownCalls } from "../pack-runs.ts";
 
-const EVALS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "evals");
+const EVALS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "evals");
 const decisionPacks = Object.values(PACKS).filter((p) => p.kind === "decision").map((p) => p.id) as PackId[];
 
 const answerOf = (pack: PackId) =>

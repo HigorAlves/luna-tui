@@ -46,7 +46,7 @@ describe("inert", () => {
 
 describe("the retro's modules do not import each other", () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  const imports = (file: string) => readFileSync(join(here, file), "utf8");
+  const imports = (file: string) => readFileSync(join(here, "..", file), "utf8");
   it("close-task.ts takes the shared helpers from retro-text.ts; neither it nor retro-outputs.ts imports the other", () => {
     expect(imports("retro-outputs.ts")).not.toContain("close-task.ts");
     expect(imports("close-task.ts")).not.toContain("retro-outputs.ts");

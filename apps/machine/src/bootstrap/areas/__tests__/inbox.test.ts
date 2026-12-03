@@ -1,6 +1,6 @@
 // The inbox's area over a real database and the real pipeline: what waits, as the routes say it, gates that move while they are answered, and what imports what.
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import type { PrSnapshot, RepoHealth, SlackSnapshot } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -251,20 +251,36 @@ describe("a board of 2,000 tickets", () => {
 });
 
 describe("the direction", () => {
-  const SRC = join(import.meta.dirname, "../..");
-  const files = (readdirSync(SRC, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.startsWith("test/"));
-  const imports = (file: string) => [...readFileSync(join(SRC, file), "utf8").matchAll(/from "(\.[^"]+)"/g)].map((m) => join(file, "..", m[1]!));
-  const INBOX = /^(domain\/inbox(-notices)?|application\/inbox(-store)?|adapters\/persistence\/inbox-store|adapters\/http\/routes\/inbox\.(routes|openapi)|bootstrap\/areas\/inbox)\.ts$/;
+  const REPO = join(import.meta.dirname, "..", "..", "..", "..", "..", "..");
+  // RFC 0016: the machine's code is three layer packages and the app. A file's key is its layer and its path inside the package.
+  const TREES: Array<[layer: string, dir: string]> = [["domain", "packages/domain/src"], ["application", "packages/application/src"], ["adapters", "packages/adapters/src"], ["", "apps/machine/src"]];
+  const keyed = TREES.flatMap(([layer, dir]) =>
+    (readdirSync(join(REPO, dir), { recursive: true }) as string[])
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.split("/").includes("__tests__") && !f.split("/").includes("node_modules"))
+      .map((f) => ({ file: join(REPO, dir, f), key: join(layer, f) })),
+  );
+  const files = keyed.map((k) => k.key);
+  const fileOf = new Map(keyed.map((k) => [k.key, k.file]));
+  /** What a file imports, as keys: a relative import resolves to the file's key; an alias or a package subpath (`@domain/x`, `@hardness/domain/x`) to the feature's index. */
+  const imports = (key: string) =>
+    [...readFileSync(fileOf.get(key)!, "utf8").matchAll(/from "([^"]+)"/g)].flatMap((m) => {
+      const spec = m[1]!;
+      const pkg = /^@(?:hardness\/)?(domain|application|adapters)\/([^/]+)/.exec(spec);
+      if (pkg) return [`${pkg[1]}/${pkg[2]}/index.ts`];
+      return spec.startsWith(".") ? [join(key, "..", spec)] : [];
+    });
+  const INBOX = /^(domain\/inbox\/(inbox|inbox-notices|index)|application\/inbox\/(inbox|inbox-store|index)|adapters\/persistence\/inbox\/inbox-store|adapters\/http\/routes\/inbox\/inbox\.(routes|openapi)|bootstrap\/areas\/inbox)\.ts$/;
 
   it("the inbox reads others, and nothing but the list of areas depends on it", () => {
-    const own = files.filter((f) => INBOX.test(f));
+    // The two index.ts files are the feature folders' public API; the other eight are the inbox's own files (as before the move).
+    const own = files.filter((f) => INBOX.test(f) && !f.endsWith("/index.ts"));
     expect(own).toHaveLength(8);
     const dependents = files.filter((f) => !INBOX.test(f) && imports(f).some((i) => INBOX.test(i)));
     expect(dependents.filter((f) => f !== "bootstrap/areas/index.ts" && f !== "bootstrap/inbox.ts")).toEqual([]);
   });
 
   it("its rules import no port and no adapter, and its application no adapter", () => {
-    for (const f of ["domain/inbox.ts", "domain/inbox-notices.ts"]) expect(imports(f).filter((i) => !i.startsWith("domain/")), f).toEqual([]);
-    for (const f of ["application/inbox.ts", "application/inbox-store.ts", "application/poke.ts"]) expect(imports(f).filter((i) => i.startsWith("adapters/") || i.startsWith("bootstrap/")), f).toEqual([]);
+    for (const f of ["domain/inbox/inbox.ts", "domain/inbox/inbox-notices.ts"]) expect(imports(f).filter((i) => !i.startsWith("domain/")), f).toEqual([]);
+    for (const f of ["application/inbox/inbox.ts", "application/inbox/inbox-store.ts", "application/ops/poke.ts"]) expect(imports(f).filter((i) => i.startsWith("adapters/") || i.startsWith("bootstrap/")), f).toEqual([]);
   });
 });

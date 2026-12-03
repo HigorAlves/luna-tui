@@ -40,9 +40,9 @@ jobs:
       - name: Git identity for the worktree tests
         run: git config --global user.email ci@example.invalid && git config --global user.name ci
       - name: Unit tests
-        run: pnpm --filter @hardness/machine test
+        run: pnpm --filter @hardness/domain --filter @hardness/application --filter @hardness/adapters --filter @hardness/machine --workspace-concurrency=1 test
       - name: Typecheck
-        run: pnpm --filter @hardness/machine typecheck
+        run: pnpm --filter @hardness/domain --filter @hardness/application --filter @hardness/adapters --filter @hardness/machine --filter @hardness/testing typecheck
       # make setup's scripts: shellcheck, and the .env and credential writes on temp files.
       - name: Setup scripts
         run: shellcheck -x -P SCRIPTDIR scripts/setup/*.sh scripts/setup/helpers/*.sh && bash scripts/setup/lib.test.sh

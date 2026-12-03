@@ -5,14 +5,16 @@ import { describe, expect, it } from "vitest";
 
 import { HOST_GIT } from "../worktree.ts";
 
-const SRC = join(import.meta.dirname, "..", "..");
-
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sources(path);
-    return path.endsWith(".ts") && !path.endsWith(".test.ts") ? [path] : [];
-  });
+const REPO = join(import.meta.dirname, "..", "..", "..", "..", "..");
+// RFC 0016: the machine's code is three layer packages and the app, so a scan walks every tree. A file's key is its layer and its path inside the
+// package ("application/slack/slack-send.ts", "bootstrap/stages.ts"); tests (and `__tests__` folders) are left out.
+const SRC_TREES: Array<[layer: string, dir: string]> = [["domain", "packages/domain/src"], ["application", "packages/application/src"], ["adapters", "packages/adapters/src"], ["testing", "packages/testing/src"], ["", "apps/machine/src"]];
+function machineSources(): Array<{ file: string; key: string }> {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? (entry.name === "node_modules" || entry.name === "__tests__" ? [] : walk(join(dir, entry.name))) : entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [join(dir, entry.name)] : [],
+    );
+  return SRC_TREES.flatMap(([layer, dir]) => walk(join(REPO, dir)).map((file) => ({ file, key: join(layer, relative(join(REPO, dir), file)) })));
 }
 
 describe("host-side git on a workspace", () => {
@@ -30,9 +32,9 @@ describe("host-side git on a workspace", () => {
    * checkout of the repository the machine made (no container can write it); a helper the caller pins.
    */
   const EXEMPT: Array<[file: string, fn: string]> = [
-    ["application/repo-map.ts", "for"],
-    ["application/pulls.ts", "clone"],
-    ["application/pulls.ts", "isCheckoutRoot"],
+    ["application/projects/repo-map.ts", "for"],
+    ["application/github/pulls.ts", "clone"],
+    ["application/github/pulls.ts", "isCheckoutRoot"],
     ["adapters/git/worktree.ts", "ensureCleanCheckout"],
     ["adapters/git/worktree.ts", "git"], // rebaseOntoDefault's helper: pinned inside
     ["adapters/git/worktree.ts", "originAnswer"], // pinned for a workspace, fails closed under the workspaces directory, else a repository's own path
@@ -72,8 +74,7 @@ describe("host-side git on a workspace", () => {
 
   it("is the only way the machine's sources call git: every call carries HOST_GIT, and one on a workspace is pinned to the machine's repository (calls read across lines)", () => {
     const bypass: string[] = [];
-    for (const file of sources(SRC)) {
-      const rel = relative(SRC, file);
+    for (const { file, key: rel } of machineSources()) {
       const text = readFileSync(file, "utf8");
       for (const { index, call } of gitCalls(text)) {
         const fn = enclosing(text, index);
@@ -93,6 +94,6 @@ describe("host-side git on a workspace", () => {
   });
 
   it("builds the rebase's own git calls from HOST_GIT, not a copy of its options", () => {
-    expect(readFileSync(join(SRC, "adapters/git/worktree.ts"), "utf8")).not.toMatch(/\["-c", "core\.hooksPath=\/dev\/null"/);
+    expect(readFileSync(join(REPO, "packages/adapters/src/git/worktree.ts"), "utf8")).not.toMatch(/\["-c", "core\.hooksPath=\/dev\/null"/);
   });
 });

@@ -392,7 +392,7 @@ describe("the v2.2 diagram's sections", () => {
 
   it("are read by code for every key marked wave 8, and by the values' consumers only", () => {
     const here = dirname(fileURLToPath(import.meta.url));
-    const sources = ["../application/stages/plan.ts", "../application/stages/ship-monitor.ts", "../application/stages/e2e.ts"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+    const sources = ["../../../../application/src/planning/stages/plan.ts", "../../../../application/src/ship/stages/ship-monitor.ts", "../../../../application/src/e2e/stages/e2e.ts"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
     const read: Record<string, RegExp> = {
       "plan.coverage_rounds": /coverage_rounds/,
       "plan.plan_check_retries": /plan_check_retries/,
@@ -408,7 +408,7 @@ describe("the v2.2 diagram's sections", () => {
 
   it("are read by code for every triage, scoring, graph and fast-lane key marked wave 9; the plan's own wave 9 keys are 9b's", () => {
     const here = dirname(fileURLToPath(import.meta.url));
-    const sources = ["triage-policy.ts", "fast-lane.ts", "../application/stages/triage-signals.ts", "../application/sla.ts", "../bootstrap/sla-tick.ts"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
+    const sources = ["../../planning/triage-policy.ts", "../../planning/fast-lane.ts", "../../../../application/src/planning/stages/triage-signals.ts", "../../../../application/src/inbox/sla.ts", "../../../../../apps/machine/src/bootstrap/sla-tick.ts"].map((f) => readFileSync(join(here, f), "utf8")).join("\n");
     const read: Record<string, RegExp> = {
       "triage.confidence.kind": /config\.confidence\.kind/,
       "triage.confidence.size": /config\.confidence\.size/,

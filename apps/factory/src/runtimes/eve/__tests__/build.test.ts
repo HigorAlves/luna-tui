@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { compileAndBuild, evePacks } from "../build.ts";
 import { appName } from "../compile.ts";
 
-const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 
 describe("evePacks", () => {
   it("builds an eve agent only for a pack whose engines allow eve, and for each helper on an eve engine that a stage on another runtime reaches", () => {

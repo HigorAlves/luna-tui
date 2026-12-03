@@ -13,7 +13,7 @@ import { stageInput } from "../../conformance/table.ts";
 import { compileAndBuild } from "../build.ts";
 import { eveRuntime } from "../run.ts";
 
-const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const live = process.env.LUNA_LIVE_VISION === "1";
 const ENGINES: EngineId[] = ["codex:sol", "codex:luna"];
 /** A read-only helper pack that reads and answers `{ answer }`; its app does not depend on the engine (the model is chosen at run time). */

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ChildStream, type ParentSession, SubagentChildren } from "../children.ts";
 import type { SessionEvent } from "../follower.ts";
 
-const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const OPENED: SessionEvent = { type: "child.opened", data: { name: "reply-drafter" } };
 
 const input = (limits = { maxTurns: 40, timeoutMs: 20 * 60_000 }) =>

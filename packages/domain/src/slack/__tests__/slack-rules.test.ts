@@ -193,7 +193,7 @@ describe("learn", () => {
 describe("the shipped rules file", () => {
   it("is the template (learned lines aside)", async () => {
     const { readFile } = await import("node:fs/promises");
-    const shipped = await readFile(new URL("../../../../docs/agents/slack-triage.md", import.meta.url), "utf8");
+    const shipped = await readFile(new URL("../../../../../docs/agents/slack-triage.md", import.meta.url), "utf8");
     const withoutLearned = (text: string) => text.replace(/^- .+: (lowered|raised) \(\d+\)\n/gm, "");
     expect(withoutLearned(shipped)).toBe(withoutLearned(RULES_TEMPLATE));
   });

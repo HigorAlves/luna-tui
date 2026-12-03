@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { readRole } from "../roles.ts";
 
-const ROLES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "roles");
+const ROLES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "roles");
 
 describe("roles", () => {
   it("has a role folder with a description and a body for every role", () => {

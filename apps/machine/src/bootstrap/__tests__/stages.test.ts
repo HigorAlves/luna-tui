@@ -74,7 +74,7 @@ describe("the runner image's proxy", () => {
   });
 
   it("sweeps leftover networks right after leftover containers", () => {
-    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "stages.ts"), "utf8");
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "stages.ts"), "utf8");
     const containers = source.indexOf("await removeLeftoverContainers()");
     expect(containers).toBeGreaterThan(0);
     expect(source.indexOf("await removeLeftoverNetworks()")).toBeGreaterThan(containers);

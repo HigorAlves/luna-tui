@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const githubDir = resolve(root, ".github");
 const readmePath = resolve(githubDir, "README.md");
 const read = (): string => (existsSync(readmePath) ? readFileSync(readmePath, "utf8") : "");

@@ -6,7 +6,7 @@ import picomatch from "picomatch";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 const read = (file: string): unknown => parseYaml(readFileSync(join(root, file), "utf8"));
 
 interface Step { name?: string; run?: string }

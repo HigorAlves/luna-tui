@@ -37,12 +37,12 @@ checks:
     minutes: 1
 
   - name: machine typecheck
-    run: pnpm --filter @hardness/machine typecheck
-    paths: ["apps/machine/**", "packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
+    run: pnpm --filter @hardness/domain --filter @hardness/application --filter @hardness/adapters --filter @hardness/machine --filter @hardness/testing typecheck
+    paths: ["apps/machine/**", "packages/domain/**", "packages/application/**", "packages/adapters/**", "packages/testing/**", "packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
     minutes: 2
   - name: machine tests
-    run: pnpm --filter @hardness/machine test
-    paths: ["apps/machine/**", "packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
+    run: pnpm --filter @hardness/domain --filter @hardness/application --filter @hardness/adapters --filter @hardness/machine --workspace-concurrency=1 test
+    paths: ["apps/machine/**", "packages/domain/**", "packages/application/**", "packages/adapters/**", "packages/testing/**", "packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
     minutes: 8
   - name: golden fixtures
     run: node apps/machine/scripts/golden-task.mjs --selftest

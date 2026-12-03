@@ -57,7 +57,7 @@ describe("fingerprint", () => {
 });
 
 describe("runInfo with a mask", () => {
-  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const root = fileURLToPath(new URL("../../../..", import.meta.url));
   const pack = PACKS.triage;
   const info = (runtime: typeof claude, engine: string, mask?: { web?: boolean }) => runInfo(runtime, resolveEngine(engine as "claude:sonnet"), pack, "t", root, mask).fingerprint;
 

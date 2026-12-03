@@ -83,11 +83,11 @@ describe("the prompt's budget", () => {
 });
 
 describe("the variables a template may use", () => {
-  const templates = readdirSync(new URL("../../prompts/", import.meta.url)).filter((f) => f.endsWith(".md"));
+  const templates = readdirSync(new URL("../../../../prompts/", import.meta.url)).filter((f) => f.endsWith(".md"));
 
   it("are each declared once as the machine's own, a foreign line or a foreign block", () => {
     const used = new Set<string>();
-    for (const file of templates) for (const m of readFileSync(new URL(`../../prompts/${file}`, import.meta.url), "utf8").matchAll(/\{\{([A-Za-z.]+)\}\}/g)) used.add(m[1]!);
+    for (const file of templates) for (const m of readFileSync(new URL(`../../../../prompts/${file}`, import.meta.url), "utf8").matchAll(/\{\{([A-Za-z.]+)\}\}/g)) used.add(m[1]!);
     const undeclared = [...used].filter((name) => !(name in VARIABLES) && !["parent", "message", "turns"].includes(name));
     expect(undeclared).toEqual([]);
     for (const kind of Object.values(VARIABLES)) expect(["machine", "line", "block"]).toContain(kind);

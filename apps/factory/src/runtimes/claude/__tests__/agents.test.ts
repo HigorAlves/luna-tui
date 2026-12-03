@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { agentDefinitions } from "../agents.ts";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const ROLES = join(ROOT, "roles");
 const defsFor = (role: string) => readFileSync(join(ROLES, role, "role.md"), "utf8");
 

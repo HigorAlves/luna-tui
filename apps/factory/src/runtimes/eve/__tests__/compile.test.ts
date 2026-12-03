@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { agentFiles, appName, compileAgent, eveSubagents, eveTools, tokenBudgetPerTurn } from "../compile.ts";
 
-const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 /** Triage hands its reply to a helper; these rows are about a pack that has none. */
 const triage = { ...PACKS.triage, helpers: [] };
 const options = (over = {}) => ({ factoryRoot: FACTORY_ROOT, outDir: join(FACTORY_ROOT, ".eve-agents"), ...over });
@@ -60,7 +60,7 @@ describe("agentFiles", () => {
 
   it("writes an agent on the engine's model, the pack's effort, no default tools and a usage limit", () => {
     const agent = files["agent/agent.ts"]!;
-    expect(agent).toContain('import { stageModel } from "../agent/model.ts"');
+    expect(agent).toContain('import { stageModel } from "../../../src/runtimes/eve/agent/model.ts"');
     expect(agent).toContain("model: stageModel()");
     // The run's effort, set in the server's environment, over the pack's own.
     expect(agent).toContain('process.env.LUNA_EFFORT ?? "high"');

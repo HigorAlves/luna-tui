@@ -13,7 +13,7 @@ import { compileAndBuild } from "../../eve/build.ts";
 import { eveRuntime } from "../../eve/run.ts";
 import { type ScriptStep, type TablePack, runScenario } from "../table.ts";
 
-const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const agentsDir = mkdtempSync(join(FACTORY_ROOT, ".eve-agents-subagents-"));
 const HELPER = { role: "reply-drafter", engine: "codex:luna" } as const;
 const PACK: AgentPack = { ...PACKS.implementing, helpers: [HELPER] };

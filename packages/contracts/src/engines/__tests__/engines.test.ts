@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { type AgentPack, AGENT_PACKS, ENGINES, EngineBudgets, EngineId, MODELS, type ModelEntry, PACKS, STRONGER, StageInput, credentialOwner, effortProblem, engineBudgetKeyProblem, helperPack, helpersOn, readOnly, resolveEngine, retired, stronger, visionProblem } from "../../index.ts";
 
-const ROOT = join(import.meta.dirname, "..", "..", "..");
+const ROOT = join(import.meta.dirname, "..", "..", "..", "..", "..");
 
 describe("the model catalog and the engines", () => {
   it("pins every Claude engine to a full model ID, and resolves an engine to its runtime, ID and caps", () => {
@@ -193,7 +193,7 @@ describe("the engines each pack may run on", () => {
 
   it("keeps today's models as the defaults", () => {
     const defaults = Object.fromEntries(Object.values(PACKS).map((p) => [p.id, p.engines.default]));
-    // A decision pack's default is measured (packages/contracts/src/decision-defaults.json, written by `pnpm eval defaults`), not pinned here.
+    // A decision pack's default is measured (packages/contracts/src/decisions/decision-defaults.json, written by `pnpm eval defaults`), not pinned here.
     const measured = Object.fromEntries(["triage_signals", "risk_score", "coverage_check", "plan_check", "red_check", "scope_check", "finding_classify", "e2e_failure_cause", "evidence_format", "event_class", "comment_intent", "fix_scope", "evidence_valid", "worth_learning"].map((id) => [id, decisionEngines(id).default]));
     expect(defaults).toMatchObject({ setup: "claude:opus", triage: "claude:opus", implementing: "claude:sonnet", verifying: "claude:opus", slack_triage: "claude:haiku", jira_intake: "claude:sonnet", ...measured, pr_reply: "claude:haiku", code_map: "claude:haiku" });
   });
@@ -213,7 +213,7 @@ describe("model IDs", () => {
     const ids = Object.values(MODELS).map((m) => m.id);
     // A whole ID, not part of a catalog key (`openai/gpt-6-sol`) or of a longer name.
     const pattern = new RegExp(`(?<![\\w./-])(${ids.map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\w.-])`);
-    const files = ["packages/contracts/src", "apps/factory/src", "apps/machine/src"].flatMap((dir) => sources(join(ROOT, dir)));
+    const files = ["packages/contracts/src", "packages/domain/src", "packages/application/src", "packages/adapters/src", "packages/testing/src", "apps/factory/src", "apps/machine/src"].flatMap((dir) => sources(join(ROOT, dir)));
     expect(files.length).toBeGreaterThan(20);
     const offenders = files.filter((file) => !file.endsWith(join("contracts", "src", "models.ts")) && pattern.test(readFileSync(file, "utf8")));
     expect(offenders.map((f) => relative(ROOT, f))).toEqual([]);

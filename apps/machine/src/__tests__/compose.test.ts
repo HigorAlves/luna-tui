@@ -9,7 +9,7 @@ import { parse } from "yaml";
 
 import { loadConfig } from "../config.ts";
 
-const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 interface Service {
   environment?: Record<string, string>;
   volumes?: string[];

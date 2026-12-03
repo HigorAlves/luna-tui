@@ -11,7 +11,7 @@ import { eveRuntime } from "../../eve/run.ts";
 import { CAPS_NO_TOOLS, DECISION_TABLE } from "../decision.ts";
 import { GOLDEN, PACK, conformance, masked, runScenario } from "../table.ts";
 
-const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 // Inside the factory, as the real agents are, so the build resolves eve from its node_modules.
 const agentsDir = mkdtempSync(join(FACTORY_ROOT, ".eve-agents-conformance-"));
 

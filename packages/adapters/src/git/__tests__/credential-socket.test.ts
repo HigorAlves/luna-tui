@@ -137,7 +137,7 @@ describe("GitCredentials: real git asks the machine", () => {
   it("adds nothing where compose already names the helper, and answers through it", async () => {
     const compose = parse(readFileSync(join(import.meta.dirname, "../../../../../compose.yaml"), "utf8")) as { services: { machine: { environment: Record<string, string> } } };
     const { environment } = compose.services.machine;
-    const given = Object.fromEntries(Object.entries(environment).filter(([k]) => k.startsWith("GIT_CONFIG_")).map(([k, v]) => [k, String(v).replace("/app/apps/machine/src/adapters/git/credential-helper.mjs", HELPER_PATH)]));
+    const given = Object.fromEntries(Object.entries(environment).filter(([k]) => k.startsWith("GIT_CONFIG_")).map(([k, v]) => [k, String(v).replace("/app/packages/adapters/src/git/credential-helper.mjs", HELPER_PATH)]));
     expect(Object.keys(given).filter((k) => k.startsWith("GIT_CONFIG_KEY_"))).toHaveLength(Number(given.GIT_CONFIG_COUNT));
     expect(Object.values(given)).not.toContain("!gh auth git-credential");
     const { env, credentials, fill } = await setup([]);
@@ -152,7 +152,7 @@ describe("GitCredentials: real git asks the machine", () => {
   /** Git as compose.yaml sets it in the machine's container, with the helper at its place here. */
   function composeGit(): Record<string, string> {
     const compose = parse(readFileSync(join(import.meta.dirname, "../../../../../compose.yaml"), "utf8")) as { services: { machine: { environment: Record<string, string> } } };
-    return Object.fromEntries(Object.entries(compose.services.machine.environment).filter(([k]) => k.startsWith("GIT_CONFIG_")).map(([k, v]) => [k, String(v).replace("/app/apps/machine/src/adapters/git/credential-helper.mjs", `'${HELPER_PATH}'`)]));
+    return Object.fromEntries(Object.entries(compose.services.machine.environment).filter(([k]) => k.startsWith("GIT_CONFIG_")).map(([k, v]) => [k, String(v).replace("/app/packages/adapters/src/git/credential-helper.mjs", `'${HELPER_PATH}'`)]));
   }
 
   describe.each<["compose" | "a host with a stored account"]>([["compose"], ["a host with a stored account"]])("a repository's own credential helper, under %s", (where) => {

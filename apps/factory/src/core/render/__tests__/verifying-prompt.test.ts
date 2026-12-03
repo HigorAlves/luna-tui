@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const prompt = readFileSync(new URL("../../prompts/verifying.md", import.meta.url), "utf8");
+const prompt = readFileSync(new URL("../../../../prompts/verifying.md", import.meta.url), "utf8");
 
 describe("the verifying prompt on a criterion that names a whole-repository command", () => {
   it("tells the reviewer not to run it, to mark the result as proved by the machine's checks and to name the check", () => {

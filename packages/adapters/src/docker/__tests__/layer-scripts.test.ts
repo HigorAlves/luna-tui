@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const runner = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "runner");
+const runner = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "apps", "machine", "runner");
 
 /** The command words of a shell script: the first word of each line that is not a comment, an assignment, `export` or `exec`'s argument. */
 const words = (file: string): string[] =>

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { AREAS, buildAreas, unusedMachine } from "../../../../../apps/machine/src/bootstrap/areas/index.ts";
 import { fullOpenApiDocument } from "../openapi/full-document.ts";
 
-const HERE = fileURLToPath(new URL(".", import.meta.url));
+const HERE = fileURLToPath(new URL("..", import.meta.url));
 const definitionFiles = readdirSync(HERE, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".openapi.ts"));
 
 interface RouteDefinition {

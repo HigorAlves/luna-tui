@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { claudeTools } from "../runtimes/claude/access.ts";
 
-const MAIN = join(import.meta.dirname, "main.ts");
+const MAIN = join(import.meta.dirname, "..", "main.ts");
 
 const stageInput = (pack: PackId, over: Record<string, unknown> = {}) => ({
   schema: 3,
@@ -512,7 +512,7 @@ describe("factory main (dry run)", () => {
 
   it("takes the luna tools from core: no runtime's SDK is loaded for another runtime's stage", () => {
     expect(readFileSync(MAIN, "utf8")).not.toMatch(/claude/);
-    expect(readFileSync(join(import.meta.dirname, "runtimes", "index.ts"), "utf8")).not.toMatch(/luna/);
+    expect(readFileSync(join(import.meta.dirname, "..", "runtimes", "index.ts"), "utf8")).not.toMatch(/luna/);
   });
 
   it("leaves a result that names the problem when the stage input is invalid", () => {

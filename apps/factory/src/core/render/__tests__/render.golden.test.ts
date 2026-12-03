@@ -9,7 +9,7 @@ import { DATA_NOTE } from "../data-block.ts";
 import { renderPrompt } from "../render.ts";
 
 const dir = new URL("./__golden__/", import.meta.url);
-const prompts = new URL("../../prompts/", import.meta.url);
+const prompts = new URL("../../../../prompts/", import.meta.url);
 
 const inputFor = (pack: keyof typeof PACKS): StageInput => ({
   schema: 3,

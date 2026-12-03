@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 
-const runner = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "runner");
+const runner = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "apps", "machine", "runner");
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 

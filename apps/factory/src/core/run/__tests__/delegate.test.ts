@@ -11,7 +11,7 @@ import { delegatedHelpers, delegation, delegationFor, missingCredential, withChi
 import { EMPTY_RUN, type RunOutcome } from "../output.ts";
 import type { RunContext, Runtime } from "../runtime.ts";
 
-const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const HELPER = { role: "security-reviewer", engine: "codex:sol" } as const;
 const PACK = { ...PACKS.verifying, helpers: [HELPER] };
 

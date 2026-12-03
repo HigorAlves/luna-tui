@@ -13,7 +13,7 @@ import { agentFiles } from "../../eve/compile.ts";
 import { eve } from "../../eve/run.ts";
 import { jev } from "../../jev/run.ts";
 
-const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const FACTORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const ROLES = join(FACTORY_ROOT, "roles");
 
 describe("runtime instructions", () => {

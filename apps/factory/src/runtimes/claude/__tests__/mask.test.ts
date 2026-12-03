@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { FACTORY_RULES } from "../../../core/render/render.ts";
 import { claudeRuntime, guardPolicy } from "../run.ts";
 
-const FACTORY = join(import.meta.dirname, "..", "..", "..");
+const FACTORY = join(import.meta.dirname, "..", "..", "..", "..");
 
 /** What the SDK was given for one run of `pack`, by a transport that ends the stream at once. */
 async function optionsFor(pack: PackId, mask?: ToolMask, dry = false) {
