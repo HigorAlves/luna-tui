@@ -3,20 +3,20 @@ import type { InboxAction, InboxSettings, McpServerConfig, RepoHealth, TaskGate,
 import { isTerminal } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import type { Bus } from "../../../../../packages/adapters/src/http/bus.ts";
-import { inboxErrors, inboxRoutes } from "../../../../../packages/adapters/src/http/routes/inbox/inbox.routes.ts";
-import { toTask } from "../../../../../packages/adapters/src/http/serialize.ts";
-import { PgInboxStore, PgTicketFacts } from "../../../../../packages/adapters/src/persistence/inbox/inbox-store.ts";
-import type { ComplianceDrafts } from "../../../../../packages/application/src/compliance/compliance-drafts.ts";
-import { Inbox, type InboxNews, type InboxReader } from "../../../../../packages/application/src/inbox/inbox.ts";
-import type { InboxStore } from "../../../../../packages/application/src/inbox/inbox-store.ts";
-import type { Pipeline } from "../../../../../packages/application/src/pipeline/pipeline.ts";
-import type { PullsPort } from "../../../../../packages/application/src/github/pulls.ts";
-import type { SlaClocks } from "../../../../../packages/application/src/inbox/sla.ts";
-import type { SlackInboxPort } from "../../../../../packages/application/src/slack/slack-inbox.ts";
-import type { TicketMachine } from "../../../../../packages/application/src/tickets/ticket-machine.ts";
-import type { TicketFacts } from "../../../../../packages/domain/src/inbox/inbox.ts";
-import type { TaskRow } from "../../../../../packages/domain/src/tasks/task.ts";
+import type { Bus } from "@hardness/adapters/http";
+import { inboxErrors, inboxRoutes } from "@hardness/adapters/http";
+import { toTask } from "@hardness/adapters/http";
+import { PgInboxStore, PgTicketFacts } from "@hardness/adapters/persistence";
+import type { ComplianceDrafts } from "@hardness/application/compliance";
+import { Inbox, type InboxNews, type InboxReader } from "@hardness/application/inbox";
+import type { InboxStore } from "@hardness/application/inbox";
+import type { Pipeline } from "@hardness/application/pipeline";
+import type { PullsPort } from "@hardness/application/github";
+import type { SlaClocks } from "@hardness/application/inbox";
+import type { SlackInboxPort } from "@hardness/application/slack";
+import type { TicketMachine } from "@hardness/application/tickets";
+import type { TicketFacts } from "@hardness/domain/inbox";
+import type { TaskRow } from "@hardness/domain/tasks";
 
 export interface InboxAreaDeps {
   db: DataSource;

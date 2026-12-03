@@ -1,6 +1,6 @@
 // Settings, credentials and capabilities.
-import { capabilitiesRoutes, settingsErrors, settingsRoutes } from "../../../../../packages/adapters/src/http/routes/projects/settings.routes.ts";
-import { createOpenApiRouter } from "../../../../../packages/adapters/src/http/openapi/router.ts";
+import { capabilitiesRoutes, settingsErrors, settingsRoutes } from "@hardness/adapters/http";
+import { createOpenApiRouter } from "@hardness/adapters/http";
 import type { AreaFactory } from "./index.ts";
 
 export const settingsArea: AreaFactory = (m) => {

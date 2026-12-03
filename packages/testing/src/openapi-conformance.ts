@@ -3,7 +3,7 @@
 import { appendFileSync } from "node:fs";
 import { afterAll, beforeAll, expect } from "vitest";
 
-import { violations } from "../../adapters/src/http/openapi/conformance.ts";
+import { violations } from "@hardness/adapters/http";
 
 process.env.MACHINE_OPENAPI_CONFORMANCE = "1";
 

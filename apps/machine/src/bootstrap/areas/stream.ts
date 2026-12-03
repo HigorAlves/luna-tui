@@ -6,21 +6,21 @@ import { join } from "node:path";
 import type { Task } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import { everyRepoSecret } from "../../../../../packages/adapters/src/credentials/repo-secrets.ts";
-import { dockerLogs } from "../../../../../packages/adapters/src/docker/container-logs.ts";
-import { liveRuns } from "../../../../../packages/adapters/src/docker/docker.ts";
-import type { Bus } from "../../../../../packages/adapters/src/http/bus.ts";
-import { ChangeFeed, type Listen } from "../../../../../packages/adapters/src/http/change-feed.ts";
-import { runFilesRoutes } from "../../../../../packages/adapters/src/http/routes/ops/run-files.routes.ts";
-import { PgIdempotencyStore } from "../../../../../packages/adapters/src/persistence/ops/idempotency-store.ts";
-import { listenTo } from "../../../../../packages/adapters/src/persistence/listen.ts";
-import { EvidenceStore } from "../../../../../packages/application/src/evidence/evidence-store.ts";
-import type { IdempotencyStore } from "../../../../../packages/application/src/ops/idempotency.ts";
-import { RunFiles } from "../../../../../packages/application/src/ops/run-files.ts";
-import { type ContainerLogs, type LiveRuns, RunLogs } from "../../../../../packages/application/src/ops/run-logs.ts";
-import type { SecretStore } from "../../../../../packages/application/src/projects/secrets.ts";
-import type { Pipeline } from "../../../../../packages/application/src/pipeline/pipeline.ts";
-import type { TaskRow } from "../../../../../packages/domain/src/tasks/task.ts";
+import { everyRepoSecret } from "@hardness/adapters/credentials";
+import { dockerLogs } from "@hardness/adapters/docker";
+import { liveRuns } from "@hardness/adapters/docker";
+import type { Bus } from "@hardness/adapters/http";
+import { ChangeFeed, type Listen } from "@hardness/adapters/http";
+import { runFilesRoutes } from "@hardness/adapters/http";
+import { PgIdempotencyStore } from "@hardness/adapters/persistence";
+import { listenTo } from "@hardness/adapters/persistence";
+import { EvidenceStore } from "@hardness/application/evidence";
+import type { IdempotencyStore } from "@hardness/application/ops";
+import { RunFiles } from "@hardness/application/ops";
+import { type ContainerLogs, type LiveRuns, RunLogs } from "@hardness/application/ops";
+import type { SecretStore } from "@hardness/application/projects";
+import type { Pipeline } from "@hardness/application/pipeline";
+import type { TaskRow } from "@hardness/domain/tasks";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
