@@ -16,14 +16,14 @@ import { freshClone, inUseClones, removeClone } from "./clone.ts";
 import { machineGitDir } from "./machine-repo.ts";
 import { MANIFEST } from "@hardness/domain/build";
 import { advanceBranch } from "./bundles.ts";
-import { HOST_GIT, resetWorktree } from "./worktree.ts";
+import { resetWorktree } from "./worktree.ts";
+import { HOST_GIT } from "@hardness/domain/shared";
+import { type PickResult, type TakeResult } from "@hardness/application/shared";
 
 export { advanceBranch } from "./bundles.ts";
 
 /** The most commits the machine takes from one helper run. */
 export const MAX_HELPER_COMMITS = 20;
-/** The most commits the machine takes from one parallel writer (RFC 0014): a writer builds a group of a plan's steps, one commit each and their fixes. */
-export const MAX_WRITER_COMMITS = 60;
 /** The oldest git whose `merge-tree --write-tree --merge-base` the pick needs. */
 export const MIN_GIT = { major: 2, minor: 40 } as const;
 
@@ -85,10 +85,6 @@ export const helperWorkspace = {
     inUseClones.delete(path);
   },
 };
-
-export type TakeResult =
-  | { ok: true; tip: string; commits: string[] }
-  | { ok: false; reason: "no_branch" | "fetch_failed" | "not_descendant" | "merge_commit" | "gitlink" | "too_many" | "locked_file" | "out_of_slice"; detail: string; files?: string[] };
 
 const refuse = (reason: Extract<TakeResult, { ok: false }>["reason"], detail: string, files?: string[]): TakeResult => ({ ok: false, reason, detail, ...(files ? { files } : {}) });
 
@@ -169,8 +165,6 @@ export async function takeHelperCommits(cardPath: string, helperPath: string, ta
     await git("update-ref", "-d", temp);
   }
 }
-
-export type PickResult = { ok: true; picked: string[]; tip: string } | { ok: false; conflict: true; files: string[] } | { ok: false; conflict: false; reason: string };
 
 /**
  * Cherry-picks `commits` (oldest first) onto `onto` in the card's repository, by plumbing: one new commit per commit, with the same

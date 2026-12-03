@@ -1,9 +1,9 @@
 // The errors a sandbox step throws when the environment, not the change, is what failed, as the `env_broken` escalation detail every stage
 // gives (step `install`, `secrets` or `network`). One place, so the sweep, Verify and the agent path name the same steps.
-import { SecretsMissingError } from "@hardness/adapters/docker";
-import { RuntimeUnavailableError } from "@hardness/adapters/docker";
-import { SeccompUnavailableError } from "@hardness/adapters/docker";
-import { EgressUnsupportedError } from "@hardness/adapters/docker";
+import { SecretsMissingError } from "@application/shared/ports/sandbox.ts";
+import { RuntimeUnavailableError } from "@application/shared/ports/sandbox.ts";
+import { SeccompUnavailableError } from "@application/shared/ports/sandbox.ts";
+import { EgressUnsupportedError } from "@application/shared/ports/sandbox.ts";
 import { InstallFailedError } from "@application/sandbox/install.ts";
 
 /** The escalation detail when git resolves no `user.name` and `user.email` for a repository: a suite that commits in a scratch repo, and the machine's own commits, would fail as nobody. Verify and the sweep give the same one. */

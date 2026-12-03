@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExecResult } from "@adapters/process/exec.ts";
-import { APP_ALIAS, PROBE_SCRIPT, appArgs, probeArgs, removeLeftoverApps } from "../app.ts";
+import type { ExecResult } from "@hardness/application/shared";
+import { PROBE_SCRIPT, appArgs, probeArgs, removeLeftoverApps } from "../app.ts";
+import { APP_ALIAS } from "@hardness/domain/e2e";
 
 const secret = ["app", "key", "k".repeat(10)].join("-");
 const card = { name: "hardness-card-x", dns: "172.30.0.2", containerArgs: (a: string[] = []) => ["--network", "hardness-card-x", "--dns", "172.30.0.2", "-e", `NO_PROXY=localhost,${a.join(",")}`], blocked: async () => [], teardown: async () => {} };

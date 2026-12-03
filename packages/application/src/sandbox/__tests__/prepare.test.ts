@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 
-import type { SandboxExec } from "@hardness/adapters/docker";
+import type { SandboxExec } from "@application/shared/ports/sandbox.ts";
 import type { InstallOutcome } from "../install.ts";
 import { PolicyStore } from "@application/projects/policy.ts";
 import { type PrepareDeps, ensurePrepared, withPrepare } from "../prepare.ts";

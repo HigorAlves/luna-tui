@@ -4,9 +4,11 @@
 // nothing in a stage container can change it. See docs/architecture.md "A sandbox's network".
 import { z } from "zod";
 
-import type { EngineRelay } from "@adapters/credentials/credential.ts";
+import type { EngineRelay } from "@hardness/application/shared";
 import { safe } from "@hardness/domain/shared";
-import { type ExecResult, exec as hostExec } from "@adapters/process/exec.ts";
+import { exec as hostExec } from "@adapters/process/exec.ts";
+import { type ExecResult } from "@hardness/application/shared";
+import { type BlockedRow, type CardNetwork, type DockerExec, EgressUnsupportedError, type OpenOptions } from "@hardness/application/shared";
 
 /** Label on the card network and the proxy, the same as a stage container's, so leftovers are swept together. */
 const STAGE_LABEL = "dev.hardness.stage=1";
@@ -24,16 +26,6 @@ const PROXY_FILE = "/opt/luna/egress/proxy.ts";
 const LOG_TAIL = 2000;
 export const MAX_BLOCKED_ROWS = 50;
 const MAX_HOST = 253;
-
-export type DockerExec = (command: string, args: string[]) => Promise<ExecResult>;
-
-/** The daemon cannot make the isolated network: no fallback to a weaker one, the card is escalated as env_broken. */
-export class EgressUnsupportedError extends Error {
-  constructor(detail: string) {
-    super(`this Docker daemon cannot make an isolated network (${detail}); the sandbox's network needs Docker Engine 28.0 or newer (gateway mode "isolated", added in 28.0.0), or set MACHINE_EGRESS=off on the machine to run without the allow-list`);
-    this.name = "EgressUnsupportedError";
-  }
-}
 
 export const cardNetworkName = (run: string): string => `hardness-card-${run}`;
 export const proxyName = (run: string): string => `hardness-egress-${run}`;
@@ -76,15 +68,6 @@ export function proxyArgs(options: ProxyOptions): string[] {
   return args;
 }
 
-/** What the proxy refused, one row per (host, port, via). The host is untrusted text, flattened. */
-export interface BlockedRow {
-  host: string;
-  port: number;
-  via: "connect" | "http" | "dns";
-  reason: string;
-  count: number;
-}
-
 const ProxyLine = z.object({
   blocked: z.object({
     host: z.string(),
@@ -115,27 +98,6 @@ export function blockedRowsOf(text: string): BlockedRow[] {
     rows.set(key, { host, port, via, reason, count: Math.max(count ?? 1, before?.count ?? 1) });
   }
   return [...rows.values()].slice(0, MAX_BLOCKED_ROWS);
-}
-
-export interface CardNetwork {
-  name: string;
-  /** The address of the proxy on this network (its refusing resolver too), or 127.0.0.1 when there is none. */
-  dns: string;
-  /** The `docker run` arguments that put a container on this network: `--network`, `--dns`, and the proxy variables when there is a proxy. */
-  containerArgs(aliases?: string[]): string[];
-  /** What the proxy refused so far. */
-  blocked(): Promise<BlockedRow[]>;
-  /** Removes the proxy and the network; safe to call twice. */
-  teardown(): Promise<void>;
-}
-
-export interface OpenOptions {
-  exec?: DockerExec;
-  /** The machine's own runner image, where the proxy file is. */
-  proxyImage: string;
-  bridge?: string;
-  pollMs?: number;
-  readyTimeoutMs?: number;
 }
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));

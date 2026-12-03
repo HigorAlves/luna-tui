@@ -3,8 +3,11 @@
 import { githubFailure } from "./github-stop.ts";
 import { at } from "@hardness/adapters/git";
 import { pushRemote } from "@hardness/adapters/git";
-import { HOST_GIT, type RebaseResult, branchBase, defaultBranchFile, isBranchName, leaveStack, originSlugOf, rebaseOntoBase, replayAfter, stackOf, unstack as hostUnstack } from "@hardness/adapters/git";
-import { type ExecResult, exec as realExec } from "@hardness/adapters/process";
+import { branchBase, defaultBranchFile, leaveStack, originSlugOf, rebaseOntoBase, replayAfter, stackOf, unstack as hostUnstack } from "@hardness/adapters/git";
+import { type RebaseResult } from "@application/shared/ports/git.ts";
+import { HOST_GIT, isBranchName } from "@hardness/domain/shared";
+import { exec as realExec } from "@hardness/adapters/process";
+import { type ExecResult } from "@application/shared/ports/process.ts";
 import { PR_TEMPLATE_PATHS, type PrExtra, buildPr, mergePrSection } from "@hardness/domain/ship";
 import { approvedPlan, approvedScenarios } from "@hardness/domain/pipeline";
 import { type GitHub, messageOf } from "@application/shared/github.ts";

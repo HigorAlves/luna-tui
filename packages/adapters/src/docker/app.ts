@@ -1,19 +1,12 @@
 // The app the machine starts for the browser run: its own container on its own card network (the `check` list, no engine host, no credential),
 // reachable from the browser run as `luna-app`, with no port published on the host. The argument list is the check container's hardening, detached.
-import { sandboxExecArgs, type SandboxExec } from "./docker.ts";
-import { type ExecResult, exec as hostExec } from "@adapters/process/exec.ts";
+import { sandboxExecArgs } from "./docker.ts";
+import { type SandboxExec } from "@hardness/application/shared";
+import { APP_ALIAS } from "@hardness/domain/e2e";
+import { exec as hostExec } from "@adapters/process/exec.ts";
+import { type ExecResult } from "@hardness/application/shared";
+import { type AppSpec } from "@hardness/application/shared";
 
-export const APP_ALIAS = "luna-app";
-
-export interface AppSpec extends Pick<SandboxExec, "image" | "worktree" | "limits" | "cacheVolume" | "cardNetwork" | "services" | "serviceEnv" | "serviceHosts" | "user" | "secretsDir"> {
-  name: string;
-  /** The repository's container env; the app's own PORT and HOST win. */
-  env?: Record<string, string>;
-  command: string;
-  port: number;
-  /** Secret values by name: only the names are used here; the values are files in `secretsDir` (`makeSecretFolder`), started through luna-env. */
-  secrets?: Record<string, string>;
-}
 
 /** `docker run -d` for the app. Pure. */
 export function appArgs(spec: AppSpec): string[] {

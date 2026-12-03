@@ -5,7 +5,8 @@
 // gate, and nothing that goes wrong here fails the stage. The card's own folder has no container in it while the phase runs.
 import { Ledger, type LedgerSlice, Slice, oneLine } from "@hardness/contracts";
 
-import { MAX_WRITER_COMMITS, type dropHelperRefs, type helperWorkspace, type isAncestor, type landPicked, type pickOnto, type settleLanding, type takeHelperCommits } from "@hardness/adapters/git";
+import { type dropHelperRefs, type helperWorkspace, type isAncestor, type landPicked, type pickOnto, type settleLanding, type takeHelperCommits } from "@hardness/adapters/git";
+import { MAX_WRITER_COMMITS } from "@hardness/domain/shared";
 import { workingNow } from "@hardness/domain/build";
 import { safe } from "@hardness/domain/shared";
 import { resumeLedger } from "@hardness/domain/build";

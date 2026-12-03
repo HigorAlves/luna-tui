@@ -3,7 +3,7 @@
 // session (the docker one) starts them once; any other exec runs each check as before.
 import type { ServiceSpec } from "@hardness/contracts";
 
-import type { ChecksSession, SessionOptions } from "@hardness/adapters/docker";
+import type { ChecksSession, SessionOptions } from "@application/shared/ports/sandbox.ts";
 
 /** An exec that can also open a session. */
 export type SessionExec<F> = F & { session?: (options: SessionOptions) => Promise<ChecksSession> };

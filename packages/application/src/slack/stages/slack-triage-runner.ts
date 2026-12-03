@@ -10,8 +10,8 @@ import { PACKS, SlackTriageAnswer, type SlackTriageContext, resolveEngine } from
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { Credentials } from "@hardness/adapters/credentials";
-import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
+import type { Credentials } from "@application/shared/ports/credentials.ts";
+import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { buildSlackTriageInput } from "@hardness/domain/pipeline";
 import { type RunFacts, runFacts } from "@hardness/domain/tasks";
 import { pickEngine } from "@application/agents/engine.ts";

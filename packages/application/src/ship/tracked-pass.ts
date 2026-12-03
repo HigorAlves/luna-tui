@@ -1,7 +1,7 @@
 // A pass of a loop that does more than one thing with what it reads (the ship watch, the CI watch): its ports through the fence, what it did reach, and whether
 // anything was refused. A refusal may be swallowed on its way (a `.catch` that reads it as "nothing there"), so a pass that had one is not believed: its result is
 // dropped and the next pass reads again. What did reach a service stays counted, so it is not done twice.
-import type { GitExec_from_worktree as GitExec } from "@hardness/adapters/git";
+import type { GitExec as GitExec } from "@application/shared/ports/git.ts";
 import { type Pass, isFenced } from "@application/ops/fence.ts";
 
 export class TrackedPass {

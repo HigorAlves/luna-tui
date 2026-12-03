@@ -3,7 +3,8 @@
 // and the pick tried again; a second refusal names the files, so the merge round on a fresh clone answers it instead of a person.
 import { describe, expect, it } from "vitest";
 
-import { settleRebase, type GitExec } from "../worktree.ts";
+import { settleRebase } from "../worktree.ts";
+import { type GitExec } from "@hardness/application/shared";
 
 const REFUSED = {
   code: 1,

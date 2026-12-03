@@ -1,4 +1,4 @@
-import { HOST_GIT } from "@hardness/adapters/git";
+import { HOST_GIT } from "@hardness/domain/shared";
 import { mkdtempSync, mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

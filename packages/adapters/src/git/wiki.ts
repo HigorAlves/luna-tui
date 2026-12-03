@@ -6,7 +6,8 @@ import { dirname, join, relative } from "node:path";
 
 import { WikiError, type Wiki, type WikiPage } from "@hardness/application/compliance";
 import { exec } from "@adapters/process/exec.ts";
-import { gitIdentity, HOST_GIT } from "./worktree.ts";
+import { gitIdentity } from "./worktree.ts";
+import { HOST_GIT } from "@hardness/domain/shared";
 
 const GIT_TIMEOUT_MS = 300_000;
 /** Git never asks on a terminal: a wiki that wants a login fails with its own words instead of hanging. */

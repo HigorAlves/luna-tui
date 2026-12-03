@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CodexLease, codexCredentials, removeStaleCodexTemps } from "../codex.ts";
-import { CredentialWaitError } from "../credential.ts";
+import { CredentialWaitError } from "@hardness/application/shared";
 
 // A rename that fails once on demand: the write-back must not leave its temp file behind.
 const failRename = vi.hoisted(() => ({ next: false }));

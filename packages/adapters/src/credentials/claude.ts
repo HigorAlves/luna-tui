@@ -6,7 +6,8 @@ import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { type CredentialLoader, type CredentialOptions, type EngineRelay, NoCredentialError, type RunCredential, secretFile, secretsDir } from "./credential.ts";
+import { type CredentialLoader, type CredentialOptions, secretFile, secretsDir } from "./credential.ts";
+import { type EngineRelay, NoCredentialError, type RunCredential } from "@hardness/application/shared";
 
 export interface Credential {
   /** The environment variable Claude Code reads. */

@@ -7,7 +7,7 @@ import { basename } from "node:path";
 
 import { type BudgetAlert, type EngineBudgets, EngineId, type RuntimeId, resolveEngine } from "@hardness/contracts";
 
-import type { Availability, CheckScope, Credentials } from "@hardness/adapters/credentials";
+import type { Availability, CheckScope, Credentials } from "@application/shared/ports/credentials.ts";
 import { type EngineCap, capsOn, monthKey, monthStart, overCap, reached } from "@hardness/domain/agents";
 
 export type Held = { code: "disabled" | "budget"; reason: string };

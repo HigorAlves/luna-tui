@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { runSandbox } from "@hardness/adapters/docker";
 import { ensureClone, refreshScratch } from "@hardness/adapters/git";
 import { at, machineGitDir } from "@hardness/adapters/git";
-import { HOST_GIT } from "@hardness/adapters/git";
+import { HOST_GIT } from "@hardness/domain/shared";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = join(here, "..", "..", "..", "fixtures", "golden-task");

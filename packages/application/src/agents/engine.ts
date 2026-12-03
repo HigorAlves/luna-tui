@@ -3,7 +3,7 @@
 // Only the engines asked for are checked.
 import type { EngineId, Pack, StageEngines } from "@hardness/contracts";
 
-import type { Credentials } from "@hardness/adapters/credentials";
+import type { Credentials } from "@application/shared/ports/credentials.ts";
 import { type EngineChoice, chooseEngine } from "@hardness/domain/agents";
 
 export async function pickEngine(

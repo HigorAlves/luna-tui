@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { BaseAnswer, BaseAnswerCache } from "@hardness/domain/verify";
 import { repoSlug } from "@adapters/graph/slug.ts";
 import { readRegularFile } from "./bounded.ts";
+import { type BaseAnswerStore } from "@hardness/application/shared";
 
 const FILE_CAP_BYTES = 1_000_000;
 /** Answers kept per repository; the oldest are removed past it. */
@@ -19,11 +20,6 @@ const isAnswer = (value: unknown): value is BaseAnswer => {
   const a = value as Record<string, unknown>;
   return typeof a.red === "boolean" && typeof a.at === "number" && (a.output === undefined || typeof a.output === "string") && (a.steady === undefined || typeof a.steady === "boolean");
 };
-
-export interface BaseAnswerStore {
-  /** The answers for one repository (by its checkout's path). Reads never throw; a write that cannot be made is dropped. */
-  forRepo(repoPath: string): BaseAnswerCache;
-}
 
 export function baseAnswerStore(stateDir: string, options: { cap?: number } = {}): BaseAnswerStore {
   const cap = options.cap ?? DEFAULT_CAP;

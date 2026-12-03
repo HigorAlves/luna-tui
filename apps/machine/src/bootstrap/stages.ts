@@ -10,7 +10,8 @@ import type { EvidencePack, QuestionsContext, ShipContext, TaskRoute, TaskState 
 import type { CheckSpec, CoverageSummary, Ledger, RunSummary } from "@hardness/contracts";
 
 import type { Config } from "../config.ts";
-import { type Credentials, machineCredentials, removeStaleCodexTemps } from "../../../../packages/adapters/src/credentials/index.ts";
+import { machineCredentials, removeStaleCodexTemps } from "../../../../packages/adapters/src/credentials/index.ts";
+import { type Credentials } from "@hardness/application/shared";
 import { EvidenceStore } from "../../../../packages/application/src/evidence/evidence-store.ts";
 import { publishChosen } from "../../../../packages/application/src/evidence/evidence-publish.ts";
 import type { Graph } from "../../../../packages/application/src/graph/graph.ts";
@@ -88,7 +89,8 @@ import { keepFolder } from "../../../../packages/application/src/sandbox/kept-sa
 import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "../../../../packages/adapters/src/git/clone.ts";
 import { at } from "../../../../packages/adapters/src/git/machine-repo.ts";
 import { repoPrivateOf } from "../../../../packages/application/src/e2e/design-publish.ts";
-import { HOST_GIT, probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "../../../../packages/adapters/src/git/worktree.ts";
+import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "../../../../packages/adapters/src/git/worktree.ts";
+import { HOST_GIT } from "@hardness/domain/shared";
 import { checkpointPush } from "../../../../packages/application/src/pipeline/stages/checkpoint.ts";
 import { judgeRedCheck } from "../../../../packages/application/src/build/stages/build-watch.ts";
 import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "../../../../packages/application/src/verify/stages/sweep.ts";

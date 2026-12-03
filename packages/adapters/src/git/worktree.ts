@@ -10,33 +10,13 @@ import { rustTestRegions } from "@hardness/domain/verify";
 import { addedLinesOf, formattingOnly, removedLinesOf } from "@hardness/domain/build";
 import { exec, execOrThrow } from "@adapters/process/exec.ts";
 import { slugOfRemote } from "@hardness/domain/github";
+import { BASE_REF, HOST_GIT, isBranchName } from "@hardness/domain/shared";
 import { assertNoNestedRepository, at, isUnderWorkspaces, machineGitDir } from "./machine-repo.ts";
+import { type GitExec, type RebaseOptions, type RebaseResult, type Workspace } from "@hardness/application/shared";
 
 export { slugOfRemote };
 
 export { slug };
-
-/** Every git command the machine runs on the host carries this: a stage can write into a
- *  workspace's .git dir, so a hook, a file-system monitor, an external diff driver, a submodule
- *  or an `ext::` transport it left there must never execute as you. */
-export const HOST_GIT = [
-  "--no-optional-locks",
-  "--no-replace-objects",
-  "-c", "core.hooksPath=/dev/null",
-  "-c", "core.fsmonitor=",
-  "-c", "diff.external=",
-  "-c", "submodule.recurse=false",
-  "-c", "protocol.ext.allow=never",
-  // A redirect is a repository that was renamed or transferred: git would go on there with this one's token, and push to a repository nobody named.
-  "-c", "http.followRedirects=false",
-  // A repository's own setting for github.com would win over the line above: git takes the most specific URL that matches.
-  "-c", "http.https://github.com/.followRedirects=false",
-] as const;
-
-export interface Workspace {
-  branch: string;
-  path: string;
-}
 
 /** Branch and checkout path for a task, following herdr's `<dir>/<repo>/<branch>` layout. A
  *  Jira-linked task takes the repo's `jira.branch` pattern (`{type}/{key}` by default, so
@@ -78,31 +58,9 @@ export async function defaultBranch(repoPath: string): Promise<string | null> {
   return current.code === 0 ? current.stdout.trim() || null : null;
 }
 
-/** A command runner the rebase takes, so tests can record the git calls; the real one is `exec`. */
-export type GitExec = (command: string, args: string[], options?: { cwd?: string; signal?: AbortSignal; timeoutMs?: number }) => Promise<{ code: number; stdout: string; stderr: string }>;
-
 const FETCH_TIMEOUT = 60_000;
 
-export type RebaseResult = { ok: true; onto: string; /** Files in conflict the rebase settled by taking the parent's side (`RebaseOptions.parentWins`). */ resolved?: string[]; /** The replay stopped on a conflict the branch's final result does not have, so the base was merged in instead (`RebaseOptions.mergeFallback`). */ merged?: true } | { ok: false; error: string; conflicts: string[] };
-
-/** How a rebase may settle a conflict by itself: `parentWins(path)` says the card has no claim on a file, so the parent's version stands. A conflict
- *  in any other file stops the rebase, which is aborted as before. */
-export interface RebaseOptions {
-  parentWins?: (path: string) => boolean;
-  /** A rebase replays the card's commits one by one, so a file an early commit changed and a later one put back conflicts with a base that
-   *  changed it, though the card's final result never touched it. When a replay stops, the base is merged into the branch instead: the merge compares
-   *  final results, so only a conflict the card really has stops it, and a merge that conflicts is aborted. On by default, for a stacked card's move
-   *  onto its parent or the default branch too (which also merges at once when the branch holds a merge since its base); `false` is the rebase alone. */
-  mergeFallback?: boolean;
-}
-
-/** A branch name git would accept as a positional: the default branch is read from a ref in the common git
- *  dir, which a writable stage can rewrite, so a name shaped like an option is never passed to git. */
-const BRANCH_NAME = /^[A-Za-z0-9][\w./-]*$/;
-export const isBranchName = (name: string): boolean => BRANCH_NAME.test(name) && !name.includes("..") && !name.includes("//") && !name.endsWith("/") && !name.endsWith(".lock");
-
-/** Where a stacked card's base commit is recorded in its own repository (the machine's `M`), and the config key of the parent's branch name. Only the host writes either. */
-export const BASE_REF = "refs/luna/base";
+/** The config key of the parent's branch name, beside `BASE_REF` (the stacked card's base commit): only the host writes either. */
 const BASE_KEY = "luna.baseBranch";
 
 /** What the card's repository records of its stack: the base commit and the parent's branch name (null for a card that never had one, or that left its stack). */

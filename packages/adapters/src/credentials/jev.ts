@@ -3,7 +3,8 @@
 // TypeSafe's own. A run gets the one key, by its variable's name, as every credential is passed.
 import { homedir } from "node:os";
 
-import { type CredentialLoader, type CredentialOptions, NoCredentialError, apiKeyCredentials } from "./credential.ts";
+import { type CredentialLoader, type CredentialOptions, apiKeyCredentials } from "./credential.ts";
+import { NoCredentialError } from "@hardness/application/shared";
 
 const MISSING =
   "no Jev credential: set AI_GATEWAY_API_KEY or put it in ~/.config/hardness/ai-gateway-api-key (the Vercel AI Gateway), or set TYPESAFE_API_KEY or put it in ~/.config/hardness/typesafe-api-key";

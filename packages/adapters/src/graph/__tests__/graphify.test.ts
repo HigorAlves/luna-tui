@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { GraphBuildError, type GraphStamp } from "@hardness/application/graph";
-import type { SandboxResult, SandboxRun } from "@adapters/docker/docker.ts";
+import type { SandboxResult, SandboxRun } from "@hardness/application/shared";
 import { graphifyGraph } from "../graphify.ts";
 import { repoSlug } from "../slug.ts";
 

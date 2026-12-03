@@ -10,7 +10,9 @@ import { viewSnapshot } from "../ship-view.ts";
 import { BY_HAND, TRUSTED, awaitingAnswer, isTrustedComment, noReplyReason } from "@application/review/stages/review-answers.ts";
 import { PrReplyAnswer, type EvidencePack, type Risk, type ShipContext, type ShipEventClass, type TaskState, eventClassOf } from "@hardness/contracts";
 
-import { HOST_GIT, type RebaseResult, isBranchName, leaveStack, rebaseOntoBase, rebaseOntoDefault, stackOf, unstack as hostUnstack, forgetBase } from "@hardness/adapters/git";
+import { leaveStack, rebaseOntoBase, rebaseOntoDefault, stackOf, unstack as hostUnstack, forgetBase } from "@hardness/adapters/git";
+import { type RebaseResult } from "@application/shared/ports/git.ts";
+import { HOST_GIT, isBranchName } from "@hardness/domain/shared";
 import { at } from "@hardness/adapters/git";
 import { mergeRound } from "./ship-merge.ts";
 import { exec as realExec } from "@hardness/adapters/process";

@@ -1,5 +1,5 @@
 import { RepoImageError } from "@application/sandbox/repo-images.ts";
-import { EgressUnsupportedError } from "@hardness/adapters/docker";
+import { EgressUnsupportedError } from "@application/shared/ports/sandbox.ts";
 import { InstallFailedError } from "@application/sandbox/install.ts";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TaskRow } from "@hardness/domain/tasks";
-import type { ExecResult } from "@hardness/adapters/process";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { findingId } from "@hardness/contracts";

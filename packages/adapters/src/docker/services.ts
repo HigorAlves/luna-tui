@@ -3,7 +3,9 @@
 // so two tasks of one repo never share state.
 import type { ServiceSpec } from "@hardness/contracts";
 
-import { type ExecResult, exec as hostExec } from "@adapters/process/exec.ts";
+import { exec as hostExec } from "@adapters/process/exec.ts";
+import { type ExecResult } from "@hardness/application/shared";
+import { type ServiceHardening, type ServiceHost, type ServiceSet, type StartOptions } from "@hardness/application/shared";
 
 /** The same label stage containers carry (docker.ts), so leftovers are swept together. */
 const CONTAINER_LABEL = "dev.hardness.stage";
@@ -18,22 +20,6 @@ export class ServiceNotReadyError extends Error {
     super(message);
     this.name = "ServiceNotReadyError";
   }
-}
-
-export interface ServiceSet {
-  /** The docker network the run's container joins; null when there are no services. */
-  network: string | null;
-  /** What the services export, for the run's container. */
-  env: Record<string, string>;
-  /** Every name a container may reach a service by, with its address on the network: written to the container's /etc/hosts (`hostArgs`), because gVisor's netstack does not apply the redirects Docker's embedded DNS needs. */
-  hosts: ServiceHost[];
-  /** Removes the services and the network; safe to call twice. */
-  teardown(): Promise<void>;
-}
-
-export interface ServiceHost {
-  name: string;
-  address: string;
 }
 
 const HOST_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$/;
@@ -62,15 +48,6 @@ export const serviceName = (runName: string, key: string): string => `${runName}
 const SERVICE_CAPS = ["CHOWN", "SETUID", "SETGID", "DAC_OVERRIDE", "FOWNER"];
 const SERVICE_HARDENING = ["--security-opt", "no-new-privileges", "--cap-drop", "ALL", ...SERVICE_CAPS.flatMap((cap) => ["--cap-add", cap]), "--pids-limit", "512"];
 
-/** What the machine policy adds to a service container: its process limit (at most 512), the seccomp profile it names, and the runtime for the card's trust (never runc). */
-export interface ServiceHardening {
-  pids?: number;
-  seccomp?: string;
-  runtime?: string;
-  /** The bounded size of the container the services run beside: each service is capped at it (`--cpus`, `--memory`). */
-  cpu?: number;
-  memoryGb?: number;
-}
 const SERVICE_MAX_PIDS = 512;
 
 /** The `docker run` argument list for one service. Pure. */
@@ -85,17 +62,6 @@ export function serviceArgs(network: string, runName: string, key: string, spec:
   for (const [name, value] of Object.entries(spec.env ?? {})) args.push("-e", `${name}=${value}`);
   args.push(spec.image);
   return args;
-}
-
-export interface StartOptions {
-  /** A card network that already exists (adapters/docker/egress.ts): the services join it, with its resolver, and no network is made or removed here. */
-  network?: { name: string; dns: string };
-  exec?: (command: string, args: string[]) => Promise<ExecResult>;
-  /** The machine policy's process limit, seccomp profile and runtime for these services. */
-  harden?: ServiceHardening;
-  readyTimeoutMs?: number;
-  pollMs?: number;
-  now?: () => number;
 }
 
 /** Starts every service on a fresh network and waits until each one's `ready` line exits 0. */

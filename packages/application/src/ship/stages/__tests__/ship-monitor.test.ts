@@ -13,7 +13,7 @@ import type { PrNode } from "@hardness/domain/github";
 import { type Given, fakeGitHub } from "@hardness/testing/github";
 import { Fence } from "@application/ops/fence.ts";
 import { GitHubError, NoAccountError, type GitHub } from "@application/shared/github.ts";
-import type { GitExec_from_worktree as GitExec } from "@hardness/adapters/git";
+import type { GitExec as GitExec } from "@application/shared/ports/git.ts";
 import type { StageContext } from "@application/shared/ports.ts";
 import { emptyCursor, loadCursor, saveCursor } from "../../ship-cursor.ts";
 import { STACK_REBASES_MAX } from "../../stack.ts";

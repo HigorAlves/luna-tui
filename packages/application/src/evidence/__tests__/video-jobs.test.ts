@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
+import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { runVideoTool, scanImages } from "../video-jobs.ts";
 

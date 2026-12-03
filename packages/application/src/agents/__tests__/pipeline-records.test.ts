@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { type DecisionRecord, PACKS, type PackId, type StageOutput } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
+import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { CONTEXT_OF, type ContextPackId } from "@hardness/domain/agents";
 import { PackRuns, ownCalls } from "../pack-runs.ts";
 

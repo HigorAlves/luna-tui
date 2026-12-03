@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExecResult } from "@adapters/process/exec.ts";
+import type { ExecResult } from "@hardness/application/shared";
 import { serviceHardeningOf } from "../docker.ts";
 import { ServiceNotReadyError, hostArgs, serviceArgs, serviceName, startServices } from "../services.ts";
 

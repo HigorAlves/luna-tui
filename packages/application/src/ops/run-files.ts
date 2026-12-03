@@ -5,7 +5,8 @@ import { basename, isAbsolute, join } from "node:path";
 
 import type { EvidencePack } from "@hardness/contracts";
 
-import { openInside, type OpenedFile } from "@hardness/adapters/fs";
+import { openInside } from "@hardness/adapters/fs";
+import { type OpenedFile } from "@application/shared/ports/fs.ts";
 import type { ArtifactRow, StageRunRow } from "@hardness/domain/tasks";
 
 export interface RunFilesDeps {

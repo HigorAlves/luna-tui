@@ -8,15 +8,14 @@ import { randomUUID } from "node:crypto";
 
 import { exec } from "@adapters/process/exec.ts";
 import { at, machineRepoRoot } from "./machine-repo.ts";
-import { HOST_GIT, isBranchName } from "./worktree.ts";
+import { HOST_GIT, isBranchName } from "@hardness/domain/shared";
+import { type ImportResult } from "@hardness/application/shared";
 
 /** The most a bundle may weigh. */
 export const BUNDLE_CAP_BYTES = 512 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 300_000;
 const NAME = /^([1-9]\d{0,5})\.bundle$/;
 const RUN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/;
-
-export type ImportResult = { ok: true; head: string; changed: boolean } | { ok: false; kind: "head_moved" | "bad_bundle"; reason: string };
 
 const bad = (reason: string): ImportResult => ({ ok: false, kind: "bad_bundle", reason });
 

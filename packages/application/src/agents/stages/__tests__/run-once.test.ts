@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { MachinePolicySchema, type StageInput } from "@hardness/contracts";
 import { describe, expect, it, vi } from "vitest";
 
-import { CredentialWaitError, NoCredentialError, type PrepareWait } from "@hardness/adapters/credentials";
-import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
+import { CredentialWaitError, NoCredentialError, type PrepareWait } from "@application/shared/ports/credentials.ts";
+import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { buildSlackTriageInput } from "@hardness/domain/pipeline";
 import { PolicyStore } from "@application/projects/policy.ts";
 import { outputError, runPackOnce } from "../run-once.ts";

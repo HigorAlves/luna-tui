@@ -4,7 +4,7 @@
 // stage runs those checks after the review as it always did; a reviewer that committed (its tests must be linted too) makes the stage drop the answers.
 import type { ServiceSpec } from "@hardness/contracts";
 
-import type { ExecResult } from "@hardness/adapters/process";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import type { Trust } from "@hardness/domain/shared";
 import { type SessionExec, openChecksSession } from "./checks-session.ts";
 

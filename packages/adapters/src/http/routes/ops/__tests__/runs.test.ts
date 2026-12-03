@@ -7,9 +7,10 @@ import { type DecisionRecord, type EngineId, PACKS, type StageOutput, resolveEng
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { type Credentials, fixedCredentials } from "@adapters/credentials/index.ts";
+import { fixedCredentials } from "@adapters/credentials/index.ts";
+import { type Credentials } from "@hardness/application/shared";
 import { engineBudgetGate, gatedCredentials, runtimeKillSwitch } from "@hardness/application/agents";
-import type { SandboxResult, SandboxRun } from "@adapters/docker/docker.ts";
+import type { SandboxResult, SandboxRun } from "@hardness/application/shared";
 import { PackRuns, type PackRunsDeps } from "@hardness/application/agents";
 import { buildPackRuns } from "../../../../../../../apps/machine/src/bootstrap/stages.ts";
 import { Pipeline } from "@hardness/application/pipeline";

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { type ExecResult } from "@hardness/application/shared";
 
 /** The cap a caller sets for output it does not control (a container's): the tail of each stream, 4 MiB. */
 export const OUTPUT_CAP = 4 * 1024 * 1024;
@@ -37,12 +38,6 @@ function collector(cap: number | undefined, limit: number, onOver: () => void): 
     },
     text: () => tail().toString(),
   };
-}
-
-export interface ExecResult {
-  code: number;
-  stdout: string;
-  stderr: string;
 }
 
 /** Runs a command without a shell and resolves with its exit code instead of throwing.

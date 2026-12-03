@@ -1,7 +1,7 @@
 import { PACKS } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { CredentialWaitError, type Credentials, NoCredentialError } from "@hardness/adapters/credentials";
+import { CredentialWaitError, type Credentials, NoCredentialError } from "@application/shared/ports/credentials.ts";
 import { HELPER_CREDENTIAL_WAIT_MS, prepareStageCredentials } from "../stage-credentials.ts";
 
 /** Credentials that record what was prepared and released; `missing` engines are not here, `busy` ones wait out. */

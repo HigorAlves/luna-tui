@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExecResult } from "@adapters/process/exec.ts";
-import { EgressUnsupportedError, cardNetworkArgs, egressBridgeArgs, ensureEgressBridge, openCardNetwork, proxyArgs, findCardNetwork, removeLeftoverNetworks, removeRunNetwork } from "../egress.ts";
+import type { ExecResult } from "@hardness/application/shared";
+import { cardNetworkArgs, egressBridgeArgs, ensureEgressBridge, openCardNetwork, proxyArgs, findCardNetwork, removeLeftoverNetworks, removeRunNetwork } from "../egress.ts";
+import { EgressUnsupportedError } from "@hardness/application/shared";
 
 const IMAGE = "machine-image:dev";
 const ok = (stdout = ""): ExecResult => ({ code: 0, stdout, stderr: "" });

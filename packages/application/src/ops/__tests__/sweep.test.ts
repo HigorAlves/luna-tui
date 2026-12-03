@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import { ensureWorktree, workspaceFor } from "@hardness/adapters/git";
 import { TaskEntity } from "@hardness/adapters/persistence";
-import type { ExecResult } from "@hardness/adapters/process";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import { NO_RETRIES } from "@hardness/domain/tasks";
 import { PACK_RUNS_DIR } from "@application/agents/pack-runs.ts";
 import { freshTestDatabase } from "@hardness/testing/database";

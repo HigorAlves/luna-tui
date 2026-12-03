@@ -4,3 +4,4 @@ export * from "./bounded.ts";
 export * from "./inside-repo.ts";
 export * from "./inside.ts";
 export * from "./redact-files.ts";
+export * from "./port.ts";

@@ -5,11 +5,12 @@ import { dirname, join } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import type { ExecResult } from "@adapters/process/exec.ts";
-import { RuntimeUnavailableError } from "../runtimes.ts";
-import { CACHE_ENV, SecretsMissingError, TELEMETRY_OFF_ENV, VCACHE_DIR, removeVerifyCacheVolumes, verifyCacheVolume, readHostCapacity, setHostCapacity, type RunDeps, cacheVolumeFor, hostUser, execInSandbox, runSandbox, sandboxArgs, sandboxExecArgs, sandboxExecutor, secretNameProblem, writeSecretFiles, type SandboxRun, tmpfsSizeMb } from "../docker.ts";
+import type { ExecResult } from "@hardness/application/shared";
+import { RuntimeUnavailableError } from "@hardness/application/shared";
+import { CACHE_ENV, TELEMETRY_OFF_ENV, VCACHE_DIR, removeVerifyCacheVolumes, verifyCacheVolume, readHostCapacity, setHostCapacity, cacheVolumeFor, hostUser, execInSandbox, runSandbox, sandboxArgs, sandboxExecArgs, sandboxExecutor, secretNameProblem, writeSecretFiles, tmpfsSizeMb } from "../docker.ts";
+import { SecretsMissingError, type RunDeps, type SandboxRun } from "@hardness/application/shared";
 import { appArgs } from "../app.ts";
-import { EgressUnsupportedError } from "../egress.ts";
+import { EgressUnsupportedError } from "@hardness/application/shared";
 
 /** A unit test never asks the real daemon: the seccomp and runtime start checks pass here, and the tests that test them pass their own. */
 const NO_DAEMON = { checkSeccomp: async () => {}, checkRuntime: async () => {} } as Partial<RunDeps>;
@@ -733,7 +734,7 @@ describe("the Docker host's capacity", () => {
 
 describe("a daemon with no seccomp filter", () => {
   const broken = async () => {
-    const { SeccompUnavailableError } = await import("../seccomp.ts");
+    const { SeccompUnavailableError } = await import("@hardness/application/shared");
     throw new SeccompUnavailableError("the daemon reports no seccomp profile");
   };
   function fakesFor() {

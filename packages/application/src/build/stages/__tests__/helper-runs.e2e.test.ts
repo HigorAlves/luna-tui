@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { makeBundler } from "../../../../../../apps/factory/src/core/run/bundles.ts";
 import { lunaHandlers } from "../../../../../../apps/factory/src/core/tools/luna-tools.ts";
 import { fixedCredentials } from "@hardness/adapters/credentials";
-import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
+import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { machineGitDir } from "@hardness/adapters/git";
 import { exec } from "@hardness/adapters/process";
 import { DEFAULT_POLICY } from "@hardness/domain/projects";

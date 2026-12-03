@@ -1,8 +1,8 @@
 import type { CheckSpec } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { SecretsMissingError } from "@hardness/adapters/docker";
-import { EgressUnsupportedError } from "@hardness/adapters/docker";
+import { SecretsMissingError } from "@application/shared/ports/sandbox.ts";
+import { EgressUnsupportedError } from "@application/shared/ports/sandbox.ts";
 import { InstallFailedError } from "@application/sandbox/install.ts";
 import { MEMORY_RETRY_FACTOR, diedOfMemory, runChecks, runSweep, selectSweep, tailOf } from "../sweep.ts";
 

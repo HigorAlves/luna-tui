@@ -1,8 +1,8 @@
 import { at } from "@hardness/adapters/git";
-import { HOST_GIT } from "@hardness/adapters/git";
+import { HOST_GIT } from "@hardness/domain/shared";
 import { describe, expect, it } from "vitest";
 
-import type { ExecResult } from "@hardness/adapters/process";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import type { TaskRow } from "@hardness/domain/tasks";
 import { fakeGitHub } from "@hardness/testing/github";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";

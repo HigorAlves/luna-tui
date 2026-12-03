@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { HOST_GIT } from "../worktree.ts";
+import { HOST_GIT } from "@hardness/domain/shared";
 
 const REPO = join(import.meta.dirname, "..", "..", "..", "..", "..");
 // RFC 0016: the machine's code is three layer packages and the app, so a scan walks every tree. A file's key is its layer and its path inside the

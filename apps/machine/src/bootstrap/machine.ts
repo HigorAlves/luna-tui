@@ -3,7 +3,7 @@
 import type { DataSource } from "typeorm";
 
 import type { PgTaskStore } from "../../../../packages/adapters/src/persistence/tasks/task-store.ts";
-import type { Credentials } from "../../../../packages/adapters/src/credentials/index.ts";
+import type { Credentials } from "@hardness/application/shared";
 import type { Area } from "../../../../packages/adapters/src/http/area.ts";
 import type { Bus } from "../../../../packages/adapters/src/http/bus.ts";
 import type { AppDeps } from "../../../../packages/adapters/src/http/app.ts";

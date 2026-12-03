@@ -10,7 +10,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { type ZodType, z } from "zod";
 import type { TaskRow } from "@hardness/domain/tasks";
 import { EngineBudgetWatch } from "@hardness/application/agents";
-import type { Credentials } from "@adapters/credentials/index.ts";
+import type { Credentials } from "@hardness/application/shared";
 import type { RepoSignals } from "@hardness/application/projects";
 import { TaskNotFoundError } from "@hardness/application/pipeline";
 import { taskStagesProblem } from "@hardness/domain/agents";

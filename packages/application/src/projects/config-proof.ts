@@ -1,7 +1,7 @@
 // The proof of a luna.yaml: every check it names, run once as a check container would run it, with its services beside it and its own
 // egress list on top of the machine's. The setup stage proves the setup pack's proposal with it; `POST /repos/config/prove` proves the file a
 // person (or the setup skill) wrote. What the egress proxy refused is collected by host, so the file can name the hosts a check needs.
-import type { ExecResult } from "@hardness/adapters/process";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import { checkEnv } from "@hardness/domain/verify";
 import { checkCommand } from "@hardness/domain/verify";
 import { type LunaConfig, policyOf } from "@hardness/domain/projects";

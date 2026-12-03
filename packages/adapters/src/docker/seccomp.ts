@@ -1,14 +1,7 @@
 // The daemon's seccomp filter is what keeps a stage container's syscalls to the default set. A daemon without it (or with it
 // switched off) runs every stage with the kernel's whole surface, so the machine runs no stage on it: the card is escalated as env_broken.
-import type { ExecResult } from "@adapters/process/exec.ts";
-
-/** The daemon has no seccomp filter, or its default profile is `unconfined`. */
-export class SeccompUnavailableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "SeccompUnavailableError";
-  }
-}
+import type { ExecResult } from "@hardness/application/shared";
+import { SeccompUnavailableError } from "@hardness/application/shared";
 
 type Exec = (command: string, args: string[]) => Promise<ExecResult>;
 

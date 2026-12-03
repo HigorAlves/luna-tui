@@ -8,3 +8,4 @@ export * from "./resize.ts";
 export * from "./runtimes.ts";
 export * from "./seccomp.ts";
 export * from "./services.ts";
+export * from "./port.ts";

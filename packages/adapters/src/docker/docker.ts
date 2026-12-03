@@ -12,33 +12,24 @@ import { createHash, randomUUID } from "node:crypto";
 
 import type { ServiceSpec } from "@hardness/contracts";
 
-import type { CredentialMount, RunCredential } from "@adapters/credentials/index.ts";
+import type { CredentialMount, RunCredential } from "@hardness/application/shared";
 import { hostRedactor, secretRedactor } from "@hardness/domain/shared";
+import { CACHE_DIR } from "@hardness/domain/sandbox";
 import type { SecretStore } from "@hardness/application/projects";
 import { type HostCapacity, fitToHost } from "@hardness/domain/shared";
-import { type BlockedRow, type CardNetwork, findCardNetwork, openCardNetwork } from "./egress.ts";
+import { findCardNetwork, openCardNetwork } from "./egress.ts";
+import { type BlockedRow, type CardNetwork } from "@hardness/application/shared";
 import { runtimeChecker } from "./runtimes.ts";
-import { type ServiceHardening, type ServiceHost, hostArgs, serviceName, startServices } from "./services.ts";
-import { type ExecResult, exec, execOrThrow, OUTPUT_CAP } from "@adapters/process/exec.ts";
+import { hostArgs, serviceName, startServices } from "./services.ts";
+import { type ServiceHardening, type ServiceHost } from "@hardness/application/shared";
+import { exec, execOrThrow, OUTPUT_CAP } from "@adapters/process/exec.ts";
+import { type ExecResult } from "@hardness/application/shared";
 import { forgetContainer, recordContainer } from "./resize.ts";
 import { seccompChecker } from "./seccomp.ts";
+import { type CheckExecOptions, type ChecksSession, type RunDeps, type SandboxExec, type SandboxResult, type SandboxRun, type SandboxSize, SecretsMissingError, type SessionOptions, type VerifyCacheRole } from "@hardness/application/shared";
 
 /** Label on every stage container, so leftovers can be found and removed. */
 export const CONTAINER_LABEL = "dev.hardness.stage";
-/** What one stage may take of the machine: one runaway build or fork bomb stays one slot's problem. */
-/** What a container may use: `sandbox.cpu` and `sandbox.memory_gb` of luna.yaml (the defaults are 2 and 4, below the diagram's 4 and 8 by the user's decision); the process limit is fixed. */
-export interface SandboxSize {
-  cpu: number;
-  memoryGb: number;
-  /** The owner's seccomp profile (an absolute path), from the machine sandbox policy; absent, docker's default. */
-  seccomp?: string;
-  /** The process limit (`--pids-limit`), from the policy's `limits.max_pids`; absent, 1024. */
-  pids?: number;
-  /** The container runtime (`--runtime`) for the card's trust, when the policy names one other than runc. */
-  runtime?: string;
-  /** The trust the card's cache volume is split by (`cacheVolumeFor`); `trusted` when the policy does not split. */
-  cacheTrust?: "trusted" | "untrusted";
-}
 export const DEFAULT_SANDBOX_SIZE: SandboxSize = { cpu: 2, memoryGb: 4 };
 /** Docker's own init (tini) as PID 1. Without it the stage's entrypoint is PID 1 and never reaps: a process group the stage kills (a test runner's timeout, an abort)
  *  leaves zombies that `kill(pid, 0)` still reports alive, and the repo's own suite (`exec.test.ts` "kills the group") fails inside the container and escalates the card. */
@@ -77,13 +68,8 @@ export const serviceHardeningOf = (asked: SandboxSize | undefined): ServiceHarde
 export const SANDBOX_LIMITS = sandboxLimits();
 /** `docker wait` gets this long past the stage's own timeout before the container is forced down. */
 const WAIT_GRACE_MS = 60_000;
-/** Where the repo's cache volume is mounted, and what each package manager is told to keep
- *  there: a retry, or the next task of the same repo, installs from a warm cache instead of
- *  the network. The worktree keeps its own node_modules; this is the store behind it. */
-export const CACHE_DIR = "/cache";
 /** Where Verify's own check cache is mounted: outside the clone (a mount inside it leaves root-owned folders in the clone on the host). Only a check container Verify starts carries it. */
 export const VCACHE_DIR = "/vcache";
-export type VerifyCacheRole = "change" | "base";
 /** The volume holding one card's Verify cache for one role: the change's checks have one, the base clone's another. The name is made from the card's folder (its repository's folder and its own),
  *  so the card's end can name it again without a record, and a hash of the whole path keeps two cards apart whatever their names sanitize to. */
 export function verifyCacheVolume(cardPath: string, role: VerifyCacheRole): string {
@@ -223,74 +209,6 @@ function cacheArgs(volume: string | undefined): string[] {
   return ["-v", `${volume}:${CACHE_DIR}`, ...CACHE_ENV.flatMap((env) => ["-e", env])];
 }
 
-export interface SandboxRun {
-  name: string;
-  image: string;
-  /** Folder for this run's input, output and transcript. */
-  runDir: string;
-  worktree: string;
-  writable: boolean;
-  /** The user's repository's git dir, for a checkout run that reads the repository itself, mounted at the same path so git
-   * works inside: always read-only, whatever the run. A card's workspace has no git dir mounted (its repository is the machine's). */
-  gitDir: string | null;
-  /** The container's CPUs and memory; absent, the defaults (2 CPUs, 4 GB). */
-  limits?: SandboxSize;
-  /** The size the container is raised to while it holds a run slot (RFC 0014), when `limits` is the smaller writing size: /tmp is sized from it, for a tmpfs cannot grow after the start. */
-  fullSize?: SandboxSize;
-  /** Who a writable stage commits as. The container has no gitconfig of its own. */
-  gitIdentity?: { name: string; email: string } | null;
-  input: Record<string, unknown>;
-  timeoutMs: number;
-  /** Only the stage's own engine's credential: its variables (written as files in the run's secrets folder, never `-e`), and mounts (the Codex login's per-run copy). */
-  credential: Pick<RunCredential, "env" | "mounts" | "relay">;
-  labels: Record<string, string>;
-  /** Extra container env: the run's trace context (StageContext.traceEnv), or tooling such as the sandbox smoke. */
-  extraEnv?: Record<string, string>;
-  signal?: AbortSignal;
-  /** Called once the container is running, e.g. to open a watch pane. */
-  onStarted?: (container: string) => void;
-  /** Sees each transcript line as it streams; a returned reason stops the container as stuck. */
-  onLine?: (line: string) => string | null;
-  /** Host dir mounted at /session for the SDK's session transcripts (`CLAUDE_CONFIG_DIR`),
-   *  so a session outlives the attempt and a later run can resume it; without it, sessions
-   *  live on the tmpfs and die with the container. */
-  sessionMount?: string;
-  /** The repo's cache volume (`cacheVolumeFor`), mounted at /cache with the package managers pointed at it. */
-  cacheVolume?: string;
-  /** The container is already running (a restart found it): wait on it instead of starting one. */
-  attach?: boolean;
-  /** The repo's services (luna.yaml), started beside the container on its own network. */
-  services?: Record<string, ServiceSpec>;
-  /** Set by `runSandbox` once the services are up: the network to join and what they export. */
-  network?: string | null;
-  /** Join no network at all: for a job that needs none (the graph build parses untrusted code). Ignored when a service network is given. */
-  networkNone?: boolean;
-  serviceEnv?: Record<string, string>;
-  /** The services' names and addresses (`startServices`): written to the container's /etc/hosts, so gVisor, which has no Docker DNS, still resolves them. */
-  serviceHosts?: ServiceHost[];
-  /** The list this run may reach (`egressFor`), and the machine's own image the proxy runs from (never a repository's). `runSandbox` opens a card network with a proxy for it, and removes both when the run ends. */
-  egress?: { allow: readonly string[]; allowPrivate: readonly string[]; proxyImage: string };
-  /** Secret values by name, for this run only: files in `<runDir>/secrets`, mounted read-only at /run/luna-secrets. */
-  secrets?: Record<string, string>;
-  /** Values the container never holds but its output may carry (the app's, the seed's and the deploy's secrets seen by the browser run): replaced in the transcript and the refused hosts only. */
-  redactValues?: Record<string, string>;
-  /** The run's card network (egress.ts): joined in place of the plain network, with the proxy as the only way out. */
-  cardNetwork?: CardNetwork;
-  /** More networks to join, by name (the browser run joins the app's). */
-  alsoJoin?: string[];
-  /** Names the run reaches directly, not through its proxy (the app's alias), besides its services. */
-  noProxy?: string[];
-  /** `uid:gid` the container runs as. The run folder, the session dir and the worktree are bind
-   *  mounts owned by the host user, so the stage must be that user to write them (the image's
-   *  `node` user is uid 1000, which is not the host user on a Linux host). Defaults to `hostUser()`;
-   *  null keeps the image's user. */
-  user?: string | null;
-  /** Extra bind mounts, after the credential's (a repo's code graph at `/graph`, read-only). */
-  mounts?: CredentialMount[];
-  /** Replaces the image's entrypoint: the first element is the program, the rest its arguments. */
-  entrypoint?: string[];
-}
-
 /** The uid:gid a stage or check container runs as. `MACHINE_STAGE_USER` first: in the compose machine, whose own uid is root's, `pnpm start` passes the host user's. Else the machine's own uid:gid (`pnpm dev` runs on the host). A root machine with nothing set gets undefined, so the container keeps the image's `node` user: a stage must never run as root, which hides the permission failures CI would show and lets Claude Code refuse some modes. */
 export function hostUser(): string | undefined {
   const given = process.env.MACHINE_STAGE_USER?.trim();
@@ -299,31 +217,6 @@ export function hostUser(): string | undefined {
   return process.getuid() === 0 ? undefined : `${process.getuid()}:${process.getgid()}`;
 }
 
-export interface SandboxResult {
-  exitCode: number | null;
-  timedOut: boolean;
-  aborted: boolean;
-  /** Why `onLine` stopped the run, when it did. */
-  stuck?: string | null;
-  transcriptPath: string;
-  /** What the run's proxy refused (untrusted text, flattened); absent for a run with no card network. */
-  blocked?: BlockedRow[];
-}
-
-/** What `runSandbox` and `execInSandbox` call out to; the host's by default, a fake in a test. */
-export interface RunDeps {
-  exec: typeof exec;
-  execOrThrow: typeof execOrThrow;
-  startServices: typeof startServices;
-  openCardNetwork: typeof openCardNetwork;
-  findCardNetwork: typeof findCardNetwork;
-  /** Throws `SeccompUnavailableError` when the daemon has no seccomp filter: no container starts on it. */
-  checkSeccomp: () => Promise<void>;
-  /** Throws `RuntimeUnavailableError` when the daemon lacks the runtime the size names (`--runtime`); asked only for a runtime other than runc. */
-  checkRuntime?: (runtime: string) => Promise<void>;
-  /** Where a run is listed while its container is waited on. */
-  live?: LiveRuns;
-}
 /** The runs this machine waits on now: what a log reader may follow, and what each one's output is cleaned of. */
 export const liveRuns = new LiveRuns();
 const HOST_DEPS: RunDeps = { exec, execOrThrow, startServices, openCardNetwork, findCardNetwork, checkSeccomp: seccompChecker(exec), checkRuntime: runtimeChecker(exec), live: liveRuns };
@@ -519,47 +412,6 @@ function followLogs(name: string, onLine: (line: string) => string | null, onStu
   return child;
 }
 
-/** One command run in the stage image over a worktree: a project's own checks (verify Step
- *  A, the locked-test replay). On the host they would run against node_modules a Linux
- *  container installed, with Linux binaries in them. */
-export interface SandboxExec {
-  name: string;
-  image: string;
-  worktree: string;
-  /** CPUs and memory; absent, the defaults. */
-  limits?: SandboxSize;
-  argv: string[];
-  /** As for a stage: the host user, so what the check writes into the worktree stays the host's. */
-  user?: string | null;
-  /** The only env the command sees besides HOME and TMPDIR; never the host's. */
-  env?: Record<string, string>;
-  /** The repo's cache volume, as for a stage. */
-  cacheVolume?: string;
-  /** Who a commit the check makes is by: a suite that commits in a scratch repo needs one,
-   *  and the container has no gitconfig. */
-  gitIdentity?: { name: string; email: string } | null;
-  /** The repo's services, started beside the check; `network` and `serviceEnv` once they are up. */
-  services?: Record<string, ServiceSpec>;
-  network?: string | null;
-  serviceEnv?: Record<string, string>;
-  serviceHosts?: ServiceHost[];
-  /** The services are already up (the caller started them and owns their teardown): `services` then only names the aliases, and none is started or removed here. */
-  servicesUp?: boolean;
-  /** Secret values by name for this command only: files in `secretsDir`, mounted read-only at /run/luna-secrets, the command started through luna-env. */
-  secrets?: Record<string, string>;
-  /** The folder holding those files (`execInSandbox` makes it and removes it); required when there are secrets, so a value never falls back to `-e`. */
-  secretsDir?: string;
-  /** The list the check may reach, as for a stage; `execInSandbox` opens and removes the network. */
-  egress?: { allow: readonly string[]; allowPrivate: readonly string[]; proxyImage: string };
-  /** The check's card network and any more networks to join, as for a stage. */
-  cardNetwork?: CardNetwork;
-  alsoJoin?: string[];
-  /** A linked worktree's `.git` file, mounted read-only over `/work/.git` so the check cannot repoint it. */
-  gitFile?: string;
-  /** Verify's own cache (`verifyCacheVolume`): the volume mounted at /vcache and the variables pointing the repository's tools into it. Set only by `sandboxExecutor` for a check Verify asked a cache for; a stage (`SandboxRun`) has no such field. */
-  verifyCache?: { volume: string; env: Record<string, string> };
-}
-
 /** Git config every container gets by env: the mounted worktree is another user's to git,
  *  and there is no key to sign with. */
 const GIT_CONFIG_ENV = [
@@ -664,7 +516,7 @@ export function sandboxExecutor(
   const one = async (
     command: string,
     args: string[],
-    options: ExecOptions = {},
+    options: CheckExecOptions = {},
     shared?: SharedRun,
   ): Promise<ExecResult & { blocked?: BlockedRow[] }> => {
     if (!options.cwd) throw new Error("sandboxExecutor needs cwd: the worktree to mount");
@@ -752,43 +604,15 @@ export function sandboxExecutor(
       },
     };
   };
-  const exec = (command: string, args: string[], options: ExecOptions = {}): Promise<ExecResult & { blocked?: BlockedRow[] }> => one(command, args, options);
+  const exec = (command: string, args: string[], options: CheckExecOptions = {}): Promise<ExecResult & { blocked?: BlockedRow[] }> => one(command, args, options);
   return Object.assign(exec, { session });
 }
 
-type ExecOptions = { env?: NodeJS.ProcessEnv; cwd?: string; signal?: AbortSignal; timeoutMs?: number; services?: Record<string, ServiceSpec>; repoPath?: string; secrets?: string[]; image?: string; egressAllow?: readonly string[]; trust?: "trusted" | "untrusted"; /** Fractions (0 to 1) of the repository's CPUs and memory this check may take, for one that runs beside another container. */ share?: { cpu: number; memory: number }; /** Verify's own check cache: the names of the variables the repository's tools read for a cache folder, the card's folder (the volume's owner) and which role of Verify's checks this is. */ verifyCache?: { names: readonly string[]; card: string; role: VerifyCacheRole } };
-export interface SessionOptions {
-  cwd: string;
-  repoPath?: string;
-  /** The card's trust: its runtime, process limit and cache volume. */
-  trust?: "trusted" | "untrusted";
-  services: Record<string, ServiceSpec>;
-  egressAllow?: readonly string[];
-}
 /** What a session hands each check: the network and the services it shares. */
 interface SharedRun {
   card: CardNetwork | null;
   services: { network: string | null; env: Record<string, string>; hosts: ServiceHost[] };
   fresh: (redactHost: (host: string) => string) => Promise<BlockedRow[]>;
-}
-/** An exec that shares one network and one set of services with the others of its pass; `close` removes them. */
-export interface ChecksSession {
-  exec: (command: string, args: string[], options?: ExecOptions) => Promise<ExecResult & { blocked?: BlockedRow[] }>;
-  close(): Promise<void>;
-}
-
-/** A step declares a secret the owner's store does not hold: nothing ran. The detail names the secret and the folder, never a value. */
-export class SecretsMissingError extends Error {
-  readonly detail: Record<string, unknown>;
-  constructor(missing: ReadonlyArray<{ name: string; reason: string }>, folder: string) {
-    const names = missing.map((m) => m.name);
-    // A folder is the owner's old files; anything else names where the project's secrets are set now (Luna).
-    const file = folder.startsWith("/");
-    const reason = `the step declares secrets the machine cannot read: ${missing.map((m) => `${m.name} (${m.reason})`).join("; ")}; ${file ? `put each in ${folder}/<NAME> (mode 600)` : `set each in ${folder}`}`;
-    super(reason);
-    this.name = "SecretsMissingError";
-    this.detail = { escalation: "env_broken", envBroken: true, step: "secrets", names, reason, options: [file ? `put the secret file(s) in ${folder}, then resume` : `set the secret(s) in ${folder}, then resume`] };
-  }
 }
 
 const isFile = (path: string): boolean => {

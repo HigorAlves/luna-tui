@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { envBrokenDetail } from "@hardness/application/verify";
-import type { ExecResult } from "@adapters/process/exec.ts";
-import { SeccompUnavailableError, assertSeccomp } from "../seccomp.ts";
+import type { ExecResult } from "@hardness/application/shared";
+import { assertSeccomp } from "../seccomp.ts";
+import { SeccompUnavailableError } from "@hardness/application/shared";
 
 const info = (stdout: string, code = 0) => async (): Promise<ExecResult> => ({ code, stdout, stderr: code ? "daemon down" : "" });
 

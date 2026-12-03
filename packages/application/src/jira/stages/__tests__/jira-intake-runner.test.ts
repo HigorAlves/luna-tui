@@ -6,7 +6,7 @@ import { StageInput, type StageOutput } from "@hardness/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fixedCredentials } from "@hardness/adapters/credentials";
-import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
+import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { issueOf } from "@hardness/testing/jira";
 import { createJiraTriager, jiraContext } from "../jira-intake-runner.ts";
 

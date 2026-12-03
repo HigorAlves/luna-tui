@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { sandboxExecArgs, type SandboxExec } from "@hardness/adapters/docker";
+import { sandboxExecArgs } from "@hardness/adapters/docker";
+import { type SandboxExec } from "@application/shared/ports/sandbox.ts";
 import { PolicyStore } from "@application/projects/policy.ts";
 import { type InstallDeps, configFilesChanged, ensureInstalled } from "../install.ts";
 

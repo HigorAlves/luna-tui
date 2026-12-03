@@ -5,7 +5,7 @@ import { Readable } from "node:stream";
 import type { Context } from "hono";
 
 import { safeName } from "@hardness/application/evidence";
-import type { OpenedFile } from "@adapters/fs/inside.ts";
+import type { OpenedFile } from "@hardness/application/shared";
 
 const TYPES: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp",

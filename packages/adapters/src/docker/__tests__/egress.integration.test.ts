@@ -11,7 +11,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { DEFAULT_SANDBOX_SIZE, execInSandbox } from "../docker.ts";
-import { type CardNetwork, openCardNetwork } from "../egress.ts";
+import { openCardNetwork } from "../egress.ts";
+import { type CardNetwork } from "@hardness/application/shared";
 
 const image = process.env.RUNNER_TEST_IMAGE ?? "";
 const runtime = process.env.RUNNER_TEST_RUNTIME;

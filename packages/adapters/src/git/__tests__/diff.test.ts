@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExecResult } from "@adapters/process/exec.ts";
+import type { ExecResult } from "@hardness/application/shared";
 import { NoFileError, NoWorktreeError, PATCH_CAP, parseNumstat, taskDiff } from "../diff.ts";
 
 const ok = (stdout: string): ExecResult => ({ code: 0, stdout, stderr: "" });

@@ -7,8 +7,10 @@ import { join } from "node:path";
 import type { DataSource } from "typeorm";
 
 import { isClone } from "@hardness/adapters/git";
-import { HOST_GIT, removeWorktree } from "@hardness/adapters/git";
-import { type ExecResult, exec } from "@hardness/adapters/process";
+import { removeWorktree } from "@hardness/adapters/git";
+import { HOST_GIT } from "@hardness/domain/shared";
+import { exec } from "@hardness/adapters/process";
+import { type ExecResult } from "@application/shared/ports/process.ts";
 import { worktreeKeepReason } from "@application/pipeline/worktree-release.ts";
 import { JIRA_INTAKE_DIR } from "@application/jira/stages/jira-intake-runner.ts";
 import { SLACK_TRIAGE_DIR } from "@application/slack/stages/slack-triage-runner.ts";

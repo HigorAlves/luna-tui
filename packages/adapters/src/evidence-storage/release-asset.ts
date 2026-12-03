@@ -3,9 +3,8 @@
 import type { EvidenceStorage } from "@hardness/application/evidence";
 import { MAX_MEDIA_BYTES } from "@hardness/application/evidence";
 import type { GitHub } from "@hardness/application/shared";
+import { EVIDENCE_TAG } from "@hardness/domain/evidence";
 import { readRegularBytes } from "@adapters/fs/bounded.ts";
-
-export const EVIDENCE_TAG = "luna-evidence";
 
 export function releaseAssetStorage(github: GitHub): EvidenceStorage {
   const releases = new Map<string, Promise<{ id: number }>>();
