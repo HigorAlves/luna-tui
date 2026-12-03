@@ -20,6 +20,8 @@ import type { Watcher } from "@hardness/application/shared";
 import type { TruthSink } from "@hardness/application/agents";
 import type { Decide } from "@hardness/application/verify";
 import { mcpFactory } from "./mcp.ts";
+import { Container } from "../container.ts";
+import { FS, GIT, PROCESS, SANDBOX, type SandboxResult, type SandboxRun } from "@hardness/application/shared";
 import { type AgentDeps, type AgentExtra, agentRunners, runAgent } from "@hardness/application/build";
 import { ciWatchRunner } from "@hardness/application/verify";
 import { e2eRunner, missingQaImageRunner } from "@hardness/application/e2e";
@@ -140,7 +142,7 @@ export interface RealStagesResult {
   proofRig: ProofRig | null;
   /** What any pack run outside the pipeline needs (the Slack inbox's triage, Jira intake): the image,
    *  the credentials, the state dir, the worktrees dir and each repo's luna.yaml; null when agents are off or something is missing. */
-  agentDeps: { egress?: EgressPolicy; image: string; approvals: ApprovedBases; repoImages: ReturnType<typeof makeRepoImages>; imageSource: RepoImageSource; imageEvents: ImageEventSink; repoImageOf: (repoPath: string, signal?: AbortSignal) => Promise<string>; credentials: Credentials; stateDir: string; worktreesDir: string; policies: PolicyStore } | null;
+  agentDeps: { egress?: EgressPolicy; image: string; approvals: ApprovedBases; repoImages: ReturnType<typeof makeRepoImages>; imageSource: RepoImageSource; imageEvents: ImageEventSink; repoImageOf: (repoPath: string, signal?: AbortSignal) => Promise<string>; credentials: Credentials; sandbox: (run: SandboxRun) => Promise<SandboxResult>; stateDir: string; worktreesDir: string; policies: PolicyStore } | null;
   /** What `Pipeline.tick` asks of an open release question (merged, withdrawn, kept); null when stages are stubs. */
   shipGateProbe: ShipGateProbe | null;
   /** The compliance review beside the review and Verify packs: the repo's regimes, its wiki's control pages and the pack's run; null when stages are stubs. */
@@ -393,6 +395,11 @@ export async function buildRealStages(
     qaImage: config.runnerQaImage,
     ...(videoImage ? { videoImage: config.runnerVideoImage } : {}),
     credentials,
+    sandbox: (run: SandboxRun) => Container.get(SANDBOX).runSandbox(run),
+    git: Container.get(GIT),
+    fs: Container.get(FS),
+    process: Container.get(PROCESS),
+    sandboxPort: Container.get(SANDBOX),
     worktreesDir: config.worktreesDir,
     stateDir: config.stateDir,
     // The MCP servers a pack may bridge (RFC 0013): one client per stage run.
@@ -896,7 +903,7 @@ export async function buildRealStages(
       mergeRound: (context, input) => resolveConflicts!(context, { ...input, slug: input.slug }),
     });
   }
-  return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, reproduceChecks: reproduceFor, checksExec, proofRig, shipGateProbe: shipGateProbe({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
+  return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, reproduceChecks: reproduceFor, checksExec, proofRig, shipGateProbe: shipGateProbe({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, sandbox: (run: SandboxRun) => Container.get(SANDBOX).runSandbox(run), stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
 }
 
 /** Packs on demand (`POST /runs`): on whenever agents are, off (undefined, the route's 503) only

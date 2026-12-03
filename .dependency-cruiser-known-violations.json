@@ -1,244 +1,6 @@
 [
   {
     "type": "dependency",
-    "from": "packages/application/src/agents/stages/run-once.ts",
-    "to": "packages/adapters/src/docker/index.ts",
-    "unresolvedTo": "@hardness/adapters/docker",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/__tests__/helper-runs.e2e.test.ts",
-    "to": "apps/factory/src/core/run/bundles.ts",
-    "unresolvedTo": "../../../../../../apps/factory/src/core/run/bundles.ts",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/__tests__/helper-runs.e2e.test.ts",
-    "to": "apps/factory/src/core/tools/luna-tools.ts",
-    "unresolvedTo": "../../../../../../apps/factory/src/core/tools/luna-tools.ts",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/__tests__/helper-runs.e2e.test.ts",
-    "to": "packages/adapters/src/credentials/index.ts",
-    "unresolvedTo": "@hardness/adapters/credentials",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/__tests__/helper-runs.e2e.test.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/__tests__/helper-runs.e2e.test.ts",
-    "to": "packages/adapters/src/process/index.ts",
-    "unresolvedTo": "@hardness/adapters/process",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/__tests__/pack-runner.test.ts",
-    "to": "packages/adapters/src/credentials/index.ts",
-    "unresolvedTo": "@hardness/adapters/credentials",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/__tests__/pack-runner.test.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/__tests__/pack-runner.test.ts",
-    "to": "packages/adapters/src/mcp/index.ts",
-    "unresolvedTo": "@hardness/adapters/mcp",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/__tests__/parallel-build.git.test.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/helper-runs.ts",
-    "to": "packages/adapters/src/fs/index.ts",
-    "unresolvedTo": "@hardness/adapters/fs",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/helper-runs.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/pack-runner.ts",
-    "to": "packages/adapters/src/docker/index.ts",
-    "unresolvedTo": "@hardness/adapters/docker",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/pack-runner.ts",
-    "to": "packages/adapters/src/fs/index.ts",
-    "unresolvedTo": "@hardness/adapters/fs",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/pack-runner.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/pack-runner.ts",
-    "to": "packages/adapters/src/process/index.ts",
-    "unresolvedTo": "@hardness/adapters/process",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/build/stages/parallel-build.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "packages/application/src/e2e/__tests__/app-session.integration.test.ts",
     "to": "packages/adapters/src/docker/index.ts",
     "unresolvedTo": "@hardness/adapters/docker",
@@ -424,48 +186,6 @@
     "from": "packages/application/src/evidence/video-jobs.ts",
     "to": "packages/adapters/src/fs/index.ts",
     "unresolvedTo": "@hardness/adapters/fs",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/github/pr-tasks.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/github/pulls.ts",
-    "to": "packages/adapters/src/process/index.ts",
-    "unresolvedTo": "@hardness/adapters/process",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/graph/graph-watch.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
     "dependencyTypes": [
       "undetermined",
       "import"
@@ -1957,7 +1677,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -2015,7 +1798,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -2553,9 +2399,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -3056,9 +2923,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -3233,9 +3121,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -3524,7 +3433,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -3552,56 +3524,14 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/container-logs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/index.ts",
+        "name": "packages/application/src/projects/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/ops/sweep.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/worktree-release.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/intake.ts",
+        "name": "packages/application/src/projects/machine-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -3715,7 +3645,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -4630,9 +4623,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -5245,7 +5259,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -5394,7 +5471,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -5741,9 +5881,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -5932,9 +6093,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -6507,7 +6689,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -6989,7 +7234,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -7017,56 +7325,14 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/container-logs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/index.ts",
+        "name": "packages/application/src/projects/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/ops/sweep.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/worktree-release.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/intake.ts",
+        "name": "packages/application/src/projects/machine-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -7180,7 +7446,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -7208,56 +7537,14 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/container-logs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/index.ts",
+        "name": "packages/application/src/projects/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/ops/sweep.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/worktree-release.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/intake.ts",
+        "name": "packages/application/src/projects/machine-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -7371,7 +7658,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -7520,9 +7870,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -8135,9 +8506,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -8503,7 +8895,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -8652,7 +9107,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -8901,7 +9419,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -9916,7 +10497,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -11145,9 +11789,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -11350,9 +12015,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -11543,7 +12229,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -11643,7 +12392,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -12684,7 +13496,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -12712,56 +13587,14 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/container-logs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/index.ts",
+        "name": "packages/application/src/projects/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/ops/sweep.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/worktree-release.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/intake.ts",
+        "name": "packages/application/src/projects/machine-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -12888,413 +13721,6 @@
         "dependencyTypes": [
           "local",
           "export"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/agents/pack-runs.ts",
-    "to": "packages/application/src/build/stages/pack-runner.ts",
-    "unresolvedTo": "@application/build/stages/pack-runner.ts",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/application/src/build/stages/pack-runner.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/wiki.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/compliance/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/compliance/breach-card.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/pipeline.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/persistence/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/persistence/agents/pack-run-store.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/persistence/schemas.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/persistence/slack/slack-store.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/slack/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/slack/slack-hub.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/slack/slack-inbox.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/http/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/http/app.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/http/mcp.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/mcp/tokens.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/pack-runs.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/agents/stages/run-once.ts",
-    "to": "packages/adapters/src/docker/index.ts",
-    "unresolvedTo": "@hardness/adapters/docker",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/adapters/src/docker/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/app.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/docker.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/container-logs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/sweep.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/jira/stages/jira-intake-runner.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/stages/run-once.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/build/stages/pack-runner.ts",
-    "to": "packages/adapters/src/docker/index.ts",
-    "unresolvedTo": "@hardness/adapters/docker",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/adapters/src/docker/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/docker.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/machine-settings.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/pipeline.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/close-task.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/stages/memory.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/stages/ship-fixes.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/evidence-publish.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/evidence-storage/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/evidence-storage/local.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/stages/evidence.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/stages/video.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/build/stages/pack-runner.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/build/stages/pack-runner.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/intake.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/classify.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/pack-runs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/build/stages/pack-runner.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
         ]
       }
     ]
@@ -13765,64 +14191,6 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/docker.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/config-proof.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/e2e/app-session.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/e2e/app-session.ts",
-    "to": "packages/application/src/sandbox/install.ts",
-    "unresolvedTo": "@application/sandbox/install.ts",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/application/src/sandbox/install.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
         "name": "packages/adapters/src/docker/app.ts",
         "dependencyTypes": [
           "local",
@@ -14066,6 +14434,78 @@
         "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/application/src/e2e/stages/e2e.ts",
+    "to": "packages/adapters/src/git/index.ts",
+    "unresolvedTo": "@hardness/adapters/git",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       }
@@ -14549,50 +14989,6 @@
   {
     "type": "cycle",
     "from": "packages/application/src/github/pr-tasks.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/pr-tasks.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/github/pr-tasks.ts",
     "to": "packages/application/src/pipeline/pipeline.ts",
     "unresolvedTo": "@application/pipeline/pipeline.ts",
     "dependencyTypes": [
@@ -14903,9 +15299,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -15406,9 +15823,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -15520,79 +15958,28 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/index.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/adapters/src/docker/app.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/docker.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/container-logs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/index.ts",
+        "name": "packages/application/src/e2e/stages/e2e.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/ops/sweep.ts",
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
-          "export"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/ops/sweep.ts",
-    "to": "packages/application/src/slack/stages/slack-triage-runner.ts",
-    "unresolvedTo": "@application/slack/stages/slack-triage-runner.ts",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/application/src/slack/stages/slack-triage-runner.ts",
-        "dependencyTypes": [
-          "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -15664,21 +16051,70 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/docker.ts",
+        "name": "packages/adapters/src/docker/app.ts",
         "dependencyTypes": [
           "local",
           "export"
         ]
       },
       {
-        "name": "packages/application/src/projects/index.ts",
+        "name": "packages/adapters/src/docker/docker.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/container-logs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ops/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/projects/machine-settings.ts",
+        "name": "packages/application/src/ops/sweep.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/jira/stages/jira-intake-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -16085,9 +16521,72 @@
         ]
       },
       {
-        "name": "packages/application/src/build/stages/helper-runs.ts",
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/app.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/docker.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/container-logs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ops/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ops/sweep.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/jira/stages/jira-intake-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -16259,6 +16758,162 @@
         "dependencyTypes": [
           "local",
           "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/application/src/pipeline/stages/checkpoint.ts",
+    "to": "packages/application/src/ship/stages/deliver.ts",
+    "unresolvedTo": "@application/ship/stages/deliver.ts",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/application/src/ship/stages/deliver.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/wiki.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/compliance/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/compliance/breach-card.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/pipeline/pipeline.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/persistence/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/persistence/agents/pack-run-store.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/persistence/schemas.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/persistence/slack/slack-store.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/slack/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/slack/slack-hub.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/slack/slack-inbox.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/http/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/http/app.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/http/routes/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/http/design.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/http/routes/kit.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/pipeline/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/pipeline/stages/checkpoint.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
         ]
       }
     ]
@@ -17477,9 +18132,72 @@
         ]
       },
       {
-        "name": "packages/application/src/build/stages/helper-runs.ts",
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/app.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/docker.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/container-logs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ops/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ops/sweep.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/jira/stages/jira-intake-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -17506,62 +18224,6 @@
       },
       {
         "name": "packages/application/src/github/intake.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/classify.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/pack-runs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/stages/run-once.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/app.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/docker.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/machine-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -17905,9 +18567,72 @@
         ]
       },
       {
-        "name": "packages/application/src/build/stages/helper-runs.ts",
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/app.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/docker.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/container-logs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ops/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ops/sweep.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/jira/stages/jira-intake-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -17934,62 +18659,6 @@
       },
       {
         "name": "packages/application/src/github/intake.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/classify.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/pack-runs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/stages/run-once.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/app.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/docker.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/machine-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -18406,6 +19075,190 @@
   },
   {
     "type": "cycle",
+    "from": "packages/application/src/slack/slack-retention.ts",
+    "to": "packages/application/src/ops/sweep.ts",
+    "unresolvedTo": "@application/ops/sweep.ts",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/application/src/ops/sweep.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/jira/stages/jira-intake-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/app.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/docker.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/projects/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/projects/machine-settings.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/pipeline/pipeline.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/persistence/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/persistence/agents/pack-run-store.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/persistence/schemas.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/persistence/slack/slack-store.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/slack/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/slack/slack-retention.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "packages/application/src/slack/threads.ts",
     "to": "packages/application/src/pipeline/pipeline.ts",
     "unresolvedTo": "@application/pipeline/pipeline.ts",
@@ -18509,6 +19362,85 @@
         "dependencyTypes": [
           "local",
           "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/application/src/verify/stages/verify.ts",
+    "to": "packages/adapters/src/git/index.ts",
+    "unresolvedTo": "@hardness/adapters/git",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/verify/stages/verify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
         ]
       }
     ]
@@ -19554,7 +20486,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -19612,7 +20607,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -20150,9 +21208,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -20420,9 +21499,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -20711,7 +21811,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -20739,56 +21902,14 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/container-logs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/index.ts",
+        "name": "packages/application/src/projects/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/ops/sweep.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/worktree-release.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/intake.ts",
+        "name": "packages/application/src/projects/machine-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -20902,7 +22023,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -21817,9 +23001,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -22432,7 +23637,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -22581,7 +23849,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -22921,9 +24252,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -23496,7 +24848,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -23978,7 +25393,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -24006,56 +25484,14 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/container-logs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/index.ts",
+        "name": "packages/application/src/projects/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/ops/sweep.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/worktree-release.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/intake.ts",
+        "name": "packages/application/src/projects/machine-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -24169,7 +25605,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -24197,56 +25696,14 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/container-logs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/index.ts",
+        "name": "packages/application/src/projects/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/ops/sweep.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/worktree-release.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/intake.ts",
+        "name": "packages/application/src/projects/machine-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -24360,7 +25817,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -24509,9 +26029,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -25124,9 +26665,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -25492,7 +27054,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -25641,7 +27266,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -25890,7 +27578,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -26905,7 +28656,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -28020,9 +29834,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -28225,9 +30060,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -28418,7 +30274,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -28518,7 +30437,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -29559,7 +31541,70 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -29587,56 +31632,14 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/container-logs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ops/index.ts",
+        "name": "packages/application/src/projects/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/ops/sweep.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/worktree-release.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/intake.ts",
+        "name": "packages/application/src/projects/machine-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -29769,7 +31772,7 @@
   },
   {
     "type": "cycle",
-    "from": "packages/application/src/agents/stages/run-once.ts",
+    "from": "packages/application/src/e2e/app-session.ts",
     "to": "packages/adapters/src/docker/index.ts",
     "unresolvedTo": "@hardness/adapters/docker",
     "dependencyTypes": [
@@ -29831,121 +31834,42 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/build/stages/pack-runner.ts",
-    "to": "packages/adapters/src/docker/index.ts",
-    "unresolvedTo": "@hardness/adapters/docker",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-packages"
-    },
-    "cycle": [
-      {
-        "name": "packages/adapters/src/docker/index.ts",
+        "name": "packages/adapters/src/git/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/adapters/src/docker/docker.ts",
+        "name": "packages/adapters/src/git/credential-socket.ts",
         "dependencyTypes": [
           "local",
           "export"
         ]
       },
       {
-        "name": "packages/application/src/projects/index.ts",
+        "name": "packages/application/src/github/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/projects/machine-settings.ts",
+        "name": "packages/application/src/github/intake.ts",
         "dependencyTypes": [
           "local",
           "export"
         ]
       },
       {
-        "name": "packages/application/src/pipeline/pipeline.ts",
+        "name": "packages/application/src/agents/classify.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/pipeline/close-task.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/stages/memory.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/stages/ship-fixes.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/evidence-publish.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/evidence-storage/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/evidence-storage/local.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/stages/evidence.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/stages/video.ts",
+        "name": "packages/application/src/agents/pack-runs.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -29957,12 +31881,26 @@
           "undetermined",
           "import"
         ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
       }
     ]
   },
   {
     "type": "cycle",
-    "from": "packages/application/src/build/stages/pack-runner.ts",
+    "from": "packages/application/src/e2e/stages/e2e.ts",
     "to": "packages/adapters/src/git/index.ts",
     "unresolvedTo": "@hardness/adapters/git",
     "dependencyTypes": [
@@ -30022,100 +31960,12 @@
           "undetermined",
           "import"
         ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/e2e/app-session.ts",
-    "to": "packages/adapters/src/docker/index.ts",
-    "unresolvedTo": "@hardness/adapters/docker",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-packages"
-    },
-    "cycle": [
+      },
       {
-        "name": "packages/adapters/src/docker/index.ts",
+        "name": "packages/application/src/e2e/stages/e2e.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/docker.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/config-proof.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/e2e/app-session.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/github/pr-tasks.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-packages"
-    },
-    "cycle": [
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/pr-tasks.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
         ]
       }
     ]
@@ -30177,9 +32027,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -30249,21 +32120,70 @@
         ]
       },
       {
-        "name": "packages/adapters/src/docker/docker.ts",
+        "name": "packages/adapters/src/docker/app.ts",
         "dependencyTypes": [
           "local",
           "export"
         ]
       },
       {
-        "name": "packages/application/src/projects/index.ts",
+        "name": "packages/adapters/src/docker/docker.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/container-logs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ops/index.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
         ]
       },
       {
-        "name": "packages/application/src/projects/machine-settings.ts",
+        "name": "packages/application/src/ops/sweep.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/jira/stages/jira-intake-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -30458,9 +32378,30 @@
         ]
       },
       {
-        "name": "packages/application/src/agents/stages/run-once.ts",
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/app-session.ts",
         "dependencyTypes": [
           "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
           "import"
         ]
       },
@@ -30508,6 +32449,199 @@
       },
       {
         "name": "packages/application/src/pipeline/worktree-release.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/application/src/sandbox/install.ts",
+    "to": "packages/adapters/src/docker/index.ts",
+    "unresolvedTo": "@hardness/adapters/docker",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-packages"
+    },
+    "cycle": [
+      {
+        "name": "packages/adapters/src/docker/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/app.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/docker.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/container-logs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ops/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ops/sweep.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/jira/stages/jira-intake-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/install.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/application/src/sandbox/kept-sandboxes.ts",
+    "to": "packages/adapters/src/git/index.ts",
+    "unresolvedTo": "@hardness/adapters/git",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-packages"
+    },
+    "cycle": [
+      {
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/sandbox/kept-sandboxes.ts",
         "dependencyTypes": [
           "undetermined",
           "import"
@@ -30841,6 +32975,85 @@
         "dependencyTypes": [
           "local",
           "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/application/src/verify/stages/verify.ts",
+    "to": "packages/adapters/src/git/index.ts",
+    "unresolvedTo": "@hardness/adapters/git",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-packages"
+    },
+    "cycle": [
+      {
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/verify/stages/verify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
         ]
       }
     ]

@@ -33,7 +33,7 @@ export interface JiraIntakeDeps {
   /** Where the intake checkouts live, beside the task worktrees. */
   worktreesDir: string;
   /** Replaces the docker sandbox; tests pass a fake. */
-  sandbox?: (run: SandboxRun) => Promise<SandboxResult>;
+  sandbox: (run: SandboxRun) => Promise<SandboxResult>;
   /** The list a pack run may reach; absent, the run joins an ordinary bridge as before. */
   egress?: EgressPolicy;
   /** Prepares the clean checkout of a repo and answers its path; tests pass a fake. */

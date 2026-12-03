@@ -2,7 +2,6 @@
 // so this polls: a tick fetches every known repo's default head and builds the graph of any repo
 // whose stamp is older (or missing), one build at a time. A repo whose luna.yaml says
 // `policy.graph: off` is left alone. A failed build is logged, never thrown.
-import { defaultHead as gitDefaultHead } from "@hardness/adapters/git";
 import { safe } from "@hardness/domain/shared";
 import type { Graph } from "./graph.ts";
 
@@ -12,7 +11,7 @@ export interface GraphWatchOptions {
   repos: () => Promise<string[]>;
   policies: { for(repoPath: string): Promise<{ graph: boolean }> };
   /** The commit `origin/<default>` points at after a fetch. */
-  defaultHead?: (repoPath: string) => Promise<string>;
+  defaultHead: (repoPath: string) => Promise<string>;
   /** A repo to leave alone for now: a folder `git clone` is still filling has nothing to build from. */
   skip?: (repoPath: string) => boolean;
   log?: (message: string) => void;
@@ -34,7 +33,7 @@ export class GraphWatch {
   private readonly log: (message: string) => void;
 
   constructor(private readonly options: GraphWatchOptions) {
-    this.head = options.defaultHead ?? gitDefaultHead;
+    this.head = options.defaultHead;
     this.log = options.log ?? ((message) => console.warn(message));
   }
 

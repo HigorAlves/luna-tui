@@ -95,7 +95,7 @@ function setup(world: World, over: Partial<ConstructorParameters<typeof GitHubPu
   const published: PrSnapshot[] = [];
   const publishedAll: PrSnapshot[] = [];
   const remembered: Array<[string, string]> = [];
-  const pulls = new GitHubPulls({
+  const pulls = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) },
     github,
     exec,
     intervalMs: 60_000,

@@ -39,7 +39,7 @@ describe("a poller restarted while a pass is under way", () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     let asked = 0;
-    const pulls = new GitHubPulls({
+    const pulls = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) },
       github: fakeGitHub({ viewer: async () => (asked++, await held, { login: "ada", teams: [] }) }),
       intervalMs: 100, allIntervalMs: 60_000_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => {}, publishAll: () => {},
     });

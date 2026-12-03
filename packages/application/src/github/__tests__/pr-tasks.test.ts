@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { TaskRow } from "@hardness/domain/tasks";
 import { NoAccountError } from "@application/shared/github.ts";
 import type { NewTask } from "@application/pipeline/pipeline.ts";
+import { gitPort } from "@hardness/testing/adapters/git";
 import { ForkError, NoCheckoutError, OwnPrError, PrBusyError, createPrTask } from "../pr-tasks.ts";
 
 const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
@@ -48,11 +49,14 @@ function setup(existing: Partial<TaskRow> | Array<Partial<TaskRow>> | null = nul
   const worktrees: string[][] = [];
   const deps = {
     worktreesDir: "/wt",
-    syncPrHead: async (repoPath: string, headRef: string, path: string) => {
-      if (syncError) throw syncError;
-      synced.push([repoPath, headRef, path]);
+    git: {
+      prWorktreePath: gitPort.prWorktreePath,
+      syncPrHead: async (repoPath: string, headRef: string, path: string) => {
+        if (syncError) throw syncError;
+        synced.push([repoPath, headRef, path]);
+      },
+      ensurePrClone: async (repoPath: string, headRef: string, path: string) => void worktrees.push([repoPath, headRef, path]),
     },
-    ensurePrClone: async (repoPath: string, headRef: string, path: string) => void worktrees.push([repoPath, headRef, path]),
     pipeline: {
       findOpenBySource: async () => open,
       rewatch: async (id: string) => {

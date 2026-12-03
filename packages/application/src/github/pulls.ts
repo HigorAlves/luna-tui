@@ -8,8 +8,7 @@ import { realpath, stat } from "node:fs/promises";
 import type { CloneStatus, PrAction, PrActivity, PrSnapshot, PullRequest, StreamMessage } from "@hardness/contracts";
 
 import { HOST_GIT } from "@hardness/domain/shared";
-import { exec as realExec } from "@hardness/adapters/process";
-import { type ExecResult } from "@application/shared/ports/process.ts";
+import { type ExecResult, type ProcessPort } from "@application/shared/ports/process.ts";
 import { activityOf, digestOf, redAfter } from "@hardness/domain/github";
 import { type PrNode, actionsOf, carriedSplit, fromGraphQl, splitOf, summarizeChecks, worksOnPr } from "@hardness/domain/github";
 import { GITHUB_HOST, type Route } from "@hardness/domain/github";
@@ -76,6 +75,7 @@ export interface GitHubPullsOptions {
   /** Which account each repository uses as it stands now; absent, the one account is every repository's. */
   routing?: () => Promise<(target: string) => Route>;
   /** Runs git for the clone; tests inject a fake. */
+  process: Pick<ProcessPort, "exec">;
   exec?: (command: string, args: string[]) => Promise<ExecResult>;
   now?: () => Date;
 }
@@ -743,7 +743,7 @@ export class GitHubPulls implements PullsPort {
     if (!isAbsolute(dest)) throw new CloneError(`dest must be an absolute path, got "${dest}"`);
     const parent = await stat(dirname(dest)).catch(() => null);
     if (!parent?.isDirectory()) throw new CloneError(`the parent of "${dest}" does not exist`);
-    const exec = this.options.exec ?? realExec;
+    const exec = this.options.exec ?? ((command, args) => this.options.process.exec(command, args));
     if (this.isCloning(dest)) throw new AlreadyCloningError(dest);
     if (await stat(dest).catch(() => null)) {
       // A clone of the same folder may have started while we looked; its half-made folder is no checkout to link.
@@ -792,7 +792,7 @@ export class GitHubPulls implements PullsPort {
 const later = (a: string | null, b: string | null): string | null => (a === null ? b : b === null ? a : a > b ? a : b);
 
 /** True when `dir` is itself the top of a git working tree (not just a folder inside one). */
-async function isCheckoutRoot(exec: typeof realExec, dir: string): Promise<boolean> {
+async function isCheckoutRoot(exec: (command: string, args: string[]) => Promise<ExecResult>, dir: string): Promise<boolean> {
   const top = await exec("git", ["-C", dir, "rev-parse", "--show-toplevel"]);
   if (top.code !== 0) return false;
   const [a, b] = await Promise.all([realpath(top.stdout.trim()), realpath(dir)]).catch(() => [null, null]);

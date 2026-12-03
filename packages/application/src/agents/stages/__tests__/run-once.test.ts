@@ -215,11 +215,11 @@ describe("runPackOnce with bridged tools, a QA image and a QA target (RFC 0013)"
   });
 
   it("closes the client when the run ends before the sandbox starts: no credential, a held one, a refused egress list or policy", async () => {
-    const closeAfter = async (deps: Parameters<typeof runPackOnce>[1]) => {
+    const closeAfter = async (deps: Omit<Parameters<typeof runPackOnce>[1], "sandbox">) => {
       const runDir = mkdtempSync(join(tmpdir(), "once-"));
       const closed = vi.fn(async () => {});
       const mcp = { servers: () => [], listTools: async () => [], callTool: async () => ({ ok: false as const, error: "x" }), close: closed };
-      await runPackOnce({ name: "c", image: "img", runDir, worktree: runDir, input, engine: "claude:haiku", labels: {}, bridge: { tools, mcp, designDir: join(runDir, "design"), log: () => {} } }, deps).catch(() => {});
+      await runPackOnce({ name: "c", image: "img", runDir, worktree: runDir, input, engine: "claude:haiku", labels: {}, bridge: { tools, mcp, designDir: join(runDir, "design"), log: () => {} } }, { ...deps, sandbox: async () => { throw new Error("docker down"); } }).catch(() => {});
       return closed;
     };
     const held = { prepare: async () => { throw new CredentialWaitError("held"); } };

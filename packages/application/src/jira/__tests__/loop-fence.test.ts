@@ -423,7 +423,7 @@ describe("GitHubPulls", () => {
     const published: string[] = [];
     const build = (login: string) => fakeGitHub({ viewer: async () => ({ login, teams: [] }), searchMyPrs: async () => (login === "old" && (await slow.wait()), [{ repo: "o/a", number: 1, updatedAt: login }]) as never, prFacts: async () => Promise.reject(new Error(`facts of ${login}`)) });
     const hot = hotPort(build("old"));
-    const pulls = new GitHubPulls({ github: hot.port, intervalMs: 60_000, allIntervalMs: 60_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => void published.push("inbox"), publishAll: () => {} });
+    const pulls = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) }, github: hot.port, intervalMs: 60_000, allIntervalMs: 60_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => void published.push("inbox"), publishAll: () => {} });
     slow.hold();
     pulls.start();
     await tick();
@@ -446,7 +446,7 @@ describe("GitHubPulls, the list of all", () => {
   it("stopped while every PR is read: the list is neither kept nor told", async () => {
     const slow = gate();
     const published: string[] = [];
-    const pulls = new GitHubPulls({ github: fakeGitHub({ viewer: async () => ({ login: "ada", teams: [] }), searchMyPrs: async () => [], listOpenPrs: async () => (await slow.wait(), { prs: [], capped: [], calls: 1 }) }), intervalMs: 60_000, allIntervalMs: 60_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => {}, publishAll: () => void published.push("all") });
+    const pulls = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) }, github: fakeGitHub({ viewer: async () => ({ login: "ada", teams: [] }), searchMyPrs: async () => [], listOpenPrs: async () => (await slow.wait(), { prs: [], capped: [], calls: 1 }) }), intervalMs: 60_000, allIntervalMs: 60_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => {}, publishAll: () => void published.push("all") });
     slow.hold();
     pulls.start();
     await tick();
@@ -559,7 +559,7 @@ describe("a credential swapped while its loops are off", () => {
     const asked: string[] = [];
     const build = (login: string) => fakeGitHub({ viewer: async () => (asked.push(login), { login, teams: [] }), searchMyPrs: async () => [] });
     const hot = hotPort(build("old"));
-    const pulls = new GitHubPulls({ github: hot.port, intervalMs: 60_000, allIntervalMs: 60_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => {}, publishAll: () => {} });
+    const pulls = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) }, github: hot.port, intervalMs: 60_000, allIntervalMs: 60_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => {}, publishAll: () => {} });
     const loops = new DomainLoops({ name: "github", enabled: () => false, loops: [{ name: "pulls", start: () => pulls.start(), stop: () => pulls.stop(), settled: () => pulls.settled(), fence: pulls.fence, forget: () => pulls.forget() }] });
     await pulls.pollOnce();
     const before = pulls.fence.pass();

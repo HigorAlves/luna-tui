@@ -28,7 +28,7 @@ export interface SlackTriageDeps {
   /** Records one row per run. */
   store: Pick<SlackStore, "recordTriageRun">;
   /** Replaces the docker sandbox; tests pass a fake. */
-  sandbox?: (run: SandboxRun) => Promise<SandboxResult>;
+  sandbox: (run: SandboxRun) => Promise<SandboxResult>;
   /** The list a pack run may reach; absent, the run joins an ordinary bridge as before. */
   egress?: EgressPolicy;
   /** The machine's sandbox policy: the triage container is sized by it, as an untrusted input. */

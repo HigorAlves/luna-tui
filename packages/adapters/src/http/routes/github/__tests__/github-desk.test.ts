@@ -194,6 +194,7 @@ describe("one PR on demand over HTTP", () => {
     const ran: string[][] = [];
     const pulls = new GitHubPulls({
       github: fakeGitHub(),
+      process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) },
       intervalMs: 1,
       allIntervalMs: 1,
       resolveRepo: async () => null,

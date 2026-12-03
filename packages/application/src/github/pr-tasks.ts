@@ -3,8 +3,7 @@
 // every stage finds `task.branch` and `task.worktreePath` set and never invents a task branch.
 import { PrAction, PullRequest, TaskSource, isTerminal } from "@hardness/contracts";
 
-import { ensurePrClone as realEnsurePrClone, syncPrHead as realSyncPrHead } from "@hardness/adapters/git";
-import { prWorktreePath } from "@hardness/adapters/git";
+import type { GitPort } from "@application/shared/ports/git.ts";
 import { canPush, worksOnPr } from "@hardness/domain/github";
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { NewTask } from "@application/pipeline/pipeline.ts";
@@ -39,6 +38,8 @@ export class PrBusyError extends Error {
 
 export interface PrTaskDeps {
   worktreesDir: string;
+  /** The PR's own clone, at its head (`ensurePrClone`), the path it lives at, and the move of a watching card's workspace to the PR's current head before it loops back (`syncPrHead`). */
+  git: Pick<GitPort, "ensurePrClone" | "syncPrHead" | "prWorktreePath">;
   /** Rejects when no GitHub account is chosen for the repository: a card that could not write to its PR is not made. */
   requireAccount?: (repo: string) => Promise<unknown>;
   pipeline: {
@@ -49,10 +50,6 @@ export interface PrTaskDeps {
     createTask(input: NewTask): Promise<TaskRow>;
     start(id: string): Promise<TaskRow>;
   };
-  /** The PR's own clone, at its head; tests inject a fake, the default runs git. */
-  ensurePrClone?: (repoPath: string, headRef: string, path: string) => Promise<void>;
-  /** Moves a watching card's workspace to the PR's current head before it loops back; tests inject a fake, the default runs git. */
-  syncPrHead?: (repoPath: string, headRef: string, path: string) => Promise<void>;
 }
 
 /** What each route is for, as the task's one criterion. */
@@ -88,15 +85,15 @@ export async function createPrTask(deps: PrTaskDeps, pr: PullRequest, action: Pr
   const watching = open.find((t) => t.state === "pr_watch" && t.route === action);
   if (watching) {
     // It works on the PR's head as it is now, not the one it had when it began watching; a workspace that cannot be moved (unpushed commits) fails the key and the card keeps watching.
-    if (watching.worktreePath) await (deps.syncPrHead ?? realSyncPrHead)(pr.localPath, pr.headRef, watching.worktreePath);
+    if (watching.worktreePath) await deps.git.syncPrHead(pr.localPath, pr.headRef, watching.worktreePath);
     return deps.pipeline.rewatch(watching.id);
   }
   // A card watching under another route runs nothing, so it does not block this one; anything running on the PR does.
   const running = open.find((t) => worksOnPr(t.state));
   if (running) throw new PrBusyError(pr.repo, pr.number, running.id);
 
-  const worktreePath = prWorktreePath(pr.localPath, deps.worktreesDir, pr.number, pr.headRef);
-  await (deps.ensurePrClone ?? realEnsurePrClone)(pr.localPath, pr.headRef, worktreePath);
+  const worktreePath = deps.git.prWorktreePath(pr.localPath, deps.worktreesDir, pr.number, pr.headRef);
+  await deps.git.ensurePrClone(pr.localPath, pr.headRef, worktreePath);
 
   const source: TaskSource = { kind: "github_pr", repo: pr.repo, number: pr.number, url: pr.url, headRef: pr.headRef, baseRef: pr.baseRef, ...(pr.authorAssociation ? { authorAssociation: pr.authorAssociation } : {}) };
   const task = await deps.pipeline.createTask({

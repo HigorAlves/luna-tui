@@ -61,7 +61,7 @@ function world(seen: Record<string, Sees>, given: { picks?: Picks; activity?: Pr
   const ids = () => [...clients.keys()].filter((id) => !state.gone.has(id));
   const accounts = async (): Promise<ConnectedAccount[]> => ids().map((id) => ({ id, host: "github.com", login: id, github: clients.get(id)! }));
   const published: PrSnapshot[] = [];
-  const pulls = new GitHubPulls({
+  const pulls = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) },
     github: fakeGitHub({ mergePr: async () => Promise.reject(new NoAccountError("no GitHub account is chosen")) }),
     accounts,
     routing: async () => (target) => routeOf(target, ids(), state.picks),
@@ -272,8 +272,8 @@ describe("one account, the environment's", () => {
     const bare = client();
     const behind = client();
     const routed = new RoutedGitHub({ store: envAccounts("tok"), picks: memoryPicks(), connect: () => behind });
-    const before = new GitHubPulls({ ...options, github: bare });
-    const after = new GitHubPulls({ ...options, github: routed.github, accounts: () => routed.accounts(), routing: () => routed.routing() });
+    const before = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) }, ...options, github: bare });
+    const after = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) }, ...options, github: routed.github, accounts: () => routed.accounts(), routing: () => routed.routing() });
     expect(await after.pollOnce()).toEqual(await before.pollOnce());
     expect(await after.pollAllOnce()).toEqual(await before.pollAllOnce());
     await before.merge("acme/web", 1);

@@ -10,12 +10,14 @@ import { join } from "node:path";
 import { type StageOutput } from "@hardness/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { makeBundler } from "../../../../../../apps/factory/src/core/run/bundles.ts";
-import { lunaHandlers } from "../../../../../../apps/factory/src/core/tools/luna-tools.ts";
-import { fixedCredentials } from "@hardness/adapters/credentials";
+import { lunaHandlers, makeBundler } from "@hardness/testing/adapters/factory";
+import { fixedCredentials } from "@hardness/testing/adapters/credentials";
 import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
-import { machineGitDir } from "@hardness/adapters/git";
-import { exec } from "@hardness/adapters/process";
+import { gitPort, machineGitDir } from "@hardness/testing/adapters/git";
+import { fsPort } from "@hardness/testing/adapters/fs";
+import { processPort } from "@hardness/testing/adapters/process";
+import { sandboxPort } from "@hardness/testing/adapters/docker";
+import { exec } from "@hardness/testing/adapters/process";
 import { DEFAULT_POLICY } from "@hardness/domain/projects";
 import type { EventRow, StageRunRow, TaskRow } from "@hardness/domain/tasks";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
@@ -201,6 +203,10 @@ async function rig(c: Case) {
     stateDir,
     watcher: { follow: () => {} } as never,
     sandbox,
+    git: gitPort,
+    fs: fsPort,
+    process: processPort,
+    sandboxPort,
     watchEvery: 5,
     // The checkpoint push is real: the card's workspace pushes to `refs/luna/wip/<branch>` of the user's repository.
     hostExec: exec,

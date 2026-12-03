@@ -6,11 +6,11 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ensureClone, refreshScratch, removeCardSiblings } from "@hardness/adapters/git";
-import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "@hardness/adapters/git";
-import { bundleImporter } from "@hardness/adapters/git";
-import { machineGitDir } from "@hardness/adapters/git";
-import { dirtyFiles, headCommit, workspaceFor } from "@hardness/adapters/git";
+import { ensureClone, refreshScratch, removeCardSiblings } from "@hardness/testing/adapters/git";
+import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "@hardness/testing/adapters/git";
+import { bundleImporter } from "@hardness/testing/adapters/git";
+import { machineGitDir } from "@hardness/testing/adapters/git";
+import { dirtyFiles, headCommit, workspaceFor } from "@hardness/testing/adapters/git";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { type ParallelBuildDeps, withWriters } from "../parallel-build.ts";
 

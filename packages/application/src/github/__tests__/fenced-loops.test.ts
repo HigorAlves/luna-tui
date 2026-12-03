@@ -147,7 +147,7 @@ describe("GitHubPulls", () => {
       prFacts: async (_r, n) => (held && (await slow.wait), prNode(n) as never),
     });
     const published: number[][] = [];
-    const pulls = new GitHubPulls({ github, intervalMs: 60_000, allIntervalMs: 60_000, resolveRepo: async () => null, findTask: async () => null, publish: (s) => void published.push(s.prs.map((p) => p.number)), publishAll: () => {} });
+    const pulls = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) }, github, intervalMs: 60_000, allIntervalMs: 60_000, resolveRepo: async () => null, findTask: async () => null, publish: (s) => void published.push(s.prs.map((p) => p.number)), publishAll: () => {} });
     return { slow, github, pulls, published, release: () => ((held = false), slow.open()) };
   };
 

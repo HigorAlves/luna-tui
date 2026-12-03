@@ -11,14 +11,17 @@ import { z } from "zod";
 import { FACTORY_DEFAULTS, PACKS, StageInput, type StageOutput } from "@hardness/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fixedCredentials } from "@hardness/adapters/credentials";
+import { fixedCredentials } from "@hardness/testing/adapters/credentials";
 import { CredentialWaitError, type Credentials, NoCredentialError } from "@application/shared/ports/credentials.ts";
 import { envHash } from "@hardness/domain/shared";
-import { machineGitDir } from "@hardness/adapters/git";
-import { headCommit } from "@hardness/adapters/git";
+import { machineGitDir } from "@hardness/testing/adapters/git";
+import { gitPort, headCommit } from "@hardness/testing/adapters/git";
+import { fsPort } from "@hardness/testing/adapters/fs";
+import { processPort } from "@hardness/testing/adapters/process";
+import { sandboxPort } from "@hardness/testing/adapters/docker";
 import { HOST_GIT } from "@hardness/domain/shared";
-import { ensureClone } from "@hardness/adapters/git";
-import { helperWorkspace } from "@hardness/adapters/git";
+import { ensureClone } from "@hardness/testing/adapters/git";
+import { helperWorkspace } from "@hardness/testing/adapters/git";
 import { DEFAULT_POLICY } from "@hardness/domain/projects";
 import { PolicyStore } from "@application/projects/policy.ts";
 import type { TaskRow } from "@hardness/domain/tasks";
@@ -33,7 +36,7 @@ import { type AgentDeps, agentRunners, runAgent } from "../pack-runner.ts";
 import type { StageContext } from "@application/shared/ports.ts";
 import type { Graph, GraphStamp } from "@application/graph/graph.ts";
 import { noTokenMcp, type Mcp } from "@application/agents/mcp.ts";
-import { createMcp } from "@hardness/adapters/mcp";
+import { createMcp } from "@hardness/testing/adapters/mcp";
 import { engineBudgetGate, gatedCredentials, runtimeKillSwitch } from "@application/agents/engine-gates.ts";
 
 /** What the agent does in its own repository, in the folder's own .git (the one the machine made for it). */
@@ -112,6 +115,10 @@ function deps(sandbox: (run: SandboxRun) => Promise<SandboxResult>): AgentDeps {
     stateDir,
     watcher: { follow: vi.fn() } as never,
     sandbox,
+    git: gitPort,
+    fs: fsPort,
+    process: processPort,
+    sandboxPort,
   };
 }
 

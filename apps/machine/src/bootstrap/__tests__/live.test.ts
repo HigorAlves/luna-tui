@@ -187,7 +187,7 @@ describe("a credential replaced under polling", () => {
     const credentials = credentialsOf({ ...NONE, githubToken: A });
     const settings = await testSettings(["github"]);
     const live = livePorts(credentials, { fetch: github.doFetch });
-    const pulls = new GitHubPulls({ github: live.github, intervalMs: 5, allIntervalMs: 60_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => {}, publishAll: () => {} });
+    const pulls = new GitHubPulls({ process: { exec: async () => ({ code: 0, stdout: "", stderr: "" }) }, github: live.github, intervalMs: 5, allIntervalMs: 60_000, resolveRepo: async () => null, rememberRepo: async () => {}, findTask: async () => null, publish: () => {}, publishAll: () => {} });
     const log: string[] = [];
     const domain = new DomainLoops({ name: "github", enabled: () => settings.enabled("github"), settleMs, loops: [{ name: "pulls", ready: () => live.has("github"), start: () => (log.push("start"), pulls.start()), stop: () => (log.push("stop"), pulls.stop()), settled: () => pulls.settled() }] });
     const none = { swap: async () => {}, reconcile: async () => {} };

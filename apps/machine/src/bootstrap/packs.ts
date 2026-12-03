@@ -1,6 +1,8 @@
 // Packs on demand, and the decisions of the stages bound to them.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
+import { Container } from "../container.ts";
+import { SANDBOX } from "@hardness/application/shared";
 import { machineProjectSecrets } from "@hardness/adapters/credentials";
 import { imageExists } from "@hardness/adapters/docker";
 import { readCopy } from "@hardness/adapters/git";
@@ -32,6 +34,7 @@ export async function buildPacks(m: Machine): Promise<Pick<Machine, "packRuns" |
     qaSecrets: machineProjectSecrets(config.credentialsDir, (repoPath) => policies.settings.keyOf(repoPath), homedir()),
     ...(config.egress.enabled && agentDeps?.egress ? { egress: agentDeps.egress } : {}),
     credentials,
+    sandbox: (run) => Container.get(SANDBOX).runSandbox(run),
     // A run that reads a repo (ticket_chat) gets a throwaway copy of its tracked files, never the checkout.
     copyRepo: readCopy,
     store: new PgPackRunStore(db),

@@ -15,9 +15,8 @@ import { join } from "node:path";
 
 import { type EngineId, Ledger, type StageInput, oneLine } from "@hardness/contracts";
 
-import { readRegularFile } from "@hardness/adapters/fs";
-import type { ImportResult } from "@application/shared/ports/git.ts";
-import { type advanceBranch, type helperWorkspace, type dropHelperRefs, type isAncestor, type landInWorktree, type pickBundle, type pickOnto, pickedRef, type takeHelperCommits } from "@hardness/adapters/git";
+import type { GitPort, ImportResult } from "@application/shared/ports/git.ts";
+import type { FsPort } from "@application/shared/ports/fs.ts";
 import { type DelegationFacts, type Locks, MIN_HELPER_MINUTES, delegable, helperMinutes } from "@hardness/domain/build";
 import { safe } from "@hardness/domain/shared";
 import { type HelperEventKind, type HelperPayloads, helperEnded } from "@hardness/domain/build";
@@ -55,6 +54,8 @@ export interface HelperRunsDeps {
   cardPath: string;
   /** The implementer's `/out` folder on the host: `ledger.json` is read from it and the mailbox written in it. */
   outDir: string;
+  /** The host's files: the helper's ledger is read from the implementer's `/out`. */
+  fs: Pick<FsPort, "readRegularFile">;
   /** The implementer's stage context: the helper's is made from it. */
   context: StageContext;
   /** The implementer's own signal: an abort of the run aborts the helper. */
@@ -62,21 +63,23 @@ export interface HelperRunsDeps {
   /** The run's bundle importer: the card's tip is what it has imported. */
   importer: { sync(): Promise<ImportResult> };
   facts(): Promise<HelperFacts>;
-  helperWorkspace: Pick<typeof helperWorkspace, "make" | "remove">;
-  takeHelperCommits: typeof takeHelperCommits;
+  helperWorkspace: Pick<GitPort["helperWorkspace"], "make" | "remove">;
+  takeHelperCommits: GitPort["takeHelperCommits"];
   /** The card's branch (`workspace.branch`): only the machine moves it, by compare-and-swap. */
   branch: string;
   /** The machine's committer identity on the picked commits. */
   identity: { name: string; email: string };
   /** The card's repository work, on the card's workspace `W`. */
   git: {
-    pickOnto: typeof pickOnto;
-    pickBundle: typeof pickBundle;
-    advanceBranch: typeof advanceBranch;
-    landInWorktree: typeof landInWorktree;
-    isAncestor: typeof isAncestor;
+    pickOnto: GitPort["pickOnto"];
+    pickBundle: GitPort["pickBundle"];
+    advanceBranch: GitPort["advanceBranch"];
+    landInWorktree: GitPort["landInWorktree"];
+    isAncestor: GitPort["isAncestor"];
     /** Deletes the helper's refs in the card's repository. */
-    dropHelperRefs: typeof dropHelperRefs;
+    dropHelperRefs: GitPort["dropHelperRefs"];
+    /** Where the tip of the machine's own picks is kept in the card's repository. */
+    pickedRef: GitPort["pickedRef"];
   };
   /** Shows the card's branch in the user's repository after the machine moved it (the pack runner's `publishBranch`); a refusal is a note. */
   publish?: () => Promise<{ ok: true } | { ok: false; note: string }>;
@@ -156,9 +159,9 @@ const reasonOf = (result: StageResult): string => {
   return line(d.error) || line(d.reason) || line(d.summary) || `the run ended ${result.outcome}`;
 };
 
-async function readLedger(outDir: string): Promise<Ledger | null> {
+async function readLedger(fs: Pick<FsPort, "readRegularFile">, outDir: string): Promise<Ledger | null> {
   try {
-    return Ledger.parse(JSON.parse(await readRegularFile(`${outDir}/ledger.json`, LEDGER_CAP)));
+    return Ledger.parse(JSON.parse(await fs.readRegularFile(`${outDir}/ledger.json`, LEDGER_CAP)));
   } catch {
     return null;
   }
@@ -334,7 +337,7 @@ export function helperRuns(deps: HelperRunsDeps): HelperRuns {
     if (closed) return ENDED;
     if (!synced.ok) return refuse(`your commits could not be taken in yet (${synced.reason}); call slice_list, then delegate again`);
     const base = synced.head;
-    const ledger = await readLedger(deps.outDir);
+    const ledger = await readLedger(deps.fs, deps.outDir);
     if (closed) return ENDED;
     if (!ledger) return refuse("the slice ledger could not be read; build the slice yourself");
     const facts = await deps.facts();
@@ -496,7 +499,7 @@ export function helperRuns(deps: HelperRunsDeps): HelperRuns {
       if (!made.ok) return { ok: false, ...(made.conflict ? { conflict: true as const } : {}), error: made.error };
       const dest = join(tmpdir(), `luna-pick-${randomUUID()}.bundle`);
       try {
-        const bundled = await deps.git.pickBundle(deps.cardPath, request.head, pickedRef(deps.taskId, h.slice), dest);
+        const bundled = await deps.git.pickBundle(deps.cardPath, request.head, deps.git.pickedRef(deps.taskId, h.slice), dest);
         if (!bundled.ok) {
           await fail(h, `the pick's bundle could not be made: ${bundled.reason}`);
           return { ok: false, error: `the pick's bundle could not be made (${line(bundled.reason)}); build the slice yourself` };

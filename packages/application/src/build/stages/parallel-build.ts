@@ -5,7 +5,7 @@
 // gate, and nothing that goes wrong here fails the stage. The card's own folder has no container in it while the phase runs.
 import { Ledger, type LedgerSlice, Slice, oneLine } from "@hardness/contracts";
 
-import { type dropHelperRefs, type helperWorkspace, type isAncestor, type landPicked, type pickOnto, type settleLanding, type takeHelperCommits } from "@hardness/adapters/git";
+import type { GitPort } from "@application/shared/ports/git.ts";
 import { MAX_WRITER_COMMITS } from "@hardness/domain/shared";
 import { workingNow } from "@hardness/domain/build";
 import { safe } from "@hardness/domain/shared";
@@ -73,20 +73,20 @@ export interface ParallelBuildDeps {
   /** The machine's committer identity on the commits it picks. */
   identity(repoPath: string): Promise<{ name: string; email: string } | null>;
   runWriter(context: StageContext, extra: WriterExtra): Promise<StageResult>;
-  workspaces: Pick<typeof helperWorkspace, "make" | "remove">;
+  workspaces: Pick<GitPort["helperWorkspace"], "make" | "remove">;
   git: {
     /** The card's branch tip, in the machine's repository. */
     tip(cardPath: string): Promise<string>;
     /** What the card's folder holds uncommitted. */
     dirty(cardPath: string): Promise<string[]>;
-    isAncestor: typeof isAncestor;
-    takeHelperCommits: typeof takeHelperCommits;
-    pickOnto: typeof pickOnto;
+    isAncestor: GitPort["isAncestor"];
+    takeHelperCommits: GitPort["takeHelperCommits"];
+    pickOnto: GitPort["pickOnto"];
     /** Moves the card's branch forward and brings the card's folder along. */
-    landPicked: typeof landPicked;
+    landPicked: GitPort["landPicked"];
     /** Finishes a landing the machine's end cut in two. */
-    settleLanding: typeof settleLanding;
-    dropHelperRefs: typeof dropHelperRefs;
+    settleLanding: GitPort["settleLanding"];
+    dropHelperRefs: GitPort["dropHelperRefs"];
   };
   /** The branch moved to `tip`: shown in the user's repository, checkpointed. A failure is a note. */
   landed?(context: StageContext, tip: string): Promise<void>;

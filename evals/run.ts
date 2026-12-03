@@ -19,7 +19,7 @@
 import { EngineId, PACKS, PackId } from "@hardness/contracts";
 import { machineCredentials } from "@hardness/adapters/credentials";
 import { bridgeFor } from "@hardness/application/e2e";
-import { imageExists } from "@hardness/adapters/docker";
+import { imageExists, runSandbox } from "@hardness/adapters/docker";
 import { loadConfig } from "@hardness/machine/config";
 import { buildEgress } from "@hardness/machine/egress";
 import { replayMcp } from "@hardness/adapters/mcp";
@@ -150,7 +150,7 @@ async function runCase(evalCase: EvalCase, engine: EngineId, index: number, tria
   }
   const run = await runPackOnce(
     { name: `hardness-eval-${slug(pack)}-${slug(evalCase.id)}-${slug(engine)}-${stamp.slice(11, 19)}${trial > 1 ? `-t${trial}` : ""}`, image: imageOf(pack), runDir, worktree, input: caseInput(evalCase.input, engine, effort), engine, labels: { luna: "eval" }, extraEnv: span.childEnv(), egressKind: sandboxOf(pack).egressKind, trust: sandboxOf(pack).trust, ...(bridge ? { bridge } : {}), ...(evalCase.mountsDir ? { mounts: mountsOf(evalCase.mountsDir) } : {}) },
-    { credentials, policies, ...(egress ? { egress } : {}) },
+    { credentials, sandbox: runSandbox, policies, ...(egress ? { egress } : {}) },
   ).catch((error: Error) => ({ output: null, error: error.message }) as const);
   const caseRun = { id: evalCase.id, output: run.output, error: run.error, wallMs: Date.now() - started };
   const { answer, schema } = gradeAnswer(pack, evalCase.expect, caseRun);
@@ -181,7 +181,7 @@ async function judgeAnswer(evalCase: EvalCase, answer: unknown, engine: EngineId
   mkdirSync(join(runDir, "work"), { recursive: true });
   const run = await runPackOnce(
     { name: `hardness-eval-judge-${slug(evalCase.id)}-${stamp.slice(11, 19)}-${Math.random().toString(36).slice(2, 6)}`, image, runDir, worktree: join(runDir, "work"), input: judgeInput(evalCase, answer, engine), engine, labels: { luna: "eval" }, egressKind: sandboxOf("eval_judge").egressKind, trust: sandboxOf("eval_judge").trust },
-    { credentials, policies, ...(egress ? { egress } : {}) },
+    { credentials, sandbox: runSandbox, policies, ...(egress ? { egress } : {}) },
   ).catch((error: Error) => ({ output: null, error: error.message }) as const);
   if (run.error !== null) return { error: `judge: ${run.error}` };
   if (!run.output.ok) return { error: `judge: ${outputError(run.output)}` };

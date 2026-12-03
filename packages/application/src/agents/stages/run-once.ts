@@ -7,7 +7,6 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { CredentialWaitError, type Credentials } from "@application/shared/ports/credentials.ts";
-import { runSandbox } from "@hardness/adapters/docker";
 import { type SandboxResult, type SandboxRun } from "@application/shared/ports/sandbox.ts";
 import type { BridgedTool } from "@hardness/contracts";
 import type { Trust } from "@hardness/domain/shared";
@@ -55,8 +54,8 @@ export interface OneRun {
 
 export interface OneRunDeps {
   credentials: Pick<Credentials, "prepare">;
-  /** Replaces the docker sandbox; tests pass a fake. */
-  sandbox?: (run: SandboxRun) => Promise<SandboxResult>;
+  /** Runs the container: the docker sandbox's `runSandbox`; tests pass a fake. */
+  sandbox: (run: SandboxRun) => Promise<SandboxResult>;
   /** The list a pack run with no repository may reach (its engine's hosts); absent, the run joins an ordinary bridge as before. */
   egress?: EgressPolicy;
   /** The machine's sandbox policy, as the policy store bounds it: the run's container size comes from it. Absent (tests), docker's defaults. */
@@ -125,7 +124,7 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
           onMcpCapped: (request) => void Promise.resolve(bridge.log(cappedRow(request))).catch(() => {}),
         });
       }
-      return (deps.sandbox ?? runSandbox)(spec);
+      return deps.sandbox(spec);
     })
     .finally(async () => {
       await (watch as ReturnType<typeof buildWatch> | null)?.stop();

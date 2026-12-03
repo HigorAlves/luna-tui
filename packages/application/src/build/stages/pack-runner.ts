@@ -7,11 +7,7 @@ import { z } from "zod";
 import { mkdir, readFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 
-import { readRegularFile } from "@hardness/adapters/fs";
 import { writerSlices } from "@hardness/domain/build";
-import { removeNestedRepositories } from "@hardness/adapters/git";
-import { bundleImporter } from "@hardness/adapters/git";
-import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landInWorktree, pickBundle, pickOnto, takeHelperCommits } from "@hardness/adapters/git";
 import { checkEnv } from "@hardness/domain/verify";
 import { ALIVE_EVERY_MS } from "@hardness/domain/build";
 import type { NoProgressStop } from "@hardness/domain/build";
@@ -23,18 +19,16 @@ import { designRefOf } from "@hardness/domain/e2e";
 import { webRoots } from "@application/e2e/stages/e2e.ts";
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { StageOutcome } from "@hardness/domain/tasks";
-import { ensureClone, isClone, isFreshWorkspace, moveToClone, publishBranch, refreshScratch } from "@hardness/adapters/git";
-import { branchBase, scopeStartOf, commonGitDir, gitIdentity, diffNameStatus, commitFiles, diffText, headCommit, lockfilesAt, repoHead, defaultBranch, onDefaultBranch, dirtyFiles, ownedWorkspace, readCommitDiff, resetWorktree, restoreFiles, stackOf } from "@hardness/adapters/git";
-import { type Workspace } from "@application/shared/ports/git.ts";
+import { type GitPort, type Workspace } from "@application/shared/ports/git.ts";
+import type { FsPort } from "@application/shared/ports/fs.ts";
+import type { ProcessPort } from "@application/shared/ports/process.ts";
 import { CredentialWaitError, type CredentialMount, type Credentials, NoCredentialError } from "@application/shared/ports/credentials.ts";
-import { cacheVolumeFor, runSandbox } from "@hardness/adapters/docker";
-import { type SandboxResult, type SandboxRun, SecretsMissingError } from "@application/shared/ports/sandbox.ts";
+import { type SandboxPort, type SandboxResult, type SandboxRun, SecretsMissingError } from "@application/shared/ports/sandbox.ts";
 import { type EgressPolicy, blockedPayloads } from "@application/sandbox/egress-policy.ts";
 import type { InstallInput, InstallOutcome } from "@application/sandbox/install.ts";
 import type { SecretStore } from "@application/projects/secrets.ts";
 import { redactDeep, secretRedactor } from "@hardness/domain/shared";
 import { egressKindOf } from "@hardness/domain/build";
-import { redactFiles } from "@hardness/adapters/fs";
 import { saveKept } from "@application/sandbox/kept-sandboxes.ts";
 import { LOCKFILES, envOf } from "@hardness/domain/shared";
 import { safe } from "@hardness/domain/shared";
@@ -51,7 +45,6 @@ import { lockedFilesRemoved, lockedFilesTouched } from "@hardness/domain/shared"
 import { type ScopeIssue, scopeIssues } from "@hardness/domain/build";
 import { diffSummaryOf } from "@hardness/domain/build";
 import { StuckDetector } from "@hardness/domain/pipeline";
-import { exec } from "@hardness/adapters/process";
 import { type ExecResult } from "@application/shared/ports/process.ts";
 import { checkpointPush } from "@application/pipeline/stages/checkpoint.ts";
 import { readScenarioReds } from "./scenario-reds.ts";
@@ -102,8 +95,16 @@ export interface AgentDeps {
   gitProblem?: () => Promise<string | null>;
   /** The coordinator of the ui-designer helper (tests pass their own). */
   helperRuns?: typeof helperRuns;
-  /** Replaces the docker sandbox; tests pass a fake. */
-  sandbox?: (run: SandboxRun) => Promise<SandboxResult>;
+  /** Runs a stage container: the docker sandbox's `runSandbox`; tests pass a fake. */
+  sandbox: (run: SandboxRun) => Promise<SandboxResult>;
+  /** The host's git: the card's workspace, its commits and the helper's picks. */
+  git: GitPort;
+  /** The host's files: a regular-file read and the redaction of a run's output. */
+  fs: Pick<FsPort, "readRegularFile" | "redactFiles">;
+  /** The host's processes: the locked-test replay's command, when `exec` is not given. */
+  process: Pick<ProcessPort, "exec">;
+  /** The sandbox's naming: a repo's cache volume. */
+  sandboxPort: Pick<SandboxPort, "cacheVolumeFor">;
   /** The list of hosts each run may reach; absent (`MACHINE_EGRESS=off`, tests) a run joins an ordinary bridge as before the allow-list. */
   egress?: EgressPolicy;
   /** Installs the card's dependencies from its lockfile before a writable stage (application/install.ts); absent, nothing is installed by the machine. */
@@ -322,8 +323,8 @@ async function runAgentOnce(deps: AgentDeps, context: StageContext, pack: PackId
   const path = result.workspace?.worktreePath;
   if (pack !== "implementing" || result.outcome !== "pass" || !path || !deps.imageId) return result;
   try {
-    const commit = await headCommit(path);
-    return { ...result, detail: { ...result.detail, env: envOf({ image: await deps.imageId(chosen.image ?? deps.image), lockfiles: await lockfilesAt(path, commit, LOCKFILES), commit }) } };
+    const commit = await deps.git.headCommit(path);
+    return { ...result, detail: { ...result.detail, env: envOf({ image: await deps.imageId(chosen.image ?? deps.image), lockfiles: await deps.git.lockfilesAt(path, commit, LOCKFILES), commit }) } };
   } catch (error) {
     console.warn(`could not record the Build's environment: ${(error as Error).message}`);
     return result;
@@ -331,9 +332,9 @@ async function runAgentOnce(deps: AgentDeps, context: StageContext, pack: PackId
 }
 
 /** What the container's own result file says the run ended as, before the machine has ingested it: only a clean pass is "pass". */
-async function peekOutcome(file: string): Promise<StageOutcome> {
+async function peekOutcome(fs: Pick<FsPort, "readRegularFile">, file: string): Promise<StageOutcome> {
   try {
-    const result = JSON.parse(await readRegularFile(file, 4 * 1024 * 1024)) as { ok?: unknown; outcome?: unknown; answer?: { kind?: unknown } | null };
+    const result = JSON.parse(await fs.readRegularFile(file, 4 * 1024 * 1024)) as { ok?: unknown; outcome?: unknown; answer?: { kind?: unknown } | null };
     if (result.ok === false) return "fail";
     // Runners before the `escalated` outcome reported a stop on purpose as a pass with an escalated answer; ingest reads it as escalated, so does this (a returned helper must not land on it).
     if (result.outcome === "pass" && result.answer?.kind === "escalated") return "escalated";
@@ -438,7 +439,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // that branch). A task that already works somewhere keeps that branch: it was named and
   // checked when the worktree was made, and the link cannot change while the worktree exists,
   // so a later issue-type change in Jira does not rename what is already pushed.
-  const owned = await ownedWorkspace(task, task.repoPath, deps.worktreesDir, policy.jira?.branch);
+  const owned = await deps.git.ownedWorkspace(task, task.repoPath, deps.worktreesDir, policy.jira?.branch);
   // The ui-designer works in a workspace of its own, made by the machine; the task's is not its own and is never written.
   const helperRun = pack === "ui_design" && extra.workspace !== undefined && extra.helper !== undefined && !extra.checkout;
   // One of Build's parallel writers works in a workspace of its own too, made by the machine at the card's tip: what it commits reaches the card only when the machine takes it.
@@ -459,7 +460,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const prBranch = task.source?.kind === "github_pr" ? task.source.headRef : null;
   const link = branchLinkOf(task);
   const ownsPersisted = (branch: string): boolean => persisted && link !== null && (branch.includes(link.key) || branch.includes(task.id.slice(0, 8)));
-  const protectedBranch = limits.writable && !extra.checkout && (PROTECTED_BRANCHES.has(workspace.branch) || workspace.branch === (await defaultBranch(task.repoPath)));
+  const protectedBranch = limits.writable && !extra.checkout && (PROTECTED_BRANCHES.has(workspace.branch) || workspace.branch === (await deps.git.defaultBranch(task.repoPath)));
   if (
     limits.writable &&
     (protectedBranch || (!own && !workspace.branch.startsWith(TASK_BRANCH_PREFIX) && workspace.branch !== prBranch && workspace.branch !== owned.branch && !ownsPersisted(workspace.branch)) || (own && !HELPER_BRANCH.test(workspace.branch)))
@@ -470,13 +471,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     };
   }
   // A folder that is neither a card's workspace nor a linked worktree of the repository (its own main checkout) is nobody's to run in.
-  if (!extra.checkout && persisted && !isClone(workspace.path) && !isFile(join(workspace.path, ".git")) && existsSync(workspace.path)) {
+  if (!extra.checkout && persisted && !deps.git.isClone(workspace.path) && !isFile(join(workspace.path, ".git")) && existsSync(workspace.path)) {
     return { outcome: "fail", detail: { error: `refusing to run ${pack} in ${workspace.path}: it is not a card's workspace` } };
   }
   // A card still on a linked worktree moves to a workspace of its own before its next run: branch and commits kept, uncommitted work carried over.
-  if (!extra.checkout && persisted && !isClone(workspace.path)) await moveToClone(task.repoPath, workspace);
+  if (!extra.checkout && persisted && !deps.git.isClone(workspace.path)) await deps.git.moveToClone(task.repoPath, workspace);
   let stackedOn: { branch: string } | undefined;
-  if (!extra.checkout && !own && !isolated && deps.baseFor && !isClone(workspace.path)) {
+  if (!extra.checkout && !own && !isolated && deps.baseFor && !deps.git.isClone(workspace.path)) {
     const answer = await deps.baseFor(task);
     if (answer?.state === "gone") return { outcome: "fail", detail: { error: answer.reason } };
     if (answer?.state === "open") stackedOn = { branch: answer.branch };
@@ -484,7 +485,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   }
   if (!extra.checkout && !own && !isolated) {
     try {
-      await ensureClone(task.repoPath, workspace, stackedOn);
+      await deps.git.ensureClone(task.repoPath, workspace, stackedOn);
     } catch (error) {
       // A parent branch that is not on origin, or a tip that is no commit: the card waits for a person with the reason; no workspace is left.
       if (!stackedOn) throw error;
@@ -494,10 +495,10 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // After a restart, the container the last machine started may still be running: its name and
   // the commit it started from come from the run row, and the sandbox waits on it instead.
   const resume = context.resume;
-  const inputCommit = resume?.inputCommit ?? (await (extra.checkout ? repoHead(workspace.path) : headCommit(workspace.path)));
+  const inputCommit = resume?.inputCommit ?? (await (extra.checkout ? deps.git.repoHead(workspace.path) : deps.git.headCommit(workspace.path)));
   // A card's workspace is a folder: its repository is the machine's and is never mounted. Only a checkout run reads the user's
   // repository directly, through its git dir, read-only.
-  const gitDir = extra.checkout ? await commonGitDir(task.repoPath) : null;
+  const gitDir = extra.checkout ? await deps.git.commonGitDir(task.repoPath) : null;
   // A pack the state is not named for (the planner in test_design) names its container after itself.
   const unit = pack === context.stage ? context.stage : pack;
   // Runs in a workspace of their own run beside each other on the same pack and attempt (the shards of a big review): their run id tells
@@ -546,7 +547,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   if (choice.note) await context.note?.(choice.note).catch(() => {});
 
   // The repo's code graph, read-only at /graph, with how current it is against where this task forked.
-  const baseCommit = extra.baseCommit ?? (await (extra.checkout ? repoHead(workspace.path) : branchBase(workspace.path, task.repoPath)));
+  const baseCommit = extra.baseCommit ?? (await (extra.checkout ? deps.git.repoHead(workspace.path) : deps.git.branchBase(workspace.path, task.repoPath)));
   const graphStamp = deps.graph && policy.graph ? await deps.graph.stampOf(task.repoPath) : null;
   const graphDir = graphStamp ? deps.graph!.currentDir(task.repoPath) : null;
   if (deps.graph && policy.graph && !graphDir) deps.ensureGraph?.(task.repoPath);
@@ -558,7 +559,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // The browser run drives ONE target, chosen here, and holds only that target's credential.
   const e2eTarget = BROWSER_PACKS.has(pack) ? (extra.qaTarget !== undefined ? extra.qaTarget : (policy.qaTargets[0] ?? null)) : null;
   // Verify is told which files the machine's own tests commit added, so a "which files change" criterion is judged without them.
-  const testsRead = pack === "verifying" && context.testsCommit ? await readCommitDiff(workspace.path, context.testsCommit).catch(() => null) : null;
+  const testsRead = pack === "verifying" && context.testsCommit ? await deps.git.readCommitDiff(workspace.path, context.testsCommit).catch(() => null) : null;
   const testsCommit = testsRead
     ? { sha: context.testsCommit!, files: testsRead.nameStatus.split("\n").map((l) => l.split("\t")).filter(([status = ""]) => /^[AMCR]/.test(status)).map((cols) => cols[cols.length - 1] ?? "").filter(Boolean) }
     : null;
@@ -615,7 +616,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // commit is on the branch, ids renumbered for the plan), so the agent never seeds it by hand from `git log` (a run found it empty or numbered for an older plan).
   if (pack === "implementing" && !extra.checkout && history?.runs.some((r) => r.stage === "implementing") && (input.plan?.slices?.length ?? 0) > 0) {
     const kept = new Set<string>();
-    for (const row of history.ledger?.slices ?? []) if (row.status === "committed" && row.commit && (await isAncestor(workspace.path, row.commit, inputCommit).catch(() => false))) kept.add(row.commit);
+    for (const row of history.ledger?.slices ?? []) if (row.status === "committed" && row.commit && (await deps.git.isAncestor(workspace.path, row.commit, inputCommit).catch(() => false))) kept.add(row.commit);
     const rebuilt = resumeLedger({ planned: (input.plan?.slices ?? []).flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : [])), previous: history.ledger, reachable: (sha) => kept.has(sha) });
     if (rebuilt) input.context.ledger = rebuilt;
   }
@@ -696,11 +697,11 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       throw error;
     }
   };
-  const identity = limits.writable ? await guard(() => gitIdentity(task.repoPath!)) : null;
+  const identity = limits.writable ? await guard(() => deps.git.gitIdentity(task.repoPath!)) : null;
   // What the run commits comes back as bundles in /out/bundles, read like a fetch from an untrusted server: the host never reads the agent's own repository.
   const importer = extra.checkout || isolated
     ? null
-    : bundleImporter({
+    : deps.git.bundleImporter({
         path: workspace.path,
         branch: workspace.branch,
         runId: context.runId,
@@ -709,8 +710,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         // merge round) is not the card's: what it commits is shown only once the round brings it back and pushes it, never as it stands (a merge
         // round's temporary commit holds conflict markers).
         onAccepted: async () => {
-          if (await isFreshWorkspace(workspace.path)) return;
-          const shown = await publishBranch(task.repoPath!, workspace.path, workspace.branch);
+          if (await deps.git.isFreshWorkspace(workspace.path)) return;
+          const shown = await deps.git.publishBranch(task.repoPath!, workspace.path, workspace.branch);
           if (!shown.ok) await context.note?.(shown.note).catch(() => {});
         },
       });
@@ -722,7 +723,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   let pushing: Promise<void> = Promise.resolve();
   // Where the scope is measured from (see the comment below), moved past default-branch history the branch merged since (`scopeStartOf`).
   const scopeFrom = !writerRun && input.plan != null ? (extra.scopeBase ?? context.firstInputCommit ?? (context.attempt === 1 ? inputCommit : null)) : inputCommit;
-  const scopeStart = scopeFrom && !writerRun && input.plan != null && task.repoPath && pack === "implementing" && !extra.checkout ? await guard(() => scopeStartOf(workspace.path, task.repoPath!, scopeFrom)) : scopeFrom;
+  const scopeStart = scopeFrom && !writerRun && input.plan != null && task.repoPath && pack === "implementing" && !extra.checkout ? await guard(() => deps.git.scopeStartOf(workspace.path, task.repoPath!, scopeFrom)) : scopeFrom;
   // The implementer's helper (RFC 0013, phase 5): made before the container starts, with the build watch's handlers below (the watch snapshots the checks folder when it is built).
   const startedAt = Date.now();
   const helperCoordinator: HelperRuns | null =
@@ -751,13 +752,14 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
               protectedPaths: extra.testsFiles ?? [],
             };
           },
-          helperWorkspace,
-          takeHelperCommits,
+          fs: deps.fs,
+          helperWorkspace: deps.git.helperWorkspace,
+          takeHelperCommits: deps.git.takeHelperCommits,
           branch: workspace.branch,
           identity: identity ?? { name: "Luna Machine", email: "luna@localhost" },
-          git: { pickOnto, pickBundle, advanceBranch, landInWorktree, isAncestor, dropHelperRefs },
+          git: { pickOnto: deps.git.pickOnto, pickBundle: deps.git.pickBundle, advanceBranch: deps.git.advanceBranch, landInWorktree: deps.git.landInWorktree, isAncestor: deps.git.isAncestor, dropHelperRefs: deps.git.dropHelperRefs, pickedRef: deps.git.pickedRef },
           publish: async () => {
-            const shown = await publishBranch(task.repoPath!, workspace.path, workspace.branch);
+            const shown = await deps.git.publishBranch(task.repoPath!, workspace.path, workspace.branch);
             return shown.ok ? { ok: true } : { ok: false, note: shown.note };
           },
           note: async (text) => void (await context.note?.(text)),
@@ -799,14 +801,14 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           ...(context.acceptedOutOfMap?.length ? { accepted: context.acceptedOutOfMap } : {}),
           ...(context.passedBuildCommit && !own ? { passedAt: context.passedBuildCommit } : {}),
           ...(extra.inlineTests?.length ? { inlineTests: extra.inlineTests } : {}),
-          ...(task.repoPath ? { repoFiles: (paths: string[]) => onDefaultBranch(task.repoPath!, paths) } : {}),
+          ...(task.repoPath ? { repoFiles: (paths: string[]) => deps.git.onDefaultBranch(task.repoPath!, paths) } : {}),
           get decide() {
             return deps.decide ?? null;
           },
           overrides: policy.decisions,
           truth: deps.truth ?? null,
           taskId: task.id,
-          git: deps.scopeGit ?? { nameStatus: async (from, to) => (await importer?.sync(), diffNameStatus(workspace.path, from, to)), diff: async (from, to) => (await importer?.sync(), diffText(workspace.path, from, to)), commitFiles: async (from, to) => (await importer?.sync(), commitFiles(workspace.path, from, to)) },
+          git: deps.scopeGit ?? { nameStatus: async (from, to) => (await importer?.sync(), deps.git.diffNameStatus(workspace.path, from, to)), diff: async (from, to) => (await importer?.sync(), deps.git.diffText(workspace.path, from, to)), commitFiles: async (from, to) => (await importer?.sync(), deps.git.commitFiles(workspace.path, from, to)) },
           log: (line) => void context.note?.(line).catch(() => {}),
         })
       : null;
@@ -868,7 +870,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           // One push per tip: two slices committed on the same HEAD need one checkpoint, and a tip
           // already on the remote is not pushed again.
           await importer?.sync();
-          const tip = await headCommit(workspace.path).catch(() => null);
+          const tip = await deps.git.headCommit(workspace.path).catch(() => null);
           if (tip && tip === lastPushed) return;
           pushes.attempted += 1;
           const landed = await checkpointPush({
@@ -896,7 +898,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     });
   };
   // The agent starts with a git repository of its own in the folder, made by the machine from the card's: the one the host never reads.
-  if (!extra.checkout && !resume) await guard(() => refreshScratch(workspace.path, workspace.branch));
+  if (!extra.checkout && !resume) await guard(() => deps.git.refreshScratch(workspace.path, workspace.branch));
   // The machine installs the card's dependencies from its lockfile, no credential in that container: the agent then works with them.
   if (deps.install && limits.writable && !extra.checkout && extra.install !== false && !resume) {
     let installed: InstallOutcome;
@@ -966,7 +968,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   }
   let sandbox: SandboxResult;
   try {
-  sandbox = await (deps.sandbox ?? runSandbox)({
+  sandbox = await deps.sandbox({
     ...(egress ? { egress } : {}),
     ...(secretValues ? { secrets: secretValues } : {}),
     ...(extra.redactValues ? { redactValues: extra.redactValues } : {}),
@@ -978,7 +980,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     // Nor does a ui-designer helper (it reads third-party design text and runs beside the implementer): it could plant settings or a transcript the implementer resumes.
     // Nor does a parallel writer: several run at once, and what one leaves there the next would resume.
     ...(pack === "verifying" || own ? {} : { sessionMount }),
-    cacheVolume: cacheVolumeFor(task.repoPath, size.cacheTrust),
+    cacheVolume: deps.sandboxPort.cacheVolumeFor(task.repoPath, size.cacheTrust),
     image: BROWSER_PACKS.has(pack) ? deps.qaImage : pack === "recording" ? (deps.videoImage ?? deps.qaImage) : stageImage,
     runDir,
     worktree: workspace.path,
@@ -1037,7 +1039,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   }
   // The helper's end (RFC 0013, D7, D8): after a pass its commits are picked onto the branch and put in the folder, before the run's own commits are taken in below; after anything else it is cancelled.
   if (helperCoordinator) {
-    const ended = sandbox.aborted || sandbox.timedOut || sandbox.stuck ? "fail" : await peekOutcome(join(runDir, "out", "result.json"));
+    const ended = sandbox.aborted || sandbox.timedOut || sandbox.stuck ? "fail" : await peekOutcome(deps.fs, join(runDir, "out", "result.json"));
     helperHold.escalation = await helperCoordinator.afterRun(ended).catch((error: Error) => (void context.note?.(`the helper's end failed: ${safe(error.message).slice(0, 200)}`).catch(() => {}), null));
   }
   // A run that had secrets: what its tools wrote into the files it left is cleaned before anything reads the packet, and every string of
@@ -1045,7 +1047,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   const known = { ...(extra.redactValues ?? {}), ...(secretValues ?? {}) };
   const redact = secretRedactor(known);
   const hasSecrets = Object.keys(known).length > 0;
-  if (hasSecrets) await redactFiles(join(runDir, "out", "files"), redact);
+  if (hasSecrets) await deps.fs.redactFiles(join(runDir, "out", "files"), redact);
   for (const payload of blockedPayloads(sandbox.blocked, "stage")) await Promise.resolve(context.emit?.("sandbox.egress_blocked", payload)).catch(() => {});
 
   const base: StageResult = {
@@ -1058,13 +1060,13 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // However this run ends without a clean, committed answer, the next attempt should not
   // inherit whatever it left half-edited on disk.
   const dirty = async <T>(result: T): Promise<T> => {
-    if (limits.writable) await resetWorktree(workspace.path);
+    if (limits.writable) await deps.git.resetWorktree(workspace.path);
     return result;
   };
   // What the run left in its ledger survives an abort, a timeout or a stuck stop: the next attempt resumes from it.
   const keptLedger = async () => {
     try {
-      return Ledger.parse(JSON.parse(await readRegularFile(join(runDir, "out", "ledger.json"), 4 * 1024 * 1024)));
+      return Ledger.parse(JSON.parse(await deps.fs.readRegularFile(join(runDir, "out", "ledger.json"), 4 * 1024 * 1024)));
     } catch {
       return null;
     }
@@ -1079,7 +1081,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // A nested repository (a `.git` below the folder's top level) is data no host git may read: with a gitlink for it git would start a
   // child in it and read its own configuration. The walk follows no link; what it finds is removed by plain file removal, and the run fails.
   if (!extra.checkout) {
-    const nested = removeNestedRepositories(workspace.path);
+    const nested = deps.git.removeNestedRepositories(workspace.path);
     if (nested.length > 0) return failed(`the run left a nested repository (${nested.join(", ")}); it was removed and nothing in the folder was read by git`);
   }
   // The run's commits come into the card's repository first, whatever way it ended: only as a fast-forward of the card's branch.
@@ -1194,7 +1196,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   }
   if (pack === "implementing" || pack === "verifying") {
     // Both commit inside the container; anything left over is not part of the answer.
-    const left = await dirtyFiles(workspace.path);
+    const left = await deps.git.dirtyFiles(workspace.path);
     if (left.length > 0) {
       const who = pack === "implementing" ? "implementer" : "verifying";
       const named = left.slice(0, 10).join(", ") + (left.length > 10 ? `, and ${left.length - 10} more` : "");
@@ -1202,12 +1204,12 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     }
     // Tests present at the start of the run are locked; implementing has a test_change
     // escape hatch, verifying has none — it may only ever add a new test file.
-    const nameStatus = await diffNameStatus(workspace.path, inputCommit, "HEAD");
+    const nameStatus = await deps.git.diffNameStatus(workspace.path, inputCommit, "HEAD");
     // Locked are the repo's own tests (on its default branch). A test only a card's branch has was written for that work by the harness
     // (a tests step, an earlier card it builds on): the card may fix it. A README card's git-history test failed CI with the implementer
     // forbidden to touch it. Scenario tests stay protected by the scope check (a weakened test is a blocker).
     const touchedTests = lockedFilesTouched(nameStatus);
-    const repoTests = touchedTests.length && task.repoPath ? await onDefaultBranch(task.repoPath, touchedTests).catch(() => new Set(touchedTests)) : new Set(touchedTests);
+    const repoTests = touchedTests.length && task.repoPath ? await deps.git.onDefaultBranch(task.repoPath, touchedTests).catch(() => new Set(touchedTests)) : new Set(touchedTests);
     // A test a person approved changing (the plan approved after the implementer's test-change request) is not locked for this card.
     const unlocked = new Set(context.unlockedTests ?? []);
     const locked = touchedTests.filter((path) => repoTests.has(path) && !unlocked.has(path));
@@ -1221,9 +1223,9 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       const removed = lockedFilesRemoved(nameStatus).filter((path) => repoTests.has(path));
       const found = removed.length === 0 ? await (deps.detect ?? detectChecksOnDisk)(workspace.path) : null;
       if (found?.test) {
-        await restoreFiles(workspace.path, inputCommit, locked);
+        await deps.git.restoreFiles(workspace.path, inputCommit, locked);
         const [cmd, ...args] = found.test;
-        const ran = await (deps.exec ?? exec)(cmd!, args, {
+        const ran = await (deps.exec ?? ((command, args, options) => deps.process.exec(command, args, options)))(cmd!, args, {
           cwd: workspace.path,
           signal: context.signal,
           timeoutMs: LOCKED_REPLAY_TIMEOUT_MS,
@@ -1231,7 +1233,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           services: policy.services,
           repoPath: task.repoPath,
         });
-        await resetWorktree(workspace.path);
+        await deps.git.resetWorktree(workspace.path);
         if (ran.code === 0) replayed = true;
         else {
           // Exit 127 is "command not found": the suite never ran (vitest not installed, say),
@@ -1246,10 +1248,10 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     }
     if (replayed) mapped.detail = { ...mapped.detail, lockedFiles: locked, lockedTestsReplayed: true };
     // Where the run left the branch; a later test_change reverts verifying's tests by this.
-    mapped.run = { ...mapped.run, outputCommit: await headCommit(workspace.path) };
+    mapped.run = { ...mapped.run, outputCommit: await deps.git.headCommit(workspace.path) };
     if (locked.length > 0 && !replayed) {
       // Undo the commit itself, so the next attempt does not start from it.
-      await resetWorktree(workspace.path, inputCommit);
+      await deps.git.resetWorktree(workspace.path, inputCommit);
       const hint = pack === "implementing" ? " without a test_change request" : "";
       return merged({
         ...mapped,
@@ -1281,7 +1283,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       const declared = answered.success ? answered.data : [];
       try {
         const facts = await checks.finalFacts(declared);
-        const builtOn = (await stackOf(workspace.path)).branch ?? (await defaultBranch(task.repoPath).catch(() => null));
+        const builtOn = (await deps.git.stackOf(workspace.path)).branch ?? (await deps.git.defaultBranch(task.repoPath).catch(() => null));
         mapped.detail = {
           ...mapped.detail,
           scope: { facts, verdict: await checks.lastVerdict() },
