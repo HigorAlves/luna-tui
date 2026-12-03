@@ -6,9 +6,12 @@ on:
     branches: [main]
 
 jobs:
-  machine:
+  # Every TypeScript package and app through turbo: the layer packages, the machine, the factory and the evals (and the site's typecheck).
+  # Each package that runs database tests has its own database (TEST_DB_SUFFIX appends to the name below), made on the
+  # service's superuser, so turbo runs them side by side.
+  workspace:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       TEST_DATABASE_URL: postgres://hardness:hardness@127.0.0.1:5433/hardness_test
     services:
@@ -39,10 +42,20 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Git identity for the worktree tests
         run: git config --global user.email ci@example.invalid && git config --global user.name ci
-      - name: Unit tests
-        run: pnpm --filter @hardness/domain --filter @hardness/application --filter @hardness/adapters --filter @hardness/machine --workspace-concurrency=1 test
       - name: Typecheck
-        run: pnpm --filter @hardness/domain --filter @hardness/application --filter @hardness/adapters --filter @hardness/machine --filter @hardness/testing typecheck
+        run: pnpm turbo run typecheck
+      # The packages' dist and the machine's and factory's bundles: the factory's tests start `node src/main.ts`, which reads the packages' dist.
+      - name: Build
+        run: pnpm turbo run build --filter='!site'
+      # Includes the factory conformance test (every answer a pack may give must ingest) and the evals' replay grading.
+      # The site's tests run in the site job: its jsdom suites time out when they share a runner with the database suites.
+      - name: Unit tests
+        run: pnpm turbo run test --filter='!site'
+      # The layer rules (.dependency-cruiser.cjs), then the rules' own test.
+      - name: Boundaries
+        run: pnpm boundaries
+      - name: Boundaries fixture
+        run: pnpm boundaries:fixture
       # make setup's scripts: shellcheck, and the .env and credential writes on temp files.
       - name: Setup scripts
         run: shellcheck -x -P SCRIPTDIR scripts/setup/*.sh scripts/setup/helpers/*.sh && bash scripts/setup/lib.test.sh
@@ -50,59 +63,6 @@ jobs:
       # patch; a fixture that drifts would grade real agent runs against a broken bar.
       - name: Golden fixtures self-validate
         run: node apps/machine/scripts/golden-task.mjs --selftest
-
-  contracts:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
-      # Includes the factory conformance test: every answer a pack may give must ingest.
-      - name: Unit tests
-        run: pnpm --filter @hardness/contracts test
-      - name: Typecheck
-        run: pnpm --filter @hardness/contracts typecheck
-
-  factory:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
-      - name: Unit tests
-        run: pnpm --filter @hardness/factory test
-      - name: Typecheck
-        run: pnpm --filter @hardness/factory typecheck
-
-  # The replay evals' grading only: a live eval needs a model credential, so it never runs here.
-  evals:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - name: Install
-        run: pnpm install --frozen-lockfile
-      - name: Unit tests
-        run: pnpm --filter @hardness/evals test
-      - name: Typecheck
-        run: pnpm --filter @hardness/evals typecheck
 
   # A fresh clone, nothing else installed: the stage image builds from this checkout alone
   # and a dry-run stage goes through the hardened sandbox without a model call.
@@ -163,7 +123,5 @@ jobs:
         run: pnpm --filter site test
       - name: Lint
         run: pnpm --filter site lint
-      - name: Typecheck
-        run: pnpm --filter site typecheck
       - name: Build
         run: pnpm --filter site build

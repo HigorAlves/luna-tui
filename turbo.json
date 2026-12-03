@@ -26,6 +26,9 @@
       "outputs": []
     },
     "test": {
+      "dependsOn": [
+        "^build"
+      ],
       "cache": false
     },
     "lint": {
