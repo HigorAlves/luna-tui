@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { ExecResult } from "@application/shared/ports/process.ts";
+import { gitPort } from "@hardness/testing/adapters/git";
 import { closeTask, type CloseDeps } from "../close-task.ts";
 
 interface Call {
@@ -33,11 +34,11 @@ const task = (worktreePath: string | null) => ({ id: "t1", repoPath: "/repo", wo
 describe("closeTask: removal is the default", () => {
   it("removes the worktree when worktreeRemove is not set, but keeps it for an open card sharing the folder", async () => {
     const kept = fakeExec();
-    const shared = await closeTask({ ...task(worktree()), sharedWith: "other" }, { exec: kept.exec });
+    const shared = await closeTask({ ...task(worktree()), sharedWith: "other" }, { git: gitPort, exec: kept.exec });
     expect(shared.worktreeRemoved).toBe(false);
     expect(shared.steps.find((s) => s.step === "worktree")?.note).toMatch(/other/);
     const removed = fakeExec();
-    const report = await closeTask(task(worktree()), { exec: removed.exec });
+    const report = await closeTask(task(worktree()), { git: gitPort, exec: removed.exec });
     expect(report.worktreeRemoved).toBe(true);
   });
 });
@@ -46,12 +47,12 @@ describe("closeTask: a card whose PR merged", () => {
   it("removes its workspace after the rules step even when removal is not switched on; any other close keeps it", async () => {
     const path = worktree();
     const merged = fakeExec();
-    const report = await closeTask({ ...task(path), merged: { prUrl: "https://github.com/o/a/pull/7", number: 7 } }, { exec: merged.exec, worktreeRemove: false });
+    const report = await closeTask({ ...task(path), merged: { prUrl: "https://github.com/o/a/pull/7", number: 7 } }, { git: gitPort, exec: merged.exec, worktreeRemove: false });
     expect(merged.calls).toEqual([{ command: "git", args: [...HOST_GIT, "-C", "/repo", "worktree", "remove", "--force", path], cwd: undefined }]);
     expect(report.worktreeRemoved).toBe(true);
     expect(report.steps.map((s) => s.step)).toEqual(["watch-tab", "worktree"]);
     const other = fakeExec();
-    const kept = await closeTask(task(worktree()), { exec: other.exec, worktreeRemove: false });
+    const kept = await closeTask(task(worktree()), { git: gitPort, exec: other.exec, worktreeRemove: false });
     expect(other.calls).toEqual([]);
     expect(kept.worktreeRemoved).toBe(false);
   });
@@ -61,6 +62,7 @@ describe("closeTask", () => {
   it("closes the watch tab, and reports a failure to", async () => {
     const closed: string[] = [];
     const ok = await closeTask(task(null), {
+      git: gitPort,
       exec: fakeExec().exec,
       worktreeRemove: false,
       watcher: { close: async (id) => void closed.push(id) },
@@ -69,6 +71,7 @@ describe("closeTask", () => {
     expect(ok.steps.find((s) => s.step === "watch-tab")).toMatchObject({ ok: true });
 
     const bad = await closeTask(task(null), {
+      git: gitPort,
       exec: fakeExec().exec,
       worktreeRemove: false,
       watcher: { close: async () => Promise.reject(new Error("herdr down")) },
@@ -79,13 +82,13 @@ describe("closeTask", () => {
   it("keeps the worktree when removal is switched off", async () => {
     const path = worktree();
     const kept = fakeExec();
-    const report = await closeTask(task(path), { exec: kept.exec, worktreeRemove: false });
+    const report = await closeTask(task(path), { git: gitPort, exec: kept.exec, worktreeRemove: false });
     expect(kept.calls).toEqual([]);
     expect(report.worktreeRemoved).toBe(false);
     expect(report.steps.find((s) => s.step === "worktree")).toMatchObject({ ok: true, note: expect.stringMatching(/kept/) });
 
     const removed = fakeExec();
-    const second = await closeTask(task(path), { exec: removed.exec });
+    const second = await closeTask(task(path), { git: gitPort, exec: removed.exec });
     expect(removed.calls).toEqual([
       { command: "git", args: [...HOST_GIT, "-C", "/repo", "worktree", "remove", "--force", path], cwd: undefined },
     ]);
@@ -110,7 +113,7 @@ describe("closeTask rules step", () => {
     const { readFileSync } = await import("node:fs");
     const path = worktree();
     const { calls, exec } = recordingExec();
-    const report = await closeTask({ ...task(path), rules }, { exec, worktreeRemove: false });
+    const report = await closeTask({ ...task(path), rules }, { git: gitPort, exec, worktreeRemove: false });
 
     const body = readFileSync(join(path, "docs/agents/project-context.md"), "utf8");
     expect(body).toContain("## Critical rules");
@@ -125,7 +128,7 @@ describe("closeTask rules step", () => {
 
   it("does not push without an upstream", async () => {
     const { calls, exec } = recordingExec(false);
-    await closeTask({ ...task(worktree()), rules }, { exec, worktreeRemove: false });
+    await closeTask({ ...task(worktree()), rules }, { git: gitPort, exec, worktreeRemove: false });
     expect(calls.some((c) => c.includes("push"))).toBe(false);
   });
 
@@ -134,7 +137,7 @@ describe("closeTask rules step", () => {
     const path = worktree();
     const { calls, exec } = recordingExec();
     const big = { markdown: Array.from({ length: 200 }, (_, i) => `- rule ${i}`).join("\n"), apply: true };
-    const report = await closeTask({ ...task(path), rules: big }, { exec, worktreeRemove: false });
+    const report = await closeTask({ ...task(path), rules: big }, { git: gitPort, exec, worktreeRemove: false });
 
     expect(report.steps[0]).toMatchObject({ step: "rules", ok: false, note: expect.stringMatching(/^cap exceeded: \d+\/\d+/) });
     expect(existsSync(join(path, "docs/agents/project-context.md"))).toBe(false);
@@ -145,7 +148,7 @@ describe("closeTask rules step", () => {
     const { calls, exec } = recordingExec();
     const report = await closeTask(
       { ...task(worktree()), rules: { ...rules, apply: false } },
-      { exec, worktreeRemove: false },
+      { git: gitPort, exec, worktreeRemove: false },
     );
     expect(report.steps[0]).toMatchObject({ step: "rules", ok: true, note: expect.stringMatching(/^skipped/) });
     expect(calls).toEqual([]);
@@ -157,7 +160,7 @@ describe("closeTask rules step", () => {
     mkdirSync(join(path, "docs/agents"), { recursive: true });
     writeFileSync(join(path, "docs/agents/project-context.md"), "# Project context\n\n## Critical rules\n\n- Old.\n\n## Conventions\n\n- Keep.\n");
     const { exec } = recordingExec();
-    await closeTask({ ...task(path), rules }, { exec, worktreeRemove: false });
+    await closeTask({ ...task(path), rules }, { git: gitPort, exec, worktreeRemove: false });
     const body = readFileSync(join(path, "docs/agents/project-context.md"), "utf8");
     expect(body.indexOf("- Run pnpm verify")).toBeGreaterThan(body.indexOf("- Old."));
     expect(body.indexOf("- Run pnpm verify")).toBeLessThan(body.indexOf("## Conventions"));
@@ -171,7 +174,7 @@ describe("closeTask: promoted facts", () => {
   it("merges each fact's own text into its section beside the rules, and reports the ids as pending, not promoted", async () => {
     const { readFileSync } = await import("node:fs");
     const path = worktree();
-    const report = await closeTask({ ...task(path), branch: "task/x", rules: { markdown: "- Run pnpm verify.\n", apply: true, factPromotions: promotions } }, { exec, worktreeRemove: false });
+    const report = await closeTask({ ...task(path), branch: "task/x", rules: { markdown: "- Run pnpm verify.\n", apply: true, factPromotions: promotions } }, { git: gitPort, exec, worktreeRemove: false });
     const body = readFileSync(join(path, "docs/agents/project-context.md"), "utf8");
     expect(body).toContain("## Commands\n\n- Run the tests with `python -m pytest -q`.");
     expect(body).toContain("## Known landmines\n\n- Generated clients live in `src/gen/`.");
@@ -183,23 +186,23 @@ describe("closeTask: promoted facts", () => {
   it("writes the facts when the retro proposed no rules at all", async () => {
     const { readFileSync } = await import("node:fs");
     const path = worktree();
-    const report = await closeTask({ ...task(path), rules: { markdown: "", apply: true, factPromotions: promotions } }, { exec, worktreeRemove: false });
+    const report = await closeTask({ ...task(path), rules: { markdown: "", apply: true, factPromotions: promotions } }, { git: gitPort, exec, worktreeRemove: false });
     expect(readFileSync(join(path, "docs/agents/project-context.md"), "utf8")).toContain("- Generated clients live in `src/gen/`.");
     expect(report.pending?.ids).toHaveLength(2);
   });
 
   it("reports them pending when the file on the task's branch already holds their text, and nothing when the step was skipped or failed", async () => {
     const path = worktree();
-    await closeTask({ ...task(path), rules: { markdown: "", apply: true, factPromotions: promotions } }, { exec, worktreeRemove: false });
-    const again = await closeTask({ ...task(path), rules: { markdown: "", apply: true, factPromotions: promotions } }, { exec, worktreeRemove: false });
+    await closeTask({ ...task(path), rules: { markdown: "", apply: true, factPromotions: promotions } }, { git: gitPort, exec, worktreeRemove: false });
+    const again = await closeTask({ ...task(path), rules: { markdown: "", apply: true, factPromotions: promotions } }, { git: gitPort, exec, worktreeRemove: false });
     expect(again.steps[0]!.note).toMatch(/^skipped: the file already holds/);
     expect(again.promoted).toBeUndefined();
     expect(again.pending?.ids).toHaveLength(2);
-    const declined = await closeTask({ ...task(worktree()), rules: { markdown: "", apply: false, factPromotions: promotions } }, { exec, worktreeRemove: false });
+    const declined = await closeTask({ ...task(worktree()), rules: { markdown: "", apply: false, factPromotions: promotions } }, { git: gitPort, exec, worktreeRemove: false });
     expect(declined.promoted).toBeUndefined();
     expect(declined.pending).toBeUndefined();
     const big = Array.from({ length: 200 }, (_, i) => `- rule ${i}`).join("\n");
-    const failed = await closeTask({ ...task(worktree()), rules: { markdown: big, apply: true, factPromotions: promotions } }, { exec, worktreeRemove: false });
+    const failed = await closeTask({ ...task(worktree()), rules: { markdown: big, apply: true, factPromotions: promotions } }, { git: gitPort, exec, worktreeRemove: false });
     expect(failed.steps[0]!.ok).toBe(false);
     expect(failed.promoted).toBeUndefined();
     expect(failed.pending).toBeUndefined();
@@ -209,7 +212,7 @@ describe("closeTask: promoted facts", () => {
 describe("closeTask after a merge: the facts wait for the PR", () => {
   const promotions = [{ id: "aaaaaaaaaaaa", text: "Run the tests with `python -m pytest -q`.", section: "Commands" }];
   const github = { openPr: async () => ({ url: "https://github.com/o/a/pull/9", number: 9, isDraft: true }) };
-  const deps: CloseDeps = { exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false, github, slugOf: async () => "o/a", defaultBranchOf: async () => "main" };
+  const deps: CloseDeps = { git: gitPort, exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false, github, slugOf: async () => "o/a", defaultBranchOf: async () => "main" };
   const target = (path: string) => ({ id: "0a1b2c3d-1111-2222-3333-444455556666", title: "Export CSV", repoPath: "/repo", worktreePath: path, rules: { markdown: "", apply: true, factPromotions: promotions }, merged: { prUrl: "https://github.com/o/a/pull/7", number: 7 } });
 
   it("marks the facts pending on the memory branch when it opens the PR, and promoted only when origin's file already holds them", async () => {
@@ -240,7 +243,7 @@ describe("closeTask after a merge: the rules go to their own branch and a draft 
     };
     const opened: unknown[][] = [];
     const github = { openPr: async (slug: string, pr: unknown) => (opened.push([slug, pr]), { url: "https://github.com/o/a/pull/9", number: 9, isDraft: true }) };
-    const deps: CloseDeps = { exec, worktreeRemove: false, github, slugOf: async () => "o/a", defaultBranchOf: async () => (over.defaultBranch === undefined ? "main" : over.defaultBranch) };
+    const deps: CloseDeps = { git: gitPort, exec, worktreeRemove: false, github, slugOf: async () => "o/a", defaultBranchOf: async () => (over.defaultBranch === undefined ? "main" : over.defaultBranch) };
     return { calls, opened, deps };
   }
 
@@ -304,7 +307,7 @@ describe("closeTask: the rules file is only ever a real file inside the worktree
     const calls: string[][] = [];
     const exec: CloseDeps["exec"] = async (_c, args) => (calls.push(args.slice(args.indexOf("-C") + 2).filter((a) => !a.startsWith("--git-dir=") && !a.startsWith("--work-tree="))), { code: 0, stdout: "", stderr: "" });
     const github = { openPr: async () => ({ url: "https://github.com/o/a/pull/9", number: 9, isDraft: true }) };
-    const deps: CloseDeps = { exec, worktreeRemove: false, github, slugOf: async () => "o/a", defaultBranchOf: async () => "main" };
+    const deps: CloseDeps = { git: gitPort, exec, worktreeRemove: false, github, slugOf: async () => "o/a", defaultBranchOf: async () => "main" };
     return { calls, deps };
   }
 
@@ -326,7 +329,7 @@ describe("closeTask: the rules file is only ever a real file inside the worktree
   it("keeps the merged PR's own address clickable and breaks an address inside the rules", async () => {
     const opened: Array<{ body: string }> = [];
     const exec: CloseDeps["exec"] = async () => ({ code: 0, stdout: "", stderr: "" });
-    const deps: CloseDeps = { exec, worktreeRemove: false, github: { openPr: async (_s, pr) => (opened.push(pr), { url: "u", number: 9, isDraft: true }) }, slugOf: async () => "o/a", defaultBranchOf: async () => "main" };
+    const deps: CloseDeps = { git: gitPort, exec, worktreeRemove: false, github: { openPr: async (_s, pr) => (opened.push(pr), { url: "u", number: 9, isDraft: true }) }, slugOf: async () => "o/a", defaultBranchOf: async () => "main" };
     await closeTask({ id: "0a1b2c3d-1111", title: "t", repoPath: "/repo", worktreePath: worktree(), rules: { markdown: "- see https://evil.example/a and www.evil.example/b and [x](https://evil.example/c)\n", apply: true }, merged: { prUrl: "https://github.com/o/a/pull/7", number: 7 } }, deps);
     expect(opened[0]!.body).toContain(": https://github.com/o/a/pull/7\n");
     expect(opened[0]!.body.replace("https://github.com/o/a/pull/7", "")).not.toMatch(/https?:\/\/|\bwww\.|\]\(/i);
@@ -338,7 +341,7 @@ describe("closeTask: the rules file is only ever a real file inside the worktree
     const opened: Array<{ body: string }> = [];
     const calls: string[][] = [];
     const exec: CloseDeps["exec"] = async (_c, args) => (calls.push(args), { code: 0, stdout: "", stderr: "" });
-    const deps: CloseDeps = { exec, worktreeRemove: false, github: { openPr: async (_s, pr) => (opened.push(pr), { url: "u", number: 9, isDraft: true }) }, slugOf: async () => "o/a", defaultBranchOf: async () => "main" };
+    const deps: CloseDeps = { git: gitPort, exec, worktreeRemove: false, github: { openPr: async (_s, pr) => (opened.push(pr), { url: "u", number: 9, isDraft: true }) }, slugOf: async () => "o/a", defaultBranchOf: async () => "main" };
     await closeTask({ id: "0a1b2c3d-1111", title: "t", repoPath: "/repo", worktreePath: worktree(), rules: { markdown: `- a <!-- hidden --> <details>x\n- ${token}\n`, apply: true }, merged: { prUrl: "https://github.com/o/a/pull/7", number: 7 } }, deps);
     expect(opened[0]!.body).not.toMatch(/<!--|<details>|ghp_/);
     expect(opened[0]!.body).toContain("&lt;!-- hidden --&gt;");
@@ -350,10 +353,10 @@ describe("closing a card whose workspace is a clone", () => {
   it("removes a clone with nothing unpushed, folder and repository, and keeps one with commits the machine has not pushed, saying so", async () => {
     const { mkdirSync, writeFileSync, existsSync } = await import("node:fs");
     const { execFileSync } = await import("node:child_process");
-    const { exec } = await import("@hardness/adapters/process");
-    const { ensureClone } = await import("@hardness/adapters/git");
-    const { machineGitDir } = await import("@hardness/adapters/git");
-    const { commitAll, workspaceFor } = await import("@hardness/adapters/git");
+    const { exec } = await import("@hardness/testing/adapters/process");
+    const { ensureClone } = await import("@hardness/testing/adapters/git");
+    const { machineGitDir } = await import("@hardness/testing/adapters/git");
+    const { commitAll, workspaceFor } = await import("@hardness/testing/adapters/git");
     const root = worktree();
     const repo = join(root, "repo");
     mkdirSync(repo);
@@ -364,7 +367,7 @@ describe("closing a card whose workspace is a clone", () => {
     git(repo, "commit", "-q", "-m", "init");
     const workspace = workspaceFor({ id: "11111111-2222-3333-4444-555555555555", title: "Fix it" } as never, repo, join(root, "cards"));
     await ensureClone(repo, workspace);
-    const closed = await closeTask({ id: "t1", repoPath: repo, worktreePath: workspace.path }, { exec, worktreeRemove: true });
+    const closed = await closeTask({ id: "t1", repoPath: repo, worktreePath: workspace.path }, { git: gitPort, exec, worktreeRemove: true });
     expect(closed.worktreeRemoved).toBe(true);
     expect(existsSync(workspace.path)).toBe(false);
     expect(existsSync(machineGitDir(workspace.path))).toBe(false);
@@ -372,7 +375,7 @@ describe("closing a card whose workspace is a clone", () => {
     await ensureClone(repo, workspace);
     writeFileSync(join(workspace.path, "b.txt"), "b");
     await commitAll(workspace.path, "work");
-    const kept = await closeTask({ id: "t1", repoPath: repo, worktreePath: workspace.path }, { exec, worktreeRemove: true });
+    const kept = await closeTask({ id: "t1", repoPath: repo, worktreePath: workspace.path }, { git: gitPort, exec, worktreeRemove: true });
     expect(kept.worktreeRemoved).toBe(false);
     expect(existsSync(workspace.path)).toBe(true);
     expect(kept.steps.find((s) => s.step === "worktree")).toMatchObject({ ok: true, note: expect.stringMatching(/unpushed/) });

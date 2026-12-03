@@ -1,5 +1,6 @@
 // `PATCH /tasks/:id`: the ticket's text moves until it is built; where it came from never moves,
 // and its checkout cannot move under a worktree already made from it.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
@@ -23,7 +24,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 const notch = { kind: "notch", ref: "LUNA-14", id: "8f1c0d7e-0000-0000-0000-000000000000" } as const;

@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,7 +33,7 @@ describe("POST /repos/proposals", () => {
   let settings = new ProjectSettings({ warn: () => {} });
   const pipeline = () => {
     settings = new ProjectSettings({ warn: () => {} });
-    return new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, settings });
+    return new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, settings });
   };
   const known: string[] = [];
   const knownRepos = async () => known;

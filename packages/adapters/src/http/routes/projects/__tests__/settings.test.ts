@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CredentialRefused, type Identify, type ServiceCredential, ServiceCredentials } from "@hardness/application/projects";
@@ -29,7 +30,7 @@ async function setup(options: { token?: string | null; identify?: Identify; give
   const areas = [...(options.areas ?? []), own];
   routes.route("/", capabilitiesRoutes({ version: "v1", settings, credentials, areas: () => areas }));
   routes.route("/", settingsRoutes({ settings, credentials, tokenConfigured: token !== null }));
-  const pipeline = new Pipeline({} as never, new StubStages().runnerFor, { inline: true, policies: { for: async () => DEFAULT_POLICY }, hasConfig: () => true });
+  const pipeline = new TestPipeline({} as never, new StubStages().runnerFor, { inline: true, policies: { for: async () => DEFAULT_POLICY }, hasConfig: () => true });
   const app = createApp({ db: {} as never, pipeline, bus: new Bus(), access: { host: "127.0.0.1", port: 4317, token }, areas });
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const response = await app.request(path, { method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers }, ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }) });

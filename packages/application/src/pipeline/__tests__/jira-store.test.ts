@@ -1,4 +1,5 @@
 // What the database answers about a Jira issue: which task holds it, on which site, and when a refresh moves the task's seq.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -19,7 +20,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
 });
-const pipelineOn = (sites: string[]) => new Pipeline(db, new StubStages().runnerFor, { inline: true, jiraSites: () => sites });
+const pipelineOn = (sites: string[]) => new TestPipeline(db, new StubStages().runnerFor, { inline: true, jiraSites: () => sites });
 const seqOf = async (id: string): Promise<string> => ((await db.query("select seq from tasks where id = $1", [id])) as [{ seq: string }])[0].seq;
 
 describe("findByJiraKey", () => {

@@ -1,4 +1,5 @@
 // The Slack routes with several workspaces: what names one, what is refused, the thread, the undo and the keys of a send. No database.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { describe, expect, it, vi } from "vitest";
 import type { SlackItem, SlackThread } from "@hardness/contracts";
 
@@ -31,7 +32,7 @@ function setup(over: Partial<SlackInboxPort> = {}, idempotency?: IdempotencyStor
     ...over,
   };
   const unused = {} as never;
-  const pipeline = new Pipeline(unused, new StubStages().runnerFor, { inline: true, policies: { for: async () => DEFAULT_POLICY }, hasConfig: () => true });
+  const pipeline = new TestPipeline(unused, new StubStages().runnerFor, { inline: true, policies: { for: async () => DEFAULT_POLICY }, hasConfig: () => true });
   const app = createApp({ db: unused, pipeline, bus: new Bus(), repoHealth: async () => [], approveBase: async () => ({ ok: true }), economy: unused, backlog: unused, tickets: unused, compliance: unused, slack: slack as never, ...(idempotency ? { idempotency: idempotency } : {}) } as never);
   const send = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const response = await app.request(path, { method, headers: { host: "127.0.0.1:4317", ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

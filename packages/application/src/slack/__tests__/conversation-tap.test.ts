@@ -1,6 +1,7 @@
 // The heart of wave 17: nothing reaches Slack, and no card is made from a conversation, without a person's tap. The real SlackInbox and the real
 // ThreadReplies run over a recording Slack and a recording fetch, every default in place: the poll, the clocks, the event handlers, the retries
 // and the outbound events of a card. Then each tap makes exactly one write.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -73,7 +74,7 @@ async function world(over: { auto?: "on" | "off"; searchError?: string; assess?:
   const conv = { ...FACTORY_DEFAULTS.conversation, ...(over.auto ? { auto: over.auto } : {}) };
   const claims = { refresh: async () => {}, repoOf: () => "/r/a", claimed: () => ["C1"], configOf: () => ({ conversation: conv, scoring: FACTORY_DEFAULTS.scoring }) } as unknown as ChannelClaims;
   const stubs = new StubStages();
-  const pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
+  const pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
   const inbox = new SlackInbox({
     slack, triager: null, store, intervalMs: 60_000, publish: () => {}, findTask: async (id: string) => pipeline.get(id).catch(() => null), linkPr: () => null,
     createTask: async (input: Parameters<Pipeline["createTask"]>[0]) => (created.push(input), pipeline.createTask(input)),

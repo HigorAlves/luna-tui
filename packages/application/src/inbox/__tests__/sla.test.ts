@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,7 +21,7 @@ beforeEach(async () => {
 
 describe("SlaClocks", () => {
   it("times the gate from the transition into it, with the repo's target over the machine's, and sees a flip on the tick", async () => {
-    const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, sla: { gate: 600 } }) } });
+    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, sla: { gate: 600 } }) } });
     let now = new Date();
     const clocks = new SlaClocks({ pipeline, defaults: { gate: 3600, cycle: null }, now: () => now });
     const task = await pipeline.createTask({ title: "x", repoPath: "/r/a" });
@@ -41,7 +42,7 @@ describe("SlaClocks", () => {
   });
 
   it("reads the wait from the row's state_since, and prices a whole board from one stage-run query", async () => {
-    const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, sla: { gate: 600, stage: { implementing: 60 } } }) } });
+    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, sla: { gate: 600, stage: { implementing: 60 } } }) } });
     const starts = vi.spyOn(pipeline, "runningStageStarts");
     const clocks = new SlaClocks({ pipeline, defaults: { gate: 3600, cycle: null } });
     const a = await pipeline.createTask({ title: "a", repoPath: "/r/a" });
@@ -62,7 +63,7 @@ describe("SlaClocks", () => {
   });
 
   it("uses the machine's cycle default and reads the running stage's start for the stage clock", async () => {
-    const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, sla: { stage: { implementing: 60 } } }) } });
+    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, sla: { stage: { implementing: 60 } } }) } });
     const clocks = new SlaClocks({ pipeline, defaults: { gate: 3600, cycle: 86_400 } });
     const task = await pipeline.createTask({ title: "x", repoPath: "/r/a" });
     const sla = await clocks.for(task);

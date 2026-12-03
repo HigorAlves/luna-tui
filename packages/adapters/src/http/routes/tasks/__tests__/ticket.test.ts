@@ -1,4 +1,5 @@
 // The ticket popup's routes: editing the plan and the cases at their gates, and the branch's diff.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { TaskDiff } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -26,7 +27,7 @@ beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
   diffs.length = 0;
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 const taskDiff = async (worktreePath: string, repoPath: string | null, file?: string): Promise<TaskDiff> => {

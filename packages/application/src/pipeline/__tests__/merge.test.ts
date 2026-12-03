@@ -1,9 +1,10 @@
 // A duplicate report merges into the card that exists; a person can mark two cards as duplicates or undo a merge.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createApp } from "@hardness/adapters/http";
-import { Bus } from "@hardness/adapters/http";
+import { createApp } from "@hardness/testing/adapters/http";
+import { Bus } from "@hardness/testing/adapters/http";
 import { cardOf } from "@hardness/domain/shared";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { Pipeline } from "../pipeline.ts";
@@ -24,7 +25,7 @@ beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
   learned.length = 0;
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, publicBoardUrl: "https://board.example", truth: { learned: async (fact: unknown) => (learned.push(fact), true) } as never });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, publicBoardUrl: "https://board.example", truth: { learned: async (fact: unknown) => (learned.push(fact), true) } as never });
 });
 
 const gh = { kind: "github", repo: "o/a", number: 1, url: "https://github.com/o/a/issues/1" } as const;

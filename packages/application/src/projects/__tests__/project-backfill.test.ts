@@ -2,7 +2,7 @@
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PgPlannerStore } from "@hardness/adapters/persistence";
+import { PgPlannerStore } from "@hardness/testing/adapters/persistence";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { emptyPlanner, ticketsWorld } from "@hardness/testing/tickets-world";
 import { Planner } from "@application/tickets/planner.ts";

@@ -1,5 +1,6 @@
 // `gate` on `POST /tasks/:id/decision`: the id of the gate the client showed. A decision on a gate that is no longer the open one
 // is `409 stale_gate` and changes nothing; with no `gate`, a decision answers whatever is open, as it always did.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -23,7 +24,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 const app = () => createApp({ db, pipeline, bus: new Bus() });
@@ -87,7 +88,7 @@ describe("a PR review's draft sent back", () => {
   /** A review task at "post the verdict?", and what each run of the reviewer was handed. */
   async function atVerdict() {
     const handed: Array<Array<{ decision: string | null; reason: string | null }>> = [];
-    pipeline = new Pipeline(db, (stage) => async (context) => {
+    pipeline = new TestPipeline(db, (stage) => async (context) => {
       if (stage === "reviewing") handed.push(context.approvals.map((a) => ({ decision: a.decision, reason: a.reason })));
       return stubs.runnerFor(stage)(context);
     }, { inline: true, policies: previewOn, hasConfig: () => true });

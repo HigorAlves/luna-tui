@@ -1,4 +1,5 @@
 // The closed cards the size prompt's "similar cards" come from: only those the origin's audience may see, with their counted diff, and failing closed.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -19,7 +20,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
 });
 
 const gh = (repo: string, number = 1) => ({ kind: "github" as const, repo, number, url: `https://github.com/${repo}/issues/${number}` });

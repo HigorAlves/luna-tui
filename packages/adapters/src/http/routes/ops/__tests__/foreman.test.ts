@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { HostRunInput, PackRunsPort } from "@hardness/application/agents";
 import { RunFailedError } from "@hardness/application/agents";
 import { type RepoHealth, type RunResult } from "@hardness/contracts";
@@ -37,7 +38,7 @@ function setup(first: Record<string, unknown> | Error, repoHealth?: () => Promis
       return { answer, usage: { model: "m", engine: "claude:haiku", turns: 1, durationMs: 1, costUsd: 0 } } satisfies RunResult;
     },
   };
-  const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
   const app = createApp({ db, pipeline, bus: new Bus(), runs, ...(repoHealth ? { repoHealth } : {}) });
   const ask = (body: unknown) => app.request("/foreman", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   return { calls, pipeline, app, ask, willAnswer: (next: Record<string, unknown>) => void (answer = next) };
@@ -141,7 +142,7 @@ describe("POST /foreman", () => {
   });
 
   it("answers 503 when agents are off", async () => {
-    const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     const app = createApp({ db, pipeline, bus: new Bus() });
     const response = await app.request("/foreman", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: "x" }) });
     expect(response.status).toBe(503);

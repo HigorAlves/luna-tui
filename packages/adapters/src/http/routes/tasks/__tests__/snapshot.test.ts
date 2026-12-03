@@ -1,5 +1,6 @@
 // A task snapshot (`GET /tasks`, `GET /tasks/:id`, `task.updated` and the replay) says what the
 // last stage said and what the gate asks, so a client back from sleep needs no GET per task.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { Task } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -24,7 +25,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 const app = () => createApp({ db, pipeline, bus: new Bus() });

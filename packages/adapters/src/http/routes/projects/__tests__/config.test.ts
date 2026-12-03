@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,7 +24,7 @@ afterAll(async () => {
 const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }) as const;
 
 describe("the setup skill's luna.yaml routes", () => {
-  const pipeline = () => new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  const pipeline = () => new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 
   it("POST /repos/config/check reads the text it is given: problems, warnings and unknown keys", async () => {
     const app = createApp({ db, pipeline: pipeline(), bus: new Bus() });

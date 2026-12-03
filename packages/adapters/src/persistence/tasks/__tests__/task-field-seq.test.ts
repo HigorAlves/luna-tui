@@ -1,5 +1,6 @@
 // A ticket's numbers (RFC 0015): per column, kept still by a write nobody sees, stamped by a touch, and
 // announced on commit, whoever wrote the row.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -28,7 +29,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.query("truncate tasks, task_tombstones cascade");
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true });
 });
 const newTask = (title = "a") => store.createTask({ title, description: "", criteria: [], repoPath: null, source: null });
 const read = async (id: string) => (await store.getTask(id))!;

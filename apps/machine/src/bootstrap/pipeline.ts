@@ -19,6 +19,8 @@ import type { DedupAnswer } from "@hardness/application/github";
 import { expireKept } from "@hardness/application/sandbox";
 import { ownCalls } from "@hardness/application/agents";
 import { Pipeline } from "@hardness/application/pipeline";
+import { GIT, SANDBOX } from "@hardness/application/shared";
+import { Container } from "../container.ts";
 import { repoRefs } from "@hardness/application/projects";
 import { inboxValues } from "@hardness/application/inbox";
 import { jiraValues } from "@hardness/application/jira";
@@ -114,8 +116,11 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
   // Once: the tickets that have a repository and no project (made before a ticket took its repository's project) join it.
   await backfillProjects({ store: stores.planner, directory: projectDirectory });
 
-  m.pipeline = new Pipeline(db, runnerFor, {
+  m.pipeline = new Pipeline(runnerFor, {
     ...stores.pipelineOptions,
+    store: stores.tasks,
+    git: Container.get(GIT),
+    sandbox: Container.get(SANDBOX),
     checkoutOf,
     repoOf: repoAddressOf,
     // A ticket that has a repository belongs to its project: the one there is, or one made from the address.
@@ -192,7 +197,7 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     maxPerStage: config.maxPerStage,
     budget: { taskUsd: config.taskBudgetUsd, dailyUsd: config.dailyBudgetUsd },
     restartPolicy: config.restartPolicy,
-    closeDeps: { exec, worktreeRemove: true, watcher, github },
+    closeDeps: { git: Container.get(GIT), exec, worktreeRemove: true, watcher, github },
     sweepRunSecrets: (keep) => sweepRunSecrets(config.stateDir, keep),
     removeRunNetwork: (container) => removeRunNetwork(container),
     // A merged card's retro: the truth file, and the graph misses its Build Report also declared (never written into prompts or rules).

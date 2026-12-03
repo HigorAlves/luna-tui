@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { SlackItem, SlackMetrics, SlackSnapshot, SlackTriageRuns, SlackWatch } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -22,7 +23,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true });
 });
 
 const item = (id: string, split: SlackItem["split"]): SlackItem => ({

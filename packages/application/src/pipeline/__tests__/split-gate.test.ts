@@ -1,6 +1,7 @@
 // The split gate (wave 15, slice 4): a plan over the size limit waits for a person with a proposal. Nothing is made before
 // a person approves a split (slice 5): the loop, the clock and a retry make no card; keeping the card whole is a person's
 // recorded answer; the gate refuses an approval that cannot yet make anything.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -30,7 +31,7 @@ beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
   seen.length = 0;
-  pipeline = new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 const child = (n: number) => ({ title: `Part ${n}`, goal: "do part", acceptance_criteria: ["works"], covers: [`C${n}`], files_hint: [], est_loc: 400, depends_on: [], order: n });
@@ -65,7 +66,7 @@ describe("a plan over the size limit", () => {
   });
 
   it("makes no card and no ticket by itself: the loop's end, a clock that approves plans and a retry leave one card and the gate open", async () => {
-    pipeline = new Pipeline(db, runner, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...PREVIEW_ON, autoApprovePlanMinutes: 1 }) } });
+    pipeline = new TestPipeline(db, runner, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...PREVIEW_ON, autoApprovePlanMinutes: 1 }) } });
     for (const outcome of ["split", "split_failed"] as const) {
       await db.query("truncate tasks cascade");
       stubs.reset();
@@ -160,7 +161,7 @@ describe("what a split gate teaches the split_check record", () => {
   const yes = { covers: { value: true, p: 0.9 }, no_overlap: { value: true, p: 0.9 }, stand_alone: { value: true, p: 0.9 } };
   beforeEach(() => {
     learned.length = 0;
-    pipeline = new Pipeline(db, runner, {
+    pipeline = new TestPipeline(db, runner, {
       inline: true,
       policies: previewOn,
       hasConfig: () => true,

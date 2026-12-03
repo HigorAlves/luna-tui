@@ -1,4 +1,5 @@
 // A transient environment failure is retried before it becomes a gate: twice, with a wait between, each retry a row on the card; what a retry cannot fix goes straight to a person.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { TaskState } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -28,7 +29,7 @@ const NETWORK = install("`yarn install` failed (exit 1), installing from yarn.lo
 const LOCKFILE = install("`yarn install` failed (exit 1), installing from yarn.lock", "YN0028: The lockfile would have been modified by this install, which is explicitly forbidden.");
 const sleeps: number[] = [];
 const make = (implementing: StageRunner) =>
-  new Pipeline(db, (stage: TaskState) => (stage === "implementing" ? implementing : stubs.runnerFor(stage)), {
+  new TestPipeline(db, (stage: TaskState) => (stage === "implementing" ? implementing : stubs.runnerFor(stage)), {
     inline: true,
     policies: previewOn,
     hasConfig: () => true,
@@ -128,10 +129,10 @@ describe("a stage lost to a restart", () => {
     db
       .query("update tasks set state = 'verifying', queued = false, updated_at = now() - interval '5 minutes' where id = $1", [id])
       .then(() => db.query(`insert into stage_runs (task_id, stage, attempt, status, container_id, input_commit, engine, started_at) values ($1, 'verifying', 1, 'running', 'hardness-c1', 'abc123', 'claude:sonnet', now() - interval '5 minutes')`, [id]));
-  const restart = (verifying: StageRunner) => new Pipeline(db, (stage: TaskState) => (stage === "verifying" ? verifying : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async () => {}, escalationDecide: { decide: null } });
+  const restart = (verifying: StageRunner) => new TestPipeline(db, (stage: TaskState) => (stage === "verifying" ? verifying : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async () => {}, escalationDecide: { decide: null } });
 
   it("runs again, twice, before it asks a person, and then says what was tried", async () => {
-    const task = await new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true }).createTask({ title: "Login" });
+    const task = await new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true }).createTask({ title: "Login" });
     await running(task.id);
     let ran = 0;
     const lost = async () => {

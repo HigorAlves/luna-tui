@@ -6,8 +6,7 @@ import { join } from "node:path";
 
 import type { DataSource } from "typeorm";
 
-import { isClone } from "@hardness/adapters/git";
-import { removeWorktree } from "@hardness/adapters/git";
+import { isClone, removeWorktree, unpushedCommits } from "@hardness/adapters/git";
 import { HOST_GIT } from "@hardness/domain/shared";
 import { exec } from "@hardness/adapters/process";
 import { type ExecResult } from "@application/shared/ports/process.ts";
@@ -39,7 +38,7 @@ export async function sweepWorktrees(db: DataSource, days: number): Promise<Work
   const done = new Set<string>();
   for (const row of rows) {
     if (!done.has(row.worktree_path)) {
-      const reason = await worktreeKeepReason(row.repo_path, row.worktree_path);
+      const reason = await worktreeKeepReason({ isClone, unpushedCommits }, row.repo_path, row.worktree_path);
       if (reason) {
         console.warn(`sweep: keeping the workspace of ${row.id}: ${reason}`);
         continue;

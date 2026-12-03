@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { Task, TaskSla } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -25,7 +26,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, jiraSite: SITE, policies: { for: async () => ({ ...PREVIEW_ON, jira: { project: "PLAT", intake: null, on: {}, comments: "milestones", fields: {}, branch: "{type}/{key}" } }) } });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, jiraSite: SITE, policies: { for: async () => ({ ...PREVIEW_ON, jira: { project: "PLAT", intake: null, on: {}, comments: "milestones", fields: {}, branch: "{type}/{key}" } }) } });
   jira = fakeJira({ issues: [{ key: "PLAT-123", summary: "Login page", status: "In Progress", issueType: "Bug", priority: "High", dueAt: "2026-10-31" }, { key: "PLAT-7", summary: "Login button colour", status: "To Do" }] });
   bus = new Bus();
 });
@@ -127,7 +128,7 @@ describe("the Jira routes", () => {
   });
 
   it("answers 409 no_project without a project, 409 no_token when Jira is unconfigured, and has no routes at all without the port", async () => {
-    pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true });
+    pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true });
     const task = await pipeline.createTask({ title: "x" });
     const none = await post(`/tasks/${task.id}/jira/create`, {});
     expect(none.status).toBe(409);

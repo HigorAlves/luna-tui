@@ -3,7 +3,7 @@ import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { instanceIdOf, pgSettings } from "@hardness/adapters/persistence";
+import { instanceIdOf, pgSettings } from "@hardness/testing/adapters/persistence";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { Settings, StaleRevError } from "../settings.ts";
 

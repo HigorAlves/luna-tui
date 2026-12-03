@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { IssueHit, OpenPrInput, PrDetail, PrLink } from "@hardness/contracts";
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,7 +28,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true });
 });
 
 const detail: PrDetail = {

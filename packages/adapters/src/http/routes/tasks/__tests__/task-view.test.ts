@@ -1,4 +1,5 @@
 // The detail's typed reads of what the machine already keeps (`plan`, `tests`, `criteriaStatus`, `questions`, `engines`), over a real database and the stub stages.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -22,7 +23,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 // biome-ignore lint/suspicious/noExplicitAny: a test reads the fields it checks

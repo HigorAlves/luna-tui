@@ -1,5 +1,6 @@
 // Approving a split makes its child cards (wave 15, slice 5): once, in dependency order, each with the origin's repository and
 // engines and nothing else. The origin ends `split`, and only the approval makes anything.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,7 +26,7 @@ const runner = (stage: Parameters<StubStages["runnerFor"]>[0]) => {
   const inner = stubs.runnerFor(stage);
   return async (context: StageContext) => (seen.push({ id: context.task.id, stage }), inner(context));
 };
-const make = (options: Record<string, unknown> = {}) => new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true, ...options });
+const make = (options: Record<string, unknown> = {}) => new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true, ...options });
 beforeEach(async () => {
   await pipeline?.shutdown();
   await db.query("truncate tasks cascade");
@@ -115,7 +116,7 @@ describe("approving a split", () => {
     stubs.plan("test_design", gate([part(1), part(2, { depends_on: [1] })]));
     const id = await origin();
     await approve(pipeline, id);
-    const { workspaceFor } = await import("@hardness/adapters/git");
+    const { workspaceFor } = await import("@hardness/testing/adapters/git");
     const [first] = await children(id);
     expect(workspaceFor(await pipeline.get(first!), "/r/app", "/w").branch).toBe(`task/${first!.slice(0, 8)}-part-1-of-${id.slice(0, 8)}`);
   });

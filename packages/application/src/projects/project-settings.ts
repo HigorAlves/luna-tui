@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 
 import { parse as parseYaml } from "yaml";
 
-import { readRegularFile } from "@hardness/adapters/fs";
+import { readRegularFile } from "@application/shared/bounded-read.ts";
 
 import { CONFIG_FILE, policyOf, validateLunaConfig } from "@hardness/domain/projects";
 import { PolicyParseError, settingsOfPolicyFile } from "@hardness/domain/projects";

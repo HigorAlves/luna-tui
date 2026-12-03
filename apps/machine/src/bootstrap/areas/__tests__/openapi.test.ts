@@ -1,6 +1,7 @@
 // The API's own description: GET /openapi.json (OpenAPI 3.1, built from every route's schemas) and GET /docs
 // (Swagger UI on it). Both are read without the token; every other route keeps the door it had. Every route the
 // app serves is in the document, so the description cannot drift from the API.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
@@ -16,7 +17,7 @@ let pipeline: Pipeline;
 
 beforeAll(async () => {
   db = await freshTestDatabase();
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 afterAll(async () => {
   await db.destroy();

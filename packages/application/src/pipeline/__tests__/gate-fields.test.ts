@@ -1,4 +1,5 @@
 // What an escalated gate says about itself when it opens: the contract's fields, filled at the one place every stop passes through.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { TaskState } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -27,7 +28,7 @@ beforeEach(async () => {
 const stop = (detail: Record<string, unknown>): StageRunner => async () => ({ outcome: "escalated", detail } satisfies StageResult);
 const policiesWith = (minutes: number): { for: () => Promise<Policy> } => ({ for: async () => ({ ...PREVIEW_ON, factory: { ...PREVIEW_ON.factory, gates: { escalated: { auto_after_minutes: minutes, auto_max: 2, auto_card_max: 10 } } } }) });
 const build = (implementing: StageRunner, policies: { for: () => Promise<Policy> } = policiesWith(5)) =>
-  new Pipeline(db, (stage: TaskState) => (stage === "implementing" ? implementing : stubs.runnerFor(stage)), { inline: true, policies, hasConfig: () => true, escalationDecide: { decide: null } });
+  new TestPipeline(db, (stage: TaskState) => (stage === "implementing" ? implementing : stubs.runnerFor(stage)), { inline: true, policies, hasConfig: () => true, escalationDecide: { decide: null } });
 async function stoppedCard(p: Pipeline) {
   const task = await p.createTask({ title: "Login" });
   await p.start(task.id);

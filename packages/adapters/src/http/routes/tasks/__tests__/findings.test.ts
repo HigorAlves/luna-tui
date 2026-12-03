@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,7 +37,7 @@ beforeEach(async () => {
   stateDir = await mkdtemp(join(tmpdir(), "findings-"));
   stubs = new StubStages();
   const truth = new DecisionTruth({ setTruth: async (p, id, t) => (learned.push([p, id, t.label]), true), read: async () => ({ answer: {} }) as never }, { told: async () => {} });
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: { for: async () => PREVIEW_ON }, hasConfig: () => true, truth, retroOutputs: { stateDir, facts: async () => null } });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: { for: async () => PREVIEW_ON }, hasConfig: () => true, truth, retroOutputs: { stateDir, facts: async () => null } });
 });
 
 /** A card watched at awaiting_ship (no gate open) whose last Verify classified two findings. */

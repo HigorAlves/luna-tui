@@ -2,7 +2,7 @@ import { type CanonicalTicket, FACTORY_DEFAULTS } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PgTicketStore } from "@hardness/adapters/persistence";
+import { PgTicketStore } from "@hardness/testing/adapters/persistence";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { TicketEvents, ticketChanges } from "../ticket-events.ts";
 

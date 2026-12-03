@@ -1,4 +1,5 @@
 // The board in the backend over HTTP and Postgres: batches, sessions (and a restart with one), moves, budgets, and the clocks.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { randomUUID } from "node:crypto";
 
 import type { DataSource } from "typeorm";
@@ -598,7 +599,7 @@ describe("what a stage is handed", () => {
     const seen = new Map<string, TaskRow>();
     w = ticketsWorld(db);
     const runnerFor = w.stubs.runnerFor;
-    const spied = new Pipeline(db, (stage) => async (context) => (seen.set(stage, context.task), runnerFor(stage)(context)), { inline: true, policies: { for: async () => DEFAULT_POLICY }, hasConfig: () => true, ...w.stores.pipelineOptions });
+    const spied = new TestPipeline(db, (stage) => async (context) => (seen.set(stage, context.task), runnerFor(stage)(context)), { inline: true, policies: { for: async () => DEFAULT_POLICY }, hasConfig: () => true, ...w.stores.pipelineOptions });
     const recipe = (await w.call("POST", "/planner/recipe", { name: "own", start: "Do {{task.title}}", model: "claude:opus" }, w.key())).body;
     const t = await w.ticket({ recipeId: recipe.id });
     await take(t.id);

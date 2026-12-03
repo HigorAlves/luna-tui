@@ -11,6 +11,8 @@ import type { CheckSpec, CoverageSummary, Ledger, RunSummary } from "@hardness/c
 
 import type { Config } from "../config.ts";
 import { machineCredentials, removeStaleCodexTemps } from "@hardness/adapters/credentials";
+import { GIT } from "@hardness/application/shared";
+import { Container } from "../container.ts";
 import type { Credentials } from "@hardness/application/shared";
 import { HOST_GIT } from "@hardness/domain/shared";
 import { EvidenceStore } from "@hardness/application/evidence";
@@ -651,7 +653,7 @@ export async function buildRealStages(
       ...(graphs ? { graph: graphs.graph, graphReady } : {}),
     }),
     // Setup reads the repo checkout itself (no worktree yet) and proves what it proposes in the image.
-    setup: setupRunner({ runPack: (context) => runAgent(deps, context, "setup", { checkout: true }), exec: checksExec, rig: proofRig, machinePolicy: config.sandboxPolicy, stateDir: config.stateDir }),
+    setup: setupRunner({ git: Container.get(GIT), runPack: (context) => runAgent(deps, context, "setup", { checkout: true }), exec: checksExec, rig: proofRig, machinePolicy: config.sandboxPolicy, stateDir: config.stateDir }),
     // ci_watch polls the PR's checks on the host and only calls its pack when one is red.
     ci_watch: ciWatchRunner({
       github,

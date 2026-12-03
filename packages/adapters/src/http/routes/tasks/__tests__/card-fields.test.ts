@@ -1,4 +1,5 @@
 // `POST /tasks` stores what the entry contract carries and `GET /tasks/:id` returns it; a row from before reads as one source.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -21,7 +22,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
 });
 
 const app = () => createApp({ db, pipeline, bus: new Bus() });

@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { DEFAULT_MACHINE_POLICY, type MachinePolicy } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -20,7 +21,7 @@ afterAll(async () => {
 });
 
 const health = async (problems?: () => Promise<string[]> | string[], sandboxPolicy?: MachinePolicy, tracing?: () => TracingStatus) => {
-  const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, maxConcurrentTasks: 2 });
+  const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, maxConcurrentTasks: 2 });
   const response = await createApp({ db, pipeline, bus: new Bus(), ...(problems ? { problems } : {}), ...(sandboxPolicy ? { sandboxPolicy } : {}), ...(tracing ? { tracing } : {}) }).request("/health");
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 };
@@ -59,7 +60,7 @@ describe("GET /health", () => {
 
   it("shows notes beside a 200, and has no field for them when there are none", async () => {
     const ask = async (notes: string[]) => {
-      const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+      const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
       const response = await createApp({ db, pipeline, bus: new Bus(), problems: () => [], notes: () => notes }).request("/health");
       return { status: response.status, body: await response.json() };
     };
@@ -69,7 +70,7 @@ describe("GET /health", () => {
 
   it("shows the database's identity and the version, on a 200 and on a 503, and goes on without the identity", async () => {
     const ask = async (about: () => Promise<{ instanceId?: string; version: string }>, problems: string[] = []) => {
-      const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+      const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
       const response = await createApp({ db, pipeline, bus: new Bus(), about, problems: () => problems }).request("/health");
       return { status: response.status, body: await response.json() };
     };

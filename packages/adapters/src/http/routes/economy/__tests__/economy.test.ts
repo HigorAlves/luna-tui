@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { type EconomyConfig, type EconomyStatus, type Metrics, type PackId } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -13,7 +14,7 @@ let db: DataSource;
 let pipeline: Pipeline;
 beforeAll(async () => {
   db = await freshTestDatabase();
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, maxConcurrentTasks: 2 });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, maxConcurrentTasks: 2 });
 });
 afterAll(async () => {
   await db.destroy();

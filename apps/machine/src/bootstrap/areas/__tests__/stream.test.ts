@@ -1,5 +1,6 @@
 // The stream's area mounted on the real app over a real database: an artifact's href answers its bytes, behind
 // the token; a run's log pages; and the area's loops start and stop, more than once.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,7 +38,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.query("truncate tasks, task_tombstones cascade");
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true });
   bus = new Bus();
 });
 

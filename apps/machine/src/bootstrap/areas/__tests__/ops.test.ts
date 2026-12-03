@@ -1,4 +1,5 @@
 // The ops area over a real database: the floor as the routes say it, and the jobs over the real routes, with the runs and the writers faked.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,7 +41,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks, task_tombstones, jobs cascade");
   bus = new Bus();
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, maxConcurrentTasks: 3 });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, maxConcurrentTasks: 3 });
 });
 
 const status: EconomyStatus = { envelopes: {}, guard: [], cost: { exec: 5, overhead: 1, overheadShare: 0.1, overheadUnpriced: 0 } };

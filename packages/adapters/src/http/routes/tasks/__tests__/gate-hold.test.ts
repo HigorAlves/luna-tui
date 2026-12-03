@@ -1,4 +1,5 @@
 // `POST /tasks/:id/gate/hold`: a person asks the open escalated gate to wait, or to go back to the clock.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
@@ -22,7 +23,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
-  pipeline = new Pipeline(db, (stage) => (stage === "implementing" ? async () => ({ outcome: "escalated" as const, detail: { escalation: "flaky_tests", reason: "a test failed once" } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => ({ outcome: "escalated" as const, detail: { escalation: "flaky_tests", reason: "a test failed once" } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 const post = async (id: string, body: unknown) => {

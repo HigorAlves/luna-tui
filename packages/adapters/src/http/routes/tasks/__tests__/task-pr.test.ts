@@ -1,4 +1,5 @@
 // The detail holds only what the machine knows of a task's pull request and calls no GitHub; `GET /tasks/:id/pr` reads it live, lightly and within a time.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { PrDetail, PrFacts } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -35,7 +36,7 @@ function spyDesk(light: PrDeskPort["light"]) {
 }
 
 async function world(desk: PrDeskPort | undefined) {
-  const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true });
+  const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true });
   const app = createApp({ db, pipeline, bus: new Bus(), ...(desk ? { prDesk: desk } : {}) });
   const task = await pipeline.createTask({ title: "Fix the cart", description: "", criteria: [], repoPath: null, source: { kind: "luna", by: "person" }, repo: "github.com/acme/app", branch: "luna/14" } as never);
   const json = async (path: string) => (await (await app.request(path)).json()) as Record<string, any>;
@@ -83,7 +84,7 @@ describe("GET /tasks/:id/pr", () => {
   });
 
   it("is 404 for a task that is not there", async () => {
-    const app = createApp({ db, pipeline: new Pipeline(db, new StubStages().runnerFor, { inline: true }), bus: new Bus() });
+    const app = createApp({ db, pipeline: new TestPipeline(db, new StubStages().runnerFor, { inline: true }), bus: new Bus() });
     expect((await app.request("/tasks/11111111-1111-4111-8111-111111111111/pr")).status).toBe(404);
   });
 });

@@ -4,7 +4,7 @@ import { type CanonicalTicket, SCORING_DEFAULTS, FACTORY_DEFAULTS } from "@hardn
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PgTicketStore } from "@hardness/adapters/persistence";
+import { PgTicketStore } from "@hardness/testing/adapters/persistence";
 import { freshTestDatabase } from "@hardness/testing/database";
 import type { AssessAnswer } from "@hardness/domain/tickets";
 import { TicketMachine, TicketNotFound, TicketRefusal, parseTicketKey, splitTargetOf, ticketSource } from "../ticket-machine.ts";
