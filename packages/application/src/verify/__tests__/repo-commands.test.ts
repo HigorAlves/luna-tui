@@ -1,3 +1,4 @@
+import { fsPort } from "@hardness/testing/adapters/fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,7 +28,7 @@ describe("readRepoCommands", () => {
     await write("scripts/cycle-inventory.mts", "export {}");
     await write("scripts/deploy/release.sh", "echo");
     await write("scripts/README.md", "not a script");
-    const commands = await readRepoCommands(repo, ["yarn turbo run check-types"]);
+    const commands = await readRepoCommands(fsPort, repo, ["yarn turbo run check-types"]);
     expect(commands).toEqual(expect.arrayContaining(["yarn lint", "yarn workspace @discover/domain check-types", "yarn tsx scripts/cycle-inventory.mts", "bash scripts/deploy/release.sh", "test:unit", "yarn turbo run check-types"]));
     expect(commands.some((c) => c.includes("README"))).toBe(false);
     expect(commands.some((c) => c.includes("@discover/api build"))).toBe(true);
@@ -38,12 +39,12 @@ describe("readRepoCommands", () => {
     await write("pnpm-workspace.yaml", "packages:\n  - 'apps/*'\n  - \"packages/contracts\"\n");
     await write("apps/site/package.json", JSON.stringify({ name: "site", scripts: { build: "next build" } }));
     await write("packages/contracts/package.json", JSON.stringify({ name: "@hardness/contracts", scripts: { typecheck: "tsc" } }));
-    expect(await readRepoCommands(repo, [])).toEqual(expect.arrayContaining(["pnpm --filter site build", "pnpm --filter @hardness/contracts typecheck"]));
+    expect(await readRepoCommands(fsPort, repo, [])).toEqual(expect.arrayContaining(["pnpm --filter site build", "pnpm --filter @hardness/contracts typecheck"]));
     const flat = await mkdtemp(join(tmpdir(), "repo-commands-flat-"));
     await writeFile(join(flat, "package.json"), JSON.stringify({ scripts: {} }));
     await mkdir(join(flat, "web"));
     await writeFile(join(flat, "web", "package.json"), JSON.stringify({ name: "web", scripts: { build: "vite build" } }));
-    expect(await readRepoCommands(flat, [])).toContain("pnpm --filter web build");
+    expect(await readRepoCommands(fsPort, flat, [])).toContain("pnpm --filter web build");
     await rm(flat, { recursive: true, force: true });
   });
 
@@ -56,7 +57,7 @@ describe("readRepoCommands", () => {
     await symlink(outside, join(repo, "apps", "evil"));
     await mkdir(join(repo, "scripts"), { recursive: true });
     await symlink(join(outside, "steal.mts"), join(repo, "scripts", "steal.mts"));
-    const commands = await readRepoCommands(repo, []);
+    const commands = await readRepoCommands(fsPort, repo, []);
     expect(commands.some((c) => c.includes("evil") || c.includes("steal"))).toBe(false);
     await rm(outside, { recursive: true, force: true });
   });

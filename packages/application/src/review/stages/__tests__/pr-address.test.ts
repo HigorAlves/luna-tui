@@ -1,4 +1,5 @@
-import { at } from "@hardness/adapters/git";
+import { at, gitPort } from "@hardness/testing/adapters/git";
+import { processPort } from "@hardness/testing/adapters/process";
 import { HOST_GIT } from "@hardness/domain/shared";
 import { describe, expect, it } from "vitest";
 
@@ -76,7 +77,7 @@ describe("addressing: the same answering round as the ship watch", () => {
     const packs: Array<[string, unknown]> = [];
     const runPack = async (pack: string, _c: StageContext, extra: unknown): Promise<StageResult> => (packs.push([pack, extra]), { outcome: "pass", detail: { answer: { kind: "done", summary: "answered", replies } } });
     const settled = over.settled ? async (input: { thread: { id: string } }) => over.settled!(input.thread.id) : undefined;
-    const deps = { github, loop: { decide: null, runPack, exec, ...(settled ? { settled: settled as never } : {}) }, policies: { for: async () => ({ decisions: {} }) }, evidence: { load: async () => null } };
+    const deps = { git: gitPort, process: processPort, github, loop: { decide: null, runPack, exec, ...(settled ? { settled: settled as never } : {}) }, policies: { for: async () => ({ decisions: {} }) }, evidence: { load: async () => null } };
     return { run: () => prAddressRunner(deps as never)(context()), github, packs };
   }
 

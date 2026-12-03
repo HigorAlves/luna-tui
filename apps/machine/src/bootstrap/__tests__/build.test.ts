@@ -1,5 +1,8 @@
 // The real machine, built from its config over the test database and started, with nothing listening and nothing outside reached: the three services are
 // a fake fetch, agents are off, and no program is on the path.
+import { gitPort } from "@hardness/testing/adapters/git";
+import { processPort } from "@hardness/testing/adapters/process";
+import { freezePort } from "@hardness/testing/adapters/freeze";
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -493,7 +496,7 @@ describe("a card and the switches", () => {
   }
   /** The machine's CI watch over its own GitHub port and fence, as `stages.ts` builds it (agents are off here, so it is a stub otherwise). */
   const watchCi = (m: Awaited<ReturnType<typeof machine>>["m"]) =>
-    void (m.real.ci_watch = ciWatchRunner({ github: m.github, ...githubWatchOf(m), slugOf: async () => "acme/web", parentRef: async () => null, pollMs: 5, graceMs: 0, runPack: async () => ({ outcome: "fail" }) }));
+    void (m.real.ci_watch = ciWatchRunner({ git: gitPort, process: processPort, github: m.github, ...githubWatchOf(m), slugOf: async () => "acme/web", parentRef: async () => null, pollMs: 5, graceMs: 0, runPack: async () => ({ outcome: "fail" }) }));
   const off = (m: Awaited<ReturnType<typeof machine>>["m"], call: Awaited<ReturnType<typeof machine>>["call"], area: "github" | "tickets", enabled = false) => call("PATCH", `/settings/${area}`, { enabled }, { "if-match": String(m.settings.get(area).rev) });
   const notes = async (m: Awaited<ReturnType<typeof machine>>["m"], id: string) => (await m.pipeline.events(id)).filter((e) => e.kind === "stage.note").map((e) => String(e.payload.note));
 
@@ -525,7 +528,7 @@ describe("a card and the switches", () => {
   it("at shipping that has no account says why on itself, at each try, and goes on once there is one", async () => {
     const { m, call, calls } = await machine({ GITHUB_TOKEN: OLD });
     expect((await call("DELETE", "/settings/credentials/env-github")).status).toBe(204);
-    const monitor = shipMonitor({ github: m.github, ...githubWatchOf(m), stateDir: m.config.stateDir, policies: m.policies, evidence: { load: async () => null, save: async () => {}, publish: async () => ({ published: false }) } as never, pollMs: 5 });
+    const monitor = shipMonitor({ git: gitPort, process: processPort, freezePort, github: m.github, ...githubWatchOf(m), stateDir: m.config.stateDir, policies: m.policies, evidence: { load: async () => null, save: async () => {}, publish: async () => ({ published: false }) } as never, pollMs: 5 });
     m.real.shipping = (context) => monitor(context, { slug: "acme/web", number: 7, url: "https://github.com/acme/web/pull/7" });
     const id = await cardAt(m, "shipping");
     await m.pipeline.budgetsChanged();

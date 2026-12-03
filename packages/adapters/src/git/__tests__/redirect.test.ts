@@ -1,4 +1,5 @@
 // A repository that was renamed or transferred: git must not go where it moved to, with a push or with its account's token.
+import { gitPort } from "@adapters/git/index.ts";
 import { mkdtempSync } from "node:fs";
 import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -51,7 +52,7 @@ describe("git on the host", () => {
 
 describe("a push that is answered with a redirect", () => {
   it.each(["fatal: unable to access 'https://github.com/o/a.git/': The requested URL returned error: 301", "fatal: unable to update url base from redirection:\n  asked for: https://github.com/o/a.git/info/refs"])("is a repository that moved, as the environment's: %j", async (stderr) => {
-    const error = await pushBranch(async () => ({ code: 128, stdout: "", stderr }), "feat/x", "/wt");
+    const error = await pushBranch(gitPort, async () => ({ code: 128, stdout: "", stderr }), "feat/x", "/wt");
     expect(error).toMatch(/repository moved/);
     expect(pushFailure(error!)).toMatchObject({ detail: { escalation: "env_broken", envBroken: true, error } });
   });

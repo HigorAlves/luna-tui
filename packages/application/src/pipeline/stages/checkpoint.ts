@@ -3,12 +3,14 @@
 // never fails the stage. Each push that lands is a `build.checkpoint` row: the sha and what it follows (`red` or `green`).
 import { PUSH_BACKOFF_MS, retryWithBackoff } from "@hardness/domain/pipeline";
 import { safe } from "@hardness/domain/shared";
+import type { GitPort } from "@application/shared/ports/git.ts";
 import { type ExecFn, notTheCards, pushCheckpoint } from "@application/ship/stages/deliver.ts";
 
 /** A checkpoint push that takes longer than this is given up (the final Deliver push is authoritative). */
 export const PUSH_TIMEOUT_MS = 60_000;
 
 export interface CheckpointOptions {
+  git: Pick<GitPort, "at" | "pushRemote">;
   exec: ExecFn;
   branch: string;
   cwd: string;
@@ -33,7 +35,7 @@ export async function checkpointPush(options: CheckpointOptions): Promise<string
     async () => {
       // A try after one that was not the card's to fix (no account chosen, a repository that moved) would be refused the same: none is made.
       if (refused) return null;
-      const said = await pushCheckpoint(options.exec, options.branch, options.cwd, { timeoutMs: PUSH_TIMEOUT_MS, ...(options.signal ? { signal: options.signal } : {}) }).catch((e: Error) => e.message);
+      const said = await pushCheckpoint(options.git, options.exec, options.branch, options.cwd, { timeoutMs: PUSH_TIMEOUT_MS, ...(options.signal ? { signal: options.signal } : {}) }).catch((e: Error) => e.message);
       if (said !== null && notTheCards(said)) {
         refused = true;
         lastRefusal = said;

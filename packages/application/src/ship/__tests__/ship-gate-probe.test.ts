@@ -1,3 +1,5 @@
+import { gitPort } from "@hardness/testing/adapters/git";
+import { freezePort } from "@hardness/testing/adapters/freeze";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,7 +27,7 @@ async function probeWith(github: Parameters<typeof fakeGitHub>[0], withCursor = 
   const stateDir = await mkdtemp(join(tmpdir(), "probe-"));
   if (withCursor) await saveCursor(stateDir, "t1", emptyCursor({ slug: "a/b", number: 3 }));
   const gh = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: false }), prReviews: async () => [], prFiles: async () => [], fileAtRef: async () => null, prHeadSha: async () => HEAD, prMerged: async () => open, prFacts: async () => node() as never, ...github });
-  return shipGateProbe({ github: gh, policies: { for: async () => DEFAULT_POLICY }, evidence: { load: async () => pack as never }, stateDir, ...(stack ? { stack } : {}) });
+  return shipGateProbe({ git: gitPort, freezePort, github: gh, policies: { for: async () => DEFAULT_POLICY }, evidence: { load: async () => pack as never }, stateDir, ...(stack ? { stack } : {}) });
 }
 
 describe("shipGateProbe", () => {

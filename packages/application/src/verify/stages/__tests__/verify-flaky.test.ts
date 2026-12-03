@@ -1,4 +1,6 @@
 // A failure in test files the change does not touch is not Build's to fix: those files run again, alone, up to twice before anyone is blamed.
+import { fsPort } from "@hardness/testing/adapters/fs";
+import { gitPort } from "@hardness/testing/adapters/git";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,7 +21,7 @@ function rig(opts: { changed: string[] | null; again: ExecResult[]; base?: ExecR
   let reruns = 0;
   const onBase: string[] = [];
   const clone = vi.fn(async () => ({ path: "/base-clone" }));
-  const runner = verifyRunner({
+  const runner = verifyRunner({ git: gitPort, fs: fsPort,
     exec: async (_c, args, options) => {
       const script = args[args.length - 1]!;
       if (options.cwd === "/base-clone") return (onBase.push(script), opts.base ?? ok);

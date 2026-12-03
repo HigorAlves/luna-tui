@@ -1,5 +1,6 @@
 // A stacked card's workspace (wave 15, slice 7): cut at its parent's tip fetched from origin, diffs of its own change,
 // rebased and unstacked only through the machine's repository. Real git, a bare remote as origin.
+import { gitPort } from "@adapters/git/index.ts";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -462,8 +463,8 @@ describe("what of a card's change the default branch already holds", () => {
     mainMoves(s, "same.txt", "x\n");
     mainMoves(s, "differs.txt", "theirs\n");
     wgit(workspace.path, "fetch", "-q", "origin", "main");
-    expect(await landedOnBase(exec, workspace.path, "refs/remotes/origin/main")).toEqual({ landed: ["same.txt"], remaining: ["differs.txt"] });
-    expect(await landedOnBase(exec, workspace.path, "refs/remotes/origin/nope")).toBeNull();
+    expect(await landedOnBase(gitPort, exec, workspace.path, "refs/remotes/origin/main")).toEqual({ landed: ["same.txt"], remaining: ["differs.txt"] });
+    expect(await landedOnBase(gitPort, exec, workspace.path, "refs/remotes/origin/nope")).toBeNull();
   });
 });
 

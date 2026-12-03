@@ -1,3 +1,4 @@
+import { gitPort } from "@hardness/testing/adapters/git";
 import type { EvidencePack } from "@hardness/contracts";
 import { describe, expect, it, vi } from "vitest";
 
@@ -19,7 +20,7 @@ function setup(github: ReturnType<typeof fakeGitHub>) {
     approvals: [],
     signal: new AbortController().signal,
   } as StageContext;
-  return { run: shipWatchRunner({ exec, github, slugOf: async () => "a/b" }), context, exec };
+  return { run: shipWatchRunner({ git: gitPort, exec, github, slugOf: async () => "a/b" }), context, exec };
 }
 const pr = (isDraft: boolean) => ({ url: "https://x/pull/3", number: 3, isDraft });
 
@@ -70,7 +71,7 @@ describe("shipping with a monitor", () => {
     const evidence = { load: async () => completePack, save: async () => {}, publish, store: { dirFor: () => "/e" } };
     const monitor = over.monitor ?? vi.fn(async () => ({ outcome: "pass" as const, detail: { merged: { sha: "m1", at: null, by: "machine" }, prUrl: "https://x/pull/3", number: 3 } }));
     const context = { task: { id: "t1", title: "feat", description: "d", criteria: [], branch: "hardness/t1", worktreePath: "/wt", repoPath: "/repo", source: null } as unknown as TaskRow, stage: "awaiting_ship", attempt: 1, runId: "r1", approvals: [], signal: new AbortController().signal } as StageContext;
-    const run = shipWatchRunner({ exec: vi.fn(async () => ok()), github, slugOf: async () => "a/b", evidence, headCommit: async () => HEAD, monitor, stateDir });
+    const run = shipWatchRunner({ git: gitPort, exec: vi.fn(async () => ok()), github, slugOf: async () => "a/b", evidence, headCommit: async () => HEAD, monitor, stateDir });
     return { run, context, publish, github, monitor: monitor as ReturnType<typeof vi.fn>, stateDir };
   };
 
@@ -114,7 +115,7 @@ describe("shipping after a restart", () => {
     const exec = vi.fn(async () => ok());
     const monitor = vi.fn(async () => ({ outcome: "pass" as const, detail: { merged: { sha: "m2", at: null, by: "person" }, prUrl: "u", number: 3 } }));
     const context = { task: { id: "t1", title: "feat", description: "d", criteria: [], branch: "hardness/t1", worktreePath: "/wt", repoPath: "/repo", source: null } as unknown as TaskRow, stage: "awaiting_ship", attempt: 2, runId: "r2", approvals: [], signal: new AbortController().signal } as StageContext;
-    const run = shipWatchRunner({ exec, github, slugOf: async () => "a/b", headCommit: async () => HEAD, monitor, stateDir, stack: { facts: async () => null, defaultBranch: async () => "main" } });
+    const run = shipWatchRunner({ git: gitPort, exec, github, slugOf: async () => "a/b", headCommit: async () => HEAD, monitor, stateDir, stack: { facts: async () => null, defaultBranch: async () => "main" } });
     return { run, context, exec, github, monitor };
   };
 
@@ -178,7 +179,7 @@ describe("shipping with an Evidence Pack", () => {
     };
     const exec = vi.fn(async () => ok());
     const context = { task: { id: "t1", title: "feat", description: "d", criteria: [], branch: "hardness/t1", worktreePath: "/wt", repoPath: "/repo", source: null } as unknown as TaskRow, stage: "awaiting_ship", attempt: 1, runId: "r1", approvals: [], signal: new AbortController().signal } as StageContext;
-    return { run: shipWatchRunner({ exec, github, slugOf: async () => "a/b", evidence, headCommit }), context, evidence, saved, published };
+    return { run: shipWatchRunner({ git: gitPort, exec, github, slugOf: async () => "a/b", evidence, headCommit }), context, evidence, saved, published };
   }
 
   it("publishes a complete pack whose commit is the PR head, saves it with the asset urls, then marks the PR ready", async () => {

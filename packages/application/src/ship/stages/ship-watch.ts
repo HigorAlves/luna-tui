@@ -6,7 +6,6 @@
 import { githubFailure } from "./github-stop.ts";
 import type { EvidencePack } from "@hardness/contracts";
 
-import { headCommit as worktreeHead, originSlugOf } from "@hardness/adapters/git";
 import { packComplete, repairPack } from "@hardness/domain/evidence";
 import { pathExistsSync } from "@application/evidence/file-exists.ts";
 import { type PublishEvidence, publishAndReady } from "@application/evidence/evidence-publish.ts";
@@ -34,8 +33,8 @@ export interface ShipDeps extends DeliverDeps, Pick<ShipMonitorDeps, "stack"> {
 }
 
 export function shipWatchRunner(deps: ShipDeps): StageRunner {
-  const slugOf = deps.slugOf ?? originSlugOf;
-  const headOf = deps.headCommit ?? worktreeHead;
+  const slugOf = deps.slugOf ?? deps.git.originSlugOf;
+  const headOf = deps.headCommit ?? deps.git.headCommit;
   /** The pack's turn at the gate: nothing to do (no pack), a stop (the head moved, the pack is incomplete), or what was published. */
   const evidencePhase = async (slug: string, number: number, taskId: string, worktreePath: string, repoPath: string | null, approved: boolean, draft: boolean): Promise<{ stop: StageResult } | { published: Record<string, unknown>; readied?: boolean; note?: string } | { none: true }> => {
     const evidence = deps.evidence;
@@ -99,7 +98,7 @@ export function shipWatchRunner(deps: ShipDeps): StageRunner {
     const head = cursor?.published ? (await headOf(cwd)).trim() : null;
     const already = head !== null && cursor?.published?.sha === head;
     if (!(resumed && already)) {
-      const pushError = await pushBranch(deps.exec, task.branch, cwd);
+      const pushError = await pushBranch(deps.git, deps.exec, task.branch, cwd);
       if (pushError) return pushFailure(pushError);
     }
     const slug = resumed?.slug ?? (await slugOf(cwd));

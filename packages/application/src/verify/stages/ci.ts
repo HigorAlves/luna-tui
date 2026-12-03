@@ -8,11 +8,9 @@ import { onePassOf } from "@application/github/routed-github.ts";
 import { TrackedPass } from "@application/ship/tracked-pass.ts";
 import type { CiContext, DecisionOverrides, Finding } from "@hardness/contracts";
 
-import { at } from "@hardness/adapters/git";
-import { originSlugOf, rebaseOntoDefault, stackOf } from "@hardness/adapters/git";
-import { type GitExec as GitExec, type RebaseResult } from "@application/shared/ports/git.ts";
+import { type GitExec as GitExec, type GitPort, type RebaseResult } from "@application/shared/ports/git.ts";
 import { HOST_GIT, isBranchName } from "@hardness/domain/shared";
-import { exec } from "@hardness/adapters/process";
+import type { ProcessPort } from "@application/shared/ports/process.ts";
 import { FAILED_CHECK_STATES, PENDING_CHECK_STATES } from "@hardness/domain/verify";
 import { redact } from "@hardness/domain/shared";
 import { safe } from "@hardness/domain/shared";
@@ -43,6 +41,10 @@ const BOT_COMMENTS = 2;
 const BOT_COMMENT_CHARS = 4_000;
 
 export interface CiDeps {
+  /** Host git: the machine repository's pins, the push, the stack helpers, the origin slug. */
+  git: GitPort;
+  /** Runs commands on the host (the default of `exec`). */
+  process: Pick<ProcessPort, "exec">;
   github: GitHub;
   /** Renewed when the account changes: the watch does nothing more with what it read, and begins again. Absent, its own. */
   fence?: Fence;
@@ -78,8 +80,8 @@ export interface CiDeps {
 const PENDING = PENDING_CHECK_STATES;
 const FAILED = FAILED_CHECK_STATES;
 
-const parentOf = async (cwd: string): Promise<string | null> => {
-  const parent = await exec("git", [...HOST_GIT, ...at(cwd), "rev-parse", "--verify", "-q", "HEAD~1"]).catch(() => null);
+const parentOf = (host: Pick<GitPort, "at">, exec: ProcessPort["exec"]) => async (cwd: string): Promise<string | null> => {
+  const parent = await exec("git", [...HOST_GIT, ...host.at(cwd), "rev-parse", "--verify", "-q", "HEAD~1"]).catch(() => null);
   return parent && parent.code === 0 && parent.stdout.trim() ? parent.stdout.trim() : null;
 };
 
@@ -197,10 +199,10 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
   const pollMs = deps.pollMs ?? 30_000;
   const maxWaitMs = deps.maxWaitMs ?? 45 * MINUTE;
   const sleep = deps.sleep ?? defaultSleep;
-  const slugOf = deps.slugOf ?? originSlugOf;
-  const parentRef = deps.parentRef ?? parentOf;
+  const slugOf = deps.slugOf ?? deps.git.originSlugOf;
+  const parentRef = deps.parentRef ?? parentOf(deps.git, deps.process.exec);
   const graceMs = deps.graceMs ?? NEW_RUN_GRACE_MS;
-  const hostGit: GitExec = deps.exec ?? exec;
+  const hostGit: GitExec = deps.exec ?? deps.process.exec;
   const fence = deps.fence ?? new Fence();
 
   /** The watch itself. `carried` collects the events of a follow-up PR it opened on the way, for the stage's final result. */
@@ -225,7 +227,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       const shipped = await alreadyMerged(github, slug, context.recordedPrs, () => github.defaultBranch(slug), {
         branch,
         followUp: async (merged) => {
-          const followed = await followUpAfterMerge({ exec: run, github: github, ...(resolveConflicts ? { resolveConflicts } : {}) }, context, slug, merged);
+          const followed = await followUpAfterMerge({ git: deps.git, exec: run, github: github, ...(resolveConflicts ? { resolveConflicts } : {}) }, context, slug, merged);
           if (followed?.outcome === "pass") {
             opened = true;
             soFar.followed = true;
@@ -237,7 +239,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
       if (shipped && !opened) return shipped;
     }
     // The default branch is GitHub's answer for the slug (as in Deliver), never the branch the user's checkout is on; the parent wins the files the card's plan does not touch.
-    const rebase = deps.rebase ?? ((r: GitExec, worktree: string, repo: string) => rebaseOntoDefault(r, worktree, repo, () => github.defaultBranch(slug).catch(() => null), parentWinsFor(context)));
+    const rebase = deps.rebase ?? ((r: GitExec, worktree: string, repo: string) => deps.git.rebaseOntoDefault(r, worktree, repo, () => github.defaultBranch(slug).catch(() => null), parentWinsFor(context)));
 
     /** The check names the commit before HEAD had: after a fix is pushed, the new head must
      *  show them again before "nothing pending, nothing red" means anything. */
@@ -346,9 +348,9 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
     const mergeInstead = async (): Promise<"merged" | { failed: string } | null> => {
       if (!resolveConflicts) return null;
       const pr = await github.findPr(slug, branch).catch(() => null);
-      const baseName = (await stackOf(task.worktreePath!)).branch ?? (await github.defaultBranch(slug).catch(() => null));
+      const baseName = (await deps.git.stackOf(task.worktreePath!)).branch ?? (await github.defaultBranch(slug).catch(() => null));
       if (!pr || !baseName || !isBranchName(baseName)) return null;
-      const tip = (await run("git", [...HOST_GIT, ...at(task.worktreePath!), "rev-parse", "--verify", `refs/remotes/origin/${baseName}^{commit}`])).stdout.trim();
+      const tip = (await run("git", [...HOST_GIT, ...deps.git.at(task.worktreePath!), "rev-parse", "--verify", `refs/remotes/origin/${baseName}^{commit}`])).stdout.trim();
       if (!/^[0-9a-f]{40,64}$/.test(tip)) return null;
       const merged = await resolveConflicts(context, { slug, number: pr.number, base: { sha: tip, name: baseName }, label: "ci", pack: null });
       return merged.ok ? "merged" : { failed: String(merged.result.detail?.reason ?? merged.result.detail?.error ?? "the merge did not land") };
@@ -357,7 +359,7 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
     const rebaseAndWatch = async (): Promise<StageResult | null> => {
       const repoPath = task.repoPath ?? task.worktreePath!;
       // The head the branch was pushed at: the lease for the forced push, and where the branch goes back to if that push fails.
-      const before = await headSha(run, task.worktreePath!);
+      const before = await headSha(deps.git, run, task.worktreePath!);
       const result = await rebase(run, task.worktreePath!, repoPath);
       let landed = false;
       if (!result.ok) {
@@ -368,10 +370,10 @@ export function ciWatchRunner(deps: CiDeps): StageRunner {
         landed = true;
       }
       // A merge the round landed is already pushed (never forced) and descends from the PR's head.
-      const pushError = landed ? null : await pushBranch(run, branch, task.worktreePath!, { force: true, ...(before ? { lease: before } : {}) });
+      const pushError = landed ? null : await pushBranch(deps.git, run, branch, task.worktreePath!, { force: true, ...(before ? { lease: before } : {}) });
       if (pushError) {
         // Left rewritten, the branch would be refused as a non-fast-forward by every later push.
-        if (before) await restoreHead(run, task.worktreePath!, before);
+        if (before) await restoreHead(deps.git, run, task.worktreePath!, before);
         return pushFailure(pushError);
       }
       rebased = true;

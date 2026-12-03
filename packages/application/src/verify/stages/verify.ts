@@ -9,10 +9,10 @@ import { secondOpinionNote, secondOpinionOf } from "@hardness/domain/verify";
 import { alsoOnBase, failingLinesOnlyIn } from "./sweep-baseline.ts";
 import { rerunFailingFiles } from "./flaky-rerun.ts";
 import { seconds } from "./sweep.ts";
-import { baseAnswerStore } from "@hardness/adapters/fs";
+import type { FsPort } from "@application/shared/ports/fs.ts";
+import type { GitPort } from "@application/shared/ports/git.ts";
 import { BASE_OUTPUT_CAP, type BaseAnswer, type BaseAnswerCache, baseAnswerKey, isSteadyCheck, stillFresh } from "@hardness/domain/verify";
 
-import { branchBase, branchDiffStat, changedPaths as hostChangedPaths, diffText, gitIdentity as hostGitIdentity, headCommit } from "@hardness/adapters/git";
 import { type Early, STEADY_GRACE_MS, type SteadyRun, startSteady } from "./verify-steady.ts";
 import { RepoImageError } from "@application/sandbox/repo-images.ts";
 import { EgressUnsupportedError } from "@application/shared/ports/sandbox.ts";
@@ -49,6 +49,10 @@ const TAIL_LINES = 60;
 const CHECK_NAMES = ["test", "lint", "typecheck"] as const;
 
 export interface VerifyDeps {
+  /** Host git: the branch's base, diff and changed files, the repo's identity, the head. */
+  git: Pick<GitPort, "branchBase" | "branchDiffStat" | "changedPaths" | "diffText" | "gitIdentity" | "headCommit">;
+  /** The machine's disk: where the base answers are kept. */
+  fs: Pick<FsPort, "baseAnswerStore">;
   /** Runs a check command in the runner image; null when there is no sandbox, and then no check runs: the repository's commands never run on the host. */
   exec: SessionExec<(
     command: string,
@@ -155,10 +159,10 @@ async function readBounded(path: string, maxBytes: number): Promise<string | nul
 }
 
 /** The default diff: the branch's changes since it forked from the repo's HEAD. */
-async function branchDiff(worktreePath: string, repoPath: string): Promise<string | null> {
-  const base = await branchBase(worktreePath, repoPath);
-  return base ? diffText(worktreePath, base, "HEAD") : null;
-}
+const branchDiff = (host: Pick<GitPort, "branchBase" | "diffText">) => async (worktreePath: string, repoPath: string): Promise<string | null> => {
+  const base = await host.branchBase(worktreePath, repoPath);
+  return base ? host.diffText(worktreePath, base, "HEAD") : null;
+};
 
 /** A path under the worktree, or null when it climbs out of it (by `..` or by a symlink), or cannot be resolved: closed, never lexical. */
 async function pathUnder(worktree: string, relative: string): Promise<string | null> {
@@ -210,11 +214,11 @@ function escalationOf(error: unknown): StageResult | null {
 
 export function verifyRunner(deps: VerifyDeps): StageRunner {
   const detect = deps.detect ?? detectChecksOnDisk;
-  const resolveIdentity = deps.gitIdentity ?? hostGitIdentity;
+  const resolveIdentity = deps.gitIdentity ?? deps.git.gitIdentity;
   const repoPolicy: NonNullable<VerifyDeps["policy"]> = deps.policy ?? (async () => ({ checks: null, services: {} }));
-  const changed = deps.changedPaths ?? hostChangedPaths;
-  const diffSince = deps.diffSince ?? branchDiff;
-  const diffStat = deps.diffStat ?? branchDiffStat;
+  const changed = deps.changedPaths ?? deps.git.changedPaths;
+  const diffSince = deps.diffSince ?? branchDiff(deps.git);
+  const diffStat = deps.diffStat ?? deps.git.branchDiffStat;
   /** The files the graph says depend on the change; empty without a graph or a readable one. */
   const radiusOf = async (repoPath: string, changedFiles: string[] | null): Promise<string[]> => {
     const dir = changedFiles && deps.graph?.currentDir(repoPath);
@@ -417,7 +421,7 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       steady.go();
       const done = await steady.result();
       if (signal.aborted) return aborted();
-      const head = await (deps.headOf ?? headCommit)(cwd).catch(() => null);
+      const head = await (deps.headOf ?? deps.git.headCommit)(cwd).catch(() => null);
       if (done && head && head === done.commit) reuse = done.early;
       else if (done && head && done.commit === state.freshCommit) cardsOwn = done.early;
     }
@@ -590,10 +594,10 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     }
     failed = failed.filter((r) => !flaky.some((f) => f.name === r.name));
     if (failed.length > 0 && baseline && task.repoPath && task.branch) {
-      const base = await (baseline.base ?? branchBase)(cwd, task.repoPath).catch(() => null);
+      const base = await (baseline.base ?? deps.git.branchBase)(cwd, task.repoPath).catch(() => null);
       if (base && SHA.test(base)) {
         baseSha = base;
-        const cache: BaseAnswerCache = baseline.cache ?? baseAnswerStore(deps.stateDir).forRepo(task.repoPath);
+        const cache: BaseAnswerCache = baseline.cache ?? deps.fs.baseAnswerStore(deps.stateDir).forRepo(task.repoPath);
         {
           const also = baseline.also ? await baseline.also().catch(() => null) : null;
           const commits = [base, ...(also && SHA.test(also) && also !== base ? [also] : [])];

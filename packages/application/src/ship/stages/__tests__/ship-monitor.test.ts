@@ -1,3 +1,6 @@
+import { freezePort } from "@hardness/testing/adapters/freeze";
+import { processPort } from "@hardness/testing/adapters/process";
+import { gitPort } from "@hardness/testing/adapters/git";
 import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -78,6 +81,9 @@ function setup(
   const notes: string[] = [];
   const emitted: Array<[string, Record<string, unknown>]> = [];
   const deps: ShipMonitorDeps = {
+    git: gitPort,
+    process: processPort,
+    freezePort,
     github,
     policies: { for: async () => policyWith(over.policy) },
     evidence: { load: async () => (over.pack === undefined ? pack() : over.pack), ...over.evidence },
@@ -308,7 +314,7 @@ describe("the ship monitor", () => {
   it("reads CODEOWNERS at the PR's base branch through the port, never from the worktree", async () => {
     const fileAtRef = vi.fn(async (_slug: string, _ref: string, path: string) => (path === "CODEOWNERS" ? "src/ @ana\n" : null));
     const github = fakeGitHub({ fileAtRef, viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "none" as const }), prMerged: async () => open, prFacts: async () => node(), prHeadSha: async () => HEAD, prActivity: async () => [], mergePr: async () => ({ merged: true as const, sha: null }), prFiles: async () => [{ path: "src/a.ts", additions: 1, deletions: 0 }], prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }] });
-    const result = await shipMonitor({
+    const result = await shipMonitor({ git: gitPort, process: processPort, freezePort, 
       github,
       policies: { for: async () => policyWith({ autoMerge: "low" }) },
       evidence: { load: async () => pack() },
@@ -1424,7 +1430,7 @@ describe("the review loop: what the security pass found", () => {
     let objected = false;
     const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: false }), prReviews: async () => (objected ? [ana, bob] : [ana]), prMerged: async () => open, prFacts: async () => node({ reviewDecision: null }), prHeadSha: async () => HEAD, prFiles: async () => [], mergePr: async () => ({ merged: true as const, sha: null }) });
     await saveCursor(stateDir, "t1", emptyCursor({ slug: "o/a", number: 3 }));
-    const deps = { github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START };
+    const deps = { git: gitPort, process: processPort, freezePort, github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START };
     const context = { task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1" }, approvals: [], signal: new AbortController().signal } as unknown as StageContext;
     const before = await readShipFacts(deps as never, context, REF, emptyCursor({ slug: "o/a", number: 3 }), deps.now);
     expect(before?.readiness.canAutoMerge).toBe(true);
@@ -1860,7 +1866,7 @@ describe("a stacked card's readiness (wave 15)", () => {
   const stackItem = (r: Awaited<ReturnType<typeof readShipFacts>>) => r!.readiness.checklist.find((i) => i.id === "stack")!;
   const world = (baseRef: string, stack: Record<string, unknown> | undefined) => {
     const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: false }), prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: HEAD, at: "t", association: "COLLABORATOR" }], prMerged: async () => open, prFacts: async () => node({ baseRefName: baseRef }), prHeadSha: async () => HEAD, prFiles: async () => [] });
-    const deps = { github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START, ...(stack ? { stack } : {}) };
+    const deps = { git: gitPort, process: processPort, freezePort, github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START, ...(stack ? { stack } : {}) };
     const context = { task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1" }, approvals: [], signal: new AbortController().signal } as unknown as StageContext;
     return readShipFacts(deps as never, context, REF, emptyCursor({ slug: "o/a", number: 3 }), deps.now);
   };
@@ -1896,7 +1902,7 @@ describe("an approval given while stacked (wave 15)", () => {
   const OLD = "0".repeat(40);
   const readyOn = async (reviewedCommit: string) => {
     const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: false }), prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: reviewedCommit, at: "t", association: "COLLABORATOR" }], prMerged: async () => open, prFacts: async () => node({ baseRefName: "main" }), prHeadSha: async () => HEAD, prFiles: async () => [] });
-    const deps = { github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START, stack: { facts: async () => null, defaultBranch: async () => "main" } };
+    const deps = { git: gitPort, process: processPort, freezePort, github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START, stack: { facts: async () => null, defaultBranch: async () => "main" } };
     const context = { task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1" }, approvals: [], signal: new AbortController().signal } as unknown as StageContext;
     return (await readShipFacts(deps as never, context, REF, emptyCursor({ slug: "o/a", number: 3 }), deps.now))!;
   };
@@ -1912,7 +1918,7 @@ describe("a card that left its stack needs a new review (wave 15 security pass)"
   const LEFT = "2026-11-04T06:00:00Z";
   const readyWith = async (reviewAt: string, packAt: string) => {
     const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), reviewRule: async () => ({ source: "ruleset" as const, approvals: 1, codeOwners: false }), prReviews: async () => [{ author: "ana", state: "APPROVED", commitId: HEAD, at: reviewAt, association: "COLLABORATOR" }], prMerged: async () => open, prFacts: async () => node({ baseRefName: "main" }), prHeadSha: async () => HEAD, prFiles: async () => [] });
-    const deps = { github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => ({ ...pack(), at: packAt }) }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START };
+    const deps = { git: gitPort, process: processPort, freezePort, github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => ({ ...pack(), at: packAt }) }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START };
     const context = { task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1" }, approvals: [], signal: new AbortController().signal } as unknown as StageContext;
     return (await readShipFacts(deps as never, context, REF, { ...emptyCursor({ slug: "o/a", number: 3 }), unstacked: { head: HEAD, at: LEFT } }, deps.now))!;
   };
@@ -1936,7 +1942,7 @@ describe("a card that left its stack needs a new review (wave 15 security pass)"
 describe("the stack item while the card still has a base (wave 15 security pass)", () => {
   it("stays red for a card whose parent merged but whose base is not cleared yet", async () => {
     const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), prMerged: async () => open, prFacts: async () => node({ baseRefName: "main" }), prHeadSha: async () => HEAD, prFiles: async () => [] });
-    const deps = { github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START, stack: { facts: async () => ({ parent: { id: "p1", branch: "task/p1", number: 2, state: "merged" as const, head: null }, defaultBranch: "main" }), defaultBranch: async () => "main", recordedBase: async () => "a".repeat(40) } };
+    const deps = { git: gitPort, process: processPort, freezePort, github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START, stack: { facts: async () => ({ parent: { id: "p1", branch: "task/p1", number: 2, state: "merged" as const, head: null }, defaultBranch: "main" }), defaultBranch: async () => "main", recordedBase: async () => "a".repeat(40) } };
     const context = { task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1" }, approvals: [], signal: new AbortController().signal } as unknown as StageContext;
     const facts = (await readShipFacts(deps as never, context, REF, emptyCursor({ slug: "o/a", number: 3 }), deps.now))!;
     expect(facts.readiness.checklist.find((i) => i.id === "stack")!.ok).toBe(false);
@@ -1947,7 +1953,7 @@ describe("the stack item while the card still has a base (wave 15 security pass)
 describe("a merge that is not a ship (wave 15)", () => {
   const into = (baseRef: string) => {
     const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), prMerged: async () => merged, prFacts: async () => node({ baseRefName: baseRef }) });
-    const deps = { github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START, stack: { facts: async () => null, defaultBranch: async () => "main" } };
+    const deps = { git: gitPort, process: processPort, freezePort, github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START, stack: { facts: async () => null, defaultBranch: async () => "main" } };
     const context = { task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1" }, approvals: [], signal: new AbortController().signal } as unknown as StageContext;
     return shipMonitor(deps as never)(context, REF);
   };
@@ -1957,7 +1963,7 @@ describe("a merge that is not a ship (wave 15)", () => {
   });
   it("is not a ship either when the default branch cannot be read: closed, never logged as a merge", async () => {
     const github = fakeGitHub({ viewer: async () => ({ login: "me", teams: [] }), prMerged: async () => merged, prFacts: async () => node({ baseRefName: "main" }) });
-    const deps = { github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START, stack: { facts: async () => null, defaultBranch: async () => null } };
+    const deps = { git: gitPort, process: processPort, freezePort, github, policies: { for: async () => policyWith({ autoMerge: "low" }) }, evidence: { load: async () => pack() }, stateDir, pollMs: 1, readCodeowners: async () => null, now: () => START, stack: { facts: async () => null, defaultBranch: async () => null } };
     const context = { task: { id: "t1", repoPath: "/repo", worktreePath: "/wt", branch: "hardness/t1" }, approvals: [], signal: new AbortController().signal } as unknown as StageContext;
     expect(await shipMonitor(deps as never)(context, REF)).toMatchObject({ outcome: "fail", detail: { prClosed: true } });
   });

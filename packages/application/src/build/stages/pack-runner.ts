@@ -874,6 +874,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           if (tip && tip === lastPushed) return;
           pushes.attempted += 1;
           const landed = await checkpointPush({
+            git: deps.git,
             exec: hostExec,
             branch: workspace.branch,
             cwd: workspace.path,

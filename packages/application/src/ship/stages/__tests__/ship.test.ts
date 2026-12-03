@@ -1,3 +1,5 @@
+import { freezePort } from "@hardness/testing/adapters/freeze";
+import { gitPort } from "@hardness/testing/adapters/git";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +24,7 @@ async function wire(over: { github?: Parameters<typeof fakeGitHub>[0]; facts?: (
   const github = fakeGitHub({ prMerged: async () => open, mergePr: async () => ({ merged: true as const, sha: null }), deleteBranch: async () => {}, ...over.github });
   const settle = vi.fn(async () => {});
   const sleep = vi.fn(async () => {});
-  const run = mergeRunner({ github, policies: { for: async () => ({ factory: { ship: { merge: { method: "squash", queue: true, delete_branch: true, commit_template: null, ...over.merge } } } }) as never }, evidence: { load: async () => null }, stateDir, pollMs: 1000, sleep, readFacts: over.facts ?? (async () => facts(true)), settle, ...(over.onMerged ? { onMerged: over.onMerged } : {}), ...(over.stack ? { stack: over.stack } : {}) });
+  const run = mergeRunner({ git: gitPort, freezePort,  github, policies: { for: async () => ({ factory: { ship: { merge: { method: "squash", queue: true, delete_branch: true, commit_template: null, ...over.merge } } } }) as never }, evidence: { load: async () => null }, stateDir, pollMs: 1000, sleep, readFacts: over.facts ?? (async () => facts(true)), settle, ...(over.onMerged ? { onMerged: over.onMerged } : {}), ...(over.stack ? { stack: over.stack } : {}) });
   return { run, github, stateDir, settle, sleep };
 }
 
@@ -107,7 +109,7 @@ describe("mergeRunner (shipping)", () => {
     const stateDir = await mkdtemp(join(tmpdir(), "merge-"));
     await saveCursor(stateDir, "t1", { ...emptyCursor({ slug: "a/b", number: 3 }), queued: true });
     const github = fakeGitHub({ prMerged: async () => open });
-    const run = mergeRunner({ github, policies: { for: async () => ({}) as never }, evidence: { load: async () => null }, stateDir, pollMs: 60_000, sleep: async (ms) => void (clock += ms), now: () => new Date(clock), readFacts: async () => facts(true), settle: async () => {} });
+    const run = mergeRunner({ git: gitPort, freezePort,  github, policies: { for: async () => ({}) as never }, evidence: { load: async () => null }, stateDir, pollMs: 60_000, sleep: async (ms) => void (clock += ms), now: () => new Date(clock), readFacts: async () => facts(true), settle: async () => {} });
     expect(await run(context)).toMatchObject({ outcome: "fail", detail: { notReady: true } });
     expect(clock).toBeGreaterThanOrEqual(MERGE_QUEUE_WAIT_MS);
     expect((await loadCursor(stateDir, "t1"))?.queued).toBeFalsy();
@@ -184,7 +186,7 @@ describe("mergeRunner (shipping)", () => {
     await mkdir(join(stateDir, "tasks", "t1"), { recursive: true });
     await writeFile(join(stateDir, "tasks", "t1", "ship.json"), JSON.stringify({ schema: 1, pr: { slug: "a/b", number: 3 }, since: null, seen: [], threads: {}, fixRounds: 0, ciReruns: 0, rebases: 0, published: { sha: HEAD }, mergeRequested: true }));
     const github = fakeGitHub({ prMerged: async () => open });
-    const run = mergeRunner({ github, policies: { for: async () => ({}) as never }, evidence: { load: async () => null }, stateDir, pollMs: 1, readFacts: async () => facts(false), settle: async () => {} });
+    const run = mergeRunner({ git: gitPort, freezePort,  github, policies: { for: async () => ({}) as never }, evidence: { load: async () => null }, stateDir, pollMs: 1, readFacts: async () => facts(false), settle: async () => {} });
     expect(await run(context)).toMatchObject({ outcome: "fail", detail: { notReady: true } });
     expect(github.mergePr).not.toHaveBeenCalled();
   });
@@ -213,7 +215,7 @@ describe("mergeRunner on a card that needed the release question", () => {
       prMerged: async () => (merged ? { merged: true, mergedSha: MERGE_COMMIT, state: "closed", mergedAt: "t" } : open),
       mergePr: async () => { merged = true; return { merged: true as const, sha: null }; },
     });
-    const run = mergeRunner({ github, policies: { for: async () => policy as never }, evidence: { load: async () => pack as never }, stateDir, pollMs: 1000, sleep: async () => {}, settle: async () => {} });
+    const run = mergeRunner({ git: gitPort, freezePort,  github, policies: { for: async () => policy as never }, evidence: { load: async () => pack as never }, stateDir, pollMs: 1000, sleep: async () => {}, settle: async () => {} });
     return { run: () => run({ ...context, approvals: [approval(head)] } as StageContext), github };
   }
 

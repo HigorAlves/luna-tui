@@ -1,4 +1,6 @@
 // Verify keeps what the base answered on the machine's disk (not in the process), and says in its events whether each answer was kept or asked.
+import { fsPort } from "@hardness/testing/adapters/fs";
+import { gitPort } from "@hardness/testing/adapters/git";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +18,7 @@ const fail = (stdout: string): ExecResult => ({ code: 1, stdout, stderr: "" });
 function machine(stateDir: string, run = "pnpm run lint") {
   const clone = vi.fn(async (_card: string, _branch: string, _run: string, _sha: string) => ({ path: "/card.base-bbbbbbbbbbbb" }));
   const emitted: Array<{ kind: string; payload: Record<string, unknown> }> = [];
-  const runner = verifyRunner({
+  const runner = verifyRunner({ git: gitPort, fs: fsPort,
     exec: async () => fail(RED),
     runPack: async () => ({ outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [], summary: "ok" } } }),
     stateDir,

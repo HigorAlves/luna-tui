@@ -21,7 +21,7 @@ import type { TruthSink } from "@hardness/application/agents";
 import type { Decide } from "@hardness/application/verify";
 import { mcpFactory } from "./mcp.ts";
 import { Container } from "../container.ts";
-import { EVIDENCE_STORAGE, FS, GIT, PROCESS, SANDBOX, type SandboxResult, type SandboxRun } from "@hardness/application/shared";
+import { EVIDENCE_STORAGE, FREEZE, FS, GIT, PROCESS, SANDBOX, type SandboxResult, type SandboxRun } from "@hardness/application/shared";
 import { type AgentDeps, type AgentExtra, agentRunners, runAgent } from "@hardness/application/build";
 import { ciWatchRunner } from "@hardness/application/verify";
 import { e2eRunner, missingQaImageRunner } from "@hardness/application/e2e";
@@ -433,13 +433,15 @@ export async function buildRealStages(
   /** The card's CI-reproduce checks (`reproduceChecksOf`): from the machine's stored ci_watch result, checked again against the repository's own commands, one `ci.reproduce_dropped` event for each that no longer validates. */
   const reproduceFor = (context: StageContext) =>
     reproduceChecksOf(
-      { latest: (taskId) => evidenceDeps.latestFinish(taskId, "ci_watch"), commands: async (repoPath) => readRepoCommands(repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)) },
+      { latest: (taskId) => evidenceDeps.latestFinish(taskId, "ci_watch"), commands: async (repoPath) => readRepoCommands(Container.get(FS), repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)) },
       context.task,
       async (kind, payload) => void (await context.emit?.(kind, payload).catch(() => {})),
     );
   /** The project's checks over what changed since `since` (a commit the machine read): luna.yaml's list, no review pack. */
   const deltaChecks = (context: StageContext, since: string, base?: string) =>
     verifyRunner({
+      git: Container.get(GIT),
+      fs: Container.get(FS),
       exec: checksExec,
       runPack: null,
       stateDir: config.stateDir,
@@ -509,7 +511,7 @@ export async function buildRealStages(
         if (!repoPath || !worktreePath || !branch) return;
         const shown = await publishBranch(repoPath, worktreePath, branch);
         if (!shown.ok) await context.note?.(shown.note).catch(() => {});
-        await checkpointPush({ exec, branch, cwd: worktreePath, follows: "green", signal: context.signal, tip: () => headCommit(worktreePath), ...(context.emit ? { emit: context.emit } : {}), ...(context.note ? { note: context.note } : {}) });
+        await checkpointPush({ git: Container.get(GIT), exec, branch, cwd: worktreePath, follows: "green", signal: context.signal, tip: () => headCommit(worktreePath), ...(context.emit ? { emit: context.emit } : {}), ...(context.note ? { note: context.note } : {}) });
       },
     });
   // What each card's sweeps found, by commit and check set: a round that ends on a commit already swept is answered from it.
@@ -526,7 +528,7 @@ export async function buildRealStages(
         return judgeRedCheck(buildDecisions?.decide ?? null, check, repoPath, policy?.decisions ?? {}, undefined, waive);
       },
       // The user's checkout is the source, never the card's folder: a card cannot turn its own scenario into a check.
-      repoCommands: async (repoPath) => readRepoCommands(repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)),
+      repoCommands: async (repoPath) => readRepoCommands(Container.get(FS), repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)),
       readTest: async (worktree, file, scenario) => {
         // The path is a tagged file git named in the diff: it stays inside the worktree, and a link or a big file is never read.
         const path = resolve(worktree, file);
@@ -593,7 +595,7 @@ export async function buildRealStages(
       },
       checkpoint: async (context, worktree, follows) => {
         if (!context.task.branch) return;
-        await checkpointPush({ exec, branch: context.task.branch, cwd: worktree, follows, signal: context.signal, tip: () => headCommit(worktree), ...(context.emit ? { emit: context.emit } : {}), ...(context.note ? { note: context.note } : {}) });
+        await checkpointPush({ git: Container.get(GIT), exec, branch: context.task.branch, cwd: worktree, follows, signal: context.signal, tip: () => headCommit(worktree), ...(context.emit ? { emit: context.emit } : {}), ...(context.note ? { note: context.note } : {}) });
         // The machine's own commit (the tests step) shows in the user's repository like the agent's.
         if (context.task.repoPath) {
           const shown = await publishBranch(context.task.repoPath, worktree, context.task.branch);
@@ -662,13 +664,15 @@ export async function buildRealStages(
     setup: setupRunner({ runPack: (context) => runAgent(deps, context, "setup", { checkout: true }), exec: checksExec, rig: proofRig, machinePolicy: config.sandboxPolicy, stateDir: config.stateDir }),
     // ci_watch polls the PR's checks on the host and only calls its pack when one is red.
     ci_watch: ciWatchRunner({
+      git: Container.get(GIT),
+      process: Container.get(PROCESS),
       github,
       ...githubWatch,
       runPack: (context, ci) => runAgent(deps, context, "ci_watch", { ci }),
       // A conflict the rebase cannot settle goes to the same merge round Deliver uses (declared below, called later).
       resolveConflicts: (context, input) => resolveConflicts!(context, input),
       // A finding's `reproduce` is checked against the repository's own commands, read from the user's checkout (never the card's folder).
-      reproduceCommands: async (repoPath) => readRepoCommands(repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)),
+      reproduceCommands: async (repoPath) => readRepoCommands(Container.get(FS), repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)),
       // What kind of red it is is a typed decision (ci_failure_class), bound late like the other decisions; the investigator is asked for the fix only for a real failure.
       get decide() {
         return verifyDecisions?.decide ?? null;
@@ -847,9 +851,10 @@ export async function buildRealStages(
         : {}),
     }),
     // `t` on a PR: the same answering round as the ship watch (`answerOwed`), on the review loop the watch uses.
-    addressing: prAddressRunner({ github, loop: reviewLoop, policies, evidence: { load: async () => null } }),
+    addressing: prAddressRunner({ git: Container.get(GIT), process: Container.get(PROCESS), github, loop: reviewLoop, policies, evidence: { load: async () => null } }),
     // The watch: the PR is made ready with the pack on it, then watched until a merge is due or a person is needed.
     awaiting_ship: shipWatchRunner({
+        git: Container.get(GIT),
         exec,
         github,
         ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}),
@@ -858,6 +863,9 @@ export async function buildRealStages(
         // Then the PR is watched until it merges: by policy the machine merges it, else a person does.
         stateDir: config.stateDir,
         monitor: shipMonitor({
+          git: Container.get(GIT),
+          process: Container.get(PROCESS),
+          freezePort: Container.get(FREEZE),
           github,
           ...githubWatch,
           ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, clearBase: stack.clearBase, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}),
@@ -878,7 +886,7 @@ export async function buildRealStages(
         }),
     }),
     // The merge (decided again on GitHub's facts at that moment).
-    shipping: mergeRunner({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}), policies, evidence: { load: evidenceDeps.load }, truth: truth ?? null, stateDir: config.stateDir, ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}), get pollMs() {
+    shipping: mergeRunner({ git: Container.get(GIT), freezePort: Container.get(FREEZE), github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}), policies, evidence: { load: evidenceDeps.load }, truth: truth ?? null, stateDir: config.stateDir, ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}), get pollMs() {
         return config.shipPoll.intervalMs ?? FACTORY_DEFAULTS.ship.poll_minutes * 60_000;
       } }),
     // The retro, after the merge: its proposal waits at the same state for a person, and a card with nothing to learn closes by itself.
@@ -896,7 +904,7 @@ export async function buildRealStages(
     }),
   };
   const resolveConflicts: DeliverDeps["resolveConflicts"] = (context, input) =>
-    mergeRound({ github, loop: reviewLoop, policies, evidence: { load: evidenceDeps.load, save: saveEvidence, publish: publishByPolicy, store: evidenceStore }, stateDir: config.stateDir }, context, input);
+    mergeRound({ git: Container.get(GIT), process: Container.get(PROCESS), github, loop: reviewLoop, policies, evidence: { load: evidenceDeps.load, save: saveEvidence, publish: publishByPolicy, store: evidenceStore }, stateDir: config.stateDir }, context, input);
   // The end of Build: a branch that conflicts with its base is merged now, so Verify proves the merged tree (`withBaseMerge`). The default branch is GitHub's answer for the slug.
   if (real.implementing) {
     real.implementing = withBaseMerge(real.implementing, {
@@ -909,7 +917,7 @@ export async function buildRealStages(
       mergeRound: (context, input) => resolveConflicts!(context, { ...input, slug: input.slug }),
     });
   }
-  return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, reproduceChecks: reproduceFor, checksExec, proofRig, shipGateProbe: shipGateProbe({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, sandbox: (run: SandboxRun) => Container.get(SANDBOX).runSandbox(run), stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
+  return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, reproduceChecks: reproduceFor, checksExec, proofRig, shipGateProbe: shipGateProbe({ git: Container.get(GIT), freezePort: Container.get(FREEZE), github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, sandbox: (run: SandboxRun) => Container.get(SANDBOX).runSandbox(run), stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
 }
 
 /** Packs on demand (`POST /runs`): on whenever agents are, off (undefined, the route's 503) only

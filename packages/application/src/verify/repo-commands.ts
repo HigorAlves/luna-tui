@@ -5,7 +5,7 @@
 import { lstat, readdir } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 
-import { readRegularFile } from "@hardness/adapters/fs";
+import type { FsPort } from "@application/shared/ports/fs.ts";
 import { repoCommandsOf } from "@hardness/domain/verify";
 
 const MAX_JSON = 1024 * 1024;
@@ -13,11 +13,13 @@ const MAX_WORKSPACES = 200;
 const MAX_SCRIPT_FILES = 300;
 const SCRIPT_FILE = /\.(?:m?[jt]s|cjs|cts|sh)$/;
 
+type Reader = Pick<FsPort, "readRegularFile">;
+
 type Workspace = { name: string; dir: string; scripts: string[] };
 
-const json = async (path: string): Promise<Record<string, unknown> | null> => {
+const json = async (fs: Reader, path: string): Promise<Record<string, unknown> | null> => {
   try {
-    return JSON.parse(await readRegularFile(path, MAX_JSON)) as Record<string, unknown>;
+    return JSON.parse(await fs.readRegularFile(path, MAX_JSON)) as Record<string, unknown>;
   } catch {
     return null;
   }
@@ -30,11 +32,11 @@ const isRealDir = async (path: string): Promise<boolean> => {
 };
 
 /** The workspace patterns: package.json `workspaces` (an array, or `{ packages }`), else pnpm-workspace.yaml's `packages` list. */
-async function patternsOf(repoPath: string, pkg: Record<string, unknown> | null): Promise<string[]> {
+async function patternsOf(fs: Reader, repoPath: string, pkg: Record<string, unknown> | null): Promise<string[]> {
   const ws = pkg?.workspaces;
   const fromPkg = Array.isArray(ws) ? ws : ws && typeof ws === "object" && Array.isArray((ws as { packages?: unknown }).packages) ? (ws as { packages: unknown[] }).packages : [];
   if (fromPkg.length > 0) return fromPkg.filter((p): p is string => typeof p === "string");
-  const yaml = await readRegularFile(join(repoPath, "pnpm-workspace.yaml"), MAX_JSON).catch(() => "");
+  const yaml = await fs.readRegularFile(join(repoPath, "pnpm-workspace.yaml"), MAX_JSON).catch(() => "");
   const block = /^packages:\s*\n((?:\s+-.*\n?)*)/m.exec(yaml)?.[1] ?? "";
   return [...block.matchAll(/^\s+-\s*['"]?([^'"\n#]+?)['"]?\s*$/gm)].map((m) => m[1]!.trim());
 }
@@ -51,8 +53,8 @@ async function dirsOf(repoPath: string, pattern: string): Promise<string[]> {
   return entries.filter((e) => e.isDirectory() && !e.name.startsWith(".") && e.name !== "node_modules").map((e) => `${parent}/${e.name}`);
 }
 
-async function workspacesOf(repoPath: string, pkg: Record<string, unknown> | null): Promise<Workspace[]> {
-  const patterns = await patternsOf(repoPath, pkg);
+async function workspacesOf(fs: Reader, repoPath: string, pkg: Record<string, unknown> | null): Promise<Workspace[]> {
+  const patterns = await patternsOf(fs, repoPath, pkg);
   const negated = new Set(patterns.filter((p) => p.startsWith("!")).map((p) => p.slice(1).replace(/^\.\//, "").replace(/\/+$/, "")));
   let dirs: string[] = [];
   for (const pattern of patterns) dirs.push(...(await dirsOf(repoPath, pattern)));
@@ -64,7 +66,7 @@ async function workspacesOf(repoPath: string, pkg: Record<string, unknown> | nul
   const out: Workspace[] = [];
   for (const dir of [...new Set(dirs)].filter((d) => !negated.has(d)).slice(0, MAX_WORKSPACES)) {
     if (!(await isRealDir(join(repoPath, dir)))) continue;
-    const parsed = await json(join(repoPath, dir, "package.json"));
+    const parsed = await json(fs, join(repoPath, dir, "package.json"));
     if (parsed && typeof parsed.name === "string" && parsed.name) out.push({ name: parsed.name, dir, scripts: Object.keys((parsed.scripts as Record<string, unknown> | undefined) ?? {}) });
   }
   return out;
@@ -90,8 +92,8 @@ async function scriptFilesOf(repoPath: string): Promise<string[]> {
 }
 
 /** The repo's own commands, for `isCommandCheck`. */
-export async function readRepoCommands(repoPath: string, checkRuns: readonly string[]): Promise<string[]> {
-  const pkg = await json(resolve(repoPath, "package.json"));
+export async function readRepoCommands(fs: Reader, repoPath: string, checkRuns: readonly string[]): Promise<string[]> {
+  const pkg = await json(fs, resolve(repoPath, "package.json"));
   const scripts = Object.keys((pkg?.scripts as Record<string, unknown> | undefined) ?? {});
-  return repoCommandsOf(scripts, checkRuns, await workspacesOf(repoPath, pkg), await scriptFilesOf(repoPath));
+  return repoCommandsOf(scripts, checkRuns, await workspacesOf(fs, repoPath, pkg), await scriptFilesOf(repoPath));
 }

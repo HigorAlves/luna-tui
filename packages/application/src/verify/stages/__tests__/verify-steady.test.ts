@@ -1,4 +1,6 @@
 // Checks that read only the code (lint, types, format) start in a clean clone of their own while the reviewer works; the test checks run after the review.
+import { fsPort } from "@hardness/testing/adapters/fs";
+import { gitPort } from "@hardness/testing/adapters/git";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +24,7 @@ function rig(opts: { pack?: (context: StageContext) => Promise<StageResult>; hea
   const removed: string[] = [];
   const broughtBack: string[] = [];
   let clock = 0;
-  const runner = verifyRunner({
+  const runner = verifyRunner({ git: gitPort, fs: fsPort,
     exec: async (_c, args, options) => {
       const call: Call = { cwd: options.cwd!, script: args[args.length - 1]!, share: (options as { share?: unknown }).share, at: clock++ };
       calls.push(call);

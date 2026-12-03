@@ -1,13 +1,9 @@
 // The delivering stage: push the task's branch and open a draft PR on the host, so CI starts
 // early. The push is git with your own credentials; the PR is the GitHub port.
 import { githubFailure } from "./github-stop.ts";
-import { at } from "@hardness/adapters/git";
-import { pushRemote } from "@hardness/adapters/git";
-import { branchBase, defaultBranchFile, leaveStack, originSlugOf, rebaseOntoBase, replayAfter, stackOf, unstack as hostUnstack } from "@hardness/adapters/git";
-import { type RebaseResult } from "@application/shared/ports/git.ts";
+import { type GitPort, type RebaseResult } from "@application/shared/ports/git.ts";
 import { HOST_GIT, isBranchName } from "@hardness/domain/shared";
-import { exec as realExec } from "@hardness/adapters/process";
-import { type ExecResult } from "@application/shared/ports/process.ts";
+import { type ExecResult, type ProcessPort } from "@application/shared/ports/process.ts";
 import { PR_TEMPLATE_PATHS, type PrExtra, buildPr, mergePrSection } from "@hardness/domain/ship";
 import { approvedPlan, approvedScenarios } from "@hardness/domain/pipeline";
 import { type GitHub, messageOf } from "@application/shared/github.ts";
@@ -23,6 +19,8 @@ import type { MergeInput, MergeOutcome } from "./ship-merge.ts";
 export type ExecFn = (command: string, args: string[], options?: { cwd?: string; signal?: AbortSignal; timeoutMs?: number }) => Promise<ExecResult>;
 
 export interface DeliverDeps {
+  /** Host git: the machine's repository pins (`at`), the push remote, the stack helpers, the origin slug. */
+  git: GitPort;
   /** The repository's PR template (default: read from its default branch); tests pass one. */
   prTemplate?: (repoPath: string | null) => Promise<string | null>;
   /** Whether the design pairs will be in the Evidence section (the repo's `design.parity.publish` and its visibility), for the PR block's last line. Absent, the pairs are on the board only. */
@@ -43,8 +41,8 @@ export interface DeliverDeps {
   stacked?: {
     facts: (slug: string, task: TaskRow) => Promise<StackFacts | null>;
     clearBase: (taskId: string) => Promise<void>;
-    rebase?: typeof rebaseOntoBase;
-    unstack?: typeof hostUnstack;
+    rebase?: GitPort["rebaseOntoBase"];
+    unstack?: GitPort["unstack"];
     baseSha?: (worktreePath: string) => Promise<string | null>;
   };
 }
@@ -60,8 +58,8 @@ export function describe(result: ExecResult): string {
 }
 
 /** What the machine itself pushed, kept in the card's own repository as `refs/luna/pushed/<name>`: a commit reachable from one is not lost if the workspace goes. */
-async function recordPushed(exec: ExecFn, cwd: string, name: string, commit: string): Promise<void> {
-  await exec("git", [...HOST_GIT, ...at(cwd), "update-ref", `refs/luna/pushed/${name}`, commit]).catch(() => {});
+async function recordPushed(host: Pick<GitPort, "at">, exec: ExecFn, cwd: string, name: string, commit: string): Promise<void> {
+  await exec("git", [...HOST_GIT, ...host.at(cwd), "update-ref", `refs/luna/pushed/${name}`, commit]).catch(() => {});
 }
 
 /** What git says when it had no credential to push with (no token in the machine, no tty to ask on). */
@@ -96,53 +94,53 @@ export function pushFailure(error: string): StageResult {
 }
 
 /** Pushes the task's branch from its worktree. Returns an error message on failure. */
-export async function pushBranch(exec: ExecFn, branch: string, cwd: string, options: { force?: boolean; lease?: string } = {}): Promise<string | null> {
+export async function pushBranch(host: Pick<GitPort, "at" | "pushRemote">, exec: ExecFn, branch: string, cwd: string, options: { force?: boolean; lease?: string } = {}): Promise<string | null> {
   // `--force-with-lease`: after a rebase, only over the head this worktree last saw on the task's own branch.
   // With `lease` (a sha the machine read) the lease is pinned to it, so a concurrent fetch cannot move what it is compared with.
   if (options.lease !== undefined && !/^[0-9a-f]{40,64}$/.test(options.lease)) return "git push refused: the lease is not a commit sha";
   const force = options.force ? [options.lease ? `--force-with-lease=refs/heads/${branch}:${options.lease}` : "--force-with-lease"] : [];
-  const to = await pushRemote(exec, cwd);
+  const to = await host.pushRemote(exec, cwd);
   if ("refused" in to) return `${PUSH_REFUSED}: ${to.refused}`;
-  const pushed = await exec("git", [...HOST_GIT, ...to.args, ...at(cwd), "push", ...force, "-u", "origin", branch]);
+  const pushed = await exec("git", [...HOST_GIT, ...to.args, ...host.at(cwd), "push", ...force, "-u", "origin", branch]);
   if (pushed.code !== 0) return gitError(pushed, "push");
-  await recordPushed(exec, cwd, branch, `refs/heads/${branch}`);
+  await recordPushed(host, exec, cwd, branch, `refs/heads/${branch}`);
   return null;
 }
 
 const SHA = /^[0-9a-f]{40,64}$/;
 
 /** The worktree's head, read before the machine rewrites the branch (a rebase); null when it cannot be read. */
-export async function headSha(exec: ExecFn, cwd: string): Promise<string | null> {
-  const out = await exec("git", [...HOST_GIT, ...at(cwd), "rev-parse", "HEAD"]).catch(() => null);
+export async function headSha(host: Pick<GitPort, "at">, exec: ExecFn, cwd: string): Promise<string | null> {
+  const out = await exec("git", [...HOST_GIT, ...host.at(cwd), "rev-parse", "HEAD"]).catch(() => null);
   const sha = out && out.code === 0 ? out.stdout.trim() : "";
   return SHA.test(sha) ? sha : null;
 }
 
 /** Puts the worktree back at a head the machine read: after a forced push that failed, the branch is not left rewritten (a later plain push would be refused as non-fast-forward). */
-export async function restoreHead(exec: ExecFn, cwd: string, sha: string): Promise<void> {
+export async function restoreHead(host: Pick<GitPort, "at">, exec: ExecFn, cwd: string, sha: string): Promise<void> {
   if (!SHA.test(sha)) return;
-  await exec("git", [...HOST_GIT, ...at(cwd), "reset", "--hard", "--quiet", sha]).catch(() => {});
-  await exec("git", [...HOST_GIT, ...at(cwd), "clean", "-fd", "--quiet"]).catch(() => {});
+  await exec("git", [...HOST_GIT, ...host.at(cwd), "reset", "--hard", "--quiet", sha]).catch(() => {});
+  await exec("git", [...HOST_GIT, ...host.at(cwd), "clean", "-fd", "--quiet"]).catch(() => {});
 }
 
 /** The ref a Build checkpoint goes to: outside refs/heads and refs/tags, so no CI runs on it and no PR head moves. */
 export const checkpointRef = (branch: string): string => `refs/luna/wip/${branch}`;
 
 /** Pushes the worktree's HEAD to the branch's checkpoint ref (forced: the ref is the machine's own). Returns an error message on failure. */
-export async function pushCheckpoint(exec: ExecFn, branch: string, cwd: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<string | null> {
-  const to = await pushRemote((command, args) => exec(command, args, options), cwd);
+export async function pushCheckpoint(host: Pick<GitPort, "at" | "pushRemote">, exec: ExecFn, branch: string, cwd: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<string | null> {
+  const to = await host.pushRemote((command, args) => exec(command, args, options), cwd);
   if ("refused" in to) return `${PUSH_REFUSED}: ${to.refused}`;
-  const pushed = await exec("git", [...HOST_GIT, ...to.args, ...at(cwd), "push", "--force", "origin", `HEAD:${checkpointRef(branch)}`], options);
+  const pushed = await exec("git", [...HOST_GIT, ...to.args, ...host.at(cwd), "push", "--force", "origin", `HEAD:${checkpointRef(branch)}`], options);
   if (pushed.code !== 0) return gitError(pushed, "push");
-  await recordPushed(exec, cwd, `wip/${branch}`, "HEAD");
+  await recordPushed(host, exec, cwd, `wip/${branch}`, "HEAD");
   return null;
 }
 
 /** What the record, the plan and the scenarios say, for the machine's section of the body. */
 /** The repository's PR template, read from its default branch in the user's checkout (never a card's folder); null when it has none. */
-export async function prTemplateOf(repoPath: string | null): Promise<string | null> {
+export async function prTemplateOf(host: Pick<GitPort, "defaultBranchFile">, repoPath: string | null): Promise<string | null> {
   if (!repoPath) return null;
-  return defaultBranchFile(repoPath, PR_TEMPLATE_PATHS, 32_768).catch(() => null);
+  return host.defaultBranchFile(repoPath, PR_TEMPLATE_PATHS, 32_768).catch(() => null);
 }
 
 export function prExtraOf(context: StageContext, commits: { base: string | null; head: string | null } | null, template: string | null = null, designPublished = false): PrExtra {
@@ -169,8 +167,8 @@ export async function openTaskPr(github: GitHub, slug: string, context: StageCon
 }
 
 /** What a card changed since it forked, split by whether the default branch already holds that exact version of the file. Null when it cannot be read. */
-export async function landedOnBase(run: ExecFn, worktreePath: string, baseRef: string): Promise<{ landed: string[]; remaining: string[] } | null> {
-  const git = (...args: string[]) => run("git", [...HOST_GIT, ...at(worktreePath), ...args]);
+export async function landedOnBase(host: Pick<GitPort, "at">, run: ExecFn, worktreePath: string, baseRef: string): Promise<{ landed: string[]; remaining: string[] } | null> {
+  const git = (...args: string[]) => run("git", [...HOST_GIT, ...host.at(worktreePath), ...args]);
   const fork = await git("merge-base", "HEAD", baseRef);
   const sha = fork.stdout.trim();
   if (fork.code !== 0 || !/^[0-9a-f]{40,64}$/.test(sha)) return null;
@@ -185,6 +183,7 @@ export async function landedOnBase(run: ExecFn, worktreePath: string, baseRef: s
 }
 
 export interface FollowUpDeps {
+  git: GitPort;
   exec: ExecFn;
   github: GitHub;
   /** The repository's PR template; default: read from its default branch. */
@@ -196,8 +195,8 @@ export interface FollowUpDeps {
 const SHORT_COMMITS = 10;
 
 /** A commit as a person reads it: the short sha and the subject. */
-async function commitLines(exec: ExecFn, cwd: string, range: string): Promise<string[] | null> {
-  const out = await exec("git", [...HOST_GIT, ...at(cwd), "log", "--reverse", "--no-color", "--format=%h %s", range]).catch(() => null);
+async function commitLines(host: Pick<GitPort, "at">, exec: ExecFn, cwd: string, range: string): Promise<string[] | null> {
+  const out = await exec("git", [...HOST_GIT, ...host.at(cwd), "log", "--reverse", "--no-color", "--format=%h %s", range]).catch(() => null);
   return out && out.code === 0 ? out.stdout.split("\n").map((l) => l.trim()).filter(Boolean) : null;
 }
 
@@ -214,13 +213,13 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
   const branch = task.branch;
   const base = merged.base;
   if (!wt || !branch || !task.repoPath || !base || !isBranchName(base)) return null;
-  const git = (...args: string[]) => deps.exec("git", [...HOST_GIT, ...at(wt), ...args]);
-  const before = await headSha(deps.exec, wt);
+  const git = (...args: string[]) => deps.exec("git", [...HOST_GIT, ...deps.git.at(wt), ...args]);
+  const before = await headSha(deps.git, deps.exec, wt);
   if (!before) return null;
   const mergedHead = merged.sha === null ? null : await deps.github.prHeadSha(slug, merged.number).catch(() => null);
   const since = mergedHead && SHA.test(mergedHead) ? mergedHead : null;
   // What the merged PR carried is the PR's head as GitHub has it. A head this repository does not hold (the range fails) is as good as unknown.
-  let commits = since ? await commitLines(deps.exec, wt, `${since}..HEAD`) : null;
+  let commits = since ? await commitLines(deps.git, deps.exec, wt, `${since}..HEAD`) : null;
   const known = commits !== null;
   if (commits?.length === 0) return null;
   const baseRef = `refs/remotes/origin/${base}`;
@@ -230,11 +229,11 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
     return known ? stuckAfterMerge(merged, commits ?? [], `the default branch could not be fetched: ${gitError(fetched, "fetch")}`, []) : null;
   }
   // What the merge squashed is on the base exactly as the card has it: every file the card changed is `landed`, and nothing is left to deliver.
-  const landed = await landedOnBase(deps.exec, wt, baseRef);
+  const landed = await landedOnBase(deps.git, deps.exec, wt, baseRef);
   if (!landed || landed.remaining.length === 0) return null;
-  if (!known) commits = (await commitLines(deps.exec, wt, `${baseRef}..HEAD`)) ?? [];
+  if (!known) commits = (await commitLines(deps.git, deps.exec, wt, `${baseRef}..HEAD`)) ?? [];
 
-  const replayed = since ? await replayAfter(deps.exec, wt, since, base) : await rebaseOntoBase(deps.exec, wt, task.repoPath, async () => base);
+  const replayed = since ? await deps.git.replayAfter(deps.exec, wt, since, base) : await deps.git.rebaseOntoBase(deps.exec, wt, task.repoPath, async () => base);
   const note = (result: StageResult, events: NonNullable<StageResult["events"]>): StageResult => ({ ...result, events: [...(result.events ?? []), ...events] });
   const moved = async (): Promise<StageResult | null> => {
     // The branch may have been deleted by the merge (nothing to lease), or still hold what the merged PR did: anything else is somebody's push.
@@ -242,7 +241,7 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
     if (listed.code !== 0) return pushFailure(gitError(listed, "ls-remote"));
     const tip = /^([0-9a-f]{40,64})\s/.exec(listed.stdout)?.[1] ?? null;
     if (tip && ![before, since].includes(tip)) return stuckAfterMerge(merged, commits ?? [], `the branch on GitHub is at ${tip.slice(0, 7)}, which neither the merged PR nor this card made; nothing was pushed`, []);
-    const error = await pushBranch(deps.exec, branch, wt, tip ? { force: true, lease: tip } : {});
+    const error = await pushBranch(deps.git, deps.exec, branch, wt, tip ? { force: true, lease: tip } : {});
     return error ? pushFailure(error) : null;
   };
 
@@ -250,7 +249,7 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
   if (replayed.ok) {
     const stop = await moved();
     if (stop) {
-      await restoreHead(deps.exec, wt, before);
+      await restoreHead(deps.git, deps.exec, wt, before);
       return stop;
     }
   } else {
@@ -262,7 +261,7 @@ export async function followUpAfterMerge(deps: FollowUpDeps, context: StageConte
   }
   try {
     const existing = await deps.github.findPr(slug, branch).catch(() => null);
-    const template = await (deps.prTemplate ?? prTemplateOf)(task.repoPath).catch(() => null);
+    const template = await (deps.prTemplate ?? ((repo) => prTemplateOf(deps.git, repo)))(task.repoPath).catch(() => null);
     const extra = { ...prExtraOf(context, null, template), followsUp: merged.number };
     const ref = existing ?? (await openTaskPr(deps.github, slug, context, true, extra));
     if (!replayed.ok) {
@@ -310,7 +309,7 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
   /** The default branch for a repository slug, read from GitHub; a failed read is unknown. */
   const defaultFor = (slug: string) => async (repoPath: string): Promise<string | null> =>
     deps.defaultBranch ? await deps.defaultBranch(repoPath, slug).catch(() => null) : await deps.github.defaultBranch(slug).catch(() => null);
-  const slugOf = deps.slugOf ?? originSlugOf;
+  const slugOf = deps.slugOf ?? deps.git.originSlugOf;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   return async (context) => {
     const { task } = context;
@@ -352,7 +351,7 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
         if (done.ok || done.conflicts.length === 0 || !deps.resolveConflicts || !baseName || !isBranchName(baseName)) return null;
         const existing = await deps.github.findPr(stackSlug, task.branch!).catch(() => null);
         if (!existing) return null;
-        const tip = (await deps.exec("git", [...HOST_GIT, ...at(task.worktreePath!), "rev-parse", "--verify", `refs/remotes/origin/${baseName}^{commit}`])).stdout.trim();
+        const tip = (await deps.exec("git", [...HOST_GIT, ...deps.git.at(task.worktreePath!), "rev-parse", "--verify", `refs/remotes/origin/${baseName}^{commit}`])).stdout.trim();
         if (!/^[0-9a-f]{40,64}$/.test(tip)) return null;
         const merged = await deps.resolveConflicts(context, { slug: stackSlug, number: existing.number, base: { sha: tip, name: baseName }, label: "deliver-stack", pack: null });
         if (merged.ok) return "merged";
@@ -361,9 +360,9 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
       };
       if (parent?.parent.state === "merged") {
         const what = "moving this card onto the default branch after its parent merged";
-        const done = await (deps.stacked.unstack ?? hostUnstack)(deps.exec, task.worktreePath, task.repoPath, defaultOf);
+        const done = await (deps.stacked.unstack ?? deps.git.unstack)(deps.exec, task.worktreePath, task.repoPath, defaultOf);
         const instead = await mergeInstead(done, what, await defaultOf(task.repoPath));
-        if (instead === "merged") await leaveStack(deps.exec, task.worktreePath);
+        if (instead === "merged") await deps.git.leaveStack(deps.exec, task.worktreePath);
         else if (instead) return instead;
         else {
           const failed = stopped(done, what);
@@ -372,10 +371,10 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
         await deps.stacked.clearBase(task.id);
         restacked = true;
       } else if (parent?.parent.head) {
-        const recorded = await (deps.stacked.baseSha ?? (async (path: string) => (await stackOf(path)).sha))(task.worktreePath);
+        const recorded = await (deps.stacked.baseSha ?? (async (path: string) => (await deps.git.stackOf(path)).sha))(task.worktreePath);
         if (recorded !== parent.parent.head) {
           const what = "the rebase onto the parent's new tip";
-          const done = await (deps.stacked.rebase ?? rebaseOntoBase)(deps.exec, task.worktreePath, task.repoPath, defaultOf, parentWinsFor(context));
+          const done = await (deps.stacked.rebase ?? deps.git.rebaseOntoBase)(deps.exec, task.worktreePath, task.repoPath, defaultOf, parentWinsFor(context));
           const instead = await mergeInstead(done, what, parent.parent.branch);
           if (done.ok && done.resolved?.length) await context.note?.(`rebased onto the parent's new tip; the parent's version kept for ${done.resolved.join(", ")} (not this card's to change)`).catch(() => {});
           if (instead && instead !== "merged") return instead;
@@ -388,7 +387,7 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
         }
       }
     }
-    const pushError = await pushBranch(deps.exec, task.branch, task.worktreePath, restacked ? { force: true } : {});
+    const pushError = await pushBranch(deps.git, deps.exec, task.branch, task.worktreePath, restacked ? { force: true } : {});
     if (pushError) return pushFailure(pushError);
     const slug = await slugOf(task.worktreePath);
     if (!slug) return { outcome: "fail", detail: { error: "the worktree's origin is not a GitHub repository" } };
@@ -396,7 +395,7 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
     try {
       const existing = await deps.github.findPr(slug, task.branch);
       const commits = deps.commitsOf ? await deps.commitsOf(task.worktreePath, task.repoPath).catch(() => null) : null;
-      const template = await (deps.prTemplate ?? prTemplateOf)(task.repoPath);
+      const template = await (deps.prTemplate ?? ((repo) => prTemplateOf(deps.git, repo)))(task.repoPath);
       const published = await (deps.designPublished?.(task) ?? Promise.resolve(false)).catch(() => false);
       const extra = { ...prExtraOf(context, commits, template, published), ...(stackedOn?.number ? { stack: { number: stackedOn.number } } : {}) };
       const ref = existing ?? (await openTaskPr(deps.github, slug, context, true, extra, stackedOn?.branch));
@@ -424,8 +423,8 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
         const base = defaultFor(slug);
         if ((await base(task.repoPath)) === null) return { outcome: "fail", detail: { error: "the default branch is not known from GitHub: nothing was rebased or pushed again", escalation: "other" } };
         // The head the branch was pushed at: the lease for the forced push, and where the branch goes back to if that push fails.
-        const before = await headSha(deps.exec, task.worktreePath);
-        const rebased: RebaseResult = await rebaseOntoBase(deps.exec, task.worktreePath, task.repoPath, base);
+        const before = await headSha(deps.git, deps.exec, task.worktreePath);
+        const rebased: RebaseResult = await deps.git.rebaseOntoBase(deps.exec, task.worktreePath, task.repoPath, base);
         if (!rebased.ok) {
           const files = rebased.conflicts.join(", ");
           const baseName = (await base(task.repoPath)) ?? "the default branch";
@@ -434,12 +433,12 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
           if (rebased.conflicts.length === 0 || !isBranchName(baseName)) return stop(said);
           const baseRef = `refs/remotes/origin/${baseName}`;
           // A card whose every changed file is already the default branch's version has nothing left to deliver: say so, run nothing.
-          const already = await landedOnBase(deps.exec, task.worktreePath, baseRef);
+          const already = await landedOnBase(deps.git, deps.exec, task.worktreePath, baseRef);
           if (already && already.remaining.length === 0) {
             return stop(`${said}. Every file this card changed is already on ${baseName} exactly as the card has it (${already.landed.slice(0, 10).join(", ")}): there is nothing left to deliver. Archive the card.`, { verdict: "already_on_base", landed: already.landed, options: ["archive the card"] });
           }
           if (!deps.resolveConflicts) return stop(said);
-          const tip = (await deps.exec("git", [...HOST_GIT, ...at(task.worktreePath), "rev-parse", "--verify", `${baseRef}^{commit}`])).stdout.trim();
+          const tip = (await deps.exec("git", [...HOST_GIT, ...deps.git.at(task.worktreePath), "rev-parse", "--verify", `${baseRef}^{commit}`])).stdout.trim();
           if (!/^[0-9a-f]{40,64}$/.test(tip)) return stop(said);
           const merged = await deps.resolveConflicts(context, { slug, number: ref.number, base: { sha: tip, name: baseName }, label: "deliver", pack: null });
           if (!merged.ok) return stop(`${said}; merging instead did not resolve it: ${String(merged.result.detail?.reason ?? merged.result.detail?.error ?? "the merge did not land")}`);
@@ -449,9 +448,9 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
             events: [{ at: new Date().toISOString(), kind: "pr.opened", payload: { url: ref.url, number: ref.number } }],
           };
         }
-        const forced = await pushBranch(deps.exec, task.branch, task.worktreePath, { force: true, ...(before ? { lease: before } : {}) });
+        const forced = await pushBranch(deps.git, deps.exec, task.branch, task.worktreePath, { force: true, ...(before ? { lease: before } : {}) });
         if (forced) {
-          if (before) await restoreHead(deps.exec, task.worktreePath, before);
+          if (before) await restoreHead(deps.git, deps.exec, task.worktreePath, before);
           return pushFailure(forced);
         }
         rebase = { rebased: true, onto: rebased.onto, ...(rebased.merged ? { merged: true } : {}) };
@@ -468,15 +467,16 @@ export function deliverRunner(deps: DeliverDeps): StageRunner {
 }
 
 /** The real runner needs the GitHub port, which main.ts builds from the token. */
-export const realDeliverRunner = (github: GitHub, stacked?: DeliverDeps["stacked"], resolveConflicts?: DeliverDeps["resolveConflicts"], designPublished?: DeliverDeps["designPublished"]): StageRunner => deliverRunner({
-    exec: realExec,
+export const realDeliverRunner = (git: GitPort, process: Pick<ProcessPort, "exec">, github: GitHub, stacked?: DeliverDeps["stacked"], resolveConflicts?: DeliverDeps["resolveConflicts"], designPublished?: DeliverDeps["designPublished"]): StageRunner => deliverRunner({
+    git,
+    exec: process.exec,
     github,
     ...(designPublished ? { designPublished } : {}),
     ...(stacked ? { stacked } : {}),
     ...(resolveConflicts ? { resolveConflicts } : {}),
     commitsOf: async (worktreePath, repoPath) => {
-      const head = await realExec("git", [...HOST_GIT, ...at(worktreePath), "rev-parse", "HEAD"]).catch(() => null);
-      return { base: await branchBase(worktreePath, repoPath).catch(() => null), head: head && head.code === 0 ? head.stdout.trim() : null };
+      const head = await process.exec("git", [...HOST_GIT, ...git.at(worktreePath), "rev-parse", "HEAD"]).catch(() => null);
+      return { base: await git.branchBase(worktreePath, repoPath).catch(() => null), head: head && head.code === 0 ? head.stdout.trim() : null };
     },
   });
 
