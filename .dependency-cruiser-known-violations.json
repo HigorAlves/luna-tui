@@ -925,20 +925,6 @@
   },
   {
     "type": "dependency",
-    "from": "packages/application/src/review/stages/__tests__/pr-address.test.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "packages/application/src/sandbox/__tests__/egress-policy.test.ts",
     "to": "packages/adapters/src/fs/index.ts",
     "unresolvedTo": "@hardness/adapters/fs",
@@ -1079,230 +1065,6 @@
   },
   {
     "type": "dependency",
-    "from": "packages/application/src/ship/stages/__tests__/deliver.test.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/__tests__/post-merge.test.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/__tests__/post-merge.test.ts",
-    "to": "packages/adapters/src/process/index.ts",
-    "unresolvedTo": "@hardness/adapters/process",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/__tests__/ship-fixes.test.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/__tests__/ship-fixes.test.ts",
-    "to": "packages/adapters/src/process/index.ts",
-    "unresolvedTo": "@hardness/adapters/process",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/__tests__/ship-merge.test.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/deliver.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/deliver.ts",
-    "to": "packages/adapters/src/process/index.ts",
-    "unresolvedTo": "@hardness/adapters/process",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/ship-fixes.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/ship-fixes.ts",
-    "to": "packages/adapters/src/process/index.ts",
-    "unresolvedTo": "@hardness/adapters/process",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/ship-merge.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/ship-merge.ts",
-    "to": "packages/adapters/src/process/index.ts",
-    "unresolvedTo": "@hardness/adapters/process",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/ship-monitor.ts",
-    "to": "packages/adapters/src/freeze/index.ts",
-    "unresolvedTo": "@hardness/adapters/freeze",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/ship-monitor.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/ship-monitor.ts",
-    "to": "packages/adapters/src/process/index.ts",
-    "unresolvedTo": "@hardness/adapters/process",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/ship/stages/ship-watch.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "packages/application/src/slack/slack-hub.ts",
     "to": "packages/adapters/src/slack/index.ts",
     "unresolvedTo": "@hardness/adapters/slack",
@@ -1418,90 +1180,6 @@
     "from": "packages/application/src/tickets/__tests__/ticket-machine.test.ts",
     "to": "packages/adapters/src/persistence/index.ts",
     "unresolvedTo": "@hardness/adapters/persistence",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/verify/repo-commands.ts",
-    "to": "packages/adapters/src/fs/index.ts",
-    "unresolvedTo": "@hardness/adapters/fs",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/verify/stages/__tests__/sweep-baseline-answers.test.ts",
-    "to": "packages/adapters/src/fs/index.ts",
-    "unresolvedTo": "@hardness/adapters/fs",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/verify/stages/ci.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/verify/stages/ci.ts",
-    "to": "packages/adapters/src/process/index.ts",
-    "unresolvedTo": "@hardness/adapters/process",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/verify/stages/verify.ts",
-    "to": "packages/adapters/src/fs/index.ts",
-    "unresolvedTo": "@hardness/adapters/fs",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-imports-inward-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/application/src/verify/stages/verify.ts",
-    "to": "packages/adapters/src/git/index.ts",
-    "unresolvedTo": "@hardness/adapters/git",
     "dependencyTypes": [
       "undetermined",
       "import"
@@ -2220,57 +1898,6 @@
       },
       {
         "name": "packages/adapters/src/evidence-storage/release-asset.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/adapters/src/freeze/project-settings.ts",
-    "to": "packages/application/src/ship/index.ts",
-    "unresolvedTo": "@hardness/application/ship",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/application/src/ship/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/ship-gate-probe.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/stages/ship-monitor.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/project-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -17651,57 +17278,6 @@
   {
     "type": "cycle",
     "from": "packages/application/src/ship/stages/ship-monitor.ts",
-    "to": "packages/adapters/src/freeze/index.ts",
-    "unresolvedTo": "@hardness/adapters/freeze",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/adapters/src/freeze/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/port.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/project-settings.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/stages/ship-monitor.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/ship/stages/ship-monitor.ts",
     "to": "packages/application/src/verify/stages/ci.ts",
     "unresolvedTo": "@application/verify/stages/ci.ts",
     "dependencyTypes": [
@@ -17837,218 +17413,6 @@
         "dependencyTypes": [
           "local",
           "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/ship/stages/ship-watch.ts",
-    "to": "packages/application/src/evidence/evidence-publish.ts",
-    "unresolvedTo": "@application/evidence/evidence-publish.ts",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-features"
-    },
-    "cycle": [
-      {
-        "name": "packages/application/src/evidence/evidence-publish.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/evidence-storage/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/evidence-storage/local.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/stages/evidence.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/evidence/stages/video.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/build/stages/pack-runner.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/build/stages/helper-runs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/git/credential-socket.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/github/intake.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/classify.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/pack-runs.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/agents/stages/run-once.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/app.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/docker/docker.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/projects/machine-settings.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/pipeline/pipeline.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/ship-gate-probe.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/stages/ship-monitor.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/port.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/project-settings.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/stages/ship-watch.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
         ]
       }
     ]
@@ -18509,6 +17873,204 @@
         "dependencyTypes": [
           "local",
           "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/application/src/verify/stages/ci.ts",
+    "to": "packages/application/src/ship/stages/deliver.ts",
+    "unresolvedTo": "@application/ship/stages/deliver.ts",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/application/src/ship/stages/deliver.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ship/stages/ship-merge.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ship/stages/ship-fixes.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/evidence/evidence-publish.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/evidence-storage/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/evidence-storage/local.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/evidence/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/evidence/stages/evidence.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/evidence/stages/video.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/helper-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/git/credential-socket.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/github/intake.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/classify.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/pack-runs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/agents/stages/run-once.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/app.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/adapters/src/docker/docker.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/projects/index.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/projects/machine-settings.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "packages/application/src/pipeline/pipeline.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/pipeline/stage-facts.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/verify/stages/ci.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
         ]
       }
     ]
@@ -19817,57 +19379,6 @@
       },
       {
         "name": "packages/adapters/src/evidence-storage/release-asset.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/adapters/src/freeze/project-settings.ts",
-    "to": "packages/application/src/ship/index.ts",
-    "unresolvedTo": "@hardness/application/ship",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-packages"
-    },
-    "cycle": [
-      {
-        "name": "packages/application/src/ship/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/ship-gate-probe.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/stages/ship-monitor.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/project-settings.ts",
         "dependencyTypes": [
           "local",
           "export"
@@ -30511,57 +30022,6 @@
         "dependencyTypes": [
           "undetermined",
           "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/application/src/ship/stages/ship-monitor.ts",
-    "to": "packages/adapters/src/freeze/index.ts",
-    "unresolvedTo": "@hardness/adapters/freeze",
-    "dependencyTypes": [
-      "undetermined",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular-between-packages"
-    },
-    "cycle": [
-      {
-        "name": "packages/adapters/src/freeze/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/port.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
-        ]
-      },
-      {
-        "name": "packages/adapters/src/freeze/project-settings.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/index.ts",
-        "dependencyTypes": [
-          "undetermined",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/application/src/ship/stages/ship-monitor.ts",
-        "dependencyTypes": [
-          "local",
-          "export"
         ]
       }
     ]

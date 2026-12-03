@@ -1,3 +1,5 @@
+import { fsPort } from "@hardness/testing/adapters/fs";
+import { gitPort } from "@hardness/testing/adapters/git";
 import { RepoImageError } from "@application/sandbox/repo-images.ts";
 import { EgressUnsupportedError } from "@application/shared/ports/sandbox.ts";
 import { InstallFailedError } from "@application/sandbox/install.ts";
@@ -64,7 +66,7 @@ function setup(opts: {
     return opts.checks?.[[command, ...args].join(" ")] ?? { code: 0, stdout: "ok\n", stderr: "" };
   }), opts.session ? { session: opts.session } : {});
   const runPack = vi.fn(async () => opts.pack ?? { outcome: "pass" as const, detail: { answer: { verdict: "pass", summary: "fine", findings: [] } } });
-  const run = verifyRunner({
+  const run = verifyRunner({ git: gitPort, fs: fsPort,
     exec,
     runPack: opts.noPack ? null : runPack,
     ...(opts.compliance ? { compliance: opts.compliance } : {}),
@@ -345,7 +347,7 @@ describe("verifying stage", () => {
       const stateDir = mkdtempSync(join(tmpdir(), "verify-"));
       const calls: string[][] = [];
       const runPack = vi.fn(async (_context: StageContext, _extra?: { blastRadius?: string[] }) => ({ outcome: "pass" as const, detail: { answer: { verdict: "pass", summary: "fine", findings: [] } } }));
-      const run = verifyRunner({
+      const run = verifyRunner({ git: gitPort, fs: fsPort,
         exec: async (command, args) => (calls.push([command, ...args]), { code: 0, stdout: "", stderr: "" }),
         runPack,
         stateDir,
@@ -374,7 +376,7 @@ describe("verifying stage", () => {
 
     it("changes nothing when the repo has no graph", async () => {
       const { run, calls, runPack } = withGraph(["board/src/a.rs"]);
-      const bare = verifyRunner({ exec: async (c, a) => (calls.push([c, ...a]), { code: 0, stdout: "", stderr: "" }), runPack, stateDir: mkdtempSync(join(tmpdir(), "verify-")), gitIdentity: async () => ({ name: "A", email: "a@x" }), policy: async () => ({ checks: null, services: {} }), detect: async () => ({ manager: "pnpm", test: ["t"] }) as never, changedPaths: async () => ["board/src/a.rs"], graph: { currentDir: () => null } });
+      const bare = verifyRunner({ git: gitPort, fs: fsPort, exec: async (c, a) => (calls.push([c, ...a]), { code: 0, stdout: "", stderr: "" }), runPack, stateDir: mkdtempSync(join(tmpdir(), "verify-")), gitIdentity: async () => ({ name: "A", email: "a@x" }), policy: async () => ({ checks: null, services: {} }), detect: async () => ({ manager: "pnpm", test: ["t"] }) as never, changedPaths: async () => ["board/src/a.rs"], graph: { currentDir: () => null } });
       const result = await bare(context);
       expect(result.detail).not.toHaveProperty("blastRadius");
       expect(runPack).toHaveBeenLastCalledWith(context, {});
@@ -567,7 +569,7 @@ describe("verifying stage", () => {
         if (args.join(" ") === "-c m") throw new InstallFailedError(detail);
         return { code: 0, stdout: "ok", stderr: "", blocked: rows };
       });
-      const runner = verifyRunner({
+      const runner = verifyRunner({ git: gitPort, fs: fsPort,
         exec: exec as never, runPack: null, stateDir: mkdtempSync(join(tmpdir(), "verify-mut-")), detect: async () => ({ test: ["t"] }) as never,
         gitIdentity: async () => ({ name: "a", email: "a@b" }), changedPaths: async () => null,
         policy: async () => ({ checks: lunaChecks, services: {}, verify: mutation("m") }),
@@ -810,7 +812,7 @@ describe("verify on a fresh clone", () => {
   const card = { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" };
   const build = (outcome: "pass" | "fail" | "escalated", broughtBack: { ok: boolean; reason?: string } = { ok: true }) => {
     const seen = { cwd: [] as (string | undefined)[], packPath: "", removed: [] as string[], kept: [] as string[][], back: [] as string[][], made: [] as string[][], reused: [] as boolean[] };
-    const runner = verifyRunner({
+    const runner = verifyRunner({ git: gitPort, fs: fsPort,
       exec: async (_c, _a, options) => (seen.cwd.push(options.cwd), { code: 0, stdout: "", stderr: "" }),
       runPack: async (context) => {
         seen.packPath = context.task.worktreePath!;
@@ -846,7 +848,7 @@ describe("verify on a fresh clone", () => {
     const run = async (cacheEnv: string[] | undefined) => {
       const asked: Array<unknown> = [];
       const packs: unknown[] = [];
-      const runner = verifyRunner({
+      const runner = verifyRunner({ git: gitPort, fs: fsPort,
         exec: async (_c, _a, options) => (asked.push(options.verifyCache), { code: 0, stdout: "", stderr: "" }),
         runPack: async (context, extra) => {
           packs.push(extra);
@@ -912,7 +914,7 @@ describe("verify on a fresh clone", () => {
     const recorded = { hash: "h", image: "sha256:build", commit: "a".repeat(40), lockfiles: { "Cargo.lock": "h2" } };
     const runnerFor = (current: { image: string; lockfiles: Record<string, string> }, built: typeof recorded | null = recorded) => {
       const pack = vi.fn(async () => ({ outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [], summary: "ok" } } }) as StageResult);
-      const runner = verifyRunner({
+      const runner = verifyRunner({ git: gitPort, fs: fsPort,
         exec: async () => ({ code: 0, stdout: "", stderr: "" }),
         runPack: pack,
         stateDir: "/tmp/state",
@@ -962,7 +964,7 @@ describe("verify on a fresh clone", () => {
       const compared: Array<string | undefined> = [];
       const execImages: Array<string | undefined> = [];
       const pack = vi.fn(async (_context: StageContext, _extra?: { image?: string }) => ({ outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [], summary: "ok" } } }) as StageResult);
-      const runner = verifyRunner({
+      const runner = verifyRunner({ git: gitPort, fs: fsPort,
         exec: async (_c, _a, options) => (execImages.push(options.image), { code: 0, stdout: "", stderr: "" }),
         runPack: pack,
         stateDir: "/tmp/state",
@@ -1011,7 +1013,7 @@ describe("with no sandbox to run the repository's checks in", () => {
 
   it("runs nothing on the host and escalates as an environment problem", async () => {
     const pack = vi.fn();
-    const runner = verifyRunner({ exec: null, runPack: pack, stateDir: "/tmp/state", detect: async () => ({ test: ["t"] }) as never, gitIdentity: async () => ({ name: "a", email: "a@b" }), changedPaths: async () => null });
+    const runner = verifyRunner({ git: gitPort, fs: fsPort, exec: null, runPack: pack, stateDir: "/tmp/state", detect: async () => ({ test: ["t"] }) as never, gitIdentity: async () => ({ name: "a", email: "a@b" }), changedPaths: async () => null });
     const context = { task: { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" }, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], signal: new AbortController().signal } as unknown as StageContext;
     const result = await runner(context);
     expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", reason: expect.stringContaining("never run on the host") } });
@@ -1025,7 +1027,7 @@ const passingReview = vi.fn(async () => ({ outcome: "pass" as const, detail: { a
 describe("when the repository's image cannot be built while a check runs", () => {
   it("escalates as an environment problem with the reason, not as an exception", async () => {
     const exec = async () => { throw new RepoImageError("step 3 failed: no such package"); };
-    const runner = verifyRunner({ exec: exec as never, runPack: passingReview, stateDir: "/tmp/state", detect: async () => ({ test: ["t"] }) as never, gitIdentity: async () => ({ name: "a", email: "a@b" }), changedPaths: async () => null });
+    const runner = verifyRunner({ git: gitPort, fs: fsPort, exec: exec as never, runPack: passingReview, stateDir: "/tmp/state", detect: async () => ({ test: ["t"] }) as never, gitIdentity: async () => ({ name: "a", email: "a@b" }), changedPaths: async () => null });
     const context = { task: { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" }, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], signal: new AbortController().signal } as unknown as StageContext;
     expect(await runner(context)).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, reason: expect.stringContaining("no such package") } });
   });
@@ -1036,14 +1038,14 @@ describe("the network a check runs on", () => {
   const ctx = (emit?: StageContext["emit"]) => ({ task: { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" }, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], signal: new AbortController().signal, ...(emit ? { emit } : {}) }) as unknown as StageContext;
 
   it("escalates as env_broken at step network when the daemon cannot make the isolated one", async () => {
-    const runner = verifyRunner({ ...base, exec: (async () => { throw new EgressUnsupportedError("old daemon"); }) as never });
+    const runner = verifyRunner({ git: gitPort, fs: fsPort, ...base, exec: (async () => { throw new EgressUnsupportedError("old daemon"); }) as never });
     expect(await runner(ctx())).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, step: "network", reason: expect.stringContaining("Docker Engine 28") } });
   });
 
   it("emits what a check's container was refused, as a check row", async () => {
     const rows = [{ host: "evil.example.com", port: 443, via: "connect", reason: "not_listed", count: 1 }];
     const emitted: Array<[string, Record<string, unknown>]> = [];
-    const runner = verifyRunner({ ...base, exec: (async () => ({ code: 0, stdout: "ok", stderr: "", blocked: rows })) as never });
+    const runner = verifyRunner({ git: gitPort, fs: fsPort, ...base, exec: (async () => ({ code: 0, stdout: "ok", stderr: "", blocked: rows })) as never });
     await runner(ctx(async (kind, payload) => void emitted.push([kind, payload])));
     expect(emitted).toContainEqual(["sandbox.egress_blocked", { step: "check", host: "evil.example.com", port: 443, via: "connect", reason: "not_listed", count: 1 }]);
   });
@@ -1053,7 +1055,7 @@ describe("when the install before a check fails", () => {
   it("escalates as env_broken at step install with the step's own detail", async () => {
     const detail = { escalation: "env_broken", envBroken: true, step: "install", tool: "npm", lockfile: "package-lock.json", reason: "x", logTail: "boom", options: [] };
     const exec = async () => { throw new InstallFailedError(detail); };
-    const runner = verifyRunner({ exec: exec as never, runPack: passingReview, stateDir: "/tmp/state", detect: async () => ({ test: ["t"] }) as never, gitIdentity: async () => ({ name: "a", email: "a@b" }), changedPaths: async () => null });
+    const runner = verifyRunner({ git: gitPort, fs: fsPort, exec: exec as never, runPack: passingReview, stateDir: "/tmp/state", detect: async () => ({ test: ["t"] }) as never, gitIdentity: async () => ({ name: "a", email: "a@b" }), changedPaths: async () => null });
     const context = { task: { id: "t1", branch: "task/x", worktreePath: "/card", repoPath: "/repo" }, stage: "verifying", attempt: 1, runId: "run-1", approvals: [], signal: new AbortController().signal } as unknown as StageContext;
     expect(await runner(context)).toMatchObject({ outcome: "escalated", detail });
   });
@@ -1103,7 +1105,7 @@ describe("a failing check asked again on the base", () => {
     const remove = vi.fn(async (_path: string) => {});
     const pack = vi.fn(async () => ({ outcome: "pass" as const, detail: { answer: { verdict: "pass", summary: "fine", findings: [] } } }));
     const checks = opts.checks ?? [{ name: "machine tests", run: "pnpm --filter @hardness/machine test" }];
-    const runner = verifyRunner({
+    const runner = verifyRunner({ git: gitPort, fs: fsPort,
       exec: async (_command, args, options) => {
         const where = options.cwd === "/base-clone" ? "base" : options.cwd === "/also-clone" ? "also" : "head";
         const script = args[args.length - 1]!;

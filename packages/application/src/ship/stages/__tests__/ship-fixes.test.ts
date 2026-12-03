@@ -14,8 +14,8 @@ import { dirname, join } from "node:path";
 
 import { SECTION_END, SECTION_START } from "@hardness/domain/evidence";
 import { emptyCursor, saveCursor } from "../../ship-cursor.ts";
-import { at, configureMachineRepos, machineGitDir } from "@hardness/adapters/git";
-import { exec as realExec } from "@hardness/adapters/process";
+import { at, configureMachineRepos, gitPort, machineGitDir } from "@hardness/testing/adapters/git";
+import { exec as realExec, processPort } from "@hardness/testing/adapters/process";
 import { type FixInput, fixRound, guardFix, postable } from "../ship-fixes.ts";
 
 const B = "b".repeat(40);
@@ -86,6 +86,8 @@ function setup(over: { addressed?: StageResult; commit?: boolean; checks?: Stage
       }
     : undefined;
   const deps = {
+    git: gitPort,
+    process: processPort,
     github,
     loop: { decide, runPack, checks, exec, ...(fresh ? { fresh } : {}) },
     policies: { for: async () => ({ decisions: {} }) },
@@ -386,7 +388,7 @@ describe("the fix guard against a real repository, through the pinned host git",
     g("-c", "commit.gpgsign=false", "commit", "-q", "-m", "fix");
     return { work, before, after: g("rev-parse", "HEAD").trim() };
   }
-  const guard = (w: { work: string; before: string; after: string }, prFiles: string[]) => guardFix(realExec, w.work, w.before, w.after, { scope: "in_place", prFiles });
+  const guard = (w: { work: string; before: string; after: string }, prFiles: string[]) => guardFix(gitPort, realExec, w.work, w.before, w.after, { scope: "in_place", prFiles });
   const g = (work: string, ...args: string[]) => sh([...at(work), ...args]);
 
   it("refuses a workflow file moved to a test file name with most of its content kept", async () => {
@@ -419,7 +421,7 @@ describe("the fix guard against a real repository, through the pinned host git",
 
   it("fails closed when the diff cannot be read", async () => {
     const w = await world({ "src/a.ts": "a\n" }, (dir) => writeFileSync(join(dir, "src/a.ts"), "b\n"));
-    expect(await guardFix(realExec, w.work, "f".repeat(40), w.after, { scope: "in_place", prFiles: ["src/a.ts"] })).toMatchObject({ ok: false });
+    expect(await guardFix(gitPort, realExec, w.work, "f".repeat(40), w.after, { scope: "in_place", prFiles: ["src/a.ts"] })).toMatchObject({ ok: false });
   });
 });
 

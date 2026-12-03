@@ -9,7 +9,7 @@ import { basename, join, relative } from "node:path";
 
 import { readRegularFile } from "@hardness/adapters/fs";
 import { writerSlices } from "@hardness/domain/build";
-import { removeNestedRepositories } from "@hardness/adapters/git";
+import { at, pushRemote, removeNestedRepositories } from "@hardness/adapters/git";
 import { bundleImporter } from "@hardness/adapters/git";
 import { advanceBranch, dropHelperRefs, helperWorkspace, isAncestor, landInWorktree, pickBundle, pickOnto, takeHelperCommits } from "@hardness/adapters/git";
 import { checkEnv } from "@hardness/domain/verify";
@@ -872,6 +872,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           if (tip && tip === lastPushed) return;
           pushes.attempted += 1;
           const landed = await checkpointPush({
+            git: { at, pushRemote },
             exec: hostExec,
             branch: workspace.branch,
             cwd: workspace.path,

@@ -2,6 +2,8 @@
 import { FACTORY_DEFAULTS, PrAction, type PullRequest, isTerminal } from "@hardness/contracts";
 import { syncPrHead } from "@hardness/adapters/git";
 import { originSlugOf } from "@hardness/adapters/git";
+import { Container } from "../container.ts";
+import { GIT } from "@hardness/application/shared";
 import { exec } from "@hardness/adapters/process";
 import { PrDesk } from "@hardness/application/github";
 import { createPrTask } from "@hardness/application/github";
@@ -48,7 +50,7 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
     repoll: () => pulls.pollOnce(),
     accountOf: (slug) => m.live.routed.require(slug),
     originOf: originSlugOf,
-    push: (branch, cwd) => pushBranch(exec, branch, cwd),
+    push: (branch, cwd) => pushBranch(Container.get(GIT), exec, branch, cwd),
   });
   /** Cards at `pr_watch` wait for their PR's merge or close; this loop reads each PR on the poller's interval and moves the card. */
   const prWatch = new PrWatch({

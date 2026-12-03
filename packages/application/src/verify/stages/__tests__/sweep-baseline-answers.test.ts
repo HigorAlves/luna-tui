@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { baseAnswerStore } from "@hardness/adapters/fs";
+import { baseAnswerStore } from "@hardness/testing/adapters/fs";
 import { baseAnswerKey } from "@hardness/domain/verify";
 import { checkCommand } from "@hardness/domain/verify";
 import { confirmOnBase } from "../sweep-baseline.ts";

@@ -19,12 +19,10 @@ import {
   applyPolicy,
 } from "@hardness/contracts";
 
-import { publishBranch } from "@hardness/adapters/git";
-import { at } from "@hardness/adapters/git";
-import { type GitExec as GitExec, type RebaseResult } from "@application/shared/ports/git.ts";
+import { type GitExec as GitExec, type GitPort, type RebaseResult } from "@application/shared/ports/git.ts";
 import { HOST_GIT } from "@hardness/domain/shared";
 import type { ThreadSettled } from "@application/review/stages/thread-settled.ts";
-import { exec as realExec } from "@hardness/adapters/process";
+import type { ProcessPort } from "@application/shared/ports/process.ts";
 import { refreshPackText } from "@hardness/domain/evidence";
 import { affectedScenarios } from "@hardness/domain/ship";
 import { type FixGuardResult, fixGuard } from "@hardness/domain/pipeline";
@@ -35,7 +33,6 @@ import { type GitHub, messageOf } from "@application/shared/github.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { publishAndReady } from "@application/evidence/evidence-publish.ts";
 import { touchesRenderedSurface } from "@hardness/domain/evidence";
-import { branchDiffStat, changedPaths } from "@hardness/adapters/git";
 import { notTheCards, pushBranch } from "./deliver.ts";
 import { followUp } from "@application/review/stages/thread-followup.ts";
 import { gatherPr } from "@application/review/stages/pr-review.ts";
@@ -90,6 +87,10 @@ export interface EvidenceHandle {
 }
 
 export interface FixDeps {
+  /** Host git: the machine repository's pins, the push, the branch's diff. */
+  git: GitPort;
+  /** Runs commands on the host (the default of `loop.exec`). */
+  process: Pick<ProcessPort, "exec">;
   github: GitHub;
   loop: ReviewLoop;
   policies: { for: (repoPath: string | null) => Promise<{ decisions: Record<string, DecisionOverrides> }> };
@@ -102,9 +103,9 @@ export interface FixDeps {
   buildTests?: (taskId: string) => Promise<Array<{ scenario: string; file?: string | null }>>;
 }
 
-const defaultBranchDiff = async (wt: string, repoPath: string | null) => {
+const defaultBranchDiff = (host: Pick<GitPort, "branchDiffStat" | "changedPaths">) => async (wt: string, repoPath: string | null) => {
   if (!repoPath) return null;
-  const [stat, files] = await Promise.all([branchDiffStat(wt, repoPath), changedPaths(wt, repoPath)]);
+  const [stat, files] = await Promise.all([host.branchDiffStat(wt, repoPath), host.changedPaths(wt, repoPath)]);
   return stat && files ? { ...stat, files } : null;
 };
 
@@ -210,19 +211,19 @@ export function packBroken(reason: string, about: string): StageResult {
 export const subContext = (context: StageContext, suffix: string): StageContext => ({ ...context, runId: `${context.runId}-${suffix}`, started: undefined, resume: undefined, engine: undefined });
 
 /** Resets the worktree to a commit the machine itself read (never a name from anywhere else). */
-export async function resetTo(run: GitExec, worktreePath: string, ref: string): Promise<void> {
+export async function resetTo(host: Pick<GitPort, "at">, run: GitExec, worktreePath: string, ref: string): Promise<void> {
   if (!SHA.test(ref)) return;
-  await run("git", [...HOST_GIT, ...at(worktreePath), "reset", "--hard", "--quiet", ref]);
-  await run("git", [...HOST_GIT, ...at(worktreePath), "clean", "-fd", "--quiet"]);
+  await run("git", [...HOST_GIT, ...host.at(worktreePath), "reset", "--hard", "--quiet", ref]);
+  await run("git", [...HOST_GIT, ...host.at(worktreePath), "clean", "-fd", "--quiet"]);
 }
 
 /**
  * What the fix changed, read by the host from git and checked by the guard. Fails closed: a diff git cannot give is a refusal.
  */
-export async function guardFix(run: GitExec, work: string, before: string, after: string, input: { scope: "in_place" | "re_verify_partial"; prFiles: string[]; requests?: number }): Promise<FixGuardResult> {
+export async function guardFix(host: Pick<GitPort, "at">, run: GitExec, work: string, before: string, after: string, input: { scope: "in_place" | "re_verify_partial"; prFiles: string[]; requests?: number }): Promise<FixGuardResult> {
   // No rename detection, NUL-separated: a moved file shows both its names (as a deletion and an addition), and no name is quoted or cut at a newline.
-  const names = await run("git", [...HOST_GIT, ...at(work), "diff", "--no-renames", "-z", "--name-only", before, after]);
-  const numstat = await run("git", [...HOST_GIT, ...at(work), "diff", "--no-renames", "-z", "--numstat", before, after]);
+  const names = await run("git", [...HOST_GIT, ...host.at(work), "diff", "--no-renames", "-z", "--name-only", before, after]);
+  const numstat = await run("git", [...HOST_GIT, ...host.at(work), "diff", "--no-renames", "-z", "--numstat", before, after]);
   if (names.code !== 0 || numstat.code !== 0) return { ok: false, paths: [], reason: "the fix's diff could not be read" };
   let added = 0;
   let removed = 0;
@@ -240,14 +241,14 @@ export async function guardFix(run: GitExec, work: string, before: string, after
  * Shows the card's branch in the user's repository once a round pushed it. A round that ran on a fresh clone shows nothing from there
  * (`isFreshWorkspace`): only what came back to the card and was pushed is shown. A refusal is a note on the card, never a failure.
  */
-export async function showPushed(context: StageContext, repoPath: string | null, cardPath: string, branch: string): Promise<void> {
+export async function showPushed(host: Pick<GitPort, "publishBranch">, context: StageContext, repoPath: string | null, cardPath: string, branch: string): Promise<void> {
   if (!repoPath) return;
-  const shown = await publishBranch(repoPath, cardPath, branch);
+  const shown = await host.publishBranch(repoPath, cardPath, branch);
   if (!shown.ok) await context.note?.(shown.note).catch(() => {});
 }
 
-export async function headOfWorktree(run: GitExec, worktreePath: string): Promise<string | null> {
-  const out = await run("git", [...HOST_GIT, ...at(worktreePath), "rev-parse", "HEAD"]);
+export async function headOfWorktree(host: Pick<GitPort, "at">, run: GitExec, worktreePath: string): Promise<string | null> {
+  const out = await run("git", [...HOST_GIT, ...host.at(worktreePath), "rev-parse", "HEAD"]);
   const sha = out.code === 0 ? out.stdout.trim() : "";
   return SHA.test(sha) ? sha : null;
 }
@@ -371,8 +372,8 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   const wt = task.worktreePath;
   const branch = task.branch;
   if (!wt || !branch) return { ok: false, result: escalated("the task has no worktree to fix in", "other", { fault: "harness" }) };
-  const run = deps.loop.exec ?? realExec;
-  const before = await headOfWorktree(run, wt);
+  const run = deps.loop.exec ?? deps.process.exec;
+  const before = await headOfWorktree(deps.git, run, wt);
   if (!before) return { ok: false, result: escalated("the worktree's head could not be read") };
   const remote = await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
   if (remote && remote !== before) return { ok: false, result: escalated(`someone pushed to the PR (${remote.slice(0, 7)}); the fix would start from an old head`, "head_moved", { options: ["run the watch again: the review is read again at the PR's new head"] }) };
@@ -386,7 +387,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   const stop = async (result: StageResult): Promise<FixOutcome> => {
     // The fresh clone is kept as it is after an escalation (the machine runs no git in it again until the stamp is checked); the rest resets.
     if (fresh) await deps.loop.fresh!.keep?.(fresh.path, task.id, context.runId);
-    else await resetTo(run, work, before).catch(() => {});
+    else await resetTo(deps.git, run, work, before).catch(() => {});
     return { ok: false, result };
   };
 
@@ -405,7 +406,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   const answer = parsed.data;
   if (answer.kind === "escalated") return stop(escalated(postable(answer.reason || answer.summary || "the addressing pack asked for a person", 400), answer.escalation ?? "other"));
 
-  const after = await headOfWorktree(run, work);
+  const after = await headOfWorktree(deps.git, run, work);
   if (!after) return stop(escalated("the worktree's head could not be read after the fix"));
   // A reply or summary that needed redacting is not posted, pushed or published: a person answers.
   if (carriesSecret(answer.summary) || answer.replies.some((r) => carriesSecret(r.body))) return stop(escalated(SECRET_REASON));
@@ -417,14 +418,14 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   if (after !== before) {
     // The guard runs on what was committed, before any check: only the PR's own files and test files, no control-plane path, within the size of the scope.
     const prFiles = (await deps.github.prFiles(input.slug, input.number).catch(() => [])).flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path]));
-    const guarded = await guardFix(run, work, before, after, { scope: input.scope, prFiles, requests: input.threads.length });
+    const guarded = await guardFix(deps.git, run, work, before, after, { scope: input.scope, prFiles, requests: input.threads.length });
     if (!guarded.ok) return stop(escalated(`${postable(guarded.reason, 400)}; nothing was pushed`, "other", { paths: guarded.paths.slice(0, 10) }));
   }
 
   if (after === before) {
     // Nothing committed: an explanation is all there is. A CI fix with no change is no fix.
     if (!input.postReplies) return stop(escalated("the addressing pack made no change for the failing check"));
-    await resetTo(run, work, before).catch(() => {});
+    await resetTo(deps.git, run, work, before).catch(() => {});
     await finish();
     const checked = await confirmResolved(deps, input, replies, wt, task.repoPath ?? null);
     const posted = await followUp(deps.github, input.slug, checked);
@@ -432,7 +433,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   }
 
   // The checks run on exactly what will be pushed: the committed head, with whatever the pack left uncommitted gone.
-  await resetTo(run, work, after);
+  await resetTo(deps.git, run, work, after);
   const checked = deps.loop.checks ? await deps.loop.checks(subContext(ctxWork, `checks-${input.label}`), before) : null;
   if (!checked) return stop(escalated("no checks runner is wired to prove the fix", "other", { fault: "harness" }));
   if (checked.outcome !== "pass") {
@@ -450,12 +451,12 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   }
 
   // The push is of what was checked: the head must still be the one the checks ran on, a descendant of the one we started from, with the PR's head where it was.
-  const now = await headOfWorktree(run, work);
-  const descends = (await run("git", [...HOST_GIT, ...at(work), "merge-base", "--is-ancestor", before, now ?? ""])).code === 0;
+  const now = await headOfWorktree(deps.git, run, work);
+  const descends = (await run("git", [...HOST_GIT, ...deps.git.at(work), "merge-base", "--is-ancestor", before, now ?? ""])).code === 0;
   if (now !== after || !descends) return stop(escalated("the branch changed while the fix was being checked; nothing was pushed"));
   // The push is of the branch's ref: it must be the checked commit, and HEAD must be that branch (refs are writable in the pack's container).
-  const onBranch = await run("git", [...HOST_GIT, ...at(work), "symbolic-ref", "-q", "HEAD"]);
-  const tip = await run("git", [...HOST_GIT, ...at(work), "rev-parse", `refs/heads/${branch}`]);
+  const onBranch = await run("git", [...HOST_GIT, ...deps.git.at(work), "symbolic-ref", "-q", "HEAD"]);
+  const tip = await run("git", [...HOST_GIT, ...deps.git.at(work), "rev-parse", `refs/heads/${branch}`]);
   if (onBranch.stdout.trim() !== `refs/heads/${branch}` || tip.stdout.trim() !== after) return stop(escalated("the branch ref is not the checked commit; nothing was pushed"));
   const remoteNow = await deps.github.prHeadSha(input.slug, input.number).catch(() => null);
   if (remoteNow && remoteNow !== before) return stop(escalated(`someone pushed to the PR (${remoteNow.slice(0, 7)}) while the fix was checked; nothing was pushed`, "head_moved", { options: ["run the watch again: the review is read again at the PR's new head"] }));
@@ -463,9 +464,9 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
     const back = await deps.loop.fresh!.bringBack(wt, fresh.path, branch, before);
     if (!back.ok) return stop(escalated(`what the fix committed could not be brought back to the card: ${postable(back.reason ?? "unknown", 300)}; nothing was pushed`));
   }
-  const pushError = await pushBranch(run, branch, wt);
+  const pushError = await pushBranch(deps.git, run, branch, wt);
   if (pushError) return stop(pushStop(pushError));
-  await showPushed(context, task.repoPath ?? null, wt, branch);
+  await showPushed(deps.git, context, task.repoPath ?? null, wt, branch);
   await finish();
 
   // From here the commit is on the PR: no reset, whatever else goes wrong.
@@ -475,8 +476,8 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
 
   const pack = input.pack;
   if (!pack) return out;
-  const names = await run("git", [...HOST_GIT, ...at(wt), "diff", "--no-renames", "-z", "--name-only", before, after]);
-  const stat = await run("git", [...HOST_GIT, ...at(wt), "diff", "--stat", "--no-color", before, after]);
+  const names = await run("git", [...HOST_GIT, ...deps.git.at(wt), "diff", "--no-renames", "-z", "--name-only", before, after]);
+  const stat = await run("git", [...HOST_GIT, ...deps.git.at(wt), "diff", "--stat", "--no-color", before, after]);
   const changedNames = names.stdout.split("\0").filter(Boolean).slice(0, 200);
   const knownScenarios = pack.scenarios.map((s, i) => ({ id: `s${i + 1}`, text: s.text, result: s.result }));
   const tests = ((await deps.buildTests?.(task.id).catch(() => [])) ?? []).map((t) => ({ scenario: knownScenarios.find((k) => k.id === t.scenario || k.text === t.scenario)?.id ?? t.scenario, file: t.file }));
@@ -504,7 +505,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   }
   if (choice === "refresh_text") {
     const delta = ((reviewedFindings ?? []) as Array<{ id?: unknown; title?: unknown; severity?: unknown }>).flatMap((f) => (typeof f.title === "string" ? [{ id: String(f.id ?? f.title), title: postable(f.title, 200), severity: String(f.severity ?? "info"), resolution: "found in the delta review of the fix" }] : []));
-    const diff = await (deps.branchDiff ?? defaultBranchDiff)(wt, task.repoPath).catch(() => null);
+    const diff = await (deps.branchDiff ?? defaultBranchDiff(deps.git))(wt, task.repoPath).catch(() => null);
     const next = refreshPackText(pack, { sha: after, fix: { scope: input.scope, summary: input.threadSummary, at: new Date().toISOString() }, delta, diff, now: new Date().toISOString() });
     const { save, publish, store } = deps.evidence;
     if (!save || !publish || !store) return { ok: false, result: escalated(`the fix is pushed (${after.slice(0, 7)}); the Evidence Pack cannot be re-published from here, so Evidence runs again`, "head_moved") };

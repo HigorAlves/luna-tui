@@ -7,10 +7,8 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { ensureClone } from "@hardness/adapters/git";
-import { machineGitDir } from "@hardness/adapters/git";
-import { commitAll, workspaceFor } from "@hardness/adapters/git";
-import { exec as realExec } from "@hardness/adapters/process";
+import { commitAll, ensureClone, gitPort, machineGitDir, workspaceFor } from "@hardness/testing/adapters/git";
+import { exec as realExec, processPort } from "@hardness/testing/adapters/process";
 import { type ExecResult } from "@application/shared/ports/process.ts";
 import { buildPr } from "@hardness/domain/ship";
 import type { TaskRow } from "@hardness/domain/tasks";
@@ -44,7 +42,7 @@ function setup(github: ReturnType<typeof fakeGitHub>, respond: (verb: string, ar
     recordedPrs: [214],
     signal: new AbortController().signal,
   } as StageContext;
-  const run = deliverRunner({ exec, github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", prTemplate: async () => null, ...(opts.resolve ? { resolveConflicts: opts.resolve } : {}) });
+  const run = deliverRunner({ git: gitPort, exec, github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", prTemplate: async () => null, ...(opts.resolve ? { resolveConflicts: opts.resolve } : {}) });
   const verbs = () => calls.map(verbOf);
   return { run, context, calls, verbs, exec };
 }
@@ -232,7 +230,7 @@ describe("a merged PR and commits made after it (CI watch)", () => {
       calls.push(args);
       return withCommits(verbOf(args), args) ?? ok();
     });
-    const run = ciWatchRunner({ github, runPack: async () => ({ outcome: "pass" }), slugOf: async () => "acme/widgets", parentRef: async () => null, graceMs: 0, pollMs: 1, maxWaitMs: 100, exec, sleep: async () => {} });
+    const run = ciWatchRunner({ git: gitPort, process: processPort, github, runPack: async () => ({ outcome: "pass" }), slugOf: async () => "acme/widgets", parentRef: async () => null, graceMs: 0, pollMs: 1, maxWaitMs: 100, exec, sleep: async () => {} });
     const context = { task: { id: "t1", title: "feat: thing", description: "d", criteria: ["c"], branch: "hardness/t1", worktreePath: "/wt", repoPath: "/repo", source: null } as unknown as TaskRow, stage: "ci_watch", attempt: 1, runId: "r1", approvals: [], recordedPrs: [214], signal: new AbortController().signal } as StageContext;
     const result = await run(context);
     expect(result.outcome).toBe("pass");
@@ -252,7 +250,7 @@ describe("a merged PR and commits made after it (CI watch)", () => {
       if (verb === "merge") return bad("CONFLICT");
       return withCommits(verb, args) ?? ok();
     });
-    const run = ciWatchRunner({ github, runPack: async () => ({ outcome: "pass" }), slugOf: async () => "acme/widgets", exec, sleep: async () => {} });
+    const run = ciWatchRunner({ git: gitPort, process: processPort, github, runPack: async () => ({ outcome: "pass" }), slugOf: async () => "acme/widgets", exec, sleep: async () => {} });
     const context = { task: { id: "t1", title: "feat: thing", description: "d", criteria: ["c"], branch: "hardness/t1", worktreePath: "/wt", repoPath: "/repo", source: null } as unknown as TaskRow, stage: "ci_watch", attempt: 1, runId: "r1", approvals: [], recordedPrs: [214], signal: new AbortController().signal } as StageContext;
     const result = await run(context);
     expect(result.outcome).toBe("fail");
@@ -315,7 +313,7 @@ const realRun = (card: Awaited<ReturnType<typeof mergedCard>>, github: ReturnTyp
     recordedPrs: [214],
     signal: new AbortController().signal,
   } as StageContext;
-  return { context, run: deliverRunner({ exec: realExec, github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", prTemplate: async () => null, ...(resolveConflicts ? { resolveConflicts } : {}) }) };
+  return { context, run: deliverRunner({ git: gitPort, exec: realExec, github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", prTemplate: async () => null, ...(resolveConflicts ? { resolveConflicts } : {}) }) };
 };
 
 describe("a merged PR and a commit made after it, in real git", () => {

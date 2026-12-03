@@ -1,3 +1,4 @@
+import { gitPort } from "@adapters/git/index.ts";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -98,7 +99,7 @@ describe("a hostile .git in the work folder is data", () => {
     const sha = await commitAll(workspace.path, "feat: b");
     expect(sha).toMatch(/^[0-9a-f]{40}$/);
     expect(await diffText(workspace.path, before, sha!)).toContain("+b");
-    expect(await pushBranch(exec, workspace.branch, workspace.path)).toBeNull();
+    expect(await pushBranch(gitPort, exec, workspace.branch, workspace.path)).toBeNull();
     expect(git(remote, "rev-parse", workspace.branch)).toBe(sha);
     expect(readdirSync(markers)).toEqual([]);
 
@@ -108,7 +109,7 @@ describe("a hostile .git in the work folder is data", () => {
     writeFileSync(join(workspace.path, "c.txt"), "c\n");
     const second = await commitAll(workspace.path, "feat: c");
     expect(second).toMatch(/^[0-9a-f]{40}$/);
-    expect(await pushBranch(exec, workspace.branch, workspace.path)).toBeNull();
+    expect(await pushBranch(gitPort, exec, workspace.branch, workspace.path)).toBeNull();
     expect(git(remote, "rev-parse", workspace.branch)).toBe(second);
     expect(readdirSync(markers)).toEqual([]);
   });

@@ -10,14 +10,12 @@ import { viewSnapshot } from "../ship-view.ts";
 import { BY_HAND, TRUSTED, awaitingAnswer, isTrustedComment, noReplyReason } from "@application/review/stages/review-answers.ts";
 import { PrReplyAnswer, type EvidencePack, type Risk, type ShipContext, type ShipEventClass, type TaskState, eventClassOf } from "@hardness/contracts";
 
-import { leaveStack, rebaseOntoBase, rebaseOntoDefault, stackOf, unstack as hostUnstack, forgetBase } from "@hardness/adapters/git";
-import { type RebaseResult } from "@application/shared/ports/git.ts";
+import { type GitPort, type RebaseResult } from "@application/shared/ports/git.ts";
 import { HOST_GIT, isBranchName } from "@hardness/domain/shared";
-import { at } from "@hardness/adapters/git";
 import { mergeRound } from "./ship-merge.ts";
-import { exec as realExec } from "@hardness/adapters/process";
+import type { ProcessPort } from "@application/shared/ports/process.ts";
 
-import { settingsFreeze } from "@hardness/adapters/freeze";
+import type { FreezePort } from "@application/shared/ports/freeze.ts";
 import { type Freeze, type Policy } from "@hardness/domain/projects";
 import { shipEvents } from "@hardness/domain/ship";
 import { ownerApprovals, parseCodeownersChecked, requiredOwners } from "@hardness/domain/shared";
@@ -65,6 +63,12 @@ export const CODEOWNERS_PATHS = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEO
 const TEAM_TTL_MS = 10 * 60_000;
 
 export interface ShipMonitorDeps {
+  /** Host git: the machine repository's pins, the stack helpers, the push. */
+  git: GitPort;
+  /** Runs commands on the host (the default of `loop.exec`). */
+  process: Pick<ProcessPort, "exec">;
+  /** Reads a repository's freeze windows (the default of `freeze`). */
+  freezePort: FreezePort;
   github: GitHub;
   /** Renewed when the account changes: a poll under way does nothing more, and the next one starts afresh. Absent, the watch's own. */
   fence?: Fence;
@@ -79,10 +83,10 @@ export interface ShipMonitorDeps {
     clearBase?: (taskId: string) => Promise<void>;
     /** Whether another open card is stacked on this one: its branch is not deleted then. */
     hasChildren?: (taskId: string) => Promise<boolean>;
-    rebase?: typeof rebaseOntoBase;
-    unstack?: typeof hostUnstack;
+    rebase?: GitPort["rebaseOntoBase"];
+    unstack?: GitPort["unstack"];
     /** A person retargeted the PR to the default branch: forget the recorded base (default: `forgetBase`). */
-    forget?: typeof forgetBase;
+    forget?: GitPort["forgetBase"];
   };
   policies: { for: (repoPath: string | null) => Promise<Policy> };
   /** The Evidence Pack: `load` to watch it; with `save`, `publish` and `store` the loop re-stamps and republishes it after a fix. */
@@ -135,7 +139,7 @@ export interface ShipFacts {
   releaseOwners: string[];
 }
 
-export type ShipFactsDeps = Pick<ShipMonitorDeps, "github" | "policies" | "evidence" | "readCodeowners" | "freeze" | "stack">;
+export type ShipFactsDeps = Pick<ShipMonitorDeps, "github" | "policies" | "evidence" | "readCodeowners" | "freeze" | "stack" | "git" | "freezePort">;
 
 const defaultReadCodeowners = (github: GitHub) => async (slug: string, baseRef: string): Promise<string | null> => {
   for (const path of CODEOWNERS_PATHS) {
@@ -173,7 +177,7 @@ export async function readShipFacts(deps: ShipFactsDeps, context: StageContext, 
     }),
   );
   // The calendar is read only through the port; a window the port cannot give counts as frozen (an unreadable date fails closed in `inFreeze`).
-  const windows = await (deps.freeze ?? settingsFreeze(deps.policies)).windows(task.repoPath).catch((): Freeze[] => [{ from: "", to: "", reason: "the freeze calendar could not be read" }]);
+  const windows = await (deps.freeze ?? deps.freezePort.settingsFreeze(deps.policies)).windows(task.repoPath).catch((): Freeze[] => [{ from: "", to: "", reason: "the freeze calendar could not be read" }]);
   // Both names of a renamed file: the old path is as much the PR's change as the new one (a CODEOWNERS file moved away is a CODEOWNERS change).
   const paths = (await deps.github.prFiles(slug, number)).flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path]));
   const changesCodeowners = paths.some((p) => CODEOWNERS_PATHS.includes(p));
@@ -238,7 +242,7 @@ export async function readShipFacts(deps: ShipFactsDeps, context: StageContext, 
   if (deps.stack) {
     const facts = await deps.stack.facts(slug, task).catch((): "unreadable" => "unreadable");
     if (facts && facts !== "unreadable") {
-      const recordedBase = task.worktreePath ? await (deps.stack.recordedBase ?? (async (path: string) => (await stackOf(path)).sha))(task.worktreePath).catch(() => null) : null;
+      const recordedBase = task.worktreePath ? await (deps.stack.recordedBase ?? (async (path: string) => (await deps.git.stackOf(path)).sha))(task.worktreePath).catch(() => null) : null;
       stackFacts = { parent: facts.parent, defaultBranch: facts.defaultBranch, recordedBase };
     }
     const defaultBranch = facts !== "unreadable" && facts ? facts.defaultBranch : task.repoPath ? await deps.stack.defaultBranch(task.repoPath, slug).catch(() => null) : null;
@@ -319,7 +323,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         },
         runPack: tracked.call("runPack", (...args: Parameters<ReviewLoop["runPack"]>) => given.runPack(...args)),
         ...(given.checks ? { checks: tracked.call("checks", (...args: Parameters<NonNullable<ReviewLoop["checks"]>>) => given.checks!(...args)) } : {}),
-        exec: tracked.git(given.exec ?? realExec),
+        exec: tracked.git(given.exec ?? deps.process.exec),
       };
     };
     // Per run, so a member removed from a team stops counting after the TTL.
@@ -384,8 +388,8 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
     /** Asked once a poll and never kept for the watch, which may last for days: an account added or removed meanwhile counts. */
     const self = async () => (me ??= selfOf(await gh.selfLogins()));
     const settle = () => settleDecisions({ ...deps, github: gh, ...(deps.truth ? { truth: tracked.guard(deps.truth) } : {}) }, task.id, cursor, slug, number);
-    const fixDeps = (): FixDeps => ({ github: gh, loop: loop!, policies: deps.policies, evidence: deps.evidence, stateDir: deps.stateDir, ...(deps.buildTests ? { buildTests: deps.buildTests } : {}) });
-    const runOf = () => loop?.exec ?? realExec;
+    const fixDeps = (): FixDeps => ({ git: deps.git, process: deps.process, github: gh, loop: loop!, policies: deps.policies, evidence: deps.evidence, stateDir: deps.stateDir, ...(deps.buildTests ? { buildTests: deps.buildTests } : {}) });
+    const runOf = () => loop?.exec ?? deps.process.exec;
     const plain = (text: string, cap: number) => postable(text, cap);
     const slugId = (id: string) => id.replace(/[^A-Za-z0-9]+/g, "-").slice(0, 40);
     const bump = async (id: string, change: { replies?: number; fixRounds?: number }) => {
@@ -828,9 +832,9 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       if (!loop || !wt || !baseBranch || !isBranchName(baseBranch) || conflicts.length === 0) return null;
       if ((cursor.merges ?? 0) >= MERGE_ROUNDS_MAX) return null;
       const run = runOf();
-      const fetched = await run("git", [...HOST_GIT, ...at(wt), "fetch", "--quiet", "--no-tags", "--end-of-options", "origin", `+refs/heads/${baseBranch}:refs/remotes/origin/${baseBranch}`]);
+      const fetched = await run("git", [...HOST_GIT, ...deps.git.at(wt), "fetch", "--quiet", "--no-tags", "--end-of-options", "origin", `+refs/heads/${baseBranch}:refs/remotes/origin/${baseBranch}`]);
       if (fetched.code !== 0) return null;
-      const tip = (await run("git", [...HOST_GIT, ...at(wt), "rev-parse", "--verify", `refs/remotes/origin/${baseBranch}^{commit}`])).stdout.trim();
+      const tip = (await run("git", [...HOST_GIT, ...deps.git.at(wt), "rev-parse", "--verify", `refs/remotes/origin/${baseBranch}^{commit}`])).stdout.trim();
       if (!/^[0-9a-f]{40,64}$/.test(tip)) return null;
       cursor.merges = (cursor.merges ?? 0) + 1;
       await saveCursor(deps.stateDir, task.id, cursor);
@@ -858,7 +862,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       if (sf.parent.state === "gone") {
         // A person retargeted the PR to the default branch: the card has left its stack, and its diff is what the PR shows.
         if (defaultBranch && prBase === defaultBranch && wt && task.repoPath) {
-          const done = await (stack.forget ?? forgetBase)(runOf(), wt, task.repoPath, defaultOf);
+          const done = await (stack.forget ?? deps.git.forgetBase)(runOf(), wt, task.repoPath, defaultOf);
           if (!done.ok) return stuck(`the card left its stack but its base could not be moved: ${plain(done.error, 200)}`);
           await stack.clearBase?.(task.id);
           delete cursor.stackGone;
@@ -875,12 +879,12 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       }
       if (!wt || !branch || !task.repoPath) return stuck("the task has no worktree to rebase");
       const settled = async (run: ReturnType<typeof runOf>, local: string, what: string): Promise<Outcome & { head?: string }> => {
-        const pushError = await pushBranch(run, branch, wt, { force: true, lease: local });
+        const pushError = await pushBranch(deps.git, run, branch, wt, { force: true, lease: local });
         if (pushError) {
-          await resetTo(run, wt, local).catch(() => {});
+          await resetTo(deps.git, run, wt, local).catch(() => {});
           return { result: pushStop(pushError) };
         }
-        const now2 = await headOfWorktree(run, wt);
+        const now2 = await headOfWorktree(deps.git, run, wt);
         if (pack && now2) {
           const stamped = await restampPack(fixDeps(), task.id, slug, number, pack, now2, null, { repoPath: task.repoPath ?? null, emit: context.emit });
           if (!stamped.ok) return { result: escalated(`${what} (${now2.slice(0, 7)}); ${stamped.reason}, so Evidence runs again`, "head_moved") };
@@ -890,9 +894,9 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       };
       if (classes.includes("parent_merged")) {
         const run = runOf();
-        const local = await headOfWorktree(run, wt);
+        const local = await headOfWorktree(deps.git, run, wt);
         if (!local || local !== head) return { result: escalated("the worktree is not at the PR's head; the branch is not moved off its parent", "head_moved") };
-        const moved = await (stack.unstack ?? hostUnstack)(run, wt, task.repoPath, defaultOf);
+        const moved = await (stack.unstack ?? deps.git.unstack)(run, wt, task.repoPath, defaultOf);
         if (!moved.ok && moved.conflicts.length > 0) {
           // The parent's commits are on the default branch now: merging it is the same move, with the conflicts resolved, and the PR then aims there.
           const target = defaultBranch ?? (await defaultOf(task.repoPath));
@@ -901,7 +905,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
             if (merged.result?.detail?.escalation === "head_moved") {
               if (target && prBase !== target) await gh.retargetPr(slug, number, target).catch(() => {});
               // Off the stack, as `unstack` leaves a card: no parent's branch to follow, the merged default branch as its base.
-              await leaveStack(runOf(), wt);
+              await deps.git.leaveStack(runOf(), wt);
               await stack.clearBase?.(task.id);
             }
             return merged;
@@ -916,8 +920,8 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         // The PR's own section, without the stacked line.
         const current = await gh.prFacts(slug, number).catch(() => null);
         if (current) {
-          const recordedBase = await (stack.recordedBase ?? (async (path: string) => (await stackOf(path)).sha))(wt).catch(() => null);
-          const fresh = buildPr({ task: task as never, plan: approvedPlan(context.approvals), repoSlug: slug, extra: prExtraOf(context, { base: recordedBase, head: done.head ?? null }, await prTemplateOf(task.repoPath ?? null)) }).body;
+          const recordedBase = await (stack.recordedBase ?? (async (path: string) => (await deps.git.stackOf(path)).sha))(wt).catch(() => null);
+          const fresh = buildPr({ task: task as never, plan: approvedPlan(context.approvals), repoSlug: slug, extra: prExtraOf(context, { base: recordedBase, head: done.head ?? null }, await prTemplateOf(deps.git, task.repoPath ?? null)) }).body;
           await gh.updatePrBody(slug, number, mergePrSection(current.body ?? "", fresh)).catch(() => {});
         }
         await stack.clearBase?.(task.id);
@@ -930,11 +934,11 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       if (classes.includes("parent_changed")) {
         if ((cursor.stackRebases ?? 0) >= STACK_REBASES_MAX) return stuck(`the parent changed again after the branch was rebased onto it ${STACK_REBASES_MAX} times`);
         const run = runOf();
-        const local = await headOfWorktree(run, wt);
+        const local = await headOfWorktree(deps.git, run, wt);
         if (!local || local !== head) return { result: escalated("the worktree is not at the PR's head; the branch is not rebased", "head_moved") };
         cursor.stackRebases = (cursor.stackRebases ?? 0) + 1;
         await saveCursor(deps.stateDir, task.id, cursor);
-        const result = await (stack.rebase ?? rebaseOntoBase)(run, wt, task.repoPath, defaultOf);
+        const result = await (stack.rebase ?? deps.git.rebaseOntoBase)(run, wt, task.repoPath, defaultOf);
         if (!result.ok && result.conflicts.length > 0) {
           const merged = await mergeInstead(sf.parent.branch, result.conflicts, pack, "the parent changed and the rebase stopped on a conflict");
           if (merged && !("failed" in merged)) return merged;
@@ -958,12 +962,12 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
       const branch = task.branch;
       if (!wt || !branch) return stuck("the task has no worktree to rebase");
       const run = runOf();
-      const local = await headOfWorktree(run, wt);
+      const local = await headOfWorktree(deps.git, run, wt);
       if (!local || local !== head) return { result: escalated("the worktree is not at the PR's head; the branch is not rebased", "head_moved") };
       cursor.rebases++;
       await saveCursor(deps.stateDir, task.id, cursor);
       // The default branch is GitHub's answer for the slug, never the branch the user's checkout is on.
-      const rebase = loop?.rebase ?? ((r, w, repo) => rebaseOntoDefault(r, w, repo, () => gh.defaultBranch(slug).catch(() => null)));
+      const rebase = loop?.rebase ?? ((r, w, repo) => deps.git.rebaseOntoDefault(r, w, repo, () => gh.defaultBranch(slug).catch(() => null)));
       const result = await rebase(run, wt, task.repoPath ?? wt);
       if (!result.ok && result.conflicts.length > 0) {
         const base = (await gh.prFacts(slug, number).catch(() => null))?.baseRefName ?? null;
@@ -972,12 +976,12 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         return stuck(afterMerge(`the default branch moved and the rebase stops on: ${result.conflicts.join(", ")}`, merged));
       }
       if (!result.ok) return stuck(result.conflicts.length > 0 ? `the default branch moved and the rebase stops on: ${result.conflicts.join(", ")}` : `the branch conflicts with the default branch and could not be rebased: ${result.error}`);
-      const pushError = await pushBranch(run, branch, wt, { force: true, lease: local });
+      const pushError = await pushBranch(deps.git, run, branch, wt, { force: true, lease: local });
       if (pushError) {
-        await resetTo(run, wt, local).catch(() => {});
+        await resetTo(deps.git, run, wt, local).catch(() => {});
         return { result: pushStop(pushError) };
       }
-      const now2 = await headOfWorktree(run, wt);
+      const now2 = await headOfWorktree(deps.git, run, wt);
       if (pack && now2) {
         const stamped = await restampPack(fixDeps(), task.id, slug, number, pack, now2, null, { repoPath: task.repoPath ?? null, emit: context.emit });
         if (!stamped.ok) return { result: escalated(`the branch is rebased (${now2.slice(0, 7)}); ${stamped.reason}, so Evidence runs again`, "head_moved") };
@@ -1007,7 +1011,7 @@ export function shipMonitor(deps: ShipMonitorDeps): ShipMonitor {
         const out = await watchConflict(head, pack);
         if (out.result) return out;
         const wt = task.worktreePath;
-        current = (wt ? await headOfWorktree(runOf(), wt) : null) ?? head;
+        current = (wt ? await headOfWorktree(deps.git, runOf(), wt) : null) ?? head;
       }
       if (!loop!.checks) return stale("no checks runner is wired to prove it");
       // On a fresh workspace made from the card's at the head (wave 11a): never in the card's own folder, which a container may have written. `since` is the head itself, an empty delta, which the runner reads as "every check".

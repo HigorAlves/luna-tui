@@ -1,11 +1,12 @@
+import { processPort } from "@hardness/testing/adapters/process";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { ensureClone, hostFreshWorkspace } from "@hardness/adapters/git";
-import { configureMachineRepos, machineGitDir } from "@hardness/adapters/git";
+import { ensureClone, gitPort, hostFreshWorkspace } from "@hardness/testing/adapters/git";
+import { configureMachineRepos, machineGitDir } from "@hardness/testing/adapters/git";
 import { fakeGitHub } from "@hardness/testing/github";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import type { FixDeps } from "../ship-fixes.ts";
@@ -61,7 +62,7 @@ function deps(w: Awaited<ReturnType<typeof world>>, resolve: ((path: string) => 
     prHeadSha: async () => w.before,
     prFacts: async () => ({ url: "https://github.com/o/r/pull/7", title: "t", body: "", author: { login: "a" }, baseRefName: "main", headRefName: "card" }) as never,
   });
-  const d = { github, loop: { decide: null, runPack, checks: vi.fn(async () => checks) }, policies: {} as never, evidence: { load: async () => null }, stateDir: w.root } as unknown as FixDeps;
+  const d = { git: gitPort, process: processPort, github, loop: { decide: null, runPack, checks: vi.fn(async () => checks) }, policies: {} as never, evidence: { load: async () => null }, stateDir: w.root } as unknown as FixDeps;
   const context = { task: { id: "t1", worktreePath: w.workspace.path, branch: "card", repoPath: w.repo }, runId: "run", attempt: 1, approvals: [], signal: new AbortController().signal } as unknown as StageContext;
   return { d, context, runPack };
 }

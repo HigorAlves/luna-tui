@@ -1,5 +1,5 @@
 import { NoAccountError, RepositoryMovedError } from "@application/shared/github.ts";
-import { at } from "@hardness/adapters/git";
+import { at, gitPort } from "@hardness/testing/adapters/git";
 import { HOST_GIT } from "@hardness/domain/shared";
 import { describe, expect, it, vi } from "vitest";
 
@@ -28,7 +28,7 @@ function setup(github: ReturnType<typeof fakeGitHub>, opts: { push?: ExecResult;
     approvals: [],
     signal: new AbortController().signal,
   } as StageContext;
-  return { run: deliverRunner({ exec, github, sleep: async () => {}, slugOf: async () => "acme/widgets", defaultBranch: async () => (opts.defaultBranch === undefined ? "main" : opts.defaultBranch), ...(opts.resolve ? { resolveConflicts: opts.resolve } : {}) }), context, calls };
+  return { run: deliverRunner({ git: gitPort, exec, github, sleep: async () => {}, slugOf: async () => "acme/widgets", defaultBranch: async () => (opts.defaultBranch === undefined ? "main" : opts.defaultBranch), ...(opts.resolve ? { resolveConflicts: opts.resolve } : {}) }), context, calls };
 }
 
 describe("what the machine pushed", () => {
@@ -36,13 +36,13 @@ describe("what the machine pushed", () => {
     const { pushBranch, pushCheckpoint } = await import("../deliver.ts");
     const calls: string[][] = [];
     const exec = async (_c: string, args: string[]) => (calls.push(args), ok());
-    expect(await pushBranch(exec, "hardness/t1", "/wt")).toBeNull();
-    expect(await pushCheckpoint(exec, "hardness/t1", "/wt")).toBeNull();
+    expect(await pushBranch(gitPort, exec, "hardness/t1", "/wt")).toBeNull();
+    expect(await pushCheckpoint(gitPort, exec, "hardness/t1", "/wt")).toBeNull();
     const refs = calls.filter((c) => c.includes("update-ref")).map((c) => c.slice(c.indexOf("update-ref") + 1));
     expect(refs).toEqual([["refs/luna/pushed/hardness/t1", "refs/heads/hardness/t1"], ["refs/luna/pushed/wip/hardness/t1", "HEAD"]]);
     const failed = async () => bad();
     const before = refs.length;
-    expect(await pushBranch(failed, "hardness/t1", "/wt")).toMatch(/push failed/);
+    expect(await pushBranch(gitPort, failed, "hardness/t1", "/wt")).toMatch(/push failed/);
     expect(refs.length).toBe(before);
   });
 });
@@ -174,7 +174,7 @@ describe("a card whose own PR already merged", () => {
 describe("the draft PR's body", () => {
   const withBody = (github: ReturnType<typeof fakeGitHub>) => {
     const { context } = setup(github, { task: { record: { goal: "Readers export a CSV" } } });
-    const run = deliverRunner({ exec: async () => ok(), github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", commitsOf: async () => ({ base: "a".repeat(40), head: "b".repeat(40) }) });
+    const run = deliverRunner({ git: gitPort, exec: async () => ok(), github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", commitsOf: async () => ({ base: "a".repeat(40), head: "b".repeat(40) }) });
     return { run, context };
   };
 
@@ -209,7 +209,7 @@ describe("the draft PR's body", () => {
     const bodyOf = async (deps: Record<string, unknown>, withDesign = true) => {
       const github = fakeGitHub({ findPr: async () => null, openPr: async () => ({ url: "u", number: 7, isDraft: true }) });
       const { context } = withBody(github);
-      const run = deliverRunner({ exec: async () => ok(), github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", commitsOf: async () => null, ...deps });
+      const run = deliverRunner({ git: gitPort, exec: async () => ok(), github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", commitsOf: async () => null, ...deps });
       await run({ ...context, prFacts: { findings: [], outOfMap: [], tests: new Map(), ...(withDesign ? { design: { report, kept: 0 } } : {}) } } as unknown as StageContext);
       return (github.openPr as ReturnType<typeof vi.fn>).mock.calls[0]![1].body as string;
     };
@@ -233,7 +233,7 @@ describe("the draft PR's body", () => {
   it("follows the repository's PR template, read from its default branch", async () => {
     const github = fakeGitHub({ findPr: async () => null, openPr: async () => ({ url: "u", number: 7, isDraft: true }) });
     const { context } = withBody(github);
-    const run = deliverRunner({ exec: async () => ok(), github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", commitsOf: async () => ({ base: "a".repeat(40), head: "b".repeat(40) }) , prTemplate: async () => "## Summary\n\n## Testing\n" });
+    const run = deliverRunner({ git: gitPort, exec: async () => ok(), github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", commitsOf: async () => ({ base: "a".repeat(40), head: "b".repeat(40) }) , prTemplate: async () => "## Summary\n\n## Testing\n" });
     await run(context);
     const body = (github.openPr as ReturnType<typeof vi.fn>).mock.calls[0]![1].body as string;
     expect(body).toContain("## Summary\nReaders export a CSV");
@@ -371,7 +371,7 @@ describe("delivering a branch that conflicts with the default branch", () => {
     const github = fakeGitHub({ findPr: async () => pr, prFacts: facts("CONFLICTING"), defaultBranch: async () => "trunk" });
     const calls: string[][] = [];
     const exec = async (command: string, args: string[]) => (args.includes("update-ref") ? ok() : (calls.push([command, ...args]), ok()));
-    const run = deliverRunner({ exec, github, slugOf: async () => "acme/widgets" });
+    const run = deliverRunner({ git: gitPort, exec, github, slugOf: async () => "acme/widgets" });
     const { context } = setup(github);
     const result = await run(context);
     expect(result.outcome).toBe("pass");
@@ -384,7 +384,7 @@ describe("delivering a branch that conflicts with the default branch", () => {
     const github = fakeGitHub({ findPr: async () => pr, prFacts: facts("CONFLICTING"), defaultBranch: async () => null });
     const calls: string[][] = [];
     const exec = async (command: string, args: string[]) => (args.includes("update-ref") ? ok() : (calls.push([command, ...args]), ok()));
-    const run = deliverRunner({ exec, github, slugOf: async () => "acme/widgets" });
+    const run = deliverRunner({ git: gitPort, exec, github, slugOf: async () => "acme/widgets" });
     const { context } = setup(github);
     const result = await run(context);
     expect(result.outcome).toBe("fail");
@@ -447,10 +447,10 @@ describe("pushBranch with a lease", () => {
     const calls: string[][] = [];
     const exec = async (_c: string, args: string[]) => (args.includes("update-ref") || calls.push(args), ok());
     const sha = "a".repeat(40);
-    expect(await pushBranch(exec, "hardness/t1", "/wt", { force: true, lease: sha })).toBeNull();
+    expect(await pushBranch(gitPort, exec, "hardness/t1", "/wt", { force: true, lease: sha })).toBeNull();
     expect(calls[0]).toContain(`--force-with-lease=refs/heads/hardness/t1:${sha}`);
     expect(calls[0]).not.toContain("--force-with-lease");
-    expect(await pushBranch(exec, "hardness/t1", "/wt", { force: true, lease: "--upload-pack=x" })).toMatch(/lease/);
+    expect(await pushBranch(gitPort, exec, "hardness/t1", "/wt", { force: true, lease: "--upload-pack=x" })).toMatch(/lease/);
     expect(calls).toHaveLength(1);
   });
 });
@@ -482,7 +482,7 @@ describe("delivering a stacked card", () => {
     const unstack = vi.fn((over.unstack as never) ?? (async () => ({ ok: true as const, onto: "origin/main" })));
     const clearBase = vi.fn(async () => {});
     const stackFacts = vi.fn(over.facts ?? facts("open"));
-    const run = deliverRunner({ exec, github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", stacked: { facts: stackFacts as never, clearBase, rebase: rebase as never, unstack: unstack as never, baseSha: async () => SHA }, ...(over.resolve ? { resolveConflicts: over.resolve as never } : {}) });
+    const run = deliverRunner({ git: gitPort, exec, github, slugOf: async () => "acme/widgets", defaultBranch: async () => "main", stacked: { facts: stackFacts as never, clearBase, rebase: rebase as never, unstack: unstack as never, baseSha: async () => SHA }, ...(over.resolve ? { resolveConflicts: over.resolve as never } : {}) });
     const context = { task: { id: "t1", title: "part", description: "d", criteria: ["c"], branch: "task/child", worktreePath: "/wt", repoPath: "/repo", source: null, ...stacked, ...over.task } as unknown as TaskRow, stage: "delivering", attempt: 1, runId: "r1", approvals: [], signal: new AbortController().signal } as StageContext;
     return { run, context, github, pushes, rebase, unstack, clearBase, stackFacts };
   }

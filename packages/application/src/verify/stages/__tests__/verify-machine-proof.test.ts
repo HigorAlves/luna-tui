@@ -1,4 +1,6 @@
 // A criterion the reviewer left to the machine's checks is tied, in the stage's own verdict, to what that check did.
+import { fsPort } from "@hardness/testing/adapters/fs";
+import { gitPort } from "@hardness/testing/adapters/git";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +17,7 @@ const ok: ExecResult = { code: 0, stdout: "ok\n", stderr: "" };
 const proved = { title: "lint passes for the whole repo", criterion: "C3", approach: "proved by the machine's checks", outcome: "pass", proved_by: "machine_checks", check: "lint" };
 
 function rig(opts: { lint: ExecResult; base?: ExecResult; check?: string; checks?: Array<{ name: string; run: string; paths?: string[] }>; changed?: string[] | null }) {
-  const runner = verifyRunner({
+  const runner = verifyRunner({ git: gitPort, fs: fsPort,
     exec: async (_c, _a, options) => (options.cwd === "/base-clone" ? (opts.base ?? ok) : opts.lint),
     runPack: async () => ({ outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [{ ...proved, check: opts.check ?? "lint" }], summary: "ok" } } }),
     stateDir: mkdtempSync(join(tmpdir(), "verify-proof-")),
@@ -67,7 +69,7 @@ describe("a criterion proved by the machine's checks", () => {
 
 describe("the second opinion on the report", () => {
   const withHelpers = async (helpers: unknown) => {
-    const runner = verifyRunner({
+    const runner = verifyRunner({ git: gitPort, fs: fsPort,
       exec: async () => ok,
       runPack: async () => ({ outcome: "pass", detail: { answer: { verdict: "pass", findings: [], results: [], summary: "ok" }, ...(helpers === undefined ? {} : { helpers }) } }),
       stateDir: mkdtempSync(join(tmpdir(), "verify-opinion-")),

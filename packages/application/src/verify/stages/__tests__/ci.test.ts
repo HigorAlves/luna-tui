@@ -1,3 +1,5 @@
+import { gitPort } from "@hardness/testing/adapters/git";
+import { processPort } from "@hardness/testing/adapters/process";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TaskRow } from "@hardness/domain/tasks";
@@ -44,7 +46,7 @@ function setup(opts: { fence?: Fence; onDecide?: () => void; onRerun?: () => voi
   const decide = vi.fn<Decide>(async () => (opts.onDecide?.(), tagged({ answer: { class: { choice: opts.classOf ?? "real", confidence: 0.9 } }, recordId: "rec-ci" })));
   const learned: Learned[] = [];
   const truth: TruthSink = { learned: async (fact) => (learned.push(fact), true) };
-  const run = ciWatchRunner({
+  const run = ciWatchRunner({ git: gitPort, process: processPort,
     github,
     runPack,
     ...("classOf" in opts && opts.classOf === null ? {} : { decide }),

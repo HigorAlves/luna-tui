@@ -1,5 +1,7 @@
 // Each stage's runner: the real agent packs, Verify on a fresh clone, Deliver and Ship, and the stubs.
 import { type CheckSpec, FACTORY_DEFAULTS, Ledger } from "@hardness/contracts";
+import { Container } from "../container.ts";
+import { FS, GIT, PROCESS } from "@hardness/application/shared";
 import { imageId } from "@hardness/adapters/docker";
 import { hostBaselineWorkspace, hostFreshWorkspace } from "@hardness/adapters/git";
 import { originSlugOf, lockfilesAt, reformattedSince } from "@hardness/adapters/git";
@@ -102,6 +104,8 @@ export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReaso
   const keptFresh = { ...hostFreshWorkspace, keep: (path: string, taskId: string, runId: string) => keepFolder({ stateDir: config.stateDir, taskId, runId, path, keepHours: FACTORY_DEFAULTS.sandbox.keep_hours }) };
   /** Verify's runner for one run, with the card's CI-reproduce checks added to the repository's list. They are read from the machine's stored ci_watch result, never from anything Build wrote. */
   const verifyWith = (reproduced: CheckSpec[]) => verifyRunner({
+    git: Container.get(GIT),
+    fs: Container.get(FS),
     exec: checksExec,
     runPack: verifyPack,
     // The compliance lead reads Verify's change too, when the repo declares regimes; its wiki is the repo's own, by its origin's slug.
@@ -136,13 +140,13 @@ export async function buildRunners(m: Machine): Promise<Pick<Machine, "stubReaso
   /** Delivering and shipping need only git and gh, not a Claude credential, so they always run for real. */
   const runnerFor = buildRunnerFor({
     real,
-    realDeliverRunner: realDeliverRunner(github, { facts: stackDeps.facts, clearBase: stackDeps.clearBase }, resolveConflicts, designPairsPublished({ github, policies, slugOf: originSlugOf })),
+    realDeliverRunner: realDeliverRunner(Container.get(GIT), Container.get(PROCESS), github, { facts: stackDeps.facts, clearBase: stackDeps.clearBase }, resolveConflicts, designPairsPublished({ github, policies, slugOf: originSlugOf })),
     realVerifyRunner,
     shipRunner: shipRunner(github),
     stubRunnerFor: (stage) => stubs.runnerFor(stage),
     pr: {
       // A PR task runs the project's checks before pushing, never the review pack.
-      checksOnlyVerifyRunner: verifyRunner({ exec: checksExec, runPack: null, stateDir: config.stateDir }),
+      checksOnlyVerifyRunner: verifyRunner({ git: Container.get(GIT), fs: Container.get(FS), exec: checksExec, runPack: null, stateDir: config.stateDir }),
       postVerdictRunner: postVerdictRunner({ github, truth: decisionTruth, stateDir: config.stateDir }),
     },
   });

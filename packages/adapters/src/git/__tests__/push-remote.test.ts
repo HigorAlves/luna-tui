@@ -1,3 +1,4 @@
+import { gitPort } from "@adapters/git/index.ts";
 import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -110,7 +111,7 @@ describe("a push that is refused", () => {
       ran.push(args);
       return args.includes("get-url") ? { code: 0, stdout: "https://u:p@github.com/o/a.git\n", stderr: "" } : { code: args.includes("--get") ? 1 : 0, stdout: "", stderr: "" };
     };
-    for (const error of [await pushBranch(fake, "b", "/wt"), await pushCheckpoint(fake, "b", "/wt")]) {
+    for (const error of [await pushBranch(gitPort, fake, "b", "/wt"), await pushCheckpoint(gitPort, fake, "b", "/wt")]) {
       expect(error).toMatch(/^the push was refused: /);
       expect(pushFailure(error!)).toMatchObject({ detail: { envBroken: true } });
     }
