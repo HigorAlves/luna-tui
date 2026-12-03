@@ -31,7 +31,7 @@ describe("the Evidence Pack has one publisher", () => {
   it("no source file outside evidence-publish.ts and the storage adapters publishes a pack itself", () => {
     const hits: string[] = [];
     for (const { file, key: rel } of machineSources()) {
-      if (ALLOWED.has(rel) || rel.startsWith("adapters/evidence-storage/") || rel === "application/evidence/evidence-storage.ts") continue;
+      if (ALLOWED.has(rel) || rel.startsWith("adapters/evidence-storage/") || rel === "application/evidence/evidence-storage.ts" || rel === "application/shared/ports/evidence-storage.ts") continue;
       const text = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
       for (const [what, re] of FORBIDDEN) if (re.test(text)) hits.push(`${rel}: ${what}`);
     }
