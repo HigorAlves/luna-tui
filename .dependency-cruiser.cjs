@@ -5,7 +5,7 @@
 // (scripts/boundaries/baseline.sh rewrites it).
 
 const LOCAL = "^(packages|apps|evals)/";
-const FEATURE_BARREL = "^packages/(domain|application|adapters|testing)/src/[^/]+/index\\.ts$";
+const FEATURE_BARREL = "^packages/(domain|application|adapters)/src/[^/]+/index\\.ts$";
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -15,7 +15,7 @@ module.exports = {
       comment: "domain may import only domain and contracts (one file may reach the video tools' findings code until it moves).",
       severity: "error",
       from: { path: "^packages/domain/", pathNot: "^packages/domain/src/shared/findings/index\\.ts$" },
-      to: { path: LOCAL, pathNot: "^packages/(domain|contracts)/" },
+      to: { path: LOCAL, pathNot: ["^packages/(domain|contracts)/", "^packages/testing/"] },
     },
     {
       name: "domain-findings-exception",
@@ -29,14 +29,14 @@ module.exports = {
       comment: "application may import only application, domain and contracts.",
       severity: "error",
       from: { path: "^packages/application/" },
-      to: { path: LOCAL, pathNot: "^packages/(application|domain|contracts)/" },
+      to: { path: LOCAL, pathNot: ["^packages/(application|domain|contracts)/", "^packages/testing/"] },
     },
     {
       name: "adapters-imports-inward-only",
       comment: "adapters may import adapters, application, domain and contracts.",
       severity: "error",
       from: { path: "^packages/adapters/" },
-      to: { path: LOCAL, pathNot: "^packages/(adapters|application|domain|contracts)/" },
+      to: { path: LOCAL, pathNot: ["^packages/(adapters|application|domain|contracts)/", "^packages/testing/"] },
     },
     {
       name: "factory-imports-contracts-only",
@@ -47,7 +47,7 @@ module.exports = {
     },
     {
       name: "testing-only-from-tests",
-      comment: "packages/testing is imported only from __tests__ folders and from itself.",
+      comment: "packages/testing is imported only from __tests__ folders and from itself (each of its files is public: it exports ./*). The layer rules let tests reach it.",
       severity: "error",
       from: { pathNot: ["^packages/testing/", "(^|/)__tests__/"] },
       to: { path: "^packages/testing/" },
@@ -58,7 +58,7 @@ module.exports = {
       severity: "error",
       from: { path: "^(packages/[^/]+|apps/[^/]+|evals)/" },
       to: {
-        path: "^packages/(domain|application|adapters|testing)/src/",
+        path: "^packages/(domain|application|adapters)/src/",
         pathNot: ["^$1/", FEATURE_BARREL],
       },
     },
