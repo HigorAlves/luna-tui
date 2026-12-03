@@ -17,9 +17,12 @@ beforeAll(async () => {
   db = await freshTestDatabase();
 });
 afterAll(async () => {
+  await pipeline?.shutdown();
   await db.destroy();
 });
 beforeEach(async () => {
+  // The last test's pipeline runs its stages in the background: a stage still writing when the next test truncates deadlocks with it.
+  await pipeline?.shutdown();
   await db.query("truncate tasks cascade");
   stubs.reset();
   synced.length = 0;

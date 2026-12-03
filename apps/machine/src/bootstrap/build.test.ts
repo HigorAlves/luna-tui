@@ -15,6 +15,9 @@ import { ciWatchRunner } from "../application/stages/ci.ts";
 import { githubWatchOf } from "./runners.ts";
 import { startMachine } from "./start.ts";
 
+// Each test boots a whole machine (migrations, every area, the HTTP app): a median of 1 s, a busy runner's slowest past 6 s, so the default 5 s fails at random.
+vi.setConfig({ testTimeout: 30_000 });
+
 const API = "machine-token-0123456789";
 const OLD = "ghp_old0123456789abcdef";
 const NEW = "ghp_new0123456789abcdef";

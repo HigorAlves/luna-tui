@@ -13,7 +13,9 @@ const quoted = (body) => [...body.matchAll(/"([^"]+)"/g)].length
 
 export function collectFacts(repoRoot) {
   const contracts = readFileSync(join(repoRoot, "packages/contracts/src/index.ts"), "utf8")
-  const columns = contracts.match(/COLUMNS\s*=\s*\[([^\]]*)\]/)?.[1]
+  // The board's columns live in their own file (columns.ts) since RFC 0015; older trees kept them in index.ts.
+  const columnsFile = join(repoRoot, "packages/contracts/src/columns.ts")
+  const columns = (existsSync(columnsFile) ? readFileSync(columnsFile, "utf8") : contracts).match(/COLUMNS\s*=\s*\[([^\]]*)\]/)?.[1]
   const states = contracts.match(/TaskState\s*=\s*z\.enum\(\[([^\]]*)\]/)?.[1]
   const registry = readFileSync(join(repoRoot, "packages/contracts/src/packs.ts"), "utf8")
   const packs = registry.match(/PACKS[^=]*=\s*\{([\s\S]*?)\n\};/)?.[1]

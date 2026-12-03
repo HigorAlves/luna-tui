@@ -400,6 +400,7 @@ describe("factory main (dry run)", () => {
     expect(result).toMatchObject({ ok: false, outcome: "fail", rateLimited: false, error: expect.stringContaining("neither AI_GATEWAY_API_KEY nor TYPESAFE_API_KEY is set") });
   });
 
+  // Five real runs of the factory, one process each: a busy CI runner took 5.2 s for them, over the default 5 s.
   it("records what the run ran on and a fingerprint that holds across attempts and changes with the runtime and the pack", () => {
     const first = run(stageInput("triage", { engine: "claude:haiku" })).result;
     expect(first.run).toEqual({
@@ -418,7 +419,7 @@ describe("factory main (dry run)", () => {
     expect(eve.fingerprint).not.toBe(first.run.fingerprint);
     expect(run(stageInput("test_design")).result.run.fingerprint).not.toBe(first.run.fingerprint);
     expect(run(stageInput("triage_signals", { plan: null, engine: "jev" }), {}, {}, { emptyWork: true }).result.run).toMatchObject({ runtime: "jev", sdk: { name: "@typesafe-ai/sdk" } });
-  });
+  }, 30_000);
 
   it("runs the engine the input names, by its pinned model ID", () => {
     const { stdout } = run(stageInput("triage", { engine: "claude:haiku" }));
