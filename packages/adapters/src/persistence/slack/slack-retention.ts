@@ -8,7 +8,7 @@ const itemOf = (r: Records): RetainedItem => ({ id: r.id, records: [...new Set([
 
 /** Done before the cutoff ($1), or of a workspace removed before it. */
 const DUE = `(i.done_at < $1 or exists (select 1 from slack_workspaces w where w.id = i.workspace and w.removed_at < $1))`;
-/** `namesSlack` (domain/slack-text.ts) in SQL. */
+/** `namesSlack` (packages/domain/src/slack/slack-text.ts) in SQL. */
 const SLACK_CARD = `(t.source->>'kind' = 'slack' or t.card->'sources' @> '[{"kind":"slack"}]'::jsonb or t.card->'audience' @> '[{"kind":"slack"}]'::jsonb
   or (t.source->>'kind' = 'luna' and exists (select 1 from jsonb_object_keys(case when jsonb_typeof(t.card->'links') = 'object' then t.card->'links' else '{}'::jsonb end) k where k like 'slack:%')))`;
 const RECORDS = `i.id, i.conversation->'classification'->'records' as assessed, i.conversation->'relation'->>'record' as relation`;

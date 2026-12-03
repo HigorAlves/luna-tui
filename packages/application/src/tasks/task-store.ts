@@ -61,7 +61,7 @@ export interface UpdateStageRunInput {
   turns?: number | null;
   costUsd?: string | null;
   cases?: StageRunCase[] | null;
-  /** What the run's result named it ran on (domain/task.ts `runFacts`). */
+  /** What the run's result named it ran on (packages/domain/src/tasks/task.ts `runFacts`). */
   runtime?: string;
   modelId?: string;
   sdkVersion?: string;

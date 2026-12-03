@@ -1766,7 +1766,7 @@ export const StageInput = z.object({
     browserScenarios: z.number().int().nonnegative().optional(),
     /** implementing: locked test files a person approved changing, after the implementer's test-change request named them. */
     unlockedTests: z.array(z.string()).optional(),
-    /** implementing and verifying: the machine's fact that the approved plan touches only documentation (domain/docs-only.ts): no test is written for it. */
+    /** implementing and verifying: the machine's fact that the approved plan touches only documentation (packages/domain/src/shared/docs-only.ts): no test is written for it. */
     docsOnly: z.boolean().optional(),
     /** verifying: the commit the machine itself made for the scenario tests (Build's tests step) and its files. They are the harness's, not the change the ticket asks for. */
     testsCommit: z.object({ sha: z.string().regex(/^[0-9a-f]{7,64}$/), files: z.array(z.string()) }).nullable().optional(),
@@ -1867,7 +1867,7 @@ export type StageInput = z.infer<typeof StageInput>;
 
 /** Schema 2 adds the `escalated` outcome; schema 3 adds the ledger and the session id. */
 /** A run's record: its runtime, engine and pinned model, the SDK and its version, and the sha256
- *  fingerprint (apps/factory/src/core/fingerprint.ts). Two runs with one fingerprint gave the model the
+ *  fingerprint (apps/factory/src/core/run/fingerprint.ts). Two runs with one fingerprint gave the model the
  *  same template, role, skills, access, answer schema and rules. */
 export const RunInfo = z.object({
   runtime: z.string(),

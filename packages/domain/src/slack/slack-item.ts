@@ -1,7 +1,7 @@
 // The Slack inbox's domain: which split an item sits in, which watches a message trips, and
 // how messages fold into items (several mentions in one thread are one item; a thread that
 // moves after you cleared it reopens). Pure functions over the contract shapes; the poller
-// in application/slack-inbox.ts feeds them and persists what they return.
+// in packages/application/src/slack/slack-inbox.ts feeds them and persists what they return.
 import type { SlackItem, SlackPriority, SlackSplit, SlackWatch } from "@hardness/contracts";
 
 import type { SlaTargets } from "./slack-rules.ts";

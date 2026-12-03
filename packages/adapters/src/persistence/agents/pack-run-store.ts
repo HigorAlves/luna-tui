@@ -1,4 +1,4 @@
-// The pack_runs table: one row per `POST /runs` call that ran (application/pack-runs.ts).
+// The pack_runs table: one row per `POST /runs` call that ran (packages/application/src/agents/pack-runs.ts).
 import type { DataSource } from "typeorm";
 
 import type { PackRunRecord, PackRunStore } from "@hardness/application/agents";

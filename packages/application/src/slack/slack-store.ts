@@ -1,7 +1,7 @@
 // The persistence port the Slack inbox depends on: items with their triage and your read
 // state (they must survive a restart), the watches you save, and one row per triage run so
 // the Floor can show what triage costs. Postgres implements it in
-// adapters/persistence/slack-store.ts; the poller's tests use an in-memory one.
+// packages/adapters/src/persistence/slack/slack-store.ts; the poller's tests use an in-memory one.
 import type { SlackPriority, SlackTriageRun, SlackWatch, SlackWatchInput, SlackWatchPatch } from "@hardness/contracts";
 
 import type { SlackItemRow } from "@hardness/domain/slack";

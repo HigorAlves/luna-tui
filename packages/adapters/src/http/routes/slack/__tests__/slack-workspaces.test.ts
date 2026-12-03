@@ -87,7 +87,7 @@ describe("a refusal", () => {
 });
 
 describe("a reply that fails, by what may have happened", () => {
-  // The status decides what the key records: a 4xx frees it, a 502 keeps it pending (`didNothing`, application/idempotency.ts).
+  // The status decides what the key records: a 4xx frees it, a 502 keeps it pending (`didNothing`, packages/application/src/ops/idempotency.ts).
   it.each([
     [new SlackError("chat.postMessage: channel_not_found"), 409, "slack_failed"],
     [new SlackError("Slack rate limit on chat.postMessage: retry after 60s"), 429, "slack_rate_limited"],

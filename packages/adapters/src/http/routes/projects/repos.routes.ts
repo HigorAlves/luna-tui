@@ -34,7 +34,7 @@ export function reposRoutes(deps: RouteDeps) {
   });
 
   // A config proposal: the scorecards come in the body, the repo's settings and its own run signals are read here, a fixed rule picks the
-  // changes (domain/config-proposal.ts), and a non-empty result waits at the setup gate as a `config` card.
+  // changes (packages/domain/src/projects/config-proposal.ts), and a non-empty result waits at the setup gate as a `config` card.
   app.openapi(proposalsRoute, async (c) => {
     const { repo: named, candidates } = c.req.valid("json");
     const given = await checkoutOf(resolveRepo, named);

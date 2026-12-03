@@ -251,5 +251,5 @@ export function foreignValue(name: string, value: string, budget: { take: (text:
 export function cutReason(cuts: readonly Cut[]): string | null {
   const lost = cuts.filter((c) => c.whole);
   if (lost.length === 0) return null;
-  return `the stage's input was cut, so the agent was never run on a half-read task: ${lost.map((c) => `${c.name} lost ${c.chars} characters (its cap is ${c.cap}; the prompt carries at most ${PROMPT_CAP})`).join("; ")}. Raise the cap in apps/factory/src/core/data-block.ts or split the plan.`;
+  return `the stage's input was cut, so the agent was never run on a half-read task: ${lost.map((c) => `${c.name} lost ${c.chars} characters (its cap is ${c.cap}; the prompt carries at most ${PROMPT_CAP})`).join("; ")}. Raise the cap in apps/factory/src/core/render/data-block.ts or split the plan.`;
 }

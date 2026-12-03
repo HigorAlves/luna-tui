@@ -1,7 +1,7 @@
 // Monthly caps per engine or credential (MACHINE_ENGINE_BUDGETS on the machine, luna.yaml's
 // `budget.engines` in one repo): which caps an engine falls under, what has been spent against
 // each this calendar month, and whether one is reached. A reached cap holds the engine back like
-// a missing credential (application/engine-gates.ts). Pure: the caller brings the spend.
+// a missing credential (packages/application/src/agents/engine-gates.ts). Pure: the caller brings the spend.
 import { type EngineBudgets, type EngineId, credentialOwner } from "@hardness/contracts";
 
 export interface EngineCap {

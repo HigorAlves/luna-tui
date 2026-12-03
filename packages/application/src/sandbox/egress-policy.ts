@@ -1,6 +1,6 @@
 // The list a run of each kind may reach, built by the machine from the USER's checkout: `luna.yaml` through the policy store and the
 // lockfiles at the root of the same checkout. Nothing in a card's work folder (its luna.yaml, its lockfiles, a .npmrc) is read here, so an agent
-// steered by a ticket cannot widen its own list by editing a file. The proxy that enforces the list is the adapter's (adapters/docker/egress.ts).
+// steered by a ticket cannot widen its own list by editing a file. The proxy that enforces the list is the adapter's (packages/adapters/src/docker/egress.ts).
 import { join } from "node:path";
 import type { CredentialOwner, MachinePolicy } from "@hardness/contracts";
 

@@ -1,6 +1,6 @@
 // The ship monitor: after Ship publishes the pack and readies the PR, this watches the task's own
 // PR until it merges. Each poll reads GitHub's facts, the Evidence Pack and the policy; merge
-// readiness is a script (domain/merge-readiness.ts), and the merge is sha-guarded and never above
+// readiness is a script (packages/domain/src/ship/merge-readiness.ts), and the merge is sha-guarded and never above
 // the policy's risk. A PR a person merges ends the wait the same way. The cursor file lets a
 // machine restart resume instead of escalate. Review activity and a red CI are recorded and noted
 // here; acting on them is the maintenance loop's.

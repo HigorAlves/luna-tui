@@ -14,7 +14,7 @@ export interface DomainLoop {
   settled?: () => Promise<unknown>;
   /** The credential is another one: drops what is known of the account before. Called at a swap whether the loop runs or not, as a person may refresh it. */
   forget?: () => void;
-  /** The fence the loop's passes are taken from (`application/fence.ts`): renewed here at each stop, so the passes before it write nothing more. A loop
+  /** The fence the loop's passes are taken from (`packages/application/src/ops/fence.ts`): renewed here at each stop, so the passes before it write nothing more. A loop
    *  with no fence is not started again before its last pass has ended. A loop that writes to a service or to the board needs one. The service clients have
    *  no timeout of their own everywhere: a call may hang for as long as its connection does, so a pass must be able to be left alone. */
   fence?: Pick<Fence, "renew">;

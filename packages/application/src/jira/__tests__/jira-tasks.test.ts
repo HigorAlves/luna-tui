@@ -1,4 +1,4 @@
-// JiraTasks over several sites, with the pipeline in memory. The routes over one site are in adapters/http/jira.test.ts.
+// JiraTasks over several sites, with the pipeline in memory. The routes over one site are in packages/adapters/src/http/routes/jira/__tests__/jira.test.ts.
 import { JiraSettings, type JiraLink, type TaskState } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 

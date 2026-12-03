@@ -1,4 +1,4 @@
-// The parallel phase's git (RFC 0014) against real repositories in a temp dir, as adapters/git/helper.test.ts has them: the writer is the one fake.
+// The parallel phase's git (RFC 0014) against real repositories in a temp dir, as packages/adapters/src/git/__tests__/helper.test.ts has them: the writer is the one fake.
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -1,5 +1,5 @@
 // a11y_audit's answer (RFC 0013, phase 2): findings by WCAG 2.2 success criterion, each from axe or judged, with the page,
-// the state, the selector and the evidence files. The machine, not the auditor, turns them into review levels (apps/machine/src/domain/a11y-findings.ts).
+// the state, the selector and the evidence files. The machine, not the auditor, turns them into review levels (packages/domain/src/e2e/a11y-findings.ts).
 import { z } from "zod";
 
 export const WCAG_CRITERION = /^[1-4]\.\d{1,2}\.\d{1,2}$/;

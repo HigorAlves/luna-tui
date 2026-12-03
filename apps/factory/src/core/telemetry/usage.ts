@@ -1,4 +1,4 @@
-// What a runtime's own usage numbers mean as Build's token count: see `Tokens` in packages/contracts/src/economy.ts. A runtime that gave no numbers gives null.
+// What a runtime's own usage numbers mean as Build's token count: see `Tokens` in packages/contracts/src/economy/economy.ts. A runtime that gave no numbers gives null.
 import { sumTokens, type Tokens } from "@hardness/contracts";
 
 export { sumTokens };

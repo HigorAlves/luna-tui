@@ -1,7 +1,7 @@
 // The parallel phase of Build (RFC 0014), after the tests step and before the ordinary implementing run. A big plan's independent groups of steps are built at
-// once, each by an implementing run in a workspace of its own made at the card's tip (like a helper's, adapters/git/helper.ts). When one passes, the machine
+// once, each by an implementing run in a workspace of its own made at the card's tip (like a helper's, packages/adapters/src/git/helper.ts). When one passes, the machine
 // takes its commits, checked, cherry-picks them onto the card's tip by plumbing and moves the branch by fast-forward; its steps are then committed in the card's
-// ledger (the `build.writer` rows, domain/writer-ledger.ts). Whatever does not land is left undone and the ordinary run builds it: nothing a writer ends as is a
+// ledger (the `build.writer` rows, packages/domain/src/build/writer-ledger.ts). Whatever does not land is left undone and the ordinary run builds it: nothing a writer ends as is a
 // gate, and nothing that goes wrong here fails the stage. The card's own folder has no container in it while the phase runs.
 import { Ledger, type LedgerSlice, Slice, oneLine } from "@hardness/contracts";
 
@@ -21,7 +21,7 @@ import { addUsage } from "./usage.ts";
 /** The most writers at once, whatever a repository asks for. */
 export const MAX_WRITERS = 8;
 
-/** A group of a plan's steps (1-based numbers) that shares no file with another (domain/step-groups.ts). `needs` are the steps outside it that must be done before it starts. */
+/** A group of a plan's steps (1-based numbers) that shares no file with another (packages/domain/src/planning/step-groups.ts). `needs` are the steps outside it that must be done before it starts. */
 export interface StepGroupLike {
   steps: number[];
   files: string[];
@@ -29,7 +29,7 @@ export interface StepGroupLike {
   needs: number[];
 }
 
-/** How a plan's steps fall into groups (domain/step-groups.ts). */
+/** How a plan's steps fall into groups (packages/domain/src/planning/step-groups.ts). */
 export interface Grouping {
   groupsOf(slices: Slice[]): StepGroupLike[];
   remaining(groups: StepGroupLike[], doneSteps: ReadonlySet<number>): StepGroupLike[];

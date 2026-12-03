@@ -32,7 +32,7 @@ const identifierOf = (prefix: string | null, number: number | null): string | nu
 
 const iso = (date: Date | null) => (date ? date.toISOString() : null);
 
-/** The clocks are computed by the caller (application/sla.ts) when it has the task's history; a plain call shows none. */
+/** The clocks are computed by the caller (packages/application/src/inbox/sla.ts) when it has the task's history; a plain call shows none. */
 export const toTask = (
   row: TaskRow,
   usage: { spentUsd: number; workedMs: number } | null = null,

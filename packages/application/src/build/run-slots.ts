@@ -1,5 +1,5 @@
 // The run slots' keeper (RFC 0014): a host-wide queue of leases, `MACHINE_RUN_SLOTS` at once, oldest first and fair across cards.
-// The core (domain/run-slots.ts) is pure; this adds the promises, the clock and the rows. The keeper lives in memory only: a machine
+// The core (packages/domain/src/build/run-slots.ts) is pure; this adds the promises, the clock and the rows. The keeper lives in memory only: a machine
 // restart starts empty, which is right, since every container that held a lease is gone or asks again.
 //
 // A holder is a container (`container:<name>`) or one check the machine runs (`check:<id>`). A lease ends when it is given back, when

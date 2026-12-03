@@ -29,7 +29,7 @@ export class SlackRefusedError extends Error {
   }
 }
 
-/** A person's tap on an HTTP route. Called only in `adapters/http/app.ts`. */
+/** A person's tap on an HTTP route. Called only in `packages/adapters/src/http/app.ts`. */
 export const tapOf = (route: string): Tap => ({ route }) as Tap;
 
 /** A person's tap read from a logged event whose payload says `by: "person"`; null for anything else. Called only in `threads.ts`. */

@@ -26,7 +26,7 @@ export interface GuardContext {
   /** The command prefixes the shell may run (the pack's access), for a runtime whose SDK does not
    *  enforce them itself; absent means any command the rules let through. */
   commands?: string[];
-  /** The roots every path a tool names must lie in, symlinks followed (core/roots.ts): the
+  /** The roots every path a tool names must lie in, symlinks followed (apps/factory/src/core/guards/roots.ts): the
    *  worktree, the output, the run's scratch folder and `read`. Absent, paths are left to the
    *  rules above (the rule tests; a runtime always sets them). */
   roots?: StageRoots;
@@ -499,7 +499,7 @@ export function guardWrite(filePath: string, ctx: GuardContext): string | null {
 // ---------------------------------------------------------------------------------------
 
 /** A tool call in no runtime's words: `bash` with a `command` a shell runs, `exec` with a
- *  `command` run as one process without a shell (core/argv.ts), `write` or `read` with a `path`
+ *  `command` run as one process without a shell (apps/factory/src/core/guards/argv.ts), `write` or `read` with a `path`
  *  (and a search's `pattern`), `fetch` with a `url`;
  *  any other tool is not guarded here. */
 export interface GuardedCall {

@@ -1,4 +1,4 @@
-// The GitHub port over several accounts: each call goes to the account of the repository (or owner) it names, and to no other (domain/github-routing.ts).
+// The GitHub port over several accounts: each call goes to the account of the repository (or owner) it names, and to no other (packages/domain/src/github/github-routing.ts).
 // A call with no account chosen is refused with `NoAccountError`; a call its account refuses is not tried as another. The accounts, their tokens and the
 // picks are read on every call, so a swap counts from the next one on. A client lives as long as its token.
 import { GITHUB_HOST, type Route, routeOf } from "@hardness/domain/github";

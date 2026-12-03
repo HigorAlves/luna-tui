@@ -16,7 +16,7 @@ export interface ImageBuildSpec {
   signal?: AbortSignal;
 }
 
-/** The docker side, behind a port: `adapters/docker/image-build.ts` is the real one. */
+/** The docker side, behind a port: `packages/adapters/src/docker/image-build.ts` is the real one. */
 export interface ImageDocker {
   /** The key of the machine's layer: the label of the machine's image. */
   layerKey(machineImage: string): Promise<string>;

@@ -318,7 +318,7 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
   let loopCapLogged = false;
   let stopped = false;
   let tick: Promise<void> = Promise.resolve();
-  // What the no-progress stop reads (domain/build-progress.ts): the facts the watch saw, on one monotonic clock.
+  // What the no-progress stop reads (packages/domain/src/build/build-progress.ts): the facts the watch saw, on one monotonic clock.
   const clock = options.noProgress?.clock ?? workingNow;
   const startedAt = clock();
   const facts: ProgressFact[] = [];

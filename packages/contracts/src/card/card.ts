@@ -1,5 +1,5 @@
 // The card's entry contract in the v2.2 diagram (`create_card`), as schemas. `NewTaskInput` (api.ts)
-// accepts the fields; since wave 14 the machine stores them (`cardFieldsOf`, apps/machine/src/domain/card-fields.ts).
+// accepts the fields; since wave 14 the machine stores them (`cardFieldsOf`, packages/domain/src/shared/card-fields.ts).
 import { z } from "zod";
 
 import { TaskSource } from "../stage/stage.ts";

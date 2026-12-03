@@ -1,5 +1,5 @@
 // What the red_check judge reads of a scenario's test: the test's own source, cut around its tag. The test is the writer's text, so it
-// reaches the judge as data (core/decide.ts quotes the whole check). Pure.
+// reaches the judge as data (apps/factory/src/core/render/decide.ts quotes the whole check). Pure.
 export const EXCERPT_LINES = 300;
 export const EXCERPT_CHARS = 16_000;
 

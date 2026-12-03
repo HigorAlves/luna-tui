@@ -1,4 +1,4 @@
-// eve's `bash` without a shell: a command line becomes one argv (core/argv.ts) and runs as one
+// eve's `bash` without a shell: a command line becomes one argv (apps/factory/src/core/guards/argv.ts) and runs as one
 // process, with an environment named here rather than inherited. A shell would expand, redirect
 // and chain whatever the guard let through, and a login shell would source a profile any earlier
 // command could have written and reset PATH from /etc/profile.

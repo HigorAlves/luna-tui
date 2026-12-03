@@ -1,4 +1,4 @@
-// Every test file holds the API's answers to its OpenAPI document (adapters/http/openapi/conformance.ts).
+// Every test file holds the API's answers to its OpenAPI document (packages/adapters/src/http/openapi/conformance.ts).
 // `OPENAPI_CONFORMANCE_REPORT=<file>` appends what was found instead of failing, for an audit of the whole suite.
 import { appendFileSync } from "node:fs";
 import { afterAll, beforeAll, expect } from "vitest";

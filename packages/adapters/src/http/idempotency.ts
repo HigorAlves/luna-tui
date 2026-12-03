@@ -1,4 +1,4 @@
-// `Idempotency-Key` as the middleware of any POST that creates or sends (application/idempotency.ts). Give it
+// `Idempotency-Key` as the middleware of any POST that creates or sends (packages/application/src/ops/idempotency.ts). Give it
 // to `createRoute({ middleware: … })` or before a handler; `POST /tasks` keeps its own rules.
 import type { MiddlewareHandler } from "hono";
 import { z } from "@hono/zod-openapi";

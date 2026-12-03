@@ -295,7 +295,7 @@ export async function buildRealStages(
   // The machine installs from the lockfile before a stage that writes, and before a check on a card's workspace (Verify's fresh one included).
   const installOnly = (input: InstallInput): Promise<InstallOutcome> =>
     ensureInstalled({ stateDir: config.stateDir, sandbox: Container.get(SANDBOX), policies, containerEnvOf, repoImages, imageId, lockfilesAt, nestedLockfilesAt, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles, configChanged: (i) => configFilesChanged({ cardBlobs: (w, c, names) => lockfilesAt(w, c, names), userBlobs: (r, c, names) => blobsAtRepo(r, c, names), baseOf: (w, r) => branchBase(w, r) }, i) }, input);
-  // After a successful install, the repository's own `sandbox.prepare` commands run once in the same clone (application/prepare.ts); none set, nothing runs.
+  // After a successful install, the repository's own `sandbox.prepare` commands run once in the same clone (packages/application/src/sandbox/prepare.ts); none set, nothing runs.
   const install = withPrepare(installOnly, (input) => ensurePrepared({ stateDir: config.stateDir, sandbox: Container.get(SANDBOX), policies, containerEnvOf, repoImages, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles }, input));
   const installFor = async (options: { repoPath?: string; cwd?: string; trust?: Trust; signal?: AbortSignal }): Promise<void> => {
     if (options.repoPath && options.cwd && isClone(options.cwd)) {
@@ -579,7 +579,7 @@ export async function buildRealStages(
         const branch = task.branch;
         const confirmed = await confirmOnBase(swept, {
           checks: withReproduce(policy.checks, reproduced) ?? [],
-          // What the base answered is kept on the machine's disk and shared with Verify's comparison (adapters/fs/base-answer-store.ts).
+          // What the base answered is kept on the machine's disk and shared with Verify's comparison (packages/adapters/src/fs/base-answer-store.ts).
           answers: {
             cache: baseAnswerStore(config.stateDir).forRepo(repoPath),
             image: (await repoImages.ensure(repoPath, undefined, task.id).catch(() => null))?.image ?? "",

@@ -24,7 +24,7 @@ export interface InboxAreaDeps {
   pipeline: Pick<Pipeline, "list" | "glances" | "decide" | "lastSeq">;
   /** Its own clocks: the board's remember what they showed, so that a flip is published, and a reading of them here would hide one. */
   sla: Pick<SlaClocks, "forAll">;
-  /** What a ticket can be asked: the board's own rules (`domain/board-moves.ts` of the tickets area). */
+  /** What a ticket can be asked: the board's own rules (`packages/domain/src/tasks/board-moves.ts` of the tickets area). */
   ticketActions(row: TaskRow, gate: TaskGate | null): InboxAction[];
   pulls?: Pick<PullsPort, "snapshot">;
   slack?: Pick<SlackInboxPort, "snapshot">;

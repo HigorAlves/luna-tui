@@ -1,5 +1,5 @@
 // A repo's `luna.yaml`: everything the machine needs to run that repo, in one file. Pure:
-// parsing and validation only; the store (application/policy.ts) reads it from disk.
+// parsing and validation only; the store (packages/application/src/projects/policy.ts) reads it from disk.
 import { FACTORY_DEFAULTS, type JiraConfig, jiraSiteOf, LunaConfig, RUNNING, type SlaConfig, TaskState, factoryConfigOf, hostPatternProblem, normalizeHostPattern } from "@hardness/contracts";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
 

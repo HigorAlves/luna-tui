@@ -1,4 +1,4 @@
-// The core guards (core/guards.ts) as the Agent SDK's PreToolUse hooks: one matcher for Bash, one
+// The core guards (apps/factory/src/core/guards/guards.ts) as the Agent SDK's PreToolUse hooks: one matcher for Bash, one
 // for the write tools, one for the read tools, one for WebFetch. A refused call gets the SDK's deny shape with the
 // reason for the model. Every decision, allowed or refused, is also handed to `onDecision`, which
 // the runtime turns into the call's event.

@@ -1,5 +1,5 @@
 // A card's workspace: a work folder `W` (what a container sees at /work) and `M`, the machine's own bare git
-// directory for the card (adapters/git/machine-repo.ts), which no container ever sees. `M` holds the card's branch,
+// directory for the card (packages/adapters/src/git/machine-repo.ts), which no container ever sees. `M` holds the card's branch,
 // the only remotes and the push settings copied from the user's repository; the host runs git only there, with
 // `W` as the work tree. Whatever a container leaves in `W` (its own `.git` included) is data, never configuration.
 import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";

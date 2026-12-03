@@ -1,5 +1,5 @@
 // The v2.2 diagram's Build Report and Verify Report: what Build hands to Verify and what Verify hands to
-// Evidence. The machine assembles both from what the stages already log (apps/machine/src/application/reports.ts);
+// Evidence. The machine assembles both from what the stages already log (packages/application/src/pipeline/reports.ts);
 // a field the machine cannot know yet is null, with the wave that fills it named beside it.
 import { z } from "zod";
 

@@ -1,5 +1,5 @@
 // Where the machine learns when nothing may merge. The monitor reads freeze windows only through this port;
-// A repository's settings' `freeze[]` is the first adapter (`adapters/freeze/project-settings.ts`), a calendar service could be the next.
+// A repository's settings' `freeze[]` is the first adapter (`packages/adapters/src/freeze/project-settings.ts`), a calendar service could be the next.
 import type { Freeze } from "@hardness/domain/projects";
 
 export interface FreezeSource {

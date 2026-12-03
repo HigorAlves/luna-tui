@@ -86,7 +86,7 @@ export interface LunaToolsOptions {
   checksDir?: string;
   /** How long a check waits for its answer, in ms; 0 asks and does not wait. */
   checkWaitMs?: number;
-  /** Called once a slice is recorded as committed: the run hands its commits to the machine here (core/bundles.ts). */
+  /** Called once a slice is recorded as committed: the run hands its commits to the machine here (apps/factory/src/core/run/bundles.ts). */
   onSliceCommitted?: () => void;
   /** The MCP tools the machine bridged for this run (RFC 0013); a call to one goes through the checks mailbox. Absent: none. */
   bridge?: BridgedTool[];

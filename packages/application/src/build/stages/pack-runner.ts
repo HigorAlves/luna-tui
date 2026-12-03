@@ -107,7 +107,7 @@ export interface AgentDeps {
   sandboxPort: Pick<SandboxPort, "cacheVolumeFor">;
   /** The list of hosts each run may reach; absent (`MACHINE_EGRESS=off`, tests) a run joins an ordinary bridge as before the allow-list. */
   egress?: EgressPolicy;
-  /** Installs the card's dependencies from its lockfile before a writable stage (application/install.ts); absent, nothing is installed by the machine. */
+  /** Installs the card's dependencies from its lockfile before a writable stage (packages/application/src/sandbox/install.ts); absent, nothing is installed by the machine. */
   install?: (input: InstallInput) => Promise<InstallOutcome>;
   /** The owner's store of a repository's scoped secrets; only the browser runs read it, for their QA target's credential. */
   secrets?: SecretStore;
@@ -175,7 +175,7 @@ const isFile = (path: string): boolean => {
   }
 };
 
-/** The branch the machine gives a helper's workspace (`helperBranch` in adapters/git/helper.ts). */
+/** The branch the machine gives a helper's workspace (`helperBranch` in packages/adapters/src/git/helper.ts). */
 const HELPER_BRANCH = /^luna-helper-\d{1,6}$/;
 
 /** The packs that drive the QA target in the browser (RFC 0013): they run in the QA image, hold the one target's credential and may reach its hosts. */
@@ -848,7 +848,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       outDir: join(runDir, "out"),
       every: deps.watchEvery ?? 2000,
       log: (line) => void context.note?.(line).catch(() => {}),
-      // Build's minutes count working time: the heartbeat's gaps are where the host slept or the run waited (domain/build-budget.ts).
+      // Build's minutes count working time: the heartbeat's gaps are where the host slept or the run waited (packages/domain/src/build/build-budget.ts).
       ...(noProgressMinutes > 0 ? { noProgress: { minutes: noProgressMinutes, ...(deps.progressClock ? { clock: deps.progressClock } : {}), onStop: (stop: NoProgressStop) => ((stalled = stop), stall.abort()) } } : {}),
       ...(pack === "implementing" && !helperRun ? { onAlive: () => { if (!slotBox?.waiting()) void Promise.resolve(context.emit?.("build.alive", {})).catch(() => {}); }, aliveEvery: ALIVE_EVERY_MS } : {}),
       ...(checks ? { onRed: async (...a: Parameters<typeof checks.onRed>) => (await importer?.sync(), checks.onRed(...a)), onScopeRequest: async (...a: Parameters<typeof checks.onScopeRequest>) => (await importer?.sync(), checks.onScopeRequest(...a)) } : {}),

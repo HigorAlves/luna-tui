@@ -257,7 +257,7 @@ export interface ServiceHardening {
 }
 
 export interface StartOptions {
-  /** A card network that already exists (adapters/docker/egress.ts): the services join it, with its resolver, and no network is made or removed here. */
+  /** A card network that already exists (packages/adapters/src/docker/egress.ts): the services join it, with its resolver, and no network is made or removed here. */
   network?: { name: string; dns: string };
   exec?: (command: string, args: string[]) => Promise<ExecResult>;
   /** The machine policy's process limit, seccomp profile and runtime for these services. */

@@ -1,4 +1,4 @@
-// apps/machine/src/adapters/laminar/index.test.ts
+// packages/adapters/src/laminar/__tests__/index.test.ts
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,7 +1,7 @@
 // The tools a compiled stage agent is given (compile.ts re-exports them from agent/tools/): a
 // `bash` that runs one command as one process (exec.ts), eve's own read_file, write_file, glob,
 // grep and web_fetch, all behind the core guards, and the luna tools, which run in the factory process
-// (core/luna-tools.ts keeps the state finish() reads) and are reached over a loopback call to the
+// (apps/factory/src/core/tools/luna-tools.ts keeps the state finish() reads) and are reached over a loopback call to the
 // runner. A tool here runs inside the eve server, never in the factory.
 import type { LunaTool } from "@hardness/contracts";
 import { type ToolModelOutput, defineTool, toolOutput } from "eve/tools";

@@ -1,4 +1,4 @@
-// How a runtime reports a run: it emits RunEvents (packages/contracts/src/events.ts) and core prints the
+// How a runtime reports a run: it emits RunEvents (packages/contracts/src/stage/events.ts) and core prints the
 // transcript from them (transcript.ts) and writes them to /out/events.jsonl (output.ts).
 import type { Observation, RunEvent } from "@hardness/contracts";
 

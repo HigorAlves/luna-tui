@@ -1,4 +1,4 @@
-// The engine a pack runs on, here: the pure choice (domain/engine-choice.ts) told which of the
+// The engine a pack runs on, here: the pure choice (packages/domain/src/agents/engine-choice.ts) told which of the
 // engines asked for this machine has no credential for, or holds back (a runtime turned off).
 // Only the engines asked for are checked.
 import type { EngineId, Pack, StageEngines } from "@hardness/contracts";
