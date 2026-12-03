@@ -118,7 +118,8 @@ What the inversion touches, from the maps: the 9 domain files that import applic
 - **Dev.** The machine runs `tsdown --watch` with an on-success restart instead of `tsx watch`.
 - **Images.** The stage image runs `apps/factory/dist/main.mjs`; workspace code is bundled, npm dependencies stay external and are installed as today. `runner/build.sh` hashes the inputs that change the bundle. The machine image runs `apps/machine/dist/main.mjs`.
 - **No declarations yet.** Every consumer reads source through the `development` condition and the images run bundles, so nothing needs a `.d.ts`: packages build with `dts: false`. `isolatedDeclarations` is turned on later, one package per PR (its cost is measured under [Toolchain findings](#toolchain-findings)). `base.json` gains `customConditions: ["development"]`.
-- **turbo** gains `build` and `dev` beside `test` and `typecheck`. Typecheck runs `tsc -b` over project references from a root `tsconfig.json`.
+- **turbo** gains `build` and `dev` beside `test` and `typecheck`. Typecheck stays `tsc --noEmit` per package: project references (`tsc -b`) need `composite`, which needs declaration output, and packages build without `.d.ts` for now.
+- **Phase 2 runs with the cycle.** Until the inversion removes the application↔adapters cycle, both packages list each other, which pnpm tolerates and turbo refuses. Phase 2 is checked with per-package commands, and turbo is the check from phase 3 on.
 - **dependency-cruiser** (`.dependency-cruiser.cjs`) enforces the package direction, the layer rules, no deep imports and no new cross-feature cycle. Today's cycles are a known-violations baseline that may only shrink.
 
 Pinned versions and the spike's findings are in [Toolchain findings](#toolchain-findings).
@@ -128,7 +129,7 @@ Pinned versions and the spike's findings are in [Toolchain findings](#toolchain-
 One branch, `refactor/layer-packages`, one PR with a `Size-budget-override:` trailer. Open PRs are not rebased first; the codemod is re-runnable on any branch.
 
 1. **Maps and toolchain** — the file maps in `scripts/restructure/`, the checker, the tsdown, turbo and dependency-cruiser config, the empty packages.
-2. **The move** — a committed codemod (`scripts/restructure/move.mjs`) applies the maps with `git mv` and rewrites every import. Typecheck and the tests pass with the old cycles still present.
+2. **The move** — a committed codemod (`scripts/restructure/move.mjs`) scaffolds the packages, applies the maps with `git mv`, writes the feature barrels and rewrites every import. `scripts/restructure/post-move.mjs` then patches every path written as a string (tests reading files beside them, `facts.mjs`, compose, the machine Dockerfile). Typecheck and the tests pass with the old cycles still present. Each package that runs database tests uses its own test database.
 3. **The inversion** — in parallel lanes, one per group of features: ports and tokens, adapter value imports removed from application, borrowed DTOs moved into domain, the I/O in three domain files moved behind ports, the container filled.
 4. **Builds and images** — tsdown builds, Dockerfiles and `runner/build.sh` on dist, `decision-defaults.json` imported so it is bundled, `credential-helper.mjs` copied to a fixed path, evals rewired, duplicates folded into contracts.
 5. **Docs and verification** — CLAUDE.md, `docs/architecture.md`, `docs/contributing.md`, `docs/configuration.md` updated; the verification below.
