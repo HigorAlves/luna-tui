@@ -1,13 +1,17 @@
+import { existsSync } from "node:fs";
 import { type UserConfig, defineConfig } from "tsdown";
 
-/** A workspace package: ESM, declarations from isolatedDeclarations, exports generated into package.json. */
+/**
+ * A workspace package: ESM, no declarations yet, exports generated into package.json.
+ * Entries are every `src/<feature>/index.ts` barrel, plus `src/index.ts` when the package has one.
+ */
 export const library = (overrides: UserConfig = {}) =>
   defineConfig({
-    entry: ["src/index.ts"],
+    entry: ["src/*/index.ts", ...(existsSync("src/index.ts") ? ["src/index.ts"] : [])],
     format: "esm",
     platform: "node",
     target: "node24",
-    dts: true,
+    dts: false,
     sourcemap: true,
     clean: true,
     exports: { devExports: "development" },

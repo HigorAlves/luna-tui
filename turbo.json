@@ -8,24 +8,25 @@
     "config/typescript-config/*.json"
   ],
   "tasks": {
-    "typecheck": {
-      "dependsOn": [
-        "^typecheck"
-      ],
-      "outputs": []
-    },
-    "test": {
-      "cache": false
-    },
     "build": {
       "dependsOn": [
         "^build"
       ],
       "outputs": [
+        "dist/**",
         ".next/**",
-        "!.next/cache/**",
-        "dist/**"
+        "!.next/cache/**"
       ]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/__tests__/**/*.snap"
+      ],
+      "outputs": []
+    },
+    "test": {
+      "cache": false
     },
     "lint": {
       "outputs": []
