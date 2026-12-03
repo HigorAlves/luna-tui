@@ -70,6 +70,12 @@ export const AREAS: readonly AreaFactory[] = [
   (m) => ticketsArea({ stores: m.ticketStores, pipeline: m.pipeline, bus: m.bus, serialize: m.serialize, repoOf: m.repoAddressOf, repos: m.addressedRepos, enabled: () => m.settings.enabled("planner"), prReader: sessionPrReader(m.github), prReady: () => m.live.has("github"), idempotency: m.idempotency, send: (message) => void (message.type === "budgets.changed" && m.bus.publish(message)) }),
 ];
 
+/** What the OpenAPI document is built from: every area, over a machine nothing of which is called. */
+export const openApiParts = () => {
+  const machine = unusedMachine();
+  return { areas: buildAreas(machine), idempotency: machine.idempotency };
+};
+
 export const buildAreas = (deps: AreaDeps): Area[] => AREAS.map((area) => area(deps));
 
 /** A machine no part of which is ever called, for what only reads an area's routes (the OpenAPI document and its tests): any property, call or `new` on it answers itself. */

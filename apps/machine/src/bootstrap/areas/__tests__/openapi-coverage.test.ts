@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { AREAS, buildAreas, unusedMachine } from "../../../../../apps/machine/src/bootstrap/areas/index.ts";
-import { fullOpenApiDocument } from "../openapi/full-document.ts";
+import { AREAS, buildAreas, openApiParts, unusedMachine } from "../index.ts";
+import { fullOpenApiDocument } from "@hardness/adapters/http";
 
-const HERE = fileURLToPath(new URL("..", import.meta.url));
+const HERE = fileURLToPath(new URL("../../../../../../packages/adapters/src/http", import.meta.url));
 const definitionFiles = readdirSync(HERE, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".openapi.ts"));
 
 interface RouteDefinition {
@@ -29,7 +29,7 @@ async function definedRoutes(): Promise<string[]> {
 }
 
 const documented = async (): Promise<string[]> => {
-  const { paths } = (await fullOpenApiDocument()) as { paths: Record<string, Record<string, unknown>> };
+  const { paths } = (await fullOpenApiDocument(openApiParts())) as { paths: Record<string, Record<string, unknown>> };
   return Object.entries(paths).flatMap(([path, methods]) => Object.keys(methods).map((method) => `${method} ${path}`));
 };
 

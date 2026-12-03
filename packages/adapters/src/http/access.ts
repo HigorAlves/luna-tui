@@ -13,6 +13,9 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 import type { MiddlewareHandler } from "hono";
 
+/** The port a machine listens on when `MACHINE_PORT` is not set. */
+export const DEFAULT_PORT = 4317;
+
 export interface ApiAccess {
   /** The interface the machine binds to. */
   host: string;

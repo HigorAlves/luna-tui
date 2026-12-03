@@ -13,7 +13,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { DecisionTruth, tagged } from "@application/agents/decision-truth.ts";
 import { NO_RETRIES, TransitionError } from "@hardness/domain/tasks";
 import type { StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
-import { loadConfig } from "../../../../../apps/machine/src/config.ts";
 import { StubStages } from "../stages/stubs.ts";
 import { currentTask } from "../task-scope.ts";
 import { withTriageSignals } from "@application/planning/stages/triage-signals.ts";
@@ -4007,13 +4006,6 @@ describe("per-stage caps", () => {
     await pipeline.tick();
     expect(await pipeline.get(b.id)).toMatchObject({ state: "awaiting_approval", queued: false });
   }, WIND_DOWN_TIMEOUT_MS);
-
-  it("reads MACHINE_MAX_PER_STAGE as stage=n pairs", () => {
-    expect(loadConfig({ HOME: "/h" }).maxPerStage).toEqual({});
-    expect(loadConfig({ HOME: "/h", MACHINE_MAX_PER_STAGE: "implementing=2, e2e=1" }).maxPerStage).toEqual({ implementing: 2, e2e: 1 });
-    expect(() => loadConfig({ HOME: "/h", MACHINE_MAX_PER_STAGE: "implementing=0" })).toThrow(/MACHINE_MAX_PER_STAGE/);
-    expect(() => loadConfig({ HOME: "/h", MACHINE_MAX_PER_STAGE: "flying=1" })).toThrow(/MACHINE_MAX_PER_STAGE/);
-  });
 
   it("lets a repo's PIPELINE.md cap its own concurrency below the machine's", async () => {
     const runnerFor = (stage: TaskState) => (stage === "triage" ? holding : stubs.runnerFor(stage));

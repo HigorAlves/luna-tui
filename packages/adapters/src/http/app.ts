@@ -18,7 +18,6 @@ import { type ComplianceDrafts, type CompliancePublisher, DraftNeedsRepoError, D
 import { type TicketMachine, TicketNotFound, TicketRefusal } from "@hardness/application/tickets";
 import type { DataSource } from "typeorm";
 import { ZodError, z } from "zod";
-import { DEFAULT_PORT } from "../../../../apps/machine/src/config.ts";
 import { PgTaskStore } from "@adapters/persistence/tasks/task-store.ts";
 import type { TaskRow } from "@hardness/domain/tasks";
 import { EngineBudgetWatch } from "@hardness/application/agents";
@@ -40,7 +39,7 @@ import { NoSlackTokenError, SlackError, SlackUnknownError } from "@hardness/appl
 import { NoJiraTokenError } from "@hardness/application/jira";
 import { AlreadyLinkedElsewhereError, AlreadyLinkedError, HasWorktreeError, type JiraTasksPort, NoIssueError, NoProjectError, NotchTaskError } from "@hardness/application/jira";
 import type { StubStages } from "@hardness/application/pipeline";
-import { type ApiAccess, guard } from "./access.ts";
+import { type ApiAccess, DEFAULT_PORT, guard } from "./access.ts";
 import type { IdempotencyStore } from "@hardness/application/ops";
 import type { Area } from "./area.ts";
 import { EngineNotAllowedError, NotOnDemandError, type PackRunsPort, QueueFullError, RunAbortedError, RunEngineBudgetError, RunEngineDisabledError, RunFailedError, RunNoCredentialError, RunOverBudgetError, RunRateLimitedError } from "@hardness/application/agents";

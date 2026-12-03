@@ -7,17 +7,16 @@ import { type DecisionRecord, type EngineId, PACKS, type StageOutput, resolveEng
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { type Credentials, fixedCredentials } from "@adapters/credentials/index.ts";
+import { type Credentials, fixedCredentials } from "@hardness/adapters/credentials";
 import { engineBudgetGate, gatedCredentials, runtimeKillSwitch } from "@hardness/application/agents";
-import type { SandboxResult, SandboxRun } from "@adapters/docker/docker.ts";
+import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
 import { PackRuns, type PackRunsDeps } from "@hardness/application/agents";
-import { buildPackRuns } from "../../../../../../../apps/machine/src/bootstrap/stages.ts";
+import { buildPackRuns } from "../stages.ts";
 import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
 import { freshTestDatabase } from "@hardness/testing/database";
-import { PgPackRunStore } from "@adapters/persistence/agents/pack-run-store.ts";
-import { createApp } from "../../../app.ts";
-import { Bus } from "../../../bus.ts";
+import { PgPackRunStore } from "@hardness/adapters/persistence";
+import { Bus, createApp } from "@hardness/adapters/http";
 
 let db: DataSource;
 

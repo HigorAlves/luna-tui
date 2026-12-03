@@ -11,7 +11,6 @@ import { z } from "zod";
 import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, type TriageSuggestion, type SuggestedField, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import type { RestartPolicy } from "../../../../apps/machine/src/config.ts";
 import type { ShipGateProbe } from "@application/ship/ship-gate-probe.ts";
 import { type BudgetStore, TODAY } from "@application/tickets/budget-store.ts";
 import type { ChangeLog } from "@application/tasks/changes.ts";
@@ -208,6 +207,9 @@ export class UnknownRepositoryError extends Error {
     this.name = "UnknownRepositoryError";
   }
 }
+
+/** What happens to a task mid-stage when the machine stops: back to the queue, or escalated for a person to resume. */
+export type RestartPolicy = "requeue" | "escalate";
 
 /** A config proposal cannot be approved: the repo's luna.yaml changed since the card was made, and the changes do not apply to the new text. */
 export class ConfigRebuildError extends Error {

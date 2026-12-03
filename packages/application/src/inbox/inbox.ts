@@ -81,8 +81,8 @@ export interface InboxMessage {
   event?: { taskId: string; kind: string; at?: string };
 }
 
-/** The refusals of a decision, with the codes `POST /tasks/{id}/decision` answers them with. */
-const REFUSALS: ReadonlyArray<readonly [abstract new (...args: never[]) => Error, string]> = [
+/** The refusals of a decision, with the codes `POST /tasks/{id}/decision` answers them with. Built on use, not at load: the classes come through a cycle with the pipeline. */
+const refusals = (): ReadonlyArray<readonly [abstract new (...args: never[]) => Error, string]> => [
   [TaskNotFoundError, "not_found"], [TransitionError, "invalid_transition"], [TaskBusyError, "task_busy"], [StaleGateError, "stale_gate"], [ApproverRequiredError, "approver_required"], [SameApproverError, "same_approver"],
   [OutsideApproverRequiredError, "outside_approver_required"], [NotReleaseOwnerError, "not_release_owner"], [CoverageGapsError, "coverage_gaps"], [SplitChangedError, "split_changed"], [SplitNotValidError, "split_not_valid"], [ConfigRebuildError, "config_changed"],
 ];
@@ -193,7 +193,7 @@ export class Inbox {
           answered.add(gate);
           results.push({ taskId, ok: true });
         } catch (error) {
-          refuse(REFUSALS.find(([type]) => error instanceof type)?.[1] ?? "failed", messageOf(error));
+          refuse(refusals().find(([type]) => error instanceof type)?.[1] ?? "failed", messageOf(error));
         }
       }
     }
