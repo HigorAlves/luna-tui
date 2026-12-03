@@ -168,6 +168,15 @@ importers:
 
   .:
     devDependencies:
+      '@hardness/adapters':
+        specifier: workspace:*
+        version: link:packages/adapters
+      '@hardness/application':
+        specifier: workspace:*
+        version: link:packages/application
+      '@hardness/domain':
+        specifier: workspace:*
+        version: link:packages/domain
       '@swc/core':
         specifier: 1.16.22
         version: 1.16.22(@swc/helpers@0.5.23)
@@ -553,9 +562,6 @@ importers:
 
   packages/application:
     dependencies:
-      '@hardness/adapters':
-        specifier: workspace:*
-        version: link:../adapters
       '@hardness/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -615,6 +621,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@hardness/tsdown-config':
+        specifier: workspace:*
+        version: link:../../config/tsdown-config
       '@hardness/typescript-config':
         specifier: workspace:*
         version: link:../../config/typescript-config
@@ -627,6 +636,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      tsdown:
+        specifier: 0.23.7
+        version: 0.23.7(tsx@4.23.15)(typescript@7.0.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -636,12 +648,6 @@ importers:
 
   packages/domain:
     dependencies:
-      '@hardness/adapters':
-        specifier: workspace:*
-        version: link:../adapters
-      '@hardness/application':
-        specifier: workspace:*
-        version: link:../application
       '@hardness/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -685,18 +691,9 @@ importers:
 
   packages/testing:
     dependencies:
-      '@hardness/adapters':
-        specifier: workspace:*
-        version: link:../adapters
-      '@hardness/application':
-        specifier: workspace:*
-        version: link:../application
       '@hardness/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@hardness/domain':
-        specifier: workspace:*
-        version: link:../domain
       hono:
         specifier: ^4.13.13
         version: 4.13.13
@@ -706,16 +703,10 @@ importers:
       typeorm:
         specifier: ^1.1.2
         version: 1.1.2(pg@8.23.1)(supports-color@7.2.0)
-      vitest:
-        specifier: ^5.0.5
-        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@7.2.0))(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.8.1))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@hardness/tsdown-config':
-        specifier: workspace:*
-        version: link:../../config/tsdown-config
       '@hardness/typescript-config':
         specifier: workspace:*
         version: link:../../config/typescript-config
@@ -728,12 +719,12 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      tsdown:
-        specifier: 0.23.7
-        version: 0.23.7(tsx@4.23.15)(typescript@7.0.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.5)(jsdom@27.4.0(@noble/hashes@2.2.0)(supports-color@7.2.0))(vite@8.3.5(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.8.1))
 
 packages:
 

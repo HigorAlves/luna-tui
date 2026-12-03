@@ -9,28 +9,20 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "build": "tsdown",
-    "dev": "tsdown --watch"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hardness/adapters": "workspace:*",
-    "@hardness/application": "workspace:*",
     "@hardness/contracts": "workspace:*",
-    "@hardness/domain": "workspace:*",
     "hono": "^4.13.13",
     "pg": "^8.23.1",
     "typeorm": "^1.1.2",
-    "vitest": "^5.0.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@hardness/tsdown-config": "workspace:*",
     "@hardness/typescript-config": "workspace:*",
     "@hardness/vitest-config": "workspace:*",
     "@types/node": "^26.6.5",
     "@types/pg": "^8.23.1",
-    "tsdown": "0.23.7",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
   }
