@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the stage image from this checkout: the factory runner (apps/factory/) and the contracts
-# package, installed with the workspace lockfile. Tags the image hardness-runner:dev and
+# Builds the stage image from this checkout: the factory runner (apps/factory/) bundled by tsdown with the contracts
+# package, plus the npm dependencies it leaves external, installed with the workspace lockfile. Tags the image hardness-runner:dev and
 # hardness-runner:<key>. With --qa it then builds hardness-runner-qa:dev on top (Playwright,
 # chromium, ffmpeg, agent-browser). With --video it builds hardness-runner-video:dev on top of that
 # (kokoro-js, whisper and the video tools; builds the QA image first when it is not current).
@@ -28,11 +28,11 @@ root="$(cd "$here/../../.." && pwd)"
 # changed. REBUILD=1 builds anyway (Docker's layer cache still applies).
 key_of() { { printf '%s\n' "$@"; cat "$@"; } | shasum | cut -c1-16; }
 current_key() { docker image inspect -f '{{index .Config.Labels "dev.hardness.build"}}' "$1" 2>/dev/null || true; }
-tree_files() { (cd "$root" && find "$@" -type f -not -path '*/node_modules/*' -not -path '*/.eve-agents*' | LC_ALL=C sort | sed "s#^#$root/#"); }
+tree_files() { (cd "$root" && find "$@" -type f -not -path '*/node_modules/*' -not -path '*/.eve-agents*' -not -path '*/dist/*' | LC_ALL=C sort | sed "s#^#$root/#"); }
 
 ref="$(git -C "$root" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
 inputs=()
-while IFS= read -r f; do inputs+=("$f"); done < <(tree_files apps/factory packages/contracts/src packages/contracts/package.json apps/machine/runner/graph apps/machine/runner/egress; echo "$root/package.json"; echo "$root/pnpm-lock.yaml"; echo "$root/pnpm-workspace.yaml"; echo "$root/.pnpmfile.cjs"; echo "$here/Dockerfile"; echo "$here/luna-stage"; echo "$here/luna-env"; echo "$here/layer-wrapper")
+while IFS= read -r f; do inputs+=("$f"); done < <(tree_files apps/factory packages/contracts config apps/machine/runner/graph apps/machine/runner/egress; echo "$root/package.json"; echo "$root/pnpm-lock.yaml"; echo "$root/pnpm-workspace.yaml"; echo "$root/.pnpmfile.cjs"; echo "$here/Dockerfile"; echo "$here/luna-stage"; echo "$here/luna-env"; echo "$here/layer-wrapper")
 # The host's ids name the stage user inside the image (the Dockerfile's HOST_UID/HOST_GID): another user's build is another image.
 host_ids="$(id -u):$(id -g)"
 key="$(key_of "${inputs[@]}" <(echo "$host_ids"))"

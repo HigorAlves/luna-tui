@@ -1,4 +1,5 @@
 **/node_modules
+**/dist
 apps/factory/.eve-agents*
 .git
 apps/board
