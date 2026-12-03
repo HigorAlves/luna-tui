@@ -3,16 +3,18 @@
 import { appendFileSync } from "node:fs";
 import { afterAll, beforeAll, expect } from "vitest";
 
-import { violations } from "@hardness/adapters/http";
+// Loaded in the hooks, not at the top: a setup file runs before the test file, and a static import of the
+// adapters barrel would load half the adapters before the test's vi.mock calls are in place.
+const conformance = () => import("@hardness/adapters/http").then((m) => m.violations);
 
 process.env.MACHINE_OPENAPI_CONFORMANCE = "1";
 
-beforeAll(() => {
-  violations.length = 0;
+beforeAll(async () => {
+  (await conformance()).length = 0;
 });
 
-afterAll(() => {
-  const found = violations.splice(0);
+afterAll(async () => {
+  const found = (await conformance()).splice(0);
   const report = process.env.OPENAPI_CONFORMANCE_REPORT;
   if (report) {
     for (const violation of found) appendFileSync(report, `${JSON.stringify({ file: expect.getState().testPath, ...violation })}\n`);
