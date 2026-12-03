@@ -1,5 +1,6 @@
 // `POST /tasks/:id/evidence/feedback`: a person says whether the Evidence Pack was useful. A card with no pack is a 409; the answer is a boolean and an optional note
 // (500 characters at most, flattened); the machine writes the ground-truth file and logs `evidence.feedback` with no text.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,7 +29,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stateDir = mkdtempSync(join(tmpdir(), "feedback-"));
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, evidenceFeedback: evidenceFeedbackWriter(stateDir) });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, evidenceFeedback: evidenceFeedbackWriter(stateDir) });
 });
 
 const post = async (id: string, body: unknown) => {

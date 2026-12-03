@@ -1,4 +1,5 @@
 // `POST /tasks/:id/budget` (RFC 0014): a person exempts a card from the machine's ceiling, or gives it a ceiling of its own.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
@@ -22,7 +23,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 100 } });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 100 } });
 });
 
 const app = () => createApp({ db, pipeline, bus: new Bus() });

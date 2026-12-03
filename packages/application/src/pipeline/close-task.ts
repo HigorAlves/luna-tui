@@ -1,15 +1,12 @@
 // The host-side close step, run after a task reaches `closed`. It adds no task state: the
 // pipeline stores the transition first, then calls this and logs the report. A failed step
 // is reported, never thrown, because the task is already closed.
-import { pushRemote } from "@hardness/adapters/git";
 import { inert, proposalsSection } from "./retro-text.ts";
 import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { isClone } from "@hardness/adapters/git";
 import { worktreeKeepReason } from "./worktree-release.ts";
-import { at } from "@hardness/adapters/git";
-import { defaultBranch as hostDefaultBranch, originSlugOf, removeWorktree } from "@hardness/adapters/git";
+import type { GitPort } from "@application/shared/ports/git.ts";
 import { HOST_GIT, isBranchName } from "@hardness/domain/shared";
 import type { ExecResult } from "@application/shared/ports/process.ts";
 import type { GitHub } from "@application/shared/github.ts";
@@ -31,7 +28,11 @@ export interface CloseReport {
   pending?: { ids: string[]; branch: string };
 }
 
+/** What the close step asks of git. */
+export type CloseGit = Pick<GitPort, "at" | "pushRemote" | "isClone" | "unpushedCommits" | "removeWorktree" | "removeCardSiblings" | "defaultBranch" | "originSlugOf">;
+
 export interface CloseDeps {
+  git: CloseGit;
   exec: (command: string, args: string[], options?: { cwd?: string }) => Promise<ExecResult>;
   /** Remove the worktree on close. On unless `false`: a card that ends frees its folder; the board's `w` removes it on demand. */
   worktreeRemove?: boolean;
@@ -92,6 +93,7 @@ async function applyRules(
   deps: CloseDeps,
 ): Promise<string> {
   const { worktreePath } = target;
+  const { at } = deps.git;
   if (!rules.apply) return "skipped: approved without applying the rules";
   if (!worktreePath) return "skipped: the task has no worktree";
   if (target.merged) return applyRulesOnBranch(target, worktreePath, rules, deps);
@@ -118,7 +120,7 @@ async function applyRules(
   if (committed.code !== 0) throw new Error(`git commit failed: ${(committed.stderr || committed.stdout).trim()}`);
   const upstream = await run(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
   if (upstream.code !== 0) return `committed ${CONTEXT_FILE} (${lines} lines); not pushed, no upstream`;
-  const to = await pushRemote(deps.exec, worktreePath);
+  const to = await deps.git.pushRemote(deps.exec, worktreePath);
   if ("refused" in to) throw new Error(`committed, but the push was refused: ${to.refused}`);
   const pushed = await deps.exec("git", [...HOST_GIT, ...to.args, ...at(worktreePath), "push"]);
   if (pushed.code !== 0) throw new Error(`committed, but git push failed: ${(pushed.stderr || pushed.stdout).trim()}`);
@@ -127,10 +129,11 @@ async function applyRules(
 
 /** After a merge the task's branch is gone: the rules go on `luna/memory-<task8>`, cut from origin's default branch, pushed with -u and opened as a draft PR. The branch name is the machine's, never from a model. */
 async function applyRulesOnBranch(target: CloseTarget, worktreePath: string, rules: { markdown: string; proposals?: Array<{ kind: string; title: string; body: string }>; factPromotions?: FactPromotion[] }, deps: CloseDeps): Promise<string> {
-  const base = await (deps.defaultBranchOf ?? hostDefaultBranch)(target.repoPath ?? worktreePath);
+  const base = await (deps.defaultBranchOf ?? deps.git.defaultBranch)(target.repoPath ?? worktreePath);
   if (!base || !isBranchName(base)) throw new Error(`no usable default branch: ${JSON.stringify(base ?? null)}`);
   const branch = memoryBranch(target.id);
-  const slug = await (deps.slugOf ?? originSlugOf)(worktreePath);
+  const { at } = deps.git;
+  const slug = await (deps.slugOf ?? deps.git.originSlugOf)(worktreePath);
   if (!deps.github || !slug) throw new Error("cannot open the rules PR: no GitHub token or origin");
   const run = async (args: string[]): Promise<ExecResult> => deps.exec("git", [...HOST_GIT, ...at(worktreePath), ...args]);
   const must = async (what: string, args: string[]) => {
@@ -156,7 +159,7 @@ async function applyRulesOnBranch(target: CloseTarget, worktreePath: string, rul
   await writeFile(file, merged);
   await must("add", ["add", CONTEXT_FILE]);
   await must("commit", ["-c", "commit.gpgsign=false", "commit", "-m", "docs(context): rules from the memory review"]);
-  const to = await pushRemote(deps.exec, worktreePath);
+  const to = await deps.git.pushRemote(deps.exec, worktreePath);
   if ("refused" in to) throw new Error(`the push was refused: ${to.refused}`);
   const pushed = await deps.exec("git", [...HOST_GIT, ...to.args, ...at(worktreePath), "push", "-u", "origin", branch]);
   if (pushed.code !== 0) throw new Error(`git push failed: ${(pushed.stderr || pushed.stdout).trim()}`);
@@ -190,10 +193,10 @@ export async function closeTask(task: CloseTarget, deps: CloseDeps): Promise<Clo
   const worktree = await attempt("worktree", async () => {
     if (!task.worktreePath || !task.repoPath) return "skipped: the task has no worktree";
     if (deps.worktreeRemove === false && !task.merged) return "kept: remove it from the board with w";
-    const reason = await worktreeKeepReason(task.repoPath, task.worktreePath, task.sharedWith);
+    const reason = await worktreeKeepReason(deps.git, task.repoPath, task.worktreePath, task.sharedWith);
     if (reason) return `kept: ${reason}`;
-    if (isClone(task.worktreePath)) {
-      await removeWorktree(task.repoPath, task.worktreePath);
+    if (deps.git.isClone(task.worktreePath)) {
+      await deps.git.removeWorktree(task.repoPath, task.worktreePath);
       worktreeRemoved = true;
       return "workspace removed";
     }

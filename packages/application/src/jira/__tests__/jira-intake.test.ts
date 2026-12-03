@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -52,7 +53,7 @@ function wire(over: { questionnaires?: { fromJira: (issue: JiraIssue) => Promise
   const read: IssueContext[] = [];
   const classify = over.classify;
   const classifier = classify ? { classify: async (issue: IssueContext) => (read.push(issue), classify(issue)) } : undefined;
-  const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, jiraSite: "https://acme.atlassian.net" });
+  const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, jiraSite: "https://acme.atlassian.net" });
   let now = new Date("2026-10-28T12:00:00Z");
   const logs: string[] = [];
   const intake = new JiraIntake({
@@ -74,7 +75,7 @@ describe("JiraIntake with the ticket machine's scope", () => {
     const jira = fakeJira({ issues: [{ key: "PLAT-1", summary: "mine", assignee: { id: "a1", name: "Ana" } }, { key: "PLAT-2", summary: "theirs", assignee: { id: "a2", name: "Carla" } }, { key: "PLAT-3", summary: "nobody's" }] });
     const triaged: string[] = [];
     const triager = { triage: async (issue: JiraIssue) => (triaged.push(issue.key), verdicts["PLAT-3"]!) };
-    const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, jiraSite: "https://acme.atlassian.net" });
+    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, jiraSite: "https://acme.atlassian.net" });
     const factory = { ...DEFAULT_POLICY.factory, tickets: { ...DEFAULT_POLICY.factory.tickets, assignees: ["ana"] } };
     const intake = new JiraIntake({ pipeline, ...intakeOn(jira, { for: async () => ({ ...DEFAULT_POLICY, factory, jira: { ...policy } }) }), repos: async () => ["/r/a"], triager, now: () => new Date("2026-10-28T12:00:00Z"), log: () => {} });
     await intake.tick();

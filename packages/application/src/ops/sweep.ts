@@ -23,7 +23,7 @@ export interface WorktreeSweep {
  *  otherwise, and that is the point), and clears the path on every ended row that held it. A folder
  *  an open task still uses, one that is the repository itself, and a clone with unpushed commits stay.
  *  0 disables it. */
-export async function sweepWorktrees(db: DataSource, days: number, deps: { git: Pick<GitPort, "isClone" | "removeWorktree">; process: Pick<ProcessPort, "exec"> }): Promise<WorktreeSweep> {
+export async function sweepWorktrees(db: DataSource, days: number, deps: { git: Pick<GitPort, "isClone" | "removeWorktree" | "unpushedCommits">; process: Pick<ProcessPort, "exec"> }): Promise<WorktreeSweep> {
   const exec: ProcessPort["exec"] = (command, args, options) => deps.process.exec(command, args, options);
   const result = { worktrees: 0, branches: 0 };
   if (days <= 0) return result;
@@ -38,7 +38,7 @@ export async function sweepWorktrees(db: DataSource, days: number, deps: { git: 
   const done = new Set<string>();
   for (const row of rows) {
     if (!done.has(row.worktree_path)) {
-      const reason = await worktreeKeepReason(row.repo_path, row.worktree_path);
+      const reason = await worktreeKeepReason(deps.git, row.repo_path, row.worktree_path);
       if (reason) {
         console.warn(`sweep: keeping the workspace of ${row.id}: ${reason}`);
         continue;

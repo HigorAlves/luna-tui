@@ -1,4 +1,5 @@
 // A card that lacks a repository or says too little waits at Intake with what is missing named; its reporter is asked once per visit.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -23,7 +24,7 @@ beforeEach(async () => {
 });
 
 const none: ContextDeps = { resolveRepo: async () => null, channelRepo: () => null, projectRepo: async () => null, configProject: async () => null, owners: async () => [], history: async () => [] };
-const make = (deps: ContextDeps = none) => new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, contextSetup: deps, knownRepos: async () => ["/repos/a"] });
+const make = (deps: ContextDeps = none) => new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, contextSetup: deps, knownRepos: async () => ["/repos/a"] });
 const slack = { kind: "slack", channel: "C1", ts: "1.2", permalink: "https://example.slack.com/archives/C1/p12" } as const;
 const longText = Array.from({ length: 25 }, (_, i) => `word${i}`).join(" ");
 
@@ -37,7 +38,7 @@ describe("the repository a person gives the gate", () => {
     expect((await pipeline.provideContext(task.id, { repoPath: "/repos/a" })).repoPath).toBe("/repos/a");
   });
   it("is refused whatever it is when the machine knows no repositories", async () => {
-    const bare = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, contextSetup: none });
+    const bare = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, contextSetup: none });
     const task = await bare.createTask({ title: "T", description: "short", source: slack });
     await bare.start(task.id);
     await expect(bare.provideContext(task.id, { repoPath: "/repos/a" })).rejects.toThrow(/repository/);

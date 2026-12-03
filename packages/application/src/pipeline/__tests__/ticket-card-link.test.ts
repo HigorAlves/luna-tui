@@ -1,9 +1,10 @@
 // A card made from a ticket is linked only to its own source: a Jira key a stranger wrote into a GitHub issue's title is not a link.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { PgTicketStore } from "@hardness/adapters/persistence";
+import { PgTicketStore } from "@hardness/testing/adapters/persistence";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { Pipeline } from "../pipeline.ts";
 import { StubStages } from "../stages/stubs.ts";
@@ -27,7 +28,7 @@ const y = { value: true, p: 0.95 };
 const base = { description: "d", type: "Task", status: "open", priority: null, reporter: { id: "u" }, assignee: null, labels: [], components: [], links: { blocks: [], duplicates: [], epic: null }, comments: [], attachments: [], sprint: null, dueAt: null, createdAt: null, updatedAt: "t" };
 
 function wire(over: { store?: PgTicketStore } = {}) {
-  const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, jiraSite: "https://acme.atlassian.net" });
+  const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, jiraSite: "https://acme.atlassian.net" });
   const machine = new TicketMachine({
     store: over.store ?? new PgTicketStore(db),
     port: () => ({ listInScope: async () => [], create: async () => { throw new Error("no create"); }, read: async () => { throw new Error("no"); }, comment: async () => {}, transition: async () => {}, link: async () => {} }),

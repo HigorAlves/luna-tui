@@ -4,7 +4,7 @@
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { exec } from "@hardness/adapters/process";
+import type { ProcessPort } from "@application/shared/ports/process.ts";
 import { slugOfRemote } from "@hardness/domain/github";
 
 export interface RepoMapOptions {
@@ -12,8 +12,8 @@ export interface RepoMapOptions {
   map: Record<string, string>;
   /** The directory whose immediate children are checkouts to scan. */
   reposDir: string;
-  /** Runs git; tests may pass a fake. */
-  exec?: typeof exec;
+  /** Runs git (the process port's `exec`); tests may pass a fake. */
+  exec: ProcessPort["exec"];
   /** A JSON file that keeps the links `remember` is told about across restarts. */
   file?: string;
 }
@@ -27,12 +27,12 @@ export const originSlug = (url: string): string | null => slugOfRemote(url);
 
 export class RepoMap {
   private readonly found = new Map<string, string>();
-  private readonly exec: typeof exec;
+  private readonly exec: ProcessPort["exec"];
   private loaded: Promise<void> | null = null;
   private writing: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: RepoMapOptions) {
-    this.exec = options.exec ?? exec;
+    this.exec = options.exec;
   }
 
   /** The checkout for `owner/name`, or null when neither the map nor the scan knows it. */

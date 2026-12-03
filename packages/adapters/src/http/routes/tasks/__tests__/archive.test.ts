@@ -1,5 +1,6 @@
 // `POST /tasks/:id/archive`: a task ends as archived with a reason, whatever it was doing; a reason
 // off the list is a 400, and a task already ended is a 409.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
@@ -25,7 +26,7 @@ beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
   bus = new Bus();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 const archive = async (id: string, reason: unknown) => {

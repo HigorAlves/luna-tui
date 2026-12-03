@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, realpath } from "node:fs/promises";
 
-import { copyRegularFile, readRegularFile } from "@hardness/adapters/fs";
+import { copyRegularFile, readRegularFile } from "@application/shared/bounded-read.ts";
 import { dirname, isAbsolute, join, sep } from "node:path";
 
 import { isReservedKind } from "@hardness/domain/tasks";

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
+import { gitPort } from "@hardness/testing/adapters/git";
 import { releaseWorktree, setCardCacheRemover } from "../worktree-release.ts";
 
 const root = mkdtempSync(join(tmpdir(), "release-"));
@@ -27,7 +28,7 @@ describe("releaseWorktree and the card's Verify cache volumes", () => {
     const { repo, card } = repoWithWorktree("a");
     const removed: string[] = [];
     setCardCacheRemover(async (path) => void removed.push(path));
-    expect(await releaseWorktree(repo, card)).toEqual({ kind: "removed" });
+    expect(await releaseWorktree(gitPort, repo, card)).toEqual({ kind: "removed" });
     expect(removed).toEqual([card]);
   });
 
@@ -35,7 +36,7 @@ describe("releaseWorktree and the card's Verify cache volumes", () => {
     const { repo } = repoWithWorktree("b");
     const removed: string[] = [];
     setCardCacheRemover(async (path) => void removed.push(path));
-    expect(await releaseWorktree(repo, repo)).toMatchObject({ kind: "kept" });
+    expect(await releaseWorktree(gitPort, repo, repo)).toMatchObject({ kind: "kept" });
     expect(removed).toEqual([]);
   });
 
@@ -44,6 +45,6 @@ describe("releaseWorktree and the card's Verify cache volumes", () => {
     setCardCacheRemover(async () => {
       throw new Error("daemon down");
     });
-    expect(await releaseWorktree(repo, card)).toEqual({ kind: "removed" });
+    expect(await releaseWorktree(gitPort, repo, card)).toEqual({ kind: "removed" });
   });
 });

@@ -1,4 +1,5 @@
 // The tap routes of the Ticket Machine: /tickets, /tickets/:key/approve|edit|ignore|card.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -37,7 +38,7 @@ const mk = () => {
     recommend: { decide: async () => ({ action: { choice: "schedule", confidence: 0.9 } }) }, reply: { write: async () => ({ reply: "no", confidence: 1 }) },
     backlog: { upsertFromSource: async () => ({ id: "b1", created: true }) },
   });
-  const app = createApp({ db, pipeline: new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true }), bus: new Bus(), tickets: machine, access: { host: "127.0.0.1", port: 1, token: "tok" } });
+  const app = createApp({ db, pipeline: new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true }), bus: new Bus(), tickets: machine, access: { host: "127.0.0.1", port: 1, token: "tok" } });
   return { machine, app };
 };
 const auth = { authorization: "Bearer tok", "content-type": "application/json" };

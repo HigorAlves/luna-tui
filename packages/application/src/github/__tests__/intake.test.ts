@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
@@ -19,7 +20,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 const issues = [

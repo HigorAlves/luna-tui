@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -30,7 +31,7 @@ beforeEach(async () => {
   await db.query("truncate tasks cascade");
   truths.length = 0;
   stubs = new StubStages();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: { for: async () => PREVIEW_ON }, hasConfig: () => true, designTruth: async (_task, name, body) => (truths.push({ name, body: body as Record<string, unknown> }), `/gt/${name}`) });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: { for: async () => PREVIEW_ON }, hasConfig: () => true, designTruth: async (_task, name, body) => (truths.push({ name, body: body as Record<string, unknown> }), `/gt/${name}`) });
 });
 
 async function atGate(): Promise<string> {

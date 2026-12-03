@@ -1,5 +1,6 @@
 // `GET /events` with RFC 0015's additions over a real database: entities on the tasks' cursor, `reset`
 // before `ready`, the areas filter, and the cursor a full read starts from.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -28,7 +29,7 @@ beforeEach(async () => {
   await db.query("truncate tasks, task_tombstones, changes, test_labels cascade");
   await db.query("update stream_state set pruned_seq = 0");
   bus = new Bus();
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true });
 });
 afterEach(async () => {
   await Promise.all(open.splice(0).map((close) => close()));

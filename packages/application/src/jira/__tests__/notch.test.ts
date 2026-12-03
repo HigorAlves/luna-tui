@@ -1,5 +1,6 @@
 // A task the notch made never reaches Jira, Slack or Teams from the machine: the notch owns the
 // ticket and talks about it; the machine only runs it.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PREVIEW_ON, previewOn } from "@hardness/testing/policies";
@@ -40,7 +41,7 @@ function wire() {
   const posts: unknown[] = [];
   let sync: JiraSync;
   let replies: ThreadReplies;
-  const pipeline = new Pipeline(db, stubs.runnerFor, {
+  const pipeline = new TestPipeline(db, stubs.runnerFor, {
     inline: true,
     hasConfig: () => true,
     jiraSite: SITE,

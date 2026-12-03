@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { LOOP_STUCK, factoryConfigOf } from "@hardness/contracts";
 import { type Economy, noEconomy } from "@application/economy/economy.ts";
 import { execFileSync } from "node:child_process";
@@ -16,19 +17,19 @@ import type { StageContext, StageResult, StageRunner } from "@application/shared
 import { StubStages } from "../stages/stubs.ts";
 import { currentTask } from "../task-scope.ts";
 import { withTriageSignals } from "@application/planning/stages/triage-signals.ts";
-import { PgTaskStore } from "@hardness/adapters/persistence";
+import { PgTaskStore } from "@hardness/testing/adapters/persistence";
 import { freshTestDatabase } from "@hardness/testing/database";
-import { ApprovalEntity } from "@hardness/adapters/persistence";
+import { ApprovalEntity } from "@hardness/testing/adapters/persistence";
 import { ProjectSettings } from "@application/projects/project-settings.ts";
 import { ApproverRequiredError, FindingNotFoundError, type BudgetAlert, NoQuestionsToPostError, NotReleaseOwnerError, OutsideApproverRequiredError, Pipeline, PlanApprovedError, testPathsIn, RejectNotAllowedError, QuestionsCarrySecretError, RecordNotEditableError, SameApproverError, SourceImmutableError, TaskMovedError, TaskNotFoundError, NotWatchingError, WorktreeUnpushedError } from "../pipeline.ts";
 import { NO_PROGRESS } from "@hardness/domain/build";
 import { DEFAULT_POLICY } from "@hardness/domain/projects";
 import { waiverHash } from "@hardness/domain/e2e";
 import { approvedPlan, buildStageInput } from "@hardness/domain/pipeline";
-import { ensureClone } from "@hardness/adapters/git";
-import { commitAll, ensureWorktree, workspaceFor } from "@hardness/adapters/git";
+import { ensureClone, gitPort } from "@hardness/testing/adapters/git";
+import { commitAll, ensureWorktree, workspaceFor } from "@hardness/testing/adapters/git";
 import type { CloseReport } from "../close-task.ts";
-import { toStageRun } from "@hardness/adapters/http";
+import { toStageRun } from "@hardness/testing/adapters/http";
 import { readsSlackText } from "../task-scope.ts";
 import { type RunEnd, type RunStart, type Telemetry, noTelemetry } from "@application/agents/telemetry.ts";
 
@@ -83,7 +84,7 @@ beforeEach(async () => {
   await pipeline?.shutdown();
   await db.query("truncate tasks cascade");
   stubs.reset();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 /** A ticket in Intake (draft), ready for `pipeline.start()` to run triage. */
@@ -151,7 +152,7 @@ describe("triage's record", () => {
     stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", summary: "A panic on j.", record, criteria: ["c1"] } });
     const saving = (stage: TaskState) =>
       stage === "triage" ? withTriageSignals(stubs.runnerFor(stage), { classify: null, save: (id, patch) => new PgTaskStore(db).updateTask(id, patch) }) : stubs.runnerFor(stage);
-    const p = new Pipeline(db, saving, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, saving, { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login page", classification });
     await p.start(task.id);
     expect(TriageRecord.parse((await p.get(task.id)).record)).toMatchObject({ ...record, summary: "A panic on j.", kind: "bug", typeOfWork: "backend", size: "S", riskPrelim: "low", source: "manual", decision: "fast_lane", signals: {}, qa: [], decisionBy: "machine", version: 1, goalRef: "none" });
@@ -181,7 +182,7 @@ describe("the plan gate", () => {
             return { outcome: "fail" };
           }
         : stubs.runnerFor(stage);
-    pipeline = new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await newTask();
     expect((await pipeline.start(task.id)).state).toBe("awaiting_approval");
     expect(await stagesRun(task.id)).toEqual(["triage", "test_design"]);
@@ -227,7 +228,7 @@ describe("a plan found wrong comes back to the planner with its evidence", () =>
 
   it("keeps the evidence when a person sends the re-plan back at its gate", async () => {
     seen.length = 0;
-    const p = new Pipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
     stubs.plan("verifying", wrong("verifying"));
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
@@ -240,7 +241,7 @@ describe("a plan found wrong comes back to the planner with its evidence", () =>
 
   it.each(["implementing", "verifying"] as const)("from %s: the plan stage runs again, the record is untouched, and the planner is told who raised it, why and the output's tail", async (from) => {
     seen.length = 0;
-    const p = new Pipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
     stubs.plan(from, wrong(from));
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
@@ -256,7 +257,7 @@ describe("a plan found wrong comes back to the planner with its evidence", () =>
 
   it("a second plan_wrong on the same card escalates to a person", async () => {
     seen.length = 0;
-    const p = new Pipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
     stubs.plan("implementing", wrong("implementing"), wrong("implementing"));
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
@@ -281,7 +282,7 @@ describe("a plan found wrong comes back to the planner with its evidence", () =>
 
   it("the entry contract: a v2.2 gate missing a scenario and a map goes back to the planner with the list, once, and a row on the stream", async () => {
     seen.length = 0;
-    const p = new Pipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
     stubs.plan("test_design", thin, thin);
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
@@ -297,7 +298,7 @@ describe("a plan found wrong comes back to the planner with its evidence", () =>
 
   it("the entry contract: a gate approved before v2.2 (brief, slices, a case, no plan object) still builds", async () => {
     const ran: TaskState[] = [];
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -306,7 +307,7 @@ describe("a plan found wrong comes back to the planner with its evidence", () =>
 
   it("a plan stage that runs for any other reason carries no replan", async () => {
     seen.length = 0;
-    const p = new Pipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, capturing, { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "sent_back", "again");
@@ -318,7 +319,7 @@ describe("why Build escalated is a typed decision", () => {
   const choice = (label: string, confidence: number) => ({ reason: { choice: label, confidence } });
   const agentStop = (word: string) => ({ outcome: "escalated" as const, detail: { escalation: word, reason: "I cannot go on", summary: "stopped at slice 2", error: "Error: boom at a.ts:3" } });
   const build = (decide: ((pack: string, check: unknown) => Promise<Record<string, unknown>>) | null, implementing: StageRunner) =>
-    new Pipeline(db, (stage) => (stage === "implementing" ? implementing : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, escalationDecide: { decide: decide as never } });
+    new TestPipeline(db, (stage) => (stage === "implementing" ? implementing : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, escalationDecide: { decide: decide as never } });
   const approvedCard = async (p: Pipeline) => {
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
@@ -421,7 +422,7 @@ describe("what a person does after an escalation", () => {
   const written: Array<{ corrected: string | null; commits: unknown }> = [];
   const sinces: string[] = [];
   const make = (decide: unknown = async () => tagged({ answer: { reason: { choice: "flaky_tests", confidence: 0.9 } }, recordId: "rec-9" })) =>
-    new Pipeline(db, (stage) => (stage === "implementing" ? async () => stop : stubs.runnerFor(stage)), {
+    new TestPipeline(db, (stage) => (stage === "implementing" ? async () => stop : stubs.runnerFor(stage)), {
       policies: previewOn,
       inline: true,
       hasConfig: () => true,
@@ -498,7 +499,7 @@ describe("the tests commit a later run of the card may trust", () => {
       { outcome: "fail" as const, detail: { testsStep: { status: "committed", commit: "not a sha; rm -rf" } } },
       { outcome: "fail" as const },
     ];
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async (context) => (seen.push(context.testsCommit), results[Math.min(seen.length - 1, results.length - 1)]!) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async (context) => (seen.push(context.testsCommit), results[Math.min(seen.length - 1, results.length - 1)]!) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -513,7 +514,7 @@ describe("the commit the card's first implementing run started from", () => {
   it("is read from the machine's own stage run rows and handed to every later run, whatever a later run started from", async () => {
     const seen: Array<string | undefined> = [];
     const started = ["a".repeat(40), "b".repeat(40), "c".repeat(40)];
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async (context) => (seen.push(context.firstInputCommit), await context.started?.({ container: "c", inputCommit: started[seen.length - 1]! }), { outcome: "fail" as const, detail: { error: `different ${seen.length}` } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async (context) => (seen.push(context.firstInputCommit), await context.started?.({ container: "c", inputCommit: started[seen.length - 1]! }), { outcome: "fail" as const, detail: { error: `different ${seen.length}` } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -528,7 +529,7 @@ describe("the base commit of a run that starts several containers", () => {
     const seen: Array<string | undefined> = [];
     const base = "a".repeat(40);
     const testsCommit = "b".repeat(40);
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async (context) => (seen.push(context.firstInputCommit), await context.started?.({ container: "w", inputCommit: base }), await context.started?.({ container: "i", inputCommit: testsCommit }), { outcome: "fail" as const, detail: { error: `different ${seen.length}` } }) : stubs.runnerFor(stage)), { inline: true, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async (context) => (seen.push(context.firstInputCommit), await context.started?.({ container: "w", inputCommit: base }), await context.started?.({ container: "i", inputCommit: testsCommit }), { outcome: "fail" as const, detail: { error: `different ${seen.length}` } }) : stubs.runnerFor(stage)), { inline: true, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -544,7 +545,7 @@ describe("a scope problem gets one fix pass, then a person", () => {
   it("runs the implementer once more after the first scope red, with the issues as findings, and escalates the second with the reason undeclared_scope", async () => {
     const ran: Array<number> = [];
     const seenFindings: unknown[] = [];
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async (context) => (ran.push(1), seenFindings.push(context.priorFindings), red) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async (context) => (ran.push(1), seenFindings.push(context.priorFindings), red) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -559,7 +560,7 @@ describe("a scope problem gets one fix pass, then a person", () => {
     const asked: unknown[] = [];
     const escalated = { outcome: "escalated" as const, detail: { escalation: fact, escalationFact: fact, reason: `the machine says ${fact}`, options: [] } };
     const decide = async (...args: unknown[]) => (asked.push(args), { reason: { choice: "too_complex", confidence: 0.99 } });
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => escalated : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, escalationDecide: { decide: decide as never } });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => escalated : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, escalationDecide: { decide: decide as never } });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -571,7 +572,7 @@ describe("a scope problem gets one fix pass, then a person", () => {
 
   it("counts scope reds afresh after a person approves the escalation: the next run gets its fix pass again (DISC-53: four false reds before a fix made the first real one escalate at once)", async () => {
     const ran: Array<number> = [];
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(1), red) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(1), red) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -584,7 +585,7 @@ describe("a scope problem gets one fix pass, then a person", () => {
 
   it("does not count a red that is not a scope red (a failing run of any other kind) against the one fix pass", async () => {
     const ran: Array<number> = [];
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(1), ran.length === 1 ? red : { outcome: "fail" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(1), ran.length === 1 ? red : { outcome: "fail" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -596,7 +597,7 @@ describe("Build's budget", () => {
   const events = (n: number) => Array.from({ length: n }, (_, i) => ({ at: new Date(i).toISOString(), kind: i % 2 ? "slice.green" : "slice.red", payload: { id: 1 } }));
 
   it("lets a test change through to the re-plan when the budget is spent: the plan gate is a person's decision, and approving resets the budget (DISC-53)", async () => {
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => ({ outcome: "test_change" as const, events: events(16), detail: { request: "unlock apps/admin/src/x.test.ts", summary: "a locked test mocks a retired procedure", reason: "the implementer asks to change a locked test" } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => ({ outcome: "test_change" as const, events: events(16), detail: { request: "unlock apps/admin/src/x.test.ts", summary: "a locked test mocks a retired procedure", reason: "the implementer asks to change a locked test" } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -609,7 +610,7 @@ describe("Build's budget", () => {
     const ran: string[] = [];
     const slices = Array.from({ length: 13 }, (_, i) => ({ title: `slice ${i + 1}`, touchpoints: [`src/s${i}.ts`] }));
     stubs.plan("test_design", { outcome: "pass", detail: { brief: "b", criteria: ["c1"], slices, risk: { level: "low", scores: {} } } });
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), ran.length === 1 ? { outcome: "fail" as const, events: events(16) } : { outcome: "pass" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), ran.length === 1 ? { outcome: "fail" as const, events: events(16) } : { outcome: "pass" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -620,7 +621,7 @@ describe("Build's budget", () => {
 
   it("escalates a card whose iterations are spent instead of running the implementer again, with the numbers", async () => {
     const ran: string[] = [];
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const, events: events(16) }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const, events: events(16) }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -636,7 +637,7 @@ describe("Build's budget", () => {
 
   it("runs Build again with a fresh budget when a person approves the spent-budget escalation, once per approval", async () => {
     const ran: string[] = [];
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const, events: events(16) }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const, events: events(16) }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -650,7 +651,7 @@ describe("Build's budget", () => {
 
   it("starts Build with a fresh budget when a person approves a plan made after Build already ran, and logs the first approval of a plan with nothing to reset as no reset", async () => {
     const ran: string[] = [];
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const, events: events(16) }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const, events: events(16) }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -669,7 +670,7 @@ describe("Build's budget", () => {
   it("counts the runtime's tokens from the finish row, and a run that reports none leaves them uncounted", async () => {
     const ran: string[] = [];
     const usage = { turns: 1, costUsd: null, tokens: { input: 1_900_000, output: 100_001 } };
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const, usage }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const, usage }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -681,7 +682,7 @@ describe("Build's budget", () => {
 
   it("puts the tokens, the iteration log and the limits on the Build Report of a card that passed", async () => {
     const usage = { turns: 1, costUsd: null, tokens: { input: 1000, output: 250 } };
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => ({ outcome: "pass" as const, usage, events: events(2) }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => ({ outcome: "pass" as const, usage, events: events(2) }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -691,7 +692,7 @@ describe("Build's budget", () => {
 
   it("lets a card inside its budget run again as before", async () => {
     const ran: string[] = [];
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const, events: events(2) }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => (ran.push(stage), { outcome: "fail" as const, events: events(2) }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved");
@@ -795,7 +796,7 @@ describe("approvers", () => {
   describe("from outside the owning team", () => {
     /** A pipeline whose CODEOWNERS says who owns what; the code map's own `owners` is whatever the mapper wrote. */
     const withCodeowners = (owners: string[] | null, codeowners = true, calls?: string[][]) =>
-      new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, owners: async (_repo, paths) => (calls?.push(paths), owners === null ? null : { owners: owners.length ? [{ path: paths[0] ?? "a.ts", owners }] : [], codeowners }) });
+      new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, owners: async (_repo, paths) => (calls?.push(paths), owners === null ? null : { owners: owners.length ? [{ path: paths[0] ?? "a.ts", owners }] : [], codeowners }) });
     const atHigh = async (p: Pipeline, mapOwners: string[] = [], level: "high" | "low" = "high", extra: Record<string, unknown> = {}) => {
       stubs.reset();
       stubs.plan("test_design", { outcome: "pass", detail: { brief: "b", risk: { level, scores: {} }, map: { components: [], files: [{ path: "a.ts", role: "change" }, { path: "r.ts", role: "read" }], entry_points: [], owners: mapOwners, confidence: 0.8 }, ...extra } });
@@ -850,7 +851,7 @@ describe("approvers", () => {
     });
 
     it("keeps the owners the gate was opened with when CODEOWNERS cannot be read at approval time", async () => {
-      const throwing = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, owners: async () => { throw new Error("boom"); } });
+      const throwing = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, owners: async () => { throw new Error("boom"); } });
       const id = await atHigh(throwing, [], "high", { ruleOwners: { state: "ok", owners: ["@ana", "@bo"] } });
       await throwing.decide(id, "approved", undefined, undefined, { approver: "ana" });
       await expect(throwing.decide(id, "approved", undefined, undefined, { approver: "bo" })).rejects.toBeInstanceOf(OutsideApproverRequiredError);
@@ -858,7 +859,7 @@ describe("approvers", () => {
     });
 
     it("does not enforce the condition when the owners could not be read (no port, a null answer, a throw): two names still close it", async () => {
-      const throwing = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, owners: async () => { throw new Error("boom"); } });
+      const throwing = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, owners: async () => { throw new Error("boom"); } });
       for (const p of [pipeline, withCodeowners(null), throwing]) {
         const id = await atHigh(p, ["@ana"]);
         await p.decide(id, "approved", undefined, undefined, { approver: "ana" });
@@ -903,7 +904,7 @@ describe("approvers", () => {
 describe("the preview gate follows ship.preview", () => {
   const pack = { summary: "s", format: "text" as const, scenarios: [], findings: [], outOfMap: [], risk: "low" as const, rollback: "revert", howToVerify: "run it", commitSha: "9c1f0e2a7b3d", media: [], at: "2026-11-04T00:00:00.000Z" };
   const walk = async (options: Record<string, unknown>) => {
-    const p = new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, ...options });
+    const p = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true, ...options });
     const task = await p.createTask({ title: "Login page", criteria: ["Bad password shows an error"], evidence: pack });
     await p.start(task.id);
     await p.decide(task.id, "approved", undefined, undefined, { approver: "ana" });
@@ -957,7 +958,7 @@ describe("the ship approval (the release question after readiness)", () => {
 
   it("lets the plan's approver release a High-risk card, named or not, when the repo asks one approver of a High-risk plan (the default)", async () => {
     const one = { ...PREVIEW_ON, factory: { ...PREVIEW_ON.factory, plan: { ...PREVIEW_ON.factory.plan, approvers: { ...PREVIEW_ON.factory.plan.approvers, high: 1 } } } };
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: { for: async () => one }, hasConfig: () => true });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: { for: async () => one }, hasConfig: () => true });
     for (const approver of ["ana", undefined]) {
       stubs.plan("awaiting_ship", { outcome: "needs_input", detail: { gate: "ship_approval", head: "h1", risk: "high", question: "safe to release now?" } });
       const task = await p.createTask({ title: "Login page", criteria: ["Bad password shows an error"], evidence: pack("high") });
@@ -971,7 +972,7 @@ describe("the ship approval (the release question after readiness)", () => {
 
   it("still asks a release owner the gate names, by name, when the repo asks one approver", async () => {
     const one = { ...PREVIEW_ON, factory: { ...PREVIEW_ON.factory, plan: { ...PREVIEW_ON.factory.plan, approvers: { ...PREVIEW_ON.factory.plan.approvers, high: 1 } } } };
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: { for: async () => one }, hasConfig: () => true });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: { for: async () => one }, hasConfig: () => true });
     stubs.plan("awaiting_ship", { outcome: "needs_input", detail: { gate: "ship_approval", head: "h1", risk: "high", question: "safe to release now?", releaseOwners: ["bo"] } });
     const task = await p.createTask({ title: "Login page", criteria: ["c"], evidence: pack("high") });
     await p.start(task.id);
@@ -1042,7 +1043,7 @@ describe("the open release question is probed once per poll interval", () => {
   const learned: string[] = [];
   const build = async (probe: (t: unknown, g: unknown) => Promise<"merged" | "closed" | "withdraw" | "keep">, shipProbeMs: number | null = 0) => {
     const truth = new DecisionTruth({ setTruth: async (p, id) => (learned.push(`${p}:${id}`), true), read: async () => ({ answer: {} }) as never }, { told: async () => {} });
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, shipGateProbe: probe as never, shipProbeMs, truth });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, shipGateProbe: probe as never, shipProbeMs, truth });
     stubs.plan("awaiting_ship", { outcome: "needs_input", detail: { gate: "ship_approval", head: "h1", risk: "high", decisions: { finding_classify: ["rec1"] } } });
     const task = await p.createTask({ title: "Billing", criteria: ["c"], evidence: pack });
     await p.start(task.id);
@@ -1116,7 +1117,7 @@ describe("the open release question is probed once per poll interval", () => {
 
   it("does not probe the preview gate", async () => {
     const probe = vi.fn(async () => "merged" as const);
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, shipGateProbe: probe, shipProbeMs: 0 });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, shipGateProbe: probe, shipProbeMs: 0 });
     const task = await p.createTask({ title: "Login", criteria: ["c"], evidence: pack });
     await p.start(task.id);
     await p.decide(task.id, "approved", undefined, undefined, { approver: "ana" });
@@ -1131,7 +1132,7 @@ describe("an approving review on GitHub is the release approval", () => {
   /** A card whose plan Ana approved and whose release question is open; the probe says who approved the PR on GitHub. */
   const at = async (approvedBy: string[], options: { risk?: "low" | "high"; owners?: string[]; policies?: typeof previewOn; head?: string; byComment?: string[] } = {}) => {
     const risk = options.risk ?? "high";
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: options.policies ?? previewOn, hasConfig: () => true, shipGateProbe: (async () => ({ approvedBy, head: options.head ?? "h1", ...(options.byComment ? { byComment: options.byComment } : {}) })) as never, shipProbeMs: 0 });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: options.policies ?? previewOn, hasConfig: () => true, shipGateProbe: (async () => ({ approvedBy, head: options.head ?? "h1", ...(options.byComment ? { byComment: options.byComment } : {}) })) as never, shipProbeMs: 0 });
     stubs.plan("awaiting_ship", { outcome: "needs_input", detail: { gate: "ship_approval", head: "h1", risk, question: "safe to release now?", ...(options.owners ? { releaseOwners: options.owners } : {}) } });
     const task = await p.createTask({ title: "Billing", criteria: ["c"], evidence: pack(risk) });
     await p.start(task.id);
@@ -1231,7 +1232,7 @@ describe("decision truth at the plan gate", () => {
   const setup = async (act: (p: Pipeline, id: string) => Promise<unknown>) => {
     const learned: Array<{ pack: string; recordId: string; label: unknown; source: string; taskId?: string }> = [];
     const truth = new DecisionTruth({ setTruth: async (pack, recordId, t) => (learned.push({ pack, recordId, label: t.label, source: t.source }), true), read: async (_pack, id) => ({ answer: answers[id]! }) as never }, { told: async () => {} });
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, truth });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, truth });
     stubs.plan("test_design", { outcome: "pass", detail: { brief: "b", criteria: ["c1"], cases: [{ title: "t", criterion: "c1", approach: "x" }], decisions: ids } });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
@@ -1289,7 +1290,7 @@ describe("the triage record: a correction and its ground truth", () => {
     const truth = new DecisionTruth({ setTruth: async (pack, recordId, t) => (learned.push({ pack, recordId, label: t.label, source: t.source }), true), read: async () => null }, { told: async () => {} });
     stubs.plan("triage", { outcome: "pass", detail: { outcome, summary: "A bug.", reply: "Use pnpm dev.", archiveReason: "stale", record: { goal: "Fix it", reason: "r" } } });
     const saving = (stage: TaskState) => (stage === "triage" ? withTriageSignals(stubs.runnerFor(stage), { classify: null, save: (id, patch) => new PgTaskStore(db).updateTask(id, patch) }) : stubs.runnerFor(stage));
-    const p = new Pipeline(db, saving, { inline: true, policies: previewOn, hasConfig: () => true, truth });
+    const p = new TestPipeline(db, saving, { inline: true, policies: previewOn, hasConfig: () => true, truth });
     const task = await p.createTask({ title: "Login page", classification });
     await p.start(task.id);
     return { p, id: task.id, learned };
@@ -1303,7 +1304,7 @@ describe("the triage record: a correction and its ground truth", () => {
     const council = async (_c: unknown, q: { questions: Array<{ id: string }> }): Promise<StageResult> => ({ outcome: "pass", detail: { answers: q.questions.map((x) => ({ id: x.id, answer: "bug", confidence: 0.95, evidence: ["src/a.ts:1"] })) } });
     const saving = (stage: TaskState) =>
       stage === "triage" ? withTriageSignals(stubs.runnerFor(stage), { classify: async (issue) => (issue.answers?.length ? classification : open), council, save: (id, patch) => new PgTaskStore(db).updateTask(id, patch) }) : stubs.runnerFor(stage);
-    const p = new Pipeline(db, saving, { inline: true, policies: previewOn, hasConfig: () => true, truth });
+    const p = new TestPipeline(db, saving, { inline: true, policies: previewOn, hasConfig: () => true, truth });
     const task = await p.createTask({ title: "Login page", classification });
     await p.start(task.id);
     const row = await p.get(task.id);
@@ -1319,7 +1320,7 @@ describe("the triage record: a correction and its ground truth", () => {
       const truth = new DecisionTruth({ setTruth: async () => true, read: async () => null }, { told: async () => {} });
       stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", summary: "A bug.", reply: "r", archiveReason: "stale", record: { goal: "Fix it", reason: "r" } } });
       const saving = (stage: TaskState) => (stage === "triage" ? withTriageSignals(stubs.runnerFor(stage), { classify: null, save: (id, patch) => new PgTaskStore(db).updateTask(id, patch) }) : stubs.runnerFor(stage));
-      const p = new Pipeline(db, saving, { inline: true, policies: previewOn, hasConfig: () => true, truth, truthKept: async () => keeps, priorityTruth: async (e) => void written.push(e as never) });
+      const p = new TestPipeline(db, saving, { inline: true, policies: previewOn, hasConfig: () => true, truth, truthKept: async () => keeps, priorityTruth: async (e) => void written.push(e as never) });
       void learned;
       const task = await p.createTask({ title: "Login page", classification });
       await p.start(task.id);
@@ -1452,7 +1453,7 @@ describe("ground truth", () => {
 
   it("hands the approved plan gate to the writer once it is closed, with who approved, and not on a send-back", async () => {
     const seen: Array<[string, string, unknown]> = [];
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, groundTruth: async (task, approval) => { seen.push([task.id, approval.decision ?? "open", approval.response]); return "/x.json"; } });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, groundTruth: async (task, approval) => { seen.push([task.id, approval.decision ?? "open", approval.response]); return "/x.json"; } });
     const id = await atGate(p);
     await p.decide(id, "sent_back", "again");
     expect(seen).toEqual([]);
@@ -1463,7 +1464,7 @@ describe("ground truth", () => {
 
   it("writes no ground truth for a card whose repository keeps none (learning.truth: false)", async () => {
     let calls = 0;
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, groundTruth: async () => { calls += 1; return "/x.json"; }, truthKept: async () => false });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, groundTruth: async () => { calls += 1; return "/x.json"; }, truthKept: async () => false });
     const id = await atGate(p);
     expect((await p.decide(id, "approved")).state).toBe("awaiting_ship");
     expect(calls).toBe(0);
@@ -1472,7 +1473,7 @@ describe("ground truth", () => {
 
   it("runs the stage inside the card's scope, so a decision call it makes carries the card's id", async () => {
     const seen: Array<string | undefined> = [];
-    const p = new Pipeline(db, (stage) => async (input) => (seen.push(currentTask()), stubs.runnerFor(stage)(input)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => async (input) => (seen.push(currentTask()), stubs.runnerFor(stage)(input)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login page", criteria: ["Bad password shows an error"] });
     await p.start(task.id);
     expect(seen.length).toBeGreaterThan(0);
@@ -1481,7 +1482,7 @@ describe("ground truth", () => {
   });
 
   it("logs a writer that fails and approves anyway", async () => {
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, groundTruth: async () => { throw new Error("disk full"); } });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, groundTruth: async () => { throw new Error("disk full"); } });
     const id = await atGate(p);
     expect((await p.decide(id, "approved")).state).toBe("awaiting_ship");
     expect((await p.events(id)).filter((e) => e.kind === "ground_truth.failed").map((e) => e.payload)).toEqual([{ error: "disk full" }]);
@@ -1489,7 +1490,7 @@ describe("ground truth", () => {
 
   it("writes nothing for a reply or an archive gate, and nothing without a writer", async () => {
     let calls = 0;
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, groundTruth: async () => { calls += 1; return "/x.json"; } });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, groundTruth: async () => { calls += 1; return "/x.json"; } });
     stubs.plan("triage", { outcome: "pass", detail: { outcome: "archive", archiveReason: "duplicate" } });
     const task = await p.createTask({ title: "dup" });
     await p.start(task.id);
@@ -1574,7 +1575,7 @@ describe("the setup gate", () => {
   it("runs setup before triage for a repo with no luna.yaml, and writes the approved file", async () => {
     const dir = repoDir();
     const written: Array<[string, string]> = [];
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: onDisk, writeConfig: async (repoPath, text) => void written.push([repoPath, text]) });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: onDisk, writeConfig: async (repoPath, text) => void written.push([repoPath, text]) });
     stubs.plan("setup", { outcome: "pass", detail: { config: "checks: []\n", proof: [], summary: "nothing to run" } });
     const task = await p.createTask({ title: "Login page", repoPath: dir });
     const started = await p.start(task.id);
@@ -1591,7 +1592,7 @@ describe("the setup gate", () => {
   it("sends a repo with no settings through setup, saves the approved settings in the machine (no file), and skips setup after", async () => {
     const dir = repoDir();
     const settings = new ProjectSettings({ warn: () => {} });
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, settings });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, settings });
     stubs.plan("setup", { outcome: "pass", detail: { config: "checks:\n  - { name: unit, run: make test }\n", proof: [], summary: "one check" } });
     const task = await p.createTask({ title: "Login page", repoPath: dir });
     expect((await p.start(task.id)).state).toBe("awaiting_setup");
@@ -1606,7 +1607,7 @@ describe("the setup gate", () => {
   it("skips setup for a repo that already has a luna.yaml", async () => {
     const dir = repoDir();
     writeFileSync(join(dir, "luna.yaml"), "{}\n");
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: onDisk });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: onDisk });
     const task = await p.createTask({ title: "Login page", repoPath: dir });
     expect((await p.start(task.id)).state).toBe("awaiting_approval");
     expect(await stagesRun(task.id)).toEqual(["triage", "test_design"]);
@@ -1614,7 +1615,7 @@ describe("the setup gate", () => {
 
   it("sends the proposal back with a note that re-runs setup, and closes a setup-only task once approved", async () => {
     const dir = repoDir();
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: onDisk, writeConfig: async () => {} });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: onDisk, writeConfig: async () => {} });
     stubs.plan("setup", { outcome: "pass", detail: { config: "a: 1\n" } }, { outcome: "pass", detail: { config: "b: 2\n" } });
     const task = await p.setupRepo(dir);
     expect(task).toMatchObject({ route: "setup", state: "awaiting_setup", title: `Set up ${dir.split("/").pop()}` });
@@ -1633,7 +1634,7 @@ describe("the setup gate", () => {
   it("escalates when setup fails, continuing at setup", async () => {
     const dir = repoDir();
     stubs.plan("setup", fail);
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: onDisk });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: onDisk });
     const task = await p.createTask({ title: "Login page", repoPath: dir });
     expect(await p.start(task.id)).toMatchObject({ state: "escalated", resumeTo: "setup", reason: "setup failed" });
   });
@@ -1683,7 +1684,7 @@ describe("telemetry", () => {
         run: { transcriptPath: "/state/runs/r1/transcript.log", info: { runtime: "claude", engine: "claude:opus", modelId: "claude-opus-5-5", sdk: { name: "sdk", version: "1" }, fingerprint: "b".repeat(64) } },
       };
     };
-    const traced = new Pipeline(db, (stage) => (stage === "triage" ? triage : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, telemetry });
+    const traced = new TestPipeline(db, (stage) => (stage === "triage" ? triage : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, telemetry });
     const task = await traced.createTask({ title: "Login page", criteria: ["Bad password shows an error"] });
     await traced.start(task.id);
     const span = spans.find((s) => s.start.stage === "triage")!;
@@ -1714,7 +1715,7 @@ describe("a card from Slack in a trace", () => {
     const { telemetry, calls } = marking();
     const inside: boolean[] = [];
     const triage: StageRunner = async () => (inside.push(readsSlackText()), { outcome: "pass", detail: { summary: "x" } });
-    const traced = new Pipeline(db, (stage) => (stage === "triage" ? triage : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, telemetry });
+    const traced = new TestPipeline(db, (stage) => (stage === "triage" ? triage : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, telemetry });
     const task = await traced.createTask({ title: "Login page", criteria: ["x"], source: slack });
     await traced.start(task.id);
     expect(calls.filter(([stage]) => stage === "triage").map(([, what]) => what).slice(0, 2)).toEqual(["marked", "env"]);
@@ -1727,7 +1728,7 @@ describe("a card from Slack in a trace", () => {
     const { telemetry, calls } = marking();
     const inside: boolean[] = [];
     const triage: StageRunner = async () => (inside.push(readsSlackText()), { outcome: "pass", detail: { summary: "x" } });
-    const traced = new Pipeline(db, (stage) => (stage === "triage" ? triage : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, telemetry });
+    const traced = new TestPipeline(db, (stage) => (stage === "triage" ? triage : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, telemetry });
     const task = await traced.createTask({ title: "Login page", criteria: ["x"], source: { kind: "github", repo: "o/a", number: 1, url: "https://github.com/o/a/issues/1" } });
     await traced.start(task.id);
     expect(calls.some(([, what]) => what === "marked")).toBe(false);
@@ -1738,7 +1739,7 @@ describe("a card from Slack in a trace", () => {
   it("is marked too when the duplicate check reads it, as the card or as a candidate", async () => {
     const reads: boolean[] = [];
     const decide = async () => (reads.push(readsSlackText()), { answer: {} as never });
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, dedup: { decide } });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, dedup: { decide } });
     const text = { title: "Checkout fails on the second attempt with a declined card", description: "Checkout fails on the second attempt with a declined card in production", criteria: ["x"], repoPath: "/r/a" };
     const first = await p.createTask({ ...text, source: slack });
     await p.start((await p.createTask(text)).id);
@@ -1752,10 +1753,11 @@ describe("a card from Slack in a trace", () => {
 describe("closing", () => {
   it("runs the close step after the last approval and logs the report", async () => {
     const seen: string[] = [];
-    const closing = new Pipeline(db, stubs.runnerFor, {
+    const closing = new TestPipeline(db, stubs.runnerFor, {
       policies: previewOn,
       inline: true, hasConfig: () => true,
       closeDeps: {
+        git: gitPort,
         exec: async () => ({ code: 0, stdout: "", stderr: "" }),
         worktreeRemove: false,
         watcher: { close: async (id) => void seen.push(id) },
@@ -1773,10 +1775,11 @@ describe("closing", () => {
   });
 
   it("logs a failed step instead of failing the approval", async () => {
-    const closing = new Pipeline(db, stubs.runnerFor, {
+    const closing = new TestPipeline(db, stubs.runnerFor, {
       policies: previewOn,
       inline: true, hasConfig: () => true,
       closeDeps: {
+        git: gitPort,
         exec: async () => ({ code: 0, stdout: "", stderr: "" }),
         worktreeRemove: false,
         watcher: { close: async () => Promise.reject(new Error("herdr down")) },
@@ -1796,10 +1799,10 @@ describe("closing", () => {
 
 describe("memory review decision", () => {
   const closing = () =>
-    new Pipeline(db, stubs.runnerFor, {
+    new TestPipeline(db, stubs.runnerFor, {
       policies: previewOn,
       inline: true, hasConfig: () => true,
-      closeDeps: { exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false },
+      closeDeps: { git: gitPort, exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false },
     });
 
   async function toMemoryGate(p: Pipeline) {
@@ -1847,10 +1850,10 @@ describe("memory review decision", () => {
     const stateDir = await mkdtemp(join(tmpdir(), "retro-truth-"));
     const misses: string[][] = [];
     const facts = { predicted: { size: "small", risk: "low", estLoc: 10 }, actual: { added: 3, removed: 1, retries: { verify: 0, e2e: 0, ci: 0, total: 0 }, escalations: 0, format: "text", durationMin: 5, overrides: 0 }, runs: 3 };
-    const p = new Pipeline(db, stubs.runnerFor, {
+    const p = new TestPipeline(db, stubs.runnerFor, {
       policies: previewOn,
       inline: true, hasConfig: () => true,
-      closeDeps: { exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false },
+      closeDeps: { git: gitPort, exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false },
       retroOutputs: { stateDir, facts: async () => facts, graph: { recordMisses: async (_repo: string, miss: { files: string[] }) => void misses.push(miss.files) }, declaredFiles: async () => ["src/a.ts"] },
     });
     stubs.plan("shipping", { outcome: "pass", detail: { merged: { sha: "m1" }, prUrl: "https://github.com/o/a/pull/7", number: 7 } });
@@ -1874,10 +1877,10 @@ describe("memory review decision", () => {
     const facts = { predicted: { size: "small", risk: "low", estLoc: 10 }, actual: { added: 30, removed: 10, retries: { verify: 0, e2e: 0, ci: 0, total: 0 }, escalations: 0, format: "text", durationMin: 5, overrides: 0 }, runs: 3 };
     const run = async (merged: boolean) => {
       const learned = vi.fn(async () => true);
-      const p = new Pipeline(db, stubs.runnerFor, {
+      const p = new TestPipeline(db, stubs.runnerFor, {
         policies: previewOn,
         inline: true, hasConfig: () => true,
-        closeDeps: { exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false },
+        closeDeps: { git: gitPort, exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false },
         retroOutputs: { stateDir, facts: async () => facts },
         truth: { learned } as never,
       });
@@ -1904,10 +1907,10 @@ describe("memory review decision", () => {
     const facts = { predicted: { size: "small", risk: "low", estLoc: 10 }, actual: { added: 3, removed: 1, retries: { verify: 0, e2e: 0, ci: 0, total: 0 }, escalations: 0, format: "text", durationMin: 5, overrides: 0 }, runs: 3 };
     const run = async (keeps: boolean) => {
       const stateDir = await mkdtemp(join(tmpdir(), "retro-gate-"));
-      const p = new Pipeline(db, stubs.runnerFor, {
+      const p = new TestPipeline(db, stubs.runnerFor, {
         policies: previewOn,
         inline: true, hasConfig: () => true,
-        closeDeps: { exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false },
+        closeDeps: { git: gitPort, exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false },
         retroOutputs: { stateDir, facts: async () => facts },
         truthKept: async () => keeps,
       });
@@ -2062,7 +2065,7 @@ describe("editing the plan before approving", () => {
     });
 
     it("corrects the code map with a reason, recomputes who may approve from CODEOWNERS for the new files, and forgets the approvers so far", async () => {
-      const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, owners: async (_r, paths) => ({ owners: paths.includes("b.ts") ? [{ path: "b.ts", owners: ["@bo"] }] : [{ path: "a.ts", owners: ["@ana"] }], codeowners: true }) });
+      const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, owners: async (_r, paths) => ({ owners: paths.includes("b.ts") ? [{ path: "b.ts", owners: ["@bo"] }] : [{ path: "a.ts", owners: ["@ana"] }], codeowners: true }) });
       stubs.reset();
       stubs.plan("test_design", { outcome: "pass", detail: { brief: "b", criteria: ["c1"], assumptions: [], slices, rollback: "revert", plan, map, risk: { level: "high", product: 6, scores: {} } } });
       const task = await p.createTask({ title: "Login page", criteria: ["c1"], repoPath: "/r/a" });
@@ -2323,7 +2326,7 @@ describe("the verifying findings loop", () => {
       }
       return stubs.runnerFor(stage);
     };
-    pipeline = new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
     stubs.plan(
       "verifying",
       { outcome: "fail", detail: { findings: [finding("first")] } },
@@ -2350,7 +2353,7 @@ describe("the ci_watch findings loop", () => {
       }
       return stubs.runnerFor(stage);
     };
-    pipeline = new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
     stubs.plan("ci_watch", { outcome: "fail", detail: { findings: [finding("ci red")] } });
     const task = await newTask();
     await startAndApprove(task.id);
@@ -2376,7 +2379,7 @@ describe("the implementing findings loop", () => {
       }
       return stubs.runnerFor(stage);
     };
-    pipeline = new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await newTask();
     await startAndApprove(task.id);
     expect(seen).toEqual([[], ["left uncommitted"]]);
@@ -2399,7 +2402,7 @@ describe("the implementing findings loop", () => {
       }
       return stubs.runnerFor(stage);
     };
-    pipeline = new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await newTask();
     await startAndApprove(task.id);
     expect(seen[1]).toEqual(["scenario failed: login works"]);
@@ -2418,7 +2421,7 @@ describe("the implementing findings loop", () => {
       }
       return stubs.runnerFor(stage);
     };
-    pipeline = new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await newTask();
     await startAndApprove(task.id);
     expect(seen).toEqual(["add a test"]);
@@ -2442,7 +2445,7 @@ describe("the implementing findings loop", () => {
       }
       return stubs.runnerFor(stage);
     };
-    pipeline = new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await newTask();
     await startAndApprove(task.id);
     expect(seen).toEqual([[], ["locked test file changed"]]);
@@ -2452,7 +2455,7 @@ describe("the implementing findings loop", () => {
 describe("retries and escalation", () => {
   it("takes the browser run's cap from the repository's verify.e2e_rounds", async () => {
     stubs.plan("e2e", { outcome: "fail", detail: {} }, { outcome: "fail", detail: {} });
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, factory: factoryConfigOf({ verify: { e2e_rounds: 2 } }) }) } });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, factory: factoryConfigOf({ verify: { e2e_rounds: 2 } }) }) } });
     const task = await newTask();
     expect(await startAndApprove(task.id)).toMatchObject({ state: "escalated", reason: "e2e failed 2 times" });
   });
@@ -2530,7 +2533,7 @@ describe("retries and escalation", () => {
       return results.shift() ?? { outcome: "pass" };
     };
     const once = implementing([tooComplex, { outcome: "pass" }]);
-    pipeline = new Pipeline(db, (stage) => (stage === "implementing" ? once : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, (stage) => (stage === "implementing" ? once : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const first = await startAndApprove((await newTask()).id);
     expect(first.state).not.toBe("escalated");
     expect(first.retries).not.toHaveProperty("strongerNext");
@@ -2539,7 +2542,7 @@ describe("retries and escalation", () => {
 
     engines.length = 0;
     const twice = implementing([tooComplex, tooComplex]);
-    pipeline = new Pipeline(db, (stage) => (stage === "implementing" ? twice : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, (stage) => (stage === "implementing" ? twice : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const second = await startAndApprove((await newTask()).id);
     expect(second).toMatchObject({ state: "escalated", reason: "spans six modules" });
     expect(engines).toEqual([undefined, "claude:opus"]);
@@ -2549,7 +2552,7 @@ describe("retries and escalation", () => {
     const throwing: StageRunner = async () => {
       throw new Error("container exited with 137");
     };
-    pipeline = new Pipeline(db, (stage) => (stage === "triage" ? throwing : stubs.runnerFor(stage)), {
+    pipeline = new TestPipeline(db, (stage) => (stage === "triage" ? throwing : stubs.runnerFor(stage)), {
       policies: previewOn,
       inline: true, hasConfig: () => true,
     });
@@ -2566,7 +2569,7 @@ describe("a test change a person approves", () => {
   it("carries the request to the replan, and unlocks the test it names for the next Build once the plan is approved", async () => {
     const seen: Array<{ stage: string; ctx: StageContext }> = [];
     const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
-    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
     const request = "In site/src/components/landing/static-sections.test.tsx, the Pricing test asserts the old suffix '+ your Claude'; change it to read the plan's suffix.";
     stubs.plan(
       "implementing",
@@ -2590,7 +2593,7 @@ describe("a test change a person approves", () => {
   it("keeps the request as the replan's evidence when the replan escalates and a person retries it (DISC-53: a graph failure mid-replan lost it)", async () => {
     const seen: Array<{ stage: string; ctx: StageContext }> = [];
     const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
-    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
     const request = "In web/cart.test.ts, S8 contradicts S15; change S8.";
     stubs.plan(
       "implementing",
@@ -2611,7 +2614,7 @@ describe("a test change a person approves", () => {
   it("unlocks an existing test the approved plan names by its exact path, but never the tests step's own tests or a folder (DISC-53: four planned test edits failed the run)", async () => {
     const seen: Array<{ stage: string; ctx: StageContext }> = [];
     const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
-    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
     const slices = [{ title: "Retire the procedures", touchpoints: ["apps/api/src/routers/viewer.ts", "apps/api/src/routers/__test__/viewer.test.ts", "apps/lambdas/evaluation/src/app.test.ts", "apps/admin/src/__tests__"] }];
     stubs.plan("test_design", { outcome: "pass", detail: { brief: "b", criteria: ["c1"], slices, rollback: "r", risk: { level: "low", scores: {} } } });
     const testsStep = { status: "committed", commit: "t1", scenarioTests: [{ scenario: "S1", file: "apps/lambdas/evaluation/src/app.test.ts" }] };
@@ -2627,7 +2630,7 @@ describe("a test change a person approves", () => {
   it("keeps every approved request's tests unlocked, not only the last one's (DISC-53: approving a second request locked the first one's file again)", async () => {
     const seen: Array<{ stage: string; ctx: StageContext }> = [];
     const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
-    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
     const ask = (file: string) => ({ outcome: "test_change", detail: { request: `Unlock ${file}: it mocks a retired procedure.`, summary: "a locked test mocks a retired procedure", reason: "the implementer asks to change a locked test" } }) as const;
     stubs.plan("implementing", { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } }, ask("apps/client/src/a/Page.test.tsx"), ask("apps/client/src/a/store.test.ts"));
     stubs.plan("verifying", { outcome: "fail", run: { inputCommit: "aaa", outputCommit: "bbb" }, detail: { findings: [] } });
@@ -2644,7 +2647,7 @@ describe("a test change a person approves", () => {
   it("unlocks a test the request names without its folder, from the files the tests step recorded (DISC-53: approving the plan unlocked nothing)", async () => {
     const seen: Array<{ stage: string; ctx: StageContext }> = [];
     const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
-    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
     const request = "S8 and S9 (app.test.ts) contradict S15 (behaviour.integration.test.ts): change S8 in app.test.ts.";
     const testsStep = { status: "committed", commit: "t1", scenarioTests: [{ scenario: "S8", file: "apps/lambdas/evaluation/src/app.test.ts" }, { scenario: "S15", file: "apps/lambdas/evaluation/src/behaviour.integration.test.ts" }] };
     stubs.plan(
@@ -2669,7 +2672,7 @@ describe("a test change a person approves", () => {
     const run = async (request: string) => {
       const seen: Array<{ stage: string; ctx: StageContext }> = [];
       const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push({ stage, ctx }), stubs.runnerFor(stage)(ctx));
-      pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+      pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
       stubs.plan("test_design", { outcome: "pass", detail: { brief: "b", criteria: ["c1"], slices: [{ title: "Cart", touchpoints: ["web/cart.ts"] }], cases, rollback: "r", risk: { level: "low", scores: {} } } });
       stubs.plan(
         "implementing",
@@ -2727,7 +2730,7 @@ describe("a test change a person approves", () => {
 describe("test_change undoes verifying's tests", () => {
   it("reverts the commit verifying's tests came in on before test_design re-plans, so the wrong test is not locked in", async () => {
     const reverted: Array<[string, string]> = [];
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async (worktree, sha) => void reverted.push([worktree, sha]) });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async (worktree, sha) => void reverted.push([worktree, sha]) });
     stubs.plan(
       "implementing",
       { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } },
@@ -2744,7 +2747,7 @@ describe("test_change undoes verifying's tests", () => {
 
   it("reverts verifying's tests once: a second test change after the re-plan does not revert them again, nor escalate on git's \"nothing to commit\"", async () => {
     const reverted: string[] = [];
-    pipeline = new Pipeline(db, stubs.runnerFor, {
+    pipeline = new TestPipeline(db, stubs.runnerFor, {
       inline: true, policies: previewOn, hasConfig: () => true,
       revertCommit: async (_worktree, sha) => {
         if (reverted.includes(sha)) throw new Error("git revert failed: nothing to commit, working tree clean");
@@ -2766,7 +2769,7 @@ describe("test_change undoes verifying's tests", () => {
   });
 
   it("escalates when the revert fails, instead of sending the task round a loop it cannot win", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => { throw new Error("conflict in test/cart.test.js"); } });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => { throw new Error("conflict in test/cart.test.js"); } });
     stubs.plan(
       "implementing",
       { outcome: "pass", workspace: { branch: "task/x", worktreePath: "/wt/x" } },
@@ -2783,7 +2786,7 @@ describe("test_change undoes verifying's tests", () => {
 describe("the card triad", () => {
   it("records tests passed/total from verifying's results and the diff of a writable pass on the task", async () => {
     const diffs: string[] = [];
-    pipeline = new Pipeline(db, stubs.runnerFor, {
+    pipeline = new TestPipeline(db, stubs.runnerFor, {
       policies: previewOn,
       inline: true, hasConfig: () => true,
       diffStat: async (worktree, repoPath) => {
@@ -2862,7 +2865,7 @@ describe("the token economy around a stage", () => {
     return { folded, economy };
   };
   const build = (economy: Economy, implementing: StageRunner, decide: unknown = null) =>
-    new Pipeline(db, (stage) => (stage === "implementing" ? implementing : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, economy, escalationDecide: { decide: decide as never } });
+    new TestPipeline(db, (stage) => (stage === "implementing" ? implementing : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true, economy, escalationDecide: { decide: decide as never } });
   const approvedCard = async (p: Pipeline) => {
     const task = await p.createTask({ title: "Login", repoPath: "/r/a" });
     await p.start(task.id);
@@ -2879,7 +2882,7 @@ describe("the token economy around a stage", () => {
   });
 
   it("runs the same with no economy at all", async () => {
-    const p = new Pipeline(db, (stage) => (stage === "implementing" ? async () => ({ outcome: "pass" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "implementing" ? async () => ({ outcome: "pass" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const id = await approvedCard(p);
     expect((await p.stageRuns(id)).filter((r) => r.stage === "implementing")[0]).toMatchObject({ status: "passed" });
   });
@@ -2981,7 +2984,7 @@ describe("the token economy around a stage", () => {
     const economy: Economy = { ...noEconomy(), cardClosed: async (...a) => void closed.push(a) };
     const propose = async () => null;
     const run = async (proposer?: { run: typeof propose | null }) => {
-      const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, economy, ...(proposer ? { proposer } : {}) });
+      const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, economy, ...(proposer ? { proposer } : {}) });
       const task = await p.createTask({ title: "Login page", criteria: ["x"], repoPath: "/r/a" });
       await p.start(task.id);
       for (let i = 0; i < 2; i++) await p.decide(task.id, "approved");
@@ -3001,7 +3004,7 @@ describe("the token economy around a stage", () => {
     const slow = new Promise<void>((resolve) => (finish = resolve));
     const started: string[] = [];
     const economy: Economy = { ...noEconomy(), cardClosed: async (_r, id) => (started.push(id), void (await slow)) };
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, economy, proposer: { run: async () => null } });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, economy, proposer: { run: async () => null } });
     const task = await p.createTask({ title: "Login page", criteria: ["x"], repoPath: "/r/a" });
     await p.start(task.id);
     for (let i = 0; i < 2; i++) await p.decide(task.id, "approved");
@@ -3019,7 +3022,7 @@ describe("the token economy around a stage", () => {
     const { tmpdir } = await import("node:os");
     const run = async (applyRules: boolean) => {
       const worktree = await mkdtemp(join(tmpdir(), "promoted-"));
-      const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, economy, closeDeps: { exec: async (_c, args) => (args.includes("rev-parse") ? { code: 128, stdout: "", stderr: "" } : { code: 0, stdout: "", stderr: "" }), worktreeRemove: false } });
+      const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, economy, closeDeps: { git: gitPort, exec: async (_c, args) => (args.includes("rev-parse") ? { code: 128, stdout: "", stderr: "" } : { code: 0, stdout: "", stderr: "" }), worktreeRemove: false } });
       stubs.plan("reviewing_memory", { outcome: "pass", detail: { rules: { markdown: "", factPromotions: [{ id: "aaaaaaaaaaaa", text: "Run the tests with `python -m pytest -q`.", section: "Commands" }] } } });
       const task = await p.createTask({ title: "Login page", criteria: ["x"], repoPath: "/r/a" });
       await p.start(task.id);
@@ -3035,7 +3038,7 @@ describe("the token economy around a stage", () => {
   });
 
   it("escalates a stopped run on a stage that is not Build too", async () => {
-    const p = new Pipeline(db, (stage) => (stage === "verifying" ? async () => stuck : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "verifying" ? async () => stuck : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const id = await approvedCard(p);
     expect((await p.get(id)).state).toBe("escalated");
     expect((await p.get(id)).reason).toContain(LOOP_STUCK);
@@ -3052,7 +3055,7 @@ describe("restart recovery", () => {
       expect((await startAndApprove(task.id)).state).toBe("paused_rate_limit");
 
       // A new machine over the same database: no timers survive in memory.
-      const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+      const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
       expect(restarted.hasResumeTimer(task.id)).toBe(false);
       await restarted.recover();
       expect(restarted.hasResumeTimer(task.id)).toBe(true);
@@ -3067,7 +3070,7 @@ describe("restart recovery", () => {
     const task = await newTask();
     expect((await startAndApprove(task.id)).state).toBe("paused_rate_limit");
 
-    const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await restarted.recover();
     // inline: the resumed implementing run (now a plain pass) drives on to the ship gate.
     expect((await restarted.get(task.id)).state).toBe("awaiting_ship");
@@ -3126,7 +3129,7 @@ describe("the supervisor tick", () => {
   it("leaves a task whose loop is alive untouched", async () => {
     let finish: (() => void) | undefined;
     const blocking: StageRunner = () => new Promise<StageResult>((resolve) => (finish = () => resolve({ outcome: "pass" })));
-    pipeline = new Pipeline(db, (stage) => (stage === "triage" ? blocking : stubs.runnerFor(stage)));
+    pipeline = new TestPipeline(db, (stage) => (stage === "triage" ? blocking : stubs.runnerFor(stage)));
     const task = await newTask();
     await pipeline.start(task.id);
     while (!finish) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -3147,7 +3150,7 @@ describe("the supervisor tick", () => {
       const task = await newTask();
       expect((await startAndApprove(task.id)).state).toBe("paused_rate_limit");
 
-      const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+      const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
       await restarted.tick();
       expect(restarted.hasResumeTimer(task.id)).toBe(true);
     } finally {
@@ -3181,7 +3184,7 @@ describe("the supervisor tick", () => {
 
 describe("a stage's notes", () => {
   it("logs a note a runner gives while it runs on the task's activity, against the run", async () => {
-    pipeline = new Pipeline(db, (stage) => (stage === "triage" ? async ({ note }) => {
+    pipeline = new TestPipeline(db, (stage) => (stage === "triage" ? async ({ note }) => {
       await note?.("waiting for the Codex login");
       return { outcome: "pass" };
     } : stubs.runnerFor(stage)), { inline: true, hasConfig: () => true });
@@ -3216,7 +3219,7 @@ describe("one usage window per credential", () => {
 
   it("a Codex window holds only the tasks whose next stage runs on Codex; Claude work keeps claiming", async () => {
     const limited = new Map<string, EngineId>();
-    pipeline = new Pipeline(db, limitedTriage(limited), { inline: true, policies: previewOn, hasConfig: () => true, credentials: noClaudeFallback });
+    pipeline = new TestPipeline(db, limitedTriage(limited), { inline: true, policies: previewOn, hasConfig: () => true, credentials: noClaudeFallback });
     const onCodex = await pipeline.createTask({ title: "on codex", stages: { triage: "codex:sol" } });
     limited.set(onCodex.id, "codex:sol");
     expect((await pipeline.start(onCodex.id)).state).toBe("paused_rate_limit");
@@ -3251,7 +3254,7 @@ describe("one usage window per credential", () => {
     // No Codex login while the Claude task runs, so it pauses rather than falling back; then there is one.
     let codexLogin = false;
     const credentials = { check: async (engine: EngineId) => (engine.startsWith("codex") && !codexLogin ? { available: false as const, reason: "unset" } : { available: true as const }) };
-    pipeline = new Pipeline(db, limitedTriage(limited), { inline: true, policies: previewOn, hasConfig: () => true, credentials });
+    pipeline = new TestPipeline(db, limitedTriage(limited), { inline: true, policies: previewOn, hasConfig: () => true, credentials });
     const claude = await newTask();
     limited.set(claude.id, "claude:opus");
     expect((await pipeline.start(claude.id)).state).toBe("paused_rate_limit");
@@ -3266,7 +3269,7 @@ describe("one usage window per credential", () => {
 
   it("a restart keeps each credential's window, and a pick that falls back to Claude waits with Claude", async () => {
     const limited = new Map<string, EngineId>();
-    pipeline = new Pipeline(db, limitedTriage(limited), { inline: true, policies: previewOn, hasConfig: () => true, credentials: everyCredential });
+    pipeline = new TestPipeline(db, limitedTriage(limited), { inline: true, policies: previewOn, hasConfig: () => true, credentials: everyCredential });
     const claude = await newTask();
     limited.set(claude.id, "claude:opus");
     const codex = await pipeline.createTask({ title: "on codex", stages: { triage: "codex:sol" } });
@@ -3278,7 +3281,7 @@ describe("one usage window per credential", () => {
 
     // This machine has no Codex login: a task asking for codex:sol runs triage on claude:opus.
     const noCodex = { check: async (engine: EngineId) => (engine.startsWith("codex") ? { available: false as const, reason: "no Codex login" } : { available: true as const }) };
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, credentials: noCodex });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, credentials: noCodex });
     await pipeline.recover();
     expect(pipeline.slots.latched.map((latch) => latch.owner).sort()).toEqual(["claude", "codex"]);
     const fallsBack = await pipeline.createTask({ title: "asks for codex", stages: { triage: "codex:sol" } });
@@ -3321,7 +3324,7 @@ describe("awaiting_ship holds a stage or a gate", () => {
     const task = await pipeline.createTask({ title: "watched" });
     await park(task.id, "awaiting_ship");
     const seen: TaskState[] = [];
-    pipeline = new Pipeline(db, (stage) => (stage === "awaiting_ship" ? async () => (seen.push(stage), { outcome: "pass" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, (stage) => (stage === "awaiting_ship" ? async () => (seen.push(stage), { outcome: "pass" as const }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     expect(await pipeline.recover()).toBe(0);
     expect(seen).toEqual(["awaiting_ship"]);
     expect((await pipeline.events(task.id)).some((e) => e.kind === "stage.restarted" && e.payload.stage === "awaiting_ship")).toBe(true);
@@ -3393,7 +3396,7 @@ describe("fallback across engines", () => {
 
   it("runs triage again on claude:opus when Codex hits its usage limit, and says which engine answered", async () => {
     const ran: EngineId[] = [];
-    pipeline = new Pipeline(db, triageLimitedOn(new Set(["codex:sol"]), ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials: everyCredential });
+    pipeline = new TestPipeline(db, triageLimitedOn(new Set(["codex:sol"]), ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials: everyCredential });
     const task = await pipeline.createTask({ title: "on codex", stages: { triage: "codex:sol" } });
     expect((await pipeline.start(task.id)).state).toBe("awaiting_approval");
     expect(ran).toEqual(["codex:sol", "claude:opus"]);
@@ -3413,7 +3416,7 @@ describe("fallback across engines", () => {
 
   it("pauses once every fallback has hit its limit too", async () => {
     const ran: EngineId[] = [];
-    pipeline = new Pipeline(db, triageLimitedOn(new Set(["codex:sol", "claude:opus"]), ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials: everyCredential });
+    pipeline = new TestPipeline(db, triageLimitedOn(new Set(["codex:sol", "claude:opus"]), ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials: everyCredential });
     const task = await pipeline.createTask({ title: "on codex", stages: { triage: "codex:sol" } });
     expect((await pipeline.start(task.id)).state).toBe("paused_rate_limit");
     expect(ran).toEqual(["codex:sol", "claude:opus"]);
@@ -3425,7 +3428,7 @@ describe("fallback across engines", () => {
     // No Codex login while a Claude task hits Claude's limit, so it pauses and holds Claude's window.
     let codexLogin = false;
     const credentials = { check: async (engine: EngineId) => (engine.startsWith("codex") && !codexLogin ? { available: false as const, reason: "unset" } : { available: true as const }) };
-    pipeline = new Pipeline(db, triageLimitedOn(new Set(["claude:opus", "codex:sol"]), ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials });
+    pipeline = new TestPipeline(db, triageLimitedOn(new Set(["claude:opus", "codex:sol"]), ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials });
     const first = await newTask();
     expect((await pipeline.start(first.id)).state).toBe("paused_rate_limit");
     expect(pipeline.slots.latched.map((latch) => latch.owner)).toEqual(["claude"]);
@@ -3441,7 +3444,7 @@ describe("fallback across engines", () => {
   it("skips a fallback whose credential this machine lacks, and pauses", async () => {
     const ran: EngineId[] = [];
     const noClaude = { check: async (engine: EngineId) => (engine.startsWith("claude") ? { available: false as const, reason: "no Claude credential" } : { available: true as const }) };
-    pipeline = new Pipeline(db, triageLimitedOn(new Set(["codex:sol"]), ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials: noClaude });
+    pipeline = new TestPipeline(db, triageLimitedOn(new Set(["codex:sol"]), ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials: noClaude });
     const task = await pipeline.createTask({ title: "on codex", stages: { triage: "codex:sol" } });
     expect((await pipeline.start(task.id)).state).toBe("paused_rate_limit");
     expect(ran).toEqual(["codex:sol"]);
@@ -3457,7 +3460,7 @@ describe("fallback across engines", () => {
         return engine === "codex:sol" ? { available: false as const, code: "budget" as const, reason: "over its monthly budget ($5.00 of $5.00 on codex in a)" } : { available: true as const };
       },
     };
-    pipeline = new Pipeline(db, triageLimitedOn(new Set(["claude:opus"]), ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials: capped });
+    pipeline = new TestPipeline(db, triageLimitedOn(new Set(["claude:opus"]), ran), { inline: true, policies: previewOn, hasConfig: () => true, credentials: capped });
     const task = await pipeline.createTask({ title: "a", repoPath: "/r/a" });
     expect((await pipeline.start(task.id)).state).toBe("paused_rate_limit");
     expect(ran).toEqual(["claude:opus"]);
@@ -3465,7 +3468,7 @@ describe("fallback across engines", () => {
   });
 
   it("never falls back on a stage whose pack has no fallback", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, credentials: everyCredential });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, credentials: everyCredential });
     stubs.plan("implementing", { outcome: "pass", rateLimited: true, detail: { resetsAt: String(inOneHour()) } });
     const task = await newTask();
     expect((await startAndApprove(task.id)).state).toBe("paused_rate_limit");
@@ -3481,7 +3484,7 @@ describe("budgets", () => {
   it("tells the engine caps about a run with a cost, naming the engine it ran on, the task and its repo", async () => {
     const runs: Array<[EngineId, { taskId: string | null; repo: string | null }]> = [];
     const engineBudgets = { afterRun: async (engine: EngineId, run: { taskId: string | null; repo: string | null }) => void runs.push([engine, run]) };
-    pipeline = new Pipeline(db, (stage) => (stage === "triage" ? async ({ started }) => {
+    pipeline = new TestPipeline(db, (stage) => (stage === "triage" ? async ({ started }) => {
       await started?.({ container: "c", inputCommit: null, engine: "codex:sol" });
       return costly(0.5);
     } : stubs.runnerFor(stage)), { inline: true, hasConfig: () => true, engineBudgets });
@@ -3491,7 +3494,7 @@ describe("budgets", () => {
   });
 
   it("escalates a task that spent past its own ceiling before its next stage runs", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
     stubs.plan("triage", costly(3));
     const task = await newTask();
 
@@ -3504,7 +3507,7 @@ describe("budgets", () => {
     const openBudgetGate = async (id: string) => (await pipeline.approvals(id)).find((a) => a.kind === "escalated" && a.decision === null);
 
     it("is never answered by the machine: the gate has no automatic answer", async () => {
-      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
       stubs.plan("triage", costly(3));
       const task = await newTask();
       await pipeline.start(task.id);
@@ -3514,7 +3517,7 @@ describe("budgets", () => {
     });
 
     it("grants one more ceiling's worth on an approve, records it on the card, and asks again when that is spent too", async () => {
-      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
       stubs.plan("triage", costly(3));
       stubs.plan("test_design", costly(0.5));
       const task = await newTask();
@@ -3529,7 +3532,7 @@ describe("budgets", () => {
     });
 
     it("is not unlimited: once the spend passes the raised ceiling the card asks again, with the new number", async () => {
-      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
       stubs.plan("triage", costly(3));
       stubs.plan("test_design", costly(5));
       const task = await newTask();
@@ -3542,7 +3545,7 @@ describe("budgets", () => {
     });
 
     it("lets a card be exempt, or have a ceiling of its own, by a request", async () => {
-      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
+      pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { taskUsd: 2 } });
       stubs.plan("triage", costly(3));
       const exempt = await newTask();
       await pipeline.setBudget(exempt.id, { exempt: true });
@@ -3559,7 +3562,7 @@ describe("budgets", () => {
   });
 
   it("holds the queue while the day's spend is over the ceiling, and drains it once it is not", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { dailyUsd: 2 } });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { dailyUsd: 2 } });
     stubs.plan("triage", costly(3));
     const a = await newTask();
     // a's triage spent the day's ceiling, so its plan stage is parked before it runs.
@@ -3577,7 +3580,7 @@ describe("budgets", () => {
   });
 
   it("parks a running task between stages once the day's ceiling is reached, instead of escalating it", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { dailyUsd: 2 } });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, budget: { dailyUsd: 2 } });
     stubs.plan("triage", costly(3));
     const task = await newTask();
 
@@ -3598,7 +3601,7 @@ describe("a repo's monthly budget and the alerts", () => {
   });
 
   it("parks a task between stages once its repo spent its month, and the queue skips that repo", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies({ "/r/a": 2 }) });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies({ "/r/a": 2 }) });
     stubs.plan("triage", costly(3));
     const a = await pipeline.createTask({ title: "a", repoPath: "/r/a" });
     expect(await pipeline.start(a.id)).toMatchObject({ state: "test_design", queued: true });
@@ -3625,7 +3628,7 @@ describe("a repo's monthly budget and the alerts", () => {
 
   it("raises each threshold once per scope: task, repo-month and day", async () => {
     const alerts: BudgetAlert[] = [];
-    pipeline = new Pipeline(db, stubs.runnerFor, {
+    pipeline = new TestPipeline(db, stubs.runnerFor, {
       inline: true, hasConfig: () => true,
       budget: { taskUsd: 10, dailyUsd: 100 },
       policies: policies({ "/r/a": 10 }),
@@ -3662,7 +3665,7 @@ describe("timer-approved plans", () => {
   });
 
   it("approves a confident, low-risk plan by itself once the policy's minutes have passed", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
     stubs.plan("test_design", confident());
     const task = await pipeline.createTask({ title: "t", repoPath: "/r/a" });
     await pipeline.start(task.id);
@@ -3683,7 +3686,7 @@ describe("timer-approved plans", () => {
   it("never approves a re-planned gate or a gate with any flag, however confident its verdicts", async () => {
     for (const over of [{ replan: { raised_by: "verifying", reason: "wrong" } }, { flagged: ["plan outside map"] }, { flagged: ["map stale"], replan: undefined }, { flagged: ["triage.council"] }]) {
       stubs.reset();
-      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
+      pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
       stubs.plan("test_design", confident(over));
       const task = await pipeline.createTask({ title: "t", repoPath: "/r/a" });
       await pipeline.start(task.id);
@@ -3695,7 +3698,7 @@ describe("timer-approved plans", () => {
   });
 
   it("never approves an untrusted card's plan, however low its risk or good its council", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
     stubs.plan("test_design", confident());
     const source = { kind: "github", repo: "o/r", number: 9, url: "https://github.com/o/r/issues/9", authorAssociation: "NONE" } as const;
     const task = await pipeline.createTask({ title: "t", repoPath: "/r/a", source });
@@ -3707,7 +3710,7 @@ describe("timer-approved plans", () => {
   });
 
   it("never approves a reply or an archive gate, whatever else it carries", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
     stubs.plan("triage", { outcome: "pass", detail: { outcome: "conversation", reply: "Use pnpm dev.", record: { goal: "g", reason: "r" }, risk: { level: "low", scores: {} }, verdicts: { coverage: "proceed", plan: "proceed", risk: "proceed" } } });
     const task = await pipeline.createTask({ title: "t", repoPath: "/r/a" });
     await pipeline.start(task.id);
@@ -3719,7 +3722,7 @@ describe("timer-approved plans", () => {
   });
 
   it("never approves a Luna Notch task's plan: the notch's own AutoApproval decides (RFC 0004)", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(10) });
     stubs.plan("test_design", confident(), confident());
     const source = { kind: "notch", ref: "LUNA-14", id: "8f1c0d7e-0000-0000-0000-000000000000" } as const;
     const notch = await pipeline.createTask({ title: "n", repoPath: "/r/a", source });
@@ -3742,7 +3745,7 @@ describe("timer-approved plans", () => {
     const stateAfterWaiting = async (result: StageResult, countsAsPass = true, approversHigh = 1) => {
       await db.query("truncate tasks cascade");
       stubs.reset();
-      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: councilPolicy(countsAsPass, approversHigh) });
+      pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: councilPolicy(countsAsPass, approversHigh) });
       stubs.plan("test_design", result);
       const task = await pipeline.createTask({ title: "t", repoPath: "/r/a" });
       await pipeline.start(task.id);
@@ -3793,7 +3796,7 @@ describe("timer-approved plans", () => {
     ];
     for (const [minutes, result] of cases) {
       await db.query("truncate tasks cascade");
-      pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(minutes) });
+      pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: policies(minutes) });
       stubs.plan("test_design", result);
       const task = await pipeline.createTask({ title: "t", repoPath: "/r/a" });
       const started = await pipeline.start(task.id);
@@ -3828,7 +3831,7 @@ describe("aborting a running stage", () => {
             return slowToDie(context);
           }
         : stubs.runnerFor(stage);
-    pipeline = new Pipeline(db, runnerFor);
+    pipeline = new TestPipeline(db, runnerFor);
     const a = await newTask();
     await pipeline.start(a.id);
     while (reached < 1) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -3870,7 +3873,7 @@ describe("archiving a running stage", () => {
       if (command === "git" && args.includes("worktree")) removals.push(released);
       return { code: 0, stdout: "", stderr: "" };
     };
-    pipeline = new Pipeline(db, runnerFor, { closeDeps: { exec, worktreeRemove: true } });
+    pipeline = new TestPipeline(db, runnerFor, { closeDeps: { git: gitPort, exec, worktreeRemove: true } });
     const a = await newTask();
     await pipeline.start(a.id);
     while (reached < 1) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -3885,7 +3888,7 @@ describe("archiving a running stage", () => {
   });
 
   it("archives only from the states the caller names, checked under the row lock", async () => {
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     const a = await newTask();
     await expect(pipeline.archive(a.id, "sla_expired", { onlyFrom: new Set<TaskState>(["awaiting_answers"]) })).rejects.toThrow(TaskMovedError);
     expect((await pipeline.get(a.id)).state).toBe("draft");
@@ -3900,7 +3903,7 @@ describe("fair claims", () => {
   const create = (repoPath: string) => pipeline.createTask({ title: `t ${repoPath}`, criteria: ["c"], repoPath });
 
   it("claims in the order tasks joined the queue, even when a queued ticket was edited meanwhile", async () => {
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 1 });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 1 });
     const a = await create("/r/a");
     await pipeline.start(a.id);
     const b = await create("/r/a");
@@ -3917,7 +3920,7 @@ describe("fair claims", () => {
   });
 
   it("gives a free slot to the repo with the fewest running tasks, not the oldest ticket", async () => {
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 2 });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 2 });
     const a1 = await create("/r/a");
     const b0 = await create("/r/b");
     await pipeline.start(a1.id);
@@ -3934,7 +3937,7 @@ describe("fair claims", () => {
   });
 
   it("holds a repo at its cap in the queue while slots stay free for the others", async () => {
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 3, maxPerRepo: 1 });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 3, maxPerRepo: 1 });
     const a1 = await create("/r/a");
     await pipeline.start(a1.id);
     const a2 = await create("/r/a");
@@ -3965,7 +3968,7 @@ const WIND_DOWN_TIMEOUT_MS = 15_000;
 describe("per-stage caps", () => {
   it("holds a stage at its cap in the queue while another stage still takes the free slots", async () => {
     const runnerFor = (stage: TaskState) => (stage === "triage" || stage === "implementing" ? holding : stubs.runnerFor(stage));
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 4, maxPerStage: { triage: 1 } });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 4, maxPerStage: { triage: 1 } });
     const a = await newTask();
     await pipeline.start(a.id);
     const b = await newTask();
@@ -3991,7 +3994,7 @@ describe("per-stage caps", () => {
     let held = 0;
     const holdOnce: StageRunner = (context) => (held++ === 0 ? holding(context) : Promise.resolve({ outcome: "pass" }));
     const runnerFor = (stage: TaskState) => (stage === "test_design" ? holdOnce : stubs.runnerFor(stage));
-    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, maxConcurrentTasks: 4, maxPerStage: { test_design: 1 } });
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, maxConcurrentTasks: 4, maxPerStage: { test_design: 1 } });
     const b = await newTask();
     // a is parked at test_design, and takes its one slot (and holds).
     const a = await newTask();
@@ -4010,7 +4013,7 @@ describe("per-stage caps", () => {
   it("lets a repo's PIPELINE.md cap its own concurrency below the machine's", async () => {
     const runnerFor = (stage: TaskState) => (stage === "triage" ? holding : stubs.runnerFor(stage));
     const policies = { for: async (repoPath: string | null) => ({ ...DEFAULT_POLICY, maxConcurrent: repoPath === "/r/a" ? 1 : null }) };
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, maxConcurrentTasks: 4, policies });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, maxConcurrentTasks: 4, policies });
     const a1 = await pipeline.createTask({ title: "a1", repoPath: "/r/a" });
     await pipeline.start(a1.id);
     const a2 = await pipeline.createTask({ title: "a2", repoPath: "/r/a" });
@@ -4033,7 +4036,7 @@ describe("ci_watch outside the pool", () => {
 
   it("gives the slot back while polling, and takes one again (or queues) for the stage after", async () => {
     const runnerFor = (stage: TaskState) => (stage === "ci_watch" ? polling : stage === "triage" ? holding : stubs.runnerFor(stage));
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 1 });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 1 });
     const a = await newTask();
     await db.query("update tasks set state = 'ci_watch', queued = true, queued_at = now() where id = $1", [a.id]);
     await pipeline.tick();
@@ -4062,7 +4065,7 @@ describe("shipping outside the pool", () => {
     let merged: (() => void) | undefined;
     const waiting: StageRunner = () => new Promise<StageResult>((resolve) => { merged = () => resolve({ outcome: "pass" }); });
     const runnerFor = (stage: TaskState) => (stage === "shipping" ? waiting : stage === "triage" ? holding : stubs.runnerFor(stage));
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 1 });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 1 });
     const a = await newTask();
     await db.query("update tasks set state = 'shipping', queued = true, queued_at = now() where id = $1", [a.id]);
     await pipeline.tick();
@@ -4081,7 +4084,7 @@ describe("shipping outside the pool", () => {
       const task = await newTask();
       await db.query("update tasks set state = $2, queued = false, updated_at = now() - interval '5 minutes' where id = $1", [task.id, stage]);
       await db.query(`insert into stage_runs (task_id, stage, attempt, status, started_at) values ($1, $2, 1, 'running', now() - interval '5 minutes')`, [task.id, stage]);
-      const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+      const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
       expect(await restarted.recover()).toBe(0);
       const runs = (await restarted.stageRuns(task.id)).filter((r) => r.stage === stage);
       expect(runs).toMatchObject([{ attempt: 1, status: "aborted" }, { attempt: 2, status: "passed" }]);
@@ -4102,7 +4105,7 @@ describe("the engine a stage run started on", () => {
             return stubs.runnerFor(stage)(context);
           }
         : stubs.runnerFor(stage);
-    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await p.start(task.id);
     const [run] = await p.stageRuns(task.id);
     expect(run).toMatchObject({ stage: "triage", containerId: "hardness-t1", engine: "claude:opus" });
@@ -4116,7 +4119,7 @@ describe("the run record a stage run ended with", () => {
     const info = { runtime: "eve", engine: "codex:sol", modelId: "gpt-5.6-terra", sdk: { name: "eve", version: "1.0.0" }, fingerprint: "f".repeat(64) };
     const runnerFor = (stage: TaskState): StageRunner =>
       stage === "triage" ? async (context) => ({ ...(await stubs.runnerFor(stage)(context)), run: { info } }) : stubs.runnerFor(stage);
-    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await p.start(task.id);
     const [run] = await p.stageRuns(task.id);
     expect(run).toMatchObject({ runtime: "eve", modelId: "gpt-5.6-terra", sdkVersion: "1.0.0", fingerprint: info.fingerprint });
@@ -4128,7 +4131,7 @@ describe("the run record a stage run ended with", () => {
     const info = { runtime: "claude", engine: "claude:opus", modelId: "claude-opus-5-5", effort: "high" as const, sdk: { name: "sdk", version: "1" }, fingerprint: "a".repeat(64) };
     const runnerFor = (stage: TaskState): StageRunner =>
       stage === "triage" ? async (context) => ({ ...(await stubs.runnerFor(stage)(context)), usage: { turns: 2, costUsd: 0.5, tokens: { input: 1200, output: 340, cached: 900 } }, run: { info } }) : stubs.runnerFor(stage);
-    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await p.start(task.id);
     const [run] = await p.stageRuns(task.id);
     const shown = toStageRun(run!);
@@ -4139,7 +4142,7 @@ describe("the run record a stage run ended with", () => {
   it("keeps the error text of a run that threw, where the event window may no longer reach it", async () => {
     const task = await newTask();
     const runnerFor = (stage: TaskState): StageRunner => (stage === "triage" ? async () => Promise.reject(new Error("the container never started")) : stubs.runnerFor(stage));
-    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await p.start(task.id);
     const runs = (await p.stageRuns(task.id)).map(toStageRun);
     expect(runs[0]).toMatchObject({ status: "failed", error: "the container never started", effort: null, tokens: null });
@@ -4149,7 +4152,7 @@ describe("the run record a stage run ended with", () => {
     const task = await newTask();
     const huge = `boom\u0000${"x".repeat(1_000_000)}`;
     const runnerFor = (stage: TaskState): StageRunner => (stage === "triage" ? async () => Promise.reject(new Error(huge)) : stubs.runnerFor(stage));
-    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await p.start(task.id);
     const [run] = await p.stageRuns(task.id);
     expect(run).toMatchObject({ status: "failed" });
@@ -4165,7 +4168,7 @@ describe("the run record a stage run ended with", () => {
     const straddling = `${"x".repeat(1996)}😀tail`;
     const runnerFor = (stage: TaskState): StageRunner =>
       stage === "triage" ? async () => ({ outcome: "fail", detail: { error: `bad\u0000${straddling}` } }) : stubs.runnerFor(stage);
-    const p = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await p.start(task.id);
     const [run] = await p.stageRuns(task.id);
     expect(run!.status).toBe("failed");
@@ -4182,13 +4185,13 @@ describe("the run record a stage run ended with", () => {
   it("is null on effort, tokens and error for a run that reported none, and has no duration while it runs", async () => {
     const task = await newTask();
     const [{ id }] = (await db.query("insert into stage_runs (task_id, stage, attempt, status, started_at) values ($1, 'triage', 1, 'running', now()) returning id", [task.id])) as [{ id: string }];
-    const run = (await new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true }).stageRuns(task.id)).find((r) => r.id === id)!;
+    const run = (await new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true }).stageRuns(task.id)).find((r) => r.id === id)!;
     expect(toStageRun(run)).toMatchObject({ effort: null, tokens: null, error: null, durationMs: null });
   });
 
   it("is null on a run whose result named none", async () => {
     const task = await newTask();
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await p.start(task.id);
     const [run] = await p.stageRuns(task.id);
     expect(toStageRun(run!)).toMatchObject({ runtime: null, modelId: null, sdkVersion: null, fingerprint: null });
@@ -4218,7 +4221,7 @@ describe("re-attaching to a container after a restart", () => {
             return { outcome: "pass", run: { containerId: context.resume?.container } };
           }
         : stubs.runnerFor(stage);
-    const restarted = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async (name) => name === "hardness-c1" });
+    const restarted = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async (name) => name === "hardness-c1" });
     expect(await restarted.recover()).toBe(0);
     // The engine it started on comes along, so the stage carries on with the same one.
     expect(resumed).toEqual({ container: "hardness-c1", inputCommit: "abc123", engine: "claude:sonnet" });
@@ -4242,7 +4245,7 @@ describe("re-attaching to a container after a restart", () => {
             return { outcome: "pass", run: { containerId: context.resume?.container } };
           }
         : stubs.runnerFor(stage);
-    const restarted = new Pipeline(db, runnerFor, {
+    const restarted = new TestPipeline(db, runnerFor, {
       inline: true,
       policies: previewOn,
       hasConfig: () => true,
@@ -4265,7 +4268,7 @@ describe("re-attaching to a container after a restart", () => {
   it("goes on with recovery when the sweep throws", async () => {
     const task = await newTask();
     await running(task.id, "hardness-c1");
-    const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async () => {}, sweepRunSecrets: async () => { throw new Error("EACCES"); } });
+    const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async () => {}, sweepRunSecrets: async () => { throw new Error("EACCES"); } });
     for (const attempt of [1, 2]) await restarted.record(task.id, "stage.retry", { stage: "implementing", attempt, of: 2 });
     expect(await restarted.recover()).toBe(1);
   });
@@ -4279,7 +4282,7 @@ describe("re-attaching to a container after a restart", () => {
             return { outcome: "pass" };
           }
         : stubs.runnerFor(stage);
-    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await pipeline.start(task.id);
     const [run] = await pipeline.stageRuns(task.id);
     const row = (await pipeline.events(task.id)).find((e) => e.kind === "stage.sub_container");
@@ -4298,7 +4301,7 @@ describe("re-attaching to a container after a restart", () => {
     await subContainer(gone.id, "hardness-sub-gone");
     const removed: string[] = [];
     const networks: string[] = [];
-    const restarted = new Pipeline(db, stubs.runnerFor, {
+    const restarted = new TestPipeline(db, stubs.runnerFor, {
       inline: true,
       policies: previewOn,
       hasConfig: () => true,
@@ -4318,7 +4321,7 @@ describe("re-attaching to a container after a restart", () => {
     await subContainer(task.id, "postgres-prod");
     await subContainer(task.id, "hardness-ok");
     const removed: string[] = [];
-    const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async (name) => void removed.push(name), removeRunNetwork: async () => {} });
+    const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async (name) => void removed.push(name), removeRunNetwork: async () => {} });
     await restarted.recover();
     expect(removed.sort()).toEqual(["hardness-c1", "hardness-ok"]);
   });
@@ -4326,7 +4329,7 @@ describe("re-attaching to a container after a restart", () => {
   it("still escalates when the container is gone and the stage was already run again twice after restarts", async () => {
     const task = await newTask();
     await running(task.id, "hardness-c1");
-    const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async () => {} });
+    const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, containerRunning: async () => false, removeContainer: async () => {} });
     for (const attempt of [1, 2]) await restarted.record(task.id, "stage.retry", { stage: "implementing", attempt, of: 2, line: "ran the stage again after the machine restarted" });
     expect(await restarted.recover()).toBe(1);
     expect(await restarted.get(task.id)).toMatchObject({ state: "escalated", resumeTo: "implementing" });
@@ -4342,7 +4345,7 @@ describe("re-attaching to a container after a restart", () => {
             return { outcome: "pass" };
           }
         : stubs.runnerFor(stage);
-    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await pipeline.start(task.id);
     expect((await pipeline.stageRuns(task.id))[0]).toMatchObject({ containerId: "hardness-t1", inputCommit: "def456", status: "passed" });
   });
@@ -4358,7 +4361,7 @@ describe("restart policy", () => {
 
   it("parks running tasks in the queue on shutdown, so a restart resumes them with no approval", async () => {
     reached = 0;
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 1 });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 1 });
     const a = await newTask();
     const b = await newTask();
     await pipeline.start(a.id);
@@ -4374,7 +4377,7 @@ describe("restart policy", () => {
     expect(await pipeline.get(b.id)).toMatchObject({ state: "triage", queued: true });
     expect(await stagesRun(b.id)).toEqual([]);
 
-    const restarted = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const restarted = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     expect(await restarted.recover()).toBe(0);
     expect((await restarted.get(a.id)).state).toBe("awaiting_approval");
     expect((await restarted.get(b.id)).state).toBe("awaiting_approval");
@@ -4387,7 +4390,7 @@ describe("restart policy", () => {
     let letGo = () => {};
     const gate = new Promise<void>((resolve) => (letGo = resolve));
     const policies = { for: async () => (inFlight++, await gate, DEFAULT_POLICY) };
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, maxConcurrentTasks: 1, policies });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, maxConcurrentTasks: 1, policies });
     const a = await newTask();
     await pipeline.start(a.id);
     while (reached < 1) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -4410,7 +4413,7 @@ describe("restart policy", () => {
 
   it("escalates them instead under the escalate policy, as before", async () => {
     reached = 0;
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, restartPolicy: "escalate" });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, restartPolicy: "escalate" });
     const a = await newTask();
     await pipeline.start(a.id);
     while (reached < 1) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -4549,7 +4552,7 @@ describe("a card that ends removes its workspace", () => {
 describe("a card's kept sandbox", () => {
   it("is released when the card's next stage starts, so the extra folders of an escalation do not outlive the resume", async () => {
     const released: string[] = [];
-    pipeline = new Pipeline(db, stubs.runnerFor, { hasConfig: () => true, policies: previewOn, releaseKept: async (id: string) => void released.push(id) });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { hasConfig: () => true, policies: previewOn, releaseKept: async (id: string) => void released.push(id) });
     const card = await newTask();
     await pipeline.start(card.id);
     await until(async () => released.length > 0, "the release");
@@ -4569,7 +4572,7 @@ describe("drain and slots", () => {
 
   it("draining takes no new work while running stages finish; resume picks the queue back up", async () => {
     reached = 0;
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 2 });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 2 });
     const a = await newTask();
     await pipeline.start(a.id);
     while (reached < 1) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -4588,7 +4591,7 @@ describe("drain and slots", () => {
 
   it("slots can be resized at run time; a smaller pool queues new work, a larger one fills", async () => {
     reached = 0;
-    pipeline = new Pipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 1 });
+    pipeline = new TestPipeline(db, runnerFor, { hasConfig: () => true, policies: previewOn, maxConcurrentTasks: 1 });
     const a = await newTask();
     await pipeline.start(a.id);
     while (reached < 1) await new Promise((resolve) => setTimeout(resolve, 5));
@@ -4668,7 +4671,7 @@ describe("concurrency", () => {
         finishFirst = () => resolve({ outcome: "pass" });
         void holding(context).then(resolve);
       });
-    pipeline = new Pipeline(db, (stage) => (stage === "triage" ? blocking : stubs.runnerFor(stage)), {
+    pipeline = new TestPipeline(db, (stage) => (stage === "triage" ? blocking : stubs.runnerFor(stage)), {
       policies: previewOn,
       maxConcurrentTasks: 1,
     });
@@ -4707,7 +4710,7 @@ describe("concurrency", () => {
     const resolvers: Array<() => void> = [];
     const blocking: StageRunner = () =>
       new Promise<StageResult>((resolve) => resolvers.push(() => resolve({ outcome: "pass" })));
-    pipeline = new Pipeline(db, (stage) => (stage === "triage" ? blocking : stubs.runnerFor(stage)), {
+    pipeline = new TestPipeline(db, (stage) => (stage === "triage" ? blocking : stubs.runnerFor(stage)), {
       policies: previewOn,
       maxConcurrentTasks: 1,
     });
@@ -4739,7 +4742,7 @@ describe("concurrency", () => {
 describe("events", () => {
   it("tells listeners about every logged event, in order", async () => {
     const seen: string[] = [];
-    pipeline = new Pipeline(db, stubs.runnerFor, {
+    pipeline = new TestPipeline(db, stubs.runnerFor, {
       policies: previewOn,
       inline: true, hasConfig: () => true,
       onEvent: (event) => {
@@ -4865,7 +4868,7 @@ describe("closing the loop", () => {
   it("logs ship.merged (not task.shipped) with the merge, its method and the pack's facts when shipping passes with a merge, and not otherwise", async () => {
     const merged = await newTask();
     stubs.plan("shipping", { outcome: "pass", detail: { merged: { sha: "m".repeat(40), by: "machine", method: "rebase" }, prUrl: "https://github.com/o/a/pull/3", number: 3 } });
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     await p.start(merged.id);
     for (let i = 0; i < 2; i++) await p.decide(merged.id, "approved");
     const event = (await p.events(merged.id)).find((e) => e.kind === "ship.merged");
@@ -4885,7 +4888,7 @@ describe("a card whose own PR merged while it was outside the ship watch", () =>
     const ran: string[] = [];
     const seen: Array<number[] | undefined> = [];
     const detail = { merged: { sha: "m".repeat(40), at: "2026-11-10T00:36:48Z", by: "person" }, prUrl: "https://github.com/o/a/pull/214", number: 214, alreadyMerged: true };
-    const p = new Pipeline(db, (stage) => async (context) => {
+    const p = new TestPipeline(db, (stage) => async (context) => {
       ran.push(stage);
       if (stage === "delivering") {
         seen.push(context.recordedPrs);
@@ -4908,7 +4911,7 @@ describe("a card whose own PR merged while it was outside the ship watch", () =>
     const seen: Array<number[] | undefined> = [];
     const opened = (number: number) => ({ outcome: "pass" as const, detail: { prNumber: number }, events: [{ at: new Date().toISOString(), kind: "pr.opened", payload: { url: `u/${number}`, number } }] });
     const results = [opened(214), opened(221), opened(230)];
-    const p = new Pipeline(db, (stage) => async (context) => {
+    const p = new TestPipeline(db, (stage) => async (context) => {
       if (stage === "delivering") return seen.push(context.recordedPrs), results[seen.length - 1]!;
       if (stage === "ci_watch") return { outcome: "fail", detail: { error: "red" } };
       return stubs.runnerFor(stage)(context);
@@ -4929,7 +4932,7 @@ describe("a PR closed without a merge archives its card", () => {
   it("the watch answering prClosed archives the card with pr_closed and runs the close step", async () => {
     stubs.plan("awaiting_ship", closed);
     const closes: string[] = [];
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, releaseKept: async (id) => void closes.push(id), closeDeps: { exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false, watcher: { close: async (id) => void watched.push(id) } } });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, releaseKept: async (id) => void closes.push(id), closeDeps: { git: gitPort, exec: async () => ({ code: 0, stdout: "", stderr: "" }), worktreeRemove: false, watcher: { close: async (id) => void watched.push(id) } } });
     const watched: string[] = [];
     const task = await newTask();
     await p.start(task.id);
@@ -4946,7 +4949,7 @@ describe("a PR closed without a merge archives its card", () => {
 
   it("shipping answering prClosed archives it too, and an escalation is not what a closed PR becomes", async () => {
     stubs.plan("shipping", closed);
-    const p = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await newTask();
     await p.start(task.id);
     await p.decide(task.id, "approved", undefined, undefined, { approver: "ana" });
@@ -5033,7 +5036,7 @@ describe("what a running stage may emit", () => {
       await (context.emit as unknown as (kind: string, payload: object) => Promise<void>)("task.reply", { text: "hi" });
       return { outcome: "pass", detail: { outcome: "plan", record: { kind: "feature", goal: "g", size: "small", urgency: "normal", risk: "low", reason: "r" }, criteria: [] } };
     };
-    pipeline = new Pipeline(db, (stage) => (stage === "triage" ? emitting : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, (stage) => (stage === "triage" ? emitting : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await newTask();
     await pipeline.start(task.id);
     const kinds = (await pipeline.events(task.id)).map((e) => e.kind);
@@ -5107,7 +5110,7 @@ describe("a PR card at pr_watch", () => {
   });
 
   it("responded runs the route's first stage again and keeps the key; a card that moved on refuses the word", async () => {
-    const quiet = new Pipeline(db, () => async () => ({ outcome: "pass" as const }), { inline: false, hasConfig: () => true });
+    const quiet = new TestPipeline(db, () => async () => ({ outcome: "pass" as const }), { inline: false, hasConfig: () => true });
     const id = await watching("address");
     const looped = await quiet.prWatch(id, "responded", "sha1:t");
     expect(looped.state).toBe("addressing");
@@ -5119,7 +5122,7 @@ describe("a PR card at pr_watch", () => {
   it("loops back at a person's word on the card itself (the board's r), on the PR's head as it is now; a card that is not watching refuses, and a head that cannot be moved keeps it watching", async () => {
     const synced: string[][] = [];
     let refuse: Error | null = null;
-    const quiet = new Pipeline(db, () => async () => ({ outcome: "pass" as const }), { inline: false, hasConfig: () => true, syncPrHead: async (...a: string[]) => { if (refuse) throw refuse; synced.push(a); } });
+    const quiet = new TestPipeline(db, () => async () => ({ outcome: "pass" as const }), { inline: false, hasConfig: () => true, syncPrHead: async (...a: string[]) => { if (refuse) throw refuse; synced.push(a); } });
     const id = await watching("review");
     await db.query("update tasks set repo_path = '/r/a', worktree_path = '/wt/a/pr-12' where id = $1", [id]);
     refuse = new Error("the workspace has 1 commit(s) not pushed");
@@ -5161,7 +5164,7 @@ describe("the design budget", () => {
       : stubs.runnerFor(stage);
 
   it("reads the card's design runs against the repo's design.budget", async () => {
-    const p = new Pipeline(db, (stage) => stubs.runnerFor(stage), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => stubs.runnerFor(stage), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     expect(await p.designBudgetState(task.id)).toMatchObject({ tokens: null, minutes: 0, spent: null, limits: { max_tokens: 1_000_000, max_minutes: 45 } });
     await p.record(task.id, "design.run", { pack: "design_spec", tokens: 1_000_001, minutes: 2, outcome: "pass" });
@@ -5169,7 +5172,7 @@ describe("the design budget", () => {
   });
 
   it("lists the shas the machine picked for the ui-designer, from its own rows", async () => {
-    const p = new Pipeline(db, (stage) => stubs.runnerFor(stage), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => stubs.runnerFor(stage), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     expect(await p.helperPicked(task.id)).toEqual([]);
     await p.record(task.id, "build.helper_picked", { slice: 2, base: "a", helperTip: "b", onto: "a", picked: ["c1", "c2"], tip: "c2" });
@@ -5179,7 +5182,7 @@ describe("the design budget", () => {
 
   it("gives the card a fresh design budget when a person approves a design_budget escalation", async () => {
     const ran: string[] = [];
-    const p = new Pipeline(db, escalating(ran), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, escalating(ran), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     expect((await p.get(task.id)).state).toBe("escalated");
@@ -5192,7 +5195,7 @@ describe("the design budget", () => {
 
   it("also turns design off for the card when the approval says so", async () => {
     const ran: string[] = [];
-    const p = new Pipeline(db, escalating(ran), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, escalating(ran), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved", undefined, { design: "off" });
@@ -5204,7 +5207,7 @@ describe("the design budget", () => {
 
   it("writes the design rows only once the decision has gone through: a decision that throws leaves the card undecided and design on", async () => {
     const ran: string[] = [];
-    const p = new Pipeline(db, escalating(ran), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, escalating(ran), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     const spy = vi.spyOn(p as unknown as { apply: () => Promise<unknown> }, "apply").mockRejectedValueOnce(new Error("boom"));
@@ -5216,7 +5219,7 @@ describe("the design budget", () => {
   });
 
   it("does not store or learn a `design: off` given at any gate but a design_budget escalation", async () => {
-    const p = new Pipeline(db, (stage) => (stage === "test_design" ? async () => ({ outcome: "escalated" as const, detail: { escalation: "plan_wrong", reason: "x" } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "test_design" ? async () => ({ outcome: "escalated" as const, detail: { escalation: "plan_wrong", reason: "x" } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved", undefined, { design: "off" });
@@ -5226,7 +5229,7 @@ describe("the design budget", () => {
   });
 
   it("keeps `design: off` on the approval of a design_budget escalation, where it is the person's answer", async () => {
-    const p = new Pipeline(db, escalating([]), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, escalating([]), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     await p.decide(task.id, "approved", undefined, { design: "off" });
@@ -5234,7 +5237,7 @@ describe("the design budget", () => {
   });
 
   it("leaves a Build-budget escalation without a design reset", async () => {
-    const p = new Pipeline(db, (stage) => (stage === "test_design" ? async () => ({ outcome: "escalated" as const, detail: { escalation: "plan_wrong", reason: "x" } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
+    const p = new TestPipeline(db, (stage) => (stage === "test_design" ? async () => ({ outcome: "escalated" as const, detail: { escalation: "plan_wrong", reason: "x" } }) : stubs.runnerFor(stage)), { inline: true, policies: previewOn, hasConfig: () => true });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     expect((await p.get(task.id)).state).toBe("escalated");
@@ -5263,7 +5266,7 @@ describe("the design sign-off gate (RFC 0013 phase 3)", () => {
   const designBlocked = { outcome: "fail" as const, detail: { step: "design", design: { wcag: null, a11y: null, parity: null, findings: [], gate: { fires: true, why: ["open_findings"] } } }, findings: [{ id: "Dabcd1234", path: "figma:12:34/12:35", line: 0, severity: "blocker", title: "Pay colour", body: "b", confidence: 0.9, category: "design" as const }] };
   it("sends the design blockers back to Build, and the same set again to a person at the sign-off (verify.build_rounds is 1)", async () => {
     stubs.plan("e2e", designBlocked, designBlocked);
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, factory: factoryConfigOf({ verify: { build_rounds: 1 } }) }) } });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, factory: factoryConfigOf({ verify: { build_rounds: 1 } }) }) } });
     const task = await newTask();
     expect(await startAndApprove(task.id)).toMatchObject({ state: "awaiting_design" });
     expect((await stagesRun(task.id)).filter((s) => s === "e2e")).toHaveLength(2);
@@ -5272,7 +5275,7 @@ describe("the design sign-off gate (RFC 0013 phase 3)", () => {
   it("does not count an e2e failure that is not a design blocker set against the design rounds", async () => {
     const plain = { outcome: "fail" as const, detail: { step: "e2e" }, findings: designBlocked.findings };
     stubs.plan("e2e", plain, plain);
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, factory: factoryConfigOf({ verify: { build_rounds: 1 } }) }) } });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, policies: { for: async () => ({ ...DEFAULT_POLICY, factory: factoryConfigOf({ verify: { build_rounds: 1 } }) }) } });
     const task = await newTask();
     expect((await startAndApprove(task.id)).state).not.toBe("awaiting_design");
   });
@@ -5290,7 +5293,7 @@ describe("the design sign-off's answers (RFC 0013 phase 3)", () => {
       const inner = stubs.runnerFor(stage);
       return stage === "implementing" && opts.seen ? async (ctx) => (opts.seen!.push((ctx.priorFindings ?? []) as Array<{ title: string }>), inner(ctx)) : inner;
     };
-    const p = new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true, truth: { learned: async (f: Record<string, unknown>) => (learned.push(f), true) } as never, designTruth: async (_task, name, body) => (truths.push({ name, body: body as Record<string, unknown> }), `/gt/${name}`), truthKept: async () => opts.kept ?? true });
+    const p = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true, truth: { learned: async (f: Record<string, unknown>) => (learned.push(f), true) } as never, designTruth: async (_task, name, body) => (truths.push({ name, body: body as Record<string, unknown> }), `/gt/${name}`), truthKept: async () => opts.kept ?? true });
     made.push(p);
     return p;
   };
@@ -5436,7 +5439,7 @@ describe("a big plan built a few slices a run", () => {
   it("runs Build again when a too_complex escalation committed slices, and asks a person when a run commits none (DISC-53: Opus built slices 2-3 of 13 and stopped)", async () => {
     const seen: TaskState[] = [];
     const runnerFor = (stage: TaskState): StageRunner => async (ctx) => (seen.push(stage), stubs.runnerFor(stage)(ctx));
-    pipeline = new Pipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
+    pipeline = new TestPipeline(db, runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, revertCommit: async () => {} });
     const size = (done: number) => ({ outcome: "escalated", workspace: { branch: "task/x", worktreePath: "/wt/x" }, detail: { escalation: "too_complex", reason: "a size problem: the rest needs another session", slices: { done, total: 5 } } }) as const;
     // Two runs that each commit slices, then one that commits none.
     stubs.plan("implementing", size(2), size(4), size(4), size(4));

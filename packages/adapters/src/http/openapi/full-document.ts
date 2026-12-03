@@ -20,7 +20,7 @@ export interface OpenApiParts {
 export async function fullOpenApiDocument({ areas, idempotency }: OpenApiParts): Promise<Record<string, unknown>> {
   // The routes are only read, never called: no dependency below is ever used.
   const unused = {} as never;
-  const pipeline = new Pipeline(unused, new StubStages().runnerFor, { inline: true, policies: { for: async () => DEFAULT_POLICY }, hasConfig: () => true });
+  const pipeline = new Pipeline(new StubStages().runnerFor, { store: unused, git: unused, sandbox: unused, inline: true, policies: { for: async () => DEFAULT_POLICY }, hasConfig: () => true });
   // `Required`: a dependency added to the app and left out here does not compile, so its routes cannot go missing from the document.
   const everything: Required<AppDeps> = {
     db: unused, pipeline, bus: new Bus(),

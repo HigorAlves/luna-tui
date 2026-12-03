@@ -7,6 +7,8 @@ import { intakeCheckouts } from "@hardness/application/jira";
 import type { JiraCredential } from "@hardness/application/jira";
 import { keptSends } from "@hardness/application/jira";
 import { mainSecret } from "@hardness/application/projects";
+import { GIT } from "@hardness/application/shared";
+import { Container } from "../container.ts";
 import { createJiraTriager } from "@hardness/application/jira";
 import { JiraSettings } from "@hardness/contracts";
 import type { TaskRow } from "@hardness/domain/tasks";
@@ -43,7 +45,7 @@ export function buildJira(m: Machine): JiraArea {
     },
     publish: { task: publish, changed: (site) => bus.publish({ type: "jira.changed", site }) },
     intake: {
-      triager: agentDeps ? createJiraTriager(agentDeps) : null,
+      triager: agentDeps ? createJiraTriager({ ...agentDeps, git: Container.get(GIT) }) : null,
       classifier: { classify: async (issue, options) => (m.classifier ? m.classifier.classify(issue, options) : null) },
       tickets: later(() => m.ticketMachine),
       questionnaires: later(() => m.questionnaires),

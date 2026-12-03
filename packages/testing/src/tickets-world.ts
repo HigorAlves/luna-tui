@@ -1,4 +1,5 @@
 // The tickets area over a test database, as `main.ts` will wire it: the pipeline with stub stages, the app, the area's routes, and what the stream was told.
+import { TestPipeline } from "./pipeline.ts";
 import { randomUUID } from "node:crypto";
 
 import type { PlannerSettings, StreamMessage, Task } from "@hardness/contracts";
@@ -30,7 +31,7 @@ export function ticketsWorld(db: DataSource, options: { pipeline?: Partial<Pipel
   bus.subscribe((message) => messages.push(message));
   const stores = ticketStores({ db, changes: { record: async (_tx, change) => void changes.push(change) }, settings: async () => ({ ...PlannerSettingsSchema.parse({}), ...options.settings }) });
   const build = () =>
-    new Pipeline(db, stubs.runnerFor, {
+    new TestPipeline(db, stubs.runnerFor, {
       inline: true,
       policies: { for: async () => PREVIEW_ON },
       hasConfig: () => true,

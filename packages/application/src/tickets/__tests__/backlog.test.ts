@@ -1,10 +1,11 @@
 // The shared backlog: stored, ranked, bumped, promoted into a card or declined, over HTTP.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createApp } from "@hardness/adapters/http";
-import { Bus } from "@hardness/adapters/http";
-import { PgBacklogStore } from "@hardness/adapters/persistence";
+import { createApp } from "@hardness/testing/adapters/http";
+import { Bus } from "@hardness/testing/adapters/http";
+import { PgBacklogStore } from "@hardness/testing/adapters/persistence";
 import { cardOf } from "@hardness/domain/shared";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { Backlog } from "../backlog.ts";
@@ -26,7 +27,7 @@ beforeEach(async () => {
   await db.query("truncate tasks cascade");
   await db.query("truncate backlog_items");
   stubs.reset();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
   backlog = new Backlog({ store: new PgBacklogStore(db), pipeline, staleDays: 14 });
 });
 

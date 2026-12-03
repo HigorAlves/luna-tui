@@ -1,5 +1,6 @@
 // A config proposal is a card with no stage: it waits at the setup gate with the new settings (as luna.yaml text), and approving it saves them
 // in the machine; no file is written.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,7 +29,7 @@ beforeEach(async () => {
 let settings = new ProjectSettings();
 const make = () => {
   settings = new ProjectSettings();
-  return new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, settings });
+  return new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, settings });
 };
 const saved = async (dir: string) => (await settings.forCheckout(dir)).row;
 const repo = (yaml = "checks:\n  - { name: unit, run: pnpm test, timeout: 5 }\nengines:\n  plan: claude:opus\n") => {

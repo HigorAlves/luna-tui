@@ -1,4 +1,5 @@
 // The tap routes of the manager's drafts: /compliance/drafts, /compliance/drafts/:id/approve|edit|ignore, /compliance/evidence/run.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,7 +66,7 @@ const mk = (wired = true, questionnaires?: { rerun: (id: string, repo: string) =
     buildQuarter: vi.fn(async (org: string) => drafts.open(fields({ id: `access_review:${org}:2026-Q4`, kind: "access_review", title: `Access review, ${org}, 2026-Q4`, period: "2026-Q4", targets: [{ kind: "access_slices", org, period: "2026-Q4" }] }))),
   };
   const compliance = wired ? { drafts, publisher: publisher({ drafts, wiki }), evidence, repos: async () => ["acme/web"], access, incidents: { list: async () => incidentList }, ...(questionnaires ? { questionnaires } : {}), ...(vulns ? { vulns: vulns as never } : {}), ...(releaseNotes ? { releaseNotes: releaseNotes as never } : {}), ...(status ? { status: status as never } : {}) } : undefined;
-  const app = createApp({ db, pipeline: new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true }), bus: new Bus(), ...(compliance ? { compliance } : {}), access: { host: "127.0.0.1", port: 1, token: "tok" } });
+  const app = createApp({ db, pipeline: new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true }), bus: new Bus(), ...(compliance ? { compliance } : {}), access: { host: "127.0.0.1", port: 1, token: "tok" } });
   return { app, drafts };
 };
 const post = (app: ReturnType<typeof mk>["app"], id: string, action: string, body: unknown) => app.request(`/compliance/drafts/${encodeURIComponent(id)}/${action}`, { method: "POST", headers: auth, body: JSON.stringify(body) });

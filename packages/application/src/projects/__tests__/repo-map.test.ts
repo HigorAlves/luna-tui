@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { processPort } from "@hardness/testing/adapters/process";
 import { RepoMap, originSlug } from "../repo-map.ts";
 
 const dirs: string[] = [];
@@ -43,7 +44,7 @@ describe("originSlug", () => {
 
 describe("RepoMap.resolve", () => {
   it("answers from the explicit map first", async () => {
-    const map = new RepoMap({ map: { "o/a": "/explicit/a" }, reposDir: reposDir() });
+    const map = new RepoMap({ exec: processPort.exec, map: { "o/a": "/explicit/a" }, reposDir: reposDir() });
     expect(await map.resolve("o/a")).toBe("/explicit/a");
   });
 
@@ -53,15 +54,15 @@ describe("RepoMap.resolve", () => {
     const a = gitRepo(root, "a-checkout", "https://github.com/O/A.git");
     gitRepo(root, "no-origin", null);
     mkdirSync(join(root, "not-a-repo"));
-    const map = new RepoMap({ map: {}, reposDir: root });
+    const map = new RepoMap({ exec: processPort.exec, map: {}, reposDir: root });
     expect(await map.resolve("o/a")).toBe(a);
     rmSync(a, { recursive: true, force: true });
     expect(await map.resolve("o/a")).toBe(a);
   });
 
   it("is null for a repo nothing matches, and for a repos dir that does not exist", async () => {
-    expect(await new RepoMap({ map: {}, reposDir: reposDir() }).resolve("o/none")).toBeNull();
-    expect(await new RepoMap({ map: {}, reposDir: "/nowhere/at/all" }).resolve("o/none")).toBeNull();
+    expect(await new RepoMap({ exec: processPort.exec, map: {}, reposDir: reposDir() }).resolve("o/none")).toBeNull();
+    expect(await new RepoMap({ exec: processPort.exec, map: {}, reposDir: "/nowhere/at/all" }).resolve("o/none")).toBeNull();
   });
 });
 
@@ -72,7 +73,7 @@ describe("RepoMap.checkouts", () => {
     const a = gitRepo(join(root, "projects"), "a", "https://github.com/o/a.git");
     gitRepo(root, "no-origin", null);
     const linked = gitRepo(reposDir(), "linked", null);
-    const map = new RepoMap({ map: { "o/x": "/explicit/x", "o/a": a }, reposDir: root });
+    const map = new RepoMap({ exec: processPort.exec, map: { "o/x": "/explicit/x", "o/a": a }, reposDir: root });
     map.remember("o/linked", linked);
     expect((await map.checkouts()).sort()).toEqual(["/explicit/x", a, linked].sort());
     expect(await map.remembered()).toEqual([linked]);
@@ -86,7 +87,7 @@ describe("RepoMap two levels down", () => {
     const orc = gitRepo(join(root, "projects"), "orc", "https://github.com/o/orc.git");
     mkdirSync(join(orc, "vendored"));
     gitRepo(join(orc, "vendored"), "inner", "https://github.com/o/inner.git");
-    const map = new RepoMap({ map: {}, reposDir: root });
+    const map = new RepoMap({ exec: processPort.exec, map: {}, reposDir: root });
     expect(await map.resolve("o/orc")).toBe(orc);
     expect(await map.resolve("o/inner")).toBeNull();
   });
@@ -97,11 +98,11 @@ describe("RepoMap links that outlive a restart", () => {
     const root = reposDir();
     const checkout = gitRepo(root, "workbench", "https://github.com/o/Foundry");
     const file = join(root, "links.json");
-    const first = new RepoMap({ map: {}, reposDir: join(root, "nowhere"), file });
+    const first = new RepoMap({ exec: processPort.exec, map: {}, reposDir: join(root, "nowhere"), file });
     expect(await first.resolve("o/workbench")).toBeNull();
     first.remember("o/workbench", checkout);
     await first.saved();
-    const second = new RepoMap({ map: {}, reposDir: join(root, "nowhere"), file });
+    const second = new RepoMap({ exec: processPort.exec, map: {}, reposDir: join(root, "nowhere"), file });
     expect(await second.resolve("O/Workbench")).toBe(checkout);
   });
 
@@ -110,18 +111,18 @@ describe("RepoMap links that outlive a restart", () => {
     const checkout = join(root, "workbench");
     mkdirSync(checkout);
     const file = join(root, "links.json");
-    const first = new RepoMap({ map: {}, reposDir: join(root, "nowhere"), file });
+    const first = new RepoMap({ exec: processPort.exec, map: {}, reposDir: join(root, "nowhere"), file });
     first.remember("o/workbench", checkout);
     await first.saved();
-    expect(await new RepoMap({ map: {}, reposDir: join(root, "nowhere"), file }).remembered()).toEqual([checkout]);
+    expect(await new RepoMap({ exec: processPort.exec, map: {}, reposDir: join(root, "nowhere"), file }).remembered()).toEqual([checkout]);
   });
 
   it("drops a saved link whose folder is gone, and survives a damaged file", async () => {
     const root = reposDir();
     const file = join(root, "links.json");
     writeFileSync(file, JSON.stringify({ "o/gone": join(root, "deleted") }));
-    expect(await new RepoMap({ map: {}, reposDir: root, file }).resolve("o/gone")).toBeNull();
+    expect(await new RepoMap({ exec: processPort.exec, map: {}, reposDir: root, file }).resolve("o/gone")).toBeNull();
     writeFileSync(file, "{ not json");
-    expect(await new RepoMap({ map: {}, reposDir: root, file }).resolve("o/gone")).toBeNull();
+    expect(await new RepoMap({ exec: processPort.exec, map: {}, reposDir: root, file }).resolve("o/gone")).toBeNull();
   });
 });

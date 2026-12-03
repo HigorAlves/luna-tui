@@ -1,9 +1,10 @@
 // A card that starts is checked for a duplicate: merged, linked or asked about, by the repo's own bars.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createApp } from "@hardness/adapters/http";
-import { Bus } from "@hardness/adapters/http";
+import { createApp } from "@hardness/testing/adapters/http";
+import { Bus } from "@hardness/testing/adapters/http";
 import { cardOf } from "@hardness/domain/shared";
 import { freshTestDatabase } from "@hardness/testing/database";
 import type { ContextDeps } from "../context-setup.ts";
@@ -42,7 +43,7 @@ beforeEach(async () => {
   calls = [];
   backlogItems = [];
   answer = { slot1: { choice: "different", confidence: 0.9 } } as DedupAnswer;
-  pipeline = new Pipeline(db, stubs.runnerFor, {
+  pipeline = new TestPipeline(db, stubs.runnerFor, {
     inline: true,
     hasConfig: () => true,
     contextSetup: context,

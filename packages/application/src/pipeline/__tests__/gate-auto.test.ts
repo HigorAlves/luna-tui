@@ -1,9 +1,10 @@
 // The machine answers an escalated gate that nobody answered: after the wait, at most twice for one stop, never what only a person grants.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { TaskState } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { PgTaskStore } from "@hardness/adapters/persistence";
+import { PgTaskStore } from "@hardness/testing/adapters/persistence";
 import type { Policy } from "@hardness/domain/projects";
 import { buildStageInput } from "@hardness/domain/pipeline";
 import { freshTestDatabase } from "@hardness/testing/database";
@@ -35,7 +36,7 @@ const stops = (detail: (n: number) => Record<string, unknown>): { runner: StageR
   return { ran, runner: async () => ({ outcome: "escalated", detail: detail(ran.push(ran.length + 1)) } satisfies StageResult) };
 };
 const make = (implementing: StageRunner, clock?: Parameters<typeof policiesWith>[0]) =>
-  new Pipeline(db, (stage: TaskState) => (stage === "implementing" ? implementing : stubs.runnerFor(stage)), { inline: true, policies: policiesWith(clock), hasConfig: () => true, escalationDecide: { decide: null } });
+  new TestPipeline(db, (stage: TaskState) => (stage === "implementing" ? implementing : stubs.runnerFor(stage)), { inline: true, policies: policiesWith(clock), hasConfig: () => true, escalationDecide: { decide: null } });
 async function stopped(p: Pipeline) {
   const task = await p.createTask({ title: "Login" });
   await p.start(task.id);
@@ -255,7 +256,7 @@ describe("what the machine never grants", () => {
   it("leaves a stage a person aborted for a person", async () => {
     let reached = 0;
     const holding: StageRunner = ({ signal }) => (reached++, new Promise<StageResult>((resolve) => (signal.aborted ? resolve({ outcome: "fail" }) : signal.addEventListener("abort", () => resolve({ outcome: "fail" }), { once: true }))));
-    const p = new Pipeline(db, (stage: TaskState) => (stage === "implementing" ? holding : stubs.runnerFor(stage)), { hasConfig: () => true, policies: policiesWith() });
+    const p = new TestPipeline(db, (stage: TaskState) => (stage === "implementing" ? holding : stubs.runnerFor(stage)), { hasConfig: () => true, policies: policiesWith() });
     const task = await p.createTask({ title: "Login" });
     await p.start(task.id);
     while ((await p.get(task.id)).state !== "awaiting_approval") await new Promise((resolve) => setTimeout(resolve, 5));

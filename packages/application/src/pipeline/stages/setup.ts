@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import type { MachinePolicy } from "@hardness/contracts";
 
-import { gitIdentity as hostGitIdentity } from "@hardness/adapters/git";
+import type { GitPort } from "@application/shared/ports/git.ts";
 import { safe } from "@hardness/domain/shared";
 import { renderLunaConfig, validateLunaConfig } from "@hardness/domain/projects";
 import { type ProofExec, type ProofRig, allowEntriesOf, proveConfig } from "@application/projects/config-proof.ts";
@@ -24,7 +24,8 @@ export interface SetupDeps {
   /** The owner's sandbox policy: the proposal's egress list is held within it. */
   machinePolicy?: MachinePolicy;
   stateDir: string;
-  gitIdentity?: (repoPath: string) => Promise<{ name: string; email: string } | null>;
+  /** The git port: the identity the proof runs under. */
+  git: Pick<GitPort, "gitIdentity">;
 }
 
 const answerOf = (detail: Record<string, unknown> | undefined): Record<string, unknown> | undefined => {
@@ -33,7 +34,7 @@ const answerOf = (detail: Record<string, unknown> | undefined): Record<string, u
 };
 
 export function setupRunner(deps: SetupDeps): StageRunner {
-  const resolveIdentity = deps.gitIdentity ?? hostGitIdentity;
+  const resolveIdentity = deps.git.gitIdentity;
   return async (context) => {
     const { task, signal } = context;
     if (!task.repoPath) return { outcome: "fail", detail: { error: "the task has no repoPath; setup reads a repo checkout" } };

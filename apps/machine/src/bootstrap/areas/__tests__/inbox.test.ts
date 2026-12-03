@@ -1,4 +1,5 @@
 // The inbox's area over a real database and the real pipeline: what waits, as the routes say it, gates that move while they are answered, and what imports what.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { PrSnapshot, RepoHealth, SlackSnapshot } from "@hardness/contracts";
@@ -34,7 +35,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks, task_tombstones, inbox_marks, inbox_conditions, notices, digest_seen, inbox_baseline cascade");
   bus = new Bus();
-  pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true });
+  pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, hasConfig: () => true });
 });
 
 const health = (repo: string, image: Partial<RepoHealth["image"]>): RepoHealth => ({ repo, image: { inUse: "x", base: null, builtAt: null, lastFailure: null, pendingBase: null, ...image }, graph: { on: false, commit: null, behind: null, graphify: null, builtAt: null, building: false, lastFailure: null } });

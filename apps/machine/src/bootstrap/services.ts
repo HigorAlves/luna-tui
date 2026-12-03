@@ -2,6 +2,8 @@
 // decisions that are bound late, once PackRuns exists.
 import type { BudgetAlert, EvidenceContext } from "@hardness/contracts";
 import { join } from "node:path";
+import { PROCESS } from "@hardness/application/shared";
+import { Container } from "../container.ts";
 import { machineCredentials } from "@hardness/adapters/credentials";
 import { imageId, imageLabel, removeContainer, runSandbox } from "@hardness/adapters/docker";
 import { fileStore as economyStore } from "@hardness/adapters/economy";
@@ -108,6 +110,6 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
   /** Ship's review-loop decisions run through PackRuns as the `ship` client: bound once it exists. */
   const shipDecisions: { decide: ShipDecide | null } = { decide: null };
   /** Where each `owner/name` lives on this machine, for GitHub intake and the PR inbox alike. */
-  const repoMap = new RepoMap({ map: config.repoMap, reposDir: config.reposDir, file: join(config.stateDir, "repo-links.json") });
+  const repoMap = new RepoMap({ exec: Container.get(PROCESS).exec, map: config.repoMap, reposDir: config.reposDir, file: join(config.stateDir, "repo-links.json") });
   return { github, bus, stubs, watcher, factProposer, economy, graph, engineSpend, raiseAlert, engineBudgets, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps, repoMap };
 }

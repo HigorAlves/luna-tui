@@ -1,4 +1,5 @@
 // A card that starts has its repository, project, owners and history resolved by the machine, and a later correction by a person is kept.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -30,7 +31,7 @@ const context: ContextDeps = {
   owners: async () => ["@team-a"],
   history: async () => [{ author: "u", text: "it breaks\nevery time" }],
 };
-const make = (deps: ContextDeps | null = context) => new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, ...(deps ? { contextSetup: deps } : {}) });
+const make = (deps: ContextDeps | null = context) => new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true, ...(deps ? { contextSetup: deps } : {}) });
 const source = { kind: "github", repo: "o/a", number: 4, url: "https://github.com/o/a/issues/4" } as const;
 
 describe("starting a card resolves its context", () => {

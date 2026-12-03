@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { PgIdempotencyStore } from "@hardness/adapters/persistence";
+import { PgIdempotencyStore } from "@hardness/testing/adapters/persistence";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { keptSends } from "../jira-sends-kept.ts";
 import { SendConflictError, SendPendingError, type Sends, memorySends } from "../jira-sends.ts";

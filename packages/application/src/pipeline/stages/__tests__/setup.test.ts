@@ -26,7 +26,7 @@ function setup(opts: { pack?: StageResult; checks?: Record<string, ExecResult> }
     return opts.checks?.[[command, ...args].join(" ")] ?? { code: 0, stdout: "ok\n", stderr: "" };
   });
   const runPack = vi.fn(async () => opts.pack ?? ({ outcome: "pass", detail: { answer: { kind: "proposal", summary: "a Rust board and a Node machine", config: proposal, notes: ["no e2e surface"] } } } as StageResult));
-  const run = setupRunner({ runPack, exec, stateDir, gitIdentity: async () => ({ name: "Ada L", email: "ada@x.dev" }) });
+  const run = setupRunner({ runPack, exec, stateDir, git: { gitIdentity: async () => ({ name: "Ada L", email: "ada@x.dev" }) } });
   const context: StageContext = {
     task: { id: "t1", repoPath: "/repo", worktreePath: null } as unknown as TaskRow,
     stage: "setup",
@@ -93,7 +93,7 @@ describe("setup stage", () => {
       exec: async (_c, _a, options) => (cwds.push(options.cwd), { code: 0, stdout: "ok", stderr: "" }),
       rig: { workspace: async () => ({ path: "/clones/repo-proof", close: async () => void closed.push("/clones/repo-proof") }), app: async ({ workspace }) => ({ ok: workspace === "/clones/repo-proof", seconds: 9, refused: [] }) },
       stateDir,
-      gitIdentity: async () => null,
+      git: { gitIdentity: async () => null },
     });
     const result = await run({ task: { id: "t1", repoPath: "/repo", worktreePath: null } as unknown as TaskRow, stage: "setup", attempt: 1, runId: "r", approvals: [], signal: new AbortController().signal });
     expect(cwds).toEqual(["/clones/repo-proof", "/clones/repo-proof"]);

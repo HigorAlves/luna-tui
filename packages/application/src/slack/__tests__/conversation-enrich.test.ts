@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -111,7 +112,7 @@ beforeEach(async () => {
 
 describe("Pipeline.claimedRepoCandidates", () => {
   it("holds the repository's cards whose first source is a Jira or GitHub ticket, never another Slack thread, a DM or no source", async () => {
-    const pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
+    const pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, hasConfig: () => true });
     const make = (title: string, extra: Record<string, unknown>) => pipeline.createTask({ title, repoPath: "/r/a", ...extra } as never);
     const jira = await make("from jira", { source: { kind: "jira", key: "PAY-9", url: "https://j/PAY-9", issueType: "Bug" } });
     const issue = await make("from issue", { source: { kind: "github", repo: "o/a", number: 4, url: "https://github.com/o/a/issues/4" } });

@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import type { Credentials } from "@application/shared/ports/credentials.ts";
 import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
-import { ensureCleanCheckout, intakeCheckoutPath } from "@hardness/adapters/git";
+import type { GitPort } from "@application/shared/ports/git.ts";
 import { buildJiraIntakeInput } from "@hardness/domain/pipeline";
 import type { JiraIssue } from "../jira.ts";
 import { pickEngine } from "@application/agents/engine.ts";
@@ -29,6 +29,8 @@ export interface JiraIntakeDeps {
   credentials: Credentials;
   /** Each repo's luna.yaml, whose `engines.jira_intake` the run follows; defaults to a store of its own. */
   policies?: PolicyStore;
+  /** The git port: the clean checkout of the default branch the pack reads. */
+  git: Pick<GitPort, "ensureCleanCheckout" | "intakeCheckoutPath">;
   stateDir: string;
   /** Where the intake checkouts live, beside the task worktrees. */
   worktreesDir: string;
@@ -76,7 +78,7 @@ export function createJiraTriager(deps: JiraIntakeDeps): JiraTriager {
   const policies = deps.policies ?? new PolicyStore();
   const now = deps.now ?? (() => new Date());
   const log = deps.log ?? ((line: string) => console.log(line));
-  const checkout = deps.checkout ?? ((repoPath: string) => ensureCleanCheckout(repoPath, intakeCheckoutPath(repoPath, deps.worktreesDir)));
+  const checkout = deps.checkout ?? ((repoPath: string) => deps.git.ensureCleanCheckout(repoPath, deps.git.intakeCheckoutPath(repoPath, deps.worktreesDir)));
 
   return {
     async triage(issue, repoPath, classification = null) {

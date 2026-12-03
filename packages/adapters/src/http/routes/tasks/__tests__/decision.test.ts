@@ -1,6 +1,7 @@
 // `POST /tasks/:id/decision` and who approved: a plan of High risk needs two distinct approvers; the
 // gate shows 1 of 2 in between; the same name twice is a 409, a missing name a 400; any other plan
 // approves at once, and the name is kept.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { previewOn } from "@hardness/testing/policies";
@@ -24,7 +25,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.query("truncate tasks cascade");
   stubs.reset();
-  pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
 });
 
 const decide = async (id: string, body: Record<string, unknown>) => {

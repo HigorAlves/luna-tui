@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { StageInput, type StageOutput } from "@hardness/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { fixedCredentials } from "@hardness/adapters/credentials";
+import { gitPort } from "@hardness/testing/adapters/git";
+import { fixedCredentials } from "@hardness/testing/adapters/credentials";
 import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { issueOf } from "@hardness/testing/jira";
 import { createJiraTriager, jiraContext } from "../jira-intake-runner.ts";
@@ -43,6 +44,7 @@ beforeEach(() => {
 
 const deps = (sandbox: (run: SandboxRun) => Promise<SandboxResult>, checkout?: (repoPath: string) => Promise<string>) => ({
   image: "hardness-runner:dev",
+  git: gitPort,
   credentials: fixedCredentials({ CLAUDE_CODE_OAUTH_TOKEN: "x" }),
   stateDir,
   worktreesDir: "/wt",

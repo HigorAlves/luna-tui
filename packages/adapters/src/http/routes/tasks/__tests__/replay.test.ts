@@ -1,5 +1,6 @@
 // `GET /events?since=&source=`: what a client missed is replayed from Postgres, compacted and in
 // sequence order, then the stream goes on live with nothing lost or sent twice.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { StreamMessage } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,7 +30,7 @@ beforeEach(async () => {
   stubs.reset();
   bus = new Bus();
   // As main.ts does: a created or moved task is published whole.
-  pipeline = new Pipeline(db, stubs.runnerFor, {
+  pipeline = new TestPipeline(db, stubs.runnerFor, {
     policies: previewOn,
     inline: true,
     hasConfig: () => true,
@@ -141,7 +142,7 @@ describe("GET /events?since=", () => {
 
   it("reads it all from Postgres, so a new machine replays the same", async () => {
     await newTask("a");
-    pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     const messages = listen("/events?since=0");
     await until(() => ready(messages), "ready");
     expect(changes(messages)).toEqual(["a"]);

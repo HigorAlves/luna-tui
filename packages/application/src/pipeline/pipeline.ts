@@ -9,7 +9,6 @@ import { cardFactsOf } from "@hardness/domain/tasks";
 import { z } from "zod";
 
 import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, type TriageSuggestion, type SuggestedField, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
-import type { DataSource } from "typeorm";
 
 import type { ShipGateProbe } from "@application/ship/ship-gate-probe.ts";
 import { type BudgetStore, TODAY } from "@application/tickets/budget-store.ts";
@@ -19,7 +18,6 @@ import type { RecipeSource } from "./recipes.ts";
 import { recipeStages, recipeText } from "@hardness/domain/pipeline";
 import { Refusal } from "@application/tickets/refusal.ts";
 import type { BatchRow, NewTaskRow, StreamChange, TaskStore, TaskTx } from "@application/tasks/task-store.ts";
-import { PgTaskStore } from "@hardness/adapters/persistence";
 import type { ApprovalRow, Decision, EventRow, StageRunRow, TaskRow } from "@hardness/domain/tasks";
 import { ApproverRequiredError, CoverageGapsError, IdempotencyConflictError, InvalidEscalationReasonError, NoEscalationToCorrectError, NoCasesToEditError, NoPlanToEditError, NoQuestionsToPostError, OutsideApproverRequiredError, PlanApprovedError, QuestionsCarrySecretError, RecordNotEditableError, RejectNotAllowedError, RepoPathLockedError, SameApproverError, SourceImmutableError, StageStartedError, StaleGateError, TaskBusyError, TaskMovedError, TaskNotFoundError, runErrorText, wellFormedText, runFacts, runSummary, sameSource, FindingNotFoundError, NoEvidenceError, NotReleaseOwnerError, WorktreeUnpushedError } from "@hardness/domain/tasks";
 import { type LunaConfig, NO_PLAN, NO_REFS, PLAN_FIELDS, type PlanFields, type PlanFieldsInput, type TaskHold } from "@hardness/contracts";
@@ -35,10 +33,9 @@ import { canSeeKept, contextAsk, mergedNotice, questionsComment } from "@hardnes
 import { triageVerdicts } from "@hardness/domain/planning";
 import { packForState, packStates } from "@hardness/domain/agents";
 import { LocalSessionError, type PipelineEvent, type Step, TransitionError, transition } from "@hardness/domain/tasks";
-import { isClone, syncPrHead, unpushedCommits } from "@hardness/adapters/git";
+import type { GitPort } from "@application/shared/ports/git.ts";
+import type { SandboxPort } from "@application/shared/ports/sandbox.ts";
 import { releaseWorktree } from "./worktree-release.ts";
-import { branchDiffStat, removeWorktree as removeWorktreeOnDisk, revertCommit } from "@hardness/adapters/git";
-import { containerRunning, removeContainer } from "@hardness/adapters/docker";
 import type { Credentials } from "@application/shared/ports/credentials.ts";
 import { type RunSpan, type Telemetry, noTelemetry } from "@application/agents/telemetry.ts";
 import { type DecisionTruth, QUESTIONS_OF, escalationResumedTruth, findingTruth, planTruth, sizeTruth, triageConfirmTruth, triageEditTruth, triageOutcomeTruth, worthLearningTruth } from "@application/agents/decision-truth.ts";
@@ -258,7 +255,16 @@ export interface NewTask extends Omit<CardFieldsInput, "source">, PlanFieldsInpu
   stack?: { audience?: ReturnType<typeof cardOf>["audience"]; splitFrom?: string; splitPart?: { n: number; of: number }; dependsOn?: string[]; startWhenReady?: boolean; riskFloor?: "low" | "medium" | "high" };
 }
 
+/** What the pipeline asks of git: the workspace's state, its removal, the PR head sync, the diff and the revert. */
+export type PipelineGit = Pick<GitPort, "isClone" | "syncPrHead" | "unpushedCommits" | "branchDiffStat" | "removeWorktree" | "revertCommit" | "removeCardSiblings">;
+
 export interface PipelineOptions {
+  /** The task store; main passes the Postgres one (with the stream's change log), a test passes the same over its database. */
+  store: TaskStore;
+  /** The git port: the workspace's state and removal, the PR head sync, the diff stat and the revert. */
+  git: PipelineGit;
+  /** The sandbox port: whether a stage container still runs, and removing one. */
+  sandbox: Pick<SandboxPort, "containerRunning" | "removeContainer">;
   /** Moves a watching card's workspace to its PR's head as it is now, before a person loops it back from the board; tests inject a fake, the default runs git. */
   syncPrHead?: (repoPath: string, headRef: string, path: string) => Promise<void>;
   /** Bringing back a card archived as `pr_closed` whose PR is open (`restore`): what GitHub says of the PR (`open` only when it is open and not merged), and
@@ -532,6 +538,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class Pipeline {
   private readonly store: TaskStore;
+  private readonly git: PipelineGit;
   private readonly onEvent: (event: EventRow) => void;
   private readonly hasConfig: (repoPath: string) => boolean | Promise<boolean>;
   private readonly settings: ProjectSettings;
@@ -608,11 +615,11 @@ export class Pipeline {
   private supervisor: NodeJS.Timeout | undefined;
 
   constructor(
-    db: DataSource,
     private readonly runnerFor: (stage: TaskState) => StageRunner,
-    options: PipelineOptions = {},
+    options: PipelineOptions,
   ) {
-    this.store = new PgTaskStore(db, options.changes ? { changes: options.changes } : {});
+    this.store = options.store;
+    this.git = options.git;
     this.onEvent = options.onEvent ?? (() => {});
     this.escalationDecide = options.escalationDecide ?? { decide: null };
     this.transientBackoff = options.transientBackoffMs ?? TRANSIENT_BACKOFF_MS;
@@ -635,19 +642,19 @@ export class Pipeline {
     const ownPolicies = options.policies ? null : new PolicyStore();
     this.settings = options.settings ?? (options.policies instanceof PolicyStore ? options.policies.settings : (ownPolicies?.settings ?? new ProjectSettings()));
     this.hasConfig = options.hasConfig ?? ((repoPath) => this.settings.hasSettings(repoPath));
-    this.syncPrHead = options.syncPrHead ?? syncPrHead;
+    this.syncPrHead = options.syncPrHead ?? options.git.syncPrHead;
     this.restoreCard = options.restoreCard ?? null;
     this.writeConfig = options.writeConfig ?? (async (repoPath, text, route) => void (await this.settings.save(await this.settings.keyOf(repoPath), valuesOfText(text), route === "config" ? "person" : "setup")));
     this.inline = options.inline ?? false;
     this.maxConcurrentTasks = options.maxConcurrentTasks ?? 4;
     this.maxPerRepo = options.maxPerRepo ?? null;
     this.maxPerStage = options.maxPerStage ?? {};
-    this.containerRunning = options.containerRunning ?? containerRunning;
-    this.removeContainer = options.removeContainer ?? removeContainer;
+    this.containerRunning = options.containerRunning ?? options.sandbox.containerRunning;
+    this.removeContainer = options.removeContainer ?? options.sandbox.removeContainer;
     this.sweepRunSecrets = options.sweepRunSecrets;
     this.removeRunNetwork = options.removeRunNetwork;
-    this.revertCommit = options.revertCommit ?? revertCommit;
-    this.diffStat = options.diffStat ?? branchDiffStat;
+    this.revertCommit = options.revertCommit ?? options.git.revertCommit;
+    this.diffStat = options.diffStat ?? options.git.branchDiffStat;
     this.closeDeps = options.closeDeps;
     this.retroOutputs = options.retroOutputs;
     this.releaseKept = options.releaseKept;
@@ -1688,7 +1695,7 @@ export class Pipeline {
     this.resumeTimers.delete(id);
     this.pausedOn.delete(id);
     if (task.repoPath && task.worktreePath) {
-      await removeWorktreeOnDisk(task.repoPath, task.worktreePath).catch((error: unknown) =>
+      await this.git.removeWorktree(task.repoPath, task.worktreePath).catch((error: unknown) =>
         console.error(`could not remove the worktree of deleted task ${id}`, error),
       );
     }
@@ -1712,11 +1719,11 @@ export class Pipeline {
     if (await this.runsAStage(task)) throw new TaskBusyError(id, task.state);
     if (!task.repoPath || !task.worktreePath) return task;
     // A clone is the only copy of what no remote has: say so instead of dropping it silently.
-    if (!options.discard && isClone(task.worktreePath)) {
-      const unpushed = await unpushedCommits(task.worktreePath);
+    if (!options.discard && this.git.isClone(task.worktreePath)) {
+      const unpushed = await this.git.unpushedCommits(task.worktreePath);
       if (unpushed.length > 0) throw new WorktreeUnpushedError(id, unpushed.length);
     }
-    await removeWorktreeOnDisk(task.repoPath, task.worktreePath);
+    await this.git.removeWorktree(task.repoPath, task.worktreePath);
     await this.store.updateTask(id, { worktreePath: null });
     await this.log(id, "worktree.removed", { path: task.worktreePath });
     return this.get(id);
@@ -3317,7 +3324,7 @@ export class Pipeline {
       if (!TERMINAL.has(task.state)) return;
       let removed = task.worktreePath === null; // the close step already took it
       if (!removed && task.repoPath) {
-        const result = await releaseWorktree(task.repoPath, path, holder);
+        const result = await releaseWorktree(this.git, task.repoPath, path, holder);
         if (result.kind === "kept") {
           if (!holder) await this.log(id, "worktree.kept", { path, reason: result.reason });
           return;

@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PREVIEW_ON, previewOn } from "@hardness/testing/policies";
@@ -39,7 +40,7 @@ const jiraPolicy = (over: Partial<JiraPolicy> = {}): JiraPolicy => ({
 function wire(policy: JiraPolicy | null = jiraPolicy(), issue: Partial<Parameters<typeof fakeJira>[0]> = {}) {
   const jira = fakeJira({ issues: [{ key: "PLAT-123", status: "To Do", statusCategory: "new", issueType: "Bug" }], transitions: WORKFLOW, ...issue });
   let sync: JiraSync;
-  const pipeline = new Pipeline(db, stubs.runnerFor, {
+  const pipeline = new TestPipeline(db, stubs.runnerFor, {
     inline: true,
     hasConfig: () => true,
     jiraSite: SITE,
@@ -303,7 +304,7 @@ describe("JiraSync", () => {
   });
 
   it("links a ticket whose text names a key only when Jira is configured, and an intake import always", async () => {
-    const quiet = new Pipeline(db, stubs.runnerFor, { inline: true });
+    const quiet = new TestPipeline(db, stubs.runnerFor, { inline: true });
     expect((await quiet.createTask({ title: "PLAT-123 nothing" })).jira).toBeNull();
     const imported = await quiet.createTask({ title: "x", source: { kind: "jira", key: "PLAT-7", url: `${SITE}/browse/PLAT-7`, issueType: "Bug" } });
     expect(imported.jira).toMatchObject({ key: "PLAT-7", issueType: "Bug", status: null });

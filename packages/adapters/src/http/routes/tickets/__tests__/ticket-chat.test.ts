@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { HostRunInput, PackRunsPort, RunOptions } from "@hardness/application/agents";
 import { EngineNotAllowedError, RunCredentialBusyError, RunFailedError } from "@hardness/application/agents";
 import { type RunResult } from "@hardness/contracts";
@@ -42,7 +43,7 @@ function setup(first: Record<string, unknown> | Error, opts: { repos?: string[];
       return { answer: first, usage: { model: "m", engine: "claude:opus", turns: 1, durationMs: 1, costUsd: 0 } } satisfies RunResult;
     },
   };
-  const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+  const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
   const app = createApp({ db, pipeline, bus: new Bus(), chatRepos: async () => opts.repos ?? [REPO], knownRepos: async () => opts.known ?? [], ...(opts.agents === false ? {} : { runs }) });
   const ask = (body: unknown) => app.request("/ticket-chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   return { calls, ask };
@@ -64,7 +65,7 @@ describe("POST /ticket-chat", () => {
   });
 
   it("answers 404 for everything when the machine gives the route no repos", async () => {
-    const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     const runs: PackRunsPort = { run: async () => { throw new Error("must not run"); } };
     const app = createApp({ db, pipeline, bus: new Bus(), runs, knownRepos: async () => [REPO] });
     const response = await app.request("/ticket-chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ repo: REPO, message: "hi" }) });
@@ -159,7 +160,7 @@ describe("POST /ticket-chat", () => {
   it("gives POST /runs no way to mount a repo: a readRepo in the body never reaches the runs", async () => {
     const calls: Array<RunOptions | undefined> = [];
     const runs: PackRunsPort = { run: async (_input, _client, _signal, options) => (calls.push(options), { answer: {}, usage: { model: "m", engine: "claude:haiku", turns: 1, durationMs: 1, costUsd: 0 } }) };
-    const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     const app = createApp({ db, pipeline, bus: new Bus(), runs });
     await app.request("/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pack: "ticket_chat", readRepo: "/etc", context: {} }) });
     await app.request("/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pack: "foreman", readRepo: "/etc", context: {}, options: { readRepo: "/etc" } }) });
@@ -169,7 +170,7 @@ describe("POST /ticket-chat", () => {
   it("refuses ticket_chat on POST /runs with 400, pointing at POST /ticket-chat; nothing runs", async () => {
     const calls: unknown[] = [];
     const runs: PackRunsPort = { run: async (input) => (calls.push(input), { answer: {}, usage: { model: "m", engine: "claude:opus", turns: 1, durationMs: 1, costUsd: 0 } }) };
-    const pipeline = new Pipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
+    const pipeline = new TestPipeline(db, new StubStages().runnerFor, { inline: true, policies: previewOn, hasConfig: () => true });
     const app = createApp({ db, pipeline, bus: new Bus(), runs });
     const context = { ticketChat: { repo: { name: "luna-tui", path: "/x" }, message: "m", history: [], notes: "", draft: null } };
     const response = await app.request("/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pack: "ticket_chat", context }) });

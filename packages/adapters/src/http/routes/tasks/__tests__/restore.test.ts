@@ -1,3 +1,4 @@
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -30,7 +31,7 @@ beforeEach(async () => {
   asked.length = 0;
   seeded.length = 0;
   open = true;
-  pipeline = new Pipeline(db, stubs.runnerFor, {
+  pipeline = new TestPipeline(db, stubs.runnerFor, {
     inline: false,
     policies: previewOn,
     hasConfig: () => true,

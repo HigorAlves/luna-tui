@@ -1,5 +1,6 @@
 // The dependency rule at Pipeline.start (wave 15, slice 6): a card with dependencies is held as a draft until each has merged
 // or has an open PR, then starts on the branch of the one it stacks on. The pool and the repository's cap are unchanged.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { StageResult, StageRunner } from "@application/shared/ports.ts";
@@ -21,7 +22,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.destroy();
 });
-const make = (options: Record<string, unknown> = {}, runner: (stage: TaskState) => StageRunner = stubs.runnerFor) => new Pipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true, ...options });
+const make = (options: Record<string, unknown> = {}, runner: (stage: TaskState) => StageRunner = stubs.runnerFor) => new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true, ...options });
 beforeEach(async () => {
   await pipeline?.shutdown();
   await db.query("truncate tasks cascade");

@@ -2,7 +2,7 @@
 import { type StreamMessage, areaOf } from "@hardness/contracts";
 import { expect, it } from "vitest";
 
-import { StreamMessageSchema } from "@hardness/adapters/http";
+import { StreamMessageSchema } from "@hardness/testing/adapters/http";
 import { invalidations } from "../invalidations.ts";
 
 it("says each invalidation as the stream's schema has it, and each belongs to an area", () => {

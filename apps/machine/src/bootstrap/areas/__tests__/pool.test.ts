@@ -1,6 +1,7 @@
 // The pool is finite, and every change of a ticket takes one lock that all of them wait for (`tasks_seq`'s advisory lock). A transaction that has the lock
 // and asks the pool for another connection waits for a connection that the others hold, who wait for its lock: nothing ends, and Postgres sees no deadlock,
 // as the one that has the lock waits outside the database. So nothing inside a transaction may ask for another connection.
+import { TestPipeline } from "@hardness/testing/pipeline";
 import { randomUUID } from "node:crypto";
 import type { DataSource } from "typeorm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -42,7 +43,7 @@ const MANY = poolSizeFor(4) * 2;
 
 describe("more tickets than connections", () => {
   it("escalate at once", async () => {
-    const pipeline = new Pipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, maxConcurrentTasks: MANY });
+    const pipeline = new TestPipeline(db, stubs.runnerFor, { inline: true, policies: previewOn, hasConfig: () => true, maxConcurrentTasks: MANY });
     const ids = await Promise.all(Array.from({ length: MANY }, async (_, i) => (await pipeline.createTask({ title: `t${i}`, repoPath: "/r/a" })).id));
     stubs.plan("triage", ...ids.map(() => ({ outcome: "escalated" as const, detail: { reason: "stuck", escalation: "stuck" } })));
     await within(8_000, "the escalations", Promise.all(ids.map((id) => pipeline.start(id))));
@@ -54,7 +55,7 @@ describe("more tickets than connections", () => {
 describe("the app's own operations, many at once over few tickets", () => {
   it.each([1, 2, 3, 4, 5])("end, and none deadlocks (%i of 5)", async () => {
     const stores = ticketStores({ db, changes: streamChangeLog() });
-    const pipeline = new Pipeline(db, stubs.runnerFor, { inline: false, policies: previewOn, hasConfig: () => true, jiraSite: "https://acme.atlassian.net", ...stores.pipelineOptions });
+    const pipeline = new TestPipeline(db, stubs.runnerFor, { inline: false, policies: previewOn, hasConfig: () => true, jiraSite: "https://acme.atlassian.net", ...stores.pipelineOptions });
     const planner = new Planner(stores.planner, silent());
     const sessions = new Sessions(pipeline);
     const budgets = new Budgets({ store: stores.budgets, pipeline, planner: stores.planner, news: silent() });
