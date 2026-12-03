@@ -17,7 +17,7 @@
 //   an environment call also reads the output for a traceback, which the observer does by giving that call a failure fingerprint.
 import { createHash } from "node:crypto";
 
-import { knownForm } from "@hardness/contracts";
+import { NETWORK_ERRORS, knownForm } from "@hardness/contracts";
 
 import { findingKinds } from "@domain/shared/findings/index.ts";
 import type { ObservedCall } from "./observe-run.ts";
@@ -64,7 +64,6 @@ const TOOL = /^[A-Za-z0-9._+-]{1,60}$/;
 const MAX_CLAIM = 240;
 
 const FORM_ERRORS: ReadonlySet<string> = new Set(["module_missing", "command_missing", "script_missing", "usage_error", "permission_denied"]);
-const NETWORK_ERRORS: ReadonlySet<string> = new Set(["connection_refused", "name_resolution", "unreachable"]);
 const ERROR_PHRASE: Record<string, string> = {
   module_missing: "ModuleNotFoundError",
   command_missing: "command not found",

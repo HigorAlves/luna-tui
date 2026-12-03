@@ -4,7 +4,7 @@
 // a mechanical veto), assembles the Evidence Pack, keeps a local copy of its media and saves the pack
 // on the task. The pack and its files show up in the ship approval's `requested`, the gate Ship publishes from.
 import { type TruthSink, evidenceFormatTruth, recordIdOf } from "@application/agents/decision-truth.ts";
-import { type ArtifactKind, type EvidenceContext, EvidencePack, Finding, PACKS, Risk, type TaskReports, type TaskState, VerifyDesignReport, VerifyReport, applyPolicy } from "@hardness/contracts";
+import { type ArtifactKind, type EvidenceContext, EvidencePack, Finding, PACKS, Risk, type TaskReports, type TaskState, VerifyDesignReport, VerifyReport, applyPolicy, STAGE_FILE } from "@hardness/contracts";
 import { mkdir, readdir, stat } from "node:fs/promises";
 import { extname, join, relative, resolve, sep } from "node:path";
 
@@ -35,7 +35,7 @@ export interface EvidenceDeps {
   latestFinish?: (taskId: string, stage: TaskState) => Promise<{ runId: string; detail?: Record<string, unknown> } | null>;
 }
 
-const MANIFEST = "qa-manifest.json";
+const MANIFEST = STAGE_FILE.qaManifest;
 
 interface Manifest {
   verdict?: unknown;

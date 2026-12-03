@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import type { Emit } from "../events/events.ts";
 import { helperTools, releaseOrphans } from "./helper-tools.ts";
+import { STAGE_FILE } from "@hardness/contracts";
 
 const STATUS = z.enum(["pending", "red", "green", "committed", "escalated"]);
 const SLICE_EVENT: Record<LedgerSlice["status"], "slice.red" | "slice.green" | "slice.committed" | "escalation" | null> = {
@@ -217,7 +218,7 @@ export function lunaHandlers(options: LunaToolsOptions) {
     scenario_red: ({ scenario, output }) => {
       if (!options.checksDir) return { recorded: false };
       mkdirSync(options.checksDir, { recursive: true });
-      const file = join(options.checksDir, "scenario-reds.json");
+      const file = join(options.checksDir, STAGE_FILE.scenarioReds);
       let reds: Record<string, string> = {};
       try {
         reds = JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;

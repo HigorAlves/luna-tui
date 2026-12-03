@@ -1,7 +1,7 @@
 // The stages that run as packs in a sandbox: the machine writes a StageInput, the container
 // runs the factory runner, and the machine ingests what the pack left in /out.
 import { createHash } from "node:crypto";
-import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer } from "@hardness/contracts";
+import { designSettings, writableHelper, type CheckSpec, type Scenario, AnswerScenario, AnswerStep, type CapturePlan, type DesignSpec, type ParityCapture, type CiContext, type ComplianceReviewContext, type CoverageSummary, type DesignContext, type DocsDriftContext, EscalationReason, type EngineId, Ledger, PACKS, Slice, credentialOwner, helpersOn, resolveEngine, visionProblem, type StageInput, type PackId, type PlanContext, type QuestionsContext, type ReviewContext, type RunSummary, type ServiceSpec, type ShipContext, type TaskState, type ThreadsContext, type VideoContext, criteriaOf, scenariosOfAnswer, stepsOfAnswer, BUNDLES_DIR, STAGE_FILE } from "@hardness/contracts";
 import { existsSync, statSync } from "node:fs";
 import { z } from "zod";
 import { mkdir, readFile } from "node:fs/promises";
@@ -705,7 +705,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         path: workspace.path,
         branch: workspace.branch,
         runId: context.runId,
-        dir: join(runDir, "out", "bundles"),
+        dir: join(runDir, "out", BUNDLES_DIR),
         // The card's branch shows in the user's repository too, written by the machine; a refusal is a note. A fresh workspace (Verify, a fix or
         // merge round) is not the card's: what it commits is shown only once the round brings it back and pushes it, never as it stands (a merge
         // round's temporary commit holds conflict markers).
@@ -1040,7 +1040,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   }
   // The helper's end (RFC 0013, D7, D8): after a pass its commits are picked onto the branch and put in the folder, before the run's own commits are taken in below; after anything else it is cancelled.
   if (helperCoordinator) {
-    const ended = sandbox.aborted || sandbox.timedOut || sandbox.stuck ? "fail" : await peekOutcome(deps.fs, join(runDir, "out", "result.json"));
+    const ended = sandbox.aborted || sandbox.timedOut || sandbox.stuck ? "fail" : await peekOutcome(deps.fs, join(runDir, "out", STAGE_FILE.result));
     helperHold.escalation = await helperCoordinator.afterRun(ended).catch((error: Error) => (void context.note?.(`the helper's end failed: ${safe(error.message).slice(0, 200)}`).catch(() => {}), null));
   }
   // A run that had secrets: what its tools wrote into the files it left is cleaned before anything reads the packet, and every string of
@@ -1067,7 +1067,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   // What the run left in its ledger survives an abort, a timeout or a stuck stop: the next attempt resumes from it.
   const keptLedger = async () => {
     try {
-      return Ledger.parse(JSON.parse(await deps.fs.readRegularFile(join(runDir, "out", "ledger.json"), 4 * 1024 * 1024)));
+      return Ledger.parse(JSON.parse(await deps.fs.readRegularFile(join(runDir, "out", STAGE_FILE.ledger), 4 * 1024 * 1024)));
     } catch {
       return null;
     }

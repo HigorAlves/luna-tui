@@ -4,7 +4,7 @@
 // followed to its result, its messages and the hooks' decisions turned into run events as it goes.
 import { claudeTokens, sumTokens } from "../../core/telemetry/usage.ts";
 import type { Options, Query } from "@anthropic-ai/claude-agent-sdk";
-import { type Pack, answerJsonSchema, lowestBar } from "@hardness/contracts";
+import { type Pack, answerJsonSchema, lowestBar, CHECKS_DIR } from "@hardness/contracts";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -111,7 +111,7 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
       })
     : {};
   // Run slots (RFC 0014): when the machine answers, a shell command that tests, builds or installs waits for a slot first (bounded) and gives it back when the call ends.
-  const slots = input.context.runSlots ? slotClient({ checksDir: join(paths.out, "checks"), work: paths.work }) : null;
+  const slots = input.context.runSlots ? slotClient({ checksDir: join(paths.out, CHECKS_DIR), work: paths.work }) : null;
   const slotPost = slots ? postToolUseSlots(slots) : { PostToolUse: [], PostToolUseFailure: [] };
   // `delegate` rides on the luna server when the pack hands work to a helper on another runtime.
   const { tools, allowedTools } = claudeTools(pack.access, paths.work, bridgeNames(input.bridge));

@@ -10,7 +10,7 @@ import { copyRegularFile, readRegularFile } from "@application/shared/bounded-re
 import { dirname, isAbsolute, join, sep } from "node:path";
 
 import { isReservedKind } from "@hardness/domain/tasks";
-import { type ArtifactKind, StageOutput, isStreamEvent } from "@hardness/contracts";
+import { type ArtifactKind, StageOutput, isStreamEvent, STAGE_FILE } from "@hardness/contracts";
 
 import type { StageResult } from "@application/shared/ports.ts";
 
@@ -57,7 +57,7 @@ export async function ingestStageOutput(opts: {
   pack?: string;
 }): Promise<Ingested> {
   const { outDir, runId, stateDir, pack } = opts;
-  const raw = await readRegularFile(join(outDir, "result.json"), RESULT_CAP);
+  const raw = await readRegularFile(join(outDir, STAGE_FILE.result), RESULT_CAP);
   const parsed = StageOutput.safeParse(JSON.parse(raw));
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`);
@@ -68,7 +68,7 @@ export async function ingestStageOutput(opts: {
   const events: IngestedEvent[] = [];
   let lines = "";
   try {
-    lines = await readRegularFile(join(outDir, "events.jsonl"), EVENTS_CAP);
+    lines = await readRegularFile(join(outDir, STAGE_FILE.events), EVENTS_CAP);
   } catch (error) {
     if (exists(error)) throw error;
   }

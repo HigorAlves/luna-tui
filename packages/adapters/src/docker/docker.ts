@@ -27,6 +27,7 @@ import { type ExecResult } from "@hardness/application/shared";
 import { forgetContainer, recordContainer } from "./resize.ts";
 import { seccompChecker } from "./seccomp.ts";
 import { type CheckExecOptions, type ChecksSession, type RunDeps, type SandboxExec, type SandboxResult, type SandboxRun, type SandboxSize, SecretsMissingError, type SessionOptions, type VerifyCacheRole } from "@hardness/application/shared";
+import { STAGE_FILE } from "@hardness/contracts";
 
 /** Label on every stage container, so leftovers can be found and removed. */
 export const CONTAINER_LABEL = "dev.hardness.stage";
@@ -317,7 +318,7 @@ export async function runSandbox(run: SandboxRun, given: Partial<RunDeps> = {}):
         const outDir = join(run.runDir, "out");
         await mkdir(inDir, { recursive: true });
         await mkdir(outDir, { recursive: true });
-        await writeFile(join(inDir, "stage.json"), JSON.stringify(run.input, null, 2));
+        await writeFile(join(inDir, STAGE_FILE.input), JSON.stringify(run.input, null, 2));
         const secrets = stageSecrets(run);
         if (Object.keys(secrets).length > 0) await writeSecretFiles(secretsPath, secrets);
         // `docker run -d` prints the id: the one a later resize goes by (resize.ts).

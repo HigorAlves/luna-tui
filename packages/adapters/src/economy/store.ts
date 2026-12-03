@@ -5,7 +5,7 @@
 import { appendFile, mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { Detector, type GuardEventRow, Observation, ProjectContextSection } from "@hardness/contracts";
+import { Detector, type GuardEventRow, Observation, ProjectContextSection, STAGE_FILE } from "@hardness/contracts";
 import { z } from "zod";
 
 import type { EconomyStore, ProposerState } from "@hardness/application/economy";
@@ -250,6 +250,6 @@ export function fileStore(stateDir: string): EconomyStore {
         await replace(path, JSON.stringify(next));
       });
     },
-    events: async (runId) => lines(await readText(join(stateDir, "runs", runId, "out", "events.jsonl"), EVENTS_CAP)),
+    events: async (runId) => lines(await readText(join(stateDir, "runs", runId, "out", STAGE_FILE.events), EVENTS_CAP)),
   };
 }

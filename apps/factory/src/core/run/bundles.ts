@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { BUNDLES_DIR } from "@hardness/contracts";
 
 const git = (work: string, args: string[]): string => execFileSync("git", ["-C", work, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
@@ -28,7 +29,7 @@ export function makeBundler(options: { work: string; out: string }) {
     bundle(): string | null {
       const tip = readHead();
       if (!base || !tip || tip === last) return null;
-      const dir = join(options.out, "bundles");
+      const dir = join(options.out, BUNDLES_DIR);
       const part = join(dir, `.${n + 1}.part`);
       try {
         mkdirSync(dir, { recursive: true });

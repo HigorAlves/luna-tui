@@ -1,7 +1,7 @@
 // The build watch follows an implementing run's /out while its container runs. The container
 // cannot push and the machine reads the ledger only after the run, so a slice that turned
 // committed is handed to `onCommitted` as it lands.
-import { type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PACKS, Slice, confidenceOf } from "@hardness/contracts";
+import { type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PACKS, Slice, confidenceOf, CHECKS_DIR, STAGE_FILE, REDIRECT_MAX } from "@hardness/contracts";
 import { constants, opendirSync } from "node:fs";
 import { copyFile, lstat, mkdir, open, opendir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
@@ -27,7 +27,7 @@ export const MAX_MAILBOX_BYTES = 64 * 1024;
  */
 export async function readMailbox(outDir: string, file: string): Promise<string | null> {
   try {
-    const dir = join(outDir, "checks");
+    const dir = join(outDir, CHECKS_DIR);
     if (!(await lstat(dir)).isDirectory()) return null;
     const path = join(dir, file);
     const info = await lstat(path);
@@ -50,7 +50,7 @@ export async function readMailbox(outDir: string, file: string): Promise<string 
 
 /** An answer into the mailbox: `checks/` made if missing but never followed if it is a link, the temp file made new (a leftover, or a link the container planted there, removed first) and renamed over the answer. */
 export async function writeMailbox(outDir: string, file: string, content: string): Promise<void> {
-  const dir = join(outDir, "checks");
+  const dir = join(outDir, CHECKS_DIR);
   await mkdir(dir, { recursive: true });
   if (!(await lstat(dir)).isDirectory()) throw new Error("checks/ is not a directory");
   // Right before writing: the real path of checks/ is inside the run's folder.
@@ -64,7 +64,7 @@ export async function writeMailbox(outDir: string, file: string, content: string
 
 /** A file into the mailbox, by its bytes, with the same checks as `writeMailbox` (a real `checks/` inside the run's folder, a new temporary file, a rename over the name): the pick bundle. `from` is the machine's own file. */
 export async function writeMailboxFile(outDir: string, file: string, from: string): Promise<void> {
-  const dir = join(outDir, "checks");
+  const dir = join(outDir, CHECKS_DIR);
   await mkdir(dir, { recursive: true });
   if (!(await lstat(dir)).isDirectory()) throw new Error("checks/ is not a directory");
   const [root, real] = await Promise.all([realpath(outDir), realpath(dir)]);
@@ -261,7 +261,7 @@ function loopNames(names: readonly string[], pattern: RegExp = LOOP_REQUEST_NAME
 /** At most `MAX_NAMES` names of the run's `checks/` folder; none when it is missing or not a real directory. */
 async function checkNames(outDir: string): Promise<string[]> {
   try {
-    const dir = join(outDir, "checks");
+    const dir = join(outDir, CHECKS_DIR);
     if (!(await lstat(dir)).isDirectory()) return [];
     const names: string[] = [];
     const handle = await opendir(dir);
@@ -282,7 +282,7 @@ async function checkNames(outDir: string): Promise<string[]> {
 /** The same, once and at once, for the watch's start. */
 function checkNamesNow(outDir: string): string[] {
   try {
-    const dir = join(outDir, "checks");
+    const dir = join(outDir, CHECKS_DIR);
     const handle = opendirSync(dir);
     const names: string[] = [];
     try {
@@ -356,7 +356,7 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
   const poll = async (): Promise<void> => {
     let ledger: Ledger;
     try {
-      ledger = Ledger.parse(JSON.parse(await readFile(join(options.outDir, "ledger.json"), "utf8")));
+      ledger = Ledger.parse(JSON.parse(await readFile(join(options.outDir, STAGE_FILE.ledger), "utf8")));
     } catch {
       return; // not written yet, or half-written: the next tick retries
     }
@@ -537,7 +537,7 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
         queue.shift();
         handled += 1;
         if (text === null) continue;
-        if (spec.consume) await rm(join(options.outDir, "checks", name), { force: true }).catch(() => {});
+        if (spec.consume) await rm(join(options.outDir, CHECKS_DIR, name), { force: true }).catch(() => {});
         let request: R | null;
         try {
           const parsed = JSON.parse(text) as Record<string, unknown> | null;
@@ -709,8 +709,6 @@ export function buildWatch(options: BuildWatchOptions): BuildWatch {
 
 /** The loop judge's budget for the redirect writer: past it the guard uses its own template. */
 export const REDIRECT_BUDGET_MS = 30_000;
-/** The most a redirect may hold. */
-const REDIRECT_MAX = 1200;
 const CALM: LoopVerdict = { stuck: false, confidence: 0, cause: "productive" };
 
 export interface LoopAnswersDeps {

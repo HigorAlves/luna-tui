@@ -1,6 +1,6 @@
 // The stage's input and the result it leaves when that input is unusable: /in/stage.json is
 // read and validated here, and an invalid one still gets a /out/result.json saying why.
-import { StageInput } from "@hardness/contracts";
+import { StageInput, STAGE_FILE } from "@hardness/contracts";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -18,7 +18,7 @@ export function readStageInput(path: string, outDir: string): StageInput | null 
   if (parsed.success) return parsed.data;
   const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
   // The machine reads result.json whatever the exit code; a result with the reason beats none.
-  writeFileSync(join(outDir, "result.json"), `${JSON.stringify({ ...skeleton(), error: `invalid stage input: ${issues}` }, null, 2)}\n`);
+  writeFileSync(join(outDir, STAGE_FILE.result), `${JSON.stringify({ ...skeleton(), error: `invalid stage input: ${issues}` }, null, 2)}\n`);
   process.stderr.write(`factory: invalid stage input at ${path}: ${issues}\n`);
   return null;
 }
