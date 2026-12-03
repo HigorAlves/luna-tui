@@ -1,4 +1,4 @@
-// apps/machine/src/adapters/laminar/index.ts
+// packages/adapters/src/laminar/index.ts
 // The Telemetry port over Laminar (laminar.sh, self-hosted here under compose's `observe`
 // profile): one root span per run, named `stage:<stage>`, `pack:<pack>` or `eval:<pack>`, in a
 // session per task, with the run's facts as input and output and anything that happened on the
@@ -159,7 +159,7 @@ export async function createLaminarTelemetry(options: LaminarOptions, sdk?: Lami
       },
       event: (eventName, payload = {}) => void span.addEvent(eventName, { payload: JSON.stringify(withheld ? textLengths(payload) : payload) }),
       traceId: () => Laminar.getLaminarSpanContext(span)?.traceId ?? null,
-      // What the stage container's factory reads (apps/factory/src/core/telemetry.ts) to continue this trace.
+      // What the stage container's factory reads (apps/factory/src/core/telemetry/telemetry.ts) to continue this trace.
       childEnv: () => {
         // A container with the key sends its own spans, prompts and completions included: never one that reads Slack text.
         if (options.mode !== "full" || withheld) return {};

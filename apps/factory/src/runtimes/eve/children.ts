@@ -1,7 +1,7 @@
 // The runner's side of a native subagent (RFC 0002, phase 7; compile.ts's `delegate` workflow tool).
 // The parent's agent calls `delegate`; for a helper that is a native subagent the tool asks this
 // class's `start` for the child's prompt, then opens the child itself with ctx.agent. The child
-// runs inside the eve server, so what `delegate` does for a child on the bridge (core/delegate.ts)
+// runs inside the eve server, so what `delegate` does for a child on the bridge (apps/factory/src/core/run/delegate.ts)
 // is done here by following its stream: its limits come out of what the parent has left
 // (prepareChild, the same checks), the runner counts its model calls and cancels it at its turn cap
 // or its time limit, its folder /out/children/<n>/ is written when it ends, and the parent's

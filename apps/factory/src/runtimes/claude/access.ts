@@ -12,7 +12,7 @@ export function claudeTools(access: Access, workRoot = "/work", bridged: readonl
     ...access.luna.map((tool) => `mcp__luna__${tool}`),
     // The design tools the machine bridged for this run (RFC 0013), served on the luna server.
     ...bridged.map((name) => `mcp__luna__${name}`),
-    // Models write `git -C /work log` as often as `git log`; the same command, so the same rule. The guard (core/guards.ts)
+    // Models write `git -C /work log` as often as `git log`; the same command, so the same rule. The guard (apps/factory/src/core/guards/guards.ts)
     // drops a -C that names the worktree and refuses the rest.
     ...access.commands.flatMap((command) => [`Bash(${command}:*)`, ...(command.startsWith("git ") ? [`Bash(git -C ${workRoot} ${command.slice(4)}:*)`] : [])]),
   ];

@@ -1,6 +1,6 @@
 // What a check answered on a base commit, and how long that answer holds. Build's comparison and Verify's both ask the base whether a failing
 // check fails there too; the answers are the base branch's, computed by the machine in a clone of it, so both read and write one store
-// (adapters/fs/base-answer-store.ts). Pure.
+// (packages/adapters/src/fs/base-answer-store.ts). Pure.
 
 /** Whether a check fails on the base too, and when that was asked. */
 export interface BaseAnswer {

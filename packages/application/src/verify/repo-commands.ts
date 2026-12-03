@@ -1,7 +1,7 @@
 // The repository's own commands, read from the user's checkout (never a card's folder: a card cannot turn its own scenario into a check):
 // the root package.json's scripts, each workspace package's scripts (from package.json `workspaces` or pnpm-workspace.yaml, else one folder
 // down), the script files under scripts/, and the luna.yaml checks. Build's tests step asks for no red test for a scenario that only runs
-// one of them and expects it to pass (see domain/command-check.ts).
+// one of them and expects it to pass (see packages/domain/src/verify/command-check.ts).
 import { lstat, readdir } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 

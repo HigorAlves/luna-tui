@@ -1,5 +1,5 @@
 // The event names of the v2.2 diagram, by panel. A name is a way of reading a fact the machine already
-// logs (apps/machine/src/domain/card-events.ts `namesOf`); it is not a second row for it. Payloads carry ids,
+// logs (packages/domain/src/tasks/card-events.ts `namesOf`); it is not a second row for it. Payloads carry ids,
 // shas, counts and enum values, never free text from a reviewer, a model or a ticket.
 import { z } from "zod";
 

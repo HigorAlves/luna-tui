@@ -1,4 +1,4 @@
-// The `luna` MCP server the stage agent talks to: the core luna tools (core/luna-tools.ts) served
+// The `luna` MCP server the stage agent talks to: the core luna tools (apps/factory/src/core/tools/luna-tools.ts) served
 // in-process by the runner, so the ledger is a file the runner owns (/out/ledger.json) and every
 // call is also an event the machine ingests.
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
@@ -27,7 +27,7 @@ function shapeOf(b: BridgedTool, note: (message: string) => void): { shape: z.Zo
   }
 }
 
-/** The server config for `mcpServers.luna`, over the handlers' `call` (core/luna-tools.ts keeps
+/** The server config for `mcpServers.luna`, over the handlers' `call` (apps/factory/src/core/tools/luna-tools.ts keeps
  *  the state), with `delegate` beside them when the run delegates: a helper that gave no answer
  *  is the call's error. `served` names the luna tools to register: the pack's own `access.luna` (already narrowed by a
  *  person's mask), so a pack is never shown a tool `allowedTools` would then refuse. Built by the Claude runtime only, so no other runtime loads the SDK for it. */

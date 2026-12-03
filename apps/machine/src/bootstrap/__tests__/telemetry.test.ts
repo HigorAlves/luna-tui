@@ -1,4 +1,4 @@
-// apps/machine/src/bootstrap/telemetry.test.ts
+// apps/machine/src/bootstrap/__tests__/telemetry.test.ts
 import { describe, expect, it } from "vitest";
 
 import type { LaminarSdk } from "@hardness/adapters/laminar";

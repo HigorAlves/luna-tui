@@ -1,6 +1,6 @@
 // What the machine keeps of each Slack workspace by itself: who it is, where its reads got to and what it learned. Each workspace resumes
 // from its own cursor after a restart, so one that failed for a while skips nothing because another went on. Postgres implements it in
-// adapters/persistence/slack-workspaces.ts; tests use `MemorySlackWorkspaces` (test/slack.ts).
+// packages/adapters/src/persistence/slack/slack-workspaces.ts; tests use `MemorySlackWorkspaces` (test/slack.ts).
 import type { LearnedPrior } from "@hardness/domain/slack";
 
 /** Who a credential belongs to, from `auth.test`. */

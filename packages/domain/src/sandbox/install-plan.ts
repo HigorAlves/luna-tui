@@ -2,7 +2,7 @@
 // unless the repository turned `sandbox.install.scripts` on. Pure. The lockfile NAMES come from the card's repository at the commit, the
 // choices (scripts, yarn berry) from the user's checkout; nothing in the card's folder picks a flag.
 // "No scripts" is BEST EFFORT, not a guarantee: a package manager also runs code named by configuration files in the folder. The plan closes
-// the ones it can (`--ignore-pnpmfile`, `YARN_IGNORE_PATH`) and application/install.ts refuses an install when the card changes `.npmrc`,
+// the ones it can (`--ignore-pnpmfile`, `YARN_IGNORE_PATH`) and packages/application/src/sandbox/install.ts refuses an install when the card changes `.npmrc`,
 // `.yarnrc` or `.yarnrc.yml` from the repository's own; other tool-specific hooks are not covered, and the install holds no credential and
 // no secret and sees only the install list, because it can run code.
 import { createHash } from "node:crypto";

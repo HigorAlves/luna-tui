@@ -60,7 +60,7 @@ export const RunEvent = z.discriminatedUnion("kind", [
   sliceEvent("slice.green"),
   sliceEvent("slice.committed"),
   sliceEvent("escalation"),
-  /** A run this one delegated to a helper on another engine (apps/factory/src/core/delegate.ts), as it
+  /** A run this one delegated to a helper on another engine (apps/factory/src/core/run/delegate.ts), as it
    *  started and as it ended: `pack` is the stage's, `role` the helper's, its own files are under
    *  /out/children/<n>/ for `child-<n>`. */
   event("child", {

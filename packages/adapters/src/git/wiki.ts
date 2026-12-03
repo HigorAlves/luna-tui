@@ -1,5 +1,5 @@
 // The wiki adapter: a repository's GitHub wiki is a git repository (`<slug>.wiki.git`), so it is read and written with
-// host git and the person's own credentials, the way a clone reaches GitHub (application/pulls.ts). One cached checkout
+// host git and the person's own credentials, the way a clone reaches GitHub (packages/application/src/github/pulls.ts). One cached checkout
 // per repository, synced to the remote's default branch before every call; calls on one slug run one at a time.
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";

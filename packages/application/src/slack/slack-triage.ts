@@ -1,5 +1,5 @@
 // The triage port: a batch of inbox items in, one verdict per item out. The slack_triage pack
-// (application/stages/slack-triage-runner.ts) runs it in the stage container; tests pass a
+// (packages/application/src/slack/stages/slack-triage-runner.ts) runs it in the stage container; tests pass a
 // fake; with agents off, no credential or no image the inbox runs with no triager at all and
 // items show `triage: null`.
 import type { SlackTriage, SlackWatch } from "@hardness/contracts";

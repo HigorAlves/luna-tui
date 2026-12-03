@@ -53,7 +53,7 @@ function envelope(answer: any, packId?: string): Record<string, unknown> {
     answer,
     needsInput: asked ? (answer.questions ?? []) : null,
     requested: answer.requested ?? [],
-    // The factory keeps an audit's own findings in the answer (apps/factory/src/core/output.ts).
+    // The factory keeps an audit's own findings in the answer (apps/factory/src/core/run/output.ts).
     findings: packId === "a11y_audit" || packId === "design_parity" ? [] : (answer.findings ?? []),
     artifacts: [],
     slices: { done: 0, total: 0 },

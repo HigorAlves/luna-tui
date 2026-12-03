@@ -1,5 +1,5 @@
 // The MCP adapter: one SDK client per declared server, connected on first use and kept until
-// close(). Tokens come from `token(server)` (adapters/mcp/tokens.ts); a server error is a result.
+// close(). Tokens come from `token(server)` (packages/adapters/src/mcp/tokens.ts); a server error is a result.
 import type { McpServerConfig } from "@hardness/contracts";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";

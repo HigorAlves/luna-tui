@@ -176,7 +176,7 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       const usage = addUsage(writerUsage, result.usage);
       return { ...result, ...(usage ? { usage } : {}), detail: { ...result.detail, testsStep } };
     };
-    // A plan that only rewrites documentation has nothing to test first: Build runs it without the tests step (domain/docs-only.ts). A card
+    // A plan that only rewrites documentation has nothing to test first: Build runs it without the tests step (packages/domain/src/shared/docs-only.ts). A card
     // whose tests step already committed keeps the scope measured from that commit, but nothing in it is locked: its tests are the change's
     // to fix (a test that read git history CI does not have kept a README card failing CI with the implementer forbidden to touch it).
     const gate = context.approvals.findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");

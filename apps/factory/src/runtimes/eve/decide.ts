@@ -1,6 +1,6 @@
 // The eve app every decision pack runs on (RFC 0005 rule 1): one agent with no tools, no skills and
 // no role, whose instructions only say how to answer. The questions arrive as the session's message
-// (core/decide.ts) and the answer schema as its output schema, so one build serves every decision
+// (apps/factory/src/core/render/decide.ts) and the answer schema as its output schema, so one build serves every decision
 // pack on every eve engine.
 import { PACKS } from "@hardness/contracts";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";

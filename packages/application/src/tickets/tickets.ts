@@ -1,5 +1,5 @@
 // The tickets port: what the Ticket Machine asks a tracker, whatever the tracker. The Jira adapter and the GitHub issue adapter
-// (apps/machine/src/adapters/tickets/) implement it; tests pass a fake; `noTokenTickets()` is the fallback. The three writing calls
+// (packages/adapters/src/tickets/) implement it; tests pass a fake; `noTokenTickets()` is the fallback. The three writing calls
 // (comment, transition, link) are made only on a person's tap: nothing in the machine calls them by itself while `tickets.auto` is off.
 import type { CanonicalTicket } from "@hardness/contracts";
 

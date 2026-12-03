@@ -1,4 +1,4 @@
-// A ticket's session against the transition table, over a row in memory; Postgres and the whole pipeline are in adapters/http/board.test.ts.
+// A ticket's session against the transition table, over a row in memory; Postgres and the whole pipeline are in packages/adapters/src/http/routes/tasks/__tests__/board.test.ts.
 import type { TaskState } from "@hardness/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 

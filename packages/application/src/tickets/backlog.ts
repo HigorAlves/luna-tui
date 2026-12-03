@@ -1,4 +1,4 @@
-// The shared backlog: candidates that are not cards yet. Stored, ranked by script (domain/backlog.ts), and either promoted into a card
+// The shared backlog: candidates that are not cards yet. Stored, ranked by script (packages/domain/src/tickets/backlog.ts), and either promoted into a card
 // (through `create_card`, with their scores as hints) or declined. A duplicate found by intake bumps an item where it would have merged a card.
 import { type BacklogAddInput, type BacklogEntry, type BacklogScores, type BacklogSize, type CardSource, FACTORY_DEFAULTS, type TaskSource } from "@hardness/contracts";
 

@@ -3,11 +3,11 @@
 //   out: /out/result.json (StageOutput), /out/events.jsonl, /out/ledger.json, /out/files/**
 //   cwd: /work, the task's worktree
 // Stdout is a readable transcript; the board's watch pane follows it with `docker logs -f`. The
-// runtime reports the run as events (core/events.ts): core prints them (core/transcript.ts) and
+// runtime reports the run as events (apps/factory/src/core/events/events.ts): core prints them (apps/factory/src/core/events/transcript.ts) and
 // writes them to /out/events.jsonl.
 // LUNA_STAGE_DRY_RUN=1 renders the prompt and the SDK options without a model call.
 // LUNA_STAGE_DEBUG=1 also writes every SDK message to /out/raw.jsonl.
-// A helper on another runtime runs as a child of the stage (core/delegate.ts), into /out/children/<n>/.
+// A helper on another runtime runs as a child of the stage (apps/factory/src/core/run/delegate.ts), into /out/children/<n>/.
 // This file reads the input, renders the prompt and writes the result; the run itself is the
 // runtime's (src/runtimes/).
 import { PACKS, type RunEvent, type RunInfo, effortProblem, resolveEngine, visionProblem, STAGE_FILE } from "@hardness/contracts";
@@ -101,7 +101,7 @@ finish(OUT, pack, run, { ledger: luna.state.ledger, events, run: info });
 
 async function runStage(): Promise<RunOutcome> {
   // A decision pack has no prompt template: its runtime renders the questions and the input itself
-  // (core/decide.ts for Claude and eve, Jev's own wire for Jev).
+  // (apps/factory/src/core/render/decide.ts for Claude and eve, Jev's own wire for Jev).
   let prompt = "";
   let template = JSON.stringify(pack.kind === "decision" ? pack.questions : null);
   if (pack.kind !== "decision") {
@@ -125,7 +125,7 @@ async function runStage(): Promise<RunOutcome> {
   const runtime = RUNTIMES[engine.runtime];
   if (!runtime) return { ...EMPTY_RUN, error: `engine ${engine.id} runs on ${engine.runtime}, which is not available in this factory yet` };
   // The run's effort, else the pack's own. Only one the input names is checked here: a pack's own
-  // is held to its engines by packages/contracts/src/engines.test.ts.
+  // is held to its engines by packages/contracts/src/engines/__tests__/engines.test.ts.
   const effort = input!.effort ?? (pack.kind === "agent" ? pack.effort : "low");
   const problem = input!.effort ? effortProblem(pack.id, engine.id, input!.effort) : null;
   if (problem) return { ...EMPTY_RUN, error: `invalid stage input: ${problem}` };

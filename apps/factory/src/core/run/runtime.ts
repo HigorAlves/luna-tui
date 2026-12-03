@@ -23,7 +23,7 @@ export interface RunContext {
     work: string;
     /** Where the run's files go (/out). */
     out: string;
-    /** The image mounts present in this container (core/roots.ts IMAGE_ROOTS): read roots, never written. Absent means none. */
+    /** The image mounts present in this container (apps/factory/src/core/guards/roots.ts IMAGE_ROOTS): read roots, never written. Absent means none. */
     images?: string[];
     /** The folder the stage input was read from (/in): the model may read it. */
     input: string;
@@ -31,7 +31,7 @@ export interface RunContext {
      *  one place outside the worktree and the output its tools may write. */
     scratch: string;
   };
-  /** The luna tools (core/luna-tools.ts): `call`, which each runtime serves its own way (Claude as
+  /** The luna tools (apps/factory/src/core/tools/luna-tools.ts): `call`, which each runtime serves its own way (Claude as
    *  an in-process MCP server, eve over a loopback bridge); their state stays in core. */
   luna: { call: (tool: string, args: unknown) => Promise<unknown> };
   /** LUNA_STAGE_DRY_RUN=1: build and print the run's options without a model call. */
@@ -40,10 +40,10 @@ export interface RunContext {
    *  /out/events.jsonl. A runtime writes no transcript line of its own. */
   emit: Emit;
   /** The `delegate` tool, when the pack hands work to a helper this runtime does not run itself
-   *  (core/delegate.ts): a runtime serves it beside the luna tools, its calls go to `luna.call`.
+   *  (apps/factory/src/core/run/delegate.ts): a runtime serves it beside the luna tools, its calls go to `luna.call`.
    *  Null in a child: delegation has depth 1. */
   delegate?: DelegateTool | null;
-  /** Laminar inside the container (core/telemetry.ts): wraps query(), registers the AI SDK; off
+  /** Laminar inside the container (apps/factory/src/core/telemetry/telemetry.ts): wraps query(), registers the AI SDK; off
    *  (NO_TELEMETRY) when the machine passed no key, and when a test builds the context without it. */
   telemetry?: FactoryTelemetry;
   /** What to ask when the run reaches its turn cap with no answer: the runtime resumes it once, for a few turns and no tools, so what it read is not lost.
@@ -54,7 +54,7 @@ export interface RunContext {
   judge?: JudgePort | null;
 }
 
-/** What a runtime gives the model besides the prompt, as its fingerprint reads it (core/fingerprint.ts). */
+/** What a runtime gives the model besides the prompt, as its fingerprint reads it (apps/factory/src/core/run/fingerprint.ts). */
 export interface Instructions {
   /** The role as this runtime sends it: the body, its helpers' bodies, the runtime's addendum. */
   role: string;

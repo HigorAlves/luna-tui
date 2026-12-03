@@ -451,7 +451,7 @@ export type ChatTriageAnswer = SlackTriageAnswer;
 
 /** A role a pack's agent may hand work to, and the engine it runs on. On the agent's own runtime
  *  it is that runtime's subagent (Claude's Agent tool); otherwise the agent calls `delegate`
- *  (apps/factory/src/core/delegate.ts), which runs it as a child of the stage: `helperPack`. */
+ *  (apps/factory/src/core/run/delegate.ts), which runs it as a child of the stage: `helperPack`. */
 export interface Helper {
   role: AgentRole;
   engine: EngineId;

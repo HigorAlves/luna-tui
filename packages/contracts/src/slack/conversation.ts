@@ -1,5 +1,5 @@
 // The conversation machine's canonical message: one shape for a chat message whatever the platform, built by
-// `canonicalMessageOf` (apps/machine/src/domain/conversation.ts) from the port's raw message. Text is already screened
+// `canonicalMessageOf` (packages/domain/src/slack/conversation.ts) from the port's raw message. Text is already screened
 // and capped; an attachment is a reference (an id, a name, a kind) and never content or an address the machine opens.
 import { z } from "zod";
 

@@ -29,7 +29,7 @@ export interface ServiceCredential {
   updatedAt: string | null;
 }
 
-/** Where stored credentials are kept (`adapters/settings/credential-files.ts`). */
+/** Where stored credentials are kept (`packages/adapters/src/settings/credential-files.ts`). */
 export interface CredentialStore {
   load(): { credentials: ServiceCredential[]; tombstones: string[] };
   save(credential: ServiceCredential): void;

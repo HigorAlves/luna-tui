@@ -38,7 +38,7 @@ export interface HelperToolsOptions {
   ledger: () => Ledger;
   persist: () => void;
   emit: (event: RunEvent) => void;
-  /** Writes the run's commits as a bundle for the machine (core/bundles.ts). */
+  /** Writes the run's commits as a bundle for the machine (apps/factory/src/core/run/bundles.ts). */
   bundleNow: () => void;
   checkWaitMs: number;
 }

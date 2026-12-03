@@ -1,6 +1,6 @@
 // The readable transcript on stdout, made from the run's events: the board's watch pane follows it
 // with `docker logs -f`, and the machine's stuck detector counts its `→ <Tool> <target>` lines. A
-// runtime never writes a line itself; it emits events (core/events.ts) and this prints them.
+// runtime never writes a line itself; it emits events (apps/factory/src/core/events/events.ts) and this prints them.
 import type { RunEvent } from "@hardness/contracts";
 
 /** A tool call's line: `→ <Tool> <target>`, and ` ·<fingerprint>` for an edit or a write. */
