@@ -103,7 +103,7 @@ The shape is workbench's (`/Users/higoralves/Developer/projects/workbench`, `pac
 - Tests construct use cases directly with fakes; they do not use the container.
 - Nothing below the composition root imports it. Today three application files and `http/app.ts` and `persistence/data-source.ts` import `apps/machine/src/config.ts`, and `http/full-document.ts` and `machine.routes.ts` import `bootstrap/`. Config reaches them as a typed value through a token; the bootstrap pieces they need become ports.
 
-What the inversion touches, from the maps: the 9 domain files that import application or adapter types (`access-review`, `change-evidence`, `conversation`, `conversation-relation`, `incident-signal`, `jira-fields`, `questionnaire`, `ticket`, `slack-runs`), the 3 domain files that do I/O, the 53 application files that import adapter values, and the config and bootstrap imports above.
+What the inversion touches, from the maps: the 9 domain files that import application or adapter types (`access-review`, `change-evidence`, `conversation`, `conversation-relation`, `incident-signal`, `jira-fields`, `questionnaire`, `ticket`, `slack-runs`), the 3 domain files that do I/O, the 53 application files that import adapter values, and the config and bootstrap imports above. The 4 application files that import `runner-video/tools/lib` directly switch to `@hardness/domain/shared`.
 
 ### Imports and public API
 
@@ -165,7 +165,7 @@ From the spike on this branch (2026-12-03). Its configs are `config/tsdown-confi
 **Versions.** Every pin is at least two weeks old:
 
 - `tsdown` 0.23.7. 0.23.8 is a day old.
-- `dependency-cruiser` 18.8.0. Take 18.9.0 after 2026-12-06.
+- `dependency-cruiser` 18.8.0. Take 18.9.0 after 2026-12-06. It cannot use TypeScript 7.0's API, so `@swc/core` 1.16.22 parses the sources for it. Type-only imports (`import type`, `import { type X }`) are still seen and checked.
 - `typedi` 0.10.0, kept to match workbench. It has had no release since 2021; we use only `Token`, `Container.set` and `Container.get`, and replacing it would touch only the `container.ts` files. With only `Token`, `Container.set` and `Container.get` it needs no `reflect-metadata` (checked in a scratch install).
 
 **`.ts` imports.** tsdown builds today's sources with no tsconfig change: rolldown resolves the `.ts` specifiers, and `noEmit` doesn't get in its way. The output is `.mjs` and `.d.mts`.
