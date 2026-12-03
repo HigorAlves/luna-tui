@@ -56,7 +56,8 @@ function run(input: unknown, env: Record<string, string> = {}, files: Record<str
   let stdout = "";
   let code = 0;
   try {
-    stdout = execFileSync(process.execPath, [MAIN], {
+    // Read the workspace packages from source, as every test does: plain node resolves them to dist.
+    stdout = execFileSync(process.execPath, ["--conditions=development", MAIN], {
       encoding: "utf8",
       env: { ...process.env, LUNA_STAGE_IN: join(inDir, "stage.json"), LUNA_STAGE_OUT: out, LUNA_STAGE_WORK: work, LUNA_STAGE_DRY_RUN: "1", ...env },
     });

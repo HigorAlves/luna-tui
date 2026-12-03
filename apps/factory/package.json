@@ -7,7 +7,7 @@
     "build": "tsdown",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "stage": "node src/main.ts",
+    "stage": "node --conditions=development src/main.ts",
     "stage:dist": "node dist/main.mjs"
   },
   "dependencies": {
