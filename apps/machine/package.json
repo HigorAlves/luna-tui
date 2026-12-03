@@ -10,7 +10,8 @@
   },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
-    "start": "tsx --env-file-if-exists=.env src/main.ts",
+    "build": "tsdown",
+    "start": "node --env-file-if-exists=.env dist/main.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "openapi": "tsx scripts/openapi.ts",
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@hardness/testing": "workspace:*",
+    "@hardness/tsdown-config": "workspace:*",
     "@hardness/typescript-config": "workspace:*",
     "@hardness/vitest-config": "workspace:*",
     "@types/node": "^26.6.5",
@@ -39,6 +41,7 @@
     "@types/picomatch": "4.0.2",
     "@types/pngjs": "6.0.5",
     "ajv": "^8.20.0",
+    "tsdown": "0.23.7",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"

@@ -53,17 +53,18 @@ describe("decision-defaults.json", () => {
     expect(decisionEngines("not_a_pack")).toEqual({ default: "jev", allowed: ["jev", "claude:haiku", "codex:luna"], fallback: ["claude:haiku"] });
   });
 
-  it("boots on the built-in defaults, with one warning, when the file cannot be read or parsed", async () => {
-    for (const body of [null, "{ not json"]) {
+  it("boots on the built-in defaults, with one warning, when the file is not an object", async () => {
+    // The file is imported (so a bundle carries it); a file that is not valid JSON fails the build, one that is not an object lands here.
+    for (const body of [null, ["a"], "text"]) {
       vi.resetModules();
-      vi.doMock("node:fs", async (original) => ({ ...(await original<typeof import("node:fs")>()), readFileSync: () => { if (body === null) throw new Error("ENOENT"); return body; } }));
+      vi.doMock("../decision-defaults.json", () => ({ default: body }));
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const mod = await import("../decision-defaults.ts");
       expect(mod.DECISION_DEFAULTS).toEqual({});
       expect(mod.decisionEngines("event_class")).toEqual({ default: "jev", allowed: ["jev", "claude:haiku", "codex:luna"], fallback: ["claude:haiku"] });
       expect(warn).toHaveBeenCalledTimes(1);
       warn.mockRestore();
-      vi.doUnmock("node:fs");
+      vi.doUnmock("../decision-defaults.json");
     }
   });
 });
