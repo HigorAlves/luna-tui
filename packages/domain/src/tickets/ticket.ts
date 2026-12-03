@@ -2,8 +2,8 @@
 // redacted of token-shaped strings and capped, the title is one line, and every list is bounded.
 import { type CanonicalTicket, TICKET_CAPS } from "@hardness/contracts";
 
-import type { GhIssue } from "@hardness/application/shared";
-import type { JiraIssue } from "@hardness/application/jira";
+import type { GhIssue } from "@domain/github/github-types.ts";
+import type { JiraIssue } from "@domain/jira/jira-types.ts";
 import { redact } from "@domain/shared/sanitize/redact.ts";
 import { siteName } from "@domain/shared/jira-site.ts";
 

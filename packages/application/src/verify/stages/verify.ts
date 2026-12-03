@@ -34,7 +34,8 @@ import { type ComplianceDeps, runCompliance } from "@application/review/stages/c
 import { type DocsDriftDeps, runDocsDrift } from "./docs-drift.ts";
 import { verifySteps } from "@hardness/domain/verify";
 import { type CheckStatus, tieToChecks } from "@hardness/domain/verify";
-import { type DetectedChecks, detectChecks } from "@hardness/domain/build";
+import { type DetectedChecks } from "@hardness/domain/build";
+import { detectChecksOnDisk } from "@application/shared/detect-disk.ts";
 import { noIdentityDetail } from "../env-broken.ts";
 import type { StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
 import type { Decide } from "./check-decide.ts";
@@ -208,7 +209,7 @@ function escalationOf(error: unknown): StageResult | null {
 }
 
 export function verifyRunner(deps: VerifyDeps): StageRunner {
-  const detect = deps.detect ?? detectChecks;
+  const detect = deps.detect ?? detectChecksOnDisk;
   const resolveIdentity = deps.gitIdentity ?? hostGitIdentity;
   const repoPolicy: NonNullable<VerifyDeps["policy"]> = deps.policy ?? (async () => ({ checks: null, services: {} }));
   const changed = deps.changedPaths ?? hostChangedPaths;

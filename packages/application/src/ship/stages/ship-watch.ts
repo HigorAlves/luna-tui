@@ -8,6 +8,7 @@ import type { EvidencePack } from "@hardness/contracts";
 
 import { headCommit as worktreeHead, originSlugOf } from "@hardness/adapters/git";
 import { packComplete, repairPack } from "@hardness/domain/evidence";
+import { pathExistsSync } from "@application/evidence/file-exists.ts";
 import { type PublishEvidence, publishAndReady } from "@application/evidence/evidence-publish.ts";
 import { messageOf } from "@application/shared/github.ts";
 import type { StageResult, StageRunner } from "@application/shared/ports.ts";
@@ -55,10 +56,10 @@ export function shipWatchRunner(deps: ShipDeps): StageRunner {
     }
     // What a script can fix is fixed before the stage fails on an incomplete pack.
     let shown = pack;
-    const complete = packComplete(pack, head);
+    const complete = packComplete(pack, head, pathExistsSync);
     if (!complete.ok) {
-      const fixed = repairPack(pack, complete.problems);
-      const after = packComplete(fixed.pack, head);
+      const fixed = repairPack(pack, complete.problems, pathExistsSync);
+      const after = packComplete(fixed.pack, head, pathExistsSync);
       if (fixed.unfixed.length > 0 || !after.ok) return { stop: { outcome: "fail", detail: { error: `the evidence pack is not complete: ${[...fixed.unfixed, ...after.problems].join("; ")}` } } };
       shown = fixed.pack;
     }

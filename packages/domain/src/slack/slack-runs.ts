@@ -2,7 +2,7 @@
 // reading mrkdwn. The plain text stays beside it. One pass over the text, bounded in pieces; a mark that closes nothing is text. Pure.
 import type { SlackRun } from "@hardness/contracts";
 
-import type { NameResolver } from "@hardness/adapters/slack";
+import type { NameResolver } from "./slack-types.ts";
 
 type Style = NonNullable<SlackRun["style"]>[number];
 

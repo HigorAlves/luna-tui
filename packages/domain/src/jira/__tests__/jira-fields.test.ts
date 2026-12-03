@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { JiraField } from "@hardness/application/jira";
+import type { JiraField } from "../jira-types.ts";
 import { screenFields } from "../jira-fields.ts";
 
 const field = (id: string, over: Partial<JiraField> = {}): JiraField => ({ id, name: id, required: false, hasDefault: false, type: "string", items: null, custom: null, allowed: null, ...over });

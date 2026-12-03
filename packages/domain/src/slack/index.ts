@@ -12,3 +12,4 @@ export * from "./slack-rules.ts";
 export * from "./slack-runs.ts";
 export * from "./slack-settings-rules.ts";
 export * from "./slack-text.ts";
+export * from "./slack-types.ts";

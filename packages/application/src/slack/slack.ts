@@ -1,3 +1,6 @@
+
+import type { RawMessage } from "@hardness/domain/slack";
+export type { RawMessage } from "@hardness/domain/slack";
 // The Slack port: everything the inbox asks Slack, as typed calls over your user token. The
 // Web API adapter implements it; tests pass a fake. Every method throws a `SlackError` with
 // Slack's own `error` string when a call fails; the poller reports it and backs off on a
@@ -55,22 +58,6 @@ export interface Conversation {
   external?: boolean;
 }
 
-/** One message of `conversations.history` / `conversations.replies`. */
-export interface RawMessage {
-  ts: string;
-  user: string | null;
-  botId: string | null;
-  text: string;
-  subtype: string | null;
-  threadTs: string | null;
-  replyCount: number;
-  /** The ts of the latest reply, when Slack says. */
-  latestReply: string | null;
-  /** Files shared with the message, as references: never content, never an address the machine opens. */
-  files?: { id: string; name: string; kind: string }[];
-  /** The ts of the latest edit; null or absent when never edited. */
-  editedTs?: string | null;
-}
 
 export interface Usergroup {
   /** The team id, in a listing of several workspaces. */

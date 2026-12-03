@@ -2,8 +2,8 @@
 // merged, computed from GitHub's facts and written as one page. Pure: no I/O, so every rule is unit tested.
 import type { ChangeExceptionKind } from "@hardness/contracts";
 
-import type { Check, MergedPr, RuleBypass } from "@hardness/application/shared";
-import type { VulnRow } from "@hardness/application/compliance";
+import type { Check, MergedPr, RuleBypass } from "@domain/github/github-types.ts";
+import type { VulnRow } from "./vulns-types.ts";
 import { FAILED_CHECK_STATES, PENDING_CHECK_STATES } from "@domain/verify/check-states.ts";
 
 /** One merged PR as an auditor reads it: the facts, and the exceptions they add up to. */

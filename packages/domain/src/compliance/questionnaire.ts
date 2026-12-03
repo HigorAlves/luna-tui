@@ -4,7 +4,7 @@
 import type { QuestionnaireAnswer } from "@hardness/contracts";
 import { createHash } from "node:crypto";
 
-import type { WikiPage } from "@hardness/application/compliance";
+import type { WikiPage } from "./wiki-types.ts";
 
 export const BANK_DIR = "Compliance/Answers/";
 

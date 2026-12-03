@@ -1,7 +1,7 @@
 import { MESSAGE_CAPS } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import type { RawMessage } from "@hardness/application/slack";
+import type { RawMessage } from "../slack-types.ts";
 import { applyEdit, canonicalMessageOf, emptyConversation, foldMessage, latestText } from "../conversation.ts";
 
 const raw = (over: Partial<RawMessage> = {}): RawMessage => ({ ts: "1700000100.000200", user: "U2", botId: null, text: "hi", subtype: null, threadTs: "1700000000.000100", replyCount: 0, latestReply: null, ...over });

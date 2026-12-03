@@ -19,6 +19,7 @@ import { type TruthSink, e2eCompareTruth } from "@application/agents/decision-tr
 import { emptyCursor, loadCursor, saveCursor } from "@application/ship/ship-cursor.ts";
 import { isSelf, readSelf, selfOf } from "@hardness/domain/shared";
 import { packComplete, repairPack } from "@hardness/domain/evidence";
+import { pathExistsSync } from "./file-exists.ts";
 import { MAX_MEDIA_BYTES } from "./evidence-store.ts";
 import { type GitHub, GitHubError, NoAccountError, RepositoryMovedError } from "@application/shared/github.ts";
 
@@ -229,10 +230,10 @@ export type Ready =
 export async function publishAndReady(deps: ReadyDeps, input: { task: { id: string; repoPath: string | null }; slug: string; number: number; headSha: string; draft: boolean; pack: EvidencePack; approved: boolean }): Promise<Ready> {
   const { task, slug, number, headSha, draft, approved } = input;
   let pack = input.pack;
-  const checked = packComplete(pack, headSha, deps.exists);
+  const checked = packComplete(pack, headSha, deps.exists ?? pathExistsSync);
   if (!checked.ok) {
-    const fixed = repairPack(pack, checked.problems, deps.exists);
-    const after = packComplete(fixed.pack, headSha, deps.exists);
+    const fixed = repairPack(pack, checked.problems, deps.exists ?? pathExistsSync);
+    const after = packComplete(fixed.pack, headSha, deps.exists ?? pathExistsSync);
     if (fixed.unfixed.length > 0 || !after.ok) return { published: false, reason: `the pack is not complete: ${[...fixed.unfixed, ...after.problems].join("; ")}`, pack: input.pack };
     pack = fixed.pack;
   }

@@ -4,6 +4,9 @@
 
 import { webHost } from "@hardness/domain/compliance";
 
+import type { DdIncident, DdMonitorGroup } from "@hardness/domain/compliance";
+export type { DdIncident, DdMonitorGroup } from "@hardness/domain/compliance";
+
 export class DatadogError extends Error {
   constructor(message: string, readonly status: number | null = null) {
     super(message);
@@ -22,30 +25,7 @@ export class DatadogAuthError extends DatadogError {
 /** A list that may have stopped at the adapter's page cap: `incomplete` then says "more exist than you got". */
 export type Listing<T> = T[] & { incomplete?: boolean };
 
-export interface DdIncident {
-  id: string;
-  publicId: number;
-  title: string;
-  /** `active` | `stable` | `resolved` … */
-  state: string;
-  /** `SEV-1` … `SEV-5`, `UNKNOWN`. */
-  severity: string | null;
-  customerImpacted: boolean;
-  created: string;
-  modified: string;
-}
 
-export interface DdMonitorGroup {
-  monitorId: number;
-  monitorName: string;
-  /** `service:api,env:prod`, or `*` for a monitor without groups. */
-  group: string;
-  /** `Alert` | `Warn` | `No Data`. */
-  status: string;
-  /** The monitor's priority, 1 (highest) to 5, or null. */
-  priority: number | null;
-  lastTriggered: string | null;
-}
 
 export interface DdErrorTrackingIssue {
   id: string;

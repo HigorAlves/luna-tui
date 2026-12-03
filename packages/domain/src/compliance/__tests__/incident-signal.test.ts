@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { DdIncident, DdMonitorGroup } from "@hardness/application/compliance";
-import type { SentryIssue } from "@hardness/application/compliance";
+import type { DdIncident, DdMonitorGroup } from "../datadog-types.ts";
+import type { SentryIssue } from "../sentry-types.ts";
 import { fromDatadogIncident, fromDatadogMonitor, fromSentryIssue } from "../incident-signal.ts";
 
 const webUrl = (path: string) => `https://app.datadoghq.eu/${path}`;

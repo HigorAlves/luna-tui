@@ -1,8 +1,8 @@
 // One shape for "something may be an incident", whichever tool saw it. The mappers read only a port's typed
 // fields, never a payload or a stack trace, and the summary stays short: it is what a model is shown later.
 
-import type { DdIncident, DdMonitorGroup } from "@hardness/application/compliance";
-import type { SentryIssue } from "@hardness/application/compliance";
+import type { DdIncident, DdMonitorGroup } from "./datadog-types.ts";
+import type { SentryIssue } from "./sentry-types.ts";
 
 export type IncidentSource = "datadog" | "sentry" | "slack" | "jira";
 export type IncidentSeverity = "critical" | "high" | "medium" | "low" | "unknown";

@@ -42,7 +42,8 @@ import type { RunSlots } from "../run-slots.ts";
 import { SLOT_LEASE_MS, slotMailbox } from "./run-slot-mailbox.ts";
 import { trustOf, untrustedNote } from "@hardness/domain/shared";
 import { envBrokenDetail } from "@application/verify/env-broken.ts";
-import { type DetectedChecks, detectChecks } from "@hardness/domain/build";
+import { type DetectedChecks } from "@hardness/domain/build";
+import { detectChecksOnDisk } from "@application/shared/detect-disk.ts";
 import { PROTECTED_BRANCHES, branchLinkOf } from "@hardness/domain/jira";
 import { lockedFilesRemoved, lockedFilesTouched } from "@hardness/domain/shared";
 import { type ScopeIssue, scopeIssues } from "@hardness/domain/build";
@@ -1215,7 +1216,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       // originals back, run the project's test command, then restore the agent's versions.
       // A deleted or renamed-away test file has nothing to replay and stays a hard fail.
       const removed = lockedFilesRemoved(nameStatus).filter((path) => repoTests.has(path));
-      const found = removed.length === 0 ? await (deps.detect ?? detectChecks)(workspace.path) : null;
+      const found = removed.length === 0 ? await (deps.detect ?? detectChecksOnDisk)(workspace.path) : null;
       if (found?.test) {
         await restoreFiles(workspace.path, inputCommit, locked);
         const [cmd, ...args] = found.test;

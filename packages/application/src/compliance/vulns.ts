@@ -6,6 +6,8 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import type { VulnRow } from "@hardness/domain/compliance";
+export type { VulnRow };
 import { VulnLane, VulnTriageAnswer, type VulnTriageContext } from "@hardness/contracts";
 import { z } from "zod";
 
@@ -29,16 +31,6 @@ type Entry = z.infer<typeof Entry>;
 const State = z.object({ schema: z.literal(1), alerts: z.record(z.string(), Entry) });
 type State = z.infer<typeof State>;
 
-/** One row of `GET /compliance/vulns`. */
-export interface VulnRow {
-  repo: string;
-  key: string;
-  severity: Entry["severity"];
-  lane: Entry["lane"];
-  deadline: string;
-  cardId: string;
-  overdue: boolean;
-}
 
 /** An alert of either source, in the pack's shape. */
 type Alert = { key: string; context: VulnTriageContext["alert"] };

@@ -9,6 +9,7 @@ import { mkdir, readdir, stat } from "node:fs/promises";
 import { extname, join, relative, resolve, sep } from "node:path";
 
 import { assembleEvidencePack, packComplete, repairPack } from "@hardness/domain/evidence";
+import { pathExistsSync } from "../file-exists.ts";
 import { type CheckOutput, checksExcerpt, terminalCapture } from "@hardness/domain/evidence";
 import { parseNote } from "@hardness/domain/evidence";
 import { pairsPublished, parityPublishRule } from "@hardness/domain/e2e";
@@ -608,8 +609,8 @@ export function evidenceStage(deps: EvidenceStageDeps): StageRunner {
     });
     const assembled: EvidencePack = { ...assembledBase, source };
     // What a script can fix is fixed before the pack is kept (a commit that is not the head is never repaired: this pack's is).
-    const checked = packComplete(assembled, commitSha);
-    const pack = checked.ok ? assembled : repairPack(assembled, checked.problems).pack;
+    const checked = packComplete(assembled, commitSha, pathExistsSync);
+    const pack = checked.ok ? assembled : repairPack(assembled, checked.problems, pathExistsSync).pack;
     const classified = (await deps.latestFinish(task.id, "verifying").catch(() => null))?.detail?.classified;
     const findingRecords = (Array.isArray(classified) ? classified : []).flatMap((row) => (typeof row?.recordId === "string" ? [row.recordId as string] : []));
     await store.writePack(task.id, commitSha, pack);

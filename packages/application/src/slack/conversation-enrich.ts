@@ -8,8 +8,9 @@ import { type Candidate, similar } from "@hardness/domain/shared";
 import { maskPii } from "@hardness/domain/shared";
 import type { SlackItemRow } from "@hardness/domain/slack";
 import type { UserInfo } from "./slack.ts";
+import type { ShortlistEntry, TicketMark } from "@hardness/domain/slack";
+export type { ShortlistEntry, TicketMark };
 
-export type TicketMark = { kind: "jira" | "github"; key: string };
 
 export interface EnrichDeps {
   userInfo(id: string): Promise<UserInfo>;
@@ -23,15 +24,6 @@ export interface EnrichDeps {
   claimedBy(channel: string, workspace: string | null): string | null;
 }
 
-export interface ShortlistEntry {
-  slot: number;
-  id: string;
-  kind: "open" | "closed" | "backlog";
-  /** Where a ticket-sourced card came from; null for a card the channel could see anyway. The board says so before the tap. */
-  otherSource: TicketMark | null;
-  /** Flattened, masked and capped: what the board shows for the slot. */
-  title: string;
-}
 
 export interface Enriched {
   context: ConversationContext;

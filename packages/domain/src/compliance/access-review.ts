@@ -1,7 +1,7 @@
 // The quarterly access review of a GitHub org: a snapshot of who can do what, the flags a person should look at, and
 // what changed since the last review they signed. Pure: no I/O, so every rule is unit tested. The page is computed
 // here; a model's suggestions are added to it as marked text and are never the record.
-import type { RepoPermission, RulesetBypassActor } from "@hardness/application/shared";
+import type { RepoPermission, RulesetBypassActor } from "@domain/github/github-types.ts";
 
 export interface AccessSnapshot {
   org: string;

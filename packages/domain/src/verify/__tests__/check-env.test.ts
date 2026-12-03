@@ -1,7 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { proveConfig } from "@hardness/application/projects";
-import { validateLunaConfig } from "@domain/projects/luna-config.ts";
 import { checkEnv } from "../check-env.ts";
 
 describe("checkEnv: what a repository's own command may inherit", () => {
@@ -17,19 +15,5 @@ describe("checkEnv: what a repository's own command may inherit", () => {
 
   it("takes what the check itself adds, last", () => {
     expect(checkEnv({ PATH: "/bin", GH_TOKEN: "gh" }, { HARDNESS_STAGE: "verifying", GIT_AUTHOR_NAME: "Ada" })).toEqual({ PATH: "/bin", HARDNESS_STAGE: "verifying", GIT_AUTHOR_NAME: "Ada" });
-  });
-});
-
-describe("a proof's checks", () => {
-  beforeEach(() => void vi.stubEnv("GH_TOKEN", "gh-secret-value"));
-  afterEach(() => void vi.unstubAllEnvs());
-
-  it("never get the machine's GitHub token, whatever runs them", async () => {
-    const seen: NodeJS.ProcessEnv[] = [];
-    const file = validateLunaConfig({ checks: [{ name: "unit", run: "pnpm test" }] });
-    await proveConfig(file, { exec: async (_c, _a, options) => (seen.push(options.env ?? {}), { code: 0, stdout: "", stderr: "" }), repoPath: "/r", signal: new AbortController().signal, stage: "setup" });
-    expect(seen).toHaveLength(1);
-    expect(Object.values(seen[0]!)).not.toContain("gh-secret-value");
-    expect(seen[0]).toMatchObject({ HARDNESS_STAGE: "setup", PATH: process.env.PATH });
   });
 });

@@ -1,7 +1,7 @@
 // The conversation machine's pure part: a raw chat message becomes the canonical one.
 import { type CanonicalMessage, type ChannelKind, type Conversation, MESSAGE_CAPS } from "@hardness/contracts";
 
-import type { RawMessage } from "@hardness/application/slack";
+import type { RawMessage } from "./slack-types.ts";
 import { screen } from "@domain/shared/secrets-check.ts";
 
 export interface MessageContext {

@@ -1,3 +1,6 @@
+
+import type { SentryIssue } from "@hardness/domain/compliance";
+export type { SentryIssue } from "@hardness/domain/compliance";
 // The Sentry port: what incident detection asks Sentry, as one typed call over an auth token. The REST
 // adapter implements it; tests pass a fake. The call throws a `SentryError` when it fails; a caller backs off on a 429.
 
@@ -19,25 +22,6 @@ export class SentryAuthError extends SentryError {
 /** A list that may have stopped at the adapter's page cap: `incomplete` then says "more exist than you got". */
 export type Listing<T> = T[] & { incomplete?: boolean };
 
-export interface SentryIssue {
-  id: string;
-  /** `API-GATEWAY-3F`. */
-  shortId: string;
-  title: string;
-  culprit: string;
-  /** `fatal` | `error` | `warning` | `info` | `debug` … */
-  level: string;
-  /** `unresolved` | `resolved` | `ignored` … */
-  status: string;
-  /** Events seen. */
-  count: number;
-  userCount: number;
-  firstSeen: string;
-  lastSeen: string;
-  permalink: string;
-  /** The project's slug. */
-  project: string;
-}
 
 export interface Sentry {
   /** Unresolved issues of the organization (and its configured projects) first seen at or after `since` (ISO), or escalating, active up to now. */

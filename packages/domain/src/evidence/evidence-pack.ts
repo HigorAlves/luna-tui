@@ -2,7 +2,6 @@
 // left (the record, the plan, the browser run's manifest, Verify's findings, Build's out-of-map files).
 // Pure: the caller reads the files and says what time it is.
 import type { BuildReport, EvidencePack, Finding, Risk, ScenarioLayer, TriageRecord, VerifyReport } from "@hardness/contracts";
-import { existsSync } from "node:fs";
 
 export interface EvidencePackInput {
   task: { title: string; description: string };
@@ -110,8 +109,8 @@ export function assembleEvidencePack(input: EvidencePackInput): EvidencePack {
   };
 }
 
-/** Whether a pack may be published: every section there, its commit the PR's head, its media where it says. A local path is checked with `exists`. */
-export function packComplete(pack: EvidencePack, headSha: string, exists: (path: string) => boolean = existsSync): { ok: boolean; problems: string[] } {
+/** Whether a pack may be published: every section there, its commit the PR's head, its media where it says. A local path is checked with `exists` (the application's `fileExists` reads the disk). */
+export function packComplete(pack: EvidencePack, headSha: string, exists: (path: string) => boolean): { ok: boolean; problems: string[] } {
   const problems: string[] = [];
   if (pack.summary.trim() === "") problems.push("the summary is empty");
   else if (wordCount(pack.summary) > SUMMARY_MAX_WORDS) problems.push(`the summary is over ${SUMMARY_MAX_WORDS} words`);
@@ -128,7 +127,7 @@ export function packComplete(pack: EvidencePack, headSha: string, exists: (path:
 
 /** Fixes what a script can in a pack `packComplete` found wanting, and notes each repair on the pack. Pure. `unfixed` is what it cannot fix: a commit that is not the head is the
  *  pack's staleness, never repaired here. */
-export function repairPack(pack: EvidencePack, problems: readonly string[], exists: (path: string) => boolean = existsSync): { pack: EvidencePack; unfixed: string[] } {
+export function repairPack(pack: EvidencePack, problems: readonly string[], exists: (path: string) => boolean): { pack: EvidencePack; unfixed: string[] } {
   if (problems.length === 0) return { pack, unfixed: [] };
   const repairs: string[] = [];
   const unfixed: string[] = [];

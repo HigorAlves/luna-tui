@@ -1,8 +1,8 @@
 import { TICKET_CAPS } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import type { GhIssue } from "@hardness/application/shared";
-import type { JiraIssue } from "@hardness/application/jira";
+import type { GhIssue } from "@domain/github/github-types.ts";
+import type { JiraIssue } from "@domain/jira/jira-types.ts";
 import { canonicalTicketOf } from "../ticket.ts";
 
 const jiraIssue = (over: Partial<JiraIssue> = {}): JiraIssue => ({

@@ -1,6 +1,6 @@
 // The fields set with a transition, against the screen it opens: each value in the shape Jira takes for the field's type, and
 // what is wrong with it said before anything is sent. A rich text stays markdown here (`{ markdown }`); the adapter makes it ADF. Pure.
-import type { JiraField } from "@hardness/application/jira";
+import type { JiraField } from "./jira-types.ts";
 
 export interface ScreenFields {
   values: Record<string, unknown>;

@@ -1,7 +1,4 @@
 // Finds the project's own test, lint and type-check commands in a worktree.
-import { readFile as read } from "node:fs/promises";
-import { join } from "node:path";
-
 export type Manager = "pnpm" | "npm" | "yarn" | "go" | "python" | "make" | "cargo";
 export type Argv = string[];
 
@@ -12,24 +9,15 @@ export interface DetectedChecks {
   manager: Manager | null;
 }
 
-/** File access relative to the worktree; injected so detection is testable over a file map. */
+/** File access relative to the worktree; injected (the application's `detectChecksOnDisk` reads the disk). */
 export interface DetectFs {
   readFile(name: string): Promise<string | null>;
   exists(name: string): Promise<boolean>;
 }
 
-export const diskFs = (root: string): DetectFs => ({
-  readFile: (name) => read(join(root, name), "utf8").catch(() => null),
-  exists: (name) =>
-    read(join(root, name)).then(
-      () => true,
-      () => false,
-    ),
-});
-
 const TYPECHECK_SCRIPTS = ["typecheck", "type-check", "tsc"];
 
-export async function detectChecks(worktreePath: string, fs: DetectFs = diskFs(worktreePath)): Promise<DetectedChecks> {
+export async function detectChecks(worktreePath: string, fs: DetectFs): Promise<DetectedChecks> {
   const pkgText = await fs.readFile("package.json");
   if (pkgText !== null) {
     let scripts: Record<string, unknown> = {};

@@ -5,3 +5,4 @@ export * from "./stages/design-bridge.ts";
 export * from "./stages/design-parity.ts";
 export * from "./stages/design-run.ts";
 export * from "./stages/e2e.ts";
+export * from "./bounded-artifacts.ts";

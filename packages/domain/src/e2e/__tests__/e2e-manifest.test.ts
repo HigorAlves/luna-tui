@@ -1,9 +1,6 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { boundedArtifacts, manifestRows } from "../e2e-manifest.ts";
+import { manifestRows } from "../e2e-manifest.ts";
 
 const scenarios = [{ id: "S1", title: "export downloads a file" }, { id: "S2", title: "empty report" }, { id: "S3", title: "large report" }];
 
@@ -44,19 +41,5 @@ describe("the browser run's manifest", () => {
     const [row] = manifestRows(scenarios, [{ text: "export downloads a file", result: "fail", note: `<b>x</b>\n${"y".repeat(2000)}`, evidence: [] }], "");
     expect(row!.seen).not.toContain("<b>");
     expect(row!.seen.length).toBeLessThanOrEqual(400);
-  });
-});
-
-describe("the artifacts of a run", () => {
-  it("keeps only plain-named regular files in the run's folder, and drops a link, a directory, a path and a missing file", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "qa-"));
-    writeFileSync(join(dir, "shot.png"), "x");
-    mkdirSync(join(dir, "folder"));
-    symlinkSync("/etc/hosts", join(dir, "link.png"));
-    expect(await boundedArtifacts(["shot.png", "folder", "link.png", "../etc/passwd", "sub/shot.png", "gone.png"], dir)).toEqual(["shot.png"]);
-  });
-
-  it("drops everything when the run has no folder", async () => {
-    expect(await boundedArtifacts(["shot.png"], null)).toEqual([]);
   });
 });

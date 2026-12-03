@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Check, MergedPr } from "@hardness/application/shared";
+import type { Check, MergedPr } from "@domain/github/github-types.ts";
 import { type ChangeRecord, changeRecord, evidencePage, evidencePath } from "../change-evidence.ts";
 
 const pr = (over: Partial<MergedPr> = {}): MergedPr => ({

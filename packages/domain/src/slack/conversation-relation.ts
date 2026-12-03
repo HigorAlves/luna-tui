@@ -2,7 +2,7 @@
 // the model names a number, the machine holds the ids. Pure.
 import type { ConversationRelationType } from "@hardness/contracts";
 
-import type { ShortlistEntry } from "@hardness/application/slack";
+import type { ShortlistEntry } from "./slack-types.ts";
 
 export interface RelationAnswers {
   related: { choice: string; confidence: number };
