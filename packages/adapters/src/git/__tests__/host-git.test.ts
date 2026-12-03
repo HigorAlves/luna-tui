@@ -23,8 +23,8 @@ describe("host-side git on a workspace", () => {
     for (const option of ["core.hooksPath=/dev/null", "core.fsmonitor=", "diff.external=", "submodule.recurse=false", "protocol.ext.allow=never", "--no-optional-locks", "--no-replace-objects"]) expect(args).toContain(option);
   });
 
-  /** The forms a git call may take with no exemption: on a workspace, pinned to the machine's repository (`at`, or a git port's `.at`, or the card repository's git dir named outright); on the user's own repository, by its path. */
-  const PINNED = [/\.\.\.(?:[A-Za-z_]+\.)*at\(/, /\.\.\.inMachine\(/, /"--git-dir=/, /"-C", (?:repoPath|repo|row\.repo_path|task\.repoPath)\b/];
+  /** The forms a git call may take with no exemption: on a workspace, pinned to the machine's repository (`at`, or the git port's `at` under the names it is passed as: `git`, `host`, `deps.git`, `input.git`; or the card repository's git dir named outright); on the user's own repository, by its path. */
+  const PINNED = [/\.\.\.(?:(?:deps|input)\.)?(?:git|host)\.at\(/, /\.\.\.at\(/, /\.\.\.inMachine\(/, /"--git-dir=/, /"-C", (?:repoPath|repo|row\.repo_path|task\.repoPath)\b/];
 
   /**
    * The only calls that are neither: a fixed list of file and function pairs, each with why. Nothing else is exempt, and a comment never is.
