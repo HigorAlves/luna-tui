@@ -112,6 +112,34 @@ describe("scopeFacts", () => {
   });
 });
 
+describe("scope todos with HACK", () => {
+  const todosOf = (...lines: string[]) =>
+    scopeFacts({ ...none, nameStatus: "M\tsrc/a.ts", addedLines: lines.map((line) => ({ path: "src/a.ts", line })) });
+
+  // @scenario:S1
+  it("lists an added HACK line as work left undone in scope", () => {
+    expect(todosOf(" // HACK: x").todos).toEqual(["src/a.ts: // HACK: x"]);
+  });
+
+  // @scenario:S6
+  it("lists an added HACK line and reports it as a nit of kind todo", () => {
+    const facts = todosOf(" // HACK: x");
+    expect(facts.todos).toEqual(["src/a.ts: // HACK: x"]);
+    const issue = scopeIssues(facts, []).find((i) => i.kind === "todo");
+    expect(issue).toMatchObject({ severity: "nit", kind: "todo", text: "TODO left in place: src/a.ts: // HACK: x" });
+  });
+
+  // @scenario:S7
+  it("does not list a lowercase hack line", () => {
+    expect(todosOf("  hack", "  // HACK").todos).toEqual(["src/a.ts: // HACK"]);
+  });
+
+  // @scenario:S11
+  it("still lists XXX and not lowercase todo", () => {
+    expect(todosOf("  // todo", "  // XXX", "  // TODO", "  // FIXME", "  // HACK").todos).toEqual(["src/a.ts: // XXX", "src/a.ts: // TODO", "src/a.ts: // FIXME", "src/a.ts: // HACK"]);
+  });
+});
+
 describe("secret patterns", () => {
   it("knows the common token shapes and key files, and masks every match", () => {
     // Built at runtime so no token-shaped literal sits in the repository (GitHub's push protection reads test files too).

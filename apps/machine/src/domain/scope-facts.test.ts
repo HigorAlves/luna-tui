@@ -35,6 +35,37 @@ describe("scopeFacts", () => {
     expect(scopeFacts(file("src/a.ts", ["-  // TODO: later"]))).toEqual({});
   });
 
+  // @scenario:S1
+  it("flags an added HACK line as work left undone in scope-facts", () => {
+    expect(scopeFacts(file("src/a.ts", ["+  // HACK: x"]))).toEqual({ no_todo: false });
+  });
+
+  // @scenario:S2
+  it("returns exactly no_todo false for an added HACK line", () => {
+    expect(scopeFacts(file("src/a.ts", ["+  // HACK: tidy later"]))).toEqual({ no_todo: false });
+  });
+
+  // @scenario:S4
+  it("ignores an added lowercase hack line", () => {
+    expect(scopeFacts(file("src/a.ts", ["+  // HACK"]))).toEqual({ no_todo: false });
+    expect(scopeFacts(file("src/a.ts", ["+  // hack"]))).toEqual({});
+  });
+
+  // @scenario:S5
+  it("ignores an added HACKS line", () => {
+    expect(scopeFacts(file("src/a.ts", ["+  HACK"]))).toEqual({ no_todo: false });
+    expect(scopeFacts(file("src/a.ts", ["+  HACKS"]))).toEqual({});
+  });
+
+  // @scenario:S11
+  it("still matches TODO, FIXME and XXX and not lowercase todo", () => {
+    expect(scopeFacts(file("src/a.ts", ["+  // HACK x"]))).toEqual({ no_todo: false });
+    expect(scopeFacts(file("src/a.ts", ["+  // TODO x"]))).toEqual({ no_todo: false });
+    expect(scopeFacts(file("src/a.ts", ["+  // FIXME x"]))).toEqual({ no_todo: false });
+    expect(scopeFacts(file("src/a.ts", ["+  // XXX x"]))).toEqual({ no_todo: false });
+    expect(scopeFacts(file("src/a.ts", ["+  // todo x"]))).toEqual({});
+  });
+
   it("answers no_secret_or_pii false only in the negative: an added line the redactor matches", () => {
     expect(scopeFacts(file("src/a.ts", [`+  const t = "${token}";`]))).toEqual({ no_secret_or_pii: false });
     expect(scopeFacts(file("src/a.ts", ['+  const t = "nothing here";']))).toEqual({});
