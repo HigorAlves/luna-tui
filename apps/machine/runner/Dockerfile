@@ -24,10 +24,6 @@ COPY apps/factory apps/factory
 RUN corepack pnpm --filter "@hardness/factory..." run build \
  && cd apps/factory && node --conditions=development src/runtimes/eve/build.ts \
  && rm -rf /root/.cache
-# contracts reads decision-defaults.json beside its own module with new URL(), which a bundle does not carry: put it beside
-# the bundle and each built eve server's chunks. (Clears when contracts imports it as JSON and tsdown bundles it.)
-RUN cp /opt/luna/factory-src/packages/contracts/src/decisions/decision-defaults.json apps/factory/dist/ \
- && for d in apps/factory/.eve-agents/*/.output/server/_chunks; do cp apps/factory/dist/decision-defaults.json "$d"/; done
 
 FROM node:24-slim
 
