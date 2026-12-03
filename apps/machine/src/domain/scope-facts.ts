@@ -9,7 +9,7 @@ export type ScopeFacts = Partial<Record<"no_new_dependency" | "no_test_removed" 
 const MANIFEST = /(^|\/)(package\.json|pnpm-lock\.yaml|package-lock\.json|yarn\.lock|Cargo\.toml|Cargo\.lock|go\.mod|go\.sum|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|Gemfile|Gemfile\.lock|composer\.json|composer\.lock)$/;
 const TEST_FILE = /(\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)(tests?|__tests__)\/|_test\.(go|py)$|(^|\/)test_[^/]*\.py$)/;
 const TEST_CASE = /^\s*(it|test|describe)(\.\w+)?\s*\(|^\s*func Test\w+\(|^\s*def test_\w+\(|^\s*#\[test\]/;
-const TODO = /\b(TODO|FIXME|XXX)\b/;
+const TODO = /\b(TODO|FIXME|XXX|HACK)\b/;
 /** A line that declares a dependency: a quoted name with a version, a lockfile entry, a Cargo or go.mod line. */
 const DEPENDENCY_LINE = /^\s*("[^"]+"\s*:\s*"[^"]*"|[\w@/.-]+@[\w.^~<>=*-]+:?|[\w-]+\s*=\s*("[^"]*"|\{)|require\s|[\w./-]+\s+v?\d+\.\d+|[\w.-]+(==|>=|~=)[\w.]+)/;
 
