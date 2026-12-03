@@ -4,11 +4,7 @@
 import { constants } from "node:fs";
 import { type FileHandle, lstat, open, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
-
-export interface OpenedFile {
-  handle: FileHandle;
-  size: number;
-}
+import { type OpenedFile } from "@hardness/application/shared";
 
 const isInside = (root: string, path: string): boolean => {
   const inner = relative(root, path);

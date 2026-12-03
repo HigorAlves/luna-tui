@@ -14,7 +14,7 @@ import { z } from "zod";
 import { safe as safeLine } from "@hardness/domain/shared";
 
 import { Timeline, checkTimeline } from "@hardness/domain/shared";
-import type { SandboxResult, SandboxRun, SandboxSize } from "@hardness/adapters/docker";
+import type { SandboxResult, SandboxRun, SandboxSize } from "@application/shared/ports/sandbox.ts";
 import { type Trust, trustOf } from "@hardness/domain/shared";
 import { headCommit as worktreeHead, resetWorktree } from "@hardness/adapters/git";
 import { copyRegularFile, readRegularFile } from "@hardness/adapters/fs";

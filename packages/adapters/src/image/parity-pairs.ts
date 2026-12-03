@@ -4,6 +4,7 @@ import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 
 import { readRegularBytes } from "@adapters/fs/bounded.ts";
+import { type PairResult } from "@hardness/application/shared";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_WIDTH = 4000;
@@ -13,15 +14,6 @@ const MAX_PIXELS = 16_000_000;
 const GAP = 16;
 const NAME = /^[A-Za-z0-9_-]{1,80}$/;
 const MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-export interface PairResult {
-  /** The frame | build (| diff) composite, or null when an input could not be read. */
-  pair: string | null;
-  diff: string | null;
-  /** Changed pixels over all pixels; null when the sizes differ or there is no pair. */
-  diffRatio: number | null;
-  note?: string;
-}
 
 const none = (note: string): PairResult => ({ pair: null, diff: null, diffRatio: null, note });
 

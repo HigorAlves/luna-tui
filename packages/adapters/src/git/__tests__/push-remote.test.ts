@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
 
 import { pushBranch, pushCheckpoint, pushFailure } from "@hardness/application/ship";
 import { exec } from "@adapters/process/exec.ts";
-import { HOST_GIT } from "../worktree.ts";
+import { HOST_GIT } from "@hardness/domain/shared";
 import { copiedSettings } from "../clone.ts";
 import { at, machineGitDir } from "../machine-repo.ts";
 import { pushRemote } from "../push-remote.ts";

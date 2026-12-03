@@ -7,7 +7,8 @@ import { join } from "node:path";
 
 import type { ImageDocker } from "@hardness/application/sandbox";
 import { toolchainProbe, toolchainWarnings } from "@hardness/domain/sandbox";
-import { type ExecResult, exec as hostExec } from "@adapters/process/exec.ts";
+import { exec as hostExec } from "@adapters/process/exec.ts";
+import { type ExecResult } from "@hardness/application/shared";
 
 type Run = (command: string, args: string[], options?: { timeoutMs?: number; signal?: AbortSignal }) => Promise<ExecResult>;
 

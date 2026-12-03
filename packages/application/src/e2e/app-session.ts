@@ -2,15 +2,18 @@
 // repository's services beside it, the seed run first, and the app only counted ready when the configured path answers from inside its container.
 // The browser run's own network (the `agent` list) joins the app's; the app never gets the agent's proxy or the engine's host, and no port is
 // published on the host. What the app and the seed print is untrusted: flattened, capped and redacted before it is in a reason.
-import { cacheVolumeFor, hostUser, makeSecretFolder, type SandboxExec, SecretsMissingError, serviceHardeningOf } from "@hardness/adapters/docker";
-import { APP_ALIAS, appArgs, probeArgs } from "@hardness/adapters/docker";
-import type { BlockedRow, CardNetwork, openCardNetwork, openPlainNetwork } from "@hardness/adapters/docker";
-import { RuntimeUnavailableError } from "@hardness/adapters/docker";
-import { SeccompUnavailableError } from "@hardness/adapters/docker";
+import { cacheVolumeFor, hostUser, makeSecretFolder, serviceHardeningOf } from "@hardness/adapters/docker";
+import { type SandboxExec, SecretsMissingError } from "@application/shared/ports/sandbox.ts";
+import { appArgs, probeArgs } from "@hardness/adapters/docker";
+import { APP_ALIAS } from "@hardness/domain/e2e";
+import type { openCardNetwork, openPlainNetwork } from "@hardness/adapters/docker";
+import type { BlockedRow, CardNetwork } from "@application/shared/ports/sandbox.ts";
+import { RuntimeUnavailableError } from "@application/shared/ports/sandbox.ts";
+import { SeccompUnavailableError } from "@application/shared/ports/sandbox.ts";
 import type { startServices } from "@hardness/adapters/docker";
 import type { Trust } from "@hardness/domain/shared";
 import { envBrokenDetail } from "@application/verify/env-broken.ts";
-import type { ExecResult } from "@hardness/adapters/process";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import { safe } from "@hardness/domain/shared";
 import { hostRedactor, secretRedactor } from "@hardness/domain/shared";
 import type { Policy } from "@hardness/domain/projects";

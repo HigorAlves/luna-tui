@@ -1,14 +1,7 @@
 // A policy that names another container runtime (`runtime.untrusted: runsc`, gVisor) needs the daemon to have it: `docker run --runtime x` on a
 // daemon without it fails each stage with a message about docker. The machine asks once and escalates the card as env_broken.
-import type { ExecResult } from "@adapters/process/exec.ts";
-
-/** The daemon does not list the runtime the machine policy names. */
-export class RuntimeUnavailableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "RuntimeUnavailableError";
-  }
-}
+import type { ExecResult } from "@hardness/application/shared";
+import { RuntimeUnavailableError } from "@hardness/application/shared";
 
 type Exec = (command: string, args: string[]) => Promise<ExecResult>;
 

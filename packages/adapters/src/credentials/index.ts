@@ -4,12 +4,13 @@ import { type CredentialOwner, type EngineId, credentialOwner } from "@hardness/
 
 import { claudeCredentials } from "./claude.ts";
 import { codexCredentials } from "./codex.ts";
-import type { Availability, CredentialLoader, CredentialOptions, PrepareWait, RunCredential } from "./credential.ts";
+import type { CredentialLoader, CredentialOptions } from "./credential.ts";
 import { jevCredentials } from "./jev.ts";
 import { openaiCredentials } from "./openai.ts";
+import type { Credentials, CredentialsPort } from "@hardness/application/shared";
 
-export type { Availability, CredentialLoader, CredentialMount, CredentialOptions, EngineRelay, PrepareWait, RunCredential } from "./credential.ts";
-export { CredentialWaitError, NoCredentialError, noCredential } from "./credential.ts";
+export type { CredentialLoader, CredentialOptions } from "./credential.ts";
+export { noCredential } from "./credential.ts";
 export { removeStaleCodexTemps } from "./codex.ts";
 
 /** The loader for what `engine` needs: Claude's token, the Codex login, an OpenAI key or the Jev credential. */
@@ -21,18 +22,6 @@ export function credentialsFor(engine: EngineId, opts: CredentialOptions = {}): 
     typesafe: jevCredentials,
   };
   return loaders[credentialOwner(engine)](opts);
-}
-
-export interface CheckScope {
-  repo?: string | null;
-}
-
-/** The machine's credentials by engine, as the stage runners and `GET /engines` use them. */
-export interface Credentials {
-  /** `scope.repo`: the repo the run is for, when the machine holds engines back per repo (its monthly caps). */
-  check(engine: EngineId, scope?: CheckScope): Promise<Availability>;
-  /** Waits, within `wait`, while another run holds a credential only one run may use at a time (the Codex login). */
-  prepare(engine: EngineId, runDir: string, wait?: PrepareWait): Promise<RunCredential>;
 }
 
 export function machineCredentials(opts: CredentialOptions = {}): Credentials {
@@ -57,3 +46,6 @@ export * from "./jev.ts";
 export * from "./openai.ts";
 export * from "./project-secrets.ts";
 export * from "./repo-secrets.ts";
+
+/** The machine's credentials with the defaults (its own environment and home), as the port the use cases are given. The composition root replaces it with the configured one (`machineCredentials({ engineRelay, … })`). */
+export const credentialsPort: CredentialsPort = machineCredentials();

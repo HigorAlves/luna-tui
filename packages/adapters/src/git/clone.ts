@@ -7,7 +7,9 @@ import { basename, dirname, join } from "node:path";
 
 import { exec, execOrThrow } from "@adapters/process/exec.ts";
 import { at, machineGitDir, machineRepoRoot } from "./machine-repo.ts";
-import { BASE_REF, HOST_GIT, type Workspace, repoAddsGitlink, branchExists, clearStaleLock, diffText, headCommit, isBranchName, resetWorktree, stackOf, startPoint } from "./worktree.ts";
+import { repoAddsGitlink, branchExists, clearStaleLock, diffText, headCommit, resetWorktree, stackOf, startPoint } from "./worktree.ts";
+import { type Workspace } from "@hardness/application/shared";
+import { BASE_REF, HOST_GIT, isBranchName } from "@hardness/domain/shared";
 
 const CLONE_TIMEOUT_MS = 300_000;
 /** Set in the repository of a fresh workspace, which nothing else sets. */

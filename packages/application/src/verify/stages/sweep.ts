@@ -4,8 +4,8 @@
 import type { CheckSpec, ServiceSpec } from "@hardness/contracts";
 import picomatch from "picomatch";
 
-import type { BlockedRow } from "@hardness/adapters/docker";
-import type { ExecResult } from "@hardness/adapters/process";
+import type { BlockedRow } from "@application/shared/ports/sandbox.ts";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import { type CheckCommand, checkCommand, reachOf } from "@hardness/domain/verify";
 import { envBrokenDetail, noIdentityDetail } from "../env-broken.ts";
 import type { Trust } from "@hardness/domain/shared";

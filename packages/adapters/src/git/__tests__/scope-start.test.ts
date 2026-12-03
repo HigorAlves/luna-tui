@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 import { ensureClone, hostBaselineWorkspace, hostFreshWorkspace, removeCardSiblings } from "../clone.ts";
 import { configureMachineRepos, machineGitDir } from "../machine-repo.ts";
 import { exec } from "@adapters/process/exec.ts";
-import { BASE_REF, probeBaseConflict, reformattedSince, scopeStartOf } from "../worktree.ts";
+import { probeBaseConflict, reformattedSince, scopeStartOf } from "../worktree.ts";
+import { BASE_REF } from "@hardness/domain/shared";
 
 const ID = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...ID, ...args], { encoding: "utf8" }).trim();

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { pushBranch, pushFailure } from "@hardness/application/ship";
 import { exec } from "@adapters/process/exec.ts";
-import { HOST_GIT } from "../worktree.ts";
+import { HOST_GIT } from "@hardness/domain/shared";
 
 let server: Server;
 let asked: string[];

@@ -10,7 +10,9 @@ import type { EvidencePack, QuestionsContext, ShipContext, TaskRoute, TaskState 
 import type { CheckSpec, CoverageSummary, Ledger, RunSummary } from "@hardness/contracts";
 
 import type { Config } from "../config.ts";
-import { type Credentials, machineCredentials, removeStaleCodexTemps } from "@hardness/adapters/credentials";
+import { machineCredentials, removeStaleCodexTemps } from "@hardness/adapters/credentials";
+import type { Credentials } from "@hardness/application/shared";
+import { HOST_GIT } from "@hardness/domain/shared";
 import { EvidenceStore } from "@hardness/application/evidence";
 import { publishChosen } from "@hardness/application/evidence";
 import type { Graph } from "@hardness/application/graph";
@@ -88,7 +90,7 @@ import { keepFolder } from "@hardness/application/sandbox";
 import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "@hardness/adapters/git";
 import { at } from "@hardness/adapters/git";
 import { repoPrivateOf } from "@hardness/application/e2e";
-import { HOST_GIT, probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "@hardness/adapters/git";
+import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "@hardness/adapters/git";
 import { checkpointPush } from "@hardness/application/pipeline";
 import { judgeRedCheck } from "@hardness/application/build";
 import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "@hardness/application/verify";

@@ -2,9 +2,9 @@
 // the base branch, and one file's patch on request. Read-only; every command runs with HOST_GIT.
 import type { TaskDiff, TaskDiffFile } from "@hardness/contracts";
 
-import type { ExecResult } from "@adapters/process/exec.ts";
+import type { ExecResult } from "@hardness/application/shared";
 import { at } from "./machine-repo.ts";
-import { BASE_REF, HOST_GIT, isBranchName } from "./worktree.ts";
+import { BASE_REF, HOST_GIT, isBranchName } from "@hardness/domain/shared";
 
 export type GitExec = (command: string, args: string[]) => Promise<ExecResult>;
 

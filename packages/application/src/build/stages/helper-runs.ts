@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { type EngineId, Ledger, type StageInput, oneLine } from "@hardness/contracts";
 
 import { readRegularFile } from "@hardness/adapters/fs";
-import type { ImportResult } from "@hardness/adapters/git";
+import type { ImportResult } from "@application/shared/ports/git.ts";
 import { type advanceBranch, type helperWorkspace, type dropHelperRefs, type isAncestor, type landInWorktree, type pickBundle, type pickOnto, pickedRef, type takeHelperCommits } from "@hardness/adapters/git";
 import { type DelegationFacts, type Locks, MIN_HELPER_MINUTES, delegable, helperMinutes } from "@hardness/domain/build";
 import { safe } from "@hardness/domain/shared";

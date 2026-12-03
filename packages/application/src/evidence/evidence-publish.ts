@@ -10,7 +10,8 @@ import { extname, join, sep } from "node:path";
 
 import { findingKinds } from "@hardness/domain/shared";
 import { hashRegularFile, readRegularBytes } from "@hardness/adapters/fs";
-import { releaseAssetStorage, EVIDENCE_TAG as TAG } from "@hardness/adapters/evidence-storage";
+import { releaseAssetStorage } from "@hardness/adapters/evidence-storage";
+import { EVIDENCE_TAG as TAG } from "@hardness/domain/evidence";
 import { redact } from "@hardness/domain/shared";
 import { BODY_CAP, COMMENT_MARKER, mergeSection, renderEvidenceComment, renderEvidenceSection, sectionOf, stripSection } from "@hardness/domain/evidence";
 import { type EvidenceStorage, localStorage } from "./evidence-storage.ts";

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import type { ExecResult } from "@adapters/process/exec.ts";
+import type { ExecResult } from "@hardness/application/shared";
 import { dockerfileFor, dockerImages } from "../image-build.ts";
 
 const ok = (stdout = ""): ExecResult => ({ code: 0, stdout, stderr: "" });

@@ -1,7 +1,7 @@
 import type { BudgetAlert, EngineId } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import type { Credentials } from "@hardness/adapters/credentials";
+import type { Credentials } from "@application/shared/ports/credentials.ts";
 import { DISABLED_REASON, EngineBudgetWatch, engineBudgetGate, gatedCredentials, runtimeKillSwitch } from "../engine-gates.ts";
 
 /** Every credential present, except `missing`; `prepare` says which engine it prepared. */

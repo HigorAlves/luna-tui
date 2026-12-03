@@ -6,7 +6,7 @@
 // with a note, and the helper's call then fails inside the stage while the agent goes on.
 import { type EngineId, type Pack, credentialOwner, helpersOn, resolveEngine } from "@hardness/contracts";
 
-import { CredentialWaitError, type Credentials, NoCredentialError, type PrepareWait, type RunCredential } from "@hardness/adapters/credentials";
+import { CredentialWaitError, type Credentials, NoCredentialError, type PrepareWait, type RunCredential } from "@application/shared/ports/credentials.ts";
 
 /** How long a stage waits for a helper's credential another run holds before it runs without it. */
 export const HELPER_CREDENTIAL_WAIT_MS = 2 * 60_000;

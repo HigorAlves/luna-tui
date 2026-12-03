@@ -14,7 +14,8 @@ import { access, chmod, chown, mkdir, readFile, readdir, rename, rm, stat, write
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { type CredentialLoader, type CredentialOptions, CredentialWaitError, NoCredentialError, type PrepareWait, type RunCredential } from "./credential.ts";
+import { type CredentialLoader, type CredentialOptions } from "./credential.ts";
+import { CredentialWaitError, NoCredentialError, type PrepareWait, type RunCredential } from "@hardness/application/shared";
 
 /** Where the stage's Codex home is mounted: on the tmpfs, beside the HOME the container gets. */
 export const CONTAINER_CODEX_HOME = "/tmp/.codex";

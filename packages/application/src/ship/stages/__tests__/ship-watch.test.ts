@@ -2,7 +2,7 @@ import type { EvidencePack } from "@hardness/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TaskRow } from "@hardness/domain/tasks";
-import type { ExecResult } from "@hardness/adapters/process";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import { fakeGitHub } from "@hardness/testing/github";
 import type { StageContext } from "@application/shared/ports.ts";
 import { type ShipDeps, shipWatchRunner } from "../ship-watch.ts";

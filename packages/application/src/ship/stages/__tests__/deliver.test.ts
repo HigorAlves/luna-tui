@@ -1,10 +1,10 @@
 import { NoAccountError, RepositoryMovedError } from "@application/shared/github.ts";
 import { at } from "@hardness/adapters/git";
-import { HOST_GIT } from "@hardness/adapters/git";
+import { HOST_GIT } from "@hardness/domain/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import type { TaskRow } from "@hardness/domain/tasks";
-import type { ExecResult } from "@hardness/adapters/process";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import { fakeGitHub } from "@hardness/testing/github";
 import type { StageContext } from "@application/shared/ports.ts";
 import { deliverRunner, parentWinsFor } from "../deliver.ts";

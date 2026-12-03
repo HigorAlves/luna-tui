@@ -3,8 +3,9 @@
 // own (a user or a token in the address, an extra header) or skip a check. Where the machine does not answer (a host with the person's own git alone), git is theirs.
 import { GITHUB_HOST, parseRepo } from "@hardness/domain/github";
 import { at } from "./machine-repo.ts";
-import { HOST_GIT } from "./worktree.ts";
+import { HOST_GIT } from "@hardness/domain/shared";
 import { HELPER_FILE, SOCKET_ENV } from "./credential-socket.ts";
+import { type PushRemote } from "@hardness/application/shared";
 
 type Run = (command: string, args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
 
@@ -21,8 +22,6 @@ function slugOfUrl(url: string): string | null {
   const match = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url);
   return match ? (parseRepo(`${GITHUB_HOST}/${match[1]}/${match[2]}`)?.slug ?? null) : null;
 }
-
-export type PushRemote = { args: string[]; slug: string | null } | { refused: string };
 
 /** What a push to `origin` carries beside its own arguments (of the workspace or checkout at `path`), or why it is refused. */
 export async function pushRemote(run: Run, path: string, env: NodeJS.ProcessEnv = process.env): Promise<PushRemote> {

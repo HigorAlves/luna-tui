@@ -30,7 +30,7 @@ import type {
 } from "@hardness/contracts";
 
 import type { SocketEvent, SocketState } from "@hardness/adapters/slack";
-import { escapeMrkdwn, toPlainText } from "@hardness/adapters/slack";
+import { escapeMrkdwn, toPlainText } from "@hardness/domain/slack";
 import { stats } from "@hardness/adapters/http";
 import { inConversationScope, optedIn, type SlackScope } from "@hardness/domain/slack";
 import { candidateOf } from "@hardness/domain/slack";

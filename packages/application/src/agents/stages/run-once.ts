@@ -6,8 +6,9 @@ import { type EngineId, type StageInput, StageOutput, credentialOwner } from "@h
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { CredentialWaitError, type Credentials } from "@hardness/adapters/credentials";
-import { type SandboxResult, type SandboxRun, runSandbox } from "@hardness/adapters/docker";
+import { CredentialWaitError, type Credentials } from "@application/shared/ports/credentials.ts";
+import { runSandbox } from "@hardness/adapters/docker";
+import { type SandboxResult, type SandboxRun } from "@application/shared/ports/sandbox.ts";
 import type { BridgedTool } from "@hardness/contracts";
 import type { Trust } from "@hardness/domain/shared";
 import { sandboxSizeOf } from "@hardness/domain/shared";

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { envBrokenDetail } from "@hardness/application/verify";
-import type { ExecResult } from "@adapters/process/exec.ts";
-import { RuntimeUnavailableError, assertRuntime, runtimeChecker } from "../runtimes.ts";
+import type { ExecResult } from "@hardness/application/shared";
+import { assertRuntime, runtimeChecker } from "../runtimes.ts";
+import { RuntimeUnavailableError } from "@hardness/application/shared";
 
 const info = (stdout: string, code = 0) => async (): Promise<ExecResult> => ({ code, stdout, stderr: code ? "daemon down" : "" });
 /** What the daemon answers: its runtimes and its operating system, as one JSON object. */

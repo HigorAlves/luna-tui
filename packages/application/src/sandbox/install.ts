@@ -6,9 +6,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { CACHE_DIR, type SandboxExec, cacheVolumeFor } from "@hardness/adapters/docker";
-import type { BlockedRow } from "@hardness/adapters/docker";
-import type { ExecResult } from "@hardness/adapters/process";
+import { cacheVolumeFor } from "@hardness/adapters/docker";
+import { type SandboxExec } from "@application/shared/ports/sandbox.ts";
+import { CACHE_DIR } from "@hardness/domain/sandbox";
+import type { BlockedRow } from "@application/shared/ports/sandbox.ts";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import { LOCKFILES } from "@hardness/domain/shared";
 import { safe } from "@hardness/domain/shared";
 import { sandboxSizeOf } from "@hardness/domain/shared";

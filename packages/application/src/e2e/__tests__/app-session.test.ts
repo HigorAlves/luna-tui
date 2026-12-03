@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { SeccompUnavailableError } from "@hardness/adapters/docker";
-import type { ExecResult } from "@hardness/adapters/process";
+import { SeccompUnavailableError } from "@application/shared/ports/sandbox.ts";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import { parseLunaConfig } from "@hardness/domain/projects";
 import { type AppDeps, e2eModeOf, openApp, openPreview } from "../app-session.ts";
 

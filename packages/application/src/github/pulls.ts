@@ -7,8 +7,9 @@ import { realpath, stat } from "node:fs/promises";
 
 import type { CloneStatus, PrAction, PrActivity, PrSnapshot, PullRequest, StreamMessage } from "@hardness/contracts";
 
-import { HOST_GIT } from "@hardness/adapters/git";
-import { type ExecResult, exec as realExec } from "@hardness/adapters/process";
+import { HOST_GIT } from "@hardness/domain/shared";
+import { exec as realExec } from "@hardness/adapters/process";
+import { type ExecResult } from "@application/shared/ports/process.ts";
 import { activityOf, digestOf, redAfter } from "@hardness/domain/github";
 import { type PrNode, actionsOf, carriedSplit, fromGraphQl, splitOf, summarizeChecks, worksOnPr } from "@hardness/domain/github";
 import { GITHUB_HOST, type Route } from "@hardness/domain/github";

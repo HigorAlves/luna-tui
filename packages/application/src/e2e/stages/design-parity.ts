@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 import { DesignParityAnswer, type DesignSpec, type Finding, type PairRow, type VerifyDesignReport, severityOf } from "@hardness/contracts";
 
-import type { CredentialMount } from "@hardness/adapters/credentials";
-import type { PairResult } from "@hardness/adapters/image";
+import type { CredentialMount } from "@application/shared/ports/credentials.ts";
+import type { PairResult } from "@application/shared/ports/image.ts";
 import type { DesignBudget } from "@hardness/domain/e2e";
 import { type SettledParity, type Unplaced, type Waiver, isWaived, settleParity } from "@hardness/domain/e2e";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";

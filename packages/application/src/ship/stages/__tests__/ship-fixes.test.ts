@@ -2,7 +2,7 @@ import { tagged } from "@application/agents/decision-truth.ts";
 import type { EvidencePack } from "@hardness/contracts";
 import { describe, expect, it, vi } from "vitest";
 
-import type { GitExec_from_worktree as GitExec } from "@hardness/adapters/git";
+import type { GitExec as GitExec } from "@application/shared/ports/git.ts";
 import { fakeGitHub } from "@hardness/testing/github";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { execFileSync } from "node:child_process";

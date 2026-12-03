@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { type RunDeps, type SandboxRun, runSandbox, sandboxArgs } from "../docker.ts";
+import { runSandbox, sandboxArgs } from "../docker.ts";
+import { type RunDeps, type SandboxRun } from "@hardness/application/shared";
 import { forgetContainer, recordContainer, resizeContainer, startedHere } from "../resize.ts";
 
 const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });

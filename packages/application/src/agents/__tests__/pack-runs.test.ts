@@ -6,8 +6,8 @@ import { type DecisionRecord, type EngineId, FACTORY_DEFAULTS, PACKS, StageInput
 import { beforeEach, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 
-import { type Credentials, CredentialWaitError, NoCredentialError } from "@hardness/adapters/credentials";
-import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
+import { type Credentials, CredentialWaitError, NoCredentialError } from "@application/shared/ports/credentials.ts";
+import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { holdSlackText, withSlackText, withTask } from "@application/pipeline/task-scope.ts";
 import { type RunEnd, type RunStart, type Telemetry, noTelemetry } from "../telemetry.ts";
 import { EngineNotAllowedError, LOGIN_BUSY_WAIT_MS, NotOnDemandError, PACK_RUNS_DIR, type PackRunRecord, PackRuns, QueueFullError, ownCalls, RunAbortedError, RunCredentialBusyError, RunFailedError, RunNoCredentialError, RunOverBudgetError, RunRateLimitedError } from "../pack-runs.ts";

@@ -39,7 +39,7 @@ import { isClone, syncPrHead, unpushedCommits } from "@hardness/adapters/git";
 import { releaseWorktree } from "./worktree-release.ts";
 import { branchDiffStat, removeWorktree as removeWorktreeOnDisk, revertCommit } from "@hardness/adapters/git";
 import { containerRunning, removeContainer } from "@hardness/adapters/docker";
-import type { Credentials } from "@hardness/adapters/credentials";
+import type { Credentials } from "@application/shared/ports/credentials.ts";
 import { type RunSpan, type Telemetry, noTelemetry } from "@application/agents/telemetry.ts";
 import { type DecisionTruth, QUESTIONS_OF, escalationResumedTruth, findingTruth, planTruth, sizeTruth, triageConfirmTruth, triageEditTruth, triageOutcomeTruth, worthLearningTruth } from "@application/agents/decision-truth.ts";
 import { fallbackCandidates } from "@hardness/domain/agents";

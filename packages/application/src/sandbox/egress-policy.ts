@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { CredentialOwner, MachinePolicy } from "@hardness/contracts";
 
 import { readRegularFile } from "@hardness/adapters/fs";
-import { HOST_GIT } from "@hardness/adapters/git";
+import { HOST_GIT } from "@hardness/domain/shared";
 import { exec } from "@hardness/adapters/process";
 import { LOCKFILES } from "@hardness/domain/shared";
 import { type EgressKind, egressFor } from "@hardness/domain/sandbox";

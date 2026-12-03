@@ -9,7 +9,9 @@ import { TrackedPass } from "@application/ship/tracked-pass.ts";
 import type { CiContext, DecisionOverrides, Finding } from "@hardness/contracts";
 
 import { at } from "@hardness/adapters/git";
-import { HOST_GIT, type GitExec_from_worktree as GitExec, type RebaseResult, isBranchName, originSlugOf, rebaseOntoDefault, stackOf } from "@hardness/adapters/git";
+import { originSlugOf, rebaseOntoDefault, stackOf } from "@hardness/adapters/git";
+import { type GitExec as GitExec, type RebaseResult } from "@application/shared/ports/git.ts";
+import { HOST_GIT, isBranchName } from "@hardness/domain/shared";
 import { exec } from "@hardness/adapters/process";
 import { FAILED_CHECK_STATES, PENDING_CHECK_STATES } from "@hardness/domain/verify";
 import { redact } from "@hardness/domain/shared";

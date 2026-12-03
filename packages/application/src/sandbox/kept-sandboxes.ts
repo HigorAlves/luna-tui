@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 import { at } from "@hardness/adapters/git";
-import { HOST_GIT } from "@hardness/adapters/git";
+import { HOST_GIT } from "@hardness/domain/shared";
 import { exec } from "@hardness/adapters/process";
 
 const HOUR_MS = 3_600_000;

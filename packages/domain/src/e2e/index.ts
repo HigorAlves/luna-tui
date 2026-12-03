@@ -7,3 +7,4 @@ export * from "./e2e-manifest.ts";
 export * from "./parity-plan.ts";
 export * from "./parity-publish.ts";
 export * from "./send-back.ts";
+export * from "./app-alias.ts";

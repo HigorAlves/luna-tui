@@ -24,9 +24,11 @@ import { webRoots } from "@application/e2e/stages/e2e.ts";
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { StageOutcome } from "@hardness/domain/tasks";
 import { ensureClone, isClone, isFreshWorkspace, moveToClone, publishBranch, refreshScratch } from "@hardness/adapters/git";
-import { type Workspace, branchBase, scopeStartOf, commonGitDir, gitIdentity, diffNameStatus, commitFiles, diffText, headCommit, lockfilesAt, repoHead, defaultBranch, onDefaultBranch, dirtyFiles, ownedWorkspace, readCommitDiff, resetWorktree, restoreFiles, stackOf } from "@hardness/adapters/git";
-import { CredentialWaitError, type CredentialMount, type Credentials, NoCredentialError } from "@hardness/adapters/credentials";
-import { type SandboxResult, type SandboxRun, SecretsMissingError, cacheVolumeFor, runSandbox } from "@hardness/adapters/docker";
+import { branchBase, scopeStartOf, commonGitDir, gitIdentity, diffNameStatus, commitFiles, diffText, headCommit, lockfilesAt, repoHead, defaultBranch, onDefaultBranch, dirtyFiles, ownedWorkspace, readCommitDiff, resetWorktree, restoreFiles, stackOf } from "@hardness/adapters/git";
+import { type Workspace } from "@application/shared/ports/git.ts";
+import { CredentialWaitError, type CredentialMount, type Credentials, NoCredentialError } from "@application/shared/ports/credentials.ts";
+import { cacheVolumeFor, runSandbox } from "@hardness/adapters/docker";
+import { type SandboxResult, type SandboxRun, SecretsMissingError } from "@application/shared/ports/sandbox.ts";
 import { type EgressPolicy, blockedPayloads } from "@application/sandbox/egress-policy.ts";
 import type { InstallInput, InstallOutcome } from "@application/sandbox/install.ts";
 import type { SecretStore } from "@application/projects/secrets.ts";
@@ -49,7 +51,8 @@ import { lockedFilesRemoved, lockedFilesTouched } from "@hardness/domain/shared"
 import { type ScopeIssue, scopeIssues } from "@hardness/domain/build";
 import { diffSummaryOf } from "@hardness/domain/build";
 import { StuckDetector } from "@hardness/domain/pipeline";
-import { type ExecResult, exec } from "@hardness/adapters/process";
+import { exec } from "@hardness/adapters/process";
+import { type ExecResult } from "@application/shared/ports/process.ts";
 import { checkpointPush } from "@application/pipeline/stages/checkpoint.ts";
 import { readScenarioReds } from "./scenario-reds.ts";
 

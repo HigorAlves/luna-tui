@@ -7,7 +7,8 @@
 import { PrAddressAnswer, type CheckSpec, type EvidencePack } from "@hardness/contracts";
 
 import { at } from "@hardness/adapters/git";
-import { BASE_REF, HOST_GIT, type GitExec_from_worktree as GitExec } from "@hardness/adapters/git";
+import { type GitExec as GitExec } from "@application/shared/ports/git.ts";
+import { BASE_REF, HOST_GIT } from "@hardness/domain/shared";
 import { exec as realExec } from "@hardness/adapters/process";
 import { installReads } from "@hardness/domain/shared";
 import { postable } from "@hardness/domain/shared";

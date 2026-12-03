@@ -13,8 +13,8 @@ import { JiraIntakeAnswer, type JiraIntakeContext, PACKS, type TaskClassificatio
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { Credentials } from "@hardness/adapters/credentials";
-import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
+import type { Credentials } from "@application/shared/ports/credentials.ts";
+import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { ensureCleanCheckout, intakeCheckoutPath } from "@hardness/adapters/git";
 import { buildJiraIntakeInput } from "@hardness/domain/pipeline";
 import type { JiraIssue } from "../jira.ts";

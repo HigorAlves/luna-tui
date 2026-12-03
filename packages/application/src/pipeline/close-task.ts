@@ -9,8 +9,9 @@ import { dirname, join } from "node:path";
 import { isClone } from "@hardness/adapters/git";
 import { worktreeKeepReason } from "./worktree-release.ts";
 import { at } from "@hardness/adapters/git";
-import { HOST_GIT, defaultBranch as hostDefaultBranch, isBranchName, originSlugOf, removeWorktree } from "@hardness/adapters/git";
-import type { ExecResult } from "@hardness/adapters/process";
+import { defaultBranch as hostDefaultBranch, originSlugOf, removeWorktree } from "@hardness/adapters/git";
+import { HOST_GIT, isBranchName } from "@hardness/domain/shared";
+import type { ExecResult } from "@application/shared/ports/process.ts";
 import type { GitHub } from "@application/shared/github.ts";
 import { CAP_BYTES, CAP_LINES, CONTEXT_FILE, type FactPromotion, mergeRules, promotionsMarkdown } from "./stages/memory.ts";
 

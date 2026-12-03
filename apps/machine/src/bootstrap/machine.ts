@@ -3,7 +3,7 @@
 import type { DataSource } from "typeorm";
 
 import type { PgTaskStore } from "@hardness/adapters/persistence";
-import type { Credentials } from "@hardness/adapters/credentials";
+import type { Credentials } from "@hardness/application/shared";
 import type { Area } from "@hardness/adapters/http";
 import type { Bus } from "@hardness/adapters/http";
 import type { AppDeps } from "@hardness/adapters/http";

@@ -6,7 +6,8 @@ import { dirname, join, posix } from "node:path";
 import type { MachinePolicy } from "@hardness/contracts";
 
 import { readRegularFile } from "@hardness/adapters/fs";
-import { type InsideRepo, insideRepo } from "@hardness/adapters/fs";
+import { insideRepo } from "@hardness/adapters/fs";
+import { type InsideRepo } from "@application/shared/ports/fs.ts";
 import { safe } from "@hardness/domain/shared";
 import { devcontainerOf } from "@hardness/domain/sandbox";
 import { dockerfileKey } from "@hardness/domain/sandbox";

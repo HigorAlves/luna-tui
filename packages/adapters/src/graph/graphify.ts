@@ -17,7 +17,7 @@ import type { GraphJson } from "@hardness/domain/graph";
 import { parseCodeowners, requiredOwners } from "@hardness/domain/shared";
 import { impact } from "@hardness/domain/graph";
 import { type LocateGraph, locate } from "@hardness/domain/graph";
-import type { SandboxResult, SandboxRun, SandboxSize } from "@adapters/docker/docker.ts";
+import type { SandboxResult, SandboxRun, SandboxSize } from "@hardness/application/shared";
 import { checkoutHead, commitsBehind, defaultBranchFile, ensureCleanCheckout, graphCheckoutPath, isAncestor } from "@adapters/git/worktree.ts";
 import { safe } from "@hardness/domain/shared";
 import { repoSlug } from "./slug.ts";

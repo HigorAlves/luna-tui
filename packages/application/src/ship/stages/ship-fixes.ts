@@ -21,7 +21,8 @@ import {
 
 import { publishBranch } from "@hardness/adapters/git";
 import { at } from "@hardness/adapters/git";
-import { HOST_GIT, type GitExec_from_worktree as GitExec, type RebaseResult } from "@hardness/adapters/git";
+import { type GitExec as GitExec, type RebaseResult } from "@application/shared/ports/git.ts";
+import { HOST_GIT } from "@hardness/domain/shared";
 import type { ThreadSettled } from "@application/review/stages/thread-settled.ts";
 import { exec as realExec } from "@hardness/adapters/process";
 import { refreshPackText } from "@hardness/domain/evidence";

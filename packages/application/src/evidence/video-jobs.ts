@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { FINDING_KINDS, type FindingKind } from "@hardness/domain/shared";
 import { readRegularFile } from "@hardness/adapters/fs";
-import type { SandboxResult, SandboxRun, SandboxSize } from "@hardness/adapters/docker";
+import type { SandboxResult, SandboxRun, SandboxSize } from "@application/shared/ports/sandbox.ts";
 
 export type VideoTool = "narrate" | "cards" | "compose" | "measure" | "frames";
 

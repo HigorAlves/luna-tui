@@ -1,7 +1,8 @@
 // A check that is told to take a share of the repository's sandbox size gets that share of its CPUs and memory, and nothing else about it changes.
 import { describe, expect, it } from "vitest";
 
-import { type RunDeps, sandboxExecutor } from "../docker.ts";
+import { sandboxExecutor } from "../docker.ts";
+import { type RunDeps } from "@hardness/application/shared";
 
 const NO_DAEMON = { checkSeccomp: async () => {}, checkRuntime: async () => {} } as Partial<RunDeps>;
 

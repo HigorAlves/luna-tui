@@ -2,8 +2,7 @@
 // usergroup and broadcast tokens become their names, links become their labels, and the three
 // HTML escapes Slack applies are undone. Formatting marks (*bold*, _italic_) are left as is.
 
-import type { NameResolver } from "@hardness/domain/slack";
-export type { NameResolver };
+import type { NameResolver } from "./slack-types.ts";
 
 export function toPlainText(text: string, resolve: NameResolver = () => undefined): string {
   return text

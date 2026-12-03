@@ -2,7 +2,8 @@
 // `docker run -d` printed for it. A name is never enough: a container someone else made, or one started under a name this machine reuses
 // later, is not touched. A resize changes cpus, memory and swap and nothing else: no mount, network, credential or capability.
 import { type HostCapacity, fitToHost } from "@hardness/domain/shared";
-import { type ExecResult, exec } from "@adapters/process/exec.ts";
+import { exec } from "@adapters/process/exec.ts";
+import { type ExecResult } from "@hardness/application/shared";
 
 const started = new Map<string, string>();
 

@@ -37,8 +37,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import { type Credentials, NoCredentialError } from "@hardness/adapters/credentials";
-import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
+import { type Credentials, NoCredentialError } from "@application/shared/ports/credentials.ts";
+import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { type ContextPackId, type PackContext, contextSchema, isContextPack } from "@hardness/domain/agents";
 import { engineProblem, fallbackCandidates } from "@hardness/domain/agents";
 import type { EngineBudgetWatch } from "./engine-gates.ts";

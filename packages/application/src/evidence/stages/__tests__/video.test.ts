@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SandboxResult, SandboxRun } from "@hardness/adapters/docker";
+import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import type { AgentExtra } from "@application/build/stages/pack-runner.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 import { type VideoInput, videoPipeline } from "../video.ts";

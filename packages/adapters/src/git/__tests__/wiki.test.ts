@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { WikiError, noWiki } from "@hardness/application/compliance";
 import { exec, execOrThrow } from "@adapters/process/exec.ts";
 import { createWiki, sharedWiki } from "../wiki.ts";
-import { HOST_GIT } from "../worktree.ts";
+import { HOST_GIT } from "@hardness/domain/shared";
 
 const SLUG = "acme/widgets";
 
