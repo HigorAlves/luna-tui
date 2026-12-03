@@ -4,27 +4,90 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./credentials": "./src/credentials/index.ts",
-    "./datadog": "./src/datadog/index.ts",
-    "./docker": "./src/docker/index.ts",
-    "./economy": "./src/economy/index.ts",
-    "./evidence-storage": "./src/evidence-storage/index.ts",
-    "./freeze": "./src/freeze/index.ts",
-    "./fs": "./src/fs/index.ts",
-    "./git": "./src/git/index.ts",
-    "./github": "./src/github/index.ts",
-    "./graph": "./src/graph/index.ts",
-    "./http": "./src/http/index.ts",
-    "./image": "./src/image/index.ts",
-    "./jira": "./src/jira/index.ts",
-    "./laminar": "./src/laminar/index.ts",
-    "./mcp": "./src/mcp/index.ts",
-    "./persistence": "./src/persistence/index.ts",
-    "./process": "./src/process/index.ts",
-    "./sentry": "./src/sentry/index.ts",
-    "./settings": "./src/settings/index.ts",
-    "./slack": "./src/slack/index.ts",
-    "./tickets": "./src/tickets/index.ts",
+    "./credentials": {
+      "development": "./src/credentials/index.ts",
+      "default": "./dist/credentials/index.mjs"
+    },
+    "./datadog": {
+      "development": "./src/datadog/index.ts",
+      "default": "./dist/datadog/index.mjs"
+    },
+    "./docker": {
+      "development": "./src/docker/index.ts",
+      "default": "./dist/docker/index.mjs"
+    },
+    "./economy": {
+      "development": "./src/economy/index.ts",
+      "default": "./dist/economy/index.mjs"
+    },
+    "./evidence-storage": {
+      "development": "./src/evidence-storage/index.ts",
+      "default": "./dist/evidence-storage/index.mjs"
+    },
+    "./freeze": {
+      "development": "./src/freeze/index.ts",
+      "default": "./dist/freeze/index.mjs"
+    },
+    "./fs": {
+      "development": "./src/fs/index.ts",
+      "default": "./dist/fs/index.mjs"
+    },
+    "./git": {
+      "development": "./src/git/index.ts",
+      "default": "./dist/git/index.mjs"
+    },
+    "./github": {
+      "development": "./src/github/index.ts",
+      "default": "./dist/github/index.mjs"
+    },
+    "./graph": {
+      "development": "./src/graph/index.ts",
+      "default": "./dist/graph/index.mjs"
+    },
+    "./http": {
+      "development": "./src/http/index.ts",
+      "default": "./dist/http/index.mjs"
+    },
+    "./image": {
+      "development": "./src/image/index.ts",
+      "default": "./dist/image/index.mjs"
+    },
+    "./jira": {
+      "development": "./src/jira/index.ts",
+      "default": "./dist/jira/index.mjs"
+    },
+    "./laminar": {
+      "development": "./src/laminar/index.ts",
+      "default": "./dist/laminar/index.mjs"
+    },
+    "./mcp": {
+      "development": "./src/mcp/index.ts",
+      "default": "./dist/mcp/index.mjs"
+    },
+    "./persistence": {
+      "development": "./src/persistence/index.ts",
+      "default": "./dist/persistence/index.mjs"
+    },
+    "./process": {
+      "development": "./src/process/index.ts",
+      "default": "./dist/process/index.mjs"
+    },
+    "./sentry": {
+      "development": "./src/sentry/index.ts",
+      "default": "./dist/sentry/index.mjs"
+    },
+    "./settings": {
+      "development": "./src/settings/index.ts",
+      "default": "./dist/settings/index.mjs"
+    },
+    "./slack": {
+      "development": "./src/slack/index.ts",
+      "default": "./dist/slack/index.mjs"
+    },
+    "./tickets": {
+      "development": "./src/tickets/index.ts",
+      "default": "./dist/tickets/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -63,5 +126,31 @@
     "typescript": "^7.0.2",
     "vitest": "^5.0.5",
     "yaml": "2.8.1"
+  },
+  "publishConfig": {
+    "exports": {
+      "./credentials": "./dist/credentials/index.mjs",
+      "./datadog": "./dist/datadog/index.mjs",
+      "./docker": "./dist/docker/index.mjs",
+      "./economy": "./dist/economy/index.mjs",
+      "./evidence-storage": "./dist/evidence-storage/index.mjs",
+      "./freeze": "./dist/freeze/index.mjs",
+      "./fs": "./dist/fs/index.mjs",
+      "./git": "./dist/git/index.mjs",
+      "./github": "./dist/github/index.mjs",
+      "./graph": "./dist/graph/index.mjs",
+      "./http": "./dist/http/index.mjs",
+      "./image": "./dist/image/index.mjs",
+      "./jira": "./dist/jira/index.mjs",
+      "./laminar": "./dist/laminar/index.mjs",
+      "./mcp": "./dist/mcp/index.mjs",
+      "./persistence": "./dist/persistence/index.mjs",
+      "./process": "./dist/process/index.mjs",
+      "./sentry": "./dist/sentry/index.mjs",
+      "./settings": "./dist/settings/index.mjs",
+      "./slack": "./dist/slack/index.mjs",
+      "./tickets": "./dist/tickets/index.mjs",
+      "./package.json": "./package.json"
+    }
   }
 }

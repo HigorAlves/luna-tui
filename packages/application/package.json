@@ -4,28 +4,94 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./agents": "./src/agents/index.ts",
-    "./build": "./src/build/index.ts",
-    "./compliance": "./src/compliance/index.ts",
-    "./e2e": "./src/e2e/index.ts",
-    "./economy": "./src/economy/index.ts",
-    "./evidence": "./src/evidence/index.ts",
-    "./github": "./src/github/index.ts",
-    "./graph": "./src/graph/index.ts",
-    "./inbox": "./src/inbox/index.ts",
-    "./jira": "./src/jira/index.ts",
-    "./ops": "./src/ops/index.ts",
-    "./pipeline": "./src/pipeline/index.ts",
-    "./planning": "./src/planning/index.ts",
-    "./projects": "./src/projects/index.ts",
-    "./review": "./src/review/index.ts",
-    "./sandbox": "./src/sandbox/index.ts",
-    "./shared": "./src/shared/index.ts",
-    "./ship": "./src/ship/index.ts",
-    "./slack": "./src/slack/index.ts",
-    "./tasks": "./src/tasks/index.ts",
-    "./tickets": "./src/tickets/index.ts",
-    "./verify": "./src/verify/index.ts",
+    "./agents": {
+      "development": "./src/agents/index.ts",
+      "default": "./dist/agents/index.mjs"
+    },
+    "./build": {
+      "development": "./src/build/index.ts",
+      "default": "./dist/build/index.mjs"
+    },
+    "./compliance": {
+      "development": "./src/compliance/index.ts",
+      "default": "./dist/compliance/index.mjs"
+    },
+    "./e2e": {
+      "development": "./src/e2e/index.ts",
+      "default": "./dist/e2e/index.mjs"
+    },
+    "./economy": {
+      "development": "./src/economy/index.ts",
+      "default": "./dist/economy/index.mjs"
+    },
+    "./evidence": {
+      "development": "./src/evidence/index.ts",
+      "default": "./dist/evidence/index.mjs"
+    },
+    "./github": {
+      "development": "./src/github/index.ts",
+      "default": "./dist/github/index.mjs"
+    },
+    "./graph": {
+      "development": "./src/graph/index.ts",
+      "default": "./dist/graph/index.mjs"
+    },
+    "./inbox": {
+      "development": "./src/inbox/index.ts",
+      "default": "./dist/inbox/index.mjs"
+    },
+    "./jira": {
+      "development": "./src/jira/index.ts",
+      "default": "./dist/jira/index.mjs"
+    },
+    "./ops": {
+      "development": "./src/ops/index.ts",
+      "default": "./dist/ops/index.mjs"
+    },
+    "./pipeline": {
+      "development": "./src/pipeline/index.ts",
+      "default": "./dist/pipeline/index.mjs"
+    },
+    "./planning": {
+      "development": "./src/planning/index.ts",
+      "default": "./dist/planning/index.mjs"
+    },
+    "./projects": {
+      "development": "./src/projects/index.ts",
+      "default": "./dist/projects/index.mjs"
+    },
+    "./review": {
+      "development": "./src/review/index.ts",
+      "default": "./dist/review/index.mjs"
+    },
+    "./sandbox": {
+      "development": "./src/sandbox/index.ts",
+      "default": "./dist/sandbox/index.mjs"
+    },
+    "./shared": {
+      "development": "./src/shared/index.ts",
+      "default": "./dist/shared/index.mjs"
+    },
+    "./ship": {
+      "development": "./src/ship/index.ts",
+      "default": "./dist/ship/index.mjs"
+    },
+    "./slack": {
+      "development": "./src/slack/index.ts",
+      "default": "./dist/slack/index.mjs"
+    },
+    "./tasks": {
+      "development": "./src/tasks/index.ts",
+      "default": "./dist/tasks/index.mjs"
+    },
+    "./tickets": {
+      "development": "./src/tickets/index.ts",
+      "default": "./dist/tickets/index.mjs"
+    },
+    "./verify": {
+      "development": "./src/verify/index.ts",
+      "default": "./dist/verify/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -35,7 +101,6 @@
     "dev": "tsdown --watch"
   },
   "dependencies": {
-    "@hardness/adapters": "workspace:*",
     "@hardness/contracts": "workspace:*",
     "@hardness/domain": "workspace:*",
     "picomatch": "4.0.7",
@@ -55,5 +120,32 @@
     "tsdown": "0.23.7",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
+  },
+  "publishConfig": {
+    "exports": {
+      "./agents": "./dist/agents/index.mjs",
+      "./build": "./dist/build/index.mjs",
+      "./compliance": "./dist/compliance/index.mjs",
+      "./e2e": "./dist/e2e/index.mjs",
+      "./economy": "./dist/economy/index.mjs",
+      "./evidence": "./dist/evidence/index.mjs",
+      "./github": "./dist/github/index.mjs",
+      "./graph": "./dist/graph/index.mjs",
+      "./inbox": "./dist/inbox/index.mjs",
+      "./jira": "./dist/jira/index.mjs",
+      "./ops": "./dist/ops/index.mjs",
+      "./pipeline": "./dist/pipeline/index.mjs",
+      "./planning": "./dist/planning/index.mjs",
+      "./projects": "./dist/projects/index.mjs",
+      "./review": "./dist/review/index.mjs",
+      "./sandbox": "./dist/sandbox/index.mjs",
+      "./shared": "./dist/shared/index.mjs",
+      "./ship": "./dist/ship/index.mjs",
+      "./slack": "./dist/slack/index.mjs",
+      "./tasks": "./dist/tasks/index.mjs",
+      "./tickets": "./dist/tickets/index.mjs",
+      "./verify": "./dist/verify/index.mjs",
+      "./package.json": "./package.json"
+    }
   }
 }
