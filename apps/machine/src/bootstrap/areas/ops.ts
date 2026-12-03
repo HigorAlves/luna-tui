@@ -2,23 +2,23 @@
 import { EngineId, isTerminal } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import type { Bus } from "../../../../../packages/adapters/src/http/bus.ts";
-import type { DesignRoutes } from "../../../../../packages/adapters/src/http/design.ts";
-import { jobRunners } from "../../../../../packages/adapters/src/http/job-runners.ts";
-import { parseSince } from "../../../../../packages/adapters/src/http/metrics.ts";
-import type { RouteDeps } from "../../../../../packages/adapters/src/http/routes/kit.ts";
-import { opsErrors, opsRoutes } from "../../../../../packages/adapters/src/http/routes/ops/ops.routes.ts";
-import { toTask } from "../../../../../packages/adapters/src/http/serialize.ts";
-import { PgJobStore } from "../../../../../packages/adapters/src/persistence/ops/job-store.ts";
-import { computeMetrics } from "../../../../../packages/adapters/src/persistence/economy/metrics-query.ts";
-import type { FloorDeps } from "../../../../../packages/application/src/ops/floor.ts";
-import type { JobKeys, JobStore } from "../../../../../packages/application/src/ops/job-store.ts";
-import { Jobs, type JobsDeps } from "../../../../../packages/application/src/ops/jobs.ts";
-import type { Pipeline } from "../../../../../packages/application/src/pipeline/pipeline.ts";
-import { Poke } from "../../../../../packages/application/src/ops/poke.ts";
-import type { RepoRefs } from "../../../../../packages/application/src/projects/repo-refs.ts";
-import { economyMetrics } from "../../../../../packages/domain/src/economy/metrics.ts";
-import { engineInfo } from "../../../../../packages/domain/src/agents/engines.ts";
+import type { Bus } from "@hardness/adapters/http";
+import type { DesignRoutes } from "@hardness/adapters/http";
+import { jobRunners } from "@hardness/adapters/http";
+import { parseSince } from "@hardness/adapters/http";
+import type { RouteDeps } from "@hardness/adapters/http";
+import { opsErrors, opsRoutes } from "@hardness/adapters/http";
+import { toTask } from "@hardness/adapters/http";
+import { PgJobStore } from "@hardness/adapters/persistence";
+import { computeMetrics } from "@hardness/adapters/persistence";
+import type { FloorDeps } from "@hardness/application/ops";
+import type { JobKeys, JobStore } from "@hardness/application/ops";
+import { Jobs, type JobsDeps } from "@hardness/application/ops";
+import type { Pipeline } from "@hardness/application/pipeline";
+import { Poke } from "@hardness/application/ops";
+import type { RepoRefs } from "@hardness/application/projects";
+import { economyMetrics } from "@hardness/domain/economy";
+import { engineInfo } from "@hardness/domain/agents";
 
 export interface OpsAreaDeps extends Pick<RouteDeps, "credentials" | "engineBudgets" | "repoHealth" | "economy" | "compliance"> {
   db: DataSource;

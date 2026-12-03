@@ -261,10 +261,12 @@ describe("the direction", () => {
   );
   const files = keyed.map((k) => k.key);
   const fileOf = new Map(keyed.map((k) => [k.key, k.file]));
+  /** The names a file exports with a declaration (`export class X`, `export const X`, `export type X`...). */
+  const declaredIn = (key: string) => [...readFileSync(fileOf.get(key)!, "utf8").matchAll(/^export (?:abstract )?(?:declare )?(?:class|function|const|let|type|interface|enum) (\w+)/gm)].map((m) => m[1]!);
+  const importsOf = (key: string) => [...readFileSync(fileOf.get(key)!, "utf8").matchAll(/import\s+(?:type\s+)?(?:\{([^}]*)\}|[^;]*?)\s+from "([^"]+)"/g)].map((m) => ({ spec: m[2]!, names: (m[1] ?? "").split(",").map((n) => n.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]!).filter(Boolean) }));
   /** What a file imports, as keys: a relative import resolves to the file's key; an alias or a package subpath (`@domain/x`, `@hardness/domain/x`) to the feature's index. */
   const imports = (key: string) =>
-    [...readFileSync(fileOf.get(key)!, "utf8").matchAll(/from "([^"]+)"/g)].flatMap((m) => {
-      const spec = m[1]!;
+    importsOf(key).flatMap(({ spec }) => {
       const pkg = /^@(?:hardness\/)?(domain|application|adapters)\/([^/]+)/.exec(spec);
       if (pkg) return [`${pkg[1]}/${pkg[2]}/index.ts`];
       return spec.startsWith(".") ? [join(key, "..", spec)] : [];
@@ -275,7 +277,15 @@ describe("the direction", () => {
     // The two index.ts files are the feature folders' public API; the other eight are the inbox's own files (as before the move).
     const own = files.filter((f) => INBOX.test(f) && !f.endsWith("/index.ts"));
     expect(own).toHaveLength(8);
-    const dependents = files.filter((f) => !INBOX.test(f) && imports(f).some((i) => INBOX.test(i)));
+    // A feature's barrel is its public API: importing it for something else (the SLA clocks, say) is not depending on the inbox, so a barrel counts only for a name the inbox's own files declare.
+    const names = new Set(own.flatMap(declaredIn));
+    const dependsOnInbox = (f: string) =>
+      importsOf(f).some(({ spec, names: imported }) => {
+        const pkg = /^@(?:hardness\/)?(domain|application|adapters)\/([^/]+)/.exec(spec);
+        if (pkg) return INBOX.test(`${pkg[1]}/${pkg[2]}/index.ts`) && imported.some((n) => names.has(n));
+        return spec.startsWith(".") && INBOX.test(join(f, "..", spec));
+      });
+    const dependents = files.filter((f) => !INBOX.test(f) && dependsOnInbox(f));
     expect(dependents.filter((f) => f !== "bootstrap/areas/index.ts" && f !== "bootstrap/inbox.ts")).toEqual([]);
   });
 

@@ -8,14 +8,19 @@ import { z } from "zod";
 
 import { type EngineBudgets, type MachinePolicy, MachinePolicySchema, McpServerConfig, RUNNING, type RuntimeId, type TaskState, engineBudgetKeyProblem, hostPatternProblem, machinePolicyProblem, normalizeHostPattern } from "@hardness/contracts";
 
-import type { TracesMode } from "../../../packages/application/src/agents/telemetry.ts";
-import { isLoopback } from "../../../packages/adapters/src/http/access.ts";
-import { normaliseSite } from "../../../packages/domain/src/compliance/datadog-site.ts";
-import { DEFAULT_GATE_SECS, parseDuration } from "../../../packages/domain/src/inbox/sla.ts";
+import { type TracesMode } from "@hardness/application/agents";
+import { STATUS_DAYS, type StatusDay } from "@hardness/application/compliance";
+import { type RestartPolicy } from "@hardness/application/pipeline";
+import { sandboxPolicyNotes } from "@hardness/application/sandbox";
+import { DEFAULT_PORT, isLoopback } from "@hardness/adapters/http";
+import { DEFAULT_DATABASE_URL } from "@hardness/adapters/persistence";
+import { normaliseSite } from "@hardness/domain/compliance";
+import { DEFAULT_GATE_SECS, parseDuration } from "@hardness/domain/inbox";
+
+export { DEFAULT_DATABASE_URL, DEFAULT_PORT, sandboxPolicyNotes, STATUS_DAYS };
+export type { RestartPolicy, StatusDay };
 
 /** Settings read from the environment. Defaults match compose.dev.yml and herdr's config. */
-export const STATUS_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
-export type StatusDay = (typeof STATUS_DAYS)[number];
 
 export interface Config {
   databaseUrl: string;
@@ -179,7 +184,6 @@ export interface JiraConfig {
   tokenExpiresAt: string | null;
 }
 
-export type RestartPolicy = "requeue" | "escalate";
 const RESTART_POLICIES: readonly RestartPolicy[] = ["requeue", "escalate"];
 
 /** Where the machine sends run traces (`MACHINE_TRACES`, the `LMNR_*` variables); off without a key. */
@@ -270,8 +274,6 @@ export function findRepoRoot(from: string): string {
 /** The repository root, looked up only when a relative `MACHINE_SLACK_RULES` needs it, so loading this module never throws. */
 const repoRoot = (): string => findRepoRoot(dirname(fileURLToPath(import.meta.url)));
 
-export const DEFAULT_DATABASE_URL = "postgres://hardness:hardness@127.0.0.1:5433/hardness";
-export const DEFAULT_PORT = 4317;
 export const DEFAULT_MAX_CONCURRENT_TASKS = 4;
 /** Run slots: how many commands that test, build or install run at once on the host (RFC 0014). */
 export const DEFAULT_RUN_SLOTS = 1;
@@ -419,12 +421,6 @@ export function mcpServersFrom(env: NodeJS.ProcessEnv, home: string): McpFile {
     throw new Error(`MACHINE_MCP_SERVERS ${file}: ${issue.path.join(".")}: ${issue.message}`);
   }
   return parsed.data;
-}
-
-/** The policy keys that are set but do nothing, and a startup warning for each. Today only `bash_sandbox: on`: the nested Bash sandbox was not built (RFC 0009). */
-export function sandboxPolicyNotes(policy: MachinePolicy): { notInForce: string[]; warnings: string[] } {
-  if (policy.bash_sandbox !== "on") return { notInForce: [], warnings: [] };
-  return { notInForce: ["bash_sandbox"], warnings: ["sandbox policy: bash_sandbox is on, but the nested Bash sandbox was not built (RFC 0009), so it has no effect"] };
 }
 
 /** The policy's seccomp profile must exist, be a readable regular file and parse as JSON: else the machine would start and then fail every stage. Throws, naming the key and the path. */

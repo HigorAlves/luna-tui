@@ -8,9 +8,8 @@ import { previewOn } from "@hardness/testing/policies";
 import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
 import { freshTestDatabase } from "@hardness/testing/database";
-import { type ApiAccess, createApp } from "../app.ts";
-import { buildAreas, unusedMachine } from "../../../../../apps/machine/src/bootstrap/areas/index.ts";
-import { Bus } from "../bus.ts";
+import { type ApiAccess, Bus, createApp } from "@hardness/adapters/http";
+import { buildAreas, unusedMachine } from "../index.ts";
 
 let db: DataSource;
 let pipeline: Pipeline;
@@ -139,9 +138,9 @@ describe("a route's schema at the door", () => {
 describe("the conformance check the tests run (openapi/conformance.ts)", () => {
   it("bites: reports a body that breaks its schema, a status the route does not document, and an undocumented content type; passes a good answer", async () => {
     const { createRoute, z } = await import("@hono/zod-openapi");
-    const { createOpenApiRouter } = await import("../openapi/router.ts");
-    const { responseConformance } = await import("../openapi/conformance.ts");
-    const { jsonContent } = await import("../openapi/schemas.ts");
+    const { createOpenApiRouter } = await import("@hardness/adapters/http");
+    const { responseConformance } = await import("@hardness/adapters/http");
+    const { jsonContent } = await import("@hardness/adapters/http");
     const found: Array<{ route: string; status: number; problem: string }> = [];
     const probe = createOpenApiRouter();
     probe.use(responseConformance(probe, (violation) => found.push(violation)));

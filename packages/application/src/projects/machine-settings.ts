@@ -1,13 +1,42 @@
 // `settings/machine` (RFC 0015, B9): the machine-wide values. The environment's are copied once as the first values (`seedMachineValues`); after that the
 // database wins. `applyMachineValues` lays them over the machine's config, so what reads the config at each use sees them at once, and the parts that took
 // a value when they were built are told by their own listener of the area (the pipeline's slots and ceilings, the clocks, the pollers and the graph watch).
-import { type FixedSetting, MachineValues } from "@hardness/contracts";
+import { type EngineBudgets, type FixedSetting, MachineValues, type RuntimeId } from "@hardness/contracts";
 import { z } from "zod";
 
-import type { Config } from "../../../../apps/machine/src/config.ts";
+import type { RestartPolicy } from "@application/pipeline/pipeline.ts";
 import { mergePatch } from "@hardness/domain/projects";
 import { parseDuration } from "@hardness/domain/inbox";
 import type { AreaValues, SettingsPort } from "./settings.ts";
+
+/** The slice of the machine's config this area reads and lays stored values over: `apps/machine/src/config.ts`'s `Config` has all of it. */
+export interface MachineSettingsConfig {
+  port: number;
+  host: string;
+  publicPort: number | null;
+  agents: boolean;
+  egress: { enabled: boolean; relay: boolean };
+  maxConcurrentTasks: number;
+  runSlots: number;
+  maxPerRepo: number | null;
+  maxPerStage: Record<string, number>;
+  runnerImage: string;
+  runnerQaImage: string;
+  runnerVideoImage: string;
+  githubPoll: { repos: string[]; intervalMs: number; label: string };
+  githubPrs: { intervalMs: number };
+  shipPoll: { intervalMs: number | null };
+  graphIntervalSecs: number | null;
+  sla: { gateSecs: number | null; cycleSecs: number | null };
+  retentionDays: number;
+  worktreeRetentionDays: number;
+  taskBudgetUsd: number | null;
+  dailyBudgetUsd: number | null;
+  disabledRuntimes: RuntimeId[];
+  engineBudgets: EngineBudgets;
+  restartPolicy: RestartPolicy;
+  traces: { mode: string };
+}
 
 const MINUTE = 60;
 const UNITS: Array<[string, number]> = [["d", 86_400], ["h", 3_600], ["m", MINUTE]];
@@ -33,7 +62,7 @@ export interface Exact {
 const EXACT_KEY = "_exact";
 
 /** The environment's values that are not a whole number of minutes. */
-export function exactOf(config: Config): Exact {
+export function exactOf(config: MachineSettingsConfig): Exact {
   const exact: Exact = {};
   if (config.shipPoll.intervalMs !== null && config.shipPoll.intervalMs % 60_000 !== 0) exact.shipPollMs = config.shipPoll.intervalMs;
   if (config.graphIntervalSecs !== null && config.graphIntervalSecs % MINUTE !== 0) exact.graphSecs = config.graphIntervalSecs;
@@ -43,7 +72,7 @@ export function exactOf(config: Config): Exact {
 }
 
 /** The config's machine-wide values in the area's shape. */
-export function machineValuesOf(config: Config): MachineValues {
+export function machineValuesOf(config: MachineSettingsConfig): MachineValues {
   return {
     maxConcurrent: config.maxConcurrentTasks,
     maxPerRepo: config.maxPerRepo,
@@ -63,7 +92,7 @@ export function machineValuesOf(config: Config): MachineValues {
 }
 
 /** The values over the config, in place: the engine budgets keep their object, which the gates hold. An exact value stands for its field. */
-export function applyMachineValues(config: Config, exact: Exact, values: MachineValues): void {
+export function applyMachineValues(config: MachineSettingsConfig, exact: Exact, values: MachineValues): void {
   config.maxConcurrentTasks = values.maxConcurrent;
   config.maxPerRepo = values.maxPerRepo;
   config.taskBudgetUsd = values.taskBudgetUsd;
@@ -141,7 +170,7 @@ export const machineValues: AreaValues = {
 };
 
 /** Copies the environment's values as the first ones, once: true when it did. An area that has values keeps them. */
-export async function seedMachineValues(port: SettingsPort, config: Config): Promise<boolean> {
+export async function seedMachineValues(port: SettingsPort, config: MachineSettingsConfig): Promise<boolean> {
   for (let tries = 0; tries < 3; tries++) {
     const area = await port.read();
     if (Object.keys((await port.raw?.()) ?? (area.values as object)).length > 0) return false;
@@ -161,7 +190,7 @@ export function storedMachineValues(stored: unknown): { values: MachineValues; e
 }
 
 /** Lays the stored values over the config; null when they were, else why they were not (the environment's values stand then, and the area says it). */
-export function settleMachineValues(config: Config, stored: unknown): string | null {
+export function settleMachineValues(config: MachineSettingsConfig, stored: unknown): string | null {
   const read = storedMachineValues(stored);
   if (read) {
     applyMachineValues(config, read.exact, read.values);
@@ -173,7 +202,7 @@ export function settleMachineValues(config: Config, stored: unknown): string | n
 }
 
 /** The structural settings, read once at boot: changed in the environment and a restart. A secret's value is never here, nor a host path. */
-export function fixedSettings(config: Config): FixedSetting[] {
+export function fixedSettings(config: MachineSettingsConfig): FixedSetting[] {
   const fixed = (name: string, value: string | null): FixedSetting => ({ name, value, restart: true });
   return [
     fixed("MACHINE_PORT", String(config.port)),

@@ -3,12 +3,12 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createJira } from "@adapters/jira/rest.ts";
+import { createJira } from "@hardness/adapters/jira";
 import { RepositoryMovedError } from "@hardness/application/shared";
 import { givenCredential } from "@hardness/testing/credentials";
 import { ServiceCredentials } from "@hardness/application/projects";
 import { memoryCredentials } from "@hardness/testing/credentials";
-import { livePorts } from "../../../../../apps/machine/src/bootstrap/live.ts";
+import { livePorts } from "../live.ts";
 
 const JIRA = "jira-token-0123456789";
 const GITHUB = "ghp_0123456789abcdefghij";

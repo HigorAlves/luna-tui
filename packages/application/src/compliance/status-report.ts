@@ -9,8 +9,6 @@ import { join } from "node:path";
 import { type BacklogEntry, type CapacityContext, type ComplianceDraft, type Metrics, StatusReportAnswer, StatusReportContext } from "@hardness/contracts";
 import { z } from "zod";
 
-import type { StatusDay } from "../../../../apps/machine/src/config.ts";
-import { STATUS_DAYS } from "../../../../apps/machine/src/config.ts";
 import { assessedBreach } from "@hardness/domain/compliance";
 import type { Incident } from "@hardness/domain/compliance";
 import { isoWeek, statusPage, statusPath, weekBounds } from "@hardness/domain/compliance";
@@ -19,6 +17,10 @@ import { COMPLIANCE_DIR, type ComplianceDrafts } from "./compliance-drafts.ts";
 import type { GitHub } from "@application/shared/github.ts";
 import type { VulnRow } from "./vulns.ts";
 import { isSelf, selfOf } from "@hardness/domain/shared";
+
+/** The weekdays, in `Date#getDay` order: the one the report is built on. */
+export const STATUS_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+export type StatusDay = (typeof STATUS_DAYS)[number];
 
 const CursorSchema = z.object({ schema: z.literal(1), done: z.string().nullable() });
 const DAY_MS = 86_400_000;

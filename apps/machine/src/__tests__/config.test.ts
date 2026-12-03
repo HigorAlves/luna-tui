@@ -575,3 +575,12 @@ describe("the MCP servers file", () => {
     expect(() => loadConfig({ HOME: dir, MACHINE_MCP_SERVERS: file })).toThrow(/MACHINE_MCP_SERVERS .*mcp.yaml: servers.0.transport/);
   });
 });
+
+describe("MACHINE_MAX_PER_STAGE", () => {
+  it("reads MACHINE_MAX_PER_STAGE as stage=n pairs", () => {
+    expect(loadConfig({ HOME: "/h" }).maxPerStage).toEqual({});
+    expect(loadConfig({ HOME: "/h", MACHINE_MAX_PER_STAGE: "implementing=2, e2e=1" }).maxPerStage).toEqual({ implementing: 2, e2e: 1 });
+    expect(() => loadConfig({ HOME: "/h", MACHINE_MAX_PER_STAGE: "implementing=0" })).toThrow(/MACHINE_MAX_PER_STAGE/);
+    expect(() => loadConfig({ HOME: "/h", MACHINE_MAX_PER_STAGE: "flying=1" })).toThrow(/MACHINE_MAX_PER_STAGE/);
+  });
+});

@@ -5,7 +5,7 @@ import { buildForemanBoard } from "@hardness/domain/tasks";
 import { basename, isAbsolute } from "node:path";
 import { economyMetrics } from "@hardness/domain/economy";
 import { ZodError } from "zod";
-import { sandboxPolicyNotes } from "../../../../../../apps/machine/src/config.ts";
+import { sandboxPolicyNotes } from "@hardness/application/sandbox";
 import { computeMetrics } from "@adapters/persistence/economy/metrics-query.ts";
 import { packInfo } from "@hardness/domain/agents";
 import { engineInfo } from "@hardness/domain/agents";

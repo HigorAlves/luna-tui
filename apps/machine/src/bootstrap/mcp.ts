@@ -1,9 +1,9 @@
 // The machine's MCP client (RFC 0013), built once from the config: tokens in the state dir, the OAuth redirect at the board's address
 // (`MACHINE_PUBLIC_URL`, else the port the host publishes this machine on). Each stage gets its own client from `mcpFor`; the login API reads one for its status.
-import { type Mcp, noTokenMcp } from "../../../../packages/application/src/agents/mcp.ts";
-import { createMcp } from "../../../../packages/adapters/src/mcp/client.ts";
-import { recordingMcp, replayMcp } from "../../../../packages/adapters/src/mcp/replay.ts";
-import { fileTokenStore, lunaOAuthProvider, tokenFor } from "../../../../packages/adapters/src/mcp/tokens.ts";
+import { type Mcp, noTokenMcp } from "@hardness/application/agents";
+import { createMcp } from "@hardness/adapters/mcp";
+import { recordingMcp, replayMcp } from "@hardness/adapters/mcp";
+import { fileTokenStore, lunaOAuthProvider, tokenFor } from "@hardness/adapters/mcp";
 import type { Config } from "../config.ts";
 
 export function mcpFactory(config: Pick<Config, "mcp" | "stateDir" | "publicUrl" | "port" | "publicPort">, env: NodeJS.ProcessEnv = process.env) {

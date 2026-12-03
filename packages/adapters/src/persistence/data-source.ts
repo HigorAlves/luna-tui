@@ -2,9 +2,11 @@
 // (`pnpm db:migrate`, `pnpm db:generate`).
 import { DataSource } from "typeorm";
 
-import { loadConfig } from "../../../../apps/machine/src/config.ts";
 import { ENTITIES } from "./schemas.ts";
 import { MIGRATIONS } from "./migrations/index.ts";
+
+/** Where a local machine's Postgres answers (compose.dev.yml); `DATABASE_URL` overrides it. */
+export const DEFAULT_DATABASE_URL = "postgres://hardness:hardness@127.0.0.1:5433/hardness";
 
 /** Connections to hold: every stage loop and the supervisor may be in a transaction at once. */
 export const poolSizeFor = (maxConcurrentTasks: number) => maxConcurrentTasks * 2 + 4;
@@ -25,4 +27,4 @@ export function createDataSource(url: string, poolSize = poolSizeFor(4)): DataSo
   });
 }
 
-export default createDataSource(loadConfig().databaseUrl);
+export default createDataSource(process.env.DATABASE_URL?.trim() || DEFAULT_DATABASE_URL);

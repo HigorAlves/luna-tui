@@ -7,16 +7,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { poolSizeFor } from "@hardness/adapters/persistence";
 import { streamChangeLog } from "@hardness/adapters/persistence";
-import { ticketStores } from "../../../../../apps/machine/src/bootstrap/areas/tickets.ts";
+import { ticketStores } from "../tickets.ts";
 import { freshTestDatabase } from "@hardness/testing/database";
 import { previewOn } from "@hardness/testing/policies";
-import { Budgets } from "../budgets.ts";
-import { silent } from "../entity-messages.ts";
-import { Pipeline } from "@application/pipeline/pipeline.ts";
-import { PlannerClock } from "../planner-clock.ts";
-import { Planner } from "../planner.ts";
-import { Sessions } from "../sessions.ts";
-import { StubStages } from "@application/pipeline/stages/stubs.ts";
+import { Budgets, PlannerClock, Planner, Sessions, silent } from "@hardness/application/tickets";
+import { Pipeline, StubStages } from "@hardness/application/pipeline";
 
 let db: DataSource;
 const stubs = new StubStages();

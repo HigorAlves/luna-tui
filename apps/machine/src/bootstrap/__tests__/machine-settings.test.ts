@@ -1,9 +1,9 @@
 // settings/machine (RFC 0015, B9): the machine-wide values, copied once from the environment, then the database's; applied with no restart.
 import { describe, expect, it } from "vitest";
 
-import { loadConfig } from "../../../../../apps/machine/src/config.ts";
+import { loadConfig } from "../../config.ts";
 import { testSettings } from "@hardness/testing/settings";
-import { applyMachineValues, exactOf, fixedSettings, machineValues, machineValuesOf, seedMachineValues, settleMachineValues, storedMachineValues } from "../machine-settings.ts";
+import { applyMachineValues, exactOf, fixedSettings, machineValues, machineValuesOf, seedMachineValues, settleMachineValues, storedMachineValues } from "@hardness/application/projects";
 
 const env = { HOME: "/h", MACHINE_MAX_CONCURRENT: "3", MACHINE_MAX_PER_REPO: "2", MACHINE_TASK_BUDGET_USD: "5", MACHINE_DAILY_BUDGET_USD: "40", MACHINE_ENGINE_BUDGETS: "codex=0,openai=20", MACHINE_GITHUB_PRS_INTERVAL: "90", MACHINE_SHIP_POLL_INTERVAL: "120", MACHINE_GRAPH_INTERVAL: "1200", MACHINE_GITHUB_POLL: "acme/app", MACHINE_GITHUB_LABEL: "agent", MACHINE_GITHUB_POLL_INTERVAL: "600", MACHINE_RETENTION_DAYS: "30", MACHINE_WORKTREE_RETENTION_DAYS: "7", MACHINE_SLA_GATE: "4h", MACHINE_SLA_CYCLE: "3d", DATABASE_URL: "postgres://u:pw@db/x", MACHINE_API_TOKEN: "t0k3n-value-xyz" };
 

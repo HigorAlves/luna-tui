@@ -5,13 +5,19 @@ import { Pipeline } from "@hardness/application/pipeline";
 import { StubStages } from "@hardness/application/pipeline";
 import { DEFAULT_POLICY } from "@hardness/domain/projects";
 import { type AppDeps, createApp } from "../app.ts";
-import { buildAreas, unusedMachine } from "../../../../../apps/machine/src/bootstrap/areas/index.ts";
+import type { Area } from "../area.ts";
 import { Bus } from "../bus.ts";
 
 /** Where a local machine answers (`pnpm start`); a client points its generated code at its own. */
 const SERVER = "127.0.0.1:4318";
 
-export async function fullOpenApiDocument(): Promise<Record<string, unknown>> {
+/** What the composition root hands over for the document: the areas it mounts (built over a machine no part of which is called) and the idempotency store they share. */
+export interface OpenApiParts {
+  areas: readonly Area[];
+  idempotency: Required<AppDeps>["idempotency"];
+}
+
+export async function fullOpenApiDocument({ areas, idempotency }: OpenApiParts): Promise<Record<string, unknown>> {
   // The routes are only read, never called: no dependency below is ever used.
   const unused = {} as never;
   const pipeline = new Pipeline(unused, new StubStages().runnerFor, { inline: true, policies: { for: async () => DEFAULT_POLICY }, hasConfig: () => true });
@@ -25,7 +31,7 @@ export async function fullOpenApiDocument(): Promise<Record<string, unknown>> {
     watcher: unused, reposDir: unused, policies: unused, qaImage: true, sla: unused, shipView: unused, slaAll: unused, credentials: unused, engineBudgets: unused,
     repoSignals: unused, knownRepos: unused, chatRepos: unused, clock: unused, problems: unused, sandboxPolicy: unused, tracing: unused,
     about: unused, notes: unused,
-    areas: buildAreas(unusedMachine()), idempotency: unusedMachine().idempotency, resolveRepo: async () => null,
+    areas, idempotency, resolveRepo: async () => null,
   };
   const app = createApp(everything);
   const response = await app.request("/openapi.json", { headers: { host: SERVER } });
