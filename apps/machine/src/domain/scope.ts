@@ -188,7 +188,7 @@ export function scopeFacts(input: { nameStatus: string; addedLines: AddedLine[];
     undeclared: input.planned.length === 0 && input.planPresent !== true ? [] : changed.filter((p) => !isPlanned(p, input.planned) && !declared.has(p)),
     removedTests: lockedFilesRemoved(input.nameStatus),
     newDependencies: input.addedLines.flatMap((l) => dependencyOf(l) ?? []),
-    todos: input.addedLines.filter((l) => /\b(TODO|FIXME|XXX)\b/.test(l.line)).map((l) => `${l.path}: ${l.line.trim()}`),
+    todos: input.addedLines.filter((l) => /\b(TODO|FIXME|XXX|HACK)\b/.test(l.line)).map((l) => `${l.path}: ${l.line.trim()}`),
     secrets: [
       ...changed.filter((p) => !deleted.has(p) && SECRET_FILE.test(p)),
       ...input.addedLines.filter((l) => TOKEN.test(l.line)).map((l) => `${l.path}: ${TOKEN.exec(l.line)![0].slice(0, 4)}\u2026`),
