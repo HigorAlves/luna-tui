@@ -8,7 +8,7 @@
 // at most `maxCount` per stage) and what is left of the parent's time. A refusal for time or count is
 // final: later requests get it at once. The parent's stream gets a `child` event as each starts and as it ends,
 // and the parent's usage the children's cost (`withChildren`).
-import { type AgentPack, type AgentRole, type EngineId, HELPER_LIMITS, type Helper, type HelperRun, type Pack, type ResolvedEngine, type RunEvent, type RuntimeId, type StageInput, credentialOwner, helperPack, helperTurns, helpersOn, resolveEngine } from "@hardness/contracts";
+import { type AgentPack, type AgentRole, type EngineId, HELPER_LIMITS, type Helper, type HelperRun, type Pack, type ResolvedEngine, type RunEvent, type RuntimeId, type StageInput, credentialOwner, helperPack, helperTurns, helpersOn, resolveEngine, STAGE_FILE } from "@hardness/contracts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -235,7 +235,7 @@ async function runChild(o: DelegationOptions, helper: Helper, message: string, n
     events.push(at);
     print(at);
   };
-  const luna = lunaHandlers({ ledgerPath: join(out, "ledger.json"), decisions: o.input.decisions, emit });
+  const luna = lunaHandlers({ ledgerPath: join(out, STAGE_FILE.ledger), decisions: o.input.decisions, emit });
   const refused = (error: string): RunOutcome => ({ ...EMPTY_RUN, error });
   const runtime = o.runtimes[engine.runtime];
   let info = null;

@@ -2,7 +2,7 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { PACKS, type PackId } from "@hardness/contracts";
+import { PACKS, type PackId, STAGE_FILE } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
 import type { PastRun } from "@hardness/application/economy";
@@ -20,7 +20,7 @@ const STAGE_JSON_CAP = 16 * 1024 * 1024;
 /** The pack a run folder ran, from its `in/stage.json`; null when the file is missing, too large, not JSON or names no pack. */
 async function packOfFolder(stateDir: string, folder: string): Promise<PackId | null> {
   try {
-    const pack = (JSON.parse(await readRegularFile(join(stateDir, "runs", folder, "in", "stage.json"), STAGE_JSON_CAP)) as { pack?: unknown }).pack;
+    const pack = (JSON.parse(await readRegularFile(join(stateDir, "runs", folder, "in", STAGE_FILE.input), STAGE_JSON_CAP)) as { pack?: unknown }).pack;
     return typeof pack === "string" && Object.hasOwn(PACKS, pack) ? (pack as PackId) : null;
   } catch {
     return null;

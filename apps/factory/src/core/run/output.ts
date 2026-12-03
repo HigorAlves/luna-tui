@@ -1,7 +1,7 @@
 // What a stage leaves behind: /out/result.json (the StageOutput contract), /out/events.jsonl
 // and the artifact index over /out/files/**. One function, called however the run ended, so
 // the machine always finds a result.
-import { type HelperRun, LOOP_STUCK, type Ledger, type Pack, type RunEvent, type RunInfo, type StageArtifact, type StageOutcome, type StageOutput } from "@hardness/contracts";
+import { type HelperRun, LOOP_STUCK, type Ledger, type Pack, type RunEvent, type RunInfo, type StageArtifact, type StageOutcome, type StageOutput, STAGE_FILE } from "@hardness/contracts";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
@@ -55,7 +55,7 @@ export const EMPTY_RUN: RunOutcome = {
 
 const kindOf = (rel: string): StageArtifact["kind"] => {
   const b = basename(rel);
-  if (b === "qa-manifest.json") return "qa-manifest";
+  if (b === STAGE_FILE.qaManifest) return "qa-manifest";
   if (b === "findings.json") return "findings";
   if (b === "rules.md") return "rules";
   if (b === "report.html") return "report";
@@ -179,8 +179,8 @@ export function finish(outDir: string, pack: Pack, run: RunOutcome, state: RunRe
     run: state.run ?? null,
     ...(run.helpers ? { helpers: run.helpers } : {}),
   };
-  writeFileSync(join(outDir, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
+  writeFileSync(join(outDir, STAGE_FILE.result), `${JSON.stringify(result, null, 2)}\n`);
   const lines: RunEvent[] = [...state.events, stamped({ kind: "note", payload: { phase: "stage_end", outcome, pack: pack.id } })];
-  writeFileSync(join(outDir, "events.jsonl"), `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
+  writeFileSync(join(outDir, STAGE_FILE.events), `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
   return result;
 }

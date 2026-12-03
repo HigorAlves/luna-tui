@@ -8,7 +8,7 @@
 import { cp, mkdir, realpath, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
-import { type DecisionOverrides, type EvidencePack, type FactoryConfig, PACKS, type QaTarget, type TestCase, type TriageRecord, type VideoContext, type VideoFixCard, VideoQaAnswer } from "@hardness/contracts";
+import { type DecisionOverrides, type EvidencePack, type FactoryConfig, PACKS, type QaTarget, type TestCase, type TriageRecord, type VideoContext, type VideoFixCard, VideoQaAnswer, STAGE_FILE } from "@hardness/contracts";
 import { z } from "zod";
 
 import { safe as safeLine } from "@hardness/domain/shared";
@@ -177,7 +177,7 @@ export function videoPipeline(deps: VideoPipelineDeps): VideoPipeline {
     if (input.e2eDir) {
       const stepsPath = await trusted(input.e2eDir, "steps.jsonl", SMALL * 10);
       if (stepsPath) steps.push(...(await readRegularFile(stepsPath, SMALL * 10)).split("\n").filter((l) => l.trim() !== "").slice(0, STEPS_CAP));
-      const manifest = (await readJson(input.e2eDir, "qa-manifest.json", SMALL * 10)) as { video?: { chapters?: { title?: unknown; start?: unknown }[] } } | null;
+      const manifest = (await readJson(input.e2eDir, STAGE_FILE.qaManifest, SMALL * 10)) as { video?: { chapters?: { title?: unknown; start?: unknown }[] } } | null;
       const raw = Array.isArray(manifest?.video?.chapters) ? manifest!.video!.chapters! : ((await readJson(input.e2eDir, "chapters.json", SMALL)) as { title?: unknown; start?: unknown }[] | null) ?? [];
       chapters = (Array.isArray(raw) ? raw : []).flatMap((c) => (typeof c?.title === "string" && typeof c.start === "number" ? [{ title: c.title, start: c.start }] : []));
     }

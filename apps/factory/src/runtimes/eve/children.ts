@@ -21,6 +21,7 @@ import { EMPTY_RUN, type RunOutcome, finish, settle, timeRanOut } from "../../co
 import type { Runtime } from "../../core/run/runtime.ts";
 import { eveSubagents } from "./compile.ts";
 import { type SessionEvent, TurnFollower } from "./follower.ts";
+import { STAGE_FILE } from "@hardness/contracts";
 
 /** How long a cancelled child may take to settle before the runner stops following it. */
 const CANCEL_GRACE_MS = 5_000;
@@ -208,7 +209,7 @@ export class SubagentChildren {
     clearTimeout(child.timer);
     const { pack, engine, out } = child.prepared;
     {
-      const luna = lunaHandlers({ ledgerPath: join(out, "ledger.json"), decisions: this.o.input.decisions, emit: child.emit });
+      const luna = lunaHandlers({ ledgerPath: join(out, STAGE_FILE.ledger), decisions: this.o.input.decisions, emit: child.emit });
       if (run.rateLimited) child.emit({ kind: "rate_limit", payload: { resetsAt: run.resetsAt } });
       const info = this.o.runtime ? runInfo(this.o.runtime, engine, pack, child.prepared.template, this.o.paths.factoryRoot) : null;
       finish(out, pack, run, { ledger: luna.state.ledger, events: child.events, run: info });

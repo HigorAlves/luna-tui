@@ -20,10 +20,10 @@ export interface Tokens {
 }
 
 const TEST_LABEL = /^[A-Za-z_][\w.\-/]*(?:::[\w.\-[\]]+)*$/;
-const ENV_NAME = /^[A-Z][A-Z0-9_]{2,59}$/;
-const ENV_VALUE = /^[\w.\-/:]{1,60}$/;
+export const ENV_NAME = /^[A-Z][A-Z0-9_]{2,59}$/;
+export const ENV_VALUE = /^[\w.\-/:]{1,60}$/;
 /** A name that may hold a secret: the observer never reads its value, and a result that carries one is refused. */
-const CREDENTIAL_NAME = /TOKEN|SECRET|PASSWORD|PASSWD|KEY|CREDENTIAL|AUTH|COOKIE|SESSION/i;
+export const CREDENTIAL_NAME = /TOKEN|SECRET|PASSWORD|PASSWD|KEY|CREDENTIAL|AUTH|COOKIE|SESSION/i;
 
 /** The class of one tool result, never its text: the output of a command can hold a secret, and the guard only needs to know what kind of call it was. Strict, so a field that carries text is refused. */
 export const Observation = z
@@ -176,6 +176,12 @@ export type ProjectContextSection = z.infer<typeof ProjectContextSection>;
 
 /** The classes of environment error the observer names (`Observation.errorClass`). */
 export const ERROR_CLASSES = ["module_missing", "command_missing", "script_missing", "permission_denied", "usage_error", "connection_refused", "name_resolution", "unreachable"] as const;
+
+/** The classes of `ERROR_CLASSES` that mean the network, not the repo, failed. */
+export const NETWORK_ERRORS: ReadonlySet<string> = new Set(["connection_refused", "name_resolution", "unreachable"]);
+
+/** The most a loop redirect may hold, as the pack's answer allows. */
+export const REDIRECT_MAX = 1200;
 
 /** What a run's observed calls can say, as the proposer's detectors name it. Each is decided by the machine over the run's calls; none runs a pattern. */
 export const DETECTOR_PREDICATES = ["ran_tests", "tests_passed", "tests_failed", "ran_checks", "ran_build", "edited", "command_failed", "missing_command", "missing_dependency", "bad_usage"] as const;

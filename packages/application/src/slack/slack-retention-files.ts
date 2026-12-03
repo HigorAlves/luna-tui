@@ -7,10 +7,11 @@ import { slackItemId } from "@hardness/domain/slack";
 import { clearedText } from "@hardness/domain/slack";
 import { COMPLIANCE_DIR, type ComplianceDrafts } from "@application/compliance/compliance-drafts.ts";
 import { writeTruthFile } from "@application/agents/ground-truth.ts";
+import { STAGE_FILE } from "@hardness/contracts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** What a run folder holds of its input and its model's words. Media, evidence (`files/`) and check logs stay. */
-const RUN_FILES = new Set(["stage.json", "result.json", "events.jsonl", "ledger.json", "transcript.log"]);
+const RUN_FILES = new Set([STAGE_FILE.input, STAGE_FILE.result, STAGE_FILE.events, STAGE_FILE.ledger, "transcript.log"]);
 const TEXT_FILE = /\.(?:jsonl?|md|txt|log)$/;
 const DEPTH = 6;
 

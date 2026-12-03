@@ -1,6 +1,7 @@
 // What a runtime's own usage numbers mean as Build's token count: see `Tokens` in packages/contracts/src/economy.ts. A runtime that gave no numbers gives null.
-import type { Tokens } from "@hardness/contracts";
+import { sumTokens, type Tokens } from "@hardness/contracts";
 
+export { sumTokens };
 export type { Tokens };
 
 const num = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
@@ -30,13 +31,4 @@ export function eveTokens(usage: { inputTokens?: number; outputTokens?: number; 
   if (input === null || output === null) return null;
   const cached = Math.min(input, num(usage?.cacheReadTokens) ?? 0);
   return { input: input - cached, output, cached };
-}
-
-export function sumTokens(a: Tokens | null, b: Tokens | null): Tokens | null {
-  if (!a) return b;
-  if (!b) return a;
-  const total: Tokens = { input: a.input + b.input, output: a.output + b.output, cached: a.cached + b.cached };
-  if (a.cacheWrite5m !== undefined || b.cacheWrite5m !== undefined) total.cacheWrite5m = (a.cacheWrite5m ?? 0) + (b.cacheWrite5m ?? 0);
-  if (a.cacheWrite1h !== undefined || b.cacheWrite1h !== undefined) total.cacheWrite1h = (a.cacheWrite1h ?? 0) + (b.cacheWrite1h ?? 0);
-  return total;
 }

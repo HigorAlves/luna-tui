@@ -10,7 +10,7 @@
 // A helper on another runtime runs as a child of the stage (core/delegate.ts), into /out/children/<n>/.
 // This file reads the input, renders the prompt and writes the result; the run itself is the
 // runtime's (src/runtimes/).
-import { PACKS, type RunEvent, type RunInfo, effortProblem, resolveEngine, visionProblem } from "@hardness/contracts";
+import { PACKS, type RunEvent, type RunInfo, effortProblem, resolveEngine, visionProblem, STAGE_FILE } from "@hardness/contracts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -59,7 +59,7 @@ const emit: Emit = (event) => {
 const checkWaitMs = DRY ? 0 : Number(env.LUNA_CHECK_WAIT_MS ?? 90_000);
 // The agent commits in its own repository in /work/.git; its commits leave as bundles, at each slice and when the run ends.
 const bundler = makeBundler({ work: WORK, out: OUT });
-const luna = lunaHandlers({ onSliceCommitted: () => void bundler.bundle(), bundleNow: () => void bundler.bundle(), work: WORK, ledgerPath: join(OUT, "ledger.json"), ledger: input.context.ledger ?? null, decisions: input.decisions, bridge: input.bridge, delegation: input.context.delegation, emit, checksDir: join(OUT, "checks"), checkWaitMs: Number.isFinite(checkWaitMs) ? checkWaitMs : 90_000 });
+const luna = lunaHandlers({ onSliceCommitted: () => void bundler.bundle(), bundleNow: () => void bundler.bundle(), work: WORK, ledgerPath: join(OUT, STAGE_FILE.ledger), ledger: input.context.ledger ?? null, decisions: input.decisions, bridge: input.bridge, delegation: input.context.delegation, emit, checksDir: join(OUT, "checks"), checkWaitMs: Number.isFinite(checkWaitMs) ? checkWaitMs : 90_000 });
 
 // Laminar, when the machine's traces are on: this run's spans nest under the machine's span for it.
 const telemetry = await factoryTelemetry(env);
@@ -69,7 +69,7 @@ out(`luna factory · pack ${pack.id} as ${pack.kind === "decision" ? "a decision
 
 // Script-only pack (evidence): no model. The outcome comes from the QA manifest e2e left.
 if (pack.kind === "script") {
-  const manifest = readJson(join(OUT, "files", "qa", "qa-manifest.json")) as { verdict?: string } | null;
+  const manifest = readJson(join(OUT, "files", "qa", STAGE_FILE.qaManifest)) as { verdict?: string } | null;
   const verdict = manifest?.verdict ?? null;
   const good = verdict === "pass" || verdict === "skipped";
   const note = good ? `qa ${verdict}` : manifest ? `qa verdict: ${verdict ?? "missing"}` : "qa-manifest.json missing or unreadable";

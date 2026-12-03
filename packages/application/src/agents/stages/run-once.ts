@@ -2,7 +2,7 @@
 // prepared under the run folder and released once the container is gone; the input written to
 // /in, the container run by the docker sandbox like every stage, /out/result.json read back and
 // validated. The Slack triage runner, Jira intake and the replay evals (evals/run.ts) run a pack this way.
-import { type EngineId, type StageInput, StageOutput, credentialOwner } from "@hardness/contracts";
+import { type EngineId, type StageInput, StageOutput, credentialOwner, STAGE_FILE } from "@hardness/contracts";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -132,7 +132,7 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
     });
   if (result.aborted) return { output: null, error: "aborted" };
   if (result.timedOut) return { output: null, error: `timed out after ${run.input.limits.timeoutMs / MINUTE} minutes` };
-  const raw = await readFile(join(run.runDir, "out", "result.json"), "utf8").catch(() => null);
+  const raw = await readFile(join(run.runDir, "out", STAGE_FILE.result), "utf8").catch(() => null);
   if (raw === null) return { output: null, error: `the container left no result (exit code ${result.exitCode})` };
   let json: unknown;
   try {

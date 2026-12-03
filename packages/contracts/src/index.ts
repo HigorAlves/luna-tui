@@ -7,6 +7,7 @@ import type { SessionStage } from "./card/session.ts";
 export * from "./api/api.ts";
 export * from "./api/stream.ts";
 export * from "./stage/stage.ts";
+export * from "./stage/stage-files.ts";
 export * from "./card/session.ts";
 export * from "./planner/planner.ts";
 export * from "./planner/budgets.ts";
