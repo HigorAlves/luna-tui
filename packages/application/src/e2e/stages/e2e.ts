@@ -4,8 +4,8 @@ import { touchesRenderedSurface } from "@hardness/domain/build";
 import { lstat, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import { readRegularFile } from "@hardness/adapters/fs";
-import { branchBase, diffNameStatus, headCommit } from "@hardness/adapters/git";
+import type { FsPort } from "@application/shared/ports/fs.ts";
+import type { GitPort } from "@application/shared/ports/git.ts";
 import { A11yAuditAnswer, type CapturePlan, type DecisionOverrides, type Finding, type VerifyDesignReport, mergeDuplicateFindings, severityOf } from "@hardness/contracts";
 
 import type { Policy } from "@hardness/domain/projects";
@@ -65,6 +65,8 @@ export interface AfterBrowserOutput {
 export type AfterBrowserStep = (input: AfterBrowserInput) => Promise<AfterBrowserOutput | null>;
 
 export interface E2eDeps {
+  fs: Pick<FsPort, "copyRegularFile" | "readRegularFile">;
+  git: Pick<GitPort, "branchBase" | "diffNameStatus" | "headCommit">;
   /** Runs the e2e pack; `extra` names the one target the machine chose (the app it started), the network to join and the names to reach directly. */
   runPack: (context: StageContext, extra?: BrowserExtra & Partial<Pick<AgentExtra, "a11yLevel" | "parityPlan">>, pack?: "e2e" | "a11y_audit") => Promise<StageResult>;
   /** The designer agents (RFC 0013): the repo's settings, whether a person turned design off for the card, and the design budget. Absent, no audit runs. */
@@ -85,7 +87,7 @@ export interface E2eDeps {
   openApp?: (input: OpenAppInput) => Promise<OpenAppResult>;
   /** Waits for the preview the repository's `url_pattern` names (`verify.e2e.deploy`), deploying first when it has a command. */
   openPreview?: (input: OpenAppInput & { branch: string }) => Promise<OpenPreviewResult>;
-  /** The card's head commit, for the install; defaults to the real one. */
+  /** The card's head commit, for the install; defaults to the git port's. */
   headCommit?: (worktreePath: string) => Promise<string>;
   detectWeb?: (worktreePath: string) => Promise<boolean>;
   /** The web package dirs, relative ("" is the root); their src/ counts as rendered surface. */
@@ -131,9 +133,9 @@ const WORKSPACE_DIRS = ["apps", "packages", "services", "sites"];
 const isFile = (path: string) => lstat(path).then((s) => s.isFile(), () => false);
 const PACKAGE_JSON_CAP = 1024 * 1024;
 
-async function webPackage(dir: string): Promise<boolean> {
+async function webPackage(fs: Pick<FsPort, "readRegularFile">, dir: string): Promise<boolean> {
   try {
-    const pkg = JSON.parse(await readRegularFile(join(dir, "package.json"), PACKAGE_JSON_CAP)) as Record<string, unknown>;
+    const pkg = JSON.parse(await fs.readRegularFile(join(dir, "package.json"), PACKAGE_JSON_CAP)) as Record<string, unknown>;
     const scripts = (pkg.scripts ?? {}) as Record<string, unknown>;
     if (WEB_SCRIPTS.some((name) => typeof scripts[name] === "string")) return true;
     const deps = { ...((pkg.dependencies ?? {}) as object), ...((pkg.devDependencies ?? {}) as object) };
@@ -145,9 +147,9 @@ async function webPackage(dir: string): Promise<boolean> {
 
 /** The dirs a browser can open, relative to the worktree: "" when the repo itself is a web
  *  package (or carries an index.html), plus each workspace app that is. */
-export async function webRoots(worktreePath: string): Promise<string[]> {
+export async function webRoots(fs: Pick<FsPort, "readRegularFile">, worktreePath: string): Promise<string[]> {
   const roots: string[] = [];
-  if ((await webPackage(worktreePath)) || (await isFile(join(worktreePath, "index.html")))) {
+  if ((await webPackage(fs, worktreePath)) || (await isFile(join(worktreePath, "index.html")))) {
     roots.push("");
   }
   try {
@@ -157,7 +159,7 @@ export async function webRoots(worktreePath: string): Promise<string[]> {
       if ((await isFile(join(dir, "index.html"))) && roots.length === 0) roots.push("");
       if (!WORKSPACE_DIRS.includes(entry.name)) continue;
       for (const pkg of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-        if (pkg.isDirectory() && (await webPackage(join(dir, pkg.name)))) roots.push(`${entry.name}/${pkg.name}`);
+        if (pkg.isDirectory() && (await webPackage(fs, join(dir, pkg.name)))) roots.push(`${entry.name}/${pkg.name}`);
       }
     }
   } catch {
@@ -167,27 +169,27 @@ export async function webRoots(worktreePath: string): Promise<string[]> {
 }
 
 /** True when the worktree looks like something a browser can open. */
-export async function detectWeb(worktreePath: string): Promise<boolean> {
-  return (await webRoots(worktreePath)).length > 0;
+export async function detectWeb(fs: Pick<FsPort, "readRegularFile">, worktreePath: string): Promise<boolean> {
+  return (await webRoots(fs, worktreePath)).length > 0;
 }
 
 export { touchesRenderedSurface };
 
 /** What the task branch changed since it forked, from git; null when that is unknown. */
-export async function changedFilesSinceBase(worktreePath: string, repoPath: string | null): Promise<string[] | null> {
+export async function changedFilesSinceBase(git: Pick<GitPort, "branchBase" | "diffNameStatus">, worktreePath: string, repoPath: string | null): Promise<string[] | null> {
   if (!repoPath) return null;
-  const base = await branchBase(worktreePath, repoPath);
+  const base = await git.branchBase(worktreePath, repoPath);
   if (!base) return null;
-  return (await diffNameStatus(worktreePath, base, "HEAD"))
+  return (await git.diffNameStatus(worktreePath, base, "HEAD"))
     .split("\n")
     .filter(Boolean)
     .map((line) => line.split("\t").at(-1)!);
 }
 
 export function e2eRunner(deps: E2eDeps): StageRunner {
-  const detect = deps.detectWeb ?? detectWeb;
-  const changed = deps.changedFiles ?? changedFilesSinceBase;
-  const roots = deps.webRoots ?? webRoots;
+  const detect = deps.detectWeb ?? ((worktreePath: string) => detectWeb(deps.fs, worktreePath));
+  const changed = deps.changedFiles ?? ((worktreePath: string, repoPath: string | null) => changedFilesSinceBase(deps.git, worktreePath, repoPath));
+  const roots = deps.webRoots ?? ((worktreePath: string) => webRoots(deps.fs, worktreePath));
   return async (context) => {
     const worktree = context.task.worktreePath;
     const repoPolicy = deps.policy ? await deps.policy(context.task.repoPath ?? null) : null;
@@ -360,7 +362,7 @@ export function e2eRunner(deps: E2eDeps): StageRunner {
         const browserRun = verdict?.skipped === true ? "skipped" : "pass";
         let parity: ParityRun | null = null;
         if (parityPlan && qaDir && parityDir) {
-          parity = { plan: parityPlan, ...(await collectCaptures(qaDir, parityPlan, parityDir)), dir: parityDir };
+          parity = { plan: parityPlan, ...(await collectCaptures(deps.fs, qaDir, parityPlan, parityDir)), dir: parityDir };
           settled.detail = { ...settled.detail, parity };
         } else if (spec && e2eMode === "agent") settled.detail = { ...settled.detail, parity: { skipped: "no app URL in agent mode" } };
         for (const step of afterSteps) {
@@ -380,7 +382,7 @@ export function e2eRunner(deps: E2eDeps): StageRunner {
           taskId: context.task.id,
           repoPath,
           workspace: worktree,
-          commit: await (deps.headCommit ?? headCommit)(worktree),
+          commit: await (deps.headCommit ?? ((path: string) => deps.git.headCommit(path)))(worktree),
           branch: context.task.branch ?? "",
           attempt: context.attempt * 10 + runs++,
           trust: trustOf(context.task),
@@ -401,7 +403,7 @@ export function e2eRunner(deps: E2eDeps): StageRunner {
           taskId: context.task.id,
           repoPath,
           workspace: worktree,
-          commit: await (deps.headCommit ?? headCommit)(worktree),
+          commit: await (deps.headCommit ?? ((path: string) => deps.git.headCommit(path)))(worktree),
           attempt: context.attempt * 10 + runs++,
           trust: trustOf(context.task),
           signal: context.signal,

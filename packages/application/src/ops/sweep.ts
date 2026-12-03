@@ -6,11 +6,9 @@ import { join } from "node:path";
 
 import type { DataSource } from "typeorm";
 
-import { isClone } from "@hardness/adapters/git";
-import { removeWorktree } from "@hardness/adapters/git";
+import type { GitPort } from "@application/shared/ports/git.ts";
 import { HOST_GIT } from "@hardness/domain/shared";
-import { exec } from "@hardness/adapters/process";
-import { type ExecResult } from "@application/shared/ports/process.ts";
+import type { ExecResult, ProcessPort } from "@application/shared/ports/process.ts";
 import { worktreeKeepReason } from "@application/pipeline/worktree-release.ts";
 import { JIRA_INTAKE_DIR } from "@application/jira/stages/jira-intake-runner.ts";
 import { SLACK_TRIAGE_DIR } from "@application/slack/stages/slack-triage-runner.ts";
@@ -25,7 +23,8 @@ export interface WorktreeSweep {
  *  otherwise, and that is the point), and clears the path on every ended row that held it. A folder
  *  an open task still uses, one that is the repository itself, and a clone with unpushed commits stay.
  *  0 disables it. */
-export async function sweepWorktrees(db: DataSource, days: number): Promise<WorktreeSweep> {
+export async function sweepWorktrees(db: DataSource, days: number, deps: { git: Pick<GitPort, "isClone" | "removeWorktree">; process: Pick<ProcessPort, "exec"> }): Promise<WorktreeSweep> {
+  const exec: ProcessPort["exec"] = (command, args, options) => deps.process.exec(command, args, options);
   const result = { worktrees: 0, branches: 0 };
   if (days <= 0) return result;
   const rows: { id: string; repo_path: string; worktree_path: string; branch: string | null }[] = await db.query(
@@ -45,8 +44,8 @@ export async function sweepWorktrees(db: DataSource, days: number): Promise<Work
         continue;
       }
       // A card's clone is a folder of its own; only a linked worktree is registered with the repository.
-      const clone = isClone(row.worktree_path);
-      if (clone) await removeWorktree(row.repo_path, row.worktree_path);
+      const clone = deps.git.isClone(row.worktree_path);
+      if (clone) await deps.git.removeWorktree(row.repo_path, row.worktree_path);
       const removed = clone ? { code: 0 } : await exec("git", [...HOST_GIT, "-C", row.repo_path, "worktree", "remove", "--force", row.worktree_path]);
       // Already gone from disk: prune the registration, the row still needs clearing.
       if (removed.code !== 0) await exec("git", [...HOST_GIT, "-C", row.repo_path, "worktree", "prune"]);
@@ -148,7 +147,7 @@ const RUNNER_REPOS = ["hardness-runner", "hardness-runner-qa", "hardness-runner-
 /** Untags `hardness-runner*:<sha>` images whose id differs from what that repository's `:dev`
  *  tag points at: every build leaves one behind, and they were 17 GB at last count. Returns
  *  the tags removed. */
-export async function sweepImages(run: ExecFn = exec): Promise<string[]> {
+export async function sweepImages(run: ExecFn): Promise<string[]> {
   const listed = await run("docker", ["images", "--format", "{{.Repository}}:{{.Tag}} {{.ID}}"]);
   if (listed.code !== 0) return [];
   const images = listed.stdout

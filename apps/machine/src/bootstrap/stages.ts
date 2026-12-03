@@ -15,6 +15,8 @@ import type { Credentials } from "@hardness/application/shared";
 import { HOST_GIT } from "@hardness/domain/shared";
 import { EvidenceStore } from "@hardness/application/evidence";
 import { publishChosen } from "@hardness/application/evidence";
+import { EVIDENCE_STORAGE, FS, GIT, SANDBOX } from "@hardness/application/shared";
+import { Container } from "../container.ts";
 import type { Graph } from "@hardness/application/graph";
 import type { Watcher } from "@hardness/application/shared";
 import type { TruthSink } from "@hardness/application/agents";
@@ -254,7 +256,7 @@ export async function buildRealStages(
   const imageEvents: ImageEventSink = { sink: (event) => console.warn(`repository image: ${JSON.stringify(event)}`) };
   const approvals = approvedBases(config.stateDir);
   // luna.yaml's base, else the devcontainer's image, both read from the user's checkout; its `containerEnv` reaches the repo's own commands only.
-  const imageSource = repoImageSource({ policies, machinePolicy: config.sandboxPolicy });
+  const imageSource = repoImageSource({ fs: Container.get(FS), policies, machinePolicy: config.sandboxPolicy });
   const containerEnvOf = async (repoPath: string) => (await imageSource.for(repoPath)).containerEnv;
   const repoImages = makeRepoImages({
     machineImage: config.runnerImage,
@@ -292,9 +294,9 @@ export async function buildRealStages(
   });
   // The machine installs from the lockfile before a stage that writes, and before a check on a card's workspace (Verify's fresh one included).
   const installOnly = (input: InstallInput): Promise<InstallOutcome> =>
-    ensureInstalled({ stateDir: config.stateDir, policies, containerEnvOf, repoImages, imageId, lockfilesAt, nestedLockfilesAt, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles, configChanged: (i) => configFilesChanged({ cardBlobs: (w, c, names) => lockfilesAt(w, c, names), userBlobs: (r, c, names) => blobsAtRepo(r, c, names), baseOf: (w, r) => branchBase(w, r) }, i) }, input);
+    ensureInstalled({ stateDir: config.stateDir, sandbox: Container.get(SANDBOX), policies, containerEnvOf, repoImages, imageId, lockfilesAt, nestedLockfilesAt, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles, configChanged: (i) => configFilesChanged({ cardBlobs: (w, c, names) => lockfilesAt(w, c, names), userBlobs: (r, c, names) => blobsAtRepo(r, c, names), baseOf: (w, r) => branchBase(w, r) }, i) }, input);
   // After a successful install, the repository's own `sandbox.prepare` commands run once in the same clone (application/prepare.ts); none set, nothing runs.
-  const install = withPrepare(installOnly, (input) => ensurePrepared({ stateDir: config.stateDir, policies, containerEnvOf, repoImages, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles }, input));
+  const install = withPrepare(installOnly, (input) => ensurePrepared({ stateDir: config.stateDir, sandbox: Container.get(SANDBOX), policies, containerEnvOf, repoImages, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles }, input));
   const installFor = async (options: { repoPath?: string; cwd?: string; trust?: Trust; signal?: AbortSignal }): Promise<void> => {
     if (options.repoPath && options.cwd && isClone(options.cwd)) {
       const installed = await install({ taskId: "_checks", repoPath: options.repoPath, workspace: options.cwd, commit: await headCommit(options.cwd), ...(options.trust ? { trust: options.trust } : {}), ...(options.signal ? { signal: options.signal } : {}) });
@@ -337,6 +339,7 @@ export async function buildRealStages(
     openCardNetwork,
     openPlainNetwork,
     startServices,
+    sandbox: Container.get(SANDBOX),
     exec: execInSandbox,
     docker: (args, options) => exec("docker", args, options ?? {}),
     checkRuntime: runtimeChecker(exec),
@@ -419,9 +422,9 @@ export async function buildRealStages(
   const verifyPack = (context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) =>
     runAgent(deps, context, "verifying", { ...(extra?.blastRadius?.length ? { blastRadius: extra.blastRadius } : {}), ...(extra?.coverage ? { coverage: extra.coverage } : {}), ...(extra?.image ? { image: extra.image } : {}) });
   const agents = agentRunners(deps);
-  const publishByPolicy = publishChosen(async (repoPath) => (await policies.for(repoPath)).factory.evidence.storage);
+  const publishByPolicy = publishChosen(async (repoPath) => (await policies.for(repoPath)).factory.evidence.storage, { fs: Container.get(FS), evidenceStorage: Container.get(EVIDENCE_STORAGE) });
   const saveEvidence = (taskId: string, pack: EvidencePack) => evidenceDeps.save(taskId, { evidence: pack });
-  const evidenceStore = new EvidenceStore(config.stateDir);
+  const evidenceStore = new EvidenceStore(config.stateDir, Container.get(FS));
   /** The card's CI-reproduce checks (`reproduceChecksOf`): from the machine's stored ci_watch result, checked again against the repository's own commands, one `ci.reproduce_dropped` event for each that no longer validates. */
   const reproduceFor = (context: StageContext) =>
     reproduceChecksOf(
@@ -676,6 +679,8 @@ export async function buildRealStages(
     // e2e skips repos with no web surface; without the QA image it passes with a note.
     e2e: qaImage
       ? e2eRunner({
+          fs: Container.get(FS),
+          git: Container.get(GIT),
           runPack: (context, extra, pack) => runAgent(deps, context, pack ?? "e2e", extra ?? {}),
           // The accessibility audit after the browser run (RFC 0013): the repo's design settings, a person's "design off" for the card, and the design budget (late-bound).
           design: {
@@ -720,6 +725,7 @@ export async function buildRealStages(
     // Evidence runs on the host from what e2e left in the state dir: it picks a format (a decision), assembles the pack and keeps its media.
     evidence: evidenceStage({
       stateDir: config.stateDir,
+      fs: Container.get(FS),
       latestE2e,
       latestFinish: evidenceDeps.latestFinish,
       ...(evidenceDeps.reports ? { reports: evidenceDeps.reports } : {}),
@@ -742,9 +748,11 @@ export async function buildRealStages(
         }
       },
       privacy: async (texts, repoPath, taskId) => judgePrivacy(verifyDecisions?.decide ?? null, (await policies.for(repoPath)).decisions, texts, repoPath, { truth, taskId }),
-      ...(videoImage ? { scanImages: (dir: string, signal: AbortSignal) => scanImages({ sandbox: runSandbox, image: config.runnerVideoImage, limitsOf: async () => sandboxSizeOf(await policies.for(null), "untrusted") }, { id: dir.split("/").pop() ?? "shots", dir, signal }) } : {}),
+      ...(videoImage ? { scanImages: (dir: string, signal: AbortSignal) => scanImages({ fs: Container.get(FS), sandbox: runSandbox, image: config.runnerVideoImage, limitsOf: async () => sandboxSizeOf(await policies.for(null), "untrusted") }, { id: dir.split("/").pop() ?? "shots", dir, signal }) } : {}),
       video: videoImage
         ? videoPipeline({
+            fs: Container.get(FS),
+            git: { head: (path) => Container.get(GIT).headCommit(path), reset: (path, ref) => Container.get(GIT).resetWorktree(path, ref) },
             sandbox: runSandbox,
             image: config.runnerVideoImage,
             stateDir: config.stateDir,

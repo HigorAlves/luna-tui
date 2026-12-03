@@ -302,7 +302,10 @@ describe("shipping with an Evidence Pack", () => {
     const { mkdtempSync, writeFileSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
-    const { publishEvidence } = await import("@application/evidence/evidence-publish.ts");
+    const { createPublishEvidence } = await import("@application/evidence/evidence-publish.ts");
+    const { fsPort } = await import("@hardness/testing/adapters/fs");
+    const { evidenceStoragePort } = await import("@hardness/testing/adapters/evidence-storage");
+    const publishEvidence = createPublishEvidence({ fs: fsPort, evidenceStorage: evidenceStoragePort });
     const dir = mkdtempSync(join(tmpdir(), "watch-media-"));
     const file = join(dir, "a.png");
     writeFileSync(file, "png");

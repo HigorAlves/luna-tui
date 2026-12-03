@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { EvidencePack } from "@hardness/contracts";
 
-import { copyRegularFile, readRegularFile } from "@hardness/adapters/fs";
+import type { FsPort } from "@application/shared/ports/fs.ts";
 
 const MEGABYTE = 1024 * 1024;
 export const MAX_MEDIA_BYTES = 512 * MEGABYTE;
@@ -39,6 +39,7 @@ export class EvidenceStore {
 
   constructor(
     private readonly stateDir: string,
+    private readonly fs: Pick<FsPort, "copyRegularFile" | "readRegularFile">,
     options: EvidenceStoreOptions = {},
   ) {
     this.maxFileBytes = options.maxFileBytes ?? MAX_MEDIA_BYTES;
@@ -64,7 +65,7 @@ export class EvidenceStore {
       taken.add(name);
       const dest = join(dir, name);
       // Through the open file, never following a link: a file swapped in after the check is refused here.
-      if (!(await copyRegularFile(file.path, dest).then(() => true, () => false))) continue;
+      if (!(await this.fs.copyRegularFile(file.path, dest).then(() => true, () => false))) continue;
       kept.push({ label: file.label, path: dest, index });
     }
     return kept;
@@ -83,7 +84,7 @@ export class EvidenceStore {
   /** The pack the machine itself kept for a commit (local paths in its media), or null when there is none or it is not one. Never the published pack on the task row. */
   async readPack(taskId: string, sha: string): Promise<EvidencePack | null> {
     try {
-      const parsed = EvidencePack.safeParse(JSON.parse(await readRegularFile(join(this.dirFor(taskId, sha), "pack.json"), 2 * MEGABYTE)));
+      const parsed = EvidencePack.safeParse(JSON.parse(await this.fs.readRegularFile(join(this.dirFor(taskId, sha), "pack.json"), 2 * MEGABYTE)));
       return parsed.success ? parsed.data : null;
     } catch {
       return null;

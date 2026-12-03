@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fsPort } from "@hardness/testing/adapters/fs";
 import { type FakeGitHub, fakeGitHub } from "@hardness/testing/github";
 import { type GitHub, noTokenGitHub } from "@application/shared/github.ts";
 import type { EvidencePack } from "@hardness/contracts";
@@ -29,7 +30,7 @@ function qaDir(runId = "e2e-run"): string {
   return dir;
 }
 const runner = (e2e: { runId: string; detail?: Record<string, unknown> } | null, latestFinish?: EvidenceDeps["latestFinish"]) =>
-  evidenceRunner({ stateDir, latestE2e: async () => e2e, ...(latestFinish ? { latestFinish } : {}) });
+  evidenceRunner({ stateDir, fs: fsPort, latestE2e: async () => e2e, ...(latestFinish ? { latestFinish } : {}) });
 
 describe("evidenceRunner: one manifest row per approved scenario", () => {
   const scenarios = [
@@ -283,6 +284,7 @@ describe("evidenceStage", () => {
     const asked: Array<[unknown, string | null]> = [];
     const deps: EvidenceStageDeps = {
       stateDir,
+      fs: fsPort,
       latestE2e: async () => finishes.e2e!,
       latestFinish: async (_id, name) => finishes[name] ?? null,
       save: async (id, patch) => void saved.push([id, patch]),

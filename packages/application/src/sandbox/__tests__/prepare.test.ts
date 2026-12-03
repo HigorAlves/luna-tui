@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { sandboxPort } from "@hardness/testing/adapters/docker";
 import type { SandboxExec } from "@application/shared/ports/sandbox.ts";
 import type { InstallOutcome } from "../install.ts";
 import { PolicyStore } from "@application/projects/policy.ts";
@@ -23,6 +24,7 @@ function setup(over: { prepare?: string[]; exitFor?: (argv: string[]) => number;
     stateDir: join(root, `state-${++n}`),
     policies: { for: async () => ({ ...(await policy.for(null)), factory: { ...(await policy.for(null)).factory, sandbox: { ...(await policy.for(null)).factory.sandbox, cpu: 6, memory_gb: 12, prepare: over.prepare ?? [] } } }) },
     repoImages: { ensure: async () => ({ image: "repo-image:1" }) },
+    sandbox: sandboxPort,
     exec: async (run) => {
       runs.push(run);
       const code = over.exitFor ? over.exitFor(run.argv) : 0;

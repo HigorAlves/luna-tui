@@ -7,7 +7,7 @@
 import { appendFile, lstat, readdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 
-import { openRegular } from "@hardness/adapters/fs";
+import type { FsPort } from "@application/shared/ports/fs.ts";
 import type { StageRunRow } from "@hardness/domain/tasks";
 import { type LogLine, LineSplitter, logRedactor, parseStamped, shown } from "@hardness/domain/ops";
 
@@ -80,6 +80,7 @@ export interface RunLogInfo {
 
 export interface RunLogsDeps {
   stateDir: string;
+  fs: Pick<FsPort, "openRegular">;
   /** The task's runs, and its repository; rejects for a task that is not there. */
   runsOf(taskId: string): Promise<StageRunRow[]>;
   repoOf(taskId: string): Promise<string | null>;
@@ -185,7 +186,7 @@ export class RunLogs {
 
   private async *kept(opened: Opened): AsyncGenerator<{ at: string | null; text: string }> {
     if (opened.log !== CHECKS && (await this.isFile(join(opened.dir, RUN_LOG_FILE)))) {
-      for await (const raw of readLines(join(opened.dir, RUN_LOG_FILE), { partial: false })) {
+      for await (const raw of readLines(this.deps.fs, join(opened.dir, RUN_LOG_FILE), { partial: false })) {
         const line = parsed(raw);
         yield line ?? { at: null, text: "" };
       }
@@ -196,7 +197,7 @@ export class RunLogs {
     for (const name of opened.log === CHECKS ? (["checks.log"] as const) : PLAIN_FILES) {
       const path = join(opened.dir, name);
       if (!(await this.isFile(path))) continue;
-      for await (const text of readLines(path, { partial: true })) yield { at: null, text };
+      for await (const text of readLines(this.deps.fs, path, { partial: true })) yield { at: null, text };
       return;
     }
   }
@@ -274,10 +275,10 @@ function parsed(raw: string): { at: string | null; text: string } | null {
 }
 
 /** A file's lines through the open file, never a link. With `partial`, what follows the last newline is a line too. */
-async function* readLines(path: string, { partial }: { partial: boolean }): AsyncGenerator<string> {
+async function* readLines(fs: Pick<FsPort, "openRegular">, path: string, { partial }: { partial: boolean }): AsyncGenerator<string> {
   let handle;
   try {
-    ({ handle } = await openRegular(path));
+    ({ handle } = await fs.openRegular(path));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
     throw error;

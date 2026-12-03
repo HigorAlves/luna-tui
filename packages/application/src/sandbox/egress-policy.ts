@@ -4,9 +4,9 @@
 import { join } from "node:path";
 import type { CredentialOwner, MachinePolicy } from "@hardness/contracts";
 
-import { readRegularFile } from "@hardness/adapters/fs";
+import type { FsPort } from "@application/shared/ports/fs.ts";
+import type { ProcessPort } from "@application/shared/ports/process.ts";
 import { HOST_GIT } from "@hardness/domain/shared";
-import { exec } from "@hardness/adapters/process";
 import { LOCKFILES } from "@hardness/domain/shared";
 import { type EgressKind, egressFor } from "@hardness/domain/sandbox";
 import { type LockfileText, registryHostsSplit } from "@hardness/domain/sandbox";
@@ -43,6 +43,8 @@ export interface EgressPolicy {
 }
 
 export interface EgressPolicyDeps {
+  fs: Pick<FsPort, "readRegularFile">;
+  process: Pick<ProcessPort, "exec">;
   policies: Pick<PolicyStore, "for">;
   /** The owner's sandbox policy: every host the repo chose is held within it. Absent, they stand. */
   machinePolicy?: MachinePolicy;
@@ -64,15 +66,15 @@ const NESTED_MAX = 50;
 
 /** The lockfiles the repository tracks below its root, as paths (`board/Cargo.lock`): git's index, so never an untracked or ignored folder
  *  (`node_modules`, `target/`), and nothing is read. At most 50. */
-export async function trackedNestedLockfiles(repoPath: string): Promise<string[]> {
-  const out = await exec("git", [...HOST_GIT, "-C", repoPath, "ls-files", "-z", "--", ...LOCKFILES.map((name) => `:(glob)*/**/${name}`)], { timeoutMs: 10_000 });
+export async function trackedNestedLockfiles(proc: Pick<ProcessPort, "exec">, repoPath: string): Promise<string[]> {
+  const out = await proc.exec("git", [...HOST_GIT, "-C", repoPath, "ls-files", "-z", "--", ...LOCKFILES.map((name) => `:(glob)*/**/${name}`)], { timeoutMs: 10_000 });
   if (out.code !== 0) return [];
   return out.stdout.split("\0").filter((path) => path.includes("/")).slice(0, NESTED_MAX);
 }
 
 export function egressPolicy(deps: EgressPolicyDeps): EgressPolicy {
-  const read = deps.readLockfile ?? ((path: string) => readRegularFile(path, LOCKFILE_CAP));
-  const listNested = deps.nestedLockfiles ?? trackedNestedLockfiles;
+  const read = deps.readLockfile ?? ((path: string) => deps.fs.readRegularFile(path, LOCKFILE_CAP));
+  const listNested = deps.nestedLockfiles ?? ((repoPath: string) => trackedNestedLockfiles(deps.process, repoPath));
   /** The drops of the last preview host per repo: the preview's host is known only when a deploy starts. */
   const deployDrops = new Map<string, string[]>();
   const compute = async (request: EgressRequest): Promise<{ run: EgressRun; reasons: string[] }> => {

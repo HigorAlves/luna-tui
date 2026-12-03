@@ -29,9 +29,8 @@ import type {
   SlackWatchPatch,
 } from "@hardness/contracts";
 
-import type { SocketEvent, SocketState } from "@hardness/adapters/slack";
-import { escapeMrkdwn, toPlainText } from "@hardness/domain/slack";
-import { stats } from "@hardness/adapters/http";
+import { type SocketEvent, type SocketState, escapeMrkdwn, toPlainText } from "@hardness/domain/slack";
+import { stats } from "@hardness/domain/shared";
 import { inConversationScope, optedIn, type SlackScope } from "@hardness/domain/slack";
 import { candidateOf } from "@hardness/domain/slack";
 import { humansActive } from "@hardness/domain/slack";

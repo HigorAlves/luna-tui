@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SandboxResult, SandboxRun } from "@application/shared/ports/sandbox.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { fsPort } from "@hardness/testing/adapters/fs";
 import { runVideoTool, scanImages } from "../video-jobs.ts";
 
 const jobDir = realpathSync(mkdtempSync(join(tmpdir(), "video-jobs-")));
@@ -72,7 +73,7 @@ describe("the policy's size on a video container", () => {
 
   it("scans the images on the limits its deps name", async () => {
     const seen: SandboxRun[] = [];
-    await scanImages({ image: "v", sandbox: async (run) => (seen.push(run), answer({ exitCode: 1 })(run)), limitsOf: async () => size }, { id: "shots", dir: jobDir, signal: new AbortController().signal });
+    await scanImages({ fs: fsPort, image: "v", sandbox: async (run) => (seen.push(run), answer({ exitCode: 1 })(run)), limitsOf: async () => size }, { id: "shots", dir: jobDir, signal: new AbortController().signal });
     expect(seen[0]!.limits).toEqual(size);
   });
 });
@@ -80,6 +81,7 @@ describe("the policy's size on a video container", () => {
 describe("scanImages", () => {
   const folder = () => realpathSync(mkdtempSync(join(tmpdir(), "shots-")));
   const deps = (frames: unknown | null, ok = true) => ({
+    fs: fsPort,
     image: "video:1",
     sandbox: async (run: SandboxRun): Promise<SandboxResult> => {
       if (frames !== null) {
@@ -113,7 +115,7 @@ describe("scanImages", () => {
     const dir = folder();
     const secret = join(dir, "..", `secret-${process.pid}.json`);
     writeFileSync(secret, JSON.stringify({ frames: [{ file: "a.png", text: "leak" }] }));
-    const linked = { image: "video:1", sandbox: async (run: SandboxRun): Promise<SandboxResult> => {
+    const linked = { fs: fsPort, image: "video:1", sandbox: async (run: SandboxRun): Promise<SandboxResult> => {
       mkdirSync(join(run.worktree, "qa"), { recursive: true });
       const { symlinkSync } = await import("node:fs");
       symlinkSync(secret, join(run.worktree, "qa", "frames.json"));

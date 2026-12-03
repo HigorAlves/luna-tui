@@ -2,6 +2,7 @@ import { posix } from "node:path";
 import { DEFAULT_MACHINE_POLICY, type MachinePolicy } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
+import { fsPort } from "@hardness/testing/adapters/fs";
 import { repoImageSource } from "../repo-image-source.ts";
 
 const policyOf = (base: string | null, bounds?: { image: string[]; egress: string[] }) => async () => ({ factory: { sandbox: { image: { base } } }, ...(bounds ? { bounds } : {}) });
@@ -10,34 +11,34 @@ const machine = (images: Partial<MachinePolicy["images"]> = {}): MachinePolicy =
 
 describe("the repository's image source", () => {
   it("reads the devcontainer image from the user's checkout when luna.yaml names no base", async () => {
-    const source = repoImageSource({ policies: { for: policyOf(null) }, machinePolicy: machine(), read: files({ "/repo/.devcontainer/devcontainer.json": '{ // c\n "image": "node:22",\n "containerEnv": {"A":"1"},\n}' }) });
+    const source = repoImageSource({ fs: fsPort, policies: { for: policyOf(null) }, machinePolicy: machine(), read: files({ "/repo/.devcontainer/devcontainer.json": '{ // c\n "image": "node:22",\n "containerEnv": {"A":"1"},\n}' }) });
     expect(await source.for("/repo")).toMatchObject({ base: "node:22", origin: "devcontainer", containerEnv: { A: "1" } });
   });
 
   it("falls back to .devcontainer.json at the root", async () => {
-    const source = repoImageSource({ policies: { for: policyOf(null) }, machinePolicy: machine(), read: files({ "/repo/.devcontainer.json": '{"image":"go:1"}' }) });
+    const source = repoImageSource({ fs: fsPort, policies: { for: policyOf(null) }, machinePolicy: machine(), read: files({ "/repo/.devcontainer.json": '{"image":"go:1"}' }) });
     expect(await source.for("/repo")).toMatchObject({ base: "go:1", origin: "devcontainer" });
   });
 
   it("lets luna.yaml's base win over the devcontainer image", async () => {
-    const source = repoImageSource({ policies: { for: policyOf("python:3.13") }, machinePolicy: machine(), read: files({ "/repo/.devcontainer.json": '{"image":"go:1"}' }) });
+    const source = repoImageSource({ fs: fsPort, policies: { for: policyOf("python:3.13") }, machinePolicy: machine(), read: files({ "/repo/.devcontainer.json": '{"image":"go:1"}' }) });
     expect(await source.for("/repo")).toMatchObject({ base: "python:3.13", origin: "luna.yaml" });
   });
 
   it("reads nothing when the machine's policy turns the devcontainer off", async () => {
-    const source = repoImageSource({ policies: { for: policyOf(null) }, machinePolicy: machine({ devcontainer: "deny" }), read: files({ "/repo/.devcontainer.json": '{"image":"go:1","containerEnv":{"A":"1"}}' }) });
+    const source = repoImageSource({ fs: fsPort, policies: { for: policyOf(null) }, machinePolicy: machine({ devcontainer: "deny" }), read: files({ "/repo/.devcontainer.json": '{"image":"go:1","containerEnv":{"A":"1"}}' }) });
     expect(await source.for("/repo")).toEqual({ base: null, origin: null, containerEnv: {}, notes: [], bounds: [], dockerfile: null });
   });
 
   it("refuses the devcontainer image when the policy refuses a repo's base, and says so", async () => {
-    const source = repoImageSource({ policies: { for: policyOf(null) }, machinePolicy: machine({ repo_base: "deny" }), read: files({ "/repo/.devcontainer.json": '{"image":"go:1"}' }) });
+    const source = repoImageSource({ fs: fsPort, policies: { for: policyOf(null) }, machinePolicy: machine({ repo_base: "deny" }), read: files({ "/repo/.devcontainer.json": '{"image":"go:1"}' }) });
     const got = await source.for("/repo");
     expect(got.base).toBeNull();
     expect(got.bounds[0]).toContain("images.repo_base: deny");
   });
 
   it("lists what it does not apply", async () => {
-    const source = repoImageSource({ policies: { for: policyOf(null) }, machinePolicy: machine(), read: files({ "/repo/.devcontainer.json": '{"features":{}}' }) });
+    const source = repoImageSource({ fs: fsPort, policies: { for: policyOf(null) }, machinePolicy: machine(), read: files({ "/repo/.devcontainer.json": '{"features":{}}' }) });
     const got = await source.for("/repo");
     expect(got.base).toBeNull();
     expect(got.notes.some((n) => n.includes("features: not applied"))).toBe(true);
@@ -50,7 +51,7 @@ describe("the repository's image source", () => {
     };
     const dc = (extra = "") => `{"build":{"dockerfile":"Dockerfile"${extra}}}`;
     const make = (map: Record<string, string>, over: { luna?: string | null; m?: Partial<MachinePolicy["images"]> } = {}) =>
-      repoImageSource({ policies: { for: policyOf(over.luna ?? null) }, machinePolicy: machine(over.m), read: files(map), inside });
+      repoImageSource({ fs: fsPort, policies: { for: policyOf(over.luna ?? null) }, machinePolicy: machine(over.m), read: files(map), inside });
 
     it("reads the Dockerfile beside devcontainer.json, the context defaulting to that folder", async () => {
       const got = await make({ "/repo/.devcontainer/devcontainer.json": dc(',"args":{"B":"2","A":"1"}'), "/repo/.devcontainer/Dockerfile": "FROM debian:12\n" }).for("/repo");
@@ -101,7 +102,7 @@ describe("the repository's image source", () => {
   });
 
   it("says a file that does not parse gives nothing", async () => {
-    const source = repoImageSource({ policies: { for: policyOf(null) }, machinePolicy: machine(), read: files({ "/repo/.devcontainer.json": "{ nope" }) });
+    const source = repoImageSource({ fs: fsPort, policies: { for: policyOf(null) }, machinePolicy: machine(), read: files({ "/repo/.devcontainer.json": "{ nope" }) });
     const got = await source.for("/repo");
     expect(got.base).toBeNull();
     expect(got.notes[0]).toContain("not applied");

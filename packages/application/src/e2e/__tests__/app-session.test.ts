@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { SeccompUnavailableError } from "@application/shared/ports/sandbox.ts";
 import type { ExecResult } from "@application/shared/ports/process.ts";
+import { sandboxPort } from "@hardness/testing/adapters/docker";
 import { parseLunaConfig } from "@hardness/domain/projects";
 import { type AppDeps, e2eModeOf, openApp, openPreview } from "../app-session.ts";
 
@@ -30,6 +31,7 @@ function setup(over: { seedExit?: number; probes?: number[]; running?: string; l
     install: async () => (events.push("install"), over.installOk === false ? { ok: false, detail: { escalation: "env_broken", step: "install" }, blocked: [] } : { ok: true, ran: [], notes: [], blocked: [] }),
     egress: { for: async (r) => (events.push(`egress ${r.kind}`), { allow: ["github.com:443"], allowPrivate: [], proxyImage: "machine:dev" }), bounds: async () => [] },
     secrets: { folder: () => "/secrets/repo", load: async (_r, names) => ({ values: Object.fromEntries(names.filter((n) => !(over.missing ?? []).includes(n)).map((n) => [n, n === "APP_KEY" ? secretA : secretB])), missing: (over.missing ?? []).filter((m) => names.includes(m)).map((name) => ({ name, reason: "there is no such file" })) }) },
+    sandbox: sandboxPort,
     openCardNetwork: async (run) => (events.push(`network ${run}`), card as never),
     openPlainNetwork: async (run) => (events.push(`plain network ${run}`), card as never),
     startServices: async (run, _s, options) => (events.push(`services on ${options?.network?.name}`), { network: options?.network?.name ?? null, env: { DATABASE_URL: "postgres://db/app" }, hosts: [{ name: "db", address: "172.30.0.7" }], teardown: async () => void events.push("teardown services") }),

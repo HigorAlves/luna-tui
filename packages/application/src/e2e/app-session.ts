@@ -2,15 +2,11 @@
 // repository's services beside it, the seed run first, and the app only counted ready when the configured path answers from inside its container.
 // The browser run's own network (the `agent` list) joins the app's; the app never gets the agent's proxy or the engine's host, and no port is
 // published on the host. What the app and the seed print is untrusted: flattened, capped and redacted before it is in a reason.
-import { cacheVolumeFor, hostUser, makeSecretFolder, serviceHardeningOf } from "@hardness/adapters/docker";
-import { type SandboxExec, SecretsMissingError } from "@application/shared/ports/sandbox.ts";
-import { appArgs, probeArgs } from "@hardness/adapters/docker";
+import { type SandboxExec, type SandboxPort, SecretsMissingError } from "@application/shared/ports/sandbox.ts";
 import { APP_ALIAS } from "@hardness/domain/e2e";
-import type { openCardNetwork, openPlainNetwork } from "@hardness/adapters/docker";
 import type { BlockedRow, CardNetwork } from "@application/shared/ports/sandbox.ts";
 import { RuntimeUnavailableError } from "@application/shared/ports/sandbox.ts";
 import { SeccompUnavailableError } from "@application/shared/ports/sandbox.ts";
-import type { startServices } from "@hardness/adapters/docker";
 import type { Trust } from "@hardness/domain/shared";
 import { envBrokenDetail } from "@application/verify/env-broken.ts";
 import type { ExecResult } from "@application/shared/ports/process.ts";
@@ -41,10 +37,12 @@ export interface AppDeps {
   install(input: InstallInput): Promise<InstallOutcome>;
   egress?: EgressPolicy;
   secrets?: SecretStore;
-  openCardNetwork: typeof openCardNetwork;
+  openCardNetwork: SandboxPort["openCardNetwork"];
   /** The network when `MACHINE_EGRESS=off` (no `egress` above): an ordinary one, the owner's switch honoured as in every other container start. */
-  openPlainNetwork: typeof openPlainNetwork;
-  startServices: typeof startServices;
+  openPlainNetwork: SandboxPort["openPlainNetwork"];
+  startServices: SandboxPort["startServices"];
+  /** The pure docker helpers the app's container is built from. */
+  sandbox: Pick<SandboxPort, "cacheVolumeFor" | "hostUser" | "makeSecretFolder" | "serviceHardeningOf" | "appArgs" | "probeArgs">;
   /** Throws `RuntimeUnavailableError` when the daemon lacks the runtime (the app container is started here, not through the sandbox). */
   checkRuntime?: (runtime: string) => Promise<void>;
   /** Throws `SeccompUnavailableError` when the daemon has no seccomp filter. */
@@ -112,7 +110,7 @@ export async function openApp(deps: AppDeps, input: OpenAppInput): Promise<OpenA
   const image = await deps.imageFor(input.repoPath, input.taskId);
   const spec = deps.egress ? await deps.egress.for({ repoPath: input.repoPath, kind: "check" }) : { allow: [], allowPrivate: [], proxyImage: image };
   const card: CardNetwork = deps.egress ? await deps.openCardNetwork(runName, spec, { proxyImage: spec.proxyImage }) : await deps.openPlainNetwork(runName);
-  let services: Awaited<ReturnType<typeof startServices>> | null = null;
+  let services: Awaited<ReturnType<SandboxPort["startServices"]>> | null = null;
   const seen = new Set<string>();
   const report = async (step: "seed" | "app"): Promise<void> => {
     const fresh = (await card.blocked()).filter((row) => !seen.has(`${row.via}|${row.host}|${row.port}`));
@@ -139,24 +137,24 @@ export async function openApp(deps: AppDeps, input: OpenAppInput): Promise<OpenA
 
   try {
     const limits = sandboxSizeOf(policy, input.trust);
-    const cacheVolume = cacheVolumeFor(input.repoPath, limits.cacheTrust);
+    const cacheVolume = deps.sandbox.cacheVolumeFor(input.repoPath, limits.cacheTrust);
     // The app container is started by `docker run` here, not through the sandbox: the daemon's seccomp filter and the runtime are checked here too.
     await deps.checkSeccomp?.();
     if (limits.runtime) await deps.checkRuntime?.(limits.runtime);
-    services = await deps.startServices(runName, policy.services, { network: { name: card.name, dns: card.dns }, harden: serviceHardeningOf(limits) });
+    services = await deps.startServices(runName, policy.services, { network: { name: card.name, dns: card.dns }, harden: deps.sandbox.serviceHardeningOf(limits) });
     const containerEnv = (await deps.containerEnvOf?.(input.repoPath)) ?? {};
     if (seed.command) {
       const seeded = await deps.exec({ name: `${container}-seed`, image, worktree: input.workspace, limits, argv: ["sh", "-c", seed.command], env: { ...containerEnv, ...services.env }, cacheVolume, cardNetwork: card, services: policy.services, servicesUp: true, network: services.network, serviceEnv: services.env, serviceHosts: services.hosts, ...(seed.secrets.length > 0 ? { secrets: pick(seed.secrets) } : {}) }, { timeoutMs: SEED_TIMEOUT_MS });
       await report("seed");
       if (seeded.code !== 0) return await fail("seed", `the seed command exited ${seeded.code}`, `${seeded.stdout}\n${seeded.stderr}`);
     }
-    if (start.secrets.length > 0) appSecrets = await makeSecretFolder(pick(start.secrets), hostUser());
-    const args = appArgs({ name: container, image, env: containerEnv, worktree: input.workspace, command: start.command!, port: start.port, limits, cacheVolume, cardNetwork: card, services: policy.services, serviceEnv: services.env, serviceHosts: services.hosts, ...(appSecrets ? { secrets: pick(start.secrets), secretsDir: appSecrets.dir } : {}) });
+    if (start.secrets.length > 0) appSecrets = await deps.sandbox.makeSecretFolder(pick(start.secrets), deps.sandbox.hostUser());
+    const args = deps.sandbox.appArgs({ name: container, image, env: containerEnv, worktree: input.workspace, command: start.command!, port: start.port, limits, cacheVolume, cardNetwork: card, services: policy.services, serviceEnv: services.env, serviceHosts: services.hosts, ...(appSecrets ? { secrets: pick(start.secrets), secretsDir: appSecrets.dir } : {}) });
     const started = await deps.docker(args);
     if (started.code !== 0) return await fail("start", "the app container did not start", started.stderr);
     const deadline = now() + start.ready_timeout_s * 1000;
     for (;;) {
-      if ((await deps.docker(probeArgs(container, start.port, start.ready))).code === 0) break;
+      if ((await deps.docker(deps.sandbox.probeArgs(container, start.port, start.ready))).code === 0) break;
       const running = (await deps.docker(["inspect", "-f", "{{.State.Running}}", container])).stdout.trim() === "true";
       const timedOut = now() >= deadline;
       if (!running || timedOut) {
@@ -231,7 +229,7 @@ export async function openPreview(deps: AppDeps, input: OpenAppInput & { branch:
   const minutes = deploy.timeout_minutes;
   try {
     if (deploy.command) {
-      const ran = await deps.exec({ name: `hardness-${runName}`, image, worktree: input.workspace, limits, argv: ["sh", "-c", deploy.command], cacheVolume: cacheVolumeFor(input.repoPath, limits.cacheTrust), cardNetwork: card, services: policy.services, ...(deploy.secrets.length > 0 ? { secrets: values } : {}) }, { timeoutMs: minutes * 60_000 });
+      const ran = await deps.exec({ name: `hardness-${runName}`, image, worktree: input.workspace, limits, argv: ["sh", "-c", deploy.command], cacheVolume: deps.sandbox.cacheVolumeFor(input.repoPath, limits.cacheTrust), cardNetwork: card, services: policy.services, ...(deploy.secrets.length > 0 ? { secrets: values } : {}) }, { timeoutMs: minutes * 60_000 });
       if (ran.code !== 0) {
         await close();
         return broken(`the deploy command exited ${ran.code}`, `${ran.stdout}\n${ran.stderr}`, redact);

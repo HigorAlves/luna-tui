@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { fakeGitHub } from "@hardness/testing/github";
-import { releaseAssetStorage } from "@hardness/adapters/evidence-storage";
-import { localEvidenceStorage } from "@hardness/adapters/evidence-storage";
+import { releaseAssetStorage } from "@hardness/testing/adapters/evidence-storage";
+import { localEvidenceStorage } from "@hardness/testing/adapters/evidence-storage";
 import { evidenceRetentionDays } from "../evidence-store.ts";
 import { localStorage } from "../evidence-storage.ts";
 

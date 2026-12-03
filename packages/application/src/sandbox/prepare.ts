@@ -11,7 +11,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { cacheVolumeFor } from "@hardness/adapters/docker";
 import { type SandboxExec } from "@application/shared/ports/sandbox.ts";
 import type { BlockedRow } from "@application/shared/ports/sandbox.ts";
 import type { ExecResult } from "@application/shared/ports/process.ts";
@@ -23,7 +22,7 @@ import type { InstallDeps, InstallInput, InstallOutcome, StepTiming } from "./in
 const STEP_TIMEOUT_MS = 30 * 60_000;
 const TAIL_LINES = 40;
 
-export type PrepareDeps = Pick<InstallDeps, "stateDir" | "policies" | "repoImages" | "exec" | "removeNested" | "dirtyFiles" | "restoreFiles"> & {
+export type PrepareDeps = Pick<InstallDeps, "stateDir" | "policies" | "repoImages" | "sandbox" | "exec" | "removeNested" | "dirtyFiles" | "restoreFiles"> & {
   /** The repository's devcontainer `containerEnv`, for the commands' own container. */
   containerEnvOf?(repoPath: string): Promise<Record<string, string>>;
   egress?: EgressPolicy;
@@ -63,7 +62,7 @@ export async function ensurePrepared(deps: PrepareDeps, input: InstallInput): Pr
   for (const command of commands) {
     const began = Date.now();
     const result: ExecResult & { blocked?: BlockedRow[] } = await deps.exec(
-      { name: `hardness-prepare-${randomUUID().slice(0, 8)}`, image, worktree: input.workspace, limits, argv: ["sh", "-c", command], env: { ...containerEnv, HARDNESS_STAGE: "prepare" }, cacheVolume: cacheVolumeFor(input.repoPath, limits.cacheTrust), ...(spec ? { egress: spec } : {}) } satisfies SandboxExec,
+      { name: `hardness-prepare-${randomUUID().slice(0, 8)}`, image, worktree: input.workspace, limits, argv: ["sh", "-c", command], env: { ...containerEnv, HARDNESS_STAGE: "prepare" }, cacheVolume: deps.sandbox.cacheVolumeFor(input.repoPath, limits.cacheTrust), ...(spec ? { egress: spec } : {}) } satisfies SandboxExec,
       { ...(input.signal ? { signal: input.signal } : {}), timeoutMs: STEP_TIMEOUT_MS },
     );
     blocked.push(...(result.blocked ?? []));

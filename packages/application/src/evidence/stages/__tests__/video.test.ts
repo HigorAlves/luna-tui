@@ -1,3 +1,4 @@
+import { fsPort } from "@hardness/testing/adapters/fs";
 import { existsSync, mkdirSync, symlinkSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -130,7 +131,7 @@ function harness(opts: { scripts?: unknown[]; critics?: unknown[]; reports?: ("p
     const p = opts.privacy ?? { choice: "none", confidence: 0.9 };
     return { exposure: p };
   };
-  const pipeline = videoPipeline({ decide: () => decide as never, sandbox, image: "video:1", stateDir, runPack, git, log: () => {}, ...(opts.limitsOf ? { limitsOf: opts.limitsOf } : {}), ...(opts.config ? { config } : {}) });
+  const pipeline = videoPipeline({ fs: fsPort, decide: () => decide as never, sandbox, image: "video:1", stateDir, runPack, git, log: () => {}, ...(opts.limitsOf ? { limitsOf: opts.limitsOf } : {}), ...(opts.config ? { config } : {}) });
   const worktree = join(root, "wt");
   const context = (runId = "run-1"): StageContext =>
     ({ task: { id: "11111111-2222-3333-4444-555555555555", worktreePath: worktree }, stage: "evidence", attempt: 1, runId, approvals: [], signal: new AbortController().signal, note: async (t: string) => void notes.push(t) }) as unknown as StageContext;

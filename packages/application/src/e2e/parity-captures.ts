@@ -7,7 +7,7 @@ import { dirname, join, sep } from "node:path";
 import { CaptureTarget, type CapturePlan, type ParityCapture, StyleRow, captureKey } from "@hardness/contracts";
 import { z } from "zod";
 
-import { copyRegularFile, readRegularFile } from "@hardness/adapters/fs";
+import type { FsPort } from "@application/shared/ports/fs.ts";
 
 const PNG_MAGIC = Buffer.from("89504e470d0a1a0a", "hex");
 /** The PNG magic, then the IHDR chunk's length and type (8 bytes), its width (4) and its height (4). */
@@ -36,7 +36,7 @@ async function head(path: string, length: number): Promise<Buffer> {
 }
 
 /** Takes in the captures the plan asked for: a regular, non-link file under `maxBytes` that starts with the PNG magic. Nothing outside `<qaDir>/parity` is read. */
-export async function collectCaptures(qaDir: string, plan: CapturePlan, outDir: string, { maxBytes = 8 * 1024 * 1024, maxStyleBytes = 2 * 1024 * 1024 } = {}): Promise<Collected> {
+export async function collectCaptures(fs: Pick<FsPort, "copyRegularFile" | "readRegularFile">, qaDir: string, plan: CapturePlan, outDir: string, { maxBytes = 8 * 1024 * 1024, maxStyleBytes = 2 * 1024 * 1024 } = {}): Promise<Collected> {
   const result: Collected = { captures: [], missing: [], notes: [] };
   const root = await realpath(join(qaDir, "parity")).catch(() => null);
   for (const target of plan.targets) {
@@ -89,7 +89,7 @@ export async function collectCaptures(qaDir: string, plan: CapturePlan, outDir: 
         continue;
       }
       await mkdir(dirname(to), { recursive: true });
-      await copyRegularFile(from, to);
+      await fs.copyRegularFile(from, to);
       // What was copied is checked again: the file may have grown between the check and the copy.
       if ((await stat(to)).size > maxBytes) {
         await rm(to, { force: true });
@@ -106,7 +106,7 @@ export async function collectCaptures(qaDir: string, plan: CapturePlan, outDir: 
     let styles: string | null = null;
     let elements = 0;
     try {
-      const text = await readRegularFile(join(qaDir, "parity", `${key}.styles.json`), maxStyleBytes);
+      const text = await fs.readRegularFile(join(qaDir, "parity", `${key}.styles.json`), maxStyleBytes);
       const parsed = Styles.safeParse(JSON.parse(text));
       if (parsed.success) {
         await writeFile(join(outDir, `${key}.styles.json`), text, { mode: 0o644 });
