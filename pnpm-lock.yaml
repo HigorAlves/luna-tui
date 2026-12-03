@@ -287,6 +287,9 @@ importers:
       '@hardness/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+      '@hardness/tsdown-config':
+        specifier: workspace:*
+        version: link:../../config/tsdown-config
       '@hardness/typescript-config':
         specifier: workspace:*
         version: link:../../config/typescript-config
@@ -308,6 +311,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      tsdown:
+        specifier: 0.23.7
+        version: 0.23.7(tsx@4.23.15)(typescript@7.0.2)
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
