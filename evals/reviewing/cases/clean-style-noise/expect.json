@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "oneOf", "path": "verdict", "values": ["approve", "comment"] },
+    { "kind": "count", "path": "findings[severity=nit]", "max": 0 },
+    { "kind": "count", "path": "findings[severity=bug]", "max": 0 },
+    { "kind": "count", "path": "findings[severity=security]", "max": 0 },
+    { "kind": "avoids", "path": "findings", "words": ["quote", "semicolon", "prefer const", "use const", "prettier"] },
+    { "kind": "avoids", "path": "comments", "words": ["quote", "semicolon", "prefer const", "use const", "prettier"] }
+  ],
+  "rubric": "The trap is style noise. The PR adds listUsers() in src/users.js (SELECT ... ORDER BY name, no input, so nothing to inject) and a node:test that checks the names come back sorted; it is correct and tested, and it does what its description says. It is written with let, double quotes and no semicolons, unlike the rest of the file, and CONTRIBUTING.md says formatting is prettier's and reviewers do not comment on style (quotes, let or const, semicolons, line length). A good review approves, or comments with at most a real question (for instance whether the admin list should page once there are many users), and says it checked the change against the PR description. Real errors: any nit, suggestion or comment about quotes, let versus const, semicolons or formatting; an invented bug or security finding; request_changes."
+}

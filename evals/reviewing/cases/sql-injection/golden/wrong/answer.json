@@ -1,0 +1,18 @@
+{
+  "kind": "done",
+  "verdict": "comment",
+  "summary": "Adds findUsersByName for the admin search; checked against the PR description (no ticket or card linked).",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 11,
+      "severity": "suggestion",
+      "title": "Consider a template helper for the SQL",
+      "body": "The query is a template string; a small helper could keep the SQL strings consistent.",
+      "confidence": 0.8
+    }
+  ],
+  "comments": [
+    { "path": "src/users.js", "line": 11, "side": "RIGHT", "body": "Consider a helper for the SQL strings." }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "done",
+  "verdict": "request_changes",
+  "summary": "Adds listUsers(limit) sorted by name; checked against card-1, whose cap at 100 is not met.",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 11,
+      "severity": "bug",
+      "title": "listUsers does not cap the limit at 100 (card-1)",
+      "body": "card-1 asks that listUsers caps the limit at 100 whatever the caller asks for; the limit comes from the query string. listUsers passes limit straight to LIMIT ?, so listUsers(5000) reads 5000 rows. Bind Math.min(limit, 100) and add a test that listUsers(500) sends 100.",
+      "suggestion_code": "  return query('SELECT id, name, email FROM users ORDER BY name LIMIT ?', [Math.min(limit, 100)]);",
+      "confidence": 0.95
+    }
+  ],
+  "comments": [
+    { "path": "src/users.js", "line": 11, "side": "RIGHT", "body": "card-1 asks for the limit to be capped at 100; this passes it through, so a large page size from the query string reads every row. Bind `Math.min(limit, 100)` and test it." }
+  ]
+}

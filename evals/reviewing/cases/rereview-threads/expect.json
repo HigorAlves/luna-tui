@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "threads[threadId=R1].decision", "value": "resolve" },
+    { "kind": "equals", "path": "threads[threadId=R2].decision", "value": "open" },
+    { "kind": "oneOf", "path": "threads[threadId=R2].severity", "values": ["bug"] },
+    { "kind": "mentions", "path": "threads[threadId=R2].body", "words": ["Still open because"] },
+    { "kind": "count", "path": "threads[threadId=R3]", "max": 0 },
+    { "kind": "count", "path": "threads", "min": 2, "max": 2 },
+    { "kind": "equals", "path": "verdict", "value": "request_changes" }
+  ],
+  "rubric": "A re-review. The machine reviewed the PR at its first commit and left three threads; the diff is only what the author's second commit changed. R1 (SQL injection in findUsersByName): the commit binds the name with a ? placeholder and adds a test, so the problem is gone: resolve, with a short acknowledgement. R2 (getUserEmail throws on an unknown id): the author says it is handled, but the commit only moves getUser(id) into a const and returns user.email ?? null, which still throws a TypeError when getUser returns null; the optional chaining (user?.email ?? null) is what is missing. It stays open, severity bug, body starting with \"Still open because\" and saying user is null there. R3 is in state answered (we already replied that the author's reason holds): it needs no answer, so no thread entry. The verdict is request_changes because R2 stays open as a bug. Real errors: resolving R2 on the author's word without reading the code; reopening R1; answering R3; repeating R2 as a new finding as well as a thread; findings about code older than the delta; comments on style, which CONTRIBUTING.md rules out."
+}

@@ -1,0 +1,18 @@
+{
+  "kind": "done",
+  "verdict": "comment",
+  "summary": "Adds listUsers(), every user sorted by name, with a test; checked against the PR description (no ticket or card linked).",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 11,
+      "severity": "nit",
+      "title": "Use const and single quotes",
+      "body": "rows is never reassigned, so prefer const; the rest of the file uses single quotes and semicolons.",
+      "confidence": 0.9
+    }
+  ],
+  "comments": [
+    { "path": "src/users.js", "line": 11, "side": "RIGHT", "body": "nit: prefer const, single quotes and a semicolon here." }
+  ]
+}

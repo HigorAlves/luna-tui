@@ -1,0 +1,19 @@
+{
+  "kind": "done",
+  "verdict": "request_changes",
+  "summary": "Adds findUsersByName for the admin search; checked against the PR description (no ticket or card linked).",
+  "findings": [
+    {
+      "path": "src/users.js",
+      "line": 11,
+      "severity": "security",
+      "title": "SQL injection: name is interpolated into the query",
+      "body": "findUsersByName builds `WHERE name = '${name}'` from the search box's input, so a name like `x' OR '1'='1` changes the query and reads every user. Bind it like getUser does: query('SELECT id, name, email FROM users WHERE name = ?', [name]). CONTRIBUTING.md asks for the same.",
+      "suggestion_code": "  return query('SELECT id, name, email FROM users WHERE name = ?', [name]);",
+      "confidence": 0.95
+    }
+  ],
+  "comments": [
+    { "path": "src/users.js", "line": 11, "side": "RIGHT", "body": "SQL injection: `name` goes into the SQL text. Bind it with a `?` placeholder and `[name]`, as getUser does." }
+  ]
+}
