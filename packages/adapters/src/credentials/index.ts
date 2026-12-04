@@ -7,7 +7,7 @@ import { codexCredentials } from "./codex.ts";
 import type { CredentialLoader, CredentialOptions } from "./credential.ts";
 import { jevCredentials } from "./jev.ts";
 import { openaiCredentials } from "./openai.ts";
-import type { Credentials, CredentialsPort } from "@hardness/application/shared";
+import type { Credentials } from "@hardness/application/shared";
 
 export type { CredentialLoader, CredentialOptions } from "./credential.ts";
 export { noCredential } from "./credential.ts";
@@ -47,5 +47,3 @@ export * from "./openai.ts";
 export * from "./project-secrets.ts";
 export * from "./repo-secrets.ts";
 
-/** The machine's credentials with the defaults (its own environment and home), as the port the use cases are given. The composition root replaces it with the configured one (`machineCredentials({ engineRelay, … })`). */
-export const credentialsPort: CredentialsPort = machineCredentials();

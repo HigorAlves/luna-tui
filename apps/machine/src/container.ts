@@ -3,8 +3,7 @@
 // nothing below `apps/machine` imports this file, and tests build their use cases directly.
 import { Container } from "typedi";
 
-import { CREDENTIALS, EVIDENCE_STORAGE, FREEZE, FS, GIT, IMAGE, PROCESS, SANDBOX } from "@hardness/application/shared";
-import { credentialsPort } from "@hardness/adapters/credentials";
+import { EVIDENCE_STORAGE, FREEZE, FS, GIT, IMAGE, PROCESS, SANDBOX } from "@hardness/application/shared";
 import { sandboxPort } from "@hardness/adapters/docker";
 import { evidenceStoragePort } from "@hardness/adapters/evidence-storage";
 import { freezePort } from "@hardness/adapters/freeze";
@@ -17,9 +16,10 @@ Container.set(GIT, gitPort);
 Container.set(PROCESS, processPort);
 Container.set(FS, fsPort);
 Container.set(SANDBOX, sandboxPort);
-Container.set(CREDENTIALS, credentialsPort);
 Container.set(EVIDENCE_STORAGE, evidenceStoragePort);
 Container.set(FREEZE, freezePort);
 Container.set(IMAGE, imagePort);
+// CREDENTIALS has no default here: bootstrap/services.ts binds the gated loader (the engine relay, the runtime kill switch and the monthly caps).
+// An ungated default would hand a stage the real Claude token instead of the relay's placeholder, past both gates.
 
 export { Container };
