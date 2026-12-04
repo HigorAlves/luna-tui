@@ -514,3 +514,14 @@ describe("a re-review with several accounts", () => {
     expect(seen.review!.rereview!.threads).toMatchObject([{ id: "T1", comments: [{ author: "luna-home", ours: true }] }]);
   });
 });
+
+describe("a re-review: what comment_intent is told of the PR (RM-045)", () => {
+  it("says the PR has no Evidence Pack, so 'pack' never means a Luna pack", async () => {
+    const intentSeen: unknown[] = [];
+    const { run } = setup({ threads: [thread("T1")], intent: async () => ({ intent: { choice: "change_request", confidence: 0.95 } }), intentSeen, decide: async () => ({ addressed: no, reply_holds: no }) });
+    await run(context);
+    const asked = intentSeen[0] as { ship: { comment: { pack: { summary: string } } } };
+    expect(asked.ship.comment.pack.summary).toBe("This pull request has no Evidence Pack. Another person wrote it. Our review comment opened this thread.");
+    expect(asked.ship.comment.pack.summary).not.toContain("Luna pack");
+  });
+});

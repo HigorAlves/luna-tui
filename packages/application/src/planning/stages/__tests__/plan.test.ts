@@ -1604,3 +1604,17 @@ describe("planStage's review lines and notes (the pack text review)", () => {
     expect(seen[1]!.planSteps).toBeUndefined();
   });
 });
+
+describe("plan_check sees the plan's migration and flags (PQ-003)", () => {
+  it("hands plan_check the migration and the flags the planner wrote", async () => {
+    const { run, decided } = setup({ plan: [planned({ migration: "backfill the new column, then switch reads", flags: ["guard_j"] })] });
+    await run(context());
+    expect(decided.find((d) => d.pack === "plan_check")!.plan).toMatchObject({ migration: "backfill the new column, then switch reads", flags: ["guard_j"] });
+  });
+
+  it("hands plan_check an empty migration and no flags when the planner gave none, so the state can say 'none given'", async () => {
+    const { run, decided } = setup();
+    await run(context());
+    expect(decided.find((d) => d.pack === "plan_check")!.plan).toMatchObject({ migration: "", flags: [] });
+  });
+});

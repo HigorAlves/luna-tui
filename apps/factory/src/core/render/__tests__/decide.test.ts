@@ -456,3 +456,23 @@ describe("renderCheck: a red", () => {
     expect(renderCheck(red)).not.toContain("The test, as the machine read it");
   });
 });
+
+describe("renderPlan: the plan's migration and flags (PQ-003)", () => {
+  const base = { record: null, brief: "", criteria: ["c1"], assumptions: [], slices: [{ title: "s", est_loc: 5, touchpoints: ["a.ts"], acceptance: ["c1 holds"] }] };
+
+  it("says 'none given' for an empty migration and no flags, so plan_check tells 'not needed' from 'not shown'", () => {
+    const text = renderPlan({ ...base, migration: "", flags: [] } as never);
+    expect(text).toContain("Migration: none given");
+    expect(text).toContain("Flags: none given");
+  });
+
+  it("prints the migration and the flags the plan gave", () => {
+    const text = renderPlan({ ...base, migration: "backfill, then switch reads", flags: ["guard_j", "export_v2"] } as never);
+    expect(text).toContain("Migration: backfill, then switch reads");
+    expect(text).toContain("Flags: guard_j, export_v2");
+  });
+
+  it("prints neither line when the state carries neither field", () => {
+    expect(renderPlan(base as never)).not.toMatch(/Migration:|Flags:/);
+  });
+});

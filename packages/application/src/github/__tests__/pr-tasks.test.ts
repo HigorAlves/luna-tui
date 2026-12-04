@@ -164,3 +164,17 @@ describe("a PR whose repository has no account", () => {
     expect([...created, ...worktrees]).toEqual([]);
   });
 });
+
+describe("the PR task's description (MA-006, FS-017)", () => {
+  it("is a fact with no instruction and no count, for each route", async () => {
+    const { deps, created } = setup();
+    await createPrTask(deps, pr(), "ci_fix");
+    await createPrTask(deps, pr(), "review");
+    await createPrTask(deps, pr({ mine: true, author: "me", unresolvedThreads: 2 }), "address");
+    expect(created.map((c) => c.description)).toEqual([
+      "Checks on PR https://github.com/o/a/pull/12, feat/export into main.",
+      "PR https://github.com/o/a/pull/12 by @them, feat/export into main.",
+      "Review threads on PR https://github.com/o/a/pull/12, feat/export into main.",
+    ]);
+  });
+});

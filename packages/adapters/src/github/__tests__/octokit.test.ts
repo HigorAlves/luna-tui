@@ -1072,3 +1072,29 @@ describe("OctokitGitHub: what a client's own writes answer", () => {
     expect(await github.selfLogins()).toEqual(["me"]);
   });
 });
+
+describe("OctokitGitHub: listReadyIssues reads an issue's comments (MX-005, MA-004)", () => {
+  it("reads the comments of an issue that has some, oldest first, and marks the authenticated login's own", async () => {
+    const { github, calls } = stub({
+      "issues.listForRepo": [{ number: 4, title: "issue", body: "b", html_url: "u4", labels: ["ready"], comments: 2 }],
+      "users.getAuthenticated": { login: "Luna-Bot" },
+      "issues.listComments": [
+        { user: { login: "luna-bot" }, body: "Which version?", created_at: "2026-11-04T10:00:00Z" },
+        { user: { login: "ana" }, body: "v2", created_at: "2026-11-04T11:00:00Z" },
+      ],
+    });
+    const [issue] = await github.listReadyIssues("o/a", "ready");
+    expect(issue!.comments).toEqual([
+      { author: "luna-bot", body: "Which version?", at: "2026-11-04T10:00:00Z", mine: true },
+      { author: "ana", body: "v2", at: "2026-11-04T11:00:00Z" },
+    ]);
+    expect(calls).toContainEqual(["paginate issues.listComments", { owner: "o", repo: "a", issue_number: 4, per_page: 100 }]);
+  });
+
+  it("reads no comments, and asks no login, for an issue with none", async () => {
+    const { github, calls } = stub({ "issues.listForRepo": [{ number: 4, title: "issue", body: "b", html_url: "u4", comments: 0 }] });
+    const [issue] = await github.listReadyIssues("o/a", "ready");
+    expect(issue).not.toHaveProperty("comments");
+    expect(calls.map((c) => c[0])).toEqual(["paginate issues.listForRepo"]);
+  });
+});

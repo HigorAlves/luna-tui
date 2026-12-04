@@ -2311,3 +2311,15 @@ describe("a fix whose push git was refused an account for", () => {
     expect(calls(github, "replyToThread")).toEqual([]);
   });
 });
+
+describe("the review loop: a re-plan request and the machine's own replies (MS-012)", () => {
+  it("labels the machine's earlier reply in the thread 'Our earlier reply', after the reviewer's words", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request", fix_scope: "re_plan" } });
+    const thread = threadOf({ comments: [{ author: "bo", body: "please rename x", at: ACTIVITY_AT, association: "MEMBER" }, { author: "me", body: "Fixed in abc123.", at: ACTIVITY_AT, association: "OWNER" }] });
+    const { run } = review(world, { prThreads: async () => [thread] });
+    const result = await run();
+    expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong" } });
+    const request = (result.detail as { requests: string[] }).requests[0]!;
+    expect(request).toContain("bo: please rename x Our earlier reply: me: Fixed in abc123.");
+  });
+});

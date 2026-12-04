@@ -1491,6 +1491,14 @@ describe("the engine a stage runs on", () => {
       expect(result.findings).toEqual([expect.objectContaining({ severity: "scope", title: expect.stringMatching(/switched off/) })]);
     });
 
+    it("names the blocker's file on its finding, and gives the issue's text with the advice (MD-006)", async () => {
+      const result = await runners(fakeSandbox(output(), commitContent({ "b.txt": "it.skip('x', () => {})\n" }))).implementing!(planned());
+      const [finding] = result.findings!;
+      expect(finding!.path).toBe("b.txt");
+      expect(finding!.body).toMatch(/^test switched off: b\.txt.*\. A test or a check was switched off in place/);
+      expect(finding!.body).toContain("Turn it back on and fix the code instead.");
+    });
+
     it("puts no token from an added line on the error, the findings or the issues: fixed words and the path only", async () => {
       const token = ["ghp", "b".repeat(36)].join("_");
       const result = await runners(fakeSandbox(output(), commitContent({ "b.txt": `it.skip("x", () => { const k = "${token}" })\n` }))).implementing!(planned());
