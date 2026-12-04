@@ -1554,9 +1554,10 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     kind: "agent",
     agent: "ci-investigator",
     helpers: [],
-    skills: ["ci-routing", "review-contract"],
+    skills: ["review-contract"],
     access: access(READ_ONLY, {
-      commands: ["gh run", "gh workflow", "gh pr checks", "gh pr view", "git log", "git diff"],
+      // Read-only gh only: the machine re-runs a flake itself, so `gh run rerun` is not on the list.
+      commands: ["gh run view", "gh run list", "gh pr checks", "gh pr view", "git log", "git diff"],
       // The PR number comes from the settled decisions when the machine recorded one.
       luna: ["decision_get"],
     }),
