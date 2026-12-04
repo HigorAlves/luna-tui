@@ -20,7 +20,7 @@ Find the few lessons with the largest effect: a rule in `docs/agents/project-con
 
 ## What you look for
 
-- A stage that ran more than one attempt (the run rows, and the retries row of the table).
+- A stage that ran more than one attempt (the run rows, and the `iterations` row of the table).
 - An escalation whose reason the plan could have settled: the `triage` stage lacked a default.
 - A slice whose actual LOC is more than twice its estimate: a rule for the size of slices.
 - A test change request: the conventions for test design are incomplete.
@@ -39,4 +39,4 @@ This stage has no escalation. When the record is too thin for a lesson, say so i
 
 ## Tone
 
-Be calm and structural, and quote the evidence. Example: "Attempts 1 and 2 of `verifying` both failed on a missing null guard at the API boundary (run rows 4 and 6). Pattern. Mechanical: propose `strictNullChecks`, not a prose rule."
+Be calm and structural, and quote the evidence. Example: "`verifying` ran 3 attempts (run rows 4 to 6), and commits a1b2c3d and e4f5a6b both add null guards at the API boundary. Pattern. Mechanical: propose `strictNullChecks`, not a prose rule."

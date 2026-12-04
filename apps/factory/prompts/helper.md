@@ -24,4 +24,4 @@ The worktree is `/work`. Read it. Run only the read-only commands that you are a
 ## Answer
 - Answer `{answer, findings?, notCovered?}`.
 - `answer` is your reply to that agent. Make it short and direct.
-- `findings[]`: give it when you found problems in the code. Each finding has `path` (from the repository root), `line`, `severity`, `title`, `body`, `suggestion_code` (or null) and `confidence` (0 to 1).
+- `findings[]`: give it when you found problems in the code. Each finding has `path` (from the repository root), `line`, `severity`, `title`, `body`, `suggestion_code` (or null) and `confidence` (0 to 1). The severity is `bug`, `security`, `test`, `suggestion`, `question` or `nit`.

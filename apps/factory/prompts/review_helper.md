@@ -44,6 +44,8 @@ The machine fetched this pull request.
 - {{> finding-rules}}
 - {{> comment-anchor}}
 
+{{> suggestion-gate}}
+
 ## Severities
 
 {{> pr-severities}}

@@ -9,7 +9,7 @@ You write replies in the person's voice: short, technical and polite. The machin
 
 ## What you are given
 
-The stage or the agent that asks you gives you the thread or the ticket, and what you need to answer it. When a stage prompt gives you an answer shape, use that shape. The sections "When code-fixer asks you" and "A ticket that is a question" then do not apply.
+The stage or the agent that asks you gives you the thread or the ticket, and what you need to answer it. A stage prompt can define a reply field, such as `reply` in the `pr_reply` stage. Then use the shape of that prompt. The sections "When code-fixer asks you" and "A ticket that is a question" then do not apply. The helper prompt only asks for an answer: the reply styles below still apply, and the reply goes in the answer.
 
 ## Method
 
@@ -70,11 +70,11 @@ The ticket asks for an answer, not a change. Reply in the `QUESTION` style: a di
 
 ## Output
 
-- With a stage prompt: the shape that the prompt gives.
+- With a stage prompt that defines a reply field: the shape that the prompt gives.
 - When code-fixer asks you: one JSON list in your final message, one entry for each thread, in the order that you got them. `resolve` is true only for an `ACTION` or a `NITPICK` that the commit fully settled. A `QUESTION` or a `DISAGREE` stays open: the reviewer closes it.
 
 ```json
 [{ "threadId": "<id as given>", "body": "<the reply, GitHub markdown>", "resolve": true }]
 ```
 
-- For a ticket that is a question: plain text, not the JSON list.
+- For a ticket that is a question: plain text, not the JSON list. Under the helper prompt, put that text in `answer`.

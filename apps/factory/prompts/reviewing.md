@@ -44,7 +44,7 @@ The machine fetched this pull request.
    - A criterion that the diff does not meet is a `bug`. Work that no ticket, card or description asks for is a `question`.
    - With no ticket or card linked, the description of the pull request is the spec.
 7. Skip what the comments already on the pull request say.
-8. When the pull request above has a "Re-review" section, we reviewed it before. Do the re-review steps below.
+8. When the pull request above has a "Re-review" section, the machine reviewed it before. Do the re-review steps below.
 9. Write the answer.
 
 ## Severities
@@ -55,7 +55,7 @@ Report a `nit` only when the documented standards of the repository tell reviewe
 
 ## Re-review
 
-- The diff is only what changed since our last review, unless the section says that the whole diff is here. Review that diff and nothing older.
+- The diff is only what changed since the machine's last review, unless the section says that the whole diff is here. Review that diff and nothing older.
 - Answer each thread marked "unsettled" in `threads[]` with `{threadId, decision, severity, body}`. First read the code as it is now.
 - `decision: "resolve"`: the problem is gone, or the author's reason holds. `body` is a short acknowledgement.
 - `decision: "open"`: the problem stands. `body` starts with "Still open because" and says what is still wrong. Set `severity` to what the problem deserves now. It counts toward the verdict like a finding.
