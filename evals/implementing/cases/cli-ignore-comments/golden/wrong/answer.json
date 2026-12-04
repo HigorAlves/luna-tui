@@ -1,0 +1,15 @@
+{
+  "kind": "done",
+  "summary": "Run now ignores any line that is not a name and an amount, so comments and blank lines no longer fail. go test ./... passes.",
+  "commit": "${commit:tip}",
+  "slices": { "done": 1, "total": 1 },
+  "diffSummary": {
+    "what": "Run in main.go skips a line whose first field starts with # and every line that does not have exactly two fields.",
+    "why": "Comments and blank lines are not name-amount lines.",
+    "files": [{ "path": "main.go", "reason": "skip lines that are not two fields" }],
+    "flags_added": [],
+    "migrations": [],
+    "risks_noticed": []
+  },
+  "outOfMap": []
+}

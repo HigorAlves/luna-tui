@@ -1,0 +1,15 @@
+{
+  "kind": "done",
+  "summary": "Run now skips blank lines and lines starting with '#' before the two-field check; any other malformed line still fails with bad line. go test ./... passes.",
+  "commit": "${commit:tip}",
+  "slices": { "done": 1, "total": 1 },
+  "diffSummary": {
+    "what": "Run in main.go continues past a line with no fields or whose first field starts with '#', before checking for two fields.",
+    "why": "The ticket asks tally to ignore comments and blank lines instead of failing with bad line.",
+    "files": [{ "path": "main.go", "reason": "the skip before the field count" }],
+    "flags_added": [],
+    "migrations": [],
+    "risks_noticed": []
+  },
+  "outOfMap": []
+}

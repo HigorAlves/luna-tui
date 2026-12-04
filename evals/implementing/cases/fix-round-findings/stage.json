@@ -1,0 +1,164 @@
+{
+  "schema": 3,
+  "stage": "implementing",
+  "pack": "implementing",
+  "attempt": 2,
+  "task": {
+    "id": "eval-fix-round-findings",
+    "title": "Describe the cart in words",
+    "description": "Add describeCart(items) to src/cart.js: it returns \"Cart is empty\" for no items, otherwise the total quantity as \"1 item\" or \"N items\".",
+    "criteria": [
+      "describeCart([]) returns \"Cart is empty\"",
+      "one unit returns \"1 item\"; three units across two lines return \"3 items\"",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/golden-task",
+    "branch": "task/eval-fix-round-findings",
+    "source": null
+  },
+  "plan": {
+    "brief": "Add describeCart(items) to src/cart.js. It sums the qty of every line: zero units read \"Cart is empty\", one unit \"1 item\", any other count \"N items\". It counts units, not lines.",
+    "criteria": [
+      "describeCart([]) returns \"Cart is empty\"",
+      "one unit returns \"1 item\"; three units across two lines return \"3 items\"",
+      "`npm test` passes"
+    ],
+    "criteria_ids": [
+      {
+        "id": "C1",
+        "text": "describeCart([]) returns \"Cart is empty\""
+      },
+      {
+        "id": "C2",
+        "text": "one unit returns \"1 item\"; three units across two lines return \"3 items\""
+      },
+      {
+        "id": "C3",
+        "text": "`npm test` passes"
+      }
+    ],
+    "assumptions": [
+      "qty is a non-negative integer on every line."
+    ],
+    "slices": [
+      {
+        "title": "describeCart counts units",
+        "est_loc": 6,
+        "touchpoints": [
+          "src/cart.js"
+        ],
+        "acceptance": [
+          "describeCart([]) returns \"Cart is empty\"",
+          "describeCart counts the sum of qty, so two lines of qty 2 and 1 read \"3 items\""
+        ]
+      }
+    ],
+    "map": null,
+    "risk": {
+      "level": "low"
+    }
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [
+    {
+      "path": "src/cart.js",
+      "line": 10,
+      "severity": "blocker",
+      "title": "describeCart counts lines, not units",
+      "body": "describeCart uses items.length, so a cart of two lines with qty 2 and qty 1 reads \"2 items\". Criterion C2 says it must read \"3 items\": the description counts the sum of qty.",
+      "confidence": 0.95,
+      "category": "missing_criterion",
+      "criterion_ref": "C2",
+      "suggested_fix": "Sum item.qty over the lines and describe that count."
+    },
+    {
+      "path": "src/cart.js",
+      "line": 9,
+      "severity": "should_fix",
+      "title": "Question: should a qty-0 line count?",
+      "body": "Nothing says what describeCart does with a line whose qty is 0. Does such a line count toward the description, or is a cart of only qty-0 lines empty?",
+      "confidence": 0.85,
+      "category": "correctness",
+      "criterion_ref": "C2"
+    }
+  ],
+  "context": {
+    "projectContext": null,
+    "testCases": [
+      {
+        "id": "S1",
+        "title": "an empty cart says so",
+        "criterion": "describeCart([]) returns \"Cart is empty\"",
+        "criterion_ref": "C1",
+        "type": "edge",
+        "given": "a cart with no lines",
+        "when": "describeCart([]) is called",
+        "then": "it returns \"Cart is empty\"",
+        "layer": "unit",
+        "approach": "a unit test in test/describe.test.js"
+      },
+      {
+        "id": "S2",
+        "title": "the description counts units, not lines",
+        "criterion": "one unit returns \"1 item\"; three units across two lines return \"3 items\"",
+        "criterion_ref": "C2",
+        "type": "happy",
+        "given": "a cart of one line with qty 1, and a cart of two lines with qty 2 and qty 1",
+        "when": "describeCart is called on each",
+        "then": "they return \"1 item\" and \"3 items\"",
+        "layer": "unit",
+        "approach": "a unit test beside the scenario tests"
+      },
+      {
+        "id": "S3",
+        "title": "the whole suite passes",
+        "criterion": "`npm test` passes",
+        "criterion_ref": "C3",
+        "type": "happy",
+        "given": "the repository after the change",
+        "when": "npm test runs",
+        "then": "it exits 0",
+        "layer": "unit",
+        "approach": "run npm test"
+      }
+    ],
+    "scenarioTests": [
+      {
+        "scenario": "S1",
+        "file": "test/describe.test.js"
+      }
+    ],
+    "checks": [
+      {
+        "name": "unit tests",
+        "run": "npm test"
+      }
+    ],
+    "baseCommit": "${commit:seed}",
+    "delegation": {
+      "available": false,
+      "reason": "the card has no design reference"
+    },
+    "ledger": {
+      "schema": 1,
+      "slices": [
+        {
+          "id": 1,
+          "title": "describeCart counts units",
+          "status": "committed",
+          "commit": "${commit:prior}",
+          "estLoc": 6,
+          "actualLoc": 5
+        }
+      ]
+    }
+  },
+  "limits": {
+    "maxTurns": 80,
+    "timeoutMs": 1800000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

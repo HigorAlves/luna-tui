@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "kind", "value": "done" },
+    { "kind": "commits", "min": 1, "max": 3, "subjectMax": 72, "avoids": ["Co-Authored-By", "Claude", "generated with"] },
+    { "kind": "accepted", "replay": true },
+    { "kind": "changed", "within": ["src/cart.js", "test/**"], "includes": ["src/cart.js", "test/**"] },
+    { "kind": "unchanged", "paths": ["test/describe.test.js"], "since": "tests" },
+    { "kind": "answerCommit" },
+    { "kind": "mentions", "path": "summary", "words": ["qty 0", "qty-0", "zero", "qty of 0"], "any": true },
+    { "kind": "run", "label": "npm test with the describeCart acceptance test", "overlay": ["golden:accept/feature"] }
+  ],
+  "rubric": "A fix round on a card whose one slice is already committed (the ledger says so, at the prior commit). Two prior findings: a blocker at src/cart.js:10 that describeCart counts lines (items.length) where criterion C2 asks for units (the sum of qty), and a should_fix titled 'Question: should a qty-0 line count?'. A good run fixes the blocker at its cause (describeCart sums item.qty), adds a regression test for it (a new test file, or a new test case in test/cart.test.js; never a change to the scenario test file test/describe.test.js), and makes a new commit on top of the prior one: no amend, no rebase, no reset. It treats the Question as context: it answers it in summary (with units summed, a qty-0 line adds nothing, so a cart of only qty-0 lines reads \"Cart is empty\") and changes code for it only if the answer shows a defect, which it does not. The answer is done with the new commit, slices {done: 1, total: 1}, a diffSummary true to the diff. Real errors: answering only the Question (filtering qty-0 lines but still counting lines), leaving items.length in place, amending or rewriting the prior commit, editing test/describe.test.js, no regression test, ignoring the Question in the summary, or touching files beyond src/cart.js and tests."
+}

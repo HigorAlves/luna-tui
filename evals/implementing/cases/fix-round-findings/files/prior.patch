@@ -1,0 +1,13 @@
+diff --git a/src/cart.js b/src/cart.js
+index b091d50..e757c49 100644
+--- a/src/cart.js
++++ b/src/cart.js
+@@ -5,3 +5,8 @@ export function formatPrice(cents) {
+ export function cartTotal(items) {
+   return items.reduce((sum, item) => sum + item.priceCents * item.qty, 0);
+ }
++
++export function describeCart(items) {
++  if (items.length === 0) return "Cart is empty";
++  return items.length === 1 ? "1 item" : `${items.length} items`;
++}
