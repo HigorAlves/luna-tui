@@ -6,7 +6,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "eval": "node cli.ts"
+    "eval": "tsx --conditions=development cli.ts"
   },
   "dependencies": {
     "@hardness/adapters": "workspace:*",
@@ -20,6 +20,7 @@
     "@hardness/typescript-config": "workspace:*",
     "@hardness/vitest-config": "workspace:*",
     "@types/node": "^26.6.5",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
   }

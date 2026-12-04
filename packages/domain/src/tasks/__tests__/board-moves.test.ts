@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 import { type BoardFacts, type MoveCommand, actionsOf, moveOf, movesOf } from "../board-moves.ts";
 import { NO_RETRIES, TransitionError, transition } from "../transition.ts";
 
+// The three tests that walk every state, route and column take up to a second alone; under a loaded, parallel suite
+// they can pass vitest's 5 s default, so they get room of their own.
+const EXHAUSTIVE_MS = 20_000;
+
 const facts = (state: TaskState, over: Partial<BoardFacts> = {}): BoardFacts => ({ state, route: "feature", resumeTo: null, queued: false, handoffPending: false, session: null, gate: null, worktree: false, branch: false, merged: false, ...over });
 const gate = (state: TaskState, requested: Record<string, unknown> = {}) => ({ id: "g1", state, requested });
 const legal = (f: BoardFacts): Column[] => movesOf(f).filter((m) => m.allowed).map((m) => m.to);
@@ -50,7 +54,7 @@ describe("a move on the board", () => {
       }
       for (const a of actionsOf(f)) expect(a.allowed).toBe(a.reason === null);
     }
-  });
+  }, EXHAUSTIVE_MS);
 
   it("moves only a draft that waits for no slot: every state × route × column, with any gate", () => {
     for (const f of everyCard()) {
@@ -63,7 +67,7 @@ describe("a move on the board", () => {
         expect(move.confirm, at).toBe(want?.kind === "cancel" ? CANCEL : null);
       }
     }
-  });
+  }, EXHAUSTIVE_MS);
 
   it("starts a feature draft in Triage, and cancels any draft in Done after its sentence", () => {
     expect(legal(facts("draft"))).toEqual(["Triage", "Done"]);
@@ -163,7 +167,7 @@ describe("what a drag no longer does, a ticket's action does", () => {
 
   it("asks for a note only of a send-back, and only when it is allowed", () => {
     for (const f of everyCard()) for (const a of actionsOf(f)) expect(a.needsReason, `${f.state}/${a.id}`).toBe(a.allowed && a.id === "request_changes");
-  });
+  }, EXHAUSTIVE_MS);
 });
 
 describe("a ticket's actions", () => {
