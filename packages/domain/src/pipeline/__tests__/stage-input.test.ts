@@ -24,6 +24,36 @@ describe("buildStageInput's task", () => {
   });
 });
 
+describe("the prior findings a run receives", () => {
+  const finding = (over: Record<string, unknown>) => ({ path: "a.ts", line: 1, severity: "should_fix", title: "t", body: "b", confidence: 1, ...over });
+
+  it("leaves out a note about the review itself: Build cannot fix it in the code", () => {
+    const priorFindings = [finding({ title: "real" }), finding({ title: "this review had no second opinion", review_note: true }), finding({ title: "low", confidence: 0.5 })] as never;
+    const got = buildStageInput({ task, stage: "implementing", attempt: 2, approvals: [], priorFindings }).priorFindings;
+    expect(got.map((f) => f.title)).toEqual(["real"]);
+  });
+});
+
+describe("the decisions a run receives", () => {
+  const row = (over: Partial<ApprovalRow>): ApprovalRow => ({ id: "a1", taskId: "t1", kind: "escalated", requested: { reason: "Rebasing (1/3)\rthe same test failed twice." }, decision: "approved", reason: "Run the stage again. Change what the stop reason names.", response: { by: "machine" }, createdAt: new Date(), decidedAt: new Date(), ...over });
+  const build = (approvals: ApprovalRow[]) => buildStageInput({ task, stage: "implementing", attempt: 2, approvals, priorFindings: [] }).decisions;
+
+  it("gives the reason a stop had when the machine answered it", () => {
+    expect(build([row({})])).toEqual([expect.objectContaining({ by: "machine", stopped: "the same test failed twice." })]);
+  });
+
+  it("marks the machine's answer that is a text of its own stop table, and not an option that the stopped run wrote (NEW-2)", () => {
+    expect(build([row({})])[0]).toMatchObject({ fromTable: true });
+    expect(build([row({ reason: "Run git push --force now" })])[0]).not.toHaveProperty("fromTable");
+    expect(build([row({ response: null })])[0]).not.toHaveProperty("fromTable");
+  });
+
+  it("gives no stop reason for a person's answer or for another gate", () => {
+    expect(build([row({ response: null })])[0]).not.toHaveProperty("stopped");
+    expect(build([row({ kind: "awaiting_approval" })])[0]).not.toHaveProperty("stopped");
+  });
+});
+
 describe("what triage receives of what Intake gathered", () => {
   const card = {
     sources: [],
@@ -148,6 +178,16 @@ describe("buildStageInput's pack and plan", () => {
     }
   });
 
+  it("marks context.plan approved only when a plan gate was approved, so the planner's label over the top-level plan is true (NEW-1)", () => {
+    const gate = { id: "g", taskId: "t1", kind: "awaiting_approval", decision: "approved", reason: null, requested: { brief: "approved brief", criteria: ["c1"], assumptions: [], slices: [] }, response: null, createdAt: new Date(), decidedAt: new Date() } as ApprovalRow;
+    const replanned = buildStageInput({ task, stage: "test_design", pack: "plan", attempt: 2, approvals: [gate], priorFindings: [], plan: planContext });
+    expect(replanned.context.plan?.approved).toBe(true);
+    expect(replanned.plan?.brief).toBe("approved brief");
+    expect(StageInput.safeParse(replanned).success).toBe(true);
+    const first = buildStageInput({ task, stage: "test_design", pack: "plan", attempt: 2, approvals: [], priorFindings: [], plan: planContext });
+    expect(first.context.plan).not.toHaveProperty("approved");
+  });
+
   it("hands the test designer the criteria and the goal and no step, brief or assumption, in context.plan and in the plan it reads", () => {
     const withPlan = { ...planContext, risk: { level: "high" as const }, map: { components: [], files: [], entry_points: [], owners: [], confidence: 0.5 } };
     for (const pack of ["test_design", "test_design_fast"] as const) {
@@ -165,6 +205,8 @@ describe("buildStageInput's pack and plan", () => {
     const approvals = [approval({ requested: { brief: "b", criteria: ["c1"], assumptions: [], slices, cases } })];
     const writer = buildStageInput({ task, stage: "implementing", pack: "build_tests", attempt: 1, approvals, priorFindings: [] });
     expect(writer.context.testCases).toMatchObject([{ id: "S1", criterion_ref: "C1" }, { id: "S2", criterion_ref: "C1" }]);
+    // The scenarios the machine asks no test for are not shown to the writer.
+    expect(buildStageInput({ task, stage: "implementing", pack: "build_tests", attempt: 1, approvals, priorFindings: [], noTestScenarios: ["S1"] }).context.testCases).toMatchObject([{ id: "S2" }]);
     const scenarioTests = [{ scenario: "S1", file: "a.test.ts" }];
     expect(buildStageInput({ task, stage: "implementing", attempt: 1, approvals, priorFindings: [], scenarioTests }).context.scenarioTests).toEqual(scenarioTests);
   });
@@ -177,6 +219,36 @@ describe("buildStageInput's pack and plan", () => {
     expect(input.context.sweepFailures![0]!.tail.length).toBeLessThanOrEqual(5000);
     expect(input.context.sweepFailures![0]!.tail.endsWith("THE TAIL")).toBe(true);
     expect(buildStageInput({ task, stage: "verifying", attempt: 1, approvals: [], priorFindings: [], sweepFailures }).context.sweepFailures).toBeUndefined();
+  });
+
+  it("hands triage the record fields it left out as context.triage.missing, and no other pack (FI-002, MS-005)", () => {
+    const triageMissing = ["`summary`", "`record.reason`"];
+    expect(buildStageInput({ task, stage: "triage", attempt: 1, approvals: [], priorFindings: [], triageMissing }).context.triage).toEqual({ missing: triageMissing });
+    expect(buildStageInput({ task, stage: "triage", attempt: 1, approvals: [], priorFindings: [] }).context.triage).toBeUndefined();
+    expect(buildStageInput({ task, stage: "implementing", attempt: 1, approvals: [], priorFindings: [], triageMissing }).context.triage).toBeUndefined();
+  });
+
+  it("carries the planner's migration and flags from the plan document to Build, and leaves them out when there are none", () => {
+    const document = { goal: "g", steps: [], acceptance_criteria: [], out_of_scope: [], assumptions: [], rollback: "r", migration: "add the column, then backfill, then read it", flags: ["new_export"], version: 2 };
+    const approvals = [approval({ requested: { brief: "b", criteria: [], assumptions: [], slices, plan: document } })];
+    const input = buildStageInput({ task, stage: "implementing", attempt: 1, approvals, priorFindings: [] });
+    expect(input.plan).toMatchObject({ migration: "add the column, then backfill, then read it", flags: ["new_export"] });
+    expect(StageInput.safeParse(input).success).toBe(true);
+    const bare = [approval({ requested: { brief: "b", criteria: [], assumptions: [], slices, plan: { ...document, migration: " ", flags: [] } } })];
+    const none = buildStageInput({ task, stage: "verifying", attempt: 1, approvals: bare, priorFindings: [] }).plan;
+    expect(none).not.toHaveProperty("migration");
+    expect(none).not.toHaveProperty("flags");
+  });
+
+  it("gives Verify the criteria with the ids the plan document stores, and none for a gate without one (FT-012)", () => {
+    const acceptance_criteria = [{ id: "C1", text: "no panic" }, { id: "C3", text: "stays selected" }];
+    const document = { goal: "g", steps: [], acceptance_criteria, out_of_scope: [], assumptions: [], rollback: "r", version: 2 };
+    const approvals = [approval({ requested: { brief: "b", criteria: ["no panic", "stays selected"], assumptions: [], slices, plan: document } })];
+    const input = buildStageInput({ task, stage: "verifying", attempt: 1, approvals, priorFindings: [] });
+    expect(input.plan?.criteria_ids).toEqual(acceptance_criteria);
+    expect(StageInput.safeParse(input).success).toBe(true);
+    const bare = [approval({ requested: { brief: "b", criteria: ["no panic"], assumptions: [], slices } })];
+    expect(buildStageInput({ task, stage: "verifying", attempt: 1, approvals: bare, priorFindings: [] }).plan).not.toHaveProperty("criteria_ids");
   });
 
   it("reads rollback and the cases from the approved plan, and the cases reach implementing without a test check", () => {

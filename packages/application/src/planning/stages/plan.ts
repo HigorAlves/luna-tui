@@ -39,6 +39,8 @@ import {
   type OnlyTests,
   Plan,
   coverageOf,
+  findingPlace,
+  limitOrErrorWord,
   isPlainRepoPath,
   planFacts,
   criteriaOf,
@@ -51,14 +53,14 @@ import { cardOf } from "@hardness/domain/shared";
 import type { RequiredOwners } from "@hardness/domain/shared";
 import type { DesignBudget } from "@hardness/domain/e2e";
 import { designSpecDue } from "@hardness/domain/planning";
-import { decompositionLoop } from "./decompose.ts";
+import { type DecomposeInput, decompositionLoop } from "./decompose.ts";
 import { designRun } from "@application/e2e/stages/design-run.ts";
 import { type SizeDecision, sizeAssessment, sizeContextOf, sizeDecisionOf } from "../size-estimate.ts";
 import type { GraphLocation } from "@application/graph/graph.ts";
 import { type GraphReadiness, graphEscalation, graphSkipped } from "@application/graph/graph-ready.ts";
 import { type OwnersState, approvalRule, ownersStateOf, ruleFiles, splitApprovalRule } from "@hardness/domain/pipeline";
 import { controlPlaneFiles } from "@hardness/domain/pipeline";
-import { approvedScenarios } from "@hardness/domain/pipeline";
+import { approvedScenarios, designSpecOf } from "@hardness/domain/pipeline";
 import { approvedBaseline, carryScenarios, foldRound, lostCriteria } from "@hardness/domain/planning";
 import { mergeTestChange } from "@hardness/domain/planning";
 import { groupsOf, groupsView } from "@hardness/domain/planning";
@@ -107,6 +109,9 @@ export interface PlanDeps {
     via?: (task: StageContext["task"]) => Promise<"cards" | "tickets">;
   };
   /** Each repo's luna.yaml bars for the decisions. */
+  /** Whether the repository can get a browser run at all: false when luna.yaml says `qa: none` or the checkout has no web surface, the two
+   *  skips of the e2e stage that are known before the change exists. Absent, the designer is told nothing (FT-001). */
+  browserChecks?: (repoPath: string | null) => Promise<boolean>;
   policies: { for(repoPath: string | null): Promise<{ decisions: Record<string, DecisionOverrides>; graph?: boolean; factory?: { size?: FactoryConfig["size"]; fast_lane?: FactoryConfig["fast_lane"]; plan: { coverage_rounds: number; plan_check_retries: number; coverage_score_min?: number; approvers?: FactoryConfig["plan"]["approvers"]; council?: Partial<CouncilConfig> }; triage?: FactoryConfig["triage"]; graph?: FactoryConfig["graph"] } }> };
   /** The machine's code graphs: a repo with one (and its luna.yaml `policy.graph` on) gets a code map before the plan. */
   graph?: {
@@ -137,7 +142,7 @@ const flag = (answer: Record<string, unknown>, question: string): boolean | null
 };
 
 /** What a decision's answer says is wrong, whatever its confidence: a confident "no" is a finding too. */
-function problemsOf(pack: DecisionPackName, answer: Record<string, unknown>): string[] {
+function problemsOf(pack: DecisionPackName, answer: Record<string, unknown>, level?: string): string[] {
   if (pack === "coverage_check") {
     return [
       ...(flag(answer, "pins") === false ? ["the scenarios do not each pin the criterion they name"] : []),
@@ -147,12 +152,35 @@ function problemsOf(pack: DecisionPackName, answer: Record<string, unknown>): st
   }
   if (pack === "plan_check") {
     return [
-      ...(score(answer, "fits_record") < 1.5 ? ["the plan does not build what the record's goal asks, no more and no less"] : []),
-      ...(flag(answer, "risk_appropriate") === false ? ["the plan is not appropriate to its risk level: a high-risk plan names a migration or a flag strategy and keeps its steps small"] : []),
+      ...(score(answer, "fits_record") < 0.5
+        ? ["the plan check found that the plan builds something other than the record's goal, or far more"]
+        : score(answer, "fits_record") < 1.5
+          ? ["the plan check found that the plan misses part of the record's goal or adds work nobody asked for"]
+          : []),
+      ...(flag(answer, "risk_appropriate") === false
+        ? [`the plan check found the plan not appropriate to its ${level ?? "given"} risk${level === "high" ? ": a high-risk plan keeps its steps small and, when it moves data or changes a shared contract, names a migration or a flag strategy" : ""}`]
+        : []),
     ];
   }
   return [];
 }
+
+/** What each plan_check question asks, as the end of "the plan check was not sure whether ...". */
+const PLAN_CHECK_DOUBT: Record<string, string> = {
+  fits_record: "the plan builds what the record's goal asks, no more and no less",
+  risk_appropriate: "the plan is appropriate to its risk level",
+};
+
+/** One line for each question the judge was unsure of (its verdict is `ask`): the planner learns which question, not a guess at one. */
+function doubtsOf(judged: Judged): string[] {
+  const unsure = Object.entries(judged.verdicts ?? {}).filter(([, verdict]) => verdict === "ask").map(([name]) => `the plan check was not sure whether ${PLAN_CHECK_DOUBT[name] ?? `the plan passes its check "${name}"`}`);
+  return unsure.length > 0 ? unsure : ["the plan check was not sure about the plan"];
+}
+
+/** The designer's view of a design spec: one entry per frame, with its states. The tokens, the components and the notes stay with the planner. */
+const framesOf = (spec: DesignSpec): { frames: NonNullable<PlanContext["frames"]> } => ({
+  frames: spec.frames.map((f) => ({ id: f.id, name: f.name, viewport: f.viewport ? `${f.viewport.width}x${f.viewport.height}` : null, states: f.states.map((st) => st.state) })),
+});
 
 /** Sums the sub-runs' facts the stage reports: events and artifacts in order, usage added, the last run's own run facts. */
 function combine(results: StageResult[]): Pick<StageResult, "events" | "artifacts" | "usage" | "run" | "workspace"> {
@@ -182,7 +210,7 @@ function councilPlanText(plan: { brief: string; assumptions: string[]; slices: P
   const steps = extras.steps ?? plan.slices;
   const lines = steps.map((s, i) => {
     const step = s as { title?: string; est_loc?: number; files?: string[]; touchpoints?: string[]; done_when?: string[]; acceptance?: string[] };
-    return `${i + 1}. ${step.title ?? "(untitled)"} (~${step.est_loc ?? "?"} LOC; touches ${(step.files ?? step.touchpoints ?? []).join(", ") || "?"}): ${(step.done_when ?? step.acceptance ?? []).join("; ") || "(no acceptance)"}`;
+    return `${i + 1}. ${step.title ?? "(untitled)"} (~${step.est_loc ?? "?"} LOC; files ${(step.files ?? step.touchpoints ?? []).join(", ") || "?"}): ${(step.done_when ?? step.acceptance ?? []).join("; ") || "(no done_when)"}`;
   });
   return [
     plan.brief,
@@ -210,6 +238,10 @@ export function planStage(deps: PlanDeps): StageRunner {
 
     /** A sub-run's context: a derived run id, nothing that ties it to the stage's own container or engine. */
     const sub = (suffix: string): StageContext => ({ ...context, runId: `${context.runId}-${suffix}`, started: undefined, resume: undefined, engine: undefined });
+    /** Whether the repository never gets a browser run, asked once per stage: an `e2e` scenario there is proved by no stage (FT-001). A failed check says nothing. */
+    let browserNone: Promise<boolean> | null = null;
+    const noBrowser = (): Promise<boolean> =>
+      (browserNone ??= deps.browserChecks ? deps.browserChecks(task.repoPath ?? null).then((can) => !can, () => false) : Promise.resolve(false));
     /** The stage ends as the sub-run did (needs_input, a failure, a usage limit), with what ran so far. */
     const ended = (result: StageResult): StageResult => ({ ...result, ...combine([...results, result]) });
 
@@ -219,13 +251,16 @@ export function planStage(deps: PlanDeps): StageRunner {
      *  steps, every id and every other scenario stay as approved, so the slice ledger and the tests commit still match. `why` when it cannot be done safely: the full re-plan runs. */
     const narrowChange = async (only: OnlyTests): Promise<{ result: StageResult } | { why: string }> => {
       const gate = context.approvals.findLast((a) => a.kind === "awaiting_approval" && a.decision === "approved");
-      const approved = gate && gate.requested.outcome === undefined && Plan.safeParse(gate.requested.plan).success ? approvedScenarios(context.approvals) : [];
+      const parsedPlan = gate && gate.requested.outcome === undefined ? Plan.safeParse(gate.requested.plan) : null;
+      const approved = parsedPlan?.success ? approvedScenarios(context.approvals) : [];
       if (!gate || approved.length === 0) return { why: "the approved plan has no plan document and scenarios to merge into" };
       const requested = gate.requested;
       const criteria = strings(requested.criteria);
       const touchpoints = (Array.isArray(requested.slices) ? (requested.slices as Array<{ touchpoints?: unknown }>) : []).flatMap((sl) => (Array.isArray(sl.touchpoints) ? sl.touchpoints.map(String) : []));
       testRuns += 1;
-      const designed = await deps.runPack("test_design", sub(`tests-${testRuns}`), { plan: { ...(isDocsOnly(touchpoints) ? { docsOnly: true } : {}), record: task.record ?? null, brief: "", criteria, assumptions: [], slices: [], cases: approved, round: 1, replan: context.replan! } });
+      // The frames come from the spec the gate was approved with: the design step has not run in a narrow change, and a scenario that cites a frame keeps it.
+      const approvedSpec = designSpecOf(context.approvals);
+      const designed = await deps.runPack("test_design", sub(`tests-${testRuns}`), { plan: { ...(isDocsOnly(touchpoints) ? { docsOnly: true } : {}), record: task.record ?? null, brief: "", criteria, ...(parsedPlan?.success ? { criteria_ids: parsedPlan.data.acceptance_criteria } : {}), assumptions: [], slices: [], cases: approved, round: 1, replan: context.replan!, ...(approvedSpec ? framesOf(approvedSpec) : {}), ...((await noBrowser()) ? { browser: "none" as const } : {}) } });
       if (designed.outcome !== "pass") return { result: ended(designed) };
       results.push(designed);
       const answered = ((designed.detail?.cases as Scenario[] | undefined) ?? []).filter((c) => c && typeof c === "object");
@@ -277,7 +312,7 @@ export function planStage(deps: PlanDeps): StageRunner {
         const optional = OPTIONAL_QUESTIONS[pack] ?? [];
         const questions = Object.fromEntries(Object.entries(asked.questions).filter(([name]) => !optional.includes(name) || answer[name] !== undefined));
         const { overall, verdicts } = applyPolicy({ questions, policy: asked.policy }, answer, overrides);
-        const problems = problemsOf(pack, answer);
+        const problems = problemsOf(pack, answer, plan.risk?.level);
         const recordId = recordIdOf(answer);
         return { verdict: overall === "proceed" && problems.length > 0 ? "flag" : overall, problems, answer, verdicts, ...(recordId ? { recordId } : {}) };
       } catch (error) {
@@ -411,7 +446,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     /** What the design spec step found, for the gate and for phase 3: the reference, the spec (null when planned without one) and why. */
     let designPart: { ref: DesignContext | null; spec: DesignSpec | null; note?: string } | undefined;
     /** The stage ends here: the change is over the hard limit, so the gate gets a split to read (or the reason there is none), and no plan. Nothing is made. */
-    const splitExit = async (size: ReturnType<typeof sizeAssessment>["size"], flags: string[]): Promise<StageResult> => {
+    const splitExit = async (size: ReturnType<typeof sizeAssessment>["size"], flags: string[], planSteps: NonNullable<DecomposeInput["planSteps"]> = []): Promise<StageResult> => {
       const split = deps.split!;
       const depth = (await split.depthOf?.(task)) ?? 1;
       let reason: string | undefined;
@@ -432,6 +467,7 @@ export function planStage(deps: PlanDeps): StageRunner {
                 files: map?.files.map((f) => ({ path: f.path, ...(f.role ? { role: f.role } : {}) })) ?? [],
                 limits: sizeLimit,
                 ...(sentBackNote ? { note: sentBackNote } : {}),
+                ...(planSteps.length > 0 ? { planSteps } : {}),
               },
             )
           : null;
@@ -477,7 +513,7 @@ export function planStage(deps: PlanDeps): StageRunner {
       }
     }
     const specPart = designSpec ? { designSpec } : {};
-    const framesPart = designSpec ? { frames: designSpec.frames.map((f) => ({ id: f.id, name: f.name, viewport: f.viewport ? `${f.viewport.width}x${f.viewport.height}` : null, states: f.states.map((st) => st.state) })) } : {};
+    const framesPart = designSpec ? framesOf(designSpec) : {};
     /** Planner runs on the current lane: the re-run cap counts from the last switch. */
     let planRunsOnLane = 0;
     /** Why the fast plan's owners could not be checked, when they could not; stays on the gate. */
@@ -537,7 +573,7 @@ export function planStage(deps: PlanDeps): StageRunner {
     const checkPlan = async (current: NonNullable<typeof plan>) => {
       const planDoc = planOf({ brief: current.brief, criteria: current.criteria, assumptions: current.assumptions, slices: extras.steps ?? current.slices, rollback: current.rollback, outOfScope: extras.outOfScope, version: planRuns, ...(extras.migration !== undefined ? { migration: extras.migration } : {}), ...(extras.flags !== undefined ? { flags: extras.flags } : {}) });
       const facts = planFacts(planDoc, cases, map);
-      const judgedCheck = await judge("plan_check", { record: task.record ?? null, brief: "", criteria: current.criteria, assumptions: [], slices: current.slices, cases, ...mapPart(), ...riskPart });
+      const judgedCheck = await judge("plan_check", { record: task.record ?? null, brief: "", criteria: current.criteria, assumptions: [], slices: current.slices, migration: extras.migration ?? "", flags: extras.flags ?? [], cases, ...mapPart(), ...riskPart });
       const problems = [...facts.issues, ...judgedCheck.problems];
       planCheck = { ...judgedCheck, problems, verdict: judgedCheck.verdict === "proceed" && facts.issues.length > 0 ? "flag" : judgedCheck.verdict };
       planIssues = facts.issues;
@@ -546,11 +582,11 @@ export function planStage(deps: PlanDeps): StageRunner {
     };
 
     // A re-plan a person sent back at its gate is revised, not written again: the planner reads its own plan and what the person said of it.
-    const backed = context.replan && lastGate?.decision === "sent_back" && lastGate.requested.outcome === undefined && Array.isArray(lastGate.requested.slices) && lastGate.requested.slices.length > 0 ? lastGate.requested : null;
+    const backed = lastGate?.decision === "sent_back" && lastGate.requested.outcome === undefined && Array.isArray(lastGate.requested.slices) && lastGate.requested.slices.length > 0 ? lastGate.requested : null;
     const sentBackPlan = backed
       ? { brief: typeof backed.brief === "string" ? backed.brief : "", criteria: strings(backed.criteria), assumptions: strings(backed.assumptions), slices: backed.slices as PlanContext["slices"] }
       : null;
-    const sentBackWhy = `A person sent this plan back. Revise it: keep what they did not object to. What they said: ${lastGate?.reason ? flatNote(lastGate.reason) : "(no note)"}`;
+    const sentBackWhy = `person: ${lastGate?.reason ? flatNote(lastGate.reason) : "(no note)"}`;
     let designedFor: { cases: TestCase[]; criteria: ReturnType<typeof criteriaOf>; gone: Set<string> } | null = null;
     /** Criteria with no scenario now that an approved plan of the card had one for: the gate says they were lost, not that they cannot be tested. */
     let lost: string[] = [];
@@ -563,13 +599,15 @@ export function planStage(deps: PlanDeps): StageRunner {
           ? { plan: { record: task.record ?? null, ...plan, cases, round: planRuns, ...(review ? { review } : {}), ...mapPart(), ...riskPart, ...replanPart, ...specPart } }
           : sentBackPlan
             ? { plan: { record: task.record ?? null, ...sentBackPlan, round: planRuns, review: [sentBackWhy], ...mapPart(), ...riskPart, ...replanPart, ...specPart } }
-            : { plan: { record: task.record ?? null, brief: "", criteria: task.criteria, assumptions: [], slices: [], ...mapPart(), ...riskPart, ...replanPart, ...specPart } }),
+            : { plan: { record: task.record ?? null, brief: "", criteria: task.criteria, assumptions: [], slices: [], ...(review ? { review } : {}), ...mapPart(), ...riskPart, ...replanPart, ...specPart } }),
       });
       if (planned.outcome !== "pass") return ended(planned);
       results.push(planned);
       const d = planned.detail ?? {};
       if (lane === "fast" && d.needsFullPlan === true) {
         await goFull(`the fast planner asked for the full plan: ${String(d.summary ?? "the ticket is bigger than it looked")}`);
+        // The full planner reads why the fast planner refused (FP-015).
+        review = [`fast planner: ${flatNote(String(d.summary ?? "the ticket is bigger than it looked"))}`];
         continue;
       }
       plan = adopt(d);
@@ -616,12 +654,15 @@ export function planStage(deps: PlanDeps): StageRunner {
       const designedBefore = context.replan && designedFor ? carryScenarios(designedFor.cases, designedFor.criteria, criteria).kept : [];
       cases = designedBefore.length > 0 ? foldRound(approvedBefore.filter((s) => !designedFor!.gone.has(s.id ?? "")), { answered: designedBefore }).cases : approvedBefore;
       const gone: Set<string> = designedFor?.gone ?? new Set<string>();
+      /** The thin criteria the designer was last told about, and those it answered nothing for (the words matched, the criterion has no limit). */
+      const thinTold = new Set<string>();
+      const thinSettled = new Set<string>();
       for (;;) {
         roundsOnThisPlan += 1;
         testRuns += 1;
         const designed = await deps.runPack(lane === "fast" ? "test_design_fast" : "test_design", sub(`tests-${testRuns}`), {
           // The designer reads the criteria and the goal only: no steps, brief, assumptions, map or risk.
-          plan: { ...(isDocsOnly(plan.slices.flatMap((s) => s.touchpoints ?? [])) ? { docsOnly: true } : {}), record: task.record ?? null, brief: "", criteria: plan.criteria, assumptions: [], slices: [], ...(cases.length ? { cases } : {}), ...(gaps.length ? { gaps } : {}), ...(notes.length ? { coverage_notes: notes } : {}), ...(approvedBefore.length && context.replan ? { replan: context.replan } : {}), round: roundsOnThisPlan, ...framesPart },
+          plan: { ...(isDocsOnly(plan.slices.flatMap((s) => s.touchpoints ?? [])) ? { docsOnly: true } : {}), ...((await noBrowser()) ? { browser: "none" as const } : {}), record: task.record ?? null, brief: "", criteria: plan.criteria, assumptions: [], slices: [], ...(cases.length ? { cases } : {}), ...(notes.length ? { coverage_notes: notes } : {}), ...(approvedBefore.length && context.replan ? { replan: context.replan } : {}), round: roundsOnThisPlan, ...framesPart },
         });
         if (designed.outcome !== "pass") return ended(designed);
         results.push(designed);
@@ -656,10 +697,17 @@ export function planStage(deps: PlanDeps): StageRunner {
         const open = report.gaps.filter((id) => !untestable.includes(id));
         gaps = textOf(open);
         const notPinned = coverage.answer && flag(coverage.answer, "pins") === false && coverage.verdicts?.pins === "proceed";
+        // The word list guesses. A criterion the designer was told about, and answered nothing new for, has no limit or error: it is not asked again.
+        const answeredFor = new Set(answered.map((c) => (c as { criterion_ref?: string | null }).criterion_ref).filter((ref): ref is string => typeof ref === "string"));
+        for (const id of thinTold) if (!answeredFor.has(id)) thinSettled.add(id);
+        const thinOpen = report.thin.filter((id) => !thinSettled.has(id));
+        thinTold.clear();
+        for (const id of thinOpen) thinTold.add(id);
         notes = [
           ...open.map((id) => `${id} has no scenario: ${textOf([id])[0]}`),
-          ...report.thin.map((id) => `${id} names a limit or an error and has no edge or failure scenario: ${textOf([id])[0]}`),
-          ...(notPinned ? ["the scenarios do not each pin the criterion they name: make each fail if its criterion were not met"] : []),
+          // Facts only: what to do with each is the prompt's (RM-001), since this list is a data block.
+          ...thinOpen.map((id) => `${id}: no \`edge\` or \`failure\` scenario; its text has "${limitOrErrorWord(textOf([id])[0]!) ?? "?"}", a word that often marks a limit or an error. Criterion: ${textOf([id])[0]}`),
+          ...(notPinned ? ["At least one scenario does not pin its criterion. The coverage check did not say which."] : []),
         ];
         if ((notes.length === 0 && report.score >= coverageBar) || roundsOnThisPlan >= coverageRounds) break;
       }
@@ -679,12 +727,12 @@ export function planStage(deps: PlanDeps): StageRunner {
       if (lane === "fast") {
         // One plan check, no re-run: unsure whether the plan fits means the ticket needs the full path.
         if (planCheck.verdict !== "ask") break;
-        await goFull("the plan check could not tell whether the fast plan fits the record; planned again in full");
+        await goFull(`${doubtsOf(planCheck).join("; ")}; planned again in full`);
         continue;
       }
       const wrong = planCheck.problems.length > 0 || planCheck.verdict === "ask";
       if (!wrong || planRunsOnLane > planCheckRetries) break;
-      review = planCheck.problems.length ? planCheck.problems : ["the plan check could not tell whether the plan fits the record"];
+      review = planCheck.problems.length ? planCheck.problems : doubtsOf(planCheck);
     }
 
     // The council reads a plan that passed plan_check: a security reviewer and an independent second opinion, on a high-risk or large card.
@@ -729,7 +777,7 @@ export function planStage(deps: PlanDeps): StageRunner {
         if (open.size === 0 || round === councilCfg.rounds) break;
         // Findings, and another round to follow: the planner revises with them as its review, and plan_check reads the revision once.
         planRuns += 1;
-        review = [...open.entries()].flatMap(([who, list]) => list.map((f) => `council ${who}: ${f.title}: ${f.body}`));
+        review = [...open.entries()].flatMap(([who, list]) => list.map((f) => `council ${who}${findingPlace(f) ? `, ${findingPlace(f)}` : ""}: ${f.title}: ${f.body}`));
         const revised = await deps.runPack("plan", sub(`plan-${planRuns}`), { plan: { record: task.record ?? null, ...plan, cases, round: planRuns, review, ...mapPart(), ...riskPart, ...replanPart, ...specPart } });
         results.push(revised);
         // A question or a usage limit from the revision is the stage's own result: the planner is not done, so the council cannot be.
@@ -782,7 +830,12 @@ export function planStage(deps: PlanDeps): StageRunner {
     const plannedLoc = (extras.steps ?? plan!.slices).reduce((sum, st) => sum + (Number.isFinite(st.est_loc) ? st.est_loc : 0), 0);
     const { size, flags: sizeFlags } = sizeAssessment({ decision: sizeDecision, planned: plannedLoc, limits: sizeLimit });
     for (const f of sizeFlags) flagged.add(f);
-    if (deps.split && !keptWhole && size.verdict === "over") return splitExit(size, sizeFlags);
+    // The decomposer cuts along the plan's own steps when it can: they are passed with their files and estimates.
+    const planSteps = (extras.steps ?? plan!.slices).map((st) => {
+      const step = st as { description?: string; title?: string; files?: string[]; touchpoints?: string[]; est_loc?: number };
+      return { description: step.description ?? step.title ?? "(untitled)", files: step.files ?? step.touchpoints ?? [], est_loc: step.est_loc ?? 0 };
+    });
+    if (deps.split && !keptWhole && size.verdict === "over") return splitExit(size, sizeFlags, planSteps);
     if (keptWhole && size.verdict === "over") flagged.add("over the size limit: kept whole by a person");
     const verdicts = { coverage: coverage.verdict, plan: planCheck.verdict, risk: riskJudged.verdict };
     for (const [name, verdict] of Object.entries(verdicts)) if (verdict === "flag" || verdict === "ask") flagged.add(name);

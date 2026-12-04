@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { capture } from "./qa-capture-lib.mjs";
+import { PARITY_DIR, capture } from "./qa-capture-lib.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "qa-capture-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -89,5 +89,20 @@ describe("capture() for a Playwright script", () => {
     expect(done.elements).toBe(1);
     expect(calls).toEqual(["viewport 390x844", "screenshot", "evaluate"]);
     expect(existsSync(join(out, "S2", "mobile-error.png"))).toBe(true);
+  });
+
+  it("writes to the folder the machine reads when the script names none (the e2e prompt's call)", async () => {
+    expect(PARITY_DIR).toBe("/out/files/qa/parity");
+    const written: string[] = [];
+    const page = {
+      setViewportSize: async () => undefined,
+      waitForTimeout: async () => undefined,
+      screenshot: async ({ path }: { path: string }) => void written.push(path),
+      evaluate: async () => [row(0)],
+    };
+    // Outside the container /out is not writable: the call then fails on that folder, which still shows where it writes.
+    const error = await capture(page, { scenario: "S9", viewport: "mobile", state: "default", width: 390, height: 844 }).then(() => null, (e: NodeJS.ErrnoException) => e);
+    if (error) expect(error.path).toMatch(/^\/out/);
+    else expect(written).toEqual([join(PARITY_DIR, "S9", "mobile-default.png")]);
   });
 });

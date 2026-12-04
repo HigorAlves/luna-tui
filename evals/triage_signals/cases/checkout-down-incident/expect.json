@@ -112,7 +112,7 @@
       "what": "A core flow is down, or data or money is wrong",
       "impact": "Revenue, a launch, a contract or trust",
       "time": "Now: a deadline within days, or production is wrong",
-      "risk_prelim": "Shared code other features depend on | Auth, payments, data migrations, deletion, CI or infrastructure",
+      "risk_prelim": "Shared code other features depend on | Auth, payments, secrets, data migrations, deletion, CI, infrastructure, or a change to a public contract (an API, a schema or an event that other systems use)",
       "archive": "Should this be archived instead of worked: a duplicate, out of scope, stale, or nothing an agent can act on?",
       "archive_reason": "It should be worked"
     },

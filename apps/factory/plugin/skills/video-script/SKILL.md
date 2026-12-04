@@ -1,16 +1,14 @@
 ---
 name: video-script
-description: Write the script and the timeline of a narrated walkthrough from the approved scenarios, or fix named scenes of an earlier one; the timeline shape, the rules the machine checks, and the answer that carries both
-when_to_use: Use in the video_script and video_fix stages of Evidence.
+description: The timeline shape of a film and the rules that the machine checks
+when_to_use: Use in the video_script and video_fix stages.
 ---
 
 # Video script
 
-**Announce at start:** "I'm using the video-script skill to write the walkthrough."
+## Script
 
-## Files
-
-Answer both: `script` (markdown; per scene: id, title, the narration, one line on what is on screen) and `timeline` (the JSON object below). You write no file; the machine writes `script.md` and `timeline.json` from the answer. `/work` is read-only.
+`script` is markdown. For each scene, give the id, the title, the narration and one line on what is on screen.
 
 ## timeline.json
 
@@ -28,24 +26,25 @@ Answer both: `script` (markdown; per scene: id, title, the narration, one line o
 }
 ```
 
-Scene ids are lowercase letters, digits, `-` and `_`. Scenes are contiguous: each starts where the last ended, the first at 0, the last ends at `meta.dur`.
+- A scene of kind `card` is a title scene: the hook first, the end last, a chapter only when it helps. A scene of kind `demo` shows one approved scenario.
+- Scene ids use lower-case letters, digits, `-` and `_`.
+- The scenes are contiguous. The first starts at 0. Each starts where the last one ended. The last one ends at `meta.dur`.
+- `facts`: each fact has a `claim` and a `source`: a file, a manifest row or a step.
+- Write `{shown|spoken}` where an identifier is shown one way and said another way.
 
-## Rules the machine checks (an error stops the film)
+## Rules that the machine checks
 
-- One `demo` scene per approved scenario, titled verbatim. Duration at most the budget the prompt names (`evidence.video_budget_s`, 240 s by default).
-- A `hook` text starts by 3 s; px at least 84 for the hook and 48 for `cta` and `term` (at 1080).
-- A digit in any on-screen text or caption needs a `facts` entry that contains it, or the text must say `SCHEMATIC` or `Example data`.
+An error stops the film.
 
-Warnings the critic sees: read time under `max(1.5, 1 + 0.3 x words)` seconds, narration over 3 words a second, a film under 30 s, no `terms`.
+- One `demo` scene for each approved scenario, with the title copied without a change.
+- The film is not longer than the limit that the prompt gives.
+- A `hook` text starts by 3 s. Its `px` is at least 84 at 1080. The `px` of a `cta` or `term` text is at least 48.
+- A digit in on-screen text or in a caption needs a `facts` entry that contains it. Else the text must say `SCHEMATIC` or `Example data`.
+
+The critic sees these warnings: a read time under `max(1.5, 1 + 0.3 x words)` seconds, narration over 3 words a second, a film under 30 s, and no `terms`.
 
 ## Narration
 
-Sentences of 8 to 18 words. Describe what the viewer sees now. Define a term the first time. Write `{shown|spoken}` where an identifier is shown one way and said another.
-
-## Answer
-
-`{ script, timeline, facts, durationEstimateS }` with the same content as the files. When the inputs do not support a scene, answer `kind: "escalated"` with `reason` and `options`.
-
-## Fixing
-
-Given fix cards (a time, a scene, an element, the problem, a priority), change only the scenes they name. Keep every other scene's id, text and times.
+- Write sentences of 8 to 18 words, at most 3 words a second.
+- Describe what the viewer sees now.
+- Define a term the first time that you use it, and list it in `terms`.

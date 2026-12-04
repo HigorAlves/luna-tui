@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "validity": "a scenario's outcome or what is on screen changed"
+      "validity": "a scenario result or what a screen shows changed, whatever the text says"
     },
     "why": "The button label and position changed, so what is on screen differs from the screenshots.",
     "ruledOut": [

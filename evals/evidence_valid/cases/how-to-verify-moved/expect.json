@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "validity": "the summary, the findings or how to verify changed"
+      "validity": "no scenario result and no screen changed, but the summary, a finding or a how-to-verify step is now false"
     },
     "why": "The summary and how to verify changed while no scenario outcome or screen did: the text is stale, the media is not.",
     "ruledOut": [

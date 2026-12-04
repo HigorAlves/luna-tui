@@ -60,19 +60,37 @@ describe("withTriageSignals's record", () => {
     expect((saved[0] as [string, { record: { source: string; model: string } }])[1].record).toMatchObject({ source: "manual", decision: "plan", model: "unknown" });
   });
 
-  it("sends the agent round once with what is missing, then escalates: a card never leaves triage with an incomplete record", async () => {
-    const seen: string[] = [];
+  it("sends the agent round once with what is missing, as the machine's own field and never a fake approval, then escalates (FI-002, MS-005)", async () => {
+    const seen: Array<string[] | undefined> = [];
+    const approvals: number[] = [];
     let runs = 0;
     const inner: StageRunner = async (c) => {
       runs++;
-      seen.push(c.approvals.map((a) => a.reason ?? "").join("|"));
+      seen.push(c.triageMissing);
+      approvals.push(c.approvals.length);
       return agentPass({ record: { goal: "", reason: "r" } });
     };
     const saved: unknown[] = [];
     const result = await withTriageSignals(inner, { classify: null, save: async (...a) => void saved.push(a) })(context({ task: task({ classification }) }));
     expect(runs).toBe(2);
-    expect(seen[1]).toContain("goal");
+    expect(seen[0]).toBeUndefined();
+    expect(seen[1]?.join(" ")).toContain("`record.goal`");
+    expect(seen[1]?.join(" ")).not.toContain("kind");
+    expect(approvals).toEqual([0, 0]);
     expect(result).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringContaining("goal") } });
+    expect(saved).toEqual([]);
+  });
+
+  it("does not send the agent round for fields the machine fills: with no reading it stops at once and names them", async () => {
+    let runs = 0;
+    const saved: unknown[] = [];
+    const inner: StageRunner = async () => {
+      runs++;
+      return agentPass();
+    };
+    const result = await withTriageSignals(inner, { classify: null, save: async (...a) => void saved.push(a) })(context());
+    expect(runs).toBe(1);
+    expect(result).toMatchObject({ outcome: "escalated", detail: { reason: expect.stringMatching(/^the triage signals gave no reading for: kind, type of work, size, priority, preliminary risk$/) } });
     expect(saved).toEqual([]);
   });
 
@@ -110,7 +128,8 @@ describe("withTriageSignals", () => {
     await runner(context());
     expect(asked).toEqual([[{ title: "Which Postgres?", description: "Is 14 fine?", labels: [], source: "https://github.com/o/n/issues/7" }, "/repo"]]);
     expect(saved.filter((p) => "classification" in (p as [string, object])[1])).toEqual([["t1", { classification }]]);
-    expect(seen?.classification).toEqual(classification);
+    // The agent's copy also names what the machine flagged (FI-003); the saved reading does not.
+    expect(seen?.classification).toEqual({ ...classification, flagged: ["risk_prelim", "archive"] });
   });
 
   it("runs the signals on every entry, even for a card that has some, and the new reading replaces the old", async () => {
@@ -160,8 +179,9 @@ describe("withTriageSignals", () => {
     await withTriageSignals(inner, { classify: async () => Promise.reject(new Error("boom")), save, log: (l) => lines.push(l) })(context({ task: old, note }));
     await withTriageSignals(inner, { classify: async () => null, save })(context({ task: old, note }));
     await withTriageSignals(inner, { classify: null, save })(context());
-    // The last card has no reading to compose a record from, so the agent is sent round once more before triage gives up on it.
-    expect(seen).toEqual([classification, classification, null, null]);
+    // The last card has no reading to compose a record from: the agent cannot write those fields, so it is not sent round.
+    const flaggedCopy = { ...classification, flagged: ["risk_prelim", "archive"] };
+    expect(seen).toEqual([flaggedCopy, flaggedCopy, null]);
     expect(saved.filter((p) => "classification" in (p as [string, object])[1])).toEqual([]);
     expect(lines).toEqual([expect.stringContaining("boom")]);
     expect(notes).toEqual([expect.stringContaining("boom"), expect.stringContaining("kept")]);
@@ -182,8 +202,8 @@ describe("withTriageSignals and the confidence policy", () => {
     expect(ran).toBe(0);
     expect(result.outcome).toBe("needs_input");
     expect(result.needsInput).toEqual([
-      { question: "How risky is the change: low, medium or high? The model read it as low, 0.40", recommended: "low" },
-      { question: "Is this a bug or a feature? The model read it as a bug, 0.62", recommended: "bug" },
+      { question: "How risky is the change: low, medium or high? The triage signals read it as low, 0.40", recommended: "low" },
+      { question: "What kind of work is this: bug, feature, task, chore, question, incident or compliance request? The triage signals read it as a bug, 0.62", recommended: "bug" },
     ]);
     expect(result.detail).toMatchObject({ asked: [{ field: "risk", guess: "low", confidence: 0.4 }, { field: "kind", guess: "bug", confidence: 0.62 }] });
   });
@@ -193,6 +213,20 @@ describe("withTriageSignals and the confidence policy", () => {
     const runner = withTriageSignals(async () => (ran++, agentPass()), { classify: async () => read({ size: { answer: "S", confidence: 0.5 } }), save: async () => {} });
     expect((await runner(context())).outcome).toBe("pass");
     expect(ran).toBe(1);
+  });
+
+  it("hands the agent the machine's own flags, after the repo's policy, and none for a field it let through (FI-003)", async () => {
+    const seen: Array<string[] | undefined> = [];
+    const agent = async (ctx: Parameters<Parameters<typeof withTriageSignals>[0]>[0]) => (seen.push(ctx.task.classification?.flagged), agentPass());
+    await withTriageSignals(agent, { classify: async () => read({ size: { answer: "S", confidence: 0.5 }, time: { answer: 1, confidence: 0.6 } }), save: async () => {} })(context());
+    expect(seen[0]).toEqual(["size", "time"]);
+    // The repo lowered the size bar: the same reading is no longer flagged.
+    const factory = { ...FACTORY_DEFAULTS, triage: { ...FACTORY_DEFAULTS.triage, confidence: { ...FACTORY_DEFAULTS.triage.confidence, size: 0.4 } } };
+    await withTriageSignals(agent, { classify: async () => read({ size: { answer: "S", confidence: 0.5 } }), policy: async () => ({ factory }), save: async () => {} })(context());
+    expect(seen[1]).toBeUndefined();
+    // A reading kept from before is judged the same way.
+    await withTriageSignals(agent, { classify: async () => null, save: async () => {} })(context({ task: task({ classification: read({ size: { answer: "S", confidence: 0.5 } }) }) }));
+    expect(seen[2]).toEqual(["size"]);
   });
 
   it("takes the repo's bars: its luna.yaml confidence config and its policy.decisions per question", async () => {
@@ -232,7 +266,7 @@ describe("withTriageSignals and the bounds on asking", () => {
     expect(result.outcome).toBe("escalated");
     expect(result.detail?.reason).toMatch(/after 2 rounds/);
     expect(result.detail?.reason).toContain("How big is the change");
-    expect(result.detail?.reason).toContain("Is this a bug or a feature?");
+    expect(result.detail?.reason).toContain("What kind of work is this: bug, feature, task, chore, question, incident or compliance request?");
     expect(result.detail?.reason).toContain("How risky");
   });
 
@@ -345,8 +379,8 @@ describe("withTriageSignals and the question council", () => {
   const kindOpen = reading({ kind: { answer: "bug", confidence: 0.5 } });
   const kindAndRiskOpen = reading({ kind: { answer: "bug", confidence: 0.5 }, risk_prelim: { answer: "low", confidence: 0.4 } });
   const settled = reading({});
-  const KIND = "Is this a bug or a feature? The model read it as a bug, 0.50";
-  const RISK = "How risky is the change: low, medium or high? The model read it as low, 0.40";
+  const KIND = "What kind of work is this: bug, feature, task, chore, question, incident or compliance request? The triage signals read it as a bug, 0.50";
+  const RISK = "How risky is the change: low, medium or high? The triage signals read it as low, 0.40";
   type Asked = Parameters<NonNullable<Parameters<typeof withTriageSignals>[1]["council"]>>[1];
   /** A council that answers the questions whose text it has an answer for; every other question gets `null`. */
   const councilOf = (answers: Record<string, { answer: string | null; confidence: number; evidence?: string[] }>, seen: Asked[] = []) => async (_context: StageContext, asked: Asked): Promise<StageResult> => {

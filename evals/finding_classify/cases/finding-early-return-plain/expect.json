@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "severity": "a bug or a security hole a reviewer would block the merge on"
+      "severity": "a bug, a security hole, or a design or accessibility failure that a reviewer would block the merge on"
     },
     "why": "The excerpt lets any request with an x-debug header past the guard, a security hole a reviewer would block on.",
     "ruledOut": [

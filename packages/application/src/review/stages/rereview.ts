@@ -1,7 +1,7 @@
 // A re-review (RFC 0005 follow-up): the PR was reviewed before, by this login. The delta since that review is what the reviewers read,
 // and each of our open threads is settled by a decision when it can be, else left to the reviewer.
 import { type Self, isSelf, selfOf } from "@hardness/domain/shared";
-import { type DecisionOverrides, type ReviewContext, type ShipContext, type ThreadsContext, PACKS, applyPolicy } from "@hardness/contracts";
+import { type DecisionOverrides, type ReviewContext, type ShipContext, type ThreadsContext, PACKS, THREAD_ROLES, applyPolicy } from "@hardness/contracts";
 
 import { type Decide, judgeCheck } from "@application/verify/stages/check-decide.ts";
 import { diffExcerptOf } from "./diff-section.ts";
@@ -88,7 +88,7 @@ function confidentYes(answer: Record<string, unknown> | null, question: string, 
   return verdicts[question] === "proceed" && (answer[question] as { value?: unknown } | undefined)?.value === true;
 }
 
-const PACK_STUB = "Not a Luna pack: our own review comment opened this thread, on a PR someone else wrote.";
+const PACK_STUB = "This pull request has no Evidence Pack. Another person wrote it. Our review comment opened this thread.";
 
 /** Reads the author's latest reply with comment_intent, at the pack's proceed bar only: question or acknowledgement, else null (the thread goes the old way). */
 async function replyIntent(
@@ -102,7 +102,7 @@ async function replyIntent(
 ): Promise<"question" | "acknowledged" | null> {
   const last = thread.comments.at(-1);
   if (!intent || !last || isSelf(me, last.author)) return null;
-  const comments = thread.comments.slice(-KEEP_COMMENTS).map((c) => ({ author: c.author, at: c.at, body: (isSelf(me, c.author) ? "" : UNTRUSTED) + c.body.slice(0, COMMENT_CAP) }));
+  const comments = thread.comments.slice(-KEEP_COMMENTS).map((c) => ({ author: c.author, at: c.at, body: c.body.slice(0, COMMENT_CAP) }));
   const ship: ShipContext = {
     kind: "comment",
     comment: { thread: { id: thread.id, path: thread.path, line: thread.line, comments }, pack: { summary: PACK_STUB, scenarios: [], howToVerify: "" }, myReplies: thread.comments.filter((c) => isSelf(me, c.author)).length },
@@ -154,7 +154,7 @@ export async function prepareRereview(
   const baseMerge = gained && commits === 0;
   const hasCode = gained && !baseMerge;
   // What the people and bots wrote on our threads after our review.
-  const said = mine.flatMap((t) => t.comments.filter((c) => !isSelf(me, c.author) && ms(c.at) > reviewedAt).map((c) => ({ author: c.author, path: t.path, body: UNTRUSTED + c.body.slice(0, COMMENT_CAP) })));
+  const said = mine.flatMap((t) => t.comments.filter((c) => !isSelf(me, c.author) && ms(c.at) > reviewedAt).map((c) => ({ author: c.author, path: t.path, body: c.body.slice(0, COMMENT_CAP) })));
   let worth: Worth | undefined = baseMerge && said.length === 0 ? { by: "git", activity: "base_merge" } : undefined;
   let noise = worth !== undefined;
   if (delta !== null && !worth && (said.length > 0 || hasCode)) {
@@ -172,10 +172,13 @@ export async function prepareRereview(
   const settled = await Promise.all(
     mine.map(async (thread, i): Promise<Settle> => {
       if (i >= MAX_SETTLE || !deps.decide) return quiet && thread.comments.some((c, j) => j > 0 && isSelf(me, c.author) && ms(c.at) >= reviewedAt) ? "answered" : "unsettled";
-      const comments = thread.comments.slice(-KEEP_COMMENTS).map((c) => ({ author: c.author, ours: isSelf(me, c.author), body: (isSelf(me, c.author) ? "" : UNTRUSTED) + c.body.slice(0, COMMENT_CAP) }));
+      const role = (author: string) => (isSelf(me, author) ? THREAD_ROLES.rereview.ours : THREAD_ROLES.rereview.theirs);
+      const comments = thread.comments.slice(-KEEP_COMMENTS).map((c) => ({ author: c.author, ours: isSelf(me, c.author), body: c.body.slice(0, COMMENT_CAP), role: role(c.author) }));
+      const opener = thread.comments[0];
+      const first = opener && thread.comments.length > KEEP_COMMENTS ? { first: { author: opener.author, role: role(opener.author), body: opener.body.slice(0, COMMENT_CAP) } } : {};
       const original = thread.originalCommit && thread.path && thread.originalLine ? around((await deps.git.fileAt(opts.worktree, thread.originalCommit, thread.path).catch(() => null)) ?? "", thread.originalLine) : "";
       const current = thread.path && thread.line ? await deps.readNow(opts.worktree, thread.path, thread.line).catch(() => "") : "";
-      const check = { kind: "thread" as const, thread: { path: thread.path, line: thread.line, originalLine: thread.originalLine ?? null, comments, original, current, delta: thread.path && !baseMerge ? diffExcerptOf(diff, { path: thread.path }) : "" } };
+      const check = { kind: "thread" as const, thread: { path: thread.path, line: thread.line, originalLine: thread.originalLine ?? null, comments, ...first, original, current, delta: thread.path && !baseMerge ? diffExcerptOf(diff, { path: thread.path }) : "" } };
       const { answer, recordId } = await judgeCheck(deps.decide, "thread_settle", check, opts.repoPath, overrides, opts.log);
       if (confidentYes(answer, "addressed", overrides.thread_settle)) return (recordId && (records[thread.id] = { settle: recordId }), "fixed");
       // A reply nobody wrote cannot hold.

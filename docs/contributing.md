@@ -37,6 +37,8 @@ Change the board's keys in `apps/board/src/keys.rs` alone. Then `pnpm board:keys
 
 Run anything that needs a model as a pack through the harness. A pack is a role in `apps/factory/roles/`, a prompt in `apps/factory/prompts/`, an entry in `packages/contracts/src/packs/packs.ts`, or typed questions for a decision pack. Use an engine from `packages/contracts/src/engines/engines.ts` and that engine's runtime. Never call a provider's API directly. The whole point is that everything runs locally on the user's own Claude subscription or Codex login. Metered keys are opt-in. `CLAUDE.md` at the root tells the agents the same.
 
+Text that a model reads (prompts, roles, skills) follows the house writing rules. A passage that several prompts or roles share lives once in `apps/factory/prompts/fragments/<name>.md`, and a prompt, a role or an `eve.md` includes it with `{{> name}}`. A skill cannot include one: it is copied as it is. The rules every run needs live in `factoryRules()`, and the role, the stage, the escalation and the data note in the prompt header, both in `apps/factory/src/core/render/render.ts`. `apps/factory/src/__tests__/style.test.ts` fails on a word the glossary retired, on a sentence over 25 words, and on a prompt or a role without its standard sections. A file keeps an old use only through its entry in `style-exceptions.json` beside the test; that list only shrinks.
+
 Keep a PR under about 300 changed lines where you can. Copied prompts and skills do not count. A bigger change says why in its description.
 
 **Docs follow ASD-STE100.** Write all docs in Simplified Technical English (ASD-STE100). Follow these rules:

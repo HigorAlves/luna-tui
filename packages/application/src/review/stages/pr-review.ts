@@ -367,7 +367,7 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     // no new commit there is no delta to read, so the whole diff is.
     if (plan && redraft) {
       const threads = plan.rereview.threads.map((t) => (t.settle === "fixed" || t.settle === "reply_holds" ? { ...t, settle: "unsettled" as const } : t));
-      const again = plan.quiet ? { diff: review.diff, rereview: { ...plan.rereview, note: "You are writing the draft again, so the whole diff is below.", threads } } : { rereview: { ...plan.rereview, threads } };
+      const again = plan.quiet ? { diff: review.diff, rereview: { ...plan.rereview, redraft: true, threads } } : { rereview: { ...plan.rereview, threads } };
       plan = { ...plan, ...again, quiet: false, noise: false };
     }
     // The passes and the compliance lead read the diff only; the threads are the main reviewer's.
@@ -379,8 +379,9 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
       const { skipped: _all, ...rest } = review;
       review = { ...rest, ...(skipped.length > 0 ? { skipped } : {}) };
     }
-    const shared: ReviewContext = plan ? { ...review, diff: plan.diff } : review;
-    if (plan) review = { ...shared, rereview: plan.rereview };
+    // The passes get the delta too, and a line that says so: their file list is still the whole PR.
+    const shared: ReviewContext = plan ? { ...review, diff: plan.diff, ...(plan.rereview.note || plan.rereview.redraft ? {} : { deltaSince: plan.rereview.since }) } : review;
+    if (plan) review = { ...shared, rereview: { ...plan.rereview, ...(plan.quiet ? { quiet: true } : {}) } };
 
     // No commit since the review we read: there is no new code, so no pass runs and no new finding is made; the reviewer runs only for a thread
     // that still needs a first answer at this head.
@@ -610,7 +611,7 @@ export function prReviewRunner(deps: PrReviewDeps): StageRunner {
     const settledCount = plan ? plan.rereview.threads.filter((t) => t.settle === "fixed" || t.settle === "reply_holds").length : 0;
     const body = quiet && !reviewerNeeded
       ? `${noise ? "Nothing to review since" : "No new commits since"} our review at ${plan!.rereview.since.slice(0, 7)}. ${settledCount} of ${plan!.rereview.threads.length} of our threads settled; the rest stay open.`
-      : [summary, criteriaLine(criteria?.results), !quiet && !stats && kept.length > 0 ? `The review passes found ${kept.length} more: ${severityCounts(kept)}.` : ""].filter(Boolean).join(" ");
+      : [summary, !stats && [...answer.findings, ...stillOpen].length > 0 ? `Findings: ${severityCounts([...answer.findings, ...stillOpen])}.` : "", criteriaLine(criteria?.results), !quiet && !stats && kept.length > 0 ? `The review passes found ${kept.length} more: ${severityCounts(kept)}.` : ""].filter(Boolean).join(" ");
     const detail = {
       ...pack.detail,
       summary: body,

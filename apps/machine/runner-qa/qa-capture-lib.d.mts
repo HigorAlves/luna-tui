@@ -10,4 +10,5 @@ export interface CapturePage {
 }
 export function checkArgs(args: Partial<CaptureArgs> | undefined): string | null;
 export function STYLE_PROBE(): unknown[];
-export function capture(page: CapturePage, args: CaptureArgs, options: { dir: string }): Promise<{ elements: number }>;
+export const PARITY_DIR: string;
+export function capture(page: CapturePage, args: CaptureArgs, options?: { dir?: string }): Promise<{ elements: number }>;

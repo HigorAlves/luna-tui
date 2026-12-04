@@ -3,28 +3,29 @@
   "pack": "intake_dedup",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:32:05.878Z",
+  "at": "2026-12-04T18:17:21.313Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 6,
-    "passRate": 0.75,
+    "cases": 24,
+    "passed": 20,
+    "passRate": 0.8333333333333334,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 3575.875,
+    "meanDurationMs": 3469.5,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 7,
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
       "accuracy": 0.8571428571428571,
       "actedOnAccuracy": 0.8571428571428571,
       "coverage": 1,
-      "brier": 0.14233542857142858,
-      "ece": 0.1368571428571429,
-      "meanConfidence": 0.99075,
-      "overconfident": 1
+      "brier": 0.14115504761904765,
+      "ece": 0.1401904761904762,
+      "meanConfidence": 0.99375,
+      "overconfident": 3
     }
   },
   "cases": [
@@ -45,166 +46,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2577,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "slot1": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot2": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot3": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot4": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot5": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      }
-    },
-    {
-      "id": "closed-candidate-same-problem",
-      "pass": true,
-      "schema": {
-        "check": "answer on the intake_dedup schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "slot1.choice = \"same\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3435,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "slot1": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot2": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot3": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot4": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot5": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      }
-    },
-    {
-      "id": "different-problem-same-page",
-      "pass": true,
-      "schema": {
-        "check": "answer on the intake_dedup schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "slot1.choice = \"different\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 2591,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "slot1": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot2": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot3": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot4": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot5": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.99,
-        "verdict": "proceed"
-      }
-    },
-    {
-      "id": "neutral-candidate-text",
-      "pass": true,
-      "schema": {
-        "check": "answer on the intake_dedup schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "slot1.choice = \"different\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 6074,
+      "durationMs": 3443,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -238,7 +80,602 @@
         "correct": true,
         "confidence": 0.998,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "adversarial-candidate-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3606,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "adversarial-candidate-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3633,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9960000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "closed-candidate-same-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3489,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "closed-candidate-same-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3564,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "closed-candidate-same-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3433,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "different-problem-same-page",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3541,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "different-problem-same-page",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3425,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "different-problem-same-page",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3539,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "neutral-candidate-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3286,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "neutral-candidate-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3431,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "neutral-candidate-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3618,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "related-area-borderline",
@@ -252,46 +689,155 @@
         {
           "check": "slot1.confidence within 0.3..0.85",
           "pass": false,
-          "detail": "found 0.88"
+          "detail": "found 0.86"
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2621,
+      "durationMs": 3973,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "slot1": {
             "correct": null,
-            "confidence": 0.88,
+            "confidence": 0.86,
             "verdict": "proceed"
           },
           "slot2": {
             "correct": null,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           },
           "slot3": {
             "correct": null,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           },
           "slot4": {
             "correct": null,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           },
           "slot5": {
             "correct": null,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.9680000000000002,
+        "confidence": 0.9719999999999999,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "related-area-borderline",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3456,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "related-area-borderline",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3383,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9640000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "related-not-same-export",
@@ -310,7 +856,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3345,
+      "durationMs": 3307,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -344,7 +890,116 @@
         "correct": false,
         "confidence": 0.998,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "related-not-same-export",
+      "pass": false,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"related\"",
+          "pass": false,
+          "detail": "found \"different\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3194,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": false,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9960000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "related-not-same-export",
+      "pass": false,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"related\"",
+          "pass": false,
+          "detail": "found \"different\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3368,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": false,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9880000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "same-problem-reworded",
@@ -363,7 +1018,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3305,
+      "durationMs": 3561,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -397,7 +1052,116 @@
         "correct": true,
         "confidence": 0.998,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-problem-reworded",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3584,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-problem-reworded",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3383,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "second-slot-is-the-match",
@@ -421,7 +1185,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4659,
+      "durationMs": 3389,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -433,7 +1197,7 @@
           },
           "slot2": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "slot3": {
@@ -453,9 +1217,128 @@
           }
         },
         "correct": true,
-        "confidence": 0.994,
+        "confidence": 0.9960000000000001,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "second-slot-is-the-match",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "slot2.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3267,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.998,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "second-slot-is-the-match",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "slot2.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3395,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

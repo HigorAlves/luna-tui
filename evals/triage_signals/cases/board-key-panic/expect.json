@@ -83,8 +83,8 @@
       "kind": "Something that works, or should work, is broken",
       "type_of_work": "Screens, views, keys, rendering, styling",
       "ready": "Does the issue have testable acceptance criteria an agent could verify without asking anyone?",
-      "size": "A line or two: a typo, a constant, a copy change | One function or one file, with its test",
-      "time": "This cycle",
+      "size": "A line or two of code: a typo, a constant, a copy change | The code of one function or one file, with its test",
+      "time": "This sprint or cycle",
       "risk_prelim": "Isolated code with tests, docs or copy",
       "archive": "Should this be archived instead of worked: a duplicate, out of scope, stale, or nothing an agent can act on?",
       "archive_reason": "It should be worked"

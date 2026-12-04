@@ -1,7 +1,7 @@
 // What triage does with each signal's confidence: proceed, flag it (shown at the plan gate) or ask the person.
 // The bars are the diagram's `triage.confidence`, a flag band under each; a repo's `policy.decisions.triage_signals`
 // wins per question. A filer's hints move a field's confidence by `hint_weight`, never past half. Pure.
-import { type CardHints, type DecisionOverrides, type FactoryConfig, HINT_WEIGHT, type TaskClassification } from "@hardness/contracts";
+import { type CardHints, type DecisionOverrides, type FactoryConfig, HINT_WEIGHT, PACKS, type TaskClassification } from "@hardness/contracts";
 
 export type Verdict = "proceed" | "flag" | "ask";
 export type TriageField = "kind" | "size" | "urgency" | "risk" | "archive";
@@ -69,17 +69,71 @@ export interface AskedQuestion {
   recommended: string;
 }
 
+/** "a, b or c": the kinds triage_signals can answer, from the pack's own criteria so the question cannot drift from them. */
+const kindQ = PACKS.triage_signals.questions.kind;
+const kinds = kindQ?.type === "choice" ? Object.keys(kindQ.criteria).map((k) => k.replace(/_/g, " ")) : [];
+const KIND_LIST = kinds.length > 1 ? `${kinds.slice(0, -1).join(", ")} or ${kinds.at(-1)}` : kinds.join("");
+
 const QUESTION: Record<TriageField, string> = {
-  kind: "Is this a bug or a feature?",
+  kind: `What kind of work is this: ${KIND_LIST}?`,
   size: "How big is the change: XS, S, M, L or XL?",
   urgency: "How urgent is it: P0 (now), P1, P2 or P3 (whenever)?",
   risk: "How risky is the change: low, medium or high?",
   archive: "Should this be archived instead of worked?",
 };
 
-/** One question to the person for each field at `ask`: the field, the model's guess and how sure it was. The guess is the default. */
+/** The signal names the machine flagged, after the repo's policy: what the triage agent sees marked `flagged` (FI-003). A field at `ask`
+ *  never reaches the agent, so it has no mark. Urgency is flagged on its lowest sub-score, the one that gave the field its confidence. */
+export function flaggedSignals(verdicts: Record<TriageField, FieldVerdict>, c: TaskClassification): string[] {
+  const signals = c.signals ?? {};
+  const names: string[] = [];
+  if (verdicts.kind.verdict === "flag") names.push("kind");
+  if (verdicts.size.verdict === "flag") names.push("size");
+  if (verdicts.urgency.verdict === "flag") {
+    const subs = SUB_SCORES.filter((name) => signals[name]);
+    const lowest = Math.min(...subs.map((name) => signals[name]!.confidence));
+    names.push(...subs.filter((name) => signals[name]!.confidence === lowest));
+  }
+  if (verdicts.risk.verdict === "flag") names.push("risk_prelim");
+  if (verdicts.archive.verdict === "flag") names.push("archive");
+  return names;
+}
+
+/** One question to the person for each field at `ask`: the field, the triage signals' guess and how sure they were. The guess is the default. */
 export function askedQuestions(verdicts: Record<TriageField, FieldVerdict>): AskedQuestion[] {
   return Object.values(verdicts)
     .filter((v) => v.verdict === "ask")
-    .map((v) => ({ field: v.field, guess: v.guess, confidence: v.confidence, question: `${QUESTION[v.field]} The model read it as ${v.field === "kind" ? "a " : ""}${v.guess}, ${v.confidence.toFixed(2)}`, recommended: v.guess }));
+    .map((v) => ({ field: v.field, guess: v.guess, confidence: v.confidence, question: `${QUESTION[v.field]} The triage signals read it as ${v.field === "kind" ? "a " : ""}${v.guess}, ${v.confidence.toFixed(2)}`, recommended: v.guess }));
+}
+
+/** A field the person answered at triage's questions is that answer, sure (FI-004): the signals' next reading does not get to doubt it.
+ *  An answer is read only when it is one of the field's own values (`bug`, `M`, `P1`, `high`, `yes`); anything else leaves the reading as it is. */
+export function withPersonAnswers(c: TaskClassification, answers: ReadonlyArray<{ question: string; answer: string }>): TaskClassification {
+  let out: TaskClassification = { ...c, signals: { ...(c.signals ?? {}) } };
+  const sure = (name: string, answer: string | boolean) => (out.signals![name] = { answer, confidence: 1 });
+  for (const { question, answer } of answers) {
+    const field = (Object.keys(QUESTION) as TriageField[]).find((f) => question.startsWith(QUESTION[f]));
+    const said = answer.trim();
+    if (field === "kind") {
+      const kind = said.toLowerCase().replace(/\s+/g, "_");
+      if (kindQ?.type === "choice" && kind in kindQ.criteria) (out = { ...out, kind, kindConfidence: 1 }), sure("kind", kind);
+    } else if (field === "size") {
+      const size = said.toUpperCase();
+      if (["XS", "S", "M", "L", "XL"].includes(size)) (out = { ...out, sizeBucket: size as NonNullable<TaskClassification["sizeBucket"]> }), sure("size", size);
+    } else if (field === "urgency") {
+      const priority = said.toUpperCase().slice(0, 2);
+      if (["P0", "P1", "P2", "P3"].includes(priority)) {
+        out = { ...out, priority: priority as NonNullable<TaskClassification["priority"]> };
+        for (const name of SUB_SCORES) out.signals![name] = { answer: out.signals![name]?.answer ?? null, confidence: 1 };
+      }
+    } else if (field === "risk") {
+      const risk = said.toLowerCase();
+      if (["low", "medium", "high"].includes(risk)) (out = { ...out, riskPrelim: risk as NonNullable<TaskClassification["riskPrelim"]> }), sure("risk_prelim", risk);
+    } else if (field === "archive") {
+      const yes = /^(yes|y|true)\b/i.test(said);
+      const no = /^(no|n|false)\b/i.test(said);
+      if (yes || no) (out = { ...out, archive: yes }), sure("archive", yes);
+    }
+  }
+  return out;
 }

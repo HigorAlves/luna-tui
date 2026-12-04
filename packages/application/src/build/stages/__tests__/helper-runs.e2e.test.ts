@@ -563,7 +563,7 @@ describe("the ui-designer helper end to end (RFC 0013, phase 5)", () => {
       },
     });
     expect(refused).toBe(1);
-    expect(first.error).toMatch(/could not move the card's branch/);
+    expect(first.error).toMatch(/could not move the ticket's branch/);
     // the factory's merge was taken back: its HEAD is where the pick started
     expect(headAfterRefusal).toBe(before);
     expect(r.result.outcome).toBe("pass");

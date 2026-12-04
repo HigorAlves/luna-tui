@@ -212,6 +212,10 @@ export interface AgentExtra {
   design?: DesignContext;
   /** a11y_audit: the WCAG level the repo asks for; absent, AA. */
   a11yLevel?: "AA" | "AAA";
+  /** verifying, when luna.yaml declares no checks: the checks the machine detected and will run (FV-008). */
+  detectedChecks?: CheckSpec[];
+  /** build_tests: the scenario ids the machine checks itself (commands, browser scenarios). */
+  machineChecks?: string[];
   /** e2e: the captures the browser run is asked to take for the frames its scenarios cite (RFC 0013). */
   parityPlan?: CapturePlan;
   /** design_parity: what the browser run captured, the plan it followed and the approved spec; the captures themselves are mounted. */
@@ -228,6 +232,8 @@ export interface AgentExtra {
   video?: VideoContext | null;
   /** verifying after a shipped PR's fix: the commit to diff against, over the branch's fork point (only the delta is reviewed). */
   baseCommit?: string;
+  /** verifying in a fix round on a shipped PR: the fix's base and what the review asked (`context.fixDelta`). */
+  fixDelta?: { base: string; request: string };
   /** pr_reply: the thread and the pack, built by the host; a reviewer's text only ever rides here. */
   ship?: ShipContext;
   /** reviewing_memory: the learned facts the retro may promote. */
@@ -240,8 +246,10 @@ export interface AgentExtra {
   scopeBase?: string;
   /** implementing: the tests Build's tests step made, one per scenario. */
   scenarioTests?: { scenario: string; file: string }[];
+  /** build_tests: the scenarios the machine asks no test for (command checks, browser scenarios): the writer is not shown them. */
+  noTestScenarios?: string[];
   /** implementing, after a failed regression sweep: the failing checks and their output tails. */
-  sweepFailures?: { name: string; tail: string }[];
+  sweepFailures?: { name: string; tail: string; own?: string[]; base?: string }[];
   /** implementing: the checks of a CI finding's reproduce command (`reproduceChecksOf`), listed with the repository's own checks. */
   reproduceChecks?: CheckSpec[];
   /** Extra mounts for the container, after the worktree's own (the critic's /evidence, read-only). */
@@ -396,6 +404,10 @@ async function foldRun(deps: AgentDeps, context: StageContext, pack: PackId, res
     // The economy never stops a stage.
   }
 }
+
+/** What the recorder's demo fixture reads (apps/machine/runner-video/tools/fixture.ts): the timeline in the read-only job folder that video.ts
+ *  mounts, and the timing file in the output folder the machine reads it from. The recorder's commands cannot set a variable. */
+const RECORDING_ENV = { LUNA_TIMELINE: "/video-job/timeline.json", LUNA_TIMING: "/out/files/video/timing.json" } as const;
 
 /** The cards whose untrusted run has been said on the task, so it is said once. */
 const untrustedNoted = new Set<string>();
@@ -578,6 +590,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     ...(extra.design ? { design: extra.design } : {}),
     ...(helperRun ? { helper: extra.helper! } : {}),
     ...(extra.a11yLevel ? { a11yLevel: extra.a11yLevel } : {}),
+    ...(extra.machineChecks?.length ? { machineChecks: extra.machineChecks } : {}),
     ...(extra.parityPlan ? { parityPlan: extra.parityPlan } : {}),
     ...(extra.parity ? { parity: extra.parity } : {}),
     engine: choice.engine,
@@ -587,8 +600,10 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     approvals: context.approvals,
     priorFindings: pack === "implementing" ? (context.priorFindings ?? []) : [],
     baseCommit,
+    ...(extra.fixDelta ? { fixDelta: extra.fixDelta } : {}),
     ...(testsCommit ? { testsCommit } : {}),
     ...(context.unlockedTests?.length ? { unlockedTests: context.unlockedTests } : {}),
+    ...(context.triageMissing?.length ? { triageMissing: context.triageMissing } : {}),
     graph: graphContext,
     ci: extra.ci ?? null,
     review: extra.review ?? null,
@@ -602,11 +617,12 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     ...(context.budgetMinutes !== undefined ? { budgetMinutes: context.budgetMinutes } : {}),
     ...(extra.limitsBump ? { limitsBump: extra.limitsBump } : {}),
     ...(extra.scenarioTests?.length ? { scenarioTests: extra.scenarioTests } : {}),
+    ...(extra.noTestScenarios?.length ? { noTestScenarios: extra.noTestScenarios } : {}),
     ...(extra.sweepFailures?.length ? { sweepFailures: extra.sweepFailures } : {}),
     // The recorder drives the one target the film is recorded against; the e2e pack picks from the repo's list.
     qaTargets: pack === "recording" ? (extra.video?.target ? [extra.video.target] : []) : BROWSER_PACKS.has(pack) ? (e2eTarget ? [e2eTarget] : []) : policy.qaTargets,
     ...(extra.video ? { video: extra.video } : {}),
-    checks: pack === "implementing" && extra.reproduceChecks?.length ? withReproduce(policy.checks, extra.reproduceChecks) : policy.checks,
+    checks: pack === "implementing" && extra.reproduceChecks?.length ? withReproduce(policy.checks, extra.reproduceChecks) : pack === "verifying" && !policy.checks?.length && extra.detectedChecks?.length ? extra.detectedChecks : policy.checks,
     ...(economyInput ? { economy: economyInput } : {}),
     ...(slotted ? { runSlots: true } : {}),
     ...(extra.factCandidates?.length ? { factCandidates: extra.factCandidates } : {}),
@@ -619,6 +635,12 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     for (const row of history.ledger?.slices ?? []) if (row.status === "committed" && row.commit && (await deps.git.isAncestor(workspace.path, row.commit, inputCommit).catch(() => false))) kept.add(row.commit);
     const rebuilt = resumeLedger({ planned: (input.plan?.slices ?? []).flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : [])), previous: history.ledger, reachable: (sha) => kept.has(sha) });
     if (rebuilt) input.context.ledger = rebuilt;
+  }
+  // A run with no plan (a PR task) whose last ledger is all committed starts a new round on new findings: it starts from an empty
+  // ledger, so the agent seeds one slice per finding with slice_init and does not inherit the last round's rows (FB-005).
+  // A ledger with a slice not yet committed is a resumed attempt and is kept.
+  if (pack === "implementing" && (input.plan?.slices?.length ?? 0) === 0 && input.priorFindings.length > 0 && input.context.ledger && input.context.ledger.slices.length > 0 && input.context.ledger.slices.every((s) => s.status === "committed")) {
+    delete input.context.ledger;
   }
 
   // A parallel writer reads its own steps in full and the others in a line each, starts from a ledger of its steps alone, and has the turns and time of a plan of that size.
@@ -791,7 +813,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           planPresent: helperRun || input.plan != null,
           ...(helperRun ? { locks: () => ({ other: [...extra.helper!.locks.theirs], owner: "implementer" as const }) } : {}),
           // A parallel writer is measured from the commit its workspace was made at, over its own steps' files, and holds none of the other writers'.
-          ...(writerRun ? { locks: () => ({ other: [...extra.writer!.locked], owner: "implementer" as const }) } : {}),
+          ...(writerRun ? { locks: () => ({ other: [...extra.writer!.locked], owner: "writer" as const }) } : {}),
           ...(helperCoordinator ? { locks: () => helperCoordinator.delegatedLockSets().map((l) => ({ other: l.files, owner: "ui-designer" as const, since: l.base })), picked: helperCoordinator.picked } : {}),
           ...(extra.scenarioTests?.length ? { scenarioTests: extra.scenarioTests } : {}),
           ...(extra.testsFiles?.length ? { protectedPaths: extra.testsFiles } : {}),
@@ -1004,7 +1026,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       ...(extra.mounts ?? []),
     ],
     // The graph's path for the pack, and what the stage container needs to continue the machine's trace.
-    extraEnv: { ...(graphContext && graphDir ? { LUNA_GRAPH: GRAPH_FILE } : {}), ...(context.traceEnv ?? {}), ...(qaCredentialNames.length > 0 ? { LUNA_QA_CREDENTIALS: qaCredentialNames.join(",") } : {}) },
+    extraEnv: { ...(graphContext && graphDir ? { LUNA_GRAPH: GRAPH_FILE } : {}), ...(pack === "recording" ? RECORDING_ENV : {}), ...(context.traceEnv ?? {}), ...(qaCredentialNames.length > 0 ? { LUNA_QA_CREDENTIALS: qaCredentialNames.join(",") } : {}) },
     signal: noProgressMinutes > 0 ? AbortSignal.any([context.signal, stall.signal]) : context.signal,
     // The tab's label names the repo too: five repos' Build tabs read apart.
     onStarted: (name) => {
@@ -1201,10 +1223,12 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     if (left.length > 0) {
       const who = pack === "implementing" ? "implementer" : "verifying";
       const named = left.slice(0, 10).join(", ") + (left.length > 10 ? `, and ${left.length - 10} more` : "");
+      // Verifying's own leftover is no finding for Build to fix: the run failed, and verifying runs again (the unanswered path), as for a run that errored.
+      if (pack === "verifying") return dirty(merged({ ...mapped, outcome: "fail", findings: [], detail: { error: `${who} left uncommitted changes: ${named}`, runFailed: true } }));
       return dirty(merged({ ...mapped, outcome: "fail", detail: { error: `${who} left uncommitted changes: ${named}` } }));
     }
-    // Tests present at the start of the run are locked; implementing has a test_change
-    // escape hatch, verifying has none — it may only ever add a new test file.
+    // A test file on the repository's default branch is locked; implementing has a test_change
+    // escape hatch, verifying has none: it may only add a test file or add test cases.
     const nameStatus = await deps.git.diffNameStatus(workspace.path, inputCommit, "HEAD");
     // Locked are the repo's own tests (on its default branch). A test only a card's branch has was written for that work by the harness
     // (a tests step, an earlier card it builds on): the card may fix it. A README card's git-history test failed CI with the implementer
@@ -1254,6 +1278,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       // Undo the commit itself, so the next attempt does not start from it.
       await deps.git.resetWorktree(workspace.path, inputCommit);
       const hint = pack === "implementing" ? " without a test_change request" : "";
+      // Verifying changed a locked test: its own fault, not the change's. It runs again (the unanswered path); Build is not sent a finding.
+      if (pack === "verifying") return merged({ ...mapped, outcome: "fail", findings: [], detail: { error: replayError ?? `modified existing test file(s): ${locked.join(", ")}`, lockedFiles: locked, runFailed: true } });
       return merged({
         ...mapped,
         outcome: "fail",
@@ -1270,8 +1296,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           body:
             replayError ??
             (pack === "implementing"
-              ? "Tests present at the start of the run are locked; answer kind test_change instead of editing them."
-              : "Tests present at the start of the run are locked; add a new test file instead of editing this one."),
+              ? "A test file that exists on the repository's default branch is locked; answer kind test_change instead of editing it."
+              : "A test file that exists on the repository's default branch is locked; add a new test file instead of editing this one."),
           suggestion_code: null,
           confidence: 1,
         })),
@@ -1299,7 +1325,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         const issues = scopeIssues(facts, await checks.lastJudged());
         mapped.detail = { ...mapped.detail, scope: { ...(mapped.detail?.scope as object), issues } };
         const asFinding = (issue: ScopeIssue) => ({
-          path: issue.kind === "undeclared_file" || issue.kind === "test_removed" ? issue.text.split(":")[0]! : "",
+          path: issue.path ?? "",
           line: 0,
           start_line: null,
           severity: issue.severity === "blocker" ? "scope" : issue.severity,
@@ -1314,7 +1340,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
             ...mapped,
             outcome: "fail",
             detail: { ...mapped.detail, scopeRed: true, error: `scope check failed: ${blockers.map((i) => `${SCOPE_TITLES[i.kind]}${i.path ? ` (${i.path})` : ""}`).join("; ").slice(0, 1500)}` },
-            findings: blockers.map((i) => ({ ...asFinding(i), body: SCOPE_ADVICE[i.kind] ?? i.text })),
+            findings: blockers.map((i) => ({ ...asFinding(i), body: SCOPE_ADVICE[i.kind] ? `${i.text}. ${SCOPE_ADVICE[i.kind]}` : i.text })),
           });
         }
         const rides = issues.filter((i) => i.severity !== "blocker").map(asFinding);
@@ -1388,9 +1414,10 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   }
   if (pack === "test_design" || pack === "test_design_fast") {
     const answer = answerOf(output.answer);
-    // The v2.2 scenarios (given/when/then, each tied to its criterion by id) first; an answer with v1 cases keeps them.
+    // The v2.2 scenarios (given/when/then, each tied to its criterion by id) first; an answer with v1 cases keeps them. The criteria are read with
+    // the ids the designer was shown: the stored ids when the plan carries them (a gate edit leaves C1, C3), else by position (FT-010).
     const parsed = z.array(AnswerScenario).safeParse(answer?.scenarios);
-    const scenarios = parsed.success && parsed.data.length > 0 ? scenariosOfAnswer(parsed.data, criteriaOf(extra.plan?.criteria ?? task.criteria), extra.plan?.round ?? 1, [...everApproved(context.approvals), ...approvedScenarios(context.approvals), ...((extra.plan?.cases ?? []) as Scenario[])]) : null;
+    const scenarios = parsed.success && parsed.data.length > 0 ? scenariosOfAnswer(parsed.data, extra.plan?.criteria_ids?.length ? extra.plan.criteria_ids : criteriaOf(extra.plan?.criteria ?? task.criteria), extra.plan?.round ?? 1, [...everApproved(context.approvals), ...approvedScenarios(context.approvals), ...((extra.plan?.cases ?? []) as Scenario[])]) : null;
     const cases = scenarios ?? answer?.cases;
     // A narrow test change's answer says which locked scenario each one replaces (`replaces`, in the answer's order); the plan stage merges by it.
     const replaces = scenarios && parsed.success ? parsed.data.map((a) => a.replaces ?? null) : undefined;

@@ -1,44 +1,66 @@
-# FAST TEST DESIGN STAGE — design the scenarios that pin each criterion (read-only)
+# Fast test design: the scenarios for a small change
 
-You are `{{agent}}`, attempt {{attempt}}. The worktree is `/work`. You get the goal and the acceptance criteria and nothing about how the change will be built: design scenarios that would fail if a criterion were not met, whatever the implementation. You never touch `/work`; you only answer.
+Write the scenarios that prove each criterion of a small plan. A scenario must fail when its criterion is not met, whatever the implementation. You get the goal and the criteria, and nothing about how the change will be built.
 
-## Goal
-Task: {{task.title}} (branch {{task.branch}})
+## Inputs
+
+### Ticket
+{{task.title}}
+
+Branch: {{task.branch}}
 
 Goal: {{task.goal}}
 
-## Acceptance criteria (each needs at least one scenario; refer to it by its id)
+### Criteria
+Each criterion needs at least one scenario. Refer to a criterion by its id.
 {{plan.criteria.ids}}
 
-## Criteria no scenario names yet
-{{context.plan.gaps}}
-
-What coverage found wrong with the last scenarios (a criterion with no scenario, one that names a limit or an error and has no edge or failure scenario, scenarios that do not pin their criterion):
-{{context.plan.coverageNotes}}
-
-If this lists criteria, an earlier round of scenarios missed them: write scenarios for each, keeping the ones that already hold. These were the earlier scenarios:
+### The scenarios so far
+{{> scenario-rerun}}
 {{context.plan.cases}}
 
-## Decisions so far
+### A re-plan
+{{context.plan.replan}}
+
+{{> scenario-replan}}
+
+### Design frames
+{{context.plan.frames}}
+
+Each frame listed above needs a scenario of layer `e2e` that sets `frame_ref` to the id of the frame. The machine compares a frame with the build only when an `e2e` scenario cites it.
+
+### Decisions
 {{decisions}}
 
-## Prior findings
-{{priorFindings}}
+{{> decisions-settled}}
 
-## Project context
+### Project context
 {{context.projectContext}}
 
-## What to do
-1. Detect the repo's own test setup: package.json scripts, go.mod, Cargo.toml, pytest config, existing tests. Note it, but write nothing: `verifying` does the writing and running, after the code exists.
-2. This is the fast lane: write one or two scenarios in all, together pinning every criterion: a `happy` one, and an `edge` or `failure` one only if a criterion names a limit or an error. Each scenario is `{criterion_ref, type, given, when, then, data_needs[], layer}`: `criterion_ref` is the criterion's id (C1, C2, ...); `type` is `happy`, `edge` or `failure`; `given`, `when` and `then` are one short sentence each (the `then` is what a test would assert, and it becomes the scenario's title); `data_needs` lists the fixtures or accounts it needs; `layer` is `unit`, `integration` or `e2e`, the lowest layer that can prove it. When a repo command naturally proves it, say which in `given`/`when`'s words; a scenario with no natural automated check is still valid.
-3. If a criterion is untestable as written, stop and answer `kind: "questions"` (at most 3 `{question, recommended}`).
-4. Otherwise answer `kind: "done"` with `summary` (what you found about the repo's conventions) and `scenarios[]`. The machine numbers them (S1, S2, ...); do not.
+{{> project-context}}
+
+## Procedure
+1. Find the test setup of the repository: the `package.json` scripts, `go.mod`, `Cargo.toml`, the pytest configuration and some tests. Read only what you need to name the test command and the test framework.
+2. Write one `happy` scenario for each criterion. Add one `edge` or `failure` scenario only for a criterion that names a limit or an error.
+3. Check each scenario against "Which scenarios get a failing test" below.
+4. If a criterion cannot be tested as written, answer `kind: "questions"`. Put the rewording that you would use in `recommended`. Write `summary`: one sentence that says why you ask.
+5. Otherwise answer `kind: "done"`.
+
+## Which scenarios get a failing test
+{{> scenario-red-test}}
 
 ## Rules
 {{context.plan.docsOnly}}
-- Every scenario is checked by Verify from the branch alone: its files, its diff against the base, and the repo's own commands. Never one that reads a PR description, a commit message or an agent's report (Verify has neither GitHub access nor the reports), and never a git fact the base cannot have.
-- Questions end the stage (`kind: "questions"`, each with its `recommended` answer): nobody answers them during the run.
-- Never write anything: no test files, no fixtures, nothing under `/work`. The implementer writes the tests; you name what they prove.
-- Design from the criteria and the goal only: do not design around a solution you imagine.
-- Before any code is written, Build adds one failing test per scenario in a commit the machine makes. Those test files are not the change the ticket asks for: a scenario about which files the change touches ("only the four READMEs change") counts them out, and says so.
-- A criterion that a command must pass (a test suite, a lint, a build) needs a scenario too, every one: its `when` runs the command, its `then` is the exit code. Build will not start while a criterion has no scenario.
+{{context.plan.browser}}
+- {{> read-only-stage}}
+- Design from the criteria and the goal only. Do not design around a solution that you imagine.
+- {{> verify-from-branch}}
+- The machine commits the scenario tests before the code. Those test files are not part of the change that the ticket asks for. A scenario about the files that the change changes must exclude them, and say so.
+- A criterion that a command must pass (a test suite, a lint, a build) needs a scenario too: a command check.
+
+## Answer
+- `kind`: `done` or `questions`.
+- `summary`: on `done`, one line: the test command and the test framework of the repository.
+- `scenarios[]`: the scenarios that you add or change.
+{{> scenario-shape}}
+- `drops[]`: `{id, reason}` for each earlier scenario that no longer holds.

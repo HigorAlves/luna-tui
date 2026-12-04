@@ -276,7 +276,7 @@ describe("planStage's code map", () => {
     it("adds the script's issues to the decision's: either sends the planner back, and a decision that proceeds does not clear the script", async () => {
       const { run, calls } = setup({ plan: [outside, planned()], answers: { plan_check: [bad] } }, withGraph);
       await run(context());
-      expect(calls.filter((c) => c.pack === "plan")[1]!.plan?.review).toEqual([expect.stringMatching(/other\.rs/), expect.stringMatching(/appropriate to its risk/)]);
+      expect(calls.filter((c) => c.pack === "plan")[1]!.plan?.review).toEqual([expect.stringMatching(/other\.rs/), expect.stringMatching(/appropriate to its medium risk/)]);
     });
   });
 
@@ -500,7 +500,7 @@ describe("planStage", () => {
     await run(context());
     const rounds = calls.filter((c) => c.pack === "test_design");
     expect(rounds).toHaveLength(2);
-    expect(rounds[1]!.plan).toEqual({ record, brief: "", criteria: ["no panic", "stays selected"], assumptions: [], slices: [], cases: [{ title: "case 0", criterion: "no panic", approach: "run it" }], gaps: ["stays selected"], coverage_notes: ["C2 has no scenario: stays selected"], round: 2 });
+    expect(rounds[1]!.plan).toEqual({ record, brief: "", criteria: ["no panic", "stays selected"], assumptions: [], slices: [], cases: [{ title: "case 0", criterion: "no panic", approach: "run it" }], coverage_notes: ["C2 has no scenario: stays selected"], round: 2 });
     const fast = setup({}, withGraph);
     await fast.run(context({ task: fastTask }));
     expect(fast.calls.find((c) => c.pack === "test_design_fast")!.plan).toEqual({ record: fastTask.record, brief: "", criteria: ["no panic", "stays selected"], assumptions: [], slices: [], round: 1 });
@@ -528,11 +528,31 @@ describe("planStage", () => {
     expect(decided.filter((d) => d.pack === "risk_score")).toHaveLength(1);
   });
 
+  it("tells the test designer that the repository has no browser checks when it can get no browser run, and nothing otherwise (FT-001)", async () => {
+    const asked: Array<string | null> = [];
+    const none = setup({}, { browserChecks: async (repo) => (asked.push(repo), false) });
+    await none.run(context());
+    expect(none.calls.find((c) => c.pack === "test_design")!.plan).toMatchObject({ browser: "none" });
+    expect(asked).toHaveLength(1);
+    const web = setup({}, { browserChecks: async () => true });
+    await web.run(context());
+    expect(web.calls.find((c) => c.pack === "test_design")!.plan).not.toHaveProperty("browser");
+    // A check that fails says nothing: the designer is not told to drop e2e on a guess.
+    const broken = setup({}, { browserChecks: async () => Promise.reject(new Error("unreadable")) });
+    await broken.run(context());
+    expect(broken.calls.find((c) => c.pack === "test_design")!.plan).not.toHaveProperty("browser");
+    const absent = setup();
+    await absent.run(context());
+    expect(absent.calls.find((c) => c.pack === "test_design")!.plan).not.toHaveProperty("browser");
+  });
+
   it("re-runs the test designer with the criteria no case names, until they are all covered", async () => {
     const { run, calls, decided } = setup({ test_design: [cased("no panic"), cased("no panic", "stays selected")] });
     const result = await run(context());
     expect(calls.map((c) => [c.pack, c.runId])).toEqual([["plan", "r1-plan"], ["test_design", "r1-tests-1"], ["test_design", "r1-tests-2"]]);
-    expect(calls[2]!.plan).toMatchObject({ gaps: ["stays selected"], round: 2, cases: [{ criterion: "no panic" }] });
+    // The open criterion reaches the designer once, with its id, in the coverage notes (FT-013): no second list without ids.
+    expect(calls[2]!.plan).toMatchObject({ round: 2, cases: [{ criterion: "no panic" }], coverage_notes: [expect.stringMatching(/^C2 has no scenario: stays selected/)] });
+    expect(calls[2]!.plan).not.toHaveProperty("gaps");
     expect(decided.filter((d) => d.pack === "coverage_check")).toHaveLength(2);
     // coverage_check is told no gap: it reads the criteria and the scenarios and the machine counts the rest.
     expect(decided.find((d) => d.pack === "coverage_check")!.plan).toMatchObject({ criteria: ["no panic", "stays selected"], cases: [{ criterion: "no panic" }] });
@@ -546,7 +566,7 @@ describe("planStage", () => {
       const { run, calls } = setup({ plan: [limited], test_design: [scenes(["C1"], ["C2"]), scenes(["C1"], ["C2"], ["C2", "failure"])] });
       const result = await run(context());
       expect(calls.filter((c) => c.pack === "test_design")).toHaveLength(2);
-      expect(calls[2]!.plan?.coverage_notes).toEqual([expect.stringMatching(/C2.*edge or failure/)]);
+      expect(calls[2]!.plan?.coverage_notes).toEqual([expect.stringMatching(/^C2: no `edge` or `failure` scenario; its text has "(locks|failures?)", a word that often marks a limit or an error\. Criterion: /)]);
       expect(calls[2]!.plan).toMatchObject({ round: 2, cases: [{ id: "S1" }, { id: "S2" }] });
       expect(result.detail).toMatchObject({ rounds: { tests: 2 }, coverageReport: { score: 1, gaps: [], thin: [] }, flagged: [] });
     });
@@ -555,7 +575,7 @@ describe("planStage", () => {
       const { run, calls, decided } = setup({ test_design: [scenes(["C1"], ["C2"])], answers: { coverage_check: [notPinned, good.coverage_check] } });
       const result = await run(context());
       expect(calls.filter((c) => c.pack === "test_design")).toHaveLength(2);
-      expect(calls[2]!.plan?.coverage_notes).toEqual([expect.stringMatching(/do not each pin/)]);
+      expect(calls[2]!.plan?.coverage_notes).toEqual(["At least one scenario does not pin its criterion. The coverage check did not say which."]);
       expect(decided.filter((d) => d.pack === "coverage_check")).toHaveLength(2);
       expect(result.detail).toMatchObject({ verdicts: { coverage: "proceed" }, flagged: [] });
     });
@@ -1387,10 +1407,10 @@ describe("a re-plan's test design keeps the approved scenarios", () => {
     await run(context({ approvals: [back], replan } as never));
     const first = calls.find((c) => c.pack === "plan")!;
     expect(first.plan).toMatchObject({ brief: "the brief", slices: [{ title: "step one" }], review: [expect.stringContaining("keep the steps, redo the scenarios")], replan });
-    // A first plan sent back is planned as before.
+    // A first plan sent back is revised too, from the plan the person saw (FP-009).
     const plain = setup();
     await plain.run(context({ approvals: [back] } as never));
-    expect(plain.calls.find((c) => c.pack === "plan")!.plan).toMatchObject({ brief: "", slices: [] });
+    expect(plain.calls.find((c) => c.pack === "plan")!.plan).toMatchObject({ brief: "the brief", slices: [{ title: "step one" }], review: [expect.stringContaining("keep the steps, redo the scenarios")] });
   });
 
   it("hands a first plan's test design neither", async () => {
@@ -1492,5 +1512,109 @@ describe("a narrow test change", () => {
     const result = await run(context({ approvals: [gate], replan } as never));
     expect(result.outcome).toBe("needs_input");
     expect(calls.map((c) => c.pack)).toEqual(["test_design"]);
+  });
+});
+
+describe("planStage's review lines and notes (the pack text review)", () => {
+  const highTask = { ...task, record: { ...record, risk: "high" } } as unknown as TaskRow;
+  const council = { policies: { for: async () => ({ decisions: {}, graph: true, factory: { plan: { coverage_rounds: 3, plan_check_retries: 2, council: { enabled: true, rounds: 2, on_risk: "high", on_size: ["L", "XL"] } } } }) } } as Partial<PlanDeps>;
+  const finding = (path: string, line: number): StageResult => ({ outcome: "pass", detail: { summary: "a gap", findings: [{ path, line, severity: "security", title: "No auth", body: "why", confidence: 0.9 }] } });
+  const unsureFit = { ...good.plan_check, fits_record: { score: 2, confidence: 0.3 } };
+
+  it("names the step of a council finding in the planner's review, and leaves out the place of a finding about the whole plan", async () => {
+    const step = setup({ council_security: [finding("board/src/keys.rs", 2), silent()] }, council);
+    await step.run(context({ task: highTask }));
+    expect(step.calls.find((c) => c.runId === "r1-plan-2")!.plan!.review).toEqual(["council security, step 2 (board/src/keys.rs): No auth: why"]);
+    const whole = setup({ council_security: [finding("plan", 1), silent()] }, council);
+    await whole.run(context({ task: highTask }));
+    expect(whole.calls.find((c) => c.runId === "r1-plan-2")!.plan!.review).toEqual(["council security: No auth: why"]);
+  });
+
+  it("hands the council round 2 the place of each finding of round 1", async () => {
+    const { run, calls } = setup({ council_security: [finding("board/src/keys.rs", 2), silent()] }, council);
+    await run(context({ task: highTask }));
+    const round2 = calls.find((c) => c.runId === "r1-council-security-2")!.plan!.council!;
+    expect(round2.transcript[0]!.findings[0]).toMatchObject({ path: "board/src/keys.rs", line: 2 });
+  });
+
+  it("gives a plan a person sent back as `person: <note>` with no instruction of the machine's", async () => {
+    const steps = [{ title: "guard j", est_loc: 12, touchpoints: ["board/src/keys.rs"], acceptance: ["no panic"] }];
+    const sentBack = { id: "a", taskId: "t1", kind: "awaiting_approval", requested: { brief: "Guard", criteria: ["no panic"], assumptions: [], slices: steps }, decision: "sent_back", reason: "keep the  rename\nout of it", response: null, createdAt: new Date(), decidedAt: new Date() } as never;
+    const { run, calls } = setup();
+    await run(context({ approvals: [sentBack], replan: { raised_by: "awaiting_approval", reason: "a person sent it back" } } as never));
+    expect(calls[0]!.plan?.review).toEqual(["person: keep the rename out of it"]);
+  });
+
+  it("tells the planner which question the plan check was unsure of, not that the plan does not fit", async () => {
+    const { run, calls } = setup({ answers: { plan_check: [unsureFit, good.plan_check] } });
+    await run(context());
+    expect(calls.filter((c) => c.pack === "plan")[1]!.plan?.review).toEqual(["the plan check was not sure whether the plan builds what the record's goal asks, no more and no less"]);
+  });
+
+  it("gives the fast lane's move to the full lane the same reason", async () => {
+    const { run } = setup({ answers: { plan_check: [unsureFit, good.plan_check] } });
+    const result = await run(context({ task: fastTask }));
+    expect(result.detail).toMatchObject({ lane: "full", laneNote: "the plan check was not sure whether the plan builds what the record's goal asks, no more and no less; planned again in full" });
+  });
+
+  it("gives the high-risk recipe only to a high-risk plan, and names the level", async () => {
+    const high = setup({ answers: { plan_check: [bad, good.plan_check] } });
+    await high.run(context({ task: highTask }));
+    expect(high.calls.filter((c) => c.pack === "plan")[1]!.plan?.review).toEqual(["the plan check found the plan not appropriate to its high risk: a high-risk plan keeps its steps small and, when it moves data or changes a shared contract, names a migration or a flag strategy"]);
+    const medium = setup({ answers: { plan_check: [bad, good.plan_check] } });
+    await medium.run(context());
+    expect(medium.calls.filter((c) => c.pack === "plan")[1]!.plan?.review).toEqual(["the plan check found the plan not appropriate to its medium risk"]);
+  });
+
+  it("says what the machine saw in a thin criterion: the word that matched, and that nothing needs adding when there is no limit", async () => {
+    const limited = planned({ criteria: ["no panic", "locks after five failures"], slices: [{ title: "guard j", est_loc: 12, touchpoints: ["board/src/keys.rs"], acceptance: ["no panic", "locks after five failures"] }] });
+    const { run, calls } = setup({ plan: [limited], test_design: [scenes(["C1"], ["C2"]), scenes()] });
+    const result = await run(context());
+    expect(calls[2]!.plan?.coverage_notes).toEqual([expect.stringContaining("\"locks\", a word that often marks")]);
+    // The designer was told and added nothing: the words guessed, so the loop ends and the gate is not flagged for it.
+    expect(calls.filter((c) => c.pack === "test_design")).toHaveLength(2);
+    expect(result.detail).toMatchObject({ rounds: { tests: 2 }, flagged: [], coverageReport: { thin: ["C2"], open: [] } });
+  });
+
+  it("gives the narrow test change the frames of the spec the gate was approved with", async () => {
+    const steps = [{ title: "guard j", est_loc: 12, touchpoints: ["board/src/keys.rs"], acceptance: ["no panic"] }];
+    const approvedCase = { id: "S1", title: "t", criterion: "no panic", criterion_ref: "C1", type: "happy", given: "a list", when: "S1 runs", then: "nothing panics", approach: "a", data_needs: [], layer: "e2e", frame_ref: "1:2", version: 1 };
+    const gate = { id: "a", taskId: "t", kind: "awaiting_approval", decision: "approved", reason: null, response: {}, createdAt: new Date(0), decidedAt: new Date(0), requested: { brief: "Guard", criteria: ["no panic"], assumptions: [], slices: steps, rollback: "revert", plan: planOf({ brief: "Guard", criteria: ["no panic"], assumptions: [], slices: steps, rollback: "revert", outOfScope: [], version: 1 }), cases: [approvedCase], design: { ref: null, spec } } } as never;
+    const only = { tests: ["a.test.rs"], scenarios: [{ id: "S1", criterion_ref: "C1", type: "happy", given: "a list", when: "S1 runs", then: "nothing panics", layer: "e2e" }], reason: "r", locked: "Everything else is locked." };
+    const { run, calls } = setup({ test_design: [{ outcome: "pass", detail: { summary: "d", cases: [{ ...approvedCase, then: "nothing panics at all" }], replaces: ["S1"] } }] });
+    await run(context({ approvals: [gate], replan: { raised_by: "implementing (a test change)", reason: "r", only_tests: only } } as never));
+    expect(calls[0]!.plan?.frames).toEqual([{ id: "1:2", name: "Checkout", viewport: "1440x900", states: ["default", "error"] }]);
+  });
+
+  it("gives the decomposer the plan's steps when the split follows a plan, and none when the estimate alone ended the stage", async () => {
+    const big = planned({ slices: [{ title: "everything", est_loc: 3000, touchpoints: ["a.ts"], acceptance: ["x"] }], steps: [{ description: "do everything", files: ["a.ts"], done_when: ["C1 holds C2 holds"], est_loc: 3000 }] });
+    const sized = (loc: number) => ({ est_loc: { score: loc, confidence: 0.95 }, est_files: { score: 1, confidence: 0.95 }, reviewable: { value: true, p: 0.95 } });
+    const words = Array.from({ length: 25 }, (_, i) => `w${i}`).join(" ");
+    const part = (covers: string[], order: number, depends_on: number[] = []) => ({ title: "Part", goal: words, acceptance_criteria: ["it works"], covers, files_hint: [], est_loc: 400, depends_on, order });
+    const seen: Array<import("@hardness/contracts").SplitContext> = [];
+    const both = { ...task, criteria: ["csv downloads", "pdf downloads"] } as unknown as TaskRow;
+    const yes = { covers: { value: true, p: 0.95 }, no_overlap: { value: true, p: 0.95 }, stand_alone: { value: true, p: 0.95 } };
+    for (const [loc, plan] of [[2, big], [6, big]] as const) {
+      const base = setup({ plan: [plan] });
+      base.deps.size = { decide: async () => sized(loc) };
+      base.deps.split = { decompose: async (c) => (seen.push(c), { children: [part(["C1"], 1), part(["C2"], 2, [1])] }), check: async () => yes };
+      await planStage(base.deps)(context({ task: both }));
+    }
+    expect(seen[0]!.planSteps).toEqual([{ description: "do everything", files: ["a.ts"], est_loc: 3000 }]);
+    expect(seen[1]!.planSteps).toBeUndefined();
+  });
+});
+
+describe("plan_check sees the plan's migration and flags (PQ-003)", () => {
+  it("hands plan_check the migration and the flags the planner wrote", async () => {
+    const { run, decided } = setup({ plan: [planned({ migration: "backfill the new column, then switch reads", flags: ["guard_j"] })] });
+    await run(context());
+    expect(decided.find((d) => d.pack === "plan_check")!.plan).toMatchObject({ migration: "backfill the new column, then switch reads", flags: ["guard_j"] });
+  });
+
+  it("hands plan_check an empty migration and no flags when the planner gave none, so the state can say 'none given'", async () => {
+    const { run, decided } = setup();
+    await run(context());
+    expect(decided.find((d) => d.pack === "plan_check")!.plan).toMatchObject({ migration: "", flags: [] });
   });
 });

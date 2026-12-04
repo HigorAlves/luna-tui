@@ -1,0 +1,783 @@
+{
+  "schema": 1,
+  "pack": "capacity_check",
+  "engine": "codex:luna",
+  "judge": null,
+  "at": "2026-12-04T18:31:37.319Z",
+  "trials": 3,
+  "model": "gpt-6-luna-fast",
+  "summary": {
+    "cases": 15,
+    "passed": 13,
+    "passRate": 0.8666666666666667,
+    "meanJudgeScore": null,
+    "meanTurns": 1,
+    "meanDurationMs": 4139.266666666666,
+    "costUsd": null,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 15,
+      "labelled": 12,
+      "acted": 12,
+      "accuracy": 1,
+      "actedOnAccuracy": 1,
+      "coverage": 0.8666666666666667,
+      "brier": 0.005263888888888895,
+      "ece": 0.06083333333333352,
+      "meanConfidence": 0.9117777777777776,
+      "overconfident": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "heavy-week-over-capacity",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3290,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8366666666666666,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "heavy-week-over-capacity",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3182,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8999999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "heavy-week-over-capacity",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3692,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9733333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "light-week-fits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4385,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9633333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "light-week-fits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5185,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9633333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "light-week-fits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5183,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9733333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "six-medium-items-full-week",
+      "pass": false,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.p within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.85"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3863,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8166666666666668,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "six-medium-items-full-week",
+      "pass": false,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.p within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.9"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3545,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8466666666666667,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "six-medium-items-full-week",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3251,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.7433333333333333,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-small-items-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6018,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9700000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-small-items-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3545,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9633333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-small-items-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3517,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9166666666666666,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-small-items-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5189,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-small-items-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4880,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9166666666666666,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-small-items-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3364,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9633333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

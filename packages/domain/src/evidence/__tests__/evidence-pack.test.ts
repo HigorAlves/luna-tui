@@ -266,3 +266,10 @@ describe("repairPack", () => {
     expect(repairPack(pack, [], never)).toEqual({ pack, unfixed: [] });
   });
 });
+
+describe("DEFAULT_ROLLBACK (MD-009)", () => {
+  it("says the plan named no rollback, and claims nothing it did not check", () => {
+    expect(DEFAULT_ROLLBACK).toBe("The plan names no rollback. Revert the commits on the branch.");
+    expect(DEFAULT_ROLLBACK).not.toContain("nothing else changes");
+  });
+});

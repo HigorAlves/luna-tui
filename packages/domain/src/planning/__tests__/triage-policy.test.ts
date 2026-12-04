@@ -1,7 +1,7 @@
 import { FACTORY_DEFAULTS, type TaskClassification } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { askedQuestions, triageVerdicts } from "../triage-policy.ts";
+import { askedQuestions, flaggedSignals, triageVerdicts } from "../triage-policy.ts";
 
 const config = FACTORY_DEFAULTS.triage;
 const sub = (c: number) => ({ answer: 1, confidence: c });
@@ -75,11 +75,34 @@ describe("askedQuestions", () => {
   it("makes one question per field at ask, with the guess and its confidence, and the guess as the recommended answer", () => {
     const v = triageVerdicts(classification({}, { kind: { answer: "bug", confidence: 0.62 }, risk_prelim: { answer: "low", confidence: 0.4 } }), config);
     expect(askedQuestions(v)).toEqual([
-      { field: "kind", guess: "bug", confidence: 0.62, question: "Is this a bug or a feature? The model read it as a bug, 0.62", recommended: "bug" },
-      { field: "risk", guess: "low", confidence: 0.4, question: "How risky is the change: low, medium or high? The model read it as low, 0.40", recommended: "low" },
+      { field: "kind", guess: "bug", confidence: 0.62, question: "What kind of work is this: bug, feature, task, chore, question, incident or compliance request? The triage signals read it as a bug, 0.62", recommended: "bug" },
+      { field: "risk", guess: "low", confidence: 0.4, question: "How risky is the change: low, medium or high? The triage signals read it as low, 0.40", recommended: "low" },
     ]);
   });
   it("is empty when nothing is at ask", () => {
     expect(askedQuestions(triageVerdicts(classification({}, { size: { answer: "S", confidence: 0.5 } }), config))).toEqual([]);
+  });
+});
+
+describe("withPersonAnswers (FI-004)", () => {
+  const base = { kind: "feature", kindConfidence: 0.4, ready: true, size: 1, sizeBucket: "S", riskPrelim: "low", confidence: 0.4, at: "t", model: "m" } as const;
+  it("sets an answered field to the person's value, sure, and leaves an answer that is no value alone", async () => {
+    const { withPersonAnswers } = await import("../triage-policy.ts");
+    const out = withPersonAnswers({ ...base }, [
+      { question: "What kind of work is this: bug, feature, task, chore, question, incident or compliance request? The triage signals read it as a feature, 0.40", answer: "bug" },
+      { question: "How big is the change: XS, S, M, L or XL?", answer: "maybe big" },
+      { question: "How risky is the change: low, medium or high?", answer: "High" },
+    ]);
+    expect(out).toMatchObject({ kind: "bug", kindConfidence: 1, sizeBucket: "S", riskPrelim: "high" });
+    expect(out.signals).toMatchObject({ kind: { confidence: 1 }, risk_prelim: { answer: "high", confidence: 1 } });
+    expect(out.signals?.size).toBeUndefined();
+  });
+});
+
+describe("flaggedSignals", () => {
+  it("names the signals of each field at `flag`, urgency by its lowest sub-score, and none at `proceed` or `ask` (FI-003)", () => {
+    const c = classification({}, { size: { answer: "S", confidence: 0.5 }, time: sub(0.6), risk_prelim: { answer: "low", confidence: 0.4 } });
+    expect(flaggedSignals(triageVerdicts(c, config), c)).toEqual(["size", "time"]);
+    expect(flaggedSignals(triageVerdicts(classification(), config), classification())).toEqual([]);
   });
 });

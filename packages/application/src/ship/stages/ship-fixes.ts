@@ -48,7 +48,7 @@ export type ShipDecisionPack = "event_class" | "comment_intent" | "fix_scope" | 
 export type ShipDecide = (pack: ShipDecisionPack, ship: ShipContext, repoPath: string | null) => Promise<Record<string, unknown>>;
 export type LoopPack = "pr_reply" | "addressing" | "verifying" | "ci_watch";
 /** What a sub-run is handed: the ship context for pr_reply; for the others the extra the pack reads. */
-export type LoopExtra = ShipContext | { threads?: ThreadsContext; baseCommit?: string; ci?: CiContext; /** false: no install before the run (`AgentExtra.install`). */ install?: false };
+export type LoopExtra = ShipContext | { threads?: ThreadsContext; baseCommit?: string; /** verifying in a fix round: the run checks only this fix. */ fixDelta?: { base: string; request: string }; ci?: CiContext; /** false: no install before the run (`AgentExtra.install`). */ install?: false };
 
 /** What the review loop needs beyond the monitor's own: the decisions, the packs and the project's checks. */
 export interface ReviewLoop {
@@ -297,7 +297,7 @@ export interface FixInput {
 }
 
 export type FixOutcome =
-  | { ok: true; head: string; changed: boolean; textNote?: string; affected?: Array<{ id: string; text: string; result: string }>; replied: number; resolved: number; repliedTo: string[]; resolvedTo: string[]; summary: string; note?: string }
+  | { ok: true; head: string; changed: boolean; textNote?: string; affected?: Array<{ id: string; text: string; result: string }>; replied: number; resolved: number; repliedTo: string[]; resolvedTo: string[]; summary: string; /** The reply the pack wrote to a comment on the PR as a whole (it has no thread): the watch posts it as a comment. */ conversationReply?: string; note?: string }
   | { ok: false; result: StageResult; checksFailed?: boolean; /** The evidence_valid record and the pack's scenario results, when the answer sent Evidence to run again. */ validity?: { recordId: string; before: Record<string, string> } };
 
 const reasonOf = (result: StageResult): string => {
@@ -414,6 +414,9 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   const replies = input.postReplies
     ? answer.replies.filter((r) => known.has(r.threadId)).map((r) => ({ threadId: r.threadId, body: postable(r.body), resolve: r.resolve })).filter((r) => r.body)
     : [];
+  // A comment on the PR as a whole has no thread to reply in: the reply the pack wrote for it is posted as a comment.
+  const wholePr = new Set(input.threads.map((t) => t.id).filter((id) => !known.has(id)));
+  const conversationReply = answer.replies.filter((r) => wholePr.has(r.threadId)).map((r) => postable(r.body)).filter(Boolean).join("\n\n");
 
   if (after !== before) {
     // The guard runs on what was committed, before any check: only the PR's own files and test files, no control-plane path, within the size of the scope.
@@ -429,7 +432,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
     await finish();
     const checked = await confirmResolved(deps, input, replies, wt, task.repoPath ?? null);
     const posted = await followUp(deps.github, input.slug, checked);
-    return { ok: true, head: before, changed: false, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: checked.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(posted.ok ? {} : { note: posted.error }) };
+    return { ok: true, head: before, changed: false, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: checked.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(conversationReply ? { conversationReply } : {}), ...(posted.ok ? {} : { note: posted.error }) };
   }
 
   // The checks run on exactly what will be pushed: the committed head, with whatever the pack left uncommitted gone.
@@ -443,7 +446,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   }
   let reviewedFindings: unknown[] | undefined;
   if (input.scope === "re_verify_partial") {
-    const reviewed = await deps.loop.runPack("verifying", subContext(ctxWork, `verify-${input.label}`), { baseCommit: before });
+    const reviewed = await deps.loop.runPack("verifying", subContext(ctxWork, `verify-${input.label}`), { baseCommit: before, fixDelta: { base: before, request: input.threadSummary.slice(0, 500) } });
     if (reviewed.outcome !== "pass") {
       return stop(escalated(`the review of the fix found a problem: ${reasonOf(reviewed)}`, "other", { findings: (reviewed.detail?.findings as Finding[] | undefined) ?? reviewed.findings ?? [] }));
     }
@@ -472,7 +475,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   // From here the commit is on the PR: no reset, whatever else goes wrong.
   const confirmed = await confirmResolved(deps, input, replies, wt, task.repoPath ?? null);
   const posted = replies.length > 0 ? await followUp(deps.github, input.slug, confirmed) : { ok: true as const, replied: 0, resolved: 0, skipped: [] as string[] };
-  const out = { ok: true as const, head: after, changed: true, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: confirmed.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(posted.ok ? {} : { note: posted.error }) };
+  const out = { ok: true as const, head: after, changed: true, replied: posted.replied, resolved: posted.resolved, repliedTo: replies.map((r) => r.threadId), resolvedTo: confirmed.filter((r) => r.resolve).map((r) => r.threadId), summary: answer.summary, ...(conversationReply ? { conversationReply } : {}), ...(posted.ok ? {} : { note: posted.error }) };
 
   const pack = input.pack;
   if (!pack) return out;
@@ -490,6 +493,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
       diffSummary: stat.stdout.slice(0, 4000),
       scenarios: pack.scenarios.map((s) => ({ text: s.text, result: s.result })),
       threadSummary: input.threadSummary.slice(0, 500),
+      pack: { summary: pack.summary.slice(0, 2000), howToVerify: pack.howToVerify.slice(0, 2000), findings: pack.findings.slice(0, 30).map((f) => f.slice(0, 300)) },
     },
   };
   const valid = await judgeShip(deps, "evidence_valid", ship, task.repoPath);

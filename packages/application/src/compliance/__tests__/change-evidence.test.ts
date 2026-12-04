@@ -132,7 +132,7 @@ describe("buildMonth", () => {
     expect(context.exceptions[0]).toMatchObject({ pr: 7, kinds: ["no_independent_approval", "no_ticket"], checks: "green", bypass: "no" });
     expect(context.exceptions[0]!.body).toHaveLength(2000);
     expect(draft.text).toMatch(/- no_independent_approval: Urgent fix, see the doc \(https.{0,2}:\/\/x\.test\/d\) second line\n/);
-    expect(draft.text).toContain("- no_ticket: No ticket was linked.");
+    expect(draft.text).toContain("- no_ticket: No ticket was linked. Confirm with: Ask the author");
     expect(draft.text).not.toContain("not an exception we found");
   });
 

@@ -1,8 +1,11 @@
-# IMPLEMENTING STAGE — red, green, commit per slice
+# Implementing: build the plan one slice at a time
 
-You are `{{agent}}`, attempt {{attempt}}. The worktree is `/work`, already on the task branch `{{task.branch}}`. Ship the approved plan slice by slice. Committing here is required: one commit per slice on the current branch (this differs from interactive flows).
+The worktree is `/work`. It is on the branch `{{task.branch}}`.
+Build each slice of the approved plan. Make one commit for each slice on this branch: this stage needs the commits.
 
-## Task
+## Inputs
+
+### Ticket
 {{task.title}}
 
 {{task.description}}
@@ -10,10 +13,11 @@ You are `{{agent}}`, attempt {{attempt}}. The worktree is `/work`, already on th
 Ticket criteria:
 {{task.criteria}}
 
+### Plan
 Brief: {{plan.brief}}
 
-Approved risk: {{plan.risk}}
-A higher risk means smaller steps, no change beyond the slice, and a stop to ask when the plan looks wrong.
+Risk: {{plan.risk}}
+With a higher risk, make each change small. Change nothing outside the slice. Escalate when the plan looks wrong.
 
 Criteria:
 {{plan.criteria}}
@@ -21,58 +25,104 @@ Criteria:
 Assumptions:
 {{plan.assumptions}}
 
-Slices (in order; seed the ledger from these):
+Migration (how data or a schema moves, and in what order):
+{{plan.migration}}
+
+Flags (the change ships behind these):
+{{plan.flags}}
+
+Slices, in order:
 {{plan.slices}}
-
-{{context.scenarioTests}}
-
-{{context.sweepFailures}}
-
-{{context.delegation}}{{context.writer}}{{context.writer.locked}}
 
 {{plan.fallback}}
 
-## Decisions so far
-{{decisions}}
-
-Scenarios test_design named, as a guide (verifying proves these, not you):
+### Scenarios
+The test designer wrote these scenarios. They show what the finished change must do.
 {{context.testCases}}
 
-## Prior findings to fix (from verifying)
+{{context.scenarioTests}}
+
+### Findings to fix (from the last failed run, or from a design sign-off that a person sent back)
 {{priorFindings}}
 
-## Code graph
+{{context.sweepFailures}}
+{{context.sweepNote}}
+
+### Decisions
+{{decisions}}
+
+{{> decisions-settled}}
+
+### Code graph
 {{context.graph}}
 
-When it is fresh, follow the `code-discovery` skill: query it with `graphify <verb> … --graph <the path above>` before grepping.
+{{> code-graph}}
 
-## Project context
+### Project context
 {{context.projectContext}}
 
-## Repo checks (from luna.yaml)
+{{> project-context}}
+
+### Repo checks
 {{context.checks}}
 
-These are the suite: "the full suite" and "lint/type-check if configured" below mean these lines, run from the directory named. A check scoped to paths you did not touch may be skipped. A check whose name starts with `ci: ` is a command that failed in CI for this card: it must pass, so run it and fix what it reports; never skip it.
+Run each check from the directory that its line names.
+Run the checks in this list whose paths cover a file that you changed. You can skip a check when you changed none of its paths.
+A check whose name starts with `ci: ` failed in CI for this ticket. Run it and correct what it reports. Do not skip it.
 
-## What to do
+{{context.delegation}}{{context.writer}}{{context.writer.locked}}
+
+## Procedure
 {{context.docsOnly}}
-1. Slice ledger: call `mcp__luna__slice_list`. When it holds no slices, build the list from the plan's slices in order (`{"id": 1, "title": "..."}`, ids counting up from 1) and call `mcp__luna__slice_init` with `{slices: [...]}`. When it already holds slices (a resumed attempt), keep them and continue from the first slice that is not `committed`.
-2. When tests for the scenarios are listed above they exist already: build to make them pass, and write extra tests only for what they do not pin. Otherwise no test files exist yet for this ticket's new behavior (verifying writes those, after). Use the scenarios above, the plan and the ticket as your guide to what "done" looks like; write the failing test for each slice yourself, in the repo's idiom, before the code.
-3. For each slice in order: call `mcp__luna__slice_set` with `{id, status: "red", note: <the failing output's last lines>}` (the answer carries `check: {verdict, problems}`: on `flag` or `ask` with problems, rewrite the test and set `red` again before any code); write the minimum code to go green; run the slice test, then the full suite; run lint/type-check if configured; call `mcp__luna__slice_set` with `{id, status: "green"}`; commit with a Conventional Commit subject (no body, no attribution); call `mcp__luna__slice_set` with `{id, status: "committed", commit: <sha>, actualLoc: <lines added plus deleted in that commit>}`.
-4. With prior findings, fix each at its source, with a test, in a new commit. Do not amend. A finding that names a rule the text breaks (a word limit, a voice, a style) is the rule, not the line: fix every place in the changed files that breaks it, not only the lines listed.
-5. Escalate and stop on: three red attempts on one test, an ambiguous slice, a new dependency, files outside the plan's touchpoints, a pre-existing failure you cannot tie to your change, lint or type errors in code you did not touch, or a plan that yields wrong behavior. Mark the slice `escalated` with a `note`, then answer `kind: "escalated"` with `summary` (the callout text), `reason`, `options[]` (concrete paths, each a string). How much work is left is never a reason to stop: the machine sized this run's time to the plan's slices, and a committed slice is kept. Go on to the next slice after each commit until every slice is committed; if the time runs out partway, the next run continues from the first slice that is not `committed`.
-6. If a provided test only needs an edit that leaves every assertion and every test case as they are (a path it reads that the change moved, a renamed import or symbol), make it yourself, in its own commit, and list the file in `diffSummary.files` with the reason: the machine checks that no assertion, test case or skip changed and names the edit for the review. Anything else in a provided test that is wrong: change nothing in it. Answer `kind: "test_change"` with `summary` and `request` (which test, why), naming each test file by its repo path (`apps/x/src/app.test.ts`): a person approving the request unlocks exactly the files it names. Each request costs a re-plan and a person's approval, so ask once for all of them: before answering, search the repo for every locked test the change breaks the same way (a mock or import of a procedure, route or module the plan retires or moves) and name each one. A provided test that fails for a reason of its own (it reads git history a CI checkout does not have, a clock, the network, a path on this machine) is wrong: when CI or a prior finding says such a test fails, answer `test_change`; never leave it failing and answer done.
-7. Before answering done, call `mcp__luna__scope_check` with `{diffSummary, outOfMap}`: what the change does, and every file changed outside the plan's touchpoints with its reason. Fix what it flags (one pass, a new commit).
-8. Self-review: read your own diff (`git diff <the commit your branch started from>..HEAD`) as a reviewer would, and write the Diff Summary from it: `diffSummary: {what, why, files: [{path, reason}], flags_added: [], migrations: [], risks_noticed: []}`. One short sentence per field (300 characters at most), no more than 50 files. The machine fills what git knows (which files are in the code map, dependencies added, TODOs) and wins over you on it; a file in the diff you do not list is added with no reason.
-9. On success answer `kind: "done"` with `summary`, `commit` (output of `git rev-parse HEAD`), `slices: {done, total}`, `diffSummary` (the object above) and `outOfMap: [{path, reason}]` (empty when none).
+1. Call `slice_list`.
+   - If the ledger has no slices, make one entry for each slice of the plan, in order: `{"id": 1, "title": "..."}`. Count the ids from 1. Then call `slice_init` with `{slices: [...]}`.
+   - If the prompt has no plan, make one slice for each finding, in order.
+   - If the ledger has slices, keep them. Start at the first slice that is not `committed`.
+   - On a resumed attempt, run `git status` first. Uncommitted changes are the work of the last run. Keep what the next slice needs, and commit it with that slice. Restore the rest.
+2. Build each slice with the steps under "Slice steps".
+3. Go to the next slice after each commit. Stop only when every slice is `committed` or a trigger in your role fires.
+   The work that remains is not a reason to stop. The machine sized the time of this run to the slices of the plan, and it keeps each committed slice. If the time ends, the next run continues from the first slice that is not `committed`.
+4. Correct each finding under "Findings to fix" at its cause. Add a test for it. Make a new commit: do not amend.
+   - A finding of severity `question`, or whose title starts with `Question:`, is context. Answer it in `summary`. Change code only when the answer shows a defect.
+   - A finding whose title says `test_bug` means that the app is right and the test is wrong. Check the scenario against the code. If the code is right, answer `kind: "escalated"` with `escalation: "other"`.
+   - A finding can name a rule that the text breaks: a word limit, a voice or a style. Then correct each place in the changed files that breaks the rule.
+5. Call `scope_check` with `{diffSummary, outOfMap}`, and do what its description says.
+6. Read your diff: `git diff {{context.baseCommit}}..HEAD`. If the base is `(none)`, find the first commit of your branch with `git log --oneline`. Write `diffSummary` from the diff. Then answer.
 
-## Locked tests
-Tests present when your run starts (from a prior verifying attempt, or already in the repo) are locked: every test that was there must still pass, unchanged. You may add cases to an existing test file (and widen its imports); the machine replays the original file against your code and resets your commit if it no longer passes. Never delete, rename, rewrite or weaken an existing test. An edit that keeps every assertion and test case (step 6) is allowed; if a locked test is wrong in any other way, stop and answer `kind: "test_change"` with `request`.
+### Slice steps
+Do these steps for each slice, in order.
+{{> slice-loop}}
+
+Commit rule: {{> commit-rule}}
+
+## Rules
+
+### Locked tests
+{{> locked-tests}}
 {{context.unlockedTests.note}}
 {{context.unlockedTests}}
 
+- Do not change a scenario test. Do not change another file of the commit that added the scenario tests.
+- You can make one kind of edit to a locked test. The edit must keep each assertion and each test case. Examples: a path that the change moved, an import that the change renamed.
+- Make that edit in its own commit. List the file in `diffSummary.files` with the reason. The machine checks that no assertion, test case or skip changed.
+- If a locked test or a scenario test is wrong in another way, change nothing in it. Answer `kind: "test_change"`.
+- A locked test is also wrong when it fails for a reason of its own. Examples: it reads git history, a clock, the network or a path on this machine. If CI or a finding says that such a test fails, answer `kind: "test_change"`. Do not answer `done` while it fails.
+- Each `test_change` needs a new plan and the approval of a person. Ask one time for all the tests. Before you answer, search the repository for each locked test that the change breaks in the same way.
 
-## Rules
-- Escalation ends the stage: there is no one to ask, so an open question is `kind: "escalated"` with your pick in `options[]`.
-- Stay inside the plan's touchpoints. A file or two the slice cannot do without may be changed when declared in `outOfMap` with its reason; an undeclared file outside them fails the stage. A wider diff is an escalation (step 5).
+### Scope
+- You can change one or two files outside the touchpoints of the plan when the slice cannot work without them. Declare each file in `outOfMap` with its reason.
+- Escalate when the slice needs more files than that, or a file in another component.
+- The stage fails when you change a file outside the touchpoints and do not declare it.
 
+### Escalation
+- When a trigger in your role fires, set the slice to `escalated` with a `note`. Then answer `kind: "escalated"`.
+- When the slice is too hard for you, use `escalation: "too_complex"`. The machine then gives the work another run, on a stronger engine when there is one.
+- An open question is also an escalation. Put your choice first in `options[]`.
+
+## Answer
+
+- `kind: "done"`: give `summary`, `commit`, `slices: {done, total}`, `diffSummary` and `outOfMap: [{path, reason}]`. `commit` is the output of `git rev-parse HEAD`. `outOfMap` is empty when you changed no file outside the touchpoints.
+- `diffSummary` is `{what, why, files: [{path, reason}], flags_added: [], migrations: [], risks_noticed: []}`. Write one sentence of 300 characters or fewer in each field. List 50 files or fewer.
+  The machine adds what git knows: the files in the code map, the new dependencies and the TODOs. Its value replaces yours. It adds each changed file that you did not list, with no reason.
+- `kind: "escalated"`: give `summary`, `reason`, `escalation` and `options[]`. Each option is one string that names a concrete path.
+- `kind: "test_change"`: give `summary` and `request`. In `request`, name each test file by its path from the repository root and say why. A person who approves the request unlocks only the files that it names.

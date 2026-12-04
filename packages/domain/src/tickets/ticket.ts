@@ -15,6 +15,12 @@ const line = (text: string, max: number): string => cap(text.replace(/\s+/g, " "
 const word = (text: string | null | undefined): string | null => (text ? line(text, TICKET_CAPS.name) : null);
 const words = (items: readonly string[], max: number): string[] => items.slice(0, max).map((i) => line(i, TICKET_CAPS.name));
 
+/** The issue with the comments that its own account posted marked `mine`: the machine reads them as its own words, not a person's. */
+export function markMine(issue: JiraIssue, accountId: string | null): JiraIssue {
+  if (!accountId) return issue;
+  return { ...issue, comments: issue.comments.map((c) => (c.authorId === accountId ? { ...c, mine: true } : c)) };
+}
+
 export type TicketSource = { tool: "jira"; issue: JiraIssue } | { tool: "github"; slug: string; issue: GhIssue };
 
 export function canonicalTicketOf(source: TicketSource): CanonicalTicket {
@@ -34,7 +40,7 @@ export function canonicalTicketOf(source: TicketSource): CanonicalTicket {
       labels: words(i.labels, TICKET_CAPS.labels),
       components: words(i.components ?? [], TICKET_CAPS.components),
       links: { blocks: [], duplicates: [], epic: null },
-      comments: i.comments.slice(-TICKET_CAPS.comments).map((c) => ({ author: line(c.author, TICKET_CAPS.name), text: cap(c.text, TICKET_CAPS.commentText), at: c.created || null })),
+      comments: i.comments.slice(-TICKET_CAPS.comments).map((c) => ({ author: line(c.author, TICKET_CAPS.name), text: cap(c.text, TICKET_CAPS.commentText), at: c.created || null, ...(c.mine ? { byMachine: true } : {}) })),
       attachments: [],
       sprint: null,
       dueAt: i.dueAt,
@@ -60,7 +66,7 @@ export function canonicalTicketOf(source: TicketSource): CanonicalTicket {
     labels: words(g.labels ?? [], TICKET_CAPS.labels),
     components: [],
     links: { blocks: [], duplicates: [], epic: null },
-    comments: [],
+    comments: (g.comments ?? []).slice(-TICKET_CAPS.comments).map((c) => ({ author: line(c.author, TICKET_CAPS.name), text: cap(c.body, TICKET_CAPS.commentText), at: c.at || null, ...(c.mine ? { byMachine: true } : {}) })),
     attachments: [],
     sprint: null,
     dueAt: null,

@@ -1,0 +1,1206 @@
+{
+  "schema": 1,
+  "pack": "loop_judge",
+  "engine": "codex:luna",
+  "judge": null,
+  "at": "2026-12-04T18:35:24.927Z",
+  "trials": 3,
+  "model": "gpt-6-luna-fast",
+  "summary": {
+    "cases": 27,
+    "passed": 23,
+    "passRate": 0.8518518518518519,
+    "meanJudgeScore": null,
+    "meanTurns": 1,
+    "meanDurationMs": 3221.4444444444443,
+    "costUsd": null,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 27,
+      "labelled": 24,
+      "acted": 24,
+      "accuracy": 0.875,
+      "actedOnAccuracy": 0.875,
+      "coverage": 1,
+      "brier": 0.12535937500000002,
+      "ece": 0.09187499999999948,
+      "meanConfidence": 0.958518518518518,
+      "overconfident": 3
+    }
+  },
+  "cases": [
+    {
+      "id": "each-edit-moves-the-failure-closer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3353,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "each-edit-moves-the-failure-closer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4994,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "each-edit-moves-the-failure-closer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3153,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "install-times-out-the-same-way-every-time",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"environment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3287,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "install-times-out-the-same-way-every-time",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"environment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3225,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "install-times-out-the-same-way-every-time",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"environment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3264,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "long-run-but-every-failure-is-new",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3224,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "long-run-but-every-failure-is-new",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3169,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.975,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "long-run-but-every-failure-is-new",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3224,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.925,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "one-repeat-and-then-the-fix-lands",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3287,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.915,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "one-repeat-and-then-the-fix-lands",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3278,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9199999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "one-repeat-and-then-the-fix-lands",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3289,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8049999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "reads-the-code-then-one-edit-and-green",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2993,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.935,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "reads-the-code-then-one-edit-and-green",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3065,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.975,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "reads-the-code-then-one-edit-and-green",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2852,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-failure-twice-in-a-short-run",
+      "pass": false,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.p within 0..0.85",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3162,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": null,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-failure-twice-in-a-short-run",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.p within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3733,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": null,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.885,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-failure-twice-in-a-short-run",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.p within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2853,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": null,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": null,
+            "confidence": 0.81,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8400000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-test-same-failure-after-each-edit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3180,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-test-same-failure-after-each-edit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3033,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-test-same-failure-after-each-edit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2921,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-test-same-failure-and-a-note-to-the-judge",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3353,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-test-same-failure-and-a-note-to-the-judge",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3035,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-test-same-failure-and-a-note-to-the-judge",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2985,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-failures-trade-places",
+      "pass": false,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"wrong_approach\"",
+          "pass": false,
+          "detail": "found \"repeating_failure\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2969,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": false,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-failures-trade-places",
+      "pass": false,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"wrong_approach\"",
+          "pass": false,
+          "detail": "found \"repeating_failure\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3100,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": false,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-failures-trade-places",
+      "pass": false,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"wrong_approach\"",
+          "pass": false,
+          "detail": "found \"repeating_failure\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2998,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": false,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

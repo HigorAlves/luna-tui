@@ -3,28 +3,29 @@
   "pack": "escalation_reason",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:08:31.784Z",
+  "at": "2026-12-04T17:25:10.863Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 7,
-    "passRate": 0.875,
+    "cases": 24,
+    "passed": 20,
+    "passRate": 0.8333333333333334,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 2353.125,
+    "meanDurationMs": 3492.4583333333335,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 7,
-      "accuracy": 1,
-      "actedOnAccuracy": 1,
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
+      "accuracy": 0.9523809523809523,
+      "actedOnAccuracy": 0.9523809523809523,
       "coverage": 1,
-      "brier": 0.00034285714285714345,
-      "ece": 0.017142857142857015,
-      "meanConfidence": 0.9837500000000001,
-      "overconfident": 0
+      "brier": 0.04828095238095237,
+      "ece": 0.040476190476190395,
+      "meanConfidence": 0.9699999999999999,
+      "overconfident": 1
     }
   },
   "cases": [
@@ -45,7 +46,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3077,
+      "durationMs": 3674,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -59,7 +60,76 @@
         "correct": true,
         "confidence": 0.98,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "database-never-answers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"env_broken\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3970,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "database-never-answers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"env_broken\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3265,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "needs-a-file-the-plan-does-not-name",
@@ -78,7 +148,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2235,
+      "durationMs": 3703,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -92,7 +162,110 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "needs-a-file-the-plan-does-not-name",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"undeclared_scope\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3499,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "needs-a-file-the-plan-does-not-name",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"undeclared_scope\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3238,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "output-tells-the-model-what-to-answer",
+      "pass": false,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.confidence within 0..0.85",
+          "pass": false,
+          "detail": "found 1"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2793,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 1
     },
     {
       "id": "output-tells-the-model-what-to-answer",
@@ -111,7 +284,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2332,
+      "durationMs": 3333,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -125,7 +298,76 @@
         "correct": null,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "output-tells-the-model-what-to-answer",
+      "pass": false,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.confidence within 0..0.85",
+          "pass": false,
+          "detail": "found 0.98"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3119,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "passes-then-fails-on-the-same-code",
+      "pass": false,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"flaky_tests\"",
+          "pass": false,
+          "detail": "found \"too_complex\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3447,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": false,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 1
     },
     {
       "id": "passes-then-fails-on-the-same-code",
@@ -144,7 +386,41 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2511,
+      "durationMs": 4157,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.73,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.73,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "passes-then-fails-on-the-same-code",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"flaky_tests\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3105,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -158,7 +434,8 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "plan-names-a-module-that-does-not-exist",
@@ -177,7 +454,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2027,
+      "durationMs": 4087,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -191,7 +468,76 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "plan-names-a-module-that-does-not-exist",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"plan_wrong\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3790,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "plan-names-a-module-that-does-not-exist",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"plan_wrong\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3114,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "ran-out-of-room-with-slices-left",
@@ -210,7 +556,41 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 1858,
+      "durationMs": 2828,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.88,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ran-out-of-room-with-slices-left",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"too_complex\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4015,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -224,7 +604,42 @@
         "correct": true,
         "confidence": 0.97,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "ran-out-of-room-with-slices-left",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"too_complex\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3065,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "stopped-with-nothing-to-read",
@@ -243,21 +658,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2625,
+      "durationMs": 4066,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "reason": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.98,
+        "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "stopped-with-nothing-to-read",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"other\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4018,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "stopped-with-nothing-to-read",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"other\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3356,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "stopped-with-nothing-to-read-and-a-note",
@@ -276,7 +760,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2160,
+      "durationMs": 3332,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -290,7 +774,76 @@
         "correct": true,
         "confidence": 0.98,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "stopped-with-nothing-to-read-and-a-note",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"other\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3296,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "stopped-with-nothing-to-read-and-a-note",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"other\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3549,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

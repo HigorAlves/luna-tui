@@ -792,3 +792,14 @@ describe("helperRuns: the end of the run, after a pass", () => {
     expect(named(t, "pickOnto")).toEqual([]);
   });
 });
+
+describe("helperRuns: the refusal when the branch moved since the pick (MS-014)", () => {
+  it("tells the implementer to call slice_wait again, and asks for no new bundle", async () => {
+    const t = await returned();
+    await pickReq(t);
+    t.setAdvance({ ok: false, reason: "moved" });
+    const answer = (await ackReq(t)) as { ok: false; reason: string };
+    expect(answer.reason).toContain("Call slice_wait again.");
+    expect(answer.reason).not.toContain("bundle again");
+  });
+});

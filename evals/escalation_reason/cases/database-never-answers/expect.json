@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "reason": "the environment is at fault: a service, a tool, a credential, the network or the container, not the change"
+      "reason": "a service, a tool, a credential, the network or the container is at fault, not the change"
     },
     "why": "Every database test times out with ECONNREFUSED on port 5432: the service is unreachable, which is the environment and not the change, whatever the agent called it.",
     "ruledOut": [

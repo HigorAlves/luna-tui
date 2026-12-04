@@ -6,11 +6,12 @@ import { PACKS } from "@hardness/contracts";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { DECIDE_SYSTEM_PROMPT } from "../../core/render/decide.ts";
 import { DECIDE_APP, EVE_VERSION, GENERATED, type CompileOptions, importPath, usageLimit } from "./compile.ts";
 
 export { DECIDE_APP };
 
-const INSTRUCTIONS = "You answer typed questions about a software ticket for an automated pipeline. Reply only with the JSON object the schema asks for; be calibrated and terse.\n";
+const INSTRUCTIONS = `${DECIDE_SYSTEM_PROMPT}\n`;
 
 /** Every file of the decide app, by path relative to the app: what agentFiles gives an agent, less its tools and skills. */
 export function decideFiles(options: CompileOptions): Record<string, string> {

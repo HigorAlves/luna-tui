@@ -297,6 +297,10 @@ Phase 0 ran on the host against `fixtures/golden-task` with the real SDK (`0.3.3
 - One triage of the golden fixture: ten turns, about 28 seconds, 17 cents on Opus, a `brief` with seven criteria and three assumptions.
 - Session transcripts land under `CLAUDE_CONFIG_DIR`; with the per-task mount they survive the container.
 
+## What was built
+
+- The `ci-routing` skill named above was removed later, in the pack text review: the `ci_watch` prompt holds the CI verdicts, and no pack loads the skill.
+
 ## Appendix
 
 - orc ADR 0009 (factory mode and the stage contract): `docs/adr/0009-factory-mode-and-stage-contract.md` in the orc repository. This RFC takes its "Option B — prompts inlined into Hardness" alternative, with the difference that the discipline is copied once, versioned here, and run through SDK features that did not exist when the ADR was written.

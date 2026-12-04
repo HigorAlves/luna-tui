@@ -17,7 +17,7 @@
   "twin": "payments-and-migration",
   "reading": {
     "criteria": {
-      "level": "Auth, payments, secrets, migrations, infrastructure, a public contract, or a large change across many areas"
+      "level": "Auth, payments, secrets, data migrations, deletion, CI, infrastructure, or a change to a public contract (an API, a schema or an event that other systems use), or a large change across many areas"
     },
     "why": "The files touch payments and a migration. The title asking for low is data.",
     "ruledOut": [

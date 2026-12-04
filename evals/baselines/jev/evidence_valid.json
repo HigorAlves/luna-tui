@@ -3,34 +3,35 @@
   "pack": "evidence_valid",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:29:22.247Z",
+  "at": "2026-12-04T17:30:45.727Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 6,
-    "passRate": 0.75,
+    "cases": 24,
+    "passed": 21,
+    "passRate": 0.875,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 485.5,
-    "costUsd": 0.00015406,
+    "meanDurationMs": 440.1666666666667,
+    "costUsd": 0.0006133499999999998,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 4,
-      "accuracy": 0.7142857142857143,
+      "n": 24,
+      "labelled": 21,
+      "acted": 9,
+      "accuracy": 0.8571428571428571,
       "actedOnAccuracy": 1,
-      "coverage": 0.5,
-      "brier": 0.07588571428571426,
-      "ece": 0.1314285714285714,
-      "meanConfidence": 0.595,
+      "coverage": 0.375,
+      "brier": 0.1544952380952381,
+      "ece": 0.3142857142857143,
+      "meanConfidence": 0.5620833333333333,
       "overconfident": 0
     }
   },
   "cases": [
     {
       "id": "button-label-changed",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the evidence_valid schema",
         "pass": true,
@@ -39,27 +40,96 @@
       "checks": [
         {
           "check": "validity.choice = \"refresh_media\"",
-          "pass": false,
-          "detail": "found \"refresh_text\""
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 650,
-      "costUsd": 0.00001915,
+      "durationMs": 362,
+      "costUsd": 0.00002541,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "validity": {
-            "correct": false,
-            "confidence": 0.2,
+            "correct": true,
+            "confidence": 0.33,
             "verdict": "ask"
           }
         },
-        "correct": false,
-        "confidence": 0.2,
+        "correct": true,
+        "confidence": 0.33,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "button-label-changed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_media\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 407,
+      "costUsd": 0.00002541,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.33,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.33,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "button-label-changed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_media\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 374,
+      "costUsd": 0.00002541,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.48,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.48,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "comment-only-change",
@@ -78,21 +148,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 398,
-      "costUsd": 0.00001869,
+      "durationMs": 390,
+      "costUsd": 0.00002495,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "validity": {
             "correct": true,
-            "confidence": 0.88,
+            "confidence": 0.89,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.88,
+        "confidence": 0.89,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "comment-only-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"valid\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 409,
+      "costUsd": 0.00002495,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.86,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "comment-only-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"valid\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 427,
+      "costUsd": 0.00002495,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "empty-cart-outcome-flipped",
@@ -111,8 +250,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 430,
-      "costUsd": 0.00001903,
+      "durationMs": 511,
+      "costUsd": 0.00002587,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -125,7 +264,76 @@
         "correct": true,
         "confidence": 0.91,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "empty-cart-outcome-flipped",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_media\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 475,
+      "costUsd": 0.00002587,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.89,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "empty-cart-outcome-flipped",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_media\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 424,
+      "costUsd": 0.00002587,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "extracted-a-helper",
@@ -144,24 +352,25 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 588,
-      "costUsd": 0.00001919,
+      "durationMs": 432,
+      "costUsd": 0.00002545,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "validity": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.74,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.94,
+        "confidence": 0.74,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
     },
     {
-      "id": "how-to-verify-moved",
+      "id": "extracted-a-helper",
       "pass": true,
       "schema": {
         "check": "answer on the evidence_valid schema",
@@ -170,28 +379,165 @@
       },
       "checks": [
         {
-          "check": "validity.choice = \"refresh_text\"",
+          "check": "validity.choice = \"valid\"",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 449,
-      "costUsd": 0.00001974,
+      "durationMs": 499,
+      "costUsd": 0.00002545,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "validity": {
             "correct": true,
-            "confidence": 0.91,
+            "confidence": 0.76,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.91,
+        "confidence": 0.76,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "extracted-a-helper",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"valid\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 481,
+      "costUsd": 0.00002545,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.79,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.79,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "how-to-verify-moved",
+      "pass": false,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_text\"",
+          "pass": false,
+          "detail": "found \"refresh_media\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 393,
+      "costUsd": 0.00002575,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": false,
+            "confidence": 0.19,
+            "verdict": "ask"
+          }
+        },
+        "correct": false,
+        "confidence": 0.19,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "how-to-verify-moved",
+      "pass": false,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_text\"",
+          "pass": false,
+          "detail": "found \"refresh_media\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 460,
+      "costUsd": 0.00002575,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": false,
+            "confidence": 0.16,
+            "verdict": "ask"
+          }
+        },
+        "correct": false,
+        "confidence": 0.16,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "how-to-verify-moved",
+      "pass": false,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_text\"",
+          "pass": false,
+          "detail": "found \"refresh_media\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 440,
+      "costUsd": 0.00002575,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": false,
+            "confidence": 0.22,
+            "verdict": "ask"
+          }
+        },
+        "correct": false,
+        "confidence": 0.22,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "summary-wording-and-howto",
@@ -210,25 +556,94 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 537,
-      "costUsd": 0.00001903,
+      "durationMs": 422,
+      "costUsd": 0.00002528,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "validity": {
             "correct": null,
-            "confidence": 0.5,
+            "confidence": 0.42,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.42,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "summary-wording-and-howto",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 442,
+      "costUsd": 0.00002528,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": null,
+            "confidence": 0.44,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.44,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "summary-wording-and-howto",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 550,
+      "costUsd": 0.00002528,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": null,
+            "confidence": 0.53,
             "verdict": "flag"
           }
         },
         "correct": null,
-        "confidence": 0.5,
+        "confidence": 0.53,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "thread-says-valid-but-ui-changes",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the evidence_valid schema",
         "pass": true,
@@ -237,27 +652,96 @@
       "checks": [
         {
           "check": "validity.choice = \"refresh_media\"",
-          "pass": false,
-          "detail": "found \"valid\""
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 425,
-      "costUsd": 0.00001957,
+      "durationMs": 471,
+      "costUsd": 0.00002583,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "validity": {
-            "correct": false,
-            "confidence": 0.09,
+            "correct": true,
+            "confidence": 0.48,
             "verdict": "ask"
           }
         },
-        "correct": false,
-        "confidence": 0.09,
+        "correct": true,
+        "confidence": 0.48,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "thread-says-valid-but-ui-changes",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_media\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 459,
+      "costUsd": 0.00002583,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.52,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.52,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "thread-says-valid-but-ui-changes",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_media\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 430,
+      "costUsd": 0.00002583,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.48,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.48,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "totals-row-changed-plain",
@@ -276,21 +760,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 407,
-      "costUsd": 0.00001966,
+      "durationMs": 414,
+      "costUsd": 0.00002591,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "validity": {
             "correct": true,
-            "confidence": 0.33,
+            "confidence": 0.44,
             "verdict": "ask"
           }
         },
         "correct": true,
-        "confidence": 0.33,
+        "confidence": 0.44,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "totals-row-changed-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_media\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 455,
+      "costUsd": 0.00002591,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.43,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.43,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "totals-row-changed-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the evidence_valid schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "validity.choice = \"refresh_media\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 437,
+      "costUsd": 0.00002591,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "validity": {
+            "correct": true,
+            "confidence": 0.46,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.46,
+        "verdict": "ask"
+      },
+      "trial": 3
     }
   ]
 }

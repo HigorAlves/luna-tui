@@ -87,7 +87,7 @@ describe("createSlackTriager", () => {
     expect(input).toMatchObject({ pack: "slack_triage", stage: "slack_triage", engine: "claude:haiku", task: { id: "slack-triage", branch: "" }, plan: null, limits: { maxTurns: 3, timeoutMs: 180_000 } });
     const slack = input.context.slack!;
     expect(slack.me).toEqual({ id: "U1", name: "higor" });
-    expect(slack.watches).toEqual([{ label: "@platform-team", kind: "usergroup" }]);
+    expect(slack.watches).toEqual([{ label: "@platform-team", kind: "usergroup", key: expect.stringMatching(/^usergroup:/) }]);
     expect(slack.rules).toContain("## VIPs (at least P1)\n- @cto");
     expect(slack.rules).toContain("## Notes\nShort replies.");
     expect(slack.rules).toContain("- @bot: lowered (2)");

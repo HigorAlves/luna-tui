@@ -159,6 +159,34 @@ describe("triage's record", () => {
   });
 });
 
+describe("triage's criteria (FI-001)", () => {
+  const refined = ["A bad password shows `Wrong password` under the field", "Five failed tries lock the account for 15 minutes"];
+
+  it("replace the ticket's when triage sends the card to the plan stage, which reads them as task.criteria", async () => {
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", criteria: refined } });
+    const seen: string[][] = [];
+    const runner = (stage: TaskState): StageRunner =>
+      stage === "test_design" ? async (context) => (seen.push([...context.task.criteria]), stubs.runnerFor(stage)(context)) : stubs.runnerFor(stage);
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    const task = await newTask();
+    expect((await pipeline.start(task.id)).state).toBe("awaiting_approval");
+    expect((await pipeline.get(task.id)).criteria).toEqual(refined);
+    expect(seen).toEqual([refined]);
+  });
+
+  it("leave the ticket's alone on an empty list and on a reply", async () => {
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", criteria: [] } });
+    const empty = await newTask();
+    await pipeline.start(empty.id);
+    expect((await pipeline.get(empty.id)).criteria).toEqual(["Bad password shows an error"]);
+
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "conversation", reply: "It already does that.", criteria: refined } });
+    const reply = await newTask();
+    expect((await pipeline.start(reply.id)).state).toBe("awaiting_approval");
+    expect((await pipeline.get(reply.id)).criteria).toEqual(["Bad password shows an error"]);
+  });
+});
+
 describe("the plan gate", () => {
   const slices = [{ title: "guard j", est_loc: 12, touchpoints: ["board/src/keys.rs"], acceptance: ["no panic"] }];
   const cases = [{ title: "j on empty", criterion: "no panic", approach: "cargo test keys::empty" }];
@@ -289,7 +317,7 @@ describe("a plan found wrong comes back to the planner with its evidence", () =>
     await new PgTaskStore(db).updateTask(task.id, { record: { goal: "g" } as never });
     await p.decide(task.id, "approved");
     expect(seen.length).toBe(2);
-    expect(seen[1]).toMatchObject({ raised_by: "entry_contract", reason: expect.stringMatching(/scenario for criterion C1.*code map/) });
+    expect(seen[1]).toMatchObject({ raised_by: "the machine's check before the build", reason: expect.stringMatching(/scenario for criterion C1.*code map/) });
     expect((await p.events(task.id)).filter((e) => e.kind === "build.entry_contract")).toHaveLength(1);
     expect((await p.get(task.id)).state).toBe("awaiting_approval");
     await p.decide(task.id, "approved");
@@ -351,6 +379,18 @@ describe("why Build escalated is a typed decision", () => {
     expect(await lastMove(low, await approvedCard(low))).toMatchObject({ escalation: "other" });
     const none = build(null, async () => agentStop("flaky_tests"));
     expect(await lastMove(none, await approvedCard(none))).toMatchObject({ escalation: "flaky_tests" });
+  });
+
+  it("does not give the judge the machine's own spent-budget sentence as the agent's words", async () => {
+    const asked: Array<{ escalation: { agentWord?: string; facts: unknown } }> = [];
+    const events = spentLedger("red");
+    const p = build(async (_pack, check) => (asked.push(check as never), choice("too_complex", 0.9)), async () => ({ outcome: "fail" as const, events }));
+    await approvedCard(p);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const check of asked) {
+      expect(check.escalation).not.toHaveProperty("agentWord");
+      expect(JSON.stringify(check.escalation.facts)).toMatch(/budget/i);
+    }
   });
 
   it("ends a spent budget at a person as the typed kind budget, whatever the decision called it, with no more runs", async () => {
@@ -1309,7 +1349,7 @@ describe("the triage record: a correction and its ground truth", () => {
     await p.start(task.id);
     const row = await p.get(task.id);
     expect(row.state).toBe("awaiting_approval");
-    expect(row.record?.qa).toEqual([{ question: expect.stringContaining("bug or a feature"), answer: "bug", by: "council", field: "kind", evidence: ["src/a.ts:1"] }]);
+    expect(row.record?.qa).toEqual([{ question: expect.stringContaining("What kind of work is this"), answer: "bug", by: "council", field: "kind", evidence: ["src/a.ts:1"] }]);
     expect(learned).toEqual([]);
   });
 
@@ -2899,6 +2939,18 @@ describe("the token economy around a stage", () => {
     expect(asked[0]![1].escalation.facts).toContain("the loop guard stopped the run: the same test fails after each edit after 31 calls");
   });
 
+  it("hands the decision a spent budget the tests step or the parallel build flagged as the machine's fact, never as the agent's own words (MA-003)", async () => {
+    const asked: Array<[string, Record<string, any>]> = [];
+    const spent = { outcome: "escalated" as const, detail: { escalation: "other", reason: "Build's budget is spent: the card has no minutes left for the next run; a person decides", budgetSpent: true } };
+    const p = build(noEconomy(), async () => spent, async (pack: string, check: Record<string, any>) => (asked.push([pack, check]), { reason: { choice: "other", confidence: 0.9 } }));
+    const id = await approvedCard(p);
+    expect((await p.get(id)).state).toBe("escalated");
+    const escalation = asked.find(([pack]) => pack === "escalation_reason")![1].escalation;
+    expect(escalation.agentReason ?? null).toBeNull();
+    expect(escalation.agentWord ?? "").not.toContain("budget is spent");
+    expect(escalation.facts).toContain("Build's budget is spent: the card has no minutes left for the next run");
+  });
+
   it("escalates a run the watch ended for want of progress with no retry and no decision to ask, and the gate carries the contract's fields and the machine's suggestion", async () => {
     const stalled = { outcome: "fail" as const, detail: { error: `${NO_PROGRESS}: nothing turned red, green or committed in 45 minutes of work`, noProgress: true, options: ["run Build again, and take another way to it"], fault: "unknown", failing: "FAIL cart.test.ts", tried: ["12 tool calls and 3 edits, none of them new progress"] } };
     const asked: string[] = [];
@@ -2966,6 +3018,11 @@ describe("the token economy around a stage", () => {
       const events = await p.events(id);
       expect(events.some((e) => e.kind === "transition" && e.payload.to === "test_design" && e.payload.outcome === "test_change")).toBe(true);
       expect(events.find((e) => e.kind === "build.test_change_request")?.payload).toMatchObject({ files: ["web/cart.test.ts"], request: expect.stringContaining("web/cart.test.ts") });
+      // The planner reads that the loop guard raised it, not the implementer, and that the code can be the wrong part.
+      const replan = await (p as unknown as { replanEvidence(id: string): Promise<{ raised_by: string; reason: string } | null> }).replanEvidence(id);
+      expect(replan).toMatchObject({ raised_by: "loop guard (implementing)", reason: expect.stringContaining("The loop guard stopped the run") });
+      expect(replan?.reason).toContain("The tests or the code can be wrong.");
+      expect(replan?.reason).not.toContain("The implementer asks");
     });
 
     it("takes the too-complex path, as a fact with the evidence, when the repeated failure is not in locked tests", async () => {
@@ -4814,7 +4871,7 @@ describe("ingested stage output", () => {
   });
 
   it("posts the questions the machine built from the signals by itself, once, and refuses one that carries a token", async () => {
-    const built = [{ question: "Is this a bug or a feature? The model read it as a bug, 0.62", recommended: "bug" }];
+    const built = [{ question: "Is this a bug or a feature? The triage signals read it as a bug, 0.62", recommended: "bug" }];
     stubs.plan("triage", { outcome: "needs_input", needsInput: built, detail: { summary: "s", questionsBy: "machine" } });
     const task = await newTask();
     await pipeline.start(task.id);

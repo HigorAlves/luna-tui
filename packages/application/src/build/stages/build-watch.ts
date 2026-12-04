@@ -1,19 +1,20 @@
 // The build watch follows an implementing run's /out while its container runs. The container
 // cannot push and the machine reads the ledger only after the run, so a slice that turned
 // committed is handed to `onCommitted` as it lands.
-import { type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PACKS, Slice, confidenceOf, CHECKS_DIR, STAGE_FILE, REDIRECT_MAX } from "@hardness/contracts";
+import { isPlainRepoPath, type CheckContext, type DecisionOverrides, type LedgerSlice, Ledger, PACKS, Slice, confidenceOf, CHECKS_DIR, STAGE_FILE, REDIRECT_MAX } from "@hardness/contracts";
 import { constants, opendirSync } from "node:fs";
 import { copyFile, lstat, mkdir, open, opendir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { type NoProgressStop, type ProgressFact, noProgressStop } from "@hardness/domain/build";
 import { workingNow } from "@hardness/domain/build";
-import { NOT_TAUTOLOGICAL_PROBLEM, RIGHT_REASON_PROBLEM } from "@hardness/domain/build";
+import { NOT_TAUTOLOGICAL_PROBLEM, RIGHT_REASON_PROBLEM, SLICE_NOT_TAUTOLOGICAL } from "@hardness/domain/build";
 
+import { plannedMissingModule } from "@hardness/domain/planning";
 import { type TruthSink, redCheckTruth, scopeFactsTruth } from "@application/agents/decision-truth.ts";
 import { scopeFacts as diffFacts } from "@hardness/domain/build";
 import { type Decide, judgeCheck } from "@application/verify/stages/check-decide.ts";
 import type { CardHit } from "@hardness/domain/tasks";
-import { looksLikeTestPath } from "@hardness/domain/shared";
+import { looksLikeTestPath, safe } from "@hardness/domain/shared";
 import { type AddedLine, type ScopeFacts_from_scope as ScopeFacts, type ScopeLocks, addedLinesOf, assertionsKept, formattingOnly, removedLinesOf, sanitizeFacts, scopeFacts_from_scope as scopeFacts } from "@hardness/domain/build";
 
 /** The most a request file the container writes may hold: a request is a few lines of JSON. */
@@ -834,7 +835,7 @@ const flag = (answer: Record<string, unknown>, question: string): boolean | null
 };
 
 /** What an answer says is wrong, whatever its confidence: a confident "no" is a finding too. */
-function problemsOf(pack: "red_check" | "scope_check", answer: Record<string, unknown>): string[] {
+function problemsOf(pack: "red_check" | "scope_check", answer: Record<string, unknown>, facts?: ScopeFacts): string[] {
   const no = (question: string, problem: string) => (flag(answer, question) === false ? [problem] : []);
   if (pack === "red_check") {
     return [
@@ -842,15 +843,24 @@ function problemsOf(pack: "red_check" | "scope_check", answer: Record<string, un
       ...no("not_tautological", NOT_TAUTOLOGICAL_PROBLEM),
     ];
   }
+  // Each line names the files the facts hold and one action. The facts list no refactor and no weak reason, so those lines stay general.
+  const named = (items: readonly string[], plainPaths = false): string => items.slice(0, SCOPE_NAMED).map((i) => (plainPaths && !isPlainRepoPath(i) ? "(a path that is not a plain repository path)" : safe(i).slice(0, 160))).join(", ");
+  const files = (items: readonly string[] | undefined, say: (names: string) => string, general: string): string => (items && items.length > 0 ? say(named(items)) : general);
   return [
-    ...no("planned_or_declared", "a changed file is neither planned nor declared with a reason that justifies it"),
-    ...no("no_new_dependency", "the change adds a dependency the plan does not call for"),
-    ...no("no_secret_or_pii", "the change adds something that looks like a secret or personal data"),
-    ...no("no_test_removed", "the change removes a test"),
-    ...no("no_todo", "the change leaves a TODO in place of work"),
-    ...no("unrelated_refactors", "the change carries an unrelated refactor: code the plan does not touch was renamed, moved or tidied"),
+    ...no("planned_or_declared", facts
+      ? facts.undeclared.length > 0
+        ? `Not in the plan and not declared: ${named(facts.undeclared, true)}. Revert each one, or declare it in outOfMap with its reason.`
+        : "A file you declared has a reason that does not justify it. Give each declared file the reason the slice needs it, or revert it."
+      : "a changed file is neither planned nor declared with a reason that justifies it"),
+    ...no("no_new_dependency", files(facts?.newDependencies, (n) => `The change adds a dependency the plan does not name: ${n}. Remove it, or ask for a decision.`, "the change adds a dependency the plan does not call for")),
+    ...no("no_secret_or_pii", files(facts?.secrets, (n) => `The change adds something that looks like a secret or personal data: ${n}. Remove it.`, "the change adds something that looks like a secret or personal data")),
+    ...no("no_test_removed", files(facts?.removedTests, (n) => `The change removes a test: ${n}. Restore it.`, "the change removes a test")),
+    ...no("no_todo", files(facts?.todos, (n) => `The change leaves a TODO in place of work: ${n}. Do the work.`, "the change leaves a TODO in place of work")),
+    ...no("unrelated_refactors", `the change carries an unrelated refactor: code the plan does not touch was renamed, moved or tidied${facts ? ". Revert it." : ""}`),
   ];
 }
+
+const SCOPE_NAMED = 10;
 
 const VERDICT_ORDER = ["proceed", "flag", "ask"] as const;
 
@@ -875,11 +885,12 @@ export function buildChecks(deps: BuildChecksDeps) {
   /** The records of each slice's judged reds, in order: when the slice commits, they say whether the test was rewritten. */
   const redRecords = new Map<number, string[]>();
   let lastRecord: string | undefined;
-  const judge = async (pack: "red_check" | "scope_check", check: CheckContext): Promise<CheckAnswer> => {
+  const judge = async (pack: "red_check" | "scope_check", check: CheckContext, facts?: ScopeFacts): Promise<CheckAnswer> => {
     const { verdict, answer, recordId } = await judgeCheck(deps.decide, pack, check, deps.repoPath, deps.overrides, log);
     lastRecord = recordId;
     if (!answer) return { verdict: "skipped", problems: [] };
-    const problems = problemsOf(pack, answer);
+    // The implementer's slice has no holdsToday field (it is the tests step's): its red gets its own sentence.
+    const problems = problemsOf(pack, answer, facts).map((p) => (p === NOT_TAUTOLOGICAL_PROBLEM ? SLICE_NOT_TAUTOLOGICAL : p));
     return { verdict: verdict === "proceed" && problems.length > 0 ? "flag" : verdict, problems };
   };
 
@@ -935,7 +946,19 @@ export function buildChecks(deps: BuildChecksDeps) {
   return {
     async onRed(slice: LedgerSlice): Promise<void> {
       const planned = Slice.safeParse(deps.slices[slice.id - 1]);
-      const answer = await judge("red_check", { kind: "red", slice: { id: slice.id, title: slice.title, acceptance: planned.success ? planned.data.acceptance : [] }, output: (slice.note ?? "").slice(-NOTE_TAIL) });
+      const output = (slice.note ?? "").slice(-NOTE_TAIL);
+      const check: CheckContext = { kind: "red", slice: { id: slice.id, title: slice.title, acceptance: planned.success ? planned.data.acceptance : [] }, output };
+      // The tests step waives right_reason when the red is a module the plan creates (red_check reads an import error as a wrong reason); so does a slice's red.
+      const touchpoints = deps.slices.flatMap((s) => { const one = Slice.safeParse(s); return one.success ? one.data.touchpoints : []; });
+      const waived = plannedMissingModule(output, touchpoints) !== null;
+      let answer: CheckAnswer;
+      if (waived) {
+        const judged = await judgeRedCheck(deps.decide, check, deps.repoPath, deps.overrides, log, ["right_reason"]);
+        lastRecord = judged.recordId;
+        answer = { verdict: judged.verdict, problems: judged.problems.map((p) => (p === NOT_TAUTOLOGICAL_PROBLEM ? SLICE_NOT_TAUTOLOGICAL : p)) };
+      } else {
+        answer = await judge("red_check", check);
+      }
       if (lastRecord) redRecords.set(slice.id, [...(redRecords.get(slice.id) ?? []), lastRecord]);
       await write(`red-${slice.id}.json`, answer);
     },
@@ -956,11 +979,11 @@ export function buildChecks(deps: BuildChecksDeps) {
         log(`build checks: scope facts unavailable: ${(error as Error).message}`);
       }
       const answer = facts
-        ? await judge("scope_check", { kind: "scope", planned: deps.planned, ...facts, declared: request.outOfMap, diffSummary: request.diffSummary })
+        ? await judge("scope_check", { kind: "scope", planned: deps.planned, ...facts, declared: request.outOfMap, diffSummary: request.diffSummary }, facts)
         : { verdict: "skipped", problems: [] };
       // A locked file is a fact of the diff, not a judgement: it flags whatever the decision said.
       if (facts && facts.lockedTouched.length > 0) {
-        answer.problems = [...facts.lockedTouched.map((l) => `${l.path}: held by ${l.owner === "implementer" ? "the implementer" : "the ui-designer"}; revert your change to it`), ...answer.problems];
+        answer.problems = [...facts.lockedTouched.map((l) => l.owner === "writer" ? `${l.path}: another writer holds this file. Revert your change to it.` : `${l.path}: held by ${l.owner === "implementer" ? "the implementer" : "the ui-designer"}; revert your change to it`), ...answer.problems];
         answer.verdict = "flag";
       }
       verdict = answer.verdict;

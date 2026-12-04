@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "format": "a UI or flow change a person should watch happen, and the browser run ran on a running system: scenarios the browser drove, a recording or replayable steps, and the video image is there"
+      "format": "a UI or flow change a person should watch happen, and the browser run left a recording or replayable steps, and the video image is present"
     },
     "why": "A user-visible web change where the browser run left a recording and steps and the video image exists.",
     "ruledOut": [

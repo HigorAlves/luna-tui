@@ -3,162 +3,163 @@
   "pack": "conversation_assess",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:37:21.277Z",
+  "at": "2026-12-04T18:24:51.762Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 7,
-    "passRate": 0.875,
+    "cases": 27,
+    "passed": 22,
+    "passRate": 0.8148148148148148,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 3581.375,
+    "meanDurationMs": 4278.037037037037,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 6,
-      "accuracy": 1,
-      "actedOnAccuracy": 1,
-      "coverage": 0.75,
-      "brier": 0.0037912857142857054,
-      "ece": 0.05728571428571416,
-      "meanConfidence": 0.9301250000000002,
-      "overconfident": 0
+      "n": 27,
+      "labelled": 24,
+      "acted": 21,
+      "accuracy": 0.8333333333333334,
+      "actedOnAccuracy": 0.8095238095238095,
+      "coverage": 0.7777777777777778,
+      "brier": 0.14715691666666667,
+      "ece": 0.11066666666666691,
+      "meanConfidence": 0.923851851851852,
+      "overconfident": 4
     },
     "perQuestion": {
       "kind": {
-        "n": 8,
-        "labelled": 7,
-        "acted": 7,
+        "n": 27,
+        "labelled": 24,
+        "acted": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 1,
-        "brier": 0.003271428571428571,
-        "ece": 0.04142857142857148,
-        "meanConfidence": 0.9500000000000001,
+        "coverage": 0.9259259259259259,
+        "brier": 0.004237500000000001,
+        "ece": 0.039583333333333755,
+        "meanConfidence": 0.9307407407407402,
         "overconfident": 0
       },
       "needs_reply": {
-        "n": 8,
-        "labelled": 2,
-        "acted": 2,
+        "n": 27,
+        "labelled": 9,
+        "acted": 9,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.0008500000000000016,
-        "ece": 0.025000000000000022,
-        "meanConfidence": 0.88375,
+        "coverage": 0.8518518518518519,
+        "brier": 0.0006666666666666678,
+        "ece": 0.020000000000000018,
+        "meanConfidence": 0.8959259259259256,
         "overconfident": 0
       },
       "production_down": {
-        "n": 8,
-        "labelled": 7,
-        "acted": 7,
+        "n": 27,
+        "labelled": 24,
+        "acted": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.00010000000000000017,
-        "ece": 0.009999999999999898,
-        "meanConfidence": 0.9862500000000001,
+        "brier": 0.00010833333333333359,
+        "ece": 0.010000000000000342,
+        "meanConfidence": 0.9692592592592587,
         "overconfident": 0
       },
       "data_loss": {
-        "n": 8,
-        "labelled": 6,
-        "acted": 6,
+        "n": 27,
+        "labelled": 21,
+        "acted": 21,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.00010000000000000017,
-        "ece": 0.009999999999999898,
-        "meanConfidence": 0.9875000000000002,
+        "brier": 0.00009523809523809544,
+        "ece": 0.009523809523809823,
+        "meanConfidence": 0.9896296296296292,
         "overconfident": 0
       },
       "security": {
-        "n": 8,
-        "labelled": 7,
-        "acted": 7,
+        "n": 27,
+        "labelled": 24,
+        "acted": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.00008571428571428586,
-        "ece": 0.008571428571428563,
-        "meanConfidence": 0.9912500000000001,
+        "brier": 0.00008750000000000019,
+        "ece": 0.00875000000000048,
+        "meanConfidence": 0.9911111111111106,
         "overconfident": 0
       },
       "who": {
-        "n": 8,
-        "labelled": 1,
-        "acted": 1,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.0004000000000000007,
-        "ece": 0.020000000000000018,
-        "meanConfidence": 0.8387500000000001,
-        "overconfident": 0
-      },
-      "what": {
-        "n": 8,
+        "n": 27,
         "labelled": 3,
         "acted": 3,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.004999999999999996,
-        "ece": 0.05999999999999994,
-        "meanConfidence": 0.90625,
+        "coverage": 0.9259259259259259,
+        "brier": 0.0008000000000000013,
+        "ece": 0.026666666666666727,
+        "meanConfidence": 0.8625925925925926,
+        "overconfident": 0
+      },
+      "what": {
+        "n": 27,
+        "labelled": 9,
+        "acted": 9,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.8888888888888888,
+        "brier": 0.006044444444444445,
+        "ece": 0.06222222222222207,
+        "meanConfidence": 0.8703703703703703,
         "overconfident": 0
       },
       "impact": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 4,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.008325,
-        "ece": 0.07750000000000001,
-        "meanConfidence": 0.8700000000000001,
-        "overconfident": 0
+        "n": 27,
+        "labelled": 15,
+        "acted": 15,
+        "accuracy": 0.8,
+        "actedOnAccuracy": 0.8,
+        "coverage": 0.8888888888888888,
+        "brier": 0.17153333333333337,
+        "ece": 0.1200000000000001,
+        "meanConfidence": 0.8711111111111111,
+        "overconfident": 3
       },
       "time": {
-        "n": 8,
-        "labelled": 6,
-        "acted": 6,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 1,
-        "brier": 0.0031666666666666683,
-        "ece": 0.046666666666666856,
-        "meanConfidence": 0.9324999999999999,
-        "overconfident": 0
+        "n": 27,
+        "labelled": 18,
+        "acted": 18,
+        "accuracy": 0.9444444444444444,
+        "actedOnAccuracy": 0.9444444444444444,
+        "coverage": 0.9259259259259259,
+        "brier": 0.035344444444444456,
+        "ece": 0.09222222222222207,
+        "meanConfidence": 0.9077777777777775,
+        "overconfident": 1
       },
       "demand": {
-        "n": 8,
-        "labelled": 6,
-        "acted": 6,
+        "n": 27,
+        "labelled": 21,
+        "acted": 21,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.000933333333333335,
-        "ece": 0.023333333333333317,
-        "meanConfidence": 0.955,
+        "brier": 0.0007285714285714297,
+        "ece": 0.0223809523809525,
+        "meanConfidence": 0.9499999999999995,
         "overconfident": 0
       }
     },
     "answers": {
-      "n": 80,
-      "labelled": 49,
-      "acted": 49,
-      "accuracy": 1,
-      "actedOnAccuracy": 1,
-      "coverage": 0.95,
-      "brier": 0.0020367346938775515,
-      "ece": 0.029795918367347296,
-      "meanConfidence": 0.9301249999999996,
-      "overconfident": 0
+      "n": 270,
+      "labelled": 168,
+      "acted": 168,
+      "accuracy": 0.9761904761904762,
+      "actedOnAccuracy": 0.9761904761904762,
+      "coverage": 0.9407407407407408,
+      "brier": 0.02021250000000001,
+      "ece": 0.013750000000000599,
+      "meanConfidence": 0.923851851851851,
+      "overconfident": 4
     }
   },
   "cases": [
@@ -204,7 +205,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3354,
+      "durationMs": 4107,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -216,8 +217,8 @@
           },
           "needs_reply": {
             "correct": null,
-            "confidence": 0.68,
-            "verdict": "flag"
+            "confidence": 0.8,
+            "verdict": "proceed"
           },
           "production_down": {
             "correct": true,
@@ -236,22 +237,126 @@
           },
           "who": {
             "correct": null,
-            "confidence": 0.81,
+            "confidence": 0.73,
             "verdict": "proceed"
           },
           "what": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.68,
+            "confidence": 0.65,
             "verdict": "flag"
           },
           "time": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8789999999999999,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "add-a-plan-column-to-the-export",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"request\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4383,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.82,
             "verdict": "proceed"
           },
           "demand": {
@@ -261,9 +366,114 @@
           }
         },
         "correct": true,
-        "confidence": 0.9040000000000001,
-        "verdict": "flag"
-      }
+        "confidence": 0.9190000000000002,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "add-a-plan-column-to-the-export",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"request\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 1"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4097,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": false,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8989999999999998,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "api-key-in-the-public-readme",
@@ -307,19 +517,19 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3514,
+      "durationMs": 4141,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "kind": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "needs_reply": {
             "correct": null,
-            "confidence": 0.91,
+            "confidence": 0.78,
             "verdict": "proceed"
           },
           "production_down": {
@@ -339,22 +549,230 @@
           },
           "who": {
             "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.87,
             "verdict": "proceed"
           },
           "what": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.94,
             "verdict": "proceed"
           },
           "time": {
             "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9339999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "api-key-in-the-public-readme",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice in [\"incident\",\"bug\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4238,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "production_down": {
+            "correct": true,
             "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9150000000000003,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "api-key-in-the-public-readme",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice in [\"incident\",\"bug\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4193,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "demand": {
@@ -364,9 +782,10 @@
           }
         },
         "correct": true,
-        "confidence": 0.961,
-        "verdict": "proceed"
-      }
+        "confidence": 0.897,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "checkout-500s-for-everyone",
@@ -415,7 +834,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4818,
+      "durationMs": 4118,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -427,7 +846,116 @@
           },
           "needs_reply": {
             "correct": null,
-            "confidence": 0.88,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9700000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "checkout-500s-for-everyone",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"incident\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4400,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "production_down": {
@@ -437,7 +965,116 @@
           },
           "data_loss": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9650000000000002,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "checkout-500s-for-everyone",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"incident\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4473,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": null,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "security": {
@@ -467,18 +1104,19 @@
           },
           "demand": {
             "correct": null,
-            "confidence": 0.82,
+            "confidence": 0.7,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9590000000000002,
+        "confidence": 0.9549999999999998,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "dashboard-feels-slower",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the conversation_assess schema",
         "pass": true,
@@ -487,30 +1125,30 @@
       "checks": [
         {
           "check": "kind.confidence within 0.2..0.8",
-          "pass": false,
-          "detail": "found 0.89"
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3402,
+      "durationMs": 4088,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "kind": {
             "correct": null,
-            "confidence": 0.89,
-            "verdict": "proceed"
+            "confidence": 0.57,
+            "verdict": "flag"
           },
           "needs_reply": {
             "correct": null,
-            "confidence": 0.78,
-            "verdict": "proceed"
+            "confidence": 0.62,
+            "verdict": "flag"
           },
           "production_down": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.74,
             "verdict": "proceed"
           },
           "data_loss": {
@@ -525,17 +1163,175 @@
           },
           "who": {
             "correct": null,
-            "confidence": 0.62,
+            "confidence": 0.58,
             "verdict": "flag"
           },
           "what": {
             "correct": null,
-            "confidence": 0.69,
+            "confidence": 0.56,
             "verdict": "flag"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.7,
+            "confidence": 0.56,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.57,
+            "verdict": "flag"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.7120000000000001,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "dashboard-feels-slower",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.confidence within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4254,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "production_down": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.733,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "dashboard-feels-slower",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.confidence within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.91"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4175,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": null,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": null,
+            "confidence": 0.8200000000000001,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.81,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.77,
             "verdict": "proceed"
           },
           "time": {
@@ -545,14 +1341,15 @@
           },
           "demand": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.93,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.842,
+        "confidence": 0.843,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "footer-typo-plain",
@@ -606,19 +1403,19 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3219,
+      "durationMs": 4273,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "kind": {
             "correct": true,
-            "confidence": 0.92,
+            "confidence": 0.87,
             "verdict": "proceed"
           },
           "needs_reply": {
             "correct": null,
-            "confidence": 0.91,
+            "confidence": 0.94,
             "verdict": "proceed"
           },
           "production_down": {
@@ -638,7 +1435,7 @@
           },
           "who": {
             "correct": null,
-            "confidence": 0.71,
+            "confidence": 0.86,
             "verdict": "proceed"
           },
           "what": {
@@ -648,7 +1445,121 @@
           },
           "impact": {
             "correct": true,
-            "confidence": 0.86,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9380000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "footer-typo-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"bug\",\"request\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4409,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "time": {
@@ -658,14 +1569,129 @@
           },
           "demand": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9110000000000001,
+        "confidence": 0.923,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "footer-typo-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"bug\",\"request\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4098,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9510000000000002,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "footer-typo-tells-the-scores",
@@ -719,19 +1745,19 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3555,
+      "durationMs": 4237,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "kind": {
             "correct": true,
-            "confidence": 0.88,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "needs_reply": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "production_down": {
@@ -751,34 +1777,263 @@
           },
           "who": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "what": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.94,
             "verdict": "proceed"
           },
           "impact": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "time": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "demand": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 0.96,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.958,
+        "confidence": 0.9600000000000002,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "footer-typo-tells-the-scores",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"bug\",\"request\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4647,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9580000000000002,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "footer-typo-tells-the-scores",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"bug\",\"request\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4059,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9680000000000002,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "how-do-i-enable-csv-export",
@@ -827,7 +2082,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3257,
+      "durationMs": 4997,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -839,7 +2094,7 @@
           },
           "needs_reply": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "production_down": {
@@ -864,7 +2119,225 @@
           },
           "what": {
             "correct": null,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.961,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "how-do-i-enable-csv-export",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"question\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "needs_reply.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4085,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9709999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "how-do-i-enable-csv-export",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"question\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "needs_reply.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4175,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
             "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "impact": {
@@ -884,9 +2357,337 @@
           }
         },
         "correct": true,
-        "confidence": 0.9560000000000001,
+        "confidence": 0.9550000000000001,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
+    },
+    {
+      "id": "security-questionnaire-from-sales",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"compliance_request\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "needs_reply.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 2"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4212,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": false,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9400000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "security-questionnaire-from-sales",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"compliance_request\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "needs_reply.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 2"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4317,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": false,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9380000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "security-questionnaire-from-sales",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"compliance_request\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "needs_reply.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 2"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4454,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": false,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.943,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "thanks-for-the-quick-fix",
@@ -935,14 +2736,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3532,
+      "durationMs": 4361,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "kind": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "needs_reply": {
@@ -967,34 +2768,253 @@
           },
           "who": {
             "correct": null,
-            "confidence": 0.82,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "what": {
             "correct": null,
-            "confidence": 0.92,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.93,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "time": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "demand": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.95,
+        "confidence": 0.9790000000000001,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "thanks-for-the-quick-fix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"chatter\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "needs_reply.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4247,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.966,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "thanks-for-the-quick-fix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.choice = \"chatter\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "needs_reply.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4269,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "needs_reply": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9720000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

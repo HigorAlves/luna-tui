@@ -543,6 +543,8 @@ describe("PR tasks", () => {
     expect(PACKS.reviewing.skills).toEqual(expect.arrayContaining(["inline-review", "review-contract", "caveman-review"]));
     expect(PACKS.addressing).toMatchObject({ agent: "code-fixer", helpers: [{ role: "reply-drafter", engine: "claude:haiku" }] });
     expect(PACKS.addressing.skills).toEqual(expect.arrayContaining(["receiving-code-review", "verification-before-completion"]));
+    // ci_watch's prompt holds every field of a CI finding: the review contract's severity table and question rule do not fit a CI fix.
+    expect(PACKS.ci_watch.skills).toEqual([]);
     for (const pack of AGENT_PACKS) {
       expect(Array.isArray(pack.helpers), pack.id).toBe(true);
       // A role with subagent helpers (on Claude, beside a Claude default) needs the Agent tool to
@@ -720,7 +722,7 @@ describe("the video packs", () => {
   });
 
   it("recording is the demo recorder: the QA skills and a browser job's commands, 40 turns, 20 minutes", () => {
-    expect(video("recording")).toMatchObject({ agent: "demo-recorder", skills: ["demo-recording", "qa-targets", "playwright-qa"], writable: true, maxTurns: 40, timeoutMs: 1_200_000, effort: "medium", template: "recording.md", engines: { default: "claude:sonnet", allowed: ["claude:sonnet"] } });
+    expect(video("recording")).toMatchObject({ agent: "demo-recorder", skills: ["demo-recording"], writable: true, maxTurns: 40, timeoutMs: 1_200_000, effort: "medium", template: "recording.md", engines: { default: "claude:sonnet", allowed: ["claude:sonnet"] } });
     expect(video("recording").access.commands).toEqual(expect.arrayContaining(["node", "npx", "npx playwright", "ffmpeg", "curl", "command -v"]));
   });
 
@@ -853,7 +855,7 @@ describe("the writable ui-designer helper (RFC 0013, phase 5)", () => {
     const p = PACKS.ui_design as AgentPack;
     expect(p).toMatchObject({ agent: "ui-designer", writable: true, helpers: [], network: "full", effort: "medium", maxTurns: 60, timeoutMs: 30 * 60_000, vision: true, template: "ui_design.md", answer: UiDesignAnswer });
     expect(p.access.write).toBe(true);
-    expect(p.access.luna).toEqual(["step", "slice_set", "slice_list", "decision_get", "scope_check"]);
+    expect(p.access.luna).toEqual(["step", "slice_set", "slice_list", "scope_check"]);
     expect(p.access.bridge).toEqual(DESIGN_READ_BRIDGE);
     expect(p.access.bridge).toEqual(PACKS.design_spec.access.bridge);
     expect(p.engines).toEqual({ default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus"] });

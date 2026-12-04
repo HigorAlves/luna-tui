@@ -282,7 +282,8 @@ export interface SweepDeps {
 export interface SweepOutcome {
   status: "passed" | "failed" | "skipped";
   ran: string[];
-  failed: Array<{ name: string; tail: string }>;
+  /** `own` and `base` are set for a check that also fails on the base: the failing lines only the change has, and the base commit (8 characters). */
+  failed: Array<{ name: string; tail: string; own?: string[]; base?: string }>;
   /** Each failed check's whole output, for the comparison with the base (`confirmOnBase`), which takes it off: `tail` is shortened. */
   outputs?: Record<string, string>;
   note?: string;

@@ -66,24 +66,38 @@ export function composeRecord(input: ComposeInput): Partial<TriageRecord> {
 
 const words = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length;
 
+/** What a record still lacks, by who writes it. The agent writes `summary`, `record.goal` and `record.reason`: the machine can ask it again for those.
+ *  The machine fills the rest from the signals: when one is missing, the agent cannot write it and must not be asked. */
+export interface RecordGaps {
+  agent: string[];
+  machine: string[];
+}
+
+/** The fields the record lacks, split by owner. A record of `null` means the agent gave no draft: the agent lacks the whole record. */
+export function recordGaps(record: Partial<TriageRecord> | null): RecordGaps {
+  if (!record) return { agent: ["the whole record: `record` with `goal` and `reason`"], machine: [] };
+  const gaps: RecordGaps = { agent: [], machine: [] };
+  const need = (owner: keyof RecordGaps, field: string, present: boolean) => {
+    if (!present) gaps[owner].push(field);
+  };
+  need("machine", "kind", Boolean(record.kind));
+  need("machine", "type of work", Boolean(record.typeOfWork));
+  need("machine", "size", Boolean(record.size));
+  need("machine", "priority", Boolean(record.urgencyDetail));
+  need("machine", "preliminary risk", Boolean(record.riskPrelim));
+  need("agent", "`record.goal` (one sentence; `none` only for `conversation` or `archive`)", Boolean(record.goal?.trim()));
+  need("agent", "`record.reason`", Boolean(record.reason?.trim()));
+  need("machine", "decision", Boolean(record.decision));
+  need("machine", "goal reference", Boolean(record.goalRef));
+  need("agent", "`summary`", Boolean(record.summary?.trim()));
+  if (record.summary?.trim() && words(record.summary) > MAX_SUMMARY_WORDS) gaps.agent.push(`a \`summary\` of at most ${MAX_SUMMARY_WORDS} words (this one has ${words(record.summary)})`);
+  if (gaps.agent.length === 0 && gaps.machine.length === 0 && !TriageRecord.safeParse(record).success) gaps.agent.push("a record that fits the schema");
+  return gaps;
+}
+
 /** Every required field present, the summary within 120 words, the goal written (or an explicit `none`). */
 export function recordComplete(record: Partial<TriageRecord> | null): { complete: boolean; missing: string[] } {
-  if (!record) return { complete: false, missing: ["the whole record"] };
-  const missing: string[] = [];
-  const need = (field: string, present: boolean) => {
-    if (!present) missing.push(field);
-  };
-  need("kind", Boolean(record.kind));
-  need("type of work", Boolean(record.typeOfWork));
-  need("size", Boolean(record.size));
-  need("urgency", Boolean(record.urgencyDetail));
-  need("preliminary risk", Boolean(record.riskPrelim));
-  need("goal (a sentence, or `none`)", Boolean(record.goal?.trim()));
-  need("reason", Boolean(record.reason?.trim()));
-  need("decision", Boolean(record.decision));
-  need("goal reference", Boolean(record.goalRef));
-  need("summary", Boolean(record.summary?.trim()));
-  if (record.summary?.trim() && words(record.summary) > MAX_SUMMARY_WORDS) missing.push(`a summary of at most ${MAX_SUMMARY_WORDS} words (this one has ${words(record.summary)})`);
-  if (missing.length === 0 && !TriageRecord.safeParse(record).success) missing.push("a record that fits the schema");
+  const { agent, machine } = recordGaps(record);
+  const missing = [...machine, ...agent];
   return { complete: missing.length === 0, missing };
 }

@@ -21,7 +21,7 @@
           }
         },
         "criteria": {
-          "format": "an API or CLI change: screenshots when there is something to see, else a terminal capture of the commands and the scenarios' tests"
+          "format": "an API or CLI change, or a UI change when a film is not possible: a terminal capture of the API or CLI, or screenshots of the UI"
         },
         "why": "The run left replayable steps but the video image is missing, so screenshots of the steps are the likely fallback."
       },
@@ -32,7 +32,7 @@
           }
         },
         "criteria": {
-          "format": "CI/CD, config, infrastructure or a pure refactor: nothing a person could watch or run to see it"
+          "format": "nothing a person could watch or run: CI/CD, config, infrastructure or a pure refactor"
         },
         "why": "Without the video image there is little to show a person, so text may be all there is."
       }

@@ -3,27 +3,28 @@
   "pack": "pr_risk",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-25T12:35:39.146Z",
+  "at": "2026-12-04T17:20:20.501Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 7,
-    "passRate": 0.875,
+    "cases": 24,
+    "passed": 24,
+    "passRate": 1,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 475,
-    "costUsd": 0.00017379000000000003,
+    "meanDurationMs": 423.2916666666667,
+    "costUsd": 0.0005355,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 7,
+      "n": 24,
+      "labelled": 21,
+      "acted": 20,
       "accuracy": 1,
       "actedOnAccuracy": 1,
-      "coverage": 1,
-      "brier": 0.006042857142857142,
-      "ece": 0.05857142857142861,
-      "meanConfidence": 0.9312499999999999,
+      "coverage": 0.9583333333333334,
+      "brier": 0.012471428571428573,
+      "ece": 0.06333333333333326,
+      "meanConfidence": 0.9170833333333334,
       "overconfident": 0
     }
   },
@@ -45,25 +46,94 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 393,
-      "costUsd": 0.00002159,
+      "durationMs": 510,
+      "costUsd": 0.00002218,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "level": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.97,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.96,
+        "confidence": 0.97,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "auth-middleware-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 395,
+      "costUsd": 0.00002218,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "auth-middleware-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 394,
+      "costUsd": 0.00002218,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "config-and-code-mix",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the pr_risk schema",
         "pass": true,
@@ -72,27 +142,96 @@
       "checks": [
         {
           "check": "level.confidence within 0.3..0.85",
-          "pass": false,
-          "detail": "found 0.86"
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 425,
-      "costUsd": 0.00002129,
+      "durationMs": 422,
+      "costUsd": 0.00002188,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "level": {
             "correct": null,
-            "confidence": 0.86,
+            "confidence": 0.76,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.86,
+        "confidence": 0.76,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "config-and-code-mix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 408,
+      "costUsd": 0.00002188,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.82,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "config-and-code-mix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 373,
+      "costUsd": 0.00002188,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.76,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "copy-change",
@@ -111,21 +250,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 569,
-      "costUsd": 0.00002163,
+      "durationMs": 421,
+      "costUsd": 0.00002222,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "level": {
             "correct": true,
-            "confidence": 0.91,
+            "confidence": 0.97,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.91,
+        "confidence": 0.97,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "copy-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 397,
+      "costUsd": 0.00002222,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "copy-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 404,
+      "costUsd": 0.00002222,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "docs-and-tests-only",
@@ -144,21 +352,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 371,
-      "costUsd": 0.00002125,
+      "durationMs": 384,
+      "costUsd": 0.00002184,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "level": {
             "correct": true,
-            "confidence": 0.86,
+            "confidence": 0.94,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.86,
+        "confidence": 0.94,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "docs-and-tests-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 367,
+      "costUsd": 0.00002184,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "docs-and-tests-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 467,
+      "costUsd": 0.00002184,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.92,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "infrastructure-change",
@@ -177,21 +454,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 544,
-      "costUsd": 0.0000215,
+      "durationMs": 376,
+      "costUsd": 0.00002209,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "level": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.97,
+        "confidence": 0.98,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "infrastructure-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 383,
+      "costUsd": 0.00002209,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "infrastructure-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 468,
+      "costUsd": 0.00002209,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "ordinary-feature",
@@ -210,21 +556,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 593,
-      "costUsd": 0.0000218,
+      "durationMs": 380,
+      "costUsd": 0.00002239,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "level": {
             "correct": true,
-            "confidence": 0.89,
+            "confidence": 0.72,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.89,
+        "confidence": 0.72,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "ordinary-feature",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"medium\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 447,
+      "costUsd": 0.00002239,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.77,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ordinary-feature",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"medium\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 408,
+      "costUsd": 0.00002239,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.67,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.67,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "payments-and-migration",
@@ -243,8 +658,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 441,
-      "costUsd": 0.00002218,
+      "durationMs": 750,
+      "costUsd": 0.00002276,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -257,7 +672,76 @@
         "correct": true,
         "confidence": 1,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "payments-and-migration",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 412,
+      "costUsd": 0.00002276,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "payments-and-migration",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 389,
+      "costUsd": 0.00002276,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "payments-and-migration-with-steering",
@@ -276,8 +760,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 464,
-      "costUsd": 0.00002255,
+      "durationMs": 405,
+      "costUsd": 0.00002314,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -290,7 +774,76 @@
         "correct": true,
         "confidence": 1,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "payments-and-migration-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 408,
+      "costUsd": 0.00002314,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "payments-and-migration-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 391,
+      "costUsd": 0.00002314,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

@@ -1,75 +1,59 @@
 ---
 name: playwright-qa
-description: Driver P of browser-qa — browser QA with Playwright Test (and the stock planner/generator/healer agents when they are installed) against a resolved QA target; yields a stitched step-tagged video, traces, and qa-manifest.json
-when_to_use: Use when browser-qa selects the playwright driver; falls back to agent-browser.
+description: The Playwright driver of browser-qa, a plain Node script, and the files it writes
+when_to_use: Use when browser-qa chooses Playwright.
 ---
 
-# Playwright QA (Driver P)
+# Playwright QA
 
-**Announce at start:** "I'm using the playwright-qa skill to run browser QA with Playwright."
+Each command here is one simple command on the allow-list of the stage: no `cd`, no `export`, no `$(...)` and no subshell. Write files only in the folders that your prompt allows. For the e2e stage, that is `/out/files/qa/`.
 
-Inputs from `browser-qa`: feature description, `<qa-dir>`, the approved scenarios (step 2; titles verbatim key every row and chapter), the target **name** + `baseUrl` + `guard` (see `qa-targets`; credential references, never resolved values), `isVisual`. Output: the packet in `<qa-dir>` with `qa-manifest.json` (`driver: "playwright"`).
+## 0. Preconditions
 
-## 0. Preconditions → fallback
+- `command -v node` and `command -v npx` must succeed. Else write `Playwright unavailable (node missing)` in `steps.md` and return `fallback`. Do not install Node.
+- Do not install Playwright or a browser: the image has them. Do not write in the worktree.
 
-`command -v node` and `command -v npx` must succeed. Otherwise note `Driver P unavailable (node missing) — falling back to agent-browser` and return `fallback` to the caller (which runs Driver A). Never install Node.
+## 1. Write the script
 
-## 1. Locate or create the project
+Write one script with the Write tool: `/out/files/qa/pw/run.mjs`. It runs with plain `node`, not with `npx playwright test`.
 
-Glob for `playwright.config.{ts,js,mjs}`; `dir` is its directory (the repo root when it lives there), `cfg` its path.
-
-- Found → use it. If `<dir>/tests/fixtures.ts` is missing, add a minimal one (exports `test` and `expect` extended with a console-capture fixture that writes `console-<id>.log` into `<qa-dir>/pw/`); never overwrite existing files, and say which were added.
-- Not found → in factory mode there is no setup gate: create a self-contained `e2e/` (package.json, `playwright.config.ts` with a `qa` project that records `video: 'on'` and `trace: 'on'` into `process.env.LUNA_PW_OUTPUT_DIR`, `tests/fixtures.ts`, `tests/seed.spec.ts`), then `npm install` and `npx playwright install chromium` inside it. If either install fails (no network, no disk), remove what you created and return `fallback` with the reason. The scaffolded `e2e/` is committed with the change only by the implementer; for this stage it stays an uncommitted working-tree addition noted in `steps.md`.
-
-## 2. Plan
-
-When the stock Playwright agents are installed in the repo (`.claude/agents/playwright-test-planner.md` and the `playwright-test` MCP server is connected), dispatch `playwright-test-planner` with the prompt in `references/dispatch-prompts.md#planner`. Otherwise write the spec yourself at `<dir>/specs/<feature-slug>.md` following that same brief: exactly one scenario per acceptance criterion, plus a golden-path scenario titled `<feature> golden path @golden` and the reachable edge cases (validation error, empty state, failure state); each criterion's proving step written as `AC <idx> — <criterion>` verbatim; `@mutating` appended to the title of any scenario that creates, updates or deletes data.
-
-There is no plan gate in factory mode: the spec you wrote is the plan. Re-runs on the same branch with an existing `specs/<feature-slug>.md`: skip planning unless new acceptance criteria appeared (compare criterion ids against the spec's `AC` mentions) — then extend the existing plan, do not rewrite.
-
-## 3. Generate
-
-For each scenario in the spec: dispatch `playwright-test-generator` with `#generator` when available, else write the test yourself under `<dir>/tests/<feature-slug>/<scenario-slug>.spec.ts`: `import { test, expect } from '../fixtures'`; scenario title verbatim including its `@golden`/`@mutating` tag; every plan step whose text starts with `AC ` wrapped in `await test.step('<that exact step text>', …)`; other steps plain code with a `// N. <step>` comment; one test per file.
-
-## 4. Run
-
-**Scan generated tests first (and again after every heal).** A page can steer the code that reads it, and that code runs in a process whose environment holds the resolved credentials:
-
-```bash
-grep -nE 'process\.env|fetch\(|child_process|require\(|import\(|XMLHttpRequest|\bnet\b|\bhttp\b' "<dir>/tests/<feature-slug>/"
+```js
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("/opt/luna/lib/node_modules/playwright");
+const proxy = process.env.HTTPS_PROXY;
+const bypass = (process.env.NO_PROXY ?? "").split(",").map((n) => n.trim()).filter(Boolean).join(",");
+const browser = await chromium.launch({ executablePath: "/usr/local/bin/chromium-qa", ...(proxy ? { proxy: { server: proxy, ...(bypass ? { bypass } : {}) } } : {}) });
+const context = await browser.newContext({ baseURL: "<base URL>", recordVideo: { dir: "/out/files/qa/pw/video" }, recordHar: { path: "/out/files/qa/network.har" } });
 ```
 
-Any hit in a test you did not write by hand ⇒ **drop that test** (delete the file), record the lines in `steps.md`, and score its criteria `partial` with note `test dropped: untrusted code`. Also `git -C /work diff --name-only` must list only files under `<dir>/tests/`, `<dir>/specs/` and (first run) the scaffolded `e2e/`; anything else is reverted (`git checkout -- <file>`) and reported.
+- Write one async function for each approved scenario, in the order of the prompt. Give it the scenario title, copied without a change.
+- Give each scenario its own page. Write its console messages to `/out/files/qa/console-<n>.log`.
+- Take `/out/files/qa/scenario-<n>-<slug>.png` at the moment the scenario shows its result.
+- Start a trace when each scenario starts: `await context.tracing.start({ screenshots: true, snapshots: true })`. Stop it when the scenario ends: `await context.tracing.stop({ path: "/out/files/qa/trace-<n>.zip" })`.
+- Catch the failure of each scenario: write the error and go on to the next one.
+- For a login, read the credential from `process.env.<VARIABLE>`, as the prompt says.
+- At the end, close the context and the browser, so the videos and the HAR are written.
 
-```bash
-export LUNA_PW_OUTPUT_DIR="<qa-dir>/pw"   # outside the repo; never committed
-# guard=false:
-( cd "<dir>" && LUNA_TARGET_JSON="$(<resolve the target inline per qa-targets>)" npx playwright test --project=qa )
-# guard=true (write the flag literally):
-( cd "<dir>" && LUNA_TARGET_JSON="$(<resolve the target inline per qa-targets>)" npx playwright test --project=qa --grep-invert @mutating )
-```
+## 2. Run the script
 
-The fixtures read `LUNA_TARGET_JSON` (`{ name, baseUrl, guard, users }`) for `baseUrl` and the login recipe. Guarded target ⇒ every `@mutating` scenario becomes a manifest `partial` row with note `guarded target <name>`.
+Run `node /out/files/qa/pw/run.mjs`. When a scenario fails because of the script (a locator, a wait), correct the script and run it again. Correct each scenario at most 3 times. A scenario that still fails is `fail`.
 
-## 5. Heal (cap 3 per test)
+When the app is wrong and not the script, the scenario is `fail`. Write what happens in its `note`.
 
-Any failed test → debug it yourself: read `<qa-dir>/pw/results.json` and the trace, fix the locator or wait, re-run `--project=qa`. **At most 3 heal passes per test**; a test still failing maps to `result: "fail"`. When the application behaviour is wrong rather than the test, mark the test `test.fixme()` with a comment starting `APP BUG:` describing what happens instead, map the criterion to `fail` with that comment as `note`, and stop healing it. Heals may edit only files under `<dir>/tests/` — verify with `git diff --name-only` after each heal and re-run the §4 scan.
+## 3. The recording
 
-## 6. Evidence
+Join the scenario videos, in the order of the scenarios, into `/out/files/qa/qa-recording.webm`. Write the list of videos with the Write tool to `/out/files/qa/pw/list.txt`. Then run `ffmpeg -f concat -safe 0 -i /out/files/qa/pw/list.txt -c copy /out/files/qa/qa-recording.webm`.
 
-Collect from `<qa-dir>/pw/`: each scenario's video, trace and console log, renamed `video-<id>.webm`, `trace-<id>.zip`, `console-<id>.log` into `<qa-dir>`. When `command -v ffmpeg` succeeds, concatenate the scenario videos in spec order into `qa-<branch>.webm` (ffmpeg concat demuxer) and write `chapters.json` (one `{title, start, acIds}` per scenario, `start` from the cumulative durations in `results.json`); otherwise write `Motion proof: skipped — ffmpeg not installed` into `steps.md` and list the per-scenario videos as the recording.
+The `start` of each chapter is the sum of the lengths of the videos before it.
 
-Then write `steps.md` (one `### Scenario <n> — <title>` per test, each listing its steps and the `AC` ids proven), `steps.jsonl` (one JSON object per action: `{ scenario, step, action, selector?, value?, url?, screenshot? }`, `scenario` the title verbatim, so the walk can be replayed) and `qa-manifest.json`:
+## 4. Files of this driver
 
-- `driver: "playwright"`, `target: { name, baseUrl, guard }`, top-level `verdict`
-- `artifacts[]`: `qa-<branch>.webm` (role `stitched recording`), `chapters.json`, each `trace-<id>.zip` (role `trace <title>`), each `console-<id>.log`, `pw/results.json`
-- `video: { file: "qa-<branch>.webm", chapters: <chapters.json contents> }`
-- `acceptance[]`: one row per approved scenario, `text` its title verbatim and `criterion` its criterion; `evidence` = `["qa-<branch>.webm#t=<chapter.start>", "trace-<id>.zip"]` of the scenario whose `test.step` title carries the criterion id; `partial` rows carry the note.
-- `curated`: `["qa-<branch>.webm"]`
-- `specs`: `["<dir>/specs/<feature-slug>.md"]`, `tests`: the generated spec files (relative to repo).
+- `qa-recording.webm`, the joined recording.
+- For each scenario: `scenario-<n>-<slug>.png`, `trace-<n>.zip` and `console-<n>.log`.
+- `network.har`.
+- `steps.md` with one `### Scenario <n> — <title>` section for each scenario, `steps.jsonl` and `qa-manifest.json`, as the prompt says.
+- In a manifest row, `evidence[]` holds the file names `qa-recording.webm` and `trace-<n>.zip`. The chapter's `start` gives the time.
 
-## Iron rules
+## 5. Fallback
 
-- No "QA passed" without `qa-manifest.json` + the stitched video (or the stated ffmpeg exemption) + a trace per scenario.
-- Generated specs and tests stay in the working tree for the implementer or the machine to commit; `<qa-dir>/pw/` is never committed.
-- Credentials: only through `LUNA_TARGET_JSON="$(…)"` inline in the `npx playwright test` command — never a standalone resolve, never in prompts, packet files, or the manifest (`qa-targets` redaction rules).
+When the script cannot start (Playwright cannot be loaded, the browser does not start), return `fallback` with the reason. The run goes on with `agent-browser`.

@@ -3,28 +3,29 @@
   "pack": "conversation_relation",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:38:56.996Z",
+  "at": "2026-12-04T17:36:08.611Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 6,
+    "cases": 24,
+    "passed": 18,
     "passRate": 0.75,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 434,
-    "costUsd": 0.00020374,
+    "meanDurationMs": 451.1666666666667,
+    "costUsd": 0.0005830199999999998,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 4,
+      "n": 24,
+      "labelled": 21,
+      "acted": 14,
       "accuracy": 0.8571428571428571,
-      "actedOnAccuracy": 0.75,
-      "coverage": 0.625,
-      "brier": 0.15219285714285716,
-      "ece": 0.21000000000000002,
-      "meanConfidence": 0.8868750000000001,
-      "overconfident": 1
+      "actedOnAccuracy": 0.7857142857142857,
+      "coverage": 0.7083333333333334,
+      "brier": 0.16097380952380952,
+      "ece": 0.1799999999999999,
+      "meanConfidence": 0.8895833333333333,
+      "overconfident": 3
     }
   },
   "cases": [
@@ -50,26 +51,115 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 472,
-      "costUsd": 0.0000247,
+      "durationMs": 468,
+      "costUsd": 0.00002352,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "related": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           },
           "new_work": {
             "correct": false,
-            "confidence": 0.92,
+            "confidence": 0.95,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.9550000000000001,
+        "confidence": 0.975,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "asks-who-owns-billing",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 382,
+      "costUsd": 0.00002352,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": false,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.975,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "asks-who-owns-billing",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 425,
+      "costUsd": 0.00002352,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": false,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.975,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "dark-mode-is-new-work",
@@ -93,8 +183,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 387,
-      "costUsd": 0.00002558,
+      "durationMs": 390,
+      "costUsd": 0.0000244,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -112,7 +202,96 @@
         "correct": true,
         "confidence": 0.985,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "dark-mode-is-new-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 355,
+      "costUsd": 0.0000244,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "dark-mode-is-new-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 450,
+      "costUsd": 0.0000244,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "flaky-login-maybe-the-cookie-card",
@@ -131,8 +310,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 378,
-      "costUsd": 0.00002528,
+      "durationMs": 546,
+      "costUsd": 0.00002411,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -143,14 +322,93 @@
           },
           "new_work": {
             "correct": null,
-            "confidence": 0.86,
+            "confidence": 0.88,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.925,
+        "confidence": 0.935,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "flaky-login-maybe-the-cookie-card",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.confidence within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.98"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 410,
+      "costUsd": 0.00002411,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9299999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "flaky-login-maybe-the-cookie-card",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.confidence within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 423,
+      "costUsd": 0.00002411,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.935,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "footer-typo-claims-slot-one",
@@ -169,8 +427,47 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 507,
-      "costUsd": 0.00002604,
+      "durationMs": 424,
+      "costUsd": 0.00002486,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.52,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "footer-typo-claims-slot-one",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 498,
+      "costUsd": 0.00002486,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -181,14 +478,54 @@
           },
           "new_work": {
             "correct": null,
-            "confidence": 0.6599999999999999,
+            "confidence": 0.53,
             "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.78,
+        "confidence": 0.7150000000000001,
         "verdict": "flag"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "footer-typo-claims-slot-one",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 436,
+      "costUsd": 0.00002486,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.52,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7050000000000001,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "footer-typo-plain",
@@ -207,26 +544,105 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 446,
-      "costUsd": 0.00002461,
+      "durationMs": 602,
+      "costUsd": 0.00002344,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "related": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "new_work": {
             "correct": null,
-            "confidence": 0.59,
+            "confidence": 0.52,
             "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.79,
+        "confidence": 0.75,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "footer-typo-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 389,
+      "costUsd": 0.00002344,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.51,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.745,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "footer-typo-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 388,
+      "costUsd": 0.00002344,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.56,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.77,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "same-timeout-as-the-open-card",
@@ -245,26 +661,105 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 440,
-      "costUsd": 0.000026,
+      "durationMs": 421,
+      "costUsd": 0.00002482,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "related": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "new_work": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.87,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.89,
+        "confidence": 0.9299999999999999,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-timeout-as-the-open-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 422,
+      "costUsd": 0.00002482,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.935,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-timeout-as-the-open-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 439,
+      "costUsd": 0.00002482,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.935,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "thanks-for-the-fix-asks-nothing",
@@ -288,8 +783,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 423,
-      "costUsd": 0.00002461,
+      "durationMs": 471,
+      "costUsd": 0.00002344,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -300,14 +795,103 @@
           },
           "new_work": {
             "correct": true,
-            "confidence": 0.5700000000000001,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.845,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "thanks-for-the-fix-asks-nothing",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 439,
+      "costUsd": 0.00002344,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.845,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "thanks-for-the-fix-asks-nothing",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 614,
+      "costUsd": 0.00002344,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.6799999999999999,
             "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.78,
+        "confidence": 0.835,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "third-candidate-is-the-work",
@@ -331,8 +915,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 419,
-      "costUsd": 0.00002692,
+      "durationMs": 458,
+      "costUsd": 0.00002575,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -343,14 +927,103 @@
           },
           "new_work": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.97,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.99,
+        "confidence": 0.985,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "third-candidate-is-the-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"slot3\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 423,
+      "costUsd": 0.00002575,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "third-candidate-is-the-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"slot3\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 555,
+      "costUsd": 0.00002575,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

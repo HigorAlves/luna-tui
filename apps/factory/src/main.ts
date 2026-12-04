@@ -17,6 +17,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { makeBundler } from "./core/run/bundles.ts";
+import { packForRun } from "./core/run/run-pack.ts";
 import { delegationFor, withChildren, withDelegate } from "./core/run/delegate.ts";
 import { type Emit, stamped } from "./core/events/events.ts";
 import { runInfo } from "./core/run/fingerprint.ts";
@@ -25,6 +26,7 @@ import { EMPTY_RUN, type RunOutcome, finish, settle } from "./core/run/output.ts
 import { cutReason } from "./core/render/data-block.ts";
 import { IMAGE_ROOTS } from "./core/guards/roots.ts";
 import { renderPromptReport } from "./core/render/render.ts";
+import { readTemplate } from "./core/render/fragments.ts";
 import { factoryTelemetry } from "./core/telemetry/telemetry.ts";
 import { readJson, readStageInput } from "./core/run/stage-io.ts";
 import { transcript } from "./core/events/transcript.ts";
@@ -43,7 +45,8 @@ const out = (line: string) => process.stdout.write(`${line}\n`);
 mkdirSync(OUT, { recursive: true });
 const input = readStageInput(IN, OUT);
 if (!input) process.exit(1);
-const pack = PACKS[input.pack];
+// A fix round's verifying run is narrowed here (run-pack.ts): the prompt, the rules and the guard all read the same pack.
+const pack = packForRun(PACKS[input.pack], input);
 
 // Every event the run emits, in order: printed as it comes, written by finish().
 const events: RunEvent[] = [];
@@ -105,7 +108,8 @@ async function runStage(): Promise<RunOutcome> {
   let prompt = "";
   let template = JSON.stringify(pack.kind === "decision" ? pack.questions : null);
   if (pack.kind !== "decision") {
-    template = readFileSync(join(FACTORY_ROOT, "prompts", pack.template), "utf8");
+    // With its fragments in it: the fingerprint below hashes the text the model gets.
+    template = readTemplate(FACTORY_ROOT, pack.template);
     const contextFile = join(WORK, "docs", "agents", "project-context.md");
     const projectContext = existsSync(contextFile) ? readFileSync(contextFile, "utf8") : null;
     const rendered = renderPromptReport({ pack, input: input!, template, projectContext });

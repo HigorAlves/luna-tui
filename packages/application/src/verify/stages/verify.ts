@@ -2,10 +2,10 @@
 // blocker stands do the project's own checks run in the task worktree. A blocker fails the stage with the
 // findings and no suite run; a red check fails it with its output as a finding of category `tests`.
 import { FACTORY_DEFAULTS, type CheckSpec, type FactoryConfig, type CoverageSummary, type DecisionOverrides, type Finding, type ServiceSpec, mergeDuplicateFindings, normaliseFinding, severityOf, sizeScale } from "@hardness/contracts";
-import { approvedPlan, sizeLinesOf } from "@hardness/domain/pipeline";
+import { approvedPlan, approvedScenarios, sizeLinesOf } from "@hardness/domain/pipeline";
 import { appendFile, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
-import { secondOpinionNote, secondOpinionOf } from "@hardness/domain/verify";
+import { caseTitleOf, secondOpinionNote, secondOpinionOf } from "@hardness/domain/verify";
 import { alsoOnBase, failingLinesOnlyIn } from "./sweep-baseline.ts";
 import { rerunFailingFiles } from "./flaky-rerun.ts";
 import { seconds } from "./sweep.ts";
@@ -62,7 +62,7 @@ export interface VerifyDeps {
   /** The commit a clone is at now; default: git's. Read after the review, to tell whether the reviewer committed. */
   headOf?: (path: string) => Promise<string>;
   /** Runs the verifying review pack; null when agents are off, which skips the review. */
-  runPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) => Promise<StageResult>) | null;
+  runPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string; detectedChecks?: CheckSpec[] }) => Promise<StageResult>) | null;
   /** The compliance review beside the review pack, when the repo declares regimes (`slugOf` names the repo's GitHub slug for its wiki); its findings join the review's. */
   compliance?: ComplianceDeps & { slugOf: (repoPath: string) => Promise<string | null> };
   /** The docs-drift note beside the review pack, when the repo has docs (`slugOf` names the repo for the pack); its sections join the report as nits and never change the verdict. */
@@ -286,12 +286,13 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     const assemble = (pack: StageResult, findings: Finding[], extra: Record<string, unknown>): StageResult => {
       const answer = answerOf(pack.detail);
       const results = Array.isArray(answer?.results) ? answer.results : [];
-      // One verdict per case, by the title the pack copied verbatim from the approved case. The
-      // cases are matched by title only: a reworded title is an unproven case, as the prompt says,
-      // and the project's own test names are not mapped to cases at all.
+      // One verdict per case, by the title the pack copied from the approved case. A title that opens with the case's id (`S3 <title>`,
+      // as the prompt prints the case) is that case's; a reworded title is an unproven case, as the prompt says, and the project's own
+      // test names are not mapped to cases at all.
+      const scenarios = approvedScenarios(context.approvals as never);
       const cases = results.flatMap((r) => {
         const row = r as { title?: unknown; outcome?: unknown };
-        return typeof row.title === "string" ? [{ title: row.title, ok: row.outcome === "pass" }] : [];
+        return typeof row.title === "string" ? [{ title: caseTitleOf(row.title, scenarios), ok: row.outcome === "pass" }] : [];
       });
       const asked = pack.outcome === "needs_input";
       const resultsFailed = results.some((r) => (r as { outcome?: string }).outcome === "fail");
@@ -370,13 +371,15 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       return { checks: rows, ...(rows.length === steadyCommands.length ? {} : { note: "the steady checks had not all finished when the review found a blocker" }) };
     };
     if (deps.runPack) {
-      pack = await deps.runPack(reviewContext, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}) });
+      // With no luna.yaml checks, the verifier is told the checks the machine detected, so it can name them in a finding's `check` (FV-008).
+      const detectedChecks: CheckSpec[] = declared ? [] : commands.map((c) => ({ name: c.name, run: c.cmd }));
+      pack = await deps.runPack(reviewContext, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}), ...(detectedChecks.length ? { detectedChecks } : {}) });
       if (signal.aborted) return aborted();
       // Whether a second reviewer read the change, and how much of it: said on the report whichever way the stage ends.
       const opinion = secondOpinionOf(pack.detail?.helpers);
       if (opinion) classification = { secondOpinion: opinion };
       const note = secondOpinionNote(opinion);
-      if (note) opinionFinding = [normaliseFinding({ path: "", line: 0, start_line: null, severity: "nit", category: "tests", title: note.title, body: note.body, suggestion_code: null, confidence: 1 })];
+      if (note) opinionFinding = [normaliseFinding({ path: "", line: 0, start_line: null, severity: "nit", category: "tests", title: note.title, body: note.body, suggestion_code: null, confidence: 1, review_note: true })];
       // A deliberate escalation is the pack's own answer, verbatim: it has no findings to compute a verdict from.
       if (pack.outcome === "escalated") return { ...pack, detail: { ...pack.detail, step: "review" } };
       const answer = answerOf(pack.detail);

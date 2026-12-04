@@ -56,3 +56,20 @@ describe("the validity call", () => {
     expect(await checkValidity({ decide: async () => { throw new Error("down"); } }, ticket, enrichment, [])).toBeNull();
   });
 });
+
+describe("the validity context's comments (MA-005, MA-004)", () => {
+  const enrichment = { linked: [], epic: null, recent: [], files: [], shortlist: [] };
+  const ticketWith = (comments: Array<{ author: string; text: string; at: string | null; byMachine?: true }>) =>
+    ({ key: "PAY-12", title: "t", description: "d", type: null, priority: null, reporter: { id: "u", name: "Ana" }, labels: [], sprint: null, dueAt: null, comments }) as unknown as CanonicalTicket;
+
+  it("keeps the ten newest comments of twelve, oldest first", () => {
+    const ctx = buildValidityContext(ticketWith(Array.from({ length: 12 }, (_, i) => ({ author: "Bo", text: `c${i + 1}`, at: null }))), enrichment, []);
+    expect(ctx.comments.map((c) => c.text)).toEqual(["c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12"]);
+  });
+
+  it("passes the machine's mark through, and marks no person's comment", () => {
+    const ctx = buildValidityContext(ticketWith([{ author: "Luna", text: "Which browser?", at: null, byMachine: true }, { author: "Ana", text: "Firefox", at: null }]), enrichment, []);
+    expect(ctx.comments[0]).toMatchObject({ author: "Luna", byMachine: true });
+    expect(ctx.comments[1]).not.toHaveProperty("byMachine");
+  });
+});

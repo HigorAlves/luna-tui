@@ -7,7 +7,7 @@ const token = ["ghp", "a".repeat(36)].join("_");
 describe("replanOf: the evidence a wrong plan goes back to the planner with", () => {
   it("says who raised it, why, and the failing output's tail and the findings, as data", () => {
     const replan = replanOf({ raisedBy: "verifying", reason: "the plan names a module that does not exist", finished: { detail: { error: "boom" }, findings: [{ title: "x is missing", path: "a.ts", line: 3 }] } });
-    expect(replan).toEqual({ raised_by: "verifying", reason: "the plan names a module that does not exist", output: "boom", findings: ["a.ts:3 x is missing"] });
+    expect(replan).toEqual({ raised_by: "verifying", reason: "the plan names a module that does not exist", output: "boom", outputFrom: "error", findings: ["a.ts:3 x is missing"] });
   });
 
   it("keeps the tail of a long output through safe(), capped at 2,000: one line, no HTML, no mention, no token", () => {
@@ -49,13 +49,21 @@ describe("replanOf: the evidence a wrong plan goes back to the planner with", ()
     expect(thread!.length).toBeLessThanOrEqual(REPLAN_THREAD_CAP);
   });
 
+  it("keeps a finding's body after its title, flattened and capped", () => {
+    const replan = replanOf({ raisedBy: "verifying", reason: "r", finished: { findings: [{ title: "file another agent holds", path: "a.ts", line: 3, body: `line one\nline two ${"w".repeat(500)}` }, { title: "no body", body: "  " }] } });
+    expect(replan.findings![0]).toMatch(/^a\.ts:3 file another agent holds: line one line two w/);
+    expect(replan.findings![0]).not.toContain("\n");
+    expect(replan.findings![0]!.length).toBeLessThanOrEqual(400);
+    expect(replan.findings![1]).toBe("no body");
+  });
+
   it("flattens and caps the reason and each finding, takes at most ten findings, and leaves out what is missing", () => {
     const many = Array.from({ length: 15 }, (_, i) => ({ title: `f${i} ${"y".repeat(400)}` }));
     const replan = replanOf({ raisedBy: "verifying", reason: `a\nb ${"z".repeat(900)}`, finished: { findings: many } });
     expect(replan.reason).not.toContain("\n");
     expect(replan.reason.length).toBeLessThanOrEqual(500);
     expect(replan.findings).toHaveLength(10);
-    expect(replan.findings![0]!.length).toBeLessThanOrEqual(200);
+    expect(replan.findings![0]!.length).toBeLessThanOrEqual(400);
     const bare = replanOf({ raisedBy: "implementing", reason: "r", finished: null });
     expect(bare).toEqual({ raised_by: "implementing", reason: "r" });
   });

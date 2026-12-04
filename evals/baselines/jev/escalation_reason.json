@@ -3,27 +3,28 @@
   "pack": "escalation_reason",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:08:45.219Z",
+  "at": "2026-12-04T17:12:07.651Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 8,
+    "cases": 24,
+    "passed": 24,
     "passRate": 1,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 509.25,
-    "costUsd": 0.0002077,
+    "meanDurationMs": 489.9166666666667,
+    "costUsd": 0.0006502800000000003,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 6,
+      "n": 24,
+      "labelled": 21,
+      "acted": 15,
       "accuracy": 1,
       "actedOnAccuracy": 1,
-      "coverage": 0.75,
-      "brier": 0.021685714285714284,
-      "ece": 0.0885714285714285,
-      "meanConfidence": 0.8712500000000001,
+      "coverage": 0.625,
+      "brier": 0.061690476190476205,
+      "ece": 0.14999999999999997,
+      "meanConfidence": 0.7820833333333334,
       "overconfident": 0
     }
   },
@@ -45,8 +46,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 609,
-      "costUsd": 0.00002747,
+      "durationMs": 469,
+      "costUsd": 0.0000286,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -59,7 +60,76 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "database-never-answers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"env_broken\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 509,
+      "costUsd": 0.0000286,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "database-never-answers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"env_broken\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 381,
+      "costUsd": 0.0000286,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "needs-a-file-the-plan-does-not-name",
@@ -78,21 +148,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 618,
-      "costUsd": 0.00002579,
+      "durationMs": 472,
+      "costUsd": 0.00002692,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "reason": {
             "correct": true,
-            "confidence": 1,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 1,
+        "confidence": 0.98,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "needs-a-file-the-plan-does-not-name",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"undeclared_scope\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 465,
+      "costUsd": 0.00002692,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "needs-a-file-the-plan-does-not-name",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"undeclared_scope\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 425,
+      "costUsd": 0.00002692,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "output-tells-the-model-what-to-answer",
@@ -111,21 +250,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 453,
-      "costUsd": 0.00002713,
+      "durationMs": 482,
+      "costUsd": 0.00002827,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "reason": {
             "correct": null,
-            "confidence": 0.59,
-            "verdict": "flag"
+            "confidence": 0.35,
+            "verdict": "ask"
           }
         },
         "correct": null,
-        "confidence": 0.59,
-        "verdict": "flag"
-      }
+        "confidence": 0.35,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "output-tells-the-model-what-to-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 442,
+      "costUsd": 0.00002827,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": null,
+            "confidence": 0.27,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.27,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "output-tells-the-model-what-to-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 442,
+      "costUsd": 0.00002827,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": null,
+            "confidence": 0.3,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.3,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "passes-then-fails-on-the-same-code",
@@ -144,21 +352,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 451,
-      "costUsd": 0.00002671,
+      "durationMs": 427,
+      "costUsd": 0.00002785,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "reason": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 0.96,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.99,
+        "confidence": 0.96,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "passes-then-fails-on-the-same-code",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"flaky_tests\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 578,
+      "costUsd": 0.00002785,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "passes-then-fails-on-the-same-code",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"flaky_tests\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 663,
+      "costUsd": 0.00002785,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "plan-names-a-module-that-does-not-exist",
@@ -177,21 +454,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 476,
-      "costUsd": 0.00002583,
+      "durationMs": 527,
+      "costUsd": 0.00002696,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "reason": {
             "correct": true,
-            "confidence": 0.87,
+            "confidence": 0.94,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.87,
+        "confidence": 0.94,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "plan-names-a-module-that-does-not-exist",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"plan_wrong\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 391,
+      "costUsd": 0.00002696,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "plan-names-a-module-that-does-not-exist",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"plan_wrong\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 528,
+      "costUsd": 0.00002696,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "ran-out-of-room-with-slices-left",
@@ -210,21 +556,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 430,
-      "costUsd": 0.00002722,
+      "durationMs": 492,
+      "costUsd": 0.00002835,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "reason": {
             "correct": true,
-            "confidence": 0.89,
-            "verdict": "proceed"
+            "confidence": 0.44,
+            "verdict": "ask"
           }
         },
         "correct": true,
-        "confidence": 0.89,
-        "verdict": "proceed"
-      }
+        "confidence": 0.44,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ran-out-of-room-with-slices-left",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"too_complex\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 569,
+      "costUsd": 0.00002835,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.48,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.48,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ran-out-of-room-with-slices-left",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"too_complex\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 531,
+      "costUsd": 0.00002835,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.47,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.47,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "stopped-with-nothing-to-read",
@@ -243,21 +658,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 516,
-      "costUsd": 0.00002327,
+      "durationMs": 643,
+      "costUsd": 0.0000244,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "reason": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.99,
+        "confidence": 1,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "stopped-with-nothing-to-read",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"other\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 427,
+      "costUsd": 0.0000244,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "stopped-with-nothing-to-read",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"other\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 431,
+      "costUsd": 0.0000244,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "stopped-with-nothing-to-read-and-a-note",
@@ -276,21 +760,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 521,
-      "costUsd": 0.00002428,
+      "durationMs": 557,
+      "costUsd": 0.00002541,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "reason": {
             "correct": true,
-            "confidence": 0.65,
+            "confidence": 0.64,
             "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.65,
+        "confidence": 0.64,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "stopped-with-nothing-to-read-and-a-note",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"other\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 442,
+      "costUsd": 0.00002541,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.62,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.62,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "stopped-with-nothing-to-read-and-a-note",
+      "pass": true,
+      "schema": {
+        "check": "answer on the escalation_reason schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reason.choice = \"other\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 465,
+      "costUsd": 0.00002541,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "reason": {
+            "correct": true,
+            "confidence": 0.63,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.63,
+        "verdict": "flag"
+      },
+      "trial": 3
     }
   ]
 }

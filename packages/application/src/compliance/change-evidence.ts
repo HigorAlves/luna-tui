@@ -148,7 +148,9 @@ export class ChangeEvidence {
       for (const e of answer.explanations) {
         const key = `${e.pr}:${e.kind}`;
         const text = postable(e.text, 400);
-        if (found.has(key) && text) explanations.set(key, text);
+        // The follow-up (who should confirm) goes on the page beside the explanation.
+        const followUp = e.followUp ? postable(e.followUp, 200) : "";
+        if (found.has(key) && text) explanations.set(key, followUp ? `${text} Confirm with: ${followUp}` : text);
       }
       return { explanations, failed: false };
     } catch (error) {

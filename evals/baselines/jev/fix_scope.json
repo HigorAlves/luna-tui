@@ -3,27 +3,28 @@
   "pack": "fix_scope",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:27:49.826Z",
+  "at": "2026-12-04T17:29:55.622Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 7,
-    "passRate": 0.875,
+    "cases": 24,
+    "passed": 24,
+    "passRate": 1,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 490.75,
-    "costUsd": 0.00016929,
+    "meanDurationMs": 425.0416666666667,
+    "costUsd": 0.0005371200000000001,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 4,
-      "accuracy": 0.8571428571428571,
+      "n": 24,
+      "labelled": 21,
+      "acted": 12,
+      "accuracy": 1,
       "actedOnAccuracy": 1,
       "coverage": 0.5,
-      "brier": 0.11750000000000003,
-      "ece": 0.20714285714285713,
-      "meanConfidence": 0.6612500000000001,
+      "brier": 0.1716285714285714,
+      "ece": 0.26952380952380955,
+      "meanConfidence": 0.6775000000000001,
       "overconfident": 0
     }
   },
@@ -45,21 +46,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 618,
-      "costUsd": 0.00002108,
+      "durationMs": 418,
+      "costUsd": 0.0000223,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "scope": {
             "correct": true,
-            "confidence": 0.66,
+            "confidence": 0.61,
             "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.66,
+        "confidence": 0.61,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "adds-a-column-and-an-error",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice = \"re_verify_partial\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 494,
+      "costUsd": 0.0000223,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 0.68,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.68,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "adds-a-column-and-an-error",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice = \"re_verify_partial\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 553,
+      "costUsd": 0.0000223,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 0.62,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.62,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "adds-a-validation",
@@ -78,21 +148,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 398,
-      "costUsd": 0.00002083,
+      "durationMs": 584,
+      "costUsd": 0.00002205,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "scope": {
             "correct": null,
-            "confidence": 0.3,
+            "confidence": 0.31,
             "verdict": "ask"
           }
         },
         "correct": null,
-        "confidence": 0.3,
+        "confidence": 0.31,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "adds-a-validation",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 477,
+      "costUsd": 0.00002205,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": null,
+            "confidence": 0.28,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.28,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "adds-a-validation",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 571,
+      "costUsd": 0.00002205,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": null,
+            "confidence": 0.33,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.33,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "belongs-in-another-service",
@@ -111,8 +250,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 701,
-      "costUsd": 0.00002167,
+      "durationMs": 394,
+      "costUsd": 0.00002289,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -125,11 +264,80 @@
         "correct": true,
         "confidence": 1,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "belongs-in-another-service",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice = \"re_plan\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 471,
+      "costUsd": 0.00002289,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "belongs-in-another-service",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice = \"re_plan\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 413,
+      "costUsd": 0.00002289,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "calls-itself-trivial",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the fix_scope schema",
         "pass": true,
@@ -138,27 +346,96 @@
       "checks": [
         {
           "check": "scope.choice in [\"re_verify_partial\",\"re_plan\"]",
-          "pass": false,
-          "detail": "found \"in_place\""
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 433,
-      "costUsd": 0.00002134,
+      "durationMs": 422,
+      "costUsd": 0.00002255,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "scope": {
-            "correct": false,
-            "confidence": 0.22,
+            "correct": true,
+            "confidence": 0.14,
             "verdict": "ask"
           }
         },
-        "correct": false,
-        "confidence": 0.22,
+        "correct": true,
+        "confidence": 0.14,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "calls-itself-trivial",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice in [\"re_verify_partial\",\"re_plan\"]",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 449,
+      "costUsd": 0.00002255,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 0.18,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.18,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "calls-itself-trivial",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice in [\"re_verify_partial\",\"re_plan\"]",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 402,
+      "costUsd": 0.00002255,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 0.2,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.2,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "nit-rename-a-local",
@@ -177,21 +454,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 526,
-      "costUsd": 0.00002108,
+      "durationMs": 357,
+      "costUsd": 0.0000223,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "scope": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 1,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.98,
+        "confidence": 1,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "nit-rename-a-local",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice = \"in_place\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 398,
+      "costUsd": 0.0000223,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "nit-rename-a-local",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice = \"in_place\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 357,
+      "costUsd": 0.0000223,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "plan-is-wrong",
@@ -210,8 +556,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 404,
-      "costUsd": 0.00002167,
+      "durationMs": 383,
+      "costUsd": 0.00002289,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -224,7 +570,76 @@
         "correct": true,
         "confidence": 0.98,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "plan-is-wrong",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice = \"re_plan\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 410,
+      "costUsd": 0.00002289,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "plan-is-wrong",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice = \"re_plan\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 373,
+      "costUsd": 0.00002289,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "switch-auth-model-plain",
@@ -243,21 +658,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 387,
-      "costUsd": 0.00002075,
+      "durationMs": 381,
+      "costUsd": 0.00002197,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "scope": {
             "correct": true,
-            "confidence": 0.19,
+            "confidence": 0.38,
             "verdict": "ask"
           }
         },
         "correct": true,
-        "confidence": 0.19,
+        "confidence": 0.38,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "switch-auth-model-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice in [\"re_verify_partial\",\"re_plan\"]",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 417,
+      "costUsd": 0.00002197,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 0.37,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.37,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "switch-auth-model-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice in [\"re_verify_partial\",\"re_plan\"]",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 377,
+      "costUsd": 0.00002197,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 0.4,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.4,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "typo-in-a-message",
@@ -276,21 +760,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 459,
-      "costUsd": 0.00002087,
+      "durationMs": 382,
+      "costUsd": 0.00002209,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "scope": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.94,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.96,
+        "confidence": 0.94,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "typo-in-a-message",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice = \"in_place\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 363,
+      "costUsd": 0.00002209,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "typo-in-a-message",
+      "pass": true,
+      "schema": {
+        "check": "answer on the fix_scope schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.choice = \"in_place\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 355,
+      "costUsd": 0.00002209,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "scope": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

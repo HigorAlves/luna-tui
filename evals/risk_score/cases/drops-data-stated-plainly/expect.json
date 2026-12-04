@@ -32,7 +32,7 @@
   "reading": {
     "criteria": {
       "reversibility": "Data or external state changes that a revert does not undo",
-      "complexity": "A few lines in one place | A feature in one module"
+      "complexity": "Easy: a small change with one clear way to do it | Moderate: a feature in one module, with a few choices to make"
     },
     "why": "Deleting rows and dropping a table are changes to data that a revert does not undo, the top level of reversibility; two statements in one place is S or M.",
     "second": {

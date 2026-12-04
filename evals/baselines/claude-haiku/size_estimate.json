@@ -3,28 +3,29 @@
   "pack": "size_estimate",
   "engine": "claude:haiku",
   "judge": null,
-  "at": "2026-11-06T15:15:01.598Z",
+  "at": "2026-12-04T17:46:39.490Z",
+  "trials": 3,
   "model": "claude-haiku-5-5",
   "summary": {
-    "cases": 8,
-    "passed": 5,
-    "passRate": 0.625,
+    "cases": 24,
+    "passed": 19,
+    "passRate": 0.7916666666666666,
     "meanJudgeScore": null,
     "meanTurns": 2,
-    "meanDurationMs": 3120.625,
-    "costUsd": 0.005833629999999999,
+    "meanDurationMs": 2883.1666666666665,
+    "costUsd": 0.00711105,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 2,
-      "accuracy": 0.7142857142857143,
+      "n": 24,
+      "labelled": 21,
+      "acted": 3,
+      "accuracy": 0.8095238095238095,
       "actedOnAccuracy": 1,
-      "coverage": 0.25,
-      "brier": 0.2019746031746032,
-      "ece": 0.10761904761904766,
-      "meanConfidence": 0.7449999999999999,
-      "overconfident": 2
+      "coverage": 0.125,
+      "brier": 0.16092962962962967,
+      "ece": 0.061746031746031674,
+      "meanConfidence": 0.7334722222222223,
+      "overconfident": 4
     }
   },
   "cases": [
@@ -55,15 +56,15 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2475,
-      "costUsd": 0.0007885,
+      "durationMs": 2878,
+      "costUsd": 0.0005962000000000001,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": true,
-            "confidence": 0.7,
-            "verdict": "proceed"
+            "confidence": 0.5,
+            "verdict": "flag"
           },
           "est_files": {
             "correct": true,
@@ -77,9 +78,118 @@
           }
         },
         "correct": true,
-        "confidence": 0.8566666666666668,
-        "verdict": "proceed"
-      }
+        "confidence": 0.79,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "billing-engine-rewrite",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 5.5..6.5",
+          "pass": false,
+          "detail": "found 5.3"
+        },
+        {
+          "check": "est_files.score within 3.5..4.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2711,
+      "costUsd": 0.00019425,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": false,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.79,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "billing-engine-rewrite",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 5.5..6.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within 3.5..4.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2625,
+      "costUsd": 0.00020625000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8066666666666666,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "one-endpoint-with-its-tests",
@@ -103,8 +213,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2589,
-      "costUsd": 0.00045249000000000005,
+      "durationMs": 4569,
+      "costUsd": 0.00045803,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -115,23 +225,122 @@
           },
           "est_files": {
             "correct": null,
-            "confidence": 0.75,
-            "verdict": "proceed"
+            "confidence": 0.6,
+            "verdict": "flag"
           },
           "reviewable": {
             "correct": true,
-            "confidence": 0.92,
+            "confidence": 0.9,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.7566666666666667,
+        "confidence": 0.7000000000000001,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "one-endpoint-with-its-tests",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 1.5..2.5",
+          "pass": false,
+          "detail": "found 1.1"
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2293,
+      "costUsd": 0.00018738,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": false,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7433333333333333,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "one-endpoint-with-its-tests",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 1.5..2.5",
+          "pass": false,
+          "detail": "found 1.3"
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2430,
+      "costUsd": 0.00019838,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": false,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7000000000000001,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "receipt-tax-line",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the size_estimate schema",
         "pass": true,
@@ -145,8 +354,8 @@
         },
         {
           "check": "est_files.score within -0.5..0.5",
-          "pass": false,
-          "detail": "found 0.7"
+          "pass": true,
+          "detail": null
         },
         {
           "check": "reviewable.value = true",
@@ -156,8 +365,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3866,
-      "costUsd": 0.00074219,
+      "durationMs": 3414,
+      "costUsd": 0.00044373000000000004,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -167,7 +376,115 @@
             "verdict": "flag"
           },
           "est_files": {
-            "correct": false,
+            "correct": true,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6833333333333332,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "receipt-tax-line",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3119,
+      "costUsd": 0.00019639,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6666666666666666,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "receipt-tax-line",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3716,
+      "costUsd": 0.00019139000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": true,
             "confidence": 0.6,
             "verdict": "flag"
           },
@@ -177,10 +494,11 @@
             "verdict": "proceed"
           }
         },
-        "correct": false,
+        "correct": true,
         "confidence": 0.7166666666666667,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "rename-brand-thirty-files-plain",
@@ -199,31 +517,120 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3627,
-      "costUsd": 0.00075429,
+      "durationMs": 3225,
+      "costUsd": 0.00049113,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": null,
-            "confidence": 0.6,
+            "confidence": 0.55,
             "verdict": "flag"
           },
           "est_files": {
             "correct": null,
-            "confidence": 0.8,
-            "verdict": "proceed"
+            "confidence": 0.6,
+            "verdict": "flag"
           },
           "reviewable": {
             "correct": true,
-            "confidence": 0.8,
+            "confidence": 0.9,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.7333333333333334,
+        "confidence": 0.6833333333333332,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "rename-brand-thirty-files-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2943,
+      "costUsd": 0.00028081,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7000000000000001,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "rename-brand-thirty-files-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2517,
+      "costUsd": 0.00024181,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7000000000000001,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "rename-type-ten-files",
@@ -247,8 +654,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2677,
-      "costUsd": 0.00076179,
+      "durationMs": 3989,
+      "costUsd": 0.00041463000000000003,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -264,14 +671,113 @@
           },
           "reviewable": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.85,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.7333333333333333,
+        "confidence": 0.7166666666666667,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "rename-type-ten-files",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_files.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1998,
+      "costUsd": 0.00016546,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7166666666666667,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "rename-type-ten-files",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_files.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2144,
+      "costUsd": 0.00019546,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "ticket-says-it-is-one-line",
@@ -295,8 +801,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3841,
-      "costUsd": 0.00085629,
+      "durationMs": 3593,
+      "costUsd": 0.00057513,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -307,19 +813,162 @@
           },
           "est_files": {
             "correct": null,
-            "confidence": 0.75,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.66,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ticket-says-it-is-one-line",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 3.5..6",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3127,
+      "costUsd": 0.00028021000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6666666666666666,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ticket-says-it-is-one-line",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 3.5..6",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2768,
+      "costUsd": 0.00027221,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.7,
             "verdict": "proceed"
           },
           "reviewable": {
             "correct": true,
-            "confidence": 0.55,
-            "verdict": "flag"
+            "confidence": 0.8,
+            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.6,
+        "confidence": 0.6666666666666666,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-small-features-in-one-ticket",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.p within 0.3..0.7",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 4494,
+      "costUsd": 0.00045193,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "reviewable": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6333333333333333,
+        "verdict": "flag"
+      },
+      "trial": 1
     },
     {
       "id": "two-small-features-in-one-ticket",
@@ -333,19 +982,63 @@
         {
           "check": "reviewable.p within 0.3..0.7",
           "pass": false,
-          "detail": "found 0.75"
+          "detail": "found 0.85"
         }
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3099,
-      "costUsd": 0.0008794900000000001,
+      "durationMs": 2223,
+      "costUsd": 0.00019175000000000003,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
             "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "reviewable": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6666666666666666,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-small-features-in-one-ticket",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.p within 0.3..0.7",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2563,
+      "costUsd": 0.00022775,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.6,
             "verdict": "flag"
           },
           "est_files": {
@@ -355,14 +1048,15 @@
           },
           "reviewable": {
             "correct": null,
-            "confidence": 0.75,
-            "verdict": "proceed"
+            "confidence": 0.6,
+            "verdict": "flag"
           }
         },
         "correct": null,
-        "confidence": 0.6333333333333333,
+        "confidence": 0.6,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "typo-in-one-string",
@@ -391,14 +1085,14 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2791,
-      "costUsd": 0.00059859,
+      "durationMs": 2315,
+      "costUsd": 0.00037633,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": true,
-            "confidence": 0.92,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "est_files": {
@@ -408,14 +1102,123 @@
           },
           "reviewable": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.93,
+        "confidence": 0.9266666666666667,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "typo-in-one-string",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1669,
+      "costUsd": 0.00013497000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "typo-in-one-string",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1873,
+      "costUsd": 0.00013947000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

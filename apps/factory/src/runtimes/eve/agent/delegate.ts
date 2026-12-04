@@ -6,6 +6,7 @@
 import type { AgentRole } from "@hardness/contracts";
 import { z } from "zod";
 
+import { DELEGATE_INPUT } from "../../../core/run/delegate.ts";
 import { bridge } from "./bridge.ts";
 
 export interface DelegateInput {
@@ -15,7 +16,7 @@ export interface DelegateInput {
 
 /** The tool's input: the helper's role among `roles`, and everything it needs in the message. */
 export function delegateInput(roles: [AgentRole, ...AgentRole[]]) {
-  return z.object({ helper: z.enum(roles).describe("The helper's role"), message: z.string().min(1).describe("Everything the helper needs: what to look at and what to answer") });
+  return z.object({ helper: z.enum(roles).describe(DELEGATE_INPUT.helper), message: z.string().min(1).describe(DELEGATE_INPUT.message) });
 }
 
 /** Asks the runner to start a native subagent's child: its prompt, or why it cannot run. */

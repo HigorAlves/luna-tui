@@ -9,6 +9,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { FACTORY_DEFAULTS, PACKS, StageInput, type StageOutput } from "@hardness/contracts";
+import { NO_PROGRESS_SUGGESTION } from "@hardness/domain/build";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fixedCredentials } from "@hardness/testing/adapters/credentials";
@@ -424,6 +425,11 @@ describe("agent stages through packs", () => {
     expect(seen!.cacheVolume).toBe("hardness-cache-repo");
   });
 
+  it("hands triage the record fields its last answer left out as context.triage.missing (FI-002, MS-005)", async () => {
+    await runners(fakeSandbox(output())).triage!({ ...context("triage"), triageMissing: ["`summary`"] });
+    expect((seen?.input as StageInput).context.triage).toEqual({ missing: ["`summary`"] });
+  });
+
   it("keeps triage's outcome, record and reply on the stage detail, and defaults the outcome to plan", async () => {
     const record = { kind: "question", goal: "answer how to run the board", size: "tiny", urgency: "normal", risk: "none", reason: "asks how, changes nothing" };
     const conversation = { kind: "brief", summary: "s", outcome: "conversation", record, reply: "Use `pnpm dev`." };
@@ -533,6 +539,13 @@ describe("agent stages through packs", () => {
     expect(result.detail?.replaces).toEqual(["S4", null]);
   });
 
+  it("reads a narrow change's criterion refs by the stored ids the designer was shown, not by position, after a gate edit removed C2 (FT-010)", async () => {
+    const plan = { record: null, brief: "", criteria: ["A coupon applies once", "An expired coupon is refused"], criteria_ids: [{ id: "C1", text: "A coupon applies once" }, { id: "C3", text: "An expired coupon is refused" }], assumptions: [], slices: [], round: 1 };
+    const scenarios = [{ criterion_ref: "C3", type: "failure", given: "an expired coupon", when: "it is applied", then: "the cart shows the expiry error", layer: "unit", replaces: "S2" }];
+    const result = await runAgent(deps(fakeSandbox(output({ answer: { kind: "done", summary: "s", scenarios } }))), { ...context("test_design"), runId: "r1-tests-1" }, "test_design", { plan });
+    expect(result.detail?.cases).toEqual([expect.objectContaining({ criterion_ref: "C3", criterion: "An expired coupon is refused" })]);
+  });
+
   it("flattens and caps what the planner says it changed before it is stored on the gate: one line, no markup, no mention, no issue reference", async () => {
     const answer = { kind: "done", summary: "s", brief: "b", criteria: ["c"], slices: [{ title: "s", est_loc: 1, touchpoints: ["a.ts"], acceptance: ["c"] }], changed: `dropped x\n<img src=x> @everyone closes #12 [t](https://evil.example) ${"w".repeat(2000)}` };
     const result = await runAgent(deps(fakeSandbox(output({ answer }))), { ...context("test_design"), runId: "r1-plan" }, "plan", {});
@@ -597,6 +610,16 @@ describe("agent stages through packs", () => {
     it("is left alone on the card's first Build run", async () => {
       await runAgent(withHistory(null, []), planned("Add export"), "implementing");
       expect((seen!.input as unknown as StageInput).context.ledger).toBeUndefined();
+    });
+
+    it("starts a PR task's new round on new findings from an empty ledger, and keeps one with a slice not yet committed (FB-005)", async () => {
+      const finding = { severity: "blocker", category: "correctness", path: "a.ts", line: 1, title: "CI is red", body: "b", confidence: 0.9 };
+      const pr = { ...context("implementing"), priorFindings: [finding] } as unknown as StageContext;
+      const done = { schema: 1 as const, slices: [{ id: 1, title: "old fix", status: "committed" as const, commit: "a".repeat(40) }] };
+      await runAgent(withHistory(done, [{ stage: "implementing" }]), pr, "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger).toBeUndefined();
+      await runAgent(withHistory(earlier, [{ stage: "implementing" }]), pr, "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger?.slices).toHaveLength(2);
     });
   });
 
@@ -1050,6 +1073,9 @@ describe("agent stages through packs", () => {
       const result = await runAgent(d, context("verifying"), "verifying");
       expect(result.outcome).toBe("fail");
       expect(result.detail?.lockedFiles).toEqual(["test/cart.test.js"]);
+      // Verifying's own fault: the run failed (it runs again), and Build is sent no finding to fix.
+      expect(result.detail?.runFailed).toBe(true);
+      expect(result.findings ?? []).toEqual([]);
     });
 
     it("verifying can add a new test and commit cleanly", async () => {
@@ -1143,7 +1169,8 @@ describe("agent stages through packs", () => {
     const d = deps(fakeSandbox(output(), (r) => writeFileSync(join(r.worktree, "junk.txt"), "x")));
     const result = await runAgent(d, context("verifying"), "verifying");
     expect(result.outcome).toBe("fail");
-    expect(result.detail).toMatchObject({ error: "verifying left uncommitted changes: ?? junk.txt" });
+    expect(result.detail).toMatchObject({ error: "verifying left uncommitted changes: ?? junk.txt", runFailed: true });
+    expect(result.findings ?? []).toEqual([]);
     expect(existsSync(join(seen!.worktree, "junk.txt"))).toBe(false);
   });
 
@@ -1464,6 +1491,14 @@ describe("the engine a stage runs on", () => {
       expect(result.findings).toEqual([expect.objectContaining({ severity: "scope", title: expect.stringMatching(/switched off/) })]);
     });
 
+    it("names the blocker's file on its finding, and gives the issue's text with the advice (MD-006)", async () => {
+      const result = await runners(fakeSandbox(output(), commitContent({ "b.txt": "it.skip('x', () => {})\n" }))).implementing!(planned());
+      const [finding] = result.findings!;
+      expect(finding!.path).toBe("b.txt");
+      expect(finding!.body).toMatch(/^test switched off: b\.txt.*\. A test or a check was switched off in place/);
+      expect(finding!.body).toContain("Turn it back on and fix the code instead.");
+    });
+
     it("puts no token from an added line on the error, the findings or the issues: fixed words and the path only", async () => {
       const token = ["ghp", "b".repeat(36)].join("_");
       const result = await runners(fakeSandbox(output(), commitContent({ "b.txt": `it.skip("x", () => { const k = "${token}" })\n` }))).implementing!(planned());
@@ -1655,7 +1690,7 @@ describe("the engine a stage runs on", () => {
         const result = await runAgent({ ...withMinutes(45, clock), sandbox: idle(clock, saw) }, context("implementing"), pack);
         expect(saw.value).toBe(true);
         expect(result.outcome).toBe("fail");
-        expect(result.detail).toMatchObject({ error: expect.stringMatching(/^the run made no progress/), noProgress: true, fault: "unknown", options: [expect.stringMatching(/run Build again/)], tried: expect.any(Array) });
+        expect(result.detail).toMatchObject({ error: expect.stringMatching(/^the run made no progress/), noProgress: true, fault: "unknown", options: [NO_PROGRESS_SUGGESTION], tried: expect.any(Array) });
       });
     }
 
@@ -1964,6 +1999,14 @@ describe("scoped secrets and the agent stages", () => {
     expect(seen?.extraEnv?.LUNA_QA_CREDENTIALS).toBeUndefined();
     await runAgent(d, context("triage"), "triage");
     expect(seen?.secrets).toBeUndefined();
+  });
+
+  it("tells the recorder's fixture where the timeline is and where to write timing.json, and no other pack", async () => {
+    const d: AgentDeps = deps(fakeSandbox(output()));
+    await runAgent(d, context("evidence"), "recording");
+    expect(seen?.extraEnv).toMatchObject({ LUNA_TIMELINE: "/video-job/timeline.json", LUNA_TIMING: "/out/files/video/timing.json" });
+    await runAgent(d, context("e2e"), "e2e");
+    expect(seen?.extraEnv?.LUNA_TIMING).toBeUndefined();
   });
 
   it("ends the stage as env_broken at step secrets, naming the secret and the folder and no value, and starts no container", async () => {

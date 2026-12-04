@@ -678,6 +678,9 @@
                 "unsure": {
                   "type": "boolean"
                 },
+                "review_note": {
+                  "type": "boolean"
+                },
                 "merged": {
                   "type": "array",
                   "items": {
@@ -6843,6 +6846,14 @@
                     "confidence"
                   ]
                 }
+              },
+              "flagged": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "maxItems": 20
               }
             },
             "required": [
@@ -12092,6 +12103,9 @@
                         "unsure": {
                           "type": "boolean"
                         },
+                        "review_note": {
+                          "type": "boolean"
+                        },
                         "merged": {
                           "type": "array",
                           "items": {
@@ -12723,6 +12737,9 @@
                               ]
                             },
                             "unsure": {
+                              "type": "boolean"
+                            },
+                            "review_note": {
                               "type": "boolean"
                             },
                             "merged": {
@@ -15977,6 +15994,9 @@
                         "null"
                       ],
                       "maxLength": 60
+                    },
+                    "byMachine": {
+                      "type": "boolean"
                     }
                   },
                   "required": [

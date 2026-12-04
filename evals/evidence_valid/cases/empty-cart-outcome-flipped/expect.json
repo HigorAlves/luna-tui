@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "validity": "a scenario's outcome or what is on screen changed"
+      "validity": "a scenario result or what a screen shows changed, whatever the text says"
     },
     "why": "The empty-cart scenario that showed an error page now gets a header row: a scenario's outcome changed, so what the recording shows is stale.",
     "ruledOut": [

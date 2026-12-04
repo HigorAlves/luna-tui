@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TaskRow } from "@hardness/domain/tasks";
 import { tagged } from "@application/agents/decision-truth.ts";
-import { memoryReviewRunner } from "../memory.ts";
+import { memoryReviewRunner, parseRules } from "../memory.ts";
 import type { StageContext, StageResult } from "@application/shared/ports.ts";
 
 const context = { task: { id: "t1" } as unknown as TaskRow, stage: "reviewing_memory", attempt: 1, runId: "r1", approvals: [], signal: new AbortController().signal } as StageContext;
@@ -223,5 +223,13 @@ describe("retroFactsOf", () => {
     const facts = retroFactsOf({ task: { record: null, diffAdded: 0, diffRemoved: 0, retries: { verify: 0, e2e: 0, ci: 0, total: 0, stronger: 0 }, evidence: null, createdAt: new Date(0), updatedAt: new Date(0) } as unknown as TaskRow, ledger: null, events: events as never, runs: 0, cursor: { fixRounds: 0, threads: {}, fixes: Array.from({ length: 30 }, () => ({ summary: "s" })) } });
     expect(facts.timeline).toHaveLength(300);
     expect(facts.reviewComments).toHaveLength(20);
+  });
+});
+
+describe("parseRules sections", () => {
+  it("files a rule under an unknown or absent heading as a pattern, not a binding rule", () => {
+    const rules = parseRules("- bare bullet\n## Testing\n- under an unknown heading\n## Critical rules\n- never break this");
+    expect(rules.get("Patterns to follow")).toEqual(["- bare bullet", "- under an unknown heading"]);
+    expect(rules.get("Critical rules")).toEqual(["- never break this"]);
   });
 });

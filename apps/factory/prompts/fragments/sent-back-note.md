@@ -1,0 +1,1 @@
+When the last `awaiting_ship` line under Decisions is `sent_back`, the person rejected the last draft of this review. The reason on that line is the person's note. A later `sent_back at escalated` line can carry one more note. Remove or change what the person rejected, and examine what the note says the review missed.

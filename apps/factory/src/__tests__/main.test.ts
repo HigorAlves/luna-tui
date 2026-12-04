@@ -73,14 +73,18 @@ function run(input: unknown, env: Record<string, string> = {}, files: Record<str
 // slack_triage, chat_triage, foreman and eval_judge have no worktree and read no project context; their dry runs are below. council_second defaults to an eve engine: its dry run is below.
 const agentPacks = AGENT_PACKS.filter((p) => p.agent !== null && p.id !== "slack_triage" && p.id !== "chat_triage" && p.id !== "foreman" && p.id !== "ticket_chat" && p.id !== "change_exceptions" && p.id !== "access_review" && p.id !== "postmortem" && p.id !== "questionnaire" && p.id !== "vuln_triage" && p.id !== "release_notes" && p.id !== "status_report" && p.id !== "eval_judge" && p.id !== "council_second").map((p) => p.id);
 
+// These run only on demand, over an empty /work, so their prompts print no project context block (OT-028).
+const NO_PROJECT_CONTEXT = new Set(["ticket_reply", "fact_propose", "conversation_reply"]);
+
 describe("factory main (dry run)", () => {
   it.each(agentPacks)("%s: renders the prompt, prints the options and leaves a valid result", (pack) => {
     const { code, stdout, out, result } = run(stageInput(pack));
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain(`running the \`${pack}\` stage`);
-    expect(prompt).toContain("Keep it small.");
+    expect(prompt).toContain(`You run the \`${pack}\` stage`);
+    if (NO_PROJECT_CONTEXT.has(pack)) expect(prompt).not.toContain("Keep it small.");
+    else expect(prompt).toContain("Keep it small.");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     const def = PACKS[pack] as AgentPack;
     expect(options).toMatchObject({ agent: def.agent, agents: [def.agent, ...helpersOn(def, "claude").filter((h) => resolveEngine(h.engine).runtime === "claude").map((h) => h.role)], model: resolveEngine(def.engines.default).modelId, effort: def.effort, maxTurns: 5, permissionMode: "dontAsk", settingSources: [], hooks: ["PreToolUse"], mcpServers: ["luna"] });
@@ -113,7 +117,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`slack-triager` role running the `slack_triage` stage");
+    expect(prompt).toContain("`slack-triager` role. You run the `slack_triage` stage");
     expect(prompt).toContain("higor (U1)");
     expect(prompt).toContain("- @platform-team (usergroup)");
     expect(prompt).toContain("id C1:1 · #eng · @marta · matched me");
@@ -146,7 +150,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`chat-triager` role running the `chat_triage` stage");
+    expect(prompt).toContain("`chat-triager` role. You run the `chat_triage` stage");
     expect(prompt).toContain(line);
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     expect(options).toMatchObject({ agent: "chat-triager", agents: ["chat-triager"], model: "claude-haiku-5-5", effort: "low", maxTurns: 5, tools: [], allowedTools: [] });
@@ -162,7 +166,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`foreman` role running the `foreman` stage");
+    expect(prompt).toContain("`foreman` role. You run the `foreman` stage");
     expect(prompt).toContain("| t1 · o/a · awaiting_approval · plan · gate plan (approve the plan) · Fix login");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     expect(options).toMatchObject({ agent: "foreman", agents: ["foreman"], model: "claude-haiku-5-5", effort: "low", tools: [], allowedTools: [] });
@@ -194,7 +198,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`design-spec-writer` role running the `design_spec` stage");
+    expect(prompt).toContain("`design-spec-writer` role. You run the `design_spec` stage");
     expect(prompt).toContain("file AbCdEf0123456789 · nodes 12:34 · from issue");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     expect(options).toMatchObject({ agent: "design-spec-writer", model: resolveEngine("claude:sonnet").modelId, effort: "medium" });
@@ -210,7 +214,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`ticket-planner` role running the `ticket_chat` stage");
+    expect(prompt).toContain("`ticket-planner` role. You run the `ticket_chat` stage");
     expect(prompt).toContain("| add csv export");
     expect(prompt).toContain("| person: hi");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
@@ -227,7 +231,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`exception-explainer` role running the `change_exceptions` stage");
+    expect(prompt).toContain("`exception-explainer` role. You run the `change_exceptions` stage");
     expect(prompt).toContain("| #41 · no_independent_approval · author marta");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     expect(options).toMatchObject({ agent: "exception-explainer", agents: ["exception-explainer"], model: "claude-haiku-5-5", effort: "low", tools: [], allowedTools: [] });
@@ -271,7 +275,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`access-reviewer` role running the `access_review` stage");
+    expect(prompt).toContain("`access-reviewer` role. You run the `access_review` stage");
     expect(prompt).toContain("| org_owner:ann:- · org_owner · new · ann · organization owner");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     expect(options).toMatchObject({ agent: "access-reviewer", agents: ["access-reviewer"], model: "claude-sonnet-5-5", effort: "low", tools: [], allowedTools: [] });
@@ -287,7 +291,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`incident-writer` role running the `postmortem` stage");
+    expect(prompt).toContain("`incident-writer` role. You run the `postmortem` stage");
     expect(prompt).toContain("2026-11-10T09:00:00.000Z [jira] Jira signal: Export bucket public");
     expect(prompt).toContain("gdpr: notify by 2026-11-13T09:00:00.000Z");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
@@ -301,7 +305,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`questionnaire-drafter` role running the `questionnaire` stage");
+    expect(prompt).toContain("`questionnaire-drafter` role. You run the `questionnaire` stage");
     expect(prompt).toContain("| 1. Do you encrypt?");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     expect(options).toMatchObject({ agent: "questionnaire-drafter", agents: ["questionnaire-drafter"], model: "claude-sonnet-5-5", effort: "medium", tools: [], allowedTools: [] });
@@ -315,7 +319,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`vuln-triager` role running the `vuln_triage` stage");
+    expect(prompt).toContain("`vuln-triager` role. You run the `vuln_triage` stage");
     expect(prompt).toContain("| package: lodash");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     expect(options).toMatchObject({ agent: "vuln-triager", agents: ["vuln-triager"], model: "claude-haiku-5-5", effort: "low", tools: [], allowedTools: [] });
@@ -330,7 +334,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`release-writer` role running the `release_notes` stage");
+    expect(prompt).toContain("`release-writer` role. You run the `release_notes` stage");
     expect(prompt).toContain("| #38 · marta · Export a report as CSV");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     expect(options).toMatchObject({ agent: "release-writer", agents: ["release-writer"], model: "claude-haiku-5-5", effort: "low", tools: [], allowedTools: [] });
@@ -345,7 +349,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`status-writer` role running the `status_report` stage");
+    expect(prompt).toContain("`status-writer` role. You run the `status_report` stage");
     expect(prompt).toContain("| - Export a report as CSV (acme/api, acme/api#38)");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     expect(options).toMatchObject({ agent: "status-writer", agents: ["status-writer"], effort: "medium", tools: [], allowedTools: [] });
@@ -360,7 +364,7 @@ describe("factory main (dry run)", () => {
     expect(code).toBe(0);
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
-    expect(prompt).toContain("`jira-triager` role running the `jira_intake` stage");
+    expect(prompt).toContain("`jira-triager` role. You run the `jira_intake` stage");
     expect(prompt).toContain("PLAT-123 · Story · priority High · labels luna");
     expect(prompt).toContain("- Marta: please");
     expect(prompt).toContain("Keep it small.");

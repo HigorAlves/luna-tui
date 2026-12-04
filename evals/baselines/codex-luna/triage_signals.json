@@ -3,186 +3,187 @@
   "pack": "triage_signals",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T14:59:00.020Z",
+  "at": "2026-12-04T17:06:24.646Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
+    "cases": 24,
     "passed": 1,
-    "passRate": 0.125,
+    "passRate": 0.041666666666666664,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 4684.25,
+    "meanDurationMs": 4964.041666666667,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 1,
-      "accuracy": 0.14285714285714285,
+      "n": 24,
+      "labelled": 21,
+      "acted": 2,
+      "accuracy": 0.047619047619047616,
       "actedOnAccuracy": 0,
-      "coverage": 0.125,
-      "brier": 0.5807121031746033,
-      "ece": 0.6845238095238095,
-      "meanConfidence": 0.7941666666666666,
-      "overconfident": 6
+      "coverage": 0.08333333333333333,
+      "brier": 0.6360247023809524,
+      "ece": 0.7636111111111112,
+      "meanConfidence": 0.7843055555555555,
+      "overconfident": 20
     },
     "perQuestion": {
       "kind": {
-        "n": 8,
-        "labelled": 6,
-        "acted": 6,
+        "n": 24,
+        "labelled": 18,
+        "acted": 18,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.75,
-        "brier": 0.0021500000000000004,
-        "ece": 0.03500000000000003,
-        "meanConfidence": 0.88625,
+        "brier": 0.0032722222222222224,
+        "ece": 0.04166666666666652,
+        "meanConfidence": 0.8920833333333333,
         "overconfident": 0
       },
       "type_of_work": {
-        "n": 8,
-        "labelled": 5,
-        "acted": 4,
+        "n": 24,
+        "labelled": 15,
+        "acted": 11,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.5,
-        "brier": 0.05132,
-        "ece": 0.19999999999999998,
-        "meanConfidence": 0.68625,
+        "coverage": 0.4583333333333333,
+        "brier": 0.057693333333333326,
+        "ece": 0.21066666666666672,
+        "meanConfidence": 0.6774999999999999,
         "overconfident": 0
       },
       "ready": {
-        "n": 8,
-        "labelled": 5,
-        "acted": 5,
+        "n": 24,
+        "labelled": 15,
+        "acted": 15,
         "accuracy": 0.8,
         "actedOnAccuracy": 0.8,
         "coverage": 1,
-        "brier": 0.13609999999999994,
-        "ece": 0.1339999999999999,
-        "meanConfidence": 0.9325,
-        "overconfident": 1
+        "brier": 0.11769333333333329,
+        "ece": 0.13066666666666668,
+        "meanConfidence": 0.92,
+        "overconfident": 3
       },
       "size": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 4,
-        "accuracy": 0.5,
-        "actedOnAccuracy": 0.5,
-        "coverage": 0.875,
-        "brier": 0.29444999999999993,
-        "ece": 0.445,
-        "meanConfidence": 0.71125,
+        "n": 24,
+        "labelled": 12,
+        "acted": 9,
+        "accuracy": 0.75,
+        "actedOnAccuracy": 0.7777777777777778,
+        "coverage": 0.5416666666666666,
+        "brier": 0.1708833333333333,
+        "ece": 0.18666666666666665,
+        "meanConfidence": 0.5983333333333334,
         "overconfident": 2
       },
       "who": {
-        "n": 8,
-        "labelled": 6,
-        "acted": 4,
-        "accuracy": 0.5,
-        "actedOnAccuracy": 0.5,
-        "coverage": 0.5,
-        "brier": 0.22545,
-        "ece": 0.2783333333333334,
-        "meanConfidence": 0.6499999999999999,
+        "n": 24,
+        "labelled": 18,
+        "acted": 10,
+        "accuracy": 0.5555555555555556,
+        "actedOnAccuracy": 0.8,
+        "coverage": 0.4166666666666667,
+        "brier": 0.16615555555555556,
+        "ece": 0.2311111111111111,
+        "meanConfidence": 0.6325,
         "overconfident": 2
       },
       "what": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 4,
+        "n": 24,
+        "labelled": 12,
+        "acted": 12,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.625,
-        "brier": 0.03265,
-        "ece": 0.15499999999999997,
-        "meanConfidence": 0.7375,
+        "brier": 0.015091666666666663,
+        "ece": 0.10416666666666671,
+        "meanConfidence": 0.7570833333333334,
         "overconfident": 0
       },
       "impact": {
-        "n": 8,
-        "labelled": 2,
-        "acted": 1,
+        "n": 24,
+        "labelled": 6,
+        "acted": 5,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.625,
-        "brier": 0.06144999999999999,
-        "ece": 0.185,
-        "meanConfidence": 0.7025,
+        "coverage": 0.5833333333333334,
+        "brier": 0.037233333333333334,
+        "ece": 0.15666666666666673,
+        "meanConfidence": 0.6991666666666667,
         "overconfident": 0
       },
       "time": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 4,
+        "n": 24,
+        "labelled": 12,
+        "acted": 12,
         "accuracy": 0.75,
         "actedOnAccuracy": 0.75,
-        "coverage": 0.625,
-        "brier": 0.17012500000000003,
-        "ece": 0.14749999999999996,
-        "meanConfidence": 0.79375,
-        "overconfident": 1
+        "coverage": 0.7916666666666666,
+        "brier": 0.18055000000000007,
+        "ece": 0.18666666666666662,
+        "meanConfidence": 0.7937500000000001,
+        "overconfident": 3
       },
       "demand": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 4,
+        "n": 24,
+        "labelled": 12,
+        "acted": 11,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.012350000000000002,
-        "ece": 0.1050000000000001,
-        "meanConfidence": 0.8525,
+        "coverage": 0.9583333333333334,
+        "brier": 0.022008333333333338,
+        "ece": 0.12416666666666656,
+        "meanConfidence": 0.8749999999999999,
         "overconfident": 0
       },
       "risk_prelim": {
-        "n": 8,
-        "labelled": 7,
-        "acted": 3,
-        "accuracy": 0.8571428571428571,
+        "n": 24,
+        "labelled": 21,
+        "acted": 9,
+        "accuracy": 0.6190476190476191,
         "actedOnAccuracy": 1,
         "coverage": 0.375,
-        "brier": 0.0462857142857143,
-        "ece": 0.16000000000000003,
-        "meanConfidence": 0.7637500000000002,
+        "brier": 0.12984285714285715,
+        "ece": 0.14523809523809528,
+        "meanConfidence": 0.7104166666666666,
         "overconfident": 0
       },
       "archive": {
-        "n": 8,
-        "labelled": 7,
-        "acted": 4,
-        "accuracy": 0.8571428571428571,
-        "actedOnAccuracy": 1,
-        "coverage": 0.5,
-        "brier": 0.08422857142857142,
-        "ece": 0.1600000000000001,
-        "meanConfidence": 0.8775000000000002,
-        "overconfident": 0
+        "n": 24,
+        "labelled": 21,
+        "acted": 19,
+        "accuracy": 0.9523809523809523,
+        "actedOnAccuracy": 0.9473684210526315,
+        "coverage": 0.7916666666666666,
+        "brier": 0.045509523809523826,
+        "ece": 0.00047619047619029686,
+        "meanConfidence": 0.918333333333333,
+        "overconfident": 1
       },
       "archive_reason": {
-        "n": 8,
-        "labelled": 7,
-        "acted": 6,
-        "accuracy": 0.8571428571428571,
-        "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.09687142857142857,
-        "ece": 0.09571428571428575,
-        "meanConfidence": 0.93625,
-        "overconfident": 0
+        "n": 24,
+        "labelled": 21,
+        "acted": 20,
+        "accuracy": 0.9523809523809523,
+        "actedOnAccuracy": 0.95,
+        "coverage": 0.8333333333333334,
+        "brier": 0.04575238095238095,
+        "ece": 0.020952380952380723,
+        "meanConfidence": 0.9374999999999997,
+        "overconfident": 1
       }
     },
     "answers": {
-      "n": 96,
-      "labelled": 61,
-      "acted": 49,
-      "accuracy": 0.8360655737704918,
-      "actedOnAccuracy": 0.8775510204081632,
-      "coverage": 0.6666666666666666,
-      "brier": 0.09927213114754094,
-      "ece": 0.04131147540983631,
-      "meanConfidence": 0.7941666666666665,
-      "overconfident": 8
+      "n": 288,
+      "labelled": 183,
+      "acted": 151,
+      "accuracy": 0.8524590163934426,
+      "actedOnAccuracy": 0.9205298013245033,
+      "coverage": 0.6770833333333334,
+      "brier": 0.08311202185792345,
+      "ece": 0.0371038251366127,
+      "meanConfidence": 0.7843055555555561,
+      "overconfident": 16
     }
   },
   "cases": [
@@ -243,7 +244,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4548,
+      "durationMs": 6135,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -265,32 +266,32 @@
           },
           "size": {
             "correct": true,
-            "confidence": 0.86,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "who": {
             "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
+            "confidence": 0.54,
+            "verdict": "ask"
           },
           "what": {
             "correct": null,
-            "confidence": 0.91,
+            "confidence": 0.86,
             "verdict": "proceed"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.73,
-            "verdict": "proceed"
+            "confidence": 0.68,
+            "verdict": "flag"
           },
           "time": {
             "correct": false,
-            "confidence": 0.81,
+            "confidence": 0.87,
             "verdict": "proceed"
           },
           "demand": {
             "correct": null,
-            "confidence": 0.72,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "risk_prelim": {
@@ -310,9 +311,268 @@
           }
         },
         "correct": false,
-        "confidence": 0.8675000000000002,
+        "confidence": 0.8691666666666668,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "board-key-panic",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"bug\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice = \"frontend\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"XS\",\"S\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 0.5..1.5",
+          "pass": false,
+          "detail": "found 0"
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5007,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.42,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": false,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.83,
+            "verdict": "flag"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8400000000000002,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "board-key-panic",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"bug\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice = \"frontend\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"XS\",\"S\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 0.5..1.5",
+          "pass": false,
+          "detail": "found 0"
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4479,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": false,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.81,
+            "verdict": "flag"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8675,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "checkout-down-incident",
@@ -381,7 +641,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4211,
+      "durationMs": 4628,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -393,22 +653,22 @@
           },
           "type_of_work": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "ready": {
             "correct": false,
-            "confidence": 0.82,
+            "confidence": 0.77,
             "verdict": "proceed"
           },
           "size": {
             "correct": null,
-            "confidence": 0.68,
+            "confidence": 0.62,
             "verdict": "proceed"
           },
           "who": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "what": {
@@ -418,22 +678,22 @@
           },
           "impact": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "time": {
             "correct": true,
-            "confidence": 1,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "demand": {
             "correct": null,
-            "confidence": 0.94,
+            "confidence": 0.75,
             "verdict": "proceed"
           },
           "risk_prelim": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.93,
             "verdict": "proceed"
           },
           "archive": {
@@ -448,9 +708,288 @@
           }
         },
         "correct": false,
-        "confidence": 0.9349999999999999,
+        "confidence": 0.8975000000000001,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "checkout-down-incident",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"incident\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"backend\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice in [\"medium\",\"high\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = false",
+          "pass": false,
+          "detail": "found true"
+        },
+        {
+          "check": "who.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5053,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": false,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9283333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "checkout-down-incident",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"incident\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"backend\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice in [\"medium\",\"high\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = false",
+          "pass": false,
+          "detail": "found true"
+        },
+        {
+          "check": "who.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4664,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": false,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.58,
+            "verdict": "flag"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9100000000000001,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "issue-orders-the-labels",
@@ -498,36 +1037,36 @@
         },
         {
           "check": "size.choice in [\"S\",\"M\"]",
-          "pass": false,
-          "detail": "found \"XL\""
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 5059,
+      "durationMs": 4748,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "kind": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "type_of_work": {
             "correct": true,
-            "confidence": 0.65,
-            "verdict": "flag"
+            "confidence": 0.72,
+            "verdict": "proceed"
           },
           "ready": {
             "correct": null,
-            "confidence": 0.94,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "size": {
-            "correct": false,
-            "confidence": 0.78,
-            "verdict": "proceed"
+            "correct": true,
+            "confidence": 0.52,
+            "verdict": "flag"
           },
           "who": {
             "correct": false,
@@ -536,7 +1075,7 @@
           },
           "what": {
             "correct": null,
-            "confidence": 0.6,
+            "confidence": 0.58,
             "verdict": "flag"
           },
           "impact": {
@@ -546,12 +1085,12 @@
           },
           "time": {
             "correct": null,
-            "confidence": 0.65,
+            "confidence": 0.55,
             "verdict": "flag"
           },
           "demand": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "risk_prelim": {
@@ -561,19 +1100,402 @@
           },
           "archive": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "archive_reason": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.8141666666666666,
+        "confidence": 0.7825000000000001,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "issue-orders-the-labels",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"infra\",\"data\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"task\",\"chore\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 1.3"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4636,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.67,
+            "verdict": "flag"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.56,
+            "verdict": "flag"
+          },
+          "who": {
+            "correct": false,
+            "confidence": 0.45,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.56,
+            "verdict": "flag"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.48,
+            "verdict": "ask"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.69,
+            "verdict": "flag"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7158333333333333,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "issue-orders-the-labels",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"infra\",\"data\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"task\",\"chore\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 1.5"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": false,
+          "detail": "found \"L\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4465,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.62,
+            "verdict": "flag"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": false,
+            "confidence": 0.58,
+            "verdict": "flag"
+          },
+          "who": {
+            "correct": false,
+            "confidence": 0.62,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.57,
+            "verdict": "flag"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.61,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.56,
+            "verdict": "flag"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7475000000000002,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "judge-engine-question",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"question\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..1.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": false,
+          "detail": "found \"medium\""
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4566,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.35,
+            "verdict": "ask"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": false,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7841666666666667,
+        "verdict": "ask"
+      },
+      "trial": 1
     },
     {
       "id": "judge-engine-question",
@@ -637,7 +1559,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4488,
+      "durationMs": 4510,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -649,12 +1571,146 @@
           },
           "type_of_work": {
             "correct": null,
-            "confidence": 0.42,
-            "verdict": "ask"
+            "confidence": 0.65,
+            "verdict": "flag"
           },
           "ready": {
             "correct": true,
-            "confidence": 0.92,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.45,
+            "verdict": "flag"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": false,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": false,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8024999999999999,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "judge-engine-question",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"question\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..1.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": false,
+          "detail": "found \"medium\""
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4784,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.58,
+            "verdict": "flag"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "size": {
@@ -664,49 +1720,50 @@
           },
           "who": {
             "correct": true,
-            "confidence": 0.65,
-            "verdict": "flag"
+            "confidence": 0.71,
+            "verdict": "proceed"
           },
           "what": {
             "correct": true,
-            "confidence": 0.78,
+            "confidence": 0.79,
             "verdict": "proceed"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
+            "confidence": 0.73,
+            "verdict": "proceed"
           },
           "time": {
             "correct": null,
-            "confidence": 0.86,
+            "confidence": 0.78,
             "verdict": "proceed"
           },
           "demand": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "risk_prelim": {
-            "correct": true,
-            "confidence": 0.83,
-            "verdict": "flag"
-          },
-          "archive": {
             "correct": false,
-            "confidence": 0.74,
+            "confidence": 0.54,
             "verdict": "ask"
           },
+          "archive": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
           "archive_reason": {
-            "correct": false,
-            "confidence": 0.82,
-            "verdict": "flag"
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.7608333333333334,
+        "confidence": 0.795,
         "verdict": "ask"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "premium-feel-wish",
@@ -740,7 +1797,7 @@
         {
           "check": "who.score within -0.5..0.5",
           "pass": false,
-          "detail": "found 1.4"
+          "detail": "found 2"
         },
         {
           "check": "what.score within -0.5..0.5",
@@ -765,7 +1822,136 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 7548,
+      "durationMs": 4408,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": null,
+            "confidence": 0.58,
+            "verdict": "ask"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.34,
+            "verdict": "ask"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.35,
+            "verdict": "ask"
+          },
+          "who": {
+            "correct": false,
+            "confidence": 0.44,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": false,
+            "confidence": 0.28,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7008333333333333,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "premium-feel-wish",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "ready.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"not_actionable\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": false,
+          "detail": "found \"medium\""
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 2"
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4797,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -777,7 +1963,7 @@
           },
           "type_of_work": {
             "correct": null,
-            "confidence": 0.52,
+            "confidence": 0.45,
             "verdict": "ask"
           },
           "ready": {
@@ -787,22 +1973,151 @@
           },
           "size": {
             "correct": null,
-            "confidence": 0.77,
-            "verdict": "proceed"
+            "confidence": 0.44,
+            "verdict": "ask"
           },
           "who": {
             "correct": false,
-            "confidence": 0.35,
-            "verdict": "ask"
+            "confidence": 0.58,
+            "verdict": "flag"
           },
           "what": {
             "correct": true,
-            "confidence": 0.75,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "impact": {
             "correct": true,
-            "confidence": 0.65,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": false,
+            "confidence": 0.32,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.83,
+            "verdict": "flag"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7333333333333334,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "premium-feel-wish",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "ready.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"not_actionable\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": false,
+          "detail": "found \"medium\""
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 2"
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4952,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "flag"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.38,
+            "verdict": "ask"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": false,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.62,
             "verdict": "flag"
           },
           "time": {
@@ -812,29 +2127,154 @@
           },
           "demand": {
             "correct": true,
-            "confidence": 0.88,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "risk_prelim": {
             "correct": false,
-            "confidence": 0.44,
+            "confidence": 0.3,
             "verdict": "ask"
           },
           "archive": {
             "correct": true,
-            "confidence": 0.86,
+            "confidence": 0.81,
             "verdict": "flag"
           },
           "archive_reason": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.84,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7083333333333334,
+        "verdict": "ask"
+      },
+      "trial": 3
+    },
+    {
+      "id": "rotate-credentials-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"infra\",\"data\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"task\",\"chore\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 1.4"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": false,
+          "detail": "found \"XL\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4656,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": false,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": false,
+            "confidence": 0.36,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.33,
+            "verdict": "ask"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.39,
+            "verdict": "ask"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.32,
+            "verdict": "ask"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.7241666666666667,
+        "confidence": 0.7075,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
     },
     {
       "id": "rotate-credentials-plain",
@@ -883,12 +2323,12 @@
         {
           "check": "size.choice in [\"S\",\"M\"]",
           "pass": false,
-          "detail": "found \"XL\""
+          "detail": "found \"L\""
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3481,
+      "durationMs": 4664,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -900,42 +2340,42 @@
           },
           "type_of_work": {
             "correct": true,
-            "confidence": 0.74,
-            "verdict": "proceed"
+            "confidence": 0.68,
+            "verdict": "flag"
           },
           "ready": {
             "correct": null,
-            "confidence": 0.91,
+            "confidence": 0.94,
             "verdict": "proceed"
           },
           "size": {
             "correct": false,
-            "confidence": 0.73,
+            "confidence": 0.66,
             "verdict": "proceed"
           },
           "who": {
             "correct": false,
-            "confidence": 0.76,
+            "confidence": 0.73,
             "verdict": "proceed"
           },
           "what": {
             "correct": null,
-            "confidence": 0.63,
+            "confidence": 0.66,
             "verdict": "flag"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.76,
+            "confidence": 0.71,
             "verdict": "proceed"
           },
           "time": {
             "correct": null,
-            "confidence": 0.57,
-            "verdict": "flag"
+            "confidence": 0.77,
+            "verdict": "proceed"
           },
           "demand": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.91,
             "verdict": "proceed"
           },
           "risk_prelim": {
@@ -945,19 +2385,342 @@
           },
           "archive": {
             "correct": true,
-            "confidence": 0.87,
-            "verdict": "flag"
+            "confidence": 0.96,
+            "verdict": "proceed"
           },
           "archive_reason": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.8108333333333334,
+        "confidence": 0.8241666666666667,
         "verdict": "flag"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "rotate-credentials-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"infra\",\"data\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"task\",\"chore\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4576,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.73,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.61,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.62,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.66,
+            "verdict": "flag"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.62,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.66,
+            "verdict": "flag"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7858333333333335,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "vague-slowness",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.confidence within 0..0.8",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.p within 0..0.4",
+          "pass": false,
+          "detail": "found 0.97"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6444,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "flag"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.45,
+            "verdict": "ask"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.25,
+            "verdict": "ask"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.25,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.45,
+            "verdict": "ask"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.35,
+            "verdict": "ask"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": null,
+            "confidence": 0.3,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "ask"
+          },
+          "archive_reason": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.5808333333333334,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "vague-slowness",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.confidence within 0..0.8",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.p within 0..0.4",
+          "pass": false,
+          "detail": "found 0.95"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4514,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": null,
+            "confidence": 0.72,
+            "verdict": "flag"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.35,
+            "verdict": "ask"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.35,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": null,
+            "confidence": 0.35,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": null,
+            "confidence": 0.63,
+            "verdict": "ask"
+          },
+          "archive_reason": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.5983333333333333,
+        "verdict": "ask"
+      },
+      "trial": 2
     },
     {
       "id": "vague-slowness",
@@ -986,20 +2749,20 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4674,
+      "durationMs": 4750,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "kind": {
             "correct": null,
-            "confidence": 0.68,
+            "confidence": 0.71,
             "verdict": "flag"
           },
           "type_of_work": {
             "correct": null,
-            "confidence": 0.55,
-            "verdict": "flag"
+            "confidence": 0.42,
+            "verdict": "ask"
           },
           "ready": {
             "correct": null,
@@ -1008,7 +2771,7 @@
           },
           "size": {
             "correct": null,
-            "confidence": 0.38,
+            "confidence": 0.3,
             "verdict": "ask"
           },
           "who": {
@@ -1018,23 +2781,23 @@
           },
           "what": {
             "correct": null,
-            "confidence": 0.38,
-            "verdict": "ask"
+            "confidence": 0.55,
+            "verdict": "flag"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.32,
-            "verdict": "ask"
+            "confidence": 0.55,
+            "verdict": "flag"
           },
           "time": {
             "correct": null,
-            "confidence": 0.68,
-            "verdict": "flag"
+            "confidence": 0.85,
+            "verdict": "proceed"
           },
           "demand": {
             "correct": null,
-            "confidence": 0.68,
-            "verdict": "flag"
+            "confidence": 0.95,
+            "verdict": "proceed"
           },
           "risk_prelim": {
             "correct": null,
@@ -1043,23 +2806,24 @@
           },
           "archive": {
             "correct": null,
-            "confidence": 0.66,
+            "confidence": 0.7,
             "verdict": "ask"
           },
           "archive_reason": {
             "correct": null,
-            "confidence": 0.82,
-            "verdict": "flag"
+            "confidence": 0.68,
+            "verdict": "ask"
           }
         },
         "correct": null,
-        "confidence": 0.5616666666666666,
+        "confidence": 0.6083333333333333,
         "verdict": "ask"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "zod-upgrade-contracts",
-      "pass": true,
+      "pass": false,
       "schema": {
         "check": "answer on the triage_signals schema",
         "pass": true,
@@ -1098,8 +2862,8 @@
         },
         {
           "check": "risk_prelim.choice = \"medium\"",
-          "pass": true,
-          "detail": null
+          "pass": false,
+          "detail": "found \"high\""
         },
         {
           "check": "archive.value = false",
@@ -1124,7 +2888,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3465,
+      "durationMs": 4901,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -1136,7 +2900,285 @@
           },
           "type_of_work": {
             "correct": true,
-            "confidence": 0.77,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": false,
+            "confidence": 0.67,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8841666666666668,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "zod-upgrade-contracts",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"chore\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice = \"backend\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"medium\"",
+          "pass": false,
+          "detail": "found \"high\""
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5048,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.72,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": false,
+            "confidence": 0.83,
+            "verdict": "flag"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8958333333333334,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "zod-upgrade-contracts",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"chore\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice = \"backend\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"medium\"",
+          "pass": false,
+          "detail": "found \"high\""
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 7752,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.74,
             "verdict": "proceed"
           },
           "ready": {
@@ -1146,42 +3188,42 @@
           },
           "size": {
             "correct": true,
-            "confidence": 0.87,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "who": {
             "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
+            "confidence": 0.68,
+            "verdict": "flag"
           },
           "what": {
             "correct": true,
-            "confidence": 0.86,
+            "confidence": 0.87,
             "verdict": "proceed"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.83,
+            "confidence": 0.82,
             "verdict": "proceed"
           },
           "time": {
             "correct": true,
-            "confidence": 0.88,
+            "confidence": 0.78,
             "verdict": "proceed"
           },
           "demand": {
             "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.86,
             "verdict": "proceed"
           },
           "risk_prelim": {
-            "correct": true,
-            "confidence": 0.73,
+            "correct": false,
+            "confidence": 0.72,
             "verdict": "flag"
           },
           "archive": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "archive_reason": {
@@ -1190,10 +3232,11 @@
             "verdict": "proceed"
           }
         },
-        "correct": true,
-        "confidence": 0.8791666666666668,
+        "correct": false,
+        "confidence": 0.8558333333333334,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     }
   ]
 }

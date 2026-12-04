@@ -37,6 +37,16 @@ type Alert = { key: string; context: VulnTriageContext["alert"] };
 
 const cap = (value: string, max: number): string => value.slice(0, max);
 
+const DEADLINE_DAYS = { critical: 7, high: 30, medium: 90, low: 180 } as const;
+
+/** The deadline when no policy gives one: the alert's creation date plus 7, 30, 90 or 180 days, by its severity, as YYYY-MM-DD. */
+export function defaultDeadline(severity: keyof typeof DEADLINE_DAYS, createdAt: string, today: string): string {
+  const from = Date.parse(createdAt);
+  const at = new Date(Number.isNaN(from) ? Date.parse(`${today}T00:00:00Z`) : from);
+  at.setUTCDate(at.getUTCDate() + DEADLINE_DAYS[severity]);
+  return at.toISOString().slice(0, 10);
+}
+
 const fromDependabot = (a: DependabotAlert): Alert => ({
   key: `dependabot:${a.number}`,
   context: {
@@ -82,9 +92,9 @@ const fromScanning = (a: CodeScanningAlert): Alert => ({
 });
 
 const LANE_NOTE: Record<Entry["lane"], string> = {
-  fast: "a small bump the fast lane can take",
-  full: "the usual plan and review",
-  hold: "it waits for a person to decide before any work starts",
+  fast: "advice: a small bump; triage decides the lane",
+  full: "advice: the usual plan and review",
+  hold: "advice: a person should decide first (see Why); the machine does not hold the card",
 };
 
 export interface VulnsDeps {
@@ -181,8 +191,12 @@ export class Vulns {
 
   /** Triage one alert and make its card. */
   private async cardFor(repo: string, repoPath: string, alert: Alert, today: string): Promise<Entry> {
-    const answer = VulnTriageAnswer.parse(await this.deps.triage({ repo, alert: alert.context, policy: await this.policy(repo), today }));
     const a = alert.context;
+    const policy = await this.policy(repo);
+    const fallback = defaultDeadline(a.severity, a.createdAt, today);
+    const answer = VulnTriageAnswer.parse(await this.deps.triage({ repo, alert: a, policy, today, defaultDeadline: fallback }));
+    // Date arithmetic is the machine's: with no policy text, the model's date is replaced by the default.
+    const deadline = policy ? answer.deadline : fallback;
     const task = await this.deps.pipeline.createTask({
       title: answer.title,
       description: [
@@ -190,7 +204,7 @@ export class Vulns {
         "",
         `Security alert: ${a.url}`,
         `Severity: ${answer.severity}`,
-        `Deadline: ${answer.deadline}`,
+        `Deadline: ${deadline}`,
         `Lane: ${answer.lane}, ${LANE_NOTE[answer.lane]}.`,
         `Why: ${answer.reason}`,
       ].join("\n"),
@@ -203,7 +217,7 @@ export class Vulns {
       // An alert's text can carry a key that names someone's Jira issue: the card is not that issue's work.
       noJiraDetection: true,
     });
-    return { cardId: task.id, deadline: answer.deadline, lane: answer.lane, severity: answer.severity, overdue: false };
+    return { cardId: task.id, deadline, lane: answer.lane, severity: answer.severity, overdue: false };
   }
 
   /** The policy page, or null when the wiki has none or cannot be read. */

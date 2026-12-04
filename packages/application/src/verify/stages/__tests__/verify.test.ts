@@ -379,7 +379,8 @@ describe("verifying stage", () => {
       const bare = verifyRunner({ git: gitPort, fs: fsPort, exec: async (c, a) => (calls.push([c, ...a]), { code: 0, stdout: "", stderr: "" }), runPack, stateDir: mkdtempSync(join(tmpdir(), "verify-")), gitIdentity: async () => ({ name: "A", email: "a@x" }), policy: async () => ({ checks: null, services: {} }), detect: async () => ({ manager: "pnpm", test: ["t"] }) as never, changedPaths: async () => ["board/src/a.rs"], graph: { currentDir: () => null } });
       const result = await bare(context);
       expect(result.detail).not.toHaveProperty("blastRadius");
-      expect(runPack).toHaveBeenLastCalledWith(context, {});
+      // No luna.yaml checks: the verifier is told the check the machine detected (FV-008).
+      expect(runPack).toHaveBeenLastCalledWith(context, { detectedChecks: [{ name: "test", run: "t" }] });
     });
   });
 
@@ -777,6 +778,26 @@ describe("verifying stage", () => {
     ]);
     const without = setup({ pack: { outcome: "pass", detail: { answer: { verdict: "pass", summary: "fine", findings: [] } } } });
     expect((await without.run(without.context)).detail).not.toHaveProperty("cases");
+  });
+
+  it("reads a result title that opens with the case's id as that case, as the prompt prints `- S1 <title>`", async () => {
+    // A real run copied "S1 shows an error": matched by exact title only, the Evidence Pack showed the case "not run" beside a green Verify.
+    const cases = [
+      { title: "shows an error", criterion: "c", approach: "a" },
+      { title: "locks after three", criterion: "c", approach: "a" },
+    ];
+    const approvals = [{ id: "ap1", kind: "awaiting_approval", decision: "approved", requested: { criteria: ["c"], cases } }] as unknown as StageContext["approvals"];
+    const results = [
+      { title: "S1 shows an error", criterion: "c", approach: "a", outcome: "pass" },
+      { title: "S2: locks after three", criterion: "c", approach: "a", outcome: "fail" },
+      { title: "a case nobody approved", criterion: "c", approach: "a", outcome: "pass" },
+    ];
+    const withIds = setup({ approvals, pack: { outcome: "pass", detail: { answer: { verdict: "pass", summary: "fine", findings: [], results } } } });
+    expect((await withIds.run(withIds.context)).detail?.cases).toEqual([
+      { title: "shows an error", ok: true },
+      { title: "locks after three", ok: false },
+      { title: "a case nobody approved", ok: true },
+    ]);
   });
 
   it("passes through an escalated pack unchanged, never computing a verdict over it", async () => {

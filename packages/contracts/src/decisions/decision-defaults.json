@@ -4,35 +4,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "codex:luna: per answer, acted-on accuracy 0.88 at coverage 0.67 (n 96)",
-    "measuredAt": "2026-11-06",
+    "reason": "codex:luna: per answer, acted-on accuracy 0.92 at coverage 0.68 (n 288)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 0.14285714285714285,
+        "n": 24,
+        "accuracy": 0.42857142857142855,
         "actedOnAccuracy": null,
         "coverage": 0,
-        "brier": 0.4644869047619048,
-        "ece": 0.5909523809523809,
-        "costPerCase": 0.00114432125
+        "brier": 0.2894825396825397,
+        "ece": 0.28436507936507927,
+        "costPerCase": 0.0005464787499999999
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 0.14285714285714285,
+        "n": 24,
+        "accuracy": 0.047619047619047616,
         "actedOnAccuracy": 0,
-        "coverage": 0.125,
-        "brier": 0.5807121031746033,
-        "ece": 0.6845238095238095,
+        "coverage": 0.08333333333333333,
+        "brier": 0.6360247023809524,
+        "ece": 0.7636111111111112,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.14285714285714285,
-        "actedOnAccuracy": null,
-        "coverage": 0,
-        "brier": 0.44438085317460313,
-        "ece": 0.5560714285714285,
-        "costPerCase": 0.00005845875
+        "actedOnAccuracy": 0,
+        "coverage": 0.125,
+        "brier": 0.4293386904761904,
+        "ece": 0.5412698412698412,
+        "costPerCase": 0.00006320375
       }
     },
     "measure": "answer"
@@ -42,35 +42,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "codex:luna: acted-on accuracy 0.80 at coverage 0.75 (n 8)",
-    "measuredAt": "2026-11-06",
+    "reason": "codex:luna: acted-on accuracy 0.75 at coverage 0.63 (n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 0.8571428571428571,
+        "n": 24,
+        "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.125,
-        "brier": 0.14516160714285714,
-        "ece": 0.12892857142857156,
-        "costPerCase": 0.0007112949999999999
+        "brier": 0.11190029761904763,
+        "ece": 0.3146428571428572,
+        "costPerCase": 0.00032302500000000006
       },
       "codex:luna": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.8571428571428571,
-        "actedOnAccuracy": 0.8,
-        "coverage": 0.75,
-        "brier": 0.14674464285714287,
-        "ece": 0.07928571428571429,
+        "actedOnAccuracy": 0.75,
+        "coverage": 0.625,
+        "brier": 0.14058244047619048,
+        "ece": 0.10964285714285715,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.8571428571428571,
-        "actedOnAccuracy": 0.5,
-        "coverage": 0.25,
-        "brier": 0.2990919642857143,
-        "ece": 0.4867857142857142,
-        "costPerCase": 0.000025416250000000003
+        "actedOnAccuracy": null,
+        "coverage": 0,
+        "brier": 0.27782261904761907,
+        "ece": 0.38571428571428573,
+        "costPerCase": 0.00002827000000000001
       }
     }
   },
@@ -79,35 +79,35 @@
     "fallback": [
       "codex:luna"
     ],
-    "reason": "claude:haiku: acted-on accuracy 0.86 at coverage 1.00 (n 8), a tie within 2 points settled by cost",
-    "measuredAt": "2026-11-06",
+    "reason": "claude:haiku: acted-on accuracy 0.86 at coverage 1.00 (n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.8571428571428571,
         "actedOnAccuracy": 0.8571428571428571,
         "coverage": 1,
-        "brier": 0.11743174603174601,
-        "ece": 0.02285714285714291,
-        "costPerCase": 0.00058026125
+        "brier": 0.11478201058201057,
+        "ece": 0.038730158730158795,
+        "costPerCase": 0.00030160625000000003
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 0.8571428571428571,
-        "actedOnAccuracy": 0.8571428571428571,
+        "n": 24,
+        "accuracy": 0.8095238095238095,
+        "actedOnAccuracy": 0.8095238095238095,
         "coverage": 1,
-        "brier": 0.12757777777777776,
-        "ece": 0.11809523809523825,
+        "brier": 0.18014391534391536,
+        "ece": 0.17269841269841257,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
-        "accuracy": 0.5714285714285714,
-        "actedOnAccuracy": 1,
-        "coverage": 0.5,
-        "brier": 0.23099047619047616,
-        "ece": 0.31999999999999995,
-        "costPerCase": 0.0000195775
+        "n": 24,
+        "accuracy": 0.42857142857142855,
+        "actedOnAccuracy": 0.5,
+        "coverage": 0.20833333333333334,
+        "brier": 0.28722645502645505,
+        "ece": 0.3098412698412699,
+        "costPerCase": 0.000022433750000000002
       }
     }
   },
@@ -116,35 +116,35 @@
     "fallback": [
       "codex:luna"
     ],
-    "reason": "claude:haiku: acted-on accuracy 1.00 at coverage 0.75 (n 8)",
-    "measuredAt": "2026-11-06",
+    "reason": "claude:haiku: acted-on accuracy 0.94 at coverage 0.67 (n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.047371428571428585,
-        "ece": 0.2057142857142857,
-        "costPerCase": 0.00066261625
+        "n": 24,
+        "accuracy": 0.9523809523809523,
+        "actedOnAccuracy": 0.9375,
+        "coverage": 0.6666666666666666,
+        "brier": 0.07660000000000002,
+        "ece": 0.15095238095238106,
+        "costPerCase": 0.00027377291666666665
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 0.7142857142857143,
-        "actedOnAccuracy": 0.7142857142857143,
-        "coverage": 0.875,
-        "brier": 0.28071071428571426,
-        "ece": 0.265,
+        "n": 24,
+        "accuracy": 0.8571428571428571,
+        "actedOnAccuracy": 0.8571428571428571,
+        "coverage": 1,
+        "brier": 0.13761666666666664,
+        "ece": 0.11952380952380948,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.8571428571428571,
         "actedOnAccuracy": 1,
-        "coverage": 0.25,
-        "brier": 0.13351428571428575,
-        "ece": 0.1271428571428571,
-        "costPerCase": 0.000024612499999999995
+        "coverage": 0.20833333333333334,
+        "brier": 0.14266428571428574,
+        "ece": 0.14047619047619042,
+        "costPerCase": 0.000026583749999999998
       }
     }
   },
@@ -153,35 +153,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one",
-    "measuredAt": "2026-11-06",
+    "reason": "codex:luna: acted-on accuracy 0.85 at coverage 0.97 (n 30)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 1,
+        "n": 30,
+        "accuracy": 0.9629629629629629,
         "actedOnAccuracy": 1,
-        "coverage": 0.5,
-        "brier": 0.04056428571428571,
-        "ece": 0.18999999999999995,
-        "costPerCase": 0.0005952862500000001
+        "coverage": 0.3333333333333333,
+        "brier": 0.07225555555555557,
+        "ece": 0.21000000000000005,
+        "costPerCase": 0.0003071523333333332
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 1,
-        "brier": 0.00024642857142857187,
-        "ece": 0.013571428571428679,
+        "n": 30,
+        "accuracy": 0.8518518518518519,
+        "actedOnAccuracy": 0.8461538461538461,
+        "coverage": 0.9666666666666667,
+        "brier": 0.14743981481481483,
+        "ece": 0.13944444444444432,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.125,
-        "brier": 0.06028571428571429,
-        "ece": 0.2400000000000001,
-        "costPerCase": 0.00002020625
+        "n": 30,
+        "accuracy": 0.8888888888888888,
+        "actedOnAccuracy": 0.6666666666666666,
+        "coverage": 0.3,
+        "brier": 0.14978425925925923,
+        "ece": 0.2787037037037037,
+        "costPerCase": 0.000032293
       }
     }
   },
@@ -190,72 +190,72 @@
     "fallback": [
       "codex:luna"
     ],
-    "reason": "claude:haiku: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one",
-    "measuredAt": "2026-11-06",
+    "reason": "claude:haiku: acted-on accuracy 1.00 at coverage 0.71 (n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 1,
+        "n": 24,
+        "accuracy": 0.9047619047619048,
         "actedOnAccuracy": 1,
-        "coverage": 1,
-        "brier": 0.012817857142857146,
-        "ece": 0.11119047619047628,
-        "costPerCase": 0.0008193625
+        "coverage": 0.7083333333333334,
+        "brier": 0.08049854497354497,
+        "ece": 0.008174603174603168,
+        "costPerCase": 0.0005038329166666667
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.625,
-        "brier": 0.034478968253968255,
-        "ece": 0.11928571428571418,
+        "n": 24,
+        "accuracy": 0.8095238095238095,
+        "actedOnAccuracy": 0.6666666666666666,
+        "coverage": 0.5,
+        "brier": 0.22304060846560847,
+        "ece": 0.3151587301587302,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.8571428571428571,
-        "actedOnAccuracy": 1,
-        "coverage": 0.625,
-        "brier": 0.11561706349206351,
-        "ece": 0.0045238095238095966,
-        "costPerCase": 0.00002465875
+        "actedOnAccuracy": 0.8181818181818182,
+        "coverage": 0.5833333333333334,
+        "brier": 0.11728981481481482,
+        "ece": 0.020714285714285907,
+        "costPerCase": 0.000025846249999999997
       }
     }
   },
   "finding_classify": {
-    "default": "codex:luna",
+    "default": "claude:haiku",
     "fallback": [
-      "claude:haiku"
+      "codex:luna"
     ],
-    "reason": "codex:luna: acted-on accuracy 0.86 at coverage 1.00 (n 8)",
-    "measuredAt": "2026-11-06",
+    "reason": "claude:haiku: acted-on accuracy 0.71 at coverage 0.92 (n 24), a tie within 2 points settled by cost",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.7142857142857143,
-        "actedOnAccuracy": 0.8333333333333334,
-        "coverage": 0.75,
-        "brier": 0.17854285714285714,
-        "ece": 0.17999999999999994,
-        "costPerCase": 0.0004107400000000001
+        "actedOnAccuracy": 0.7142857142857143,
+        "coverage": 0.9166666666666666,
+        "brier": 0.1987142857142857,
+        "ece": 0.20095238095238094,
+        "costPerCase": 0.00015773000000000002
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 0.8571428571428571,
-        "actedOnAccuracy": 0.8571428571428571,
+        "n": 24,
+        "accuracy": 0.7142857142857143,
+        "actedOnAccuracy": 0.7142857142857143,
         "coverage": 1,
-        "brier": 0.14342857142857143,
-        "ece": 0.10571428571428576,
+        "brier": 0.2719952380952382,
+        "ece": 0.26904761904761876,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.42857142857142855,
-        "actedOnAccuracy": 0.75,
-        "coverage": 0.5,
-        "brier": 0.2758571428571429,
-        "ece": 0.3771428571428571,
-        "costPerCase": 0.00002027125
+        "actedOnAccuracy": 0.6,
+        "coverage": 0.625,
+        "brier": 0.29486190476190477,
+        "ece": 0.38428571428571434,
+        "costPerCase": 0.000021251249999999997
       }
     }
   },
@@ -264,35 +264,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: acted-on accuracy 1.00 at coverage 0.75 (n 8), a tie within 2 points that goes to Jev, the cheapest",
-    "measuredAt": "2026-11-06",
+    "reason": "jev: acted-on accuracy 1.00 at coverage 0.79 (n 24), a tie within 2 points that goes to Jev, the cheapest",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.875,
-        "brier": 0.010642857142857134,
-        "ece": 0.09285714285714275,
-        "costPerCase": 0.0004982512500000001
+        "brier": 0.009085714285714284,
+        "ece": 0.0904761904761906,
+        "costPerCase": 0.00016329708333333334
       },
       "codex:luna": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.875,
-        "brier": 0.00025714285714285764,
-        "ece": 0.014285714285714235,
+        "brier": 0.00010952380952380975,
+        "ece": 0.010000000000000231,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
-        "accuracy": 0.8571428571428571,
+        "n": 24,
+        "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.014514285714285714,
-        "ece": 0.06857142857142849,
-        "costPerCase": 0.00002064875
+        "coverage": 0.7916666666666666,
+        "brier": 0.017095238095238094,
+        "ece": 0.08571428571428563,
+        "costPerCase": 0.000020985000000000003
       }
     }
   },
@@ -301,35 +301,35 @@
     "fallback": [
       "codex:luna"
     ],
-    "reason": "claude:haiku: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one; so did others, and it is the cheaper",
-    "measuredAt": "2026-11-06",
+    "reason": "claude:haiku: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and it is the cheaper",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.007328571428571427,
-        "ece": 0.07857142857142851,
-        "costPerCase": 0.00047170375000000006
+        "brier": 0.01130952380952381,
+        "ece": 0.10333333333333328,
+        "costPerCase": 0.00015580958333333332
       },
       "codex:luna": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.00018571428571428607,
-        "ece": 0.01285714285714279,
+        "brier": 0.00014285714285714314,
+        "ece": 0.011428571428571566,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.051257142857142855,
-        "ece": 0.19714285714285723,
-        "costPerCase": 0.00002269
+        "coverage": 0.2916666666666667,
+        "brier": 0.16546666666666665,
+        "ece": 0.36,
+        "costPerCase": 0.000023486250000000002
       }
     }
   },
@@ -338,35 +338,35 @@
     "fallback": [
       "codex:luna"
     ],
-    "reason": "claude:haiku: acted-on accuracy 1.00 at coverage 0.93 (n 14)",
-    "measuredAt": "2026-11-06",
+    "reason": "claude:haiku: acted-on accuracy 1.00 at coverage 0.86 (n 42)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 14,
+        "n": 42,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.9285714285714286,
-        "brier": 0.014853846153846152,
-        "ece": 0.09461538461538474,
-        "costPerCase": 0.0003455107142857143
+        "coverage": 0.8571428571428571,
+        "brier": 0.03045128205128205,
+        "ece": 0.13794871794871794,
+        "costPerCase": 0.0001851935714285714
       },
       "codex:luna": {
-        "n": 14,
+        "n": 42,
         "accuracy": 0.9230769230769231,
         "actedOnAccuracy": 0.9230769230769231,
         "coverage": 1,
-        "brier": 0.0710076923076923,
-        "ece": 0.06384615384615389,
+        "brier": 0.07456410256410269,
+        "ece": 0.06666666666666643,
         "costPerCase": null
       },
       "jev": {
-        "n": 14,
+        "n": 42,
         "accuracy": 0.8461538461538461,
         "actedOnAccuracy": 0.8461538461538461,
-        "coverage": 0.9285714285714286,
-        "brier": 0.1028076923076923,
-        "ece": 0.07461538461538479,
-        "costPerCase": 0.000026654999999999998
+        "coverage": 1,
+        "brier": 0.1317230769230768,
+        "ece": 0.09538461538461518,
+        "costPerCase": 0.00003035000000000002
       }
     }
   },
@@ -375,109 +375,109 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: acted-on accuracy 1.00 at coverage 0.75 (n 8), a tie within 2 points that goes to Jev, the cheapest",
-    "measuredAt": "2026-11-06",
+    "reason": "jev: acted-on accuracy 1.00 at coverage 0.93 (n 30)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.04570000000000001,
-        "ece": 0.18142857142857152,
-        "costPerCase": 0.00045651625000000005
+        "n": 30,
+        "accuracy": 0.9629629629629629,
+        "actedOnAccuracy": 0.9629629629629629,
+        "coverage": 1,
+        "brier": 0.03820740740740741,
+        "ece": 0.06592592592592617,
+        "costPerCase": 0.000152445
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 0.8571428571428571,
-        "actedOnAccuracy": 0.8571428571428571,
+        "n": 30,
+        "accuracy": 0.9259259259259259,
+        "actedOnAccuracy": 0.9259259259259259,
         "coverage": 1,
-        "brier": 0.13744285714285714,
-        "ece": 0.12714285714285722,
+        "brier": 0.07075555555555556,
+        "ece": 0.05851851851851808,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 30,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.05161428571428571,
-        "ece": 0.14999999999999994,
-        "costPerCase": 0.000022237500000000005
+        "coverage": 0.9333333333333333,
+        "brier": 0.022948148148148155,
+        "ece": 0.0985185185185185,
+        "costPerCase": 0.000025067
       }
     }
   },
   "fix_scope": {
-    "default": "codex:luna",
+    "default": "jev",
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "codex:luna: chosen by the owner on 2026-12-01, after Jev reached the bar on 5 of 28 live answers on one card (measured: acted-on accuracy 1.00 at coverage 1.00, n 8)",
-    "measuredAt": "2026-11-06",
+    "reason": "jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.50, n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.05962857142857142,
-        "ece": 0.20285714285714285,
-        "costPerCase": 0.00043606625000000007
+        "coverage": 0.7916666666666666,
+        "brier": 0.06920476190476192,
+        "ece": 0.22142857142857147,
+        "costPerCase": 0.00018152875000000007
       },
       "codex:luna": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.0023571428571428576,
-        "ece": 0.03285714285714292,
+        "brier": 0.002014285714285715,
+        "ece": 0.029999999999999916,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
-        "accuracy": 0.8571428571428571,
+        "n": 24,
+        "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.5,
-        "brier": 0.11750000000000003,
-        "ece": 0.20714285714285713,
-        "costPerCase": 0.00002116125
+        "brier": 0.1716285714285714,
+        "ece": 0.26952380952380955,
+        "costPerCase": 0.000022380000000000003
       }
     }
   },
   "evidence_valid": {
-    "default": "codex:luna",
+    "default": "claude:haiku",
     "fallback": [
-      "claude:haiku"
+      "codex:luna"
     ],
-    "reason": "codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one",
-    "measuredAt": "2026-11-06",
+    "reason": "claude:haiku: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and it is the cheaper",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.02854285714285714,
-        "ece": 0.1571428571428572,
-        "costPerCase": 0.00047885375000000004
-      },
-      "codex:luna": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.0005285714285714296,
-        "ece": 0.021428571428571352,
+        "brier": 0.019152380952380952,
+        "ece": 0.12666666666666665,
+        "costPerCase": 0.00022963375000000007
+      },
+      "codex:luna": {
+        "n": 24,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 1,
+        "brier": 0.0003142857142857149,
+        "ece": 0.0161904761904762,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
-        "accuracy": 0.7142857142857143,
+        "n": 24,
+        "accuracy": 0.8571428571428571,
         "actedOnAccuracy": 1,
-        "coverage": 0.5,
-        "brier": 0.07588571428571426,
-        "ece": 0.1314285714285714,
-        "costPerCase": 0.0000192575
+        "coverage": 0.375,
+        "brier": 0.1544952380952381,
+        "ece": 0.3142857142857143,
+        "costPerCase": 0.00002555624999999999
       }
     }
   },
@@ -486,35 +486,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.75, n 8)",
-    "measuredAt": "2026-11-06",
+    "reason": "jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.75, n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.8333333333333334,
+        "brier": 0.04397777777777778,
+        "ece": 0.18111111111111095,
+        "costPerCase": 0.00019183708333333336
+      },
+      "codex:luna": {
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.03821666666666667,
-        "ece": 0.16833333333333328,
-        "costPerCase": 0.00043110875
-      },
-      "codex:luna": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.000933333333333335,
-        "ece": 0.023333333333333428,
+        "brier": 0.0009166666666666681,
+        "ece": 0.02388888888888885,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.75,
-        "brier": 0.036833333333333336,
-        "ece": 0.16333333333333322,
-        "costPerCase": 0.000017728750000000002
+        "brier": 0.05096666666666668,
+        "ece": 0.19555555555555554,
+        "costPerCase": 0.00001861
       }
     }
   },
@@ -523,35 +523,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.75, n 8)",
-    "measuredAt": "2026-11-06",
+    "reason": "jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.63, n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 1,
+        "n": 24,
+        "accuracy": 0.8571428571428571,
         "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.1782,
-        "ece": 0.31714285714285706,
-        "costPerCase": 0.00041829625000000005
+        "coverage": 0.375,
+        "brier": 0.17568571428571425,
+        "ece": 0.20857142857142857,
+        "costPerCase": 0.00020615624999999996
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
+        "n": 24,
+        "accuracy": 0.9523809523809523,
+        "actedOnAccuracy": 0.9523809523809523,
         "coverage": 1,
-        "brier": 0.00034285714285714345,
-        "ece": 0.017142857142857015,
+        "brier": 0.04828095238095237,
+        "ece": 0.040476190476190395,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.021685714285714284,
-        "ece": 0.0885714285714285,
-        "costPerCase": 0.0000259625
+        "coverage": 0.625,
+        "brier": 0.061690476190476205,
+        "ece": 0.14999999999999997,
+        "costPerCase": 0.00002709500000000001
       }
     }
   },
@@ -560,35 +560,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.89, n 9)",
-    "measuredAt": "2026-11-06",
+    "reason": "jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 1.00 at coverage 0.94, n 48)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 9,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 1,
-        "brier": 0.006237499999999998,
-        "ece": 0.07374999999999987,
-        "costPerCase": 0.0003687244444444445
+        "n": 48,
+        "accuracy": 0.9333333333333333,
+        "actedOnAccuracy": 0.9545454545454546,
+        "coverage": 0.9791666666666666,
+        "brier": 0.04302888888888889,
+        "ece": 0.07888888888888906,
+        "costPerCase": 0.00018297937499999994
       },
       "codex:luna": {
-        "n": 9,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
+        "n": 48,
+        "accuracy": 0.9555555555555556,
+        "actedOnAccuracy": 0.9555555555555556,
         "coverage": 1,
-        "brier": 0.00013750000000000025,
-        "ece": 0.011249999999999982,
+        "brier": 0.04067777777777777,
+        "ece": 0.032666666666666955,
         "costPerCase": null
       },
       "jev": {
-        "n": 9,
-        "accuracy": 0.875,
+        "n": 48,
+        "accuracy": 0.9777777777777777,
         "actedOnAccuracy": 1,
-        "coverage": 0.8888888888888888,
-        "brier": 0.024337499999999995,
-        "ece": 0.08374999999999994,
-        "costPerCase": 0.000023184444444444447
+        "coverage": 0.9375,
+        "brier": 0.02214444444444445,
+        "ece": 0.04955555555555548,
+        "costPerCase": 0.000035495625000000015
       }
     }
   },
@@ -597,35 +597,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one; so did others, and Jev is the cheapest",
-    "measuredAt": "2026-11-06",
+    "reason": "jev: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and Jev is the cheapest",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.875,
-        "brier": 0.002271428571428571,
-        "ece": 0.04428571428571437,
-        "costPerCase": 0.00042149
+        "brier": 0.0040428571428571414,
+        "ece": 0.05857142857142894,
+        "costPerCase": 0.00016028500000000003
       },
       "codex:luna": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.00025714285714285764,
-        "ece": 0.014285714285714235,
+        "brier": 0.0002190476190476195,
+        "ece": 0.011428571428571566,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.001200000000000002,
-        "ece": 0.03142857142857147,
-        "costPerCase": 0.000021750000000000004
+        "brier": 0.0027476190476190473,
+        "ece": 0.039523809523809295,
+        "costPerCase": 0.00002217
       }
     }
   },
@@ -634,35 +634,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: acted-on accuracy 1.00 at coverage 0.63 (n 8), a tie within 2 points that goes to Jev, the cheapest",
-    "measuredAt": "2026-11-06",
+    "reason": "jev: acted-on accuracy 1.00 at coverage 0.63 (n 24), a tie within 2 points that goes to Jev, the cheapest",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 0.8571428571428571,
+        "n": 24,
+        "accuracy": 0.9523809523809523,
         "actedOnAccuracy": 1,
-        "coverage": 0.625,
-        "brier": 0.11458057142857145,
-        "ece": 0.06228571428571428,
-        "costPerCase": 0.0007339625000000001
+        "coverage": 0.75,
+        "brier": 0.042993904761904775,
+        "ece": 0.0022857142857141133,
+        "costPerCase": 0.00028506416666666665
       },
       "codex:luna": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.8571428571428571,
         "actedOnAccuracy": 0.8571428571428571,
         "coverage": 1,
-        "brier": 0.14233542857142858,
-        "ece": 0.1368571428571429,
+        "brier": 0.14115504761904765,
+        "ece": 0.1401904761904762,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.8571428571428571,
         "actedOnAccuracy": 1,
         "coverage": 0.625,
-        "brier": 0.08202400000000001,
-        "ece": 0.12971428571428575,
-        "costPerCase": 0.000039695
+        "brier": 0.07476723809523808,
+        "ece": 0.09733333333333327,
+        "costPerCase": 0.000036335000000000004
       }
     }
   },
@@ -671,35 +671,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "codex:luna: acted-on accuracy 1.00 at coverage 0.88 (n 8)",
-    "measuredAt": "2026-11-06",
+    "reason": "codex:luna: acted-on accuracy 0.95 at coverage 0.96 (n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.25,
-        "brier": 0.029898412698412705,
-        "ece": 0.16523809523809532,
-        "costPerCase": 0.0007770437500000001
+        "coverage": 0.20833333333333334,
+        "brier": 0.03699470899470899,
+        "ece": 0.18365079365079362,
+        "costPerCase": 0.00036889875
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.00034841269841269496,
-        "ece": 0.017142857142857015,
+        "n": 24,
+        "accuracy": 0.9523809523809523,
+        "actedOnAccuracy": 0.9523809523809523,
+        "coverage": 0.9583333333333334,
+        "brier": 0.04751005291005291,
+        "ece": 0.02650793650793659,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.125,
-        "brier": 0.023036904761904762,
-        "ece": 0.15023809523809528,
-        "costPerCase": 0.000028875
+        "coverage": 0.375,
+        "brier": 0.01971097883597884,
+        "ece": 0.139126984126984,
+        "costPerCase": 0.0000296225
       }
     }
   },
@@ -708,72 +708,72 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one",
-    "measuredAt": "2026-11-06",
+    "reason": "codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 0.8571428571428571,
+        "n": 24,
+        "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.5,
-        "brier": 0.11298571428571429,
-        "ece": 0.30428571428571427,
-        "costPerCase": 0.00046950000000000003
+        "coverage": 0.7083333333333334,
+        "brier": 0.0822904761904762,
+        "ece": 0.26142857142857145,
+        "costPerCase": 0.00017339833333333333
       },
       "codex:luna": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.008942857142857143,
-        "ece": 0.07999999999999996,
+        "brier": 0.009661904761904764,
+        "ece": 0.07857142857142857,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.125,
-        "brier": 0.24258571428571432,
-        "ece": 0.47857142857142854,
-        "costPerCase": 0.0000234575
+        "coverage": 0.25,
+        "brier": 0.24303333333333332,
+        "ece": 0.430952380952381,
+        "costPerCase": 0.000023288749999999996
       }
     }
   },
   "conversation_assess": {
-    "default": "claude:haiku",
+    "default": "jev",
     "fallback": [
-      "codex:luna"
+      "claude:haiku"
     ],
-    "reason": "claude:haiku: per answer, acted-on accuracy 1.00 at coverage 0.76 (n 80), a tie within 2 points settled by cost",
-    "measuredAt": "2026-11-06",
+    "reason": "jev: per answer, acted-on accuracy 0.98 at coverage 0.69 (n 270), a tie within 2 points that goes to Jev, the cheapest",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 1,
+        "n": 27,
+        "accuracy": 0.8333333333333334,
         "actedOnAccuracy": 1,
-        "coverage": 0.125,
-        "brier": 0.03370957142857146,
-        "ece": 0.1795714285714285,
-        "costPerCase": 0.00102320125
+        "coverage": 0.2222222222222222,
+        "brier": 0.125509125,
+        "ece": 0.14445833333333338,
+        "costPerCase": 0.00042736740740740735
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.0037912857142857054,
-        "ece": 0.05728571428571416,
+        "n": 27,
+        "accuracy": 0.8333333333333334,
+        "actedOnAccuracy": 0.8095238095238095,
+        "coverage": 0.7777777777777778,
+        "brier": 0.14715691666666667,
+        "ece": 0.11066666666666691,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
-        "accuracy": 0.2857142857142857,
+        "n": 27,
+        "accuracy": 0.25,
         "actedOnAccuracy": 1,
-        "coverage": 0.125,
-        "brier": 0.3808882857142857,
-        "ece": 0.4802857142857143,
-        "costPerCase": 0.0000445925
+        "coverage": 0.07407407407407407,
+        "brier": 0.43103175000000005,
+        "ece": 0.5270833333333335,
+        "costPerCase": 0.00003968555555555557
       }
     },
     "measure": "answer"
@@ -783,35 +783,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 0.75 at coverage 0.63, n 8)",
-    "measuredAt": "2026-11-06",
+    "reason": "jev: pinned by the owner on 2026-11-06, to try Jev on real cards first (measured: acted-on accuracy 0.79 at coverage 0.71, n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 1,
-        "brier": 0.008353571428571432,
-        "ece": 0.08214285714285718,
-        "costPerCase": 0.0004827312500000001
+        "n": 24,
+        "accuracy": 0.9047619047619048,
+        "actedOnAccuracy": 0.9473684210526315,
+        "coverage": 0.875,
+        "brier": 0.07127857142857143,
+        "ece": 0.052380952380952486,
+        "costPerCase": 0.00019689791666666664
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 0.8571428571428571,
-        "actedOnAccuracy": 0.8571428571428571,
+        "n": 24,
+        "accuracy": 0.9523809523809523,
+        "actedOnAccuracy": 0.9523809523809523,
         "coverage": 1,
-        "brier": 0.13734642857142856,
-        "ece": 0.12928571428571423,
+        "brier": 0.04697023809523809,
+        "ece": 0.03261904761904766,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.8571428571428571,
-        "actedOnAccuracy": 0.75,
-        "coverage": 0.625,
-        "brier": 0.15219285714285716,
-        "ece": 0.21000000000000002,
-        "costPerCase": 0.0000254675
+        "actedOnAccuracy": 0.7857142857142857,
+        "coverage": 0.7083333333333334,
+        "brier": 0.16097380952380952,
+        "ece": 0.1799999999999999,
+        "costPerCase": 0.000024292499999999995
       }
     }
   },
@@ -820,35 +820,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "codex:luna: acted-on accuracy 0.50 at coverage 0.88 (n 8)",
-    "measuredAt": "2026-11-06",
+    "reason": "codex:luna: acted-on accuracy 0.45 at coverage 0.96 (n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 0.7142857142857143,
+        "n": 24,
+        "accuracy": 0.8095238095238095,
         "actedOnAccuracy": 1,
-        "coverage": 0.25,
-        "brier": 0.2019746031746032,
-        "ece": 0.10761904761904766,
-        "costPerCase": 0.0007292037499999999
+        "coverage": 0.125,
+        "brier": 0.16092962962962967,
+        "ece": 0.061746031746031674,
+        "costPerCase": 0.00029629375
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 0.5714285714285714,
-        "actedOnAccuracy": 0.5,
-        "coverage": 0.875,
-        "brier": 0.3920396825396826,
-        "ece": 0.3823809523809524,
+        "n": 24,
+        "accuracy": 0.47619047619047616,
+        "actedOnAccuracy": 0.45,
+        "coverage": 0.9583333333333334,
+        "brier": 0.44471904761904757,
+        "ece": 0.458253968253968,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.5714285714285714,
         "actedOnAccuracy": 1,
-        "coverage": 0.375,
-        "brier": 0.20828412698412696,
-        "ece": 0.29190476190476183,
-        "costPerCase": 0.00003111125
+        "coverage": 0.3333333333333333,
+        "brier": 0.22806507936507933,
+        "ece": 0.24619047619047624,
+        "costPerCase": 0.000030857499999999994
       }
     }
   },
@@ -857,35 +857,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "codex:luna: acted-on accuracy 0.86 at coverage 1.00 (n 8)",
-    "measuredAt": "2026-11-06",
+    "reason": "codex:luna: acted-on accuracy 0.86 at coverage 1.00 (n 24)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 6,
-        "accuracy": 0.8,
-        "actedOnAccuracy": 0.6666666666666666,
+        "n": 24,
+        "accuracy": 0.8095238095238095,
+        "actedOnAccuracy": 0.7692307692307693,
         "coverage": 0.6666666666666666,
-        "brier": 0.17435333333333336,
-        "ece": 0.20733333333333342,
-        "costPerCase": 0.0005638312500000001
+        "brier": 0.14810634920634919,
+        "ece": 0.128095238095238,
+        "costPerCase": 0.00040456458333333335
       },
       "codex:luna": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.8571428571428571,
         "actedOnAccuracy": 0.8571428571428571,
         "coverage": 1,
-        "brier": 0.12400000000000001,
-        "ece": 0.09238095238095223,
+        "brier": 0.12649417989417988,
+        "ece": 0.10000000000000009,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
-        "accuracy": 0.5714285714285714,
+        "n": 24,
+        "accuracy": 0.8095238095238095,
         "actedOnAccuracy": 1,
         "coverage": 0.5,
-        "brier": 0.1983301587301587,
-        "ece": 0.3057142857142857,
-        "costPerCase": 0.00002873875
+        "brier": 0.13391216931216932,
+        "ece": 0.07174603174603182,
+        "costPerCase": 0.000028528750000000004
       }
     }
   },
@@ -894,92 +894,110 @@
     "fallback": [
       "codex:luna"
     ],
-    "reason": "claude:haiku: per answer, acted-on accuracy 1.00 at coverage 0.65 (n 160), a tie within 2 points settled by cost",
-    "measuredAt": "2026-11-06",
+    "reason": "claude:haiku: per answer, acted-on accuracy 1.00 at coverage 0.61 (n 480)",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 0.7142857142857143,
+        "n": 24,
+        "accuracy": 0.7619047619047619,
         "actedOnAccuracy": null,
         "coverage": 0,
-        "brier": 0.17099732142857135,
-        "ece": 0.14378571428571424,
-        "costPerCase": 0.0017317387500000003
+        "brier": 0.1600525,
+        "ece": 0.07985714285714282,
+        "costPerCase": 0.0008920654166666668
       },
       "codex:luna": {
-        "n": 8,
-        "accuracy": 0.8571428571428571,
+        "n": 24,
+        "accuracy": 0.7619047619047619,
         "actedOnAccuracy": 1,
-        "coverage": 0.25,
-        "brier": 0.09582787999999999,
-        "ece": 0.10294285714285722,
+        "coverage": 0.041666666666666664,
+        "brier": 0.1714421785714285,
+        "ece": 0.09173809523809533,
         "costPerCase": null
       },
       "jev": {
-        "n": 8,
-        "accuracy": 0.2857142857142857,
+        "n": 24,
+        "accuracy": 0.3333333333333333,
         "actedOnAccuracy": null,
         "coverage": 0,
-        "brier": 0.3436196071428572,
-        "ece": 0.37007142857142855,
-        "costPerCase": 0.0000730175
+        "brier": 0.3225084761904763,
+        "ece": 0.3682857142857143,
+        "costPerCase": 0.00006012249999999999
       }
     },
     "measure": "answer"
   },
   "finding_confirm": {
-    "default": "jev",
+    "default": "codex:luna",
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: acted-on accuracy 1.00 at coverage 0.88 (n 8), a tie within 2 points that goes to Jev, the cheapest",
-    "measuredAt": "2026-11-25",
+    "reason": "codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.875,
-        "brier": 0.005499999999999998,
-        "ece": 0.06714285714285706,
-        "costPerCase": 0.00027784125
+        "brier": 0.0061714285714285725,
+        "ece": 0.07047619047619069,
+        "costPerCase": 0.00017010708333333336
+      },
+      "codex:luna": {
+        "n": 24,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 1,
+        "brier": 0.00026666666666666717,
+        "ece": 0.01333333333333342,
+        "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.875,
-        "brier": 0.004042857142857145,
-        "ece": 0.06142857142857139,
-        "costPerCase": 0.00001835375
+        "brier": 0.0023095238095238134,
+        "ece": 0.04619047619047634,
+        "costPerCase": 0.000018563750000000003
       }
     }
   },
   "thread_settle": {
-    "default": "jev",
+    "default": "codex:luna",
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one",
-    "measuredAt": "2026-11-25",
+    "reason": "codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 0.8571428571428571,
         "actedOnAccuracy": 0.8571428571428571,
         "coverage": 1,
-        "brier": 0.11062500000000001,
-        "ece": 0.09357142857142864,
-        "costPerCase": 0.0003722075
+        "brier": 0.1139964285714285,
+        "ece": 0.10214285714285753,
+        "costPerCase": 0.00022563208333333331
       },
-      "jev": {
-        "n": 8,
+      "codex:luna": {
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.0049178571428571405,
-        "ece": 0.04785714285714271,
-        "costPerCase": 0.00002434875
+        "brier": 0.00011190476190476216,
+        "ece": 0.01047619047619075,
+        "costPerCase": null
+      },
+      "jev": {
+        "n": 24,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.9166666666666666,
+        "brier": 0.010092857142857141,
+        "ece": 0.05428571428571438,
+        "costPerCase": 0.000024138749999999993
       }
     }
   },
@@ -988,26 +1006,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one",
-    "measuredAt": "2026-11-25",
+    "reason": "jev: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and Jev is the cheapest",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.875,
-        "brier": 0.004199999999999999,
-        "ece": 0.05714285714285716,
-        "costPerCase": 0.00028982875000000004
+        "brier": 0.003819047619047617,
+        "ece": 0.055238095238095086,
+        "costPerCase": 0.00016419458333333335
       },
-      "jev": {
-        "n": 8,
+      "codex:luna": {
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.00072857142857143,
-        "ece": 0.021428571428571463,
-        "costPerCase": 0.000018995
+        "brier": 0.00021428571428571474,
+        "ece": 0.01285714285714279,
+        "costPerCase": null
+      },
+      "jev": {
+        "n": 24,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 1,
+        "brier": 0.0008761904761904777,
+        "ece": 0.02571428571428569,
+        "costPerCase": 0.000018448749999999995
       }
     }
   },
@@ -1016,26 +1043,35 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one; so did others, and Jev is the cheapest",
-    "measuredAt": "2026-11-25",
+    "reason": "jev: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one; so did others, and Jev is the cheapest",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.005199999999999998,
-        "ece": 0.0685714285714285,
-        "costPerCase": 0.00027852624999999995
+        "brier": 0.006090476190476189,
+        "ece": 0.07285714285714306,
+        "costPerCase": 0.00014696958333333332
+      },
+      "codex:luna": {
+        "n": 24,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 1,
+        "brier": 0.00010952380952380976,
+        "ece": 0.010000000000000231,
+        "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.000414285714285715,
-        "ece": 0.018571428571428572,
-        "costPerCase": 0.000022487499999999998
+        "brier": 0.0016380952380952382,
+        "ece": 0.02761904761904732,
+        "costPerCase": 0.000021979999999999993
       }
     }
   },
@@ -1044,54 +1080,220 @@
     "fallback": [
       "claude:haiku"
     ],
-    "reason": "jev: acted-on accuracy 1.00 at coverage 1.00 (n 8), it acted on every case and was right on every one; so did others, and Jev is the cheapest",
-    "measuredAt": "2026-11-25",
+    "reason": "jev: acted-on accuracy 1.00 at coverage 0.96 (n 24), a tie within 2 points that goes to Jev, the cheapest",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
+        "coverage": 0.9583333333333334,
+        "brier": 0.010309523809523805,
+        "ece": 0.090952380952381,
+        "costPerCase": 0.00015269375
+      },
+      "codex:luna": {
+        "n": 24,
+        "accuracy": 0.9523809523809523,
+        "actedOnAccuracy": 0.9523809523809523,
         "coverage": 1,
-        "brier": 0.01071428571428571,
-        "ece": 0.09142857142857141,
-        "costPerCase": 0.00026744124999999997
+        "brier": 0.03232857142857141,
+        "ece": 0.06142857142857142,
+        "costPerCase": null
       },
       "jev": {
-        "n": 8,
+        "n": 24,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 1,
-        "brier": 0.006042857142857142,
-        "ece": 0.05857142857142861,
-        "costPerCase": 0.000021723750000000004
+        "coverage": 0.9583333333333334,
+        "brier": 0.012471428571428573,
+        "ece": 0.06333333333333326,
+        "costPerCase": 0.000022312499999999997
       }
     }
   },
   "criteria_met": {
+    "default": "codex:luna",
+    "fallback": [
+      "claude:haiku"
+    ],
+    "reason": "codex:luna: acted-on accuracy 1.00 at coverage 1.00 (n 24), it acted on every case and was right on every one",
+    "measuredAt": "2026-12-04",
+    "scorecard": {
+      "claude:haiku": {
+        "n": 24,
+        "accuracy": 0.9523809523809523,
+        "actedOnAccuracy": 1,
+        "coverage": 0.8333333333333334,
+        "brier": 0.04402857142857142,
+        "ece": 0.0914285714285715,
+        "costPerCase": 0.0002235020833333333
+      },
+      "codex:luna": {
+        "n": 24,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 1,
+        "brier": 0.0001476190476190479,
+        "ece": 0.010952380952381158,
+        "costPerCase": null
+      },
+      "jev": {
+        "n": 24,
+        "accuracy": 0.8095238095238095,
+        "actedOnAccuracy": 1,
+        "coverage": 0.75,
+        "brier": 0.0884047619047619,
+        "ece": 0.11857142857142858,
+        "costPerCase": 0.000021495
+      }
+    }
+  },
+  "pr_link": {
+    "default": "jev",
+    "fallback": [
+      "claude:haiku"
+    ],
+    "reason": "jev: acted-on accuracy 1.00 at coverage 0.75 (n 24), a tie within 2 points that goes to Jev, the cheapest",
+    "measuredAt": "2026-12-04",
+    "scorecard": {
+      "claude:haiku": {
+        "n": 24,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.9583333333333334,
+        "brier": 0.02302380952380953,
+        "ece": 0.12428571428571443,
+        "costPerCase": 0.00016426083333333339
+      },
+      "codex:luna": {
+        "n": 24,
+        "accuracy": 0.9047619047619048,
+        "actedOnAccuracy": 0.9047619047619048,
+        "coverage": 1,
+        "brier": 0.08971904761904761,
+        "ece": 0.08333333333333315,
+        "costPerCase": null
+      },
+      "jev": {
+        "n": 24,
+        "accuracy": 0.8571428571428571,
+        "actedOnAccuracy": 1,
+        "coverage": 0.75,
+        "brier": 0.07073333333333334,
+        "ece": 0.012380952380952333,
+        "costPerCase": 0.000029451250000000014
+      }
+    }
+  },
+  "breach_assess": {
+    "default": "jev",
+    "fallback": [
+      "claude:haiku"
+    ],
+    "reason": "jev: acted-on accuracy 1.00 at coverage 0.60 (n 15)",
+    "measuredAt": "2026-12-04",
+    "scorecard": {
+      "claude:haiku": {
+        "n": 15,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.4,
+        "brier": 0.009353571428571435,
+        "ece": 0.0872619047619051,
+        "costPerCase": 0.0003669053333333333
+      },
+      "codex:luna": {
+        "n": 15,
+        "accuracy": 0.8333333333333334,
+        "actedOnAccuracy": 0.8333333333333334,
+        "coverage": 1,
+        "brier": 0.1633263605442177,
+        "ece": 0.15273809523809523,
+        "costPerCase": null
+      },
+      "jev": {
+        "n": 15,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.6,
+        "brier": 0.0042852040816326485,
+        "ece": 0.0525000000000001,
+        "costPerCase": 0.000034264
+      }
+    }
+  },
+  "capacity_check": {
     "default": "claude:haiku",
     "fallback": [
       "codex:luna"
     ],
-    "reason": "claude:haiku: acted-on accuracy 1.00 at coverage 0.75 (n 8)",
-    "measuredAt": "2026-11-25",
+    "reason": "claude:haiku: acted-on accuracy 1.00 at coverage 0.60 (n 15), a tie within 2 points settled by cost",
+    "measuredAt": "2026-12-04",
     "scorecard": {
       "claude:haiku": {
-        "n": 8,
-        "accuracy": 0.7142857142857143,
+        "n": 15,
+        "accuracy": 0.9166666666666666,
         "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.11364285714285713,
-        "ece": 0.2528571428571429,
-        "costPerCase": 0.00034678375000000007
+        "coverage": 0.6,
+        "brier": 0.061591666666666656,
+        "ece": 0.06916666666666674,
+        "costPerCase": 0.00034893199999999993
+      },
+      "codex:luna": {
+        "n": 15,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.8666666666666667,
+        "brier": 0.005263888888888895,
+        "ece": 0.06083333333333352,
+        "costPerCase": null
       },
       "jev": {
-        "n": 8,
-        "accuracy": 0.7142857142857143,
+        "n": 15,
+        "accuracy": 1,
+        "actedOnAccuracy": null,
+        "coverage": 0,
+        "brier": 0.11044907407407405,
+        "ece": 0.32749999999999996,
+        "costPerCase": 0.000028358
+      }
+    }
+  },
+  "loop_judge": {
+    "default": "codex:luna",
+    "fallback": [
+      "claude:haiku"
+    ],
+    "reason": "codex:luna: acted-on accuracy 0.88 at coverage 1.00 (n 27)",
+    "measuredAt": "2026-12-04",
+    "scorecard": {
+      "claude:haiku": {
+        "n": 27,
+        "accuracy": 0.875,
+        "actedOnAccuracy": 0.8235294117647058,
+        "coverage": 0.6296296296296297,
+        "brier": 0.1344479166666667,
+        "ece": 0.1645833333333333,
+        "costPerCase": 0.00023662222222222223
+      },
+      "codex:luna": {
+        "n": 27,
+        "accuracy": 0.875,
+        "actedOnAccuracy": 0.875,
+        "coverage": 1,
+        "brier": 0.12535937500000002,
+        "ece": 0.09187499999999948,
+        "costPerCase": null
+      },
+      "jev": {
+        "n": 27,
+        "accuracy": 0.75,
         "actedOnAccuracy": 0.8333333333333334,
-        "coverage": 0.875,
-        "brier": 0.12244285714285716,
-        "ece": 0.2357142857142857,
-        "costPerCase": 0.000022292499999999997
+        "coverage": 0.6666666666666666,
+        "brier": 0.15923958333333332,
+        "ece": 0.09875000000000003,
+        "costPerCase": 0.00003594222222222221
       }
     }
   }

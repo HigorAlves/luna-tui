@@ -44,13 +44,15 @@ describe("agent definitions", () => {
       expect(defs[helper]!.model, helper).toBe("claude-sonnet-5-5");
       expect(defs[helper]!.tools).toEqual(["Read", "Glob", "Grep"]);
     }
-    for (const file of [join(ROOT, "prompts", "verifying.md"), join(ROLES, "verifier", "role.md")]) {
+    // The globs have one home: the verifying prompt's steps (the role keeps no copy).
+    for (const file of [join(ROOT, "prompts", "verifying.md")]) {
       const text = readFileSync(file, "utf8");
       for (const needle of ["`migration-reviewer`", "`iac-reviewer`", "`**/migrations/**`", "`*.sql`", "`**/prisma/schema.prisma`", "`*.tf`", "`**/k8s/**`", "`Dockerfile*`", "`docker-compose*.y*ml`", "AWSTemplateFormatVersion"]) expect(text, `${file}: ${needle}`).toContain(needle);
     }
     const reviewing = readFileSync(join(ROOT, "prompts", "reviewing.md"), "utf8");
     expect(reviewing).not.toContain("Agent tool");
-    expect(reviewing).toContain("on every review");
+    // The passes run beside the reviewer whenever there is new code (FS-009: a quiet re-review runs none).
+    expect(reviewing).toContain("When there is new code, four other reviewers read this pull request at the same time");
     expect(defsFor("migration-reviewer")).toMatch(/CONCURRENTLY[\s\S]*GDPR Art\. 5\(1\)\(e\)/);
     expect(defsFor("iac-reviewer")).toMatch(/0\.0\.0\.0\/0[\s\S]*SOC2 CC6\.6/);
   });

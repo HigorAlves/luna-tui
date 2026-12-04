@@ -32,9 +32,6 @@ export interface GuardContext {
   roots?: StageRoots;
   /** Whether the pack may fetch from the web; absent leaves a fetch to the address rule. */
   web?: boolean;
-  /** Variables a shell command may expand: the QA credentials the stage input names
-   *  (`env:QA_PASSWORD`). Any other `$` expansion is refused when roots are set. */
-  expandable?: string[];
 }
 
 export interface StageRoots {
@@ -587,10 +584,10 @@ function redirectRootReason(tokens: SimpleCommand, policy: GuardContext): string
 
 /** The reason a shell command expands something, or null. Claude's Bash runs a real shell: a
  *  `$NAME`, `$(...)`, backtick or `<(...)` would turn into text the guard never saw (an env
- *  token, /proc/$PPID/environ). A literal `$` in single quotes, and a credential the stage names,
- *  stay allowed. A nested shell's script is checked too. */
+ *  token, /proc/$PPID/environ). A literal `$` in single quotes stays allowed. A QA credential is no exception: a stage
+ *  uses it through `qa-fill` or `process.env` in a script, so its value never sits in a command line or its output.
+ *  A nested shell's script is checked too. */
 function guardExpansion(command: string, policy: GuardContext): string | null {
-  const allowed = new Set(policy.expandable ?? []);
   const refuse = (what: string, kind: string) => `\`${what}\` is ${kind}: a stage's shell expands nothing; write the value itself, or single-quote a literal $`;
   let dq = false;
   for (let i = 0; i < command.length; i++) {
@@ -612,9 +609,7 @@ function guardExpansion(command: string, policy: GuardContext): string | null {
       if (next === undefined || /\s/.test(next) || (dq && next === '"')) continue;
       if (next === "(") return refuse("$(", "a command substitution");
       const name = /^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})/.exec(command.slice(i));
-      const variable = name?.[1] ?? name?.[2];
-      if (variable === undefined || !allowed.has(variable)) return refuse(name?.[0] ?? `$${next}`, "an expansion");
-      i += (name?.[0].length ?? 1) - 1;
+      return refuse(name?.[0] ?? `$${next}`, "an expansion");
     }
   }
   for (const tokens of simpleCommands(command)) {

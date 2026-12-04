@@ -42,5 +42,7 @@ export const SplitContext = z.object({
   round: z.number().int(),
   issues: z.array(z.string().max(300)).max(20).optional(),
   note: z.string().max(2000).optional(),
+  /** The steps of the plan that was over the hard limit, when a plan exists: the decomposer may cut along them. */
+  planSteps: z.array(z.object({ description: z.string().max(500), files: z.array(z.string().max(300)).max(20), est_loc: z.number() })).max(30).optional(),
 });
 export type SplitContext = z.infer<typeof SplitContext>;

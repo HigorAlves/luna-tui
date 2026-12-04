@@ -1,0 +1,1 @@
+The machine keeps every earlier scenario. Answer only with the scenarios that you add or change. To change a scenario, set `replaces` to its id. To remove a scenario, add `{id, reason}` to `drops[]`. Do not repeat a scenario that stays.

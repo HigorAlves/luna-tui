@@ -128,14 +128,12 @@ export function redirectText(s: Spiral): string {
   let edits = 0;
   for (const n of s.editCounts.values()) edits += n;
   return (
-    "Process check (automated): so far you've made " +
-    `${edits} edits across ` +
-    `${s.editCounts.size} file(s) (most to \`${busiest}\`) and run ` +
-    `${s.testRuns} verification(s), and the same failure has recurred ` +
-    `${s.repeatedFailures} time(s) without the tests going green. This ` +
-    "looks like a repetitive loop. Do NOT stop — instead step back and try a " +
-    "MATERIALLY DIFFERENT hypothesis: re-read the failing test's expectation, " +
-    "consider a different file or root cause than the ones you've been editing, " +
-    "and verify the new hypothesis directly before editing again."
+    "Process check (automated): you made " +
+    `${edits} edits in ` +
+    `${s.editCounts.size} file(s) (most in \`${busiest}\`) and ran ` +
+    `${s.testRuns} check(s). The same failure came back ` +
+    `${s.repeatedFailures} time(s). ` +
+    "Change your approach: read the failing test again, and test a different cause before you edit. " +
+    "If your role or your prompt tells you to stop in this case, stop as it says."
   );
 }

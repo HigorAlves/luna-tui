@@ -51,7 +51,7 @@ describe("checking each criterion against the diff", () => {
     const c = (asked[0]!.check as { kind: string; criterion: { source: string; criterion: string; files: unknown[]; excerpt: string; partial: boolean } });
     expect(c.kind).toBe("criterion");
     expect(c.criterion.source).toBe("DISC-1");
-    expect(c.criterion.criterion).toMatch(/^\[untrusted.*Rows are exported/);
+    expect(c.criterion.criterion).toMatch(/^Rows are exported/);
     expect(c.criterion.files).toEqual([{ path: "src/export.ts", additions: 2, deletions: 0 }, { path: "docs/readme.md", additions: 1, deletions: 0 }]);
     expect(c.criterion.excerpt).toContain("rows.join");
     expect(c.criterion.partial).toBe(false);

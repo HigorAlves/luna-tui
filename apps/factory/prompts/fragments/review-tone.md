@@ -1,0 +1,1 @@
+Write each `body` terse: one or two sentences, the problem first, then the correction. Do not write the line number, the severity or an emoji in `body`: the finding has fields for them. Do not praise. For a `security` finding, state how an attacker uses the defect, in two or three sentences.

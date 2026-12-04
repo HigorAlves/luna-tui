@@ -131,12 +131,12 @@ describe("redirectText", () => {
   it("fills the template with the counts of the segment", () => {
     const s = segment(20, STUCK_SIGNS);
     expect(redirectText(s)).toBe(
-      "Process check (automated): so far you've made 4 edits across 1 file(s) (most to `a.ts`) and run 0 verification(s), and the same failure has recurred 4 time(s) without the tests going green. This looks like a repetitive loop. Do NOT stop — instead step back and try a MATERIALLY DIFFERENT hypothesis: re-read the failing test's expectation, consider a different file or root cause than the ones you've been editing, and verify the new hypothesis directly before editing again.",
+      "Process check (automated): you made 4 edits in 1 file(s) (most in `a.ts`) and ran 0 check(s). The same failure came back 4 time(s). Change your approach: read the failing test again, and test a different cause before you edit. If your role or your prompt tells you to stop in this case, stop as it says.",
     );
   });
 
   it("names one file when nothing was edited", () => {
-    expect(redirectText(newSpiral())).toContain("(most to `one file`)");
+    expect(redirectText(newSpiral())).toContain("(most in `one file`)");
   });
 });
 

@@ -290,6 +290,8 @@ describe("the browser run judged scenario by scenario", () => {
     const result = await e2eRunner({ ...ports, runPack: vi.fn().mockResolvedValue(answered({ verdict: "fail", summary: "s", criteria: rows })), detectWeb: async () => true, decide, overrides: async () => ({}) })(ctx);
     expect(decide).toHaveBeenCalledTimes(5);
     expect(decide.mock.calls.every(([, check]) => check.e2e!.criteria.length === 1)).toBe(true);
+    // What the run saw for that scenario reaches the judge as the row's note (FV-003).
+    expect(decide.mock.calls[0]![1].e2e!.criteria[0]).toMatchObject({ text: "scenario 0", result: "fail", note: "broke 0" });
     const findings = result.findings as Array<{ title: string; body: string }>;
     expect(findings.find((f) => f.title.endsWith("scenario 1"))!.body).toContain("cause: test_bug");
     expect(findings.find((f) => f.title.endsWith("scenario 0"))!.body).toContain("cause: product_bug");

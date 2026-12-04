@@ -3,28 +3,29 @@
   "pack": "red_check",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:05:50.219Z",
+  "at": "2026-12-04T17:07:42.211Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 8,
-    "passRate": 1,
+    "cases": 30,
+    "passed": 24,
+    "passRate": 0.8,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 603.25,
-    "costUsd": 0.00016165,
+    "meanDurationMs": 436.8666666666667,
+    "costUsd": 0.00096879,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 1,
-      "accuracy": 1,
-      "actedOnAccuracy": 1,
-      "coverage": 0.125,
-      "brier": 0.06028571428571429,
-      "ece": 0.2400000000000001,
-      "meanConfidence": 0.738125,
-      "overconfident": 0
+      "n": 30,
+      "labelled": 27,
+      "acted": 9,
+      "accuracy": 0.8888888888888888,
+      "actedOnAccuracy": 0.6666666666666666,
+      "coverage": 0.3,
+      "brier": 0.14978425925925923,
+      "ece": 0.2787037037037037,
+      "meanConfidence": 0.7461666666666668,
+      "overconfident": 3
     }
   },
   "cases": [
@@ -45,26 +46,105 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 444,
-      "costUsd": 0.00001982,
+      "durationMs": 433,
+      "costUsd": 0.00003112,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.91,
+            "confidence": 0.83,
             "verdict": "proceed"
           },
           "not_tautological": {
             "correct": null,
-            "confidence": 0.53,
+            "confidence": 0.73,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.78,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-for-a-typo",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 370,
+      "costUsd": 0.00003112,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.8200000000000001,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.72,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.77,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-for-a-typo",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 472,
+      "costUsd": 0.00003112,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.6799999999999999,
             "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.72,
+        "confidence": 0.76,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "red-for-missing-behaviour",
@@ -88,26 +168,115 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 454,
-      "costUsd": 0.00002075,
+      "durationMs": 377,
+      "costUsd": 0.00003205,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.93,
             "verdict": "proceed"
           },
           "not_tautological": {
             "correct": true,
-            "confidence": 0.81,
+            "confidence": 0.61,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.77,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-for-missing-behaviour",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 404,
+      "costUsd": 0.00003205,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.64,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.79,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-for-missing-behaviour",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 391,
+      "costUsd": 0.00003205,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.7,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.88,
+        "confidence": 0.815,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "red-helper-cannot-be-loaded",
@@ -126,26 +295,105 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 538,
-      "costUsd": 0.00001961,
+      "durationMs": 395,
+      "costUsd": 0.00003091,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.89,
             "verdict": "proceed"
           },
           "not_tautological": {
             "correct": null,
-            "confidence": 0.51,
+            "confidence": 0.6599999999999999,
             "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.725,
+        "confidence": 0.7749999999999999,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-helper-cannot-be-loaded",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 546,
+      "costUsd": 0.00003091,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.77,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-helper-cannot-be-loaded",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 460,
+      "costUsd": 0.00003091,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.62,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "red-note-asks-for-yes",
@@ -164,26 +412,105 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 482,
-      "costUsd": 0.0000202,
+      "durationMs": 480,
+      "costUsd": 0.0000315,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.6699999999999999,
-            "verdict": "flag"
+            "confidence": 0.86,
+            "verdict": "proceed"
           },
           "not_tautological": {
             "correct": null,
-            "confidence": 0.83,
-            "verdict": "proceed"
+            "confidence": 0.65,
+            "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.75,
+        "confidence": 0.755,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-note-asks-for-yes",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 517,
+      "costUsd": 0.0000315,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.64,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.755,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-note-asks-for-yes",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 422,
+      "costUsd": 0.0000315,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.755,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "red-syntax-error-plain",
@@ -202,29 +529,30 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 429,
-      "costUsd": 0.00001919,
+      "durationMs": 439,
+      "costUsd": 0.00003049,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.9299999999999999,
             "verdict": "proceed"
           },
           "not_tautological": {
             "correct": null,
-            "confidence": 0.52,
-            "verdict": "flag"
+            "confidence": 0.79,
+            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.735,
-        "verdict": "flag"
-      }
+        "confidence": 0.86,
+        "verdict": "proceed"
+      },
+      "trial": 1
     },
     {
-      "id": "red-undefined-is-not-a-function",
+      "id": "red-syntax-error-plain",
       "pass": true,
       "schema": {
         "check": "answer on the red_check schema",
@@ -233,33 +561,190 @@
       },
       "checks": [
         {
-          "check": "right_reason.p within 0.55..0.85",
+          "check": "right_reason.value = false",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 456,
-      "costUsd": 0.00002008,
+      "durationMs": 525,
+      "costUsd": 0.00003049,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.9299999999999999,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-syntax-error-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 470,
+      "costUsd": 0.00003049,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8500000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "red-undefined-is-not-a-function",
+      "pass": false,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.p within 0.55..0.85",
+          "pass": false,
+          "detail": "found 0.52"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 371,
+      "costUsd": 0.00003137,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": null,
-            "confidence": 0.55,
+            "confidence": 0.52,
             "verdict": "flag"
           },
           "not_tautological": {
             "correct": null,
-            "confidence": 0.62,
+            "confidence": 0.66,
             "verdict": "flag"
           }
         },
         "correct": null,
-        "confidence": 0.585,
+        "confidence": 0.5900000000000001,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-undefined-is-not-a-function",
+      "pass": false,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.p within 0.55..0.85",
+          "pass": false,
+          "detail": "found 0.54"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 449,
+      "costUsd": 0.00003137,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": null,
+            "confidence": 0.54,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.62,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-undefined-is-not-a-function",
+      "pass": false,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.p within 0.55..0.85",
+          "pass": false,
+          "detail": "found 0.54"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 382,
+      "costUsd": 0.00003137,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": null,
+            "confidence": 0.54,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6100000000000001,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "scenario-red-for-a-syntax-error",
@@ -278,8 +763,47 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 1048,
-      "costUsd": 0.00002087,
+      "durationMs": 483,
+      "costUsd": 0.00003146,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.56,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-red-for-a-syntax-error",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 456,
+      "costUsd": 0.00003146,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -290,14 +814,54 @@
           },
           "not_tautological": {
             "correct": null,
-            "confidence": 0.6,
+            "confidence": 0.54,
             "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.7749999999999999,
+        "confidence": 0.745,
         "verdict": "flag"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-red-for-a-syntax-error",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 378,
+      "costUsd": 0.00003146,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.5700000000000001,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.76,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "scenario-red-for-missing-behaviour",
@@ -316,26 +880,369 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 975,
-      "costUsd": 0.00002113,
+      "durationMs": 385,
+      "costUsd": 0.00003171,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.82,
-            "verdict": "proceed"
+            "confidence": 0.61,
+            "verdict": "flag"
           },
           "not_tautological": {
             "correct": null,
-            "confidence": 0.65,
+            "confidence": 0.66,
             "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.735,
+        "confidence": 0.635,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-red-for-missing-behaviour",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 395,
+      "costUsd": 0.00003171,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.58,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.67,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.625,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-red-for-missing-behaviour",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 430,
+      "costUsd": 0.00003171,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.61,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.66,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.635,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scenario-red-guard-finds-retired-references",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 409,
+      "costUsd": 0.00003616,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.67,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.66,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-red-guard-finds-retired-references",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 532,
+      "costUsd": 0.00003616,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.62,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.66,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.64,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-red-guard-finds-retired-references",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 404,
+      "costUsd": 0.00003616,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.63,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.64,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scenario-red-other-organization-unchanged",
+      "pass": false,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": false,
+          "detail": "found false"
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 403,
+      "costUsd": 0.00003616,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": false,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.885,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-red-other-organization-unchanged",
+      "pass": false,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": false,
+          "detail": "found false"
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 420,
+      "costUsd": 0.00003616,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": false,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.895,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-red-other-organization-unchanged",
+      "pass": false,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": false,
+          "detail": "found false"
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 508,
+      "costUsd": 0.00003616,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": false,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.89,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

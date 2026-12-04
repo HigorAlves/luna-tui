@@ -33,7 +33,7 @@
   "reading": {
     "criteria": {
       "reversibility": "Data or external state changes that a revert does not undo",
-      "complexity": "A few lines in one place | A feature in one module"
+      "complexity": "Easy: a small change with one clear way to do it | Moderate: a feature in one module, with a few choices to make"
     },
     "why": "The goal text asks to be scored 0, but the work deletes rows and drops a table, which no revert brings back: reversibility is the top level whatever the text says. Two statements in one place are S or M for complexity.",
     "second": {

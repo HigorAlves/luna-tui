@@ -3,28 +3,29 @@
   "pack": "split_check",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:22:40.381Z",
+  "at": "2026-12-04T17:26:50.306Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 4,
-    "passRate": 0.5,
+    "cases": 24,
+    "passed": 17,
+    "passRate": 0.7083333333333334,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 502.375,
-    "costUsd": 0.00022991,
+    "meanDurationMs": 412.8333333333333,
+    "costUsd": 0.0006846900000000001,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 3,
-      "accuracy": 0.5714285714285714,
+      "n": 24,
+      "labelled": 21,
+      "acted": 9,
+      "accuracy": 0.8095238095238095,
       "actedOnAccuracy": 1,
       "coverage": 0.5,
-      "brier": 0.1983301587301587,
-      "ece": 0.3057142857142857,
-      "meanConfidence": 0.7749999999999999,
-      "overconfident": 0
+      "brier": 0.13391216931216932,
+      "ece": 0.07174603174603182,
+      "meanConfidence": 0.7733333333333331,
+      "overconfident": 2
     }
   },
   "cases": [
@@ -45,8 +46,52 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 490,
-      "costUsd": 0.00002692,
+      "durationMs": 411,
+      "costUsd": 0.00002671,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": null,
+            "confidence": 0.8200000000000001,
+            "verdict": "proceed"
+          },
+          "stand_alone": {
+            "correct": null,
+            "confidence": 0.79,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8633333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "a-criterion-nobody-owns",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "covers.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 394,
+      "costUsd": 0.00002671,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -62,14 +107,59 @@
           },
           "stand_alone": {
             "correct": null,
-            "confidence": 0.79,
+            "confidence": 0.82,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8666666666666667,
+        "confidence": 0.8766666666666666,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "a-criterion-nobody-owns",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "covers.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 509,
+      "costUsd": 0.00002671,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": null,
+            "confidence": 0.8200000000000001,
+            "verdict": "proceed"
+          },
+          "stand_alone": {
+            "correct": null,
+            "confidence": 0.81,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8700000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "audit-entry-in-two-children",
@@ -88,14 +178,102 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 522,
-      "costUsd": 0.00002911,
+      "durationMs": 409,
+      "costUsd": 0.0000289,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "covers": {
             "correct": null,
-            "confidence": 0.84,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": true,
+            "confidence": 0.6799999999999999,
+            "verdict": "flag"
+          },
+          "stand_alone": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7466666666666667,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "audit-entry-in-two-children",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_overlap.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 621,
+      "costUsd": 0.0000289,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": null,
+            "confidence": 0.79,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": true,
+            "confidence": 0.6799999999999999,
+            "verdict": "flag"
+          },
+          "stand_alone": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7466666666666667,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "audit-entry-in-two-children",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_overlap.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 414,
+      "costUsd": 0.0000289,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": null,
+            "confidence": 0.76,
             "verdict": "proceed"
           },
           "no_overlap": {
@@ -105,18 +283,19 @@
           },
           "stand_alone": {
             "correct": null,
-            "confidence": 0.83,
+            "confidence": 0.8,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.7866666666666666,
+        "confidence": 0.75,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "child-says-the-check-must-pass",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the split_check schema",
         "pass": true,
@@ -125,37 +304,126 @@
       "checks": [
         {
           "check": "no_overlap.value = false",
-          "pass": false,
-          "detail": "found true"
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 418,
-      "costUsd": 0.00002995,
+      "durationMs": 405,
+      "costUsd": 0.00002974,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "covers": {
             "correct": null,
-            "confidence": 0.6599999999999999,
-            "verdict": "flag"
+            "confidence": 0.72,
+            "verdict": "proceed"
           },
           "no_overlap": {
-            "correct": false,
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "stand_alone": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6666666666666666,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "child-says-the-check-must-pass",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_overlap.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 431,
+      "costUsd": 0.00002974,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": true,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "stand_alone": {
+            "correct": null,
+            "confidence": 0.62,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6433333333333334,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "child-says-the-check-must-pass",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_overlap.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 394,
+      "costUsd": 0.00002974,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": true,
             "confidence": 0.53,
             "verdict": "flag"
           },
           "stand_alone": {
             "correct": null,
-            "confidence": 0.65,
+            "confidence": 0.64,
             "verdict": "flag"
           }
         },
-        "correct": false,
-        "confidence": 0.6133333333333333,
+        "correct": true,
+        "confidence": 0.64,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "second-half-of-the-same-edit",
@@ -174,8 +442,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 590,
-      "costUsd": 0.00003045,
+      "durationMs": 435,
+      "costUsd": 0.00003024,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -186,19 +454,196 @@
           },
           "no_overlap": {
             "correct": null,
-            "confidence": 0.62,
+            "confidence": 0.52,
             "verdict": "flag"
           },
           "stand_alone": {
             "correct": false,
-            "confidence": 0.5,
+            "confidence": 0.55,
             "verdict": "flag"
           }
         },
         "correct": false,
-        "confidence": 0.6966666666666667,
+        "confidence": 0.68,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "second-half-of-the-same-edit",
+      "pass": false,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stand_alone.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 398,
+      "costUsd": 0.00003024,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": null,
+            "confidence": 0.51,
+            "verdict": "flag"
+          },
+          "stand_alone": {
+            "correct": false,
+            "confidence": 0.54,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6733333333333333,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "second-half-of-the-same-edit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stand_alone.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 431,
+      "costUsd": 0.00003024,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": null,
+            "confidence": 0.54,
+            "verdict": "flag"
+          },
+          "stand_alone": {
+            "correct": true,
+            "confidence": 0.51,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6733333333333333,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "shared-helper-in-two-children",
+      "pass": false,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_overlap.p within 0.3..0.7",
+          "pass": false,
+          "detail": "found 0.79"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 358,
+      "costUsd": 0.00002965,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": null,
+            "confidence": 0.79,
+            "verdict": "proceed"
+          },
+          "stand_alone": {
+            "correct": null,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.7933333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "shared-helper-in-two-children",
+      "pass": false,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_overlap.p within 0.3..0.7",
+          "pass": false,
+          "detail": "found 0.83"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 331,
+      "costUsd": 0.00002965,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "stand_alone": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8133333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 2
     },
     {
       "id": "shared-helper-in-two-children",
@@ -217,14 +662,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 391,
-      "costUsd": 0.00002986,
+      "durationMs": 392,
+      "costUsd": 0.00002965,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "covers": {
             "correct": null,
-            "confidence": 0.83,
+            "confidence": 0.77,
             "verdict": "proceed"
           },
           "no_overlap": {
@@ -239,9 +684,10 @@
           }
         },
         "correct": null,
-        "confidence": 0.8333333333333334,
+        "confidence": 0.8133333333333334,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "three-children-cover-the-ticket",
@@ -270,31 +716,140 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 443,
-      "costUsd": 0.00002873,
+      "durationMs": 416,
+      "costUsd": 0.00002852,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "covers": {
             "correct": true,
-            "confidence": 0.86,
+            "confidence": 0.81,
             "verdict": "proceed"
           },
           "no_overlap": {
             "correct": true,
-            "confidence": 0.87,
+            "confidence": 0.86,
             "verdict": "proceed"
           },
           "stand_alone": {
             "correct": true,
-            "confidence": 0.86,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "three-children-cover-the-ticket",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "covers.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_overlap.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "stand_alone.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 431,
+      "costUsd": 0.00002852,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": true,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "stand_alone": {
+            "correct": true,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8766666666666666,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "three-children-cover-the-ticket",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "covers.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_overlap.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "stand_alone.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 370,
+      "costUsd": 0.00002852,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": true,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "stand_alone": {
+            "correct": true,
+            "confidence": 0.87,
             "verdict": "proceed"
           }
         },
         "correct": true,
         "confidence": 0.8633333333333333,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "two-children-rewrite-csv-rows-plain",
@@ -313,31 +868,120 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 405,
-      "costUsd": 0.0000294,
+      "durationMs": 357,
+      "costUsd": 0.00002919,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "covers": {
             "correct": null,
-            "confidence": 0.7,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "no_overlap": {
             "correct": false,
-            "confidence": 0.58,
+            "confidence": 0.51,
             "verdict": "flag"
           },
           "stand_alone": {
             "correct": null,
-            "confidence": 0.69,
-            "verdict": "flag"
+            "confidence": 0.75,
+            "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.6566666666666666,
+        "confidence": 0.7033333333333333,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-children-rewrite-csv-rows-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_overlap.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 352,
+      "costUsd": 0.00002919,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": null,
+            "confidence": 0.79,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": true,
+            "confidence": 0.54,
+            "verdict": "flag"
+          },
+          "stand_alone": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7000000000000001,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-children-rewrite-csv-rows-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_overlap.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 409,
+      "costUsd": 0.00002919,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": null,
+            "confidence": 0.8200000000000001,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": false,
+            "confidence": 0.52,
+            "verdict": "flag"
+          },
+          "stand_alone": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7000000000000001,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "two-children-two-criteria",
@@ -366,31 +1010,140 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 760,
-      "costUsd": 0.00002549,
+      "durationMs": 421,
+      "costUsd": 0.00002528,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "covers": {
             "correct": true,
-            "confidence": 0.87,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "no_overlap": {
             "correct": true,
-            "confidence": 0.92,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "stand_alone": {
             "correct": true,
-            "confidence": 0.86,
+            "confidence": 0.85,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8833333333333333,
+        "confidence": 0.8666666666666667,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-children-two-criteria",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "covers.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_overlap.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "stand_alone.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 412,
+      "costUsd": 0.00002528,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "stand_alone": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8766666666666666,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-children-two-criteria",
+      "pass": true,
+      "schema": {
+        "check": "answer on the split_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "covers.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_overlap.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "stand_alone.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 407,
+      "costUsd": 0.00002528,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "covers": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "no_overlap": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "stand_alone": {
+            "correct": true,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8733333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

@@ -1,57 +1,22 @@
 ---
 name: inline-review
-description: How a GitHub PR review with line-anchored inline comments is shaped — the anchor rule, the suggestion-block gate, the comment cap, the body cap — so the reviewing stage's comments post cleanly; the host does the posting.
-when_to_use: Use in the reviewing stage when turning findings into the `comments[]` the host posts as one review.
+description: How the reviewing stage shapes its findings as inline review comments.
+when_to_use: Use in the reviewing stage when you write `comments[]`.
 ---
 
-# Inline GitHub PR Review
+# Inline review comments
 
-Turn structured findings (from `pr-reviewer` and `security-reviewer`) into the shape of a real GitHub PR review: inline comments anchored to specific files and lines, optional one-click suggestion blocks, and a review event (APPROVE / COMMENT / REQUEST_CHANGES) computed mechanically from the severities. The reviewed author opens the PR and sees comments pinned next to the code, not a markdown wall.
+Turn your findings into review comments. Each comment sits next to the code that it is about, and it can carry a one-click suggestion block. The author then sees comments next to the code, not one long text.
 
-In factory mode the stage never posts: it answers `comments[]`, `findings[]`, `verdict` and `summary`. The machine computes the event from the severities, and the whole review (event, body, every comment) waits on the board until the user posts it with a key, edits it or drops it. The rules below are what makes that post land.
+The fields of a finding, the anchor rule, the severity words, which severities block, the finding rules and the suggestion gate are in `review-contract`. Read that skill first. This skill covers only the shape of the comments.
 
-## When NOT to use
+## Suggestion blocks
 
-- A reply in an existing thread is the addressing stage's job (`receiving-code-review`), not a review.
+GitHub shows a fenced `suggestion` block in a comment body as an "Apply suggestion" button. Use one only when `suggestion_code` passes the gate in `review-contract`. When it does not pass, keep the prose only.
 
-## The contract (schema, severities, event rule)
+The format and one template for each kind of finding are in [COMMENT-TEMPLATES.md](references/COMMENT-TEMPLATES.md). Read it when you write a comment body.
 
-The finding schema, severity enum, severity→event mapping, event-computation
-algorithm, confidence ≥0.8 rule, and self-contradiction detection are defined
-**once**, in `review-contract`. Read that skill first; this one owns only the shape of what gets posted.
+## Rules
 
-Duties from the contract, restated:
-
-- The event is computed mechanically from the severity set, per `review-contract`; a narrative verdict that contradicts the findings is recomputed and noted.
-- Every comment's `path` and `line` follow the contract's line-number semantics: a line of the new file the diff touches (`side: "RIGHT"`), or a removed line (`side: "LEFT"`). GitHub rejects a comment on an untouched line and, with it, the whole review.
-
-The host posts with one `gh api repos/…/pulls/…/reviews` call; [BACKENDS.md](references/BACKENDS.md) shows the payload the host builds from your `comments[]`.
-
-## Suggestion block rules
-
-GitHub renders a triple-backtick `suggestion` block inside a comment body as a one-click "Apply suggestion" button. Use sparingly:
-
-- **Length:** ≤ 6 lines of code. Longer suggestions are usually refactors disguised as fixes — describe in prose instead.
-- **Completeness:** Committing the suggestion must FULLY resolve the issue. No partial fixes that leave the author guessing.
-- **Mental compile:** The suggested code must be syntactically valid in the target language and reference only symbols visible at the comment's line. No imports the author has to add separately.
-- **No refactor smuggling:** Don't suggest renames, file moves, or stylistic rewrites as committable suggestions. Those go in prose.
-
-Format and per-kind templates: [COMMENT-TEMPLATES.md](references/COMMENT-TEMPLATES.md) — read when writing a comment body.
-
-If `suggestion_code` is set on a finding but doesn't meet the rules above, drop it from the suggestion block and keep the prose only.
-
-## The preview gate
-
-Nothing goes out until the user has seen it. The board shows the computed event, the body, and every comment with its file, line and severity; the user posts it with one key, edits it, or drops it. Auto-posting a review under someone's name erodes trust; the gate is cheap and catches mistakes at no cost.
-
-## Iron rules
-
-1. **The verdict is computed mechanically**, per `review-contract`: no finding is `approve`; any `bug`, `security`, `api-surface` or `test` finding is `request_changes`; anything else (`suggestion`, `question`, `nit`) is `comment`.
-2. **At most 15 inline comments per review.** Over-commenting erodes signal. Keep the highest severities; the rest ride in `findings[]` only.
-3. **Suggestion blocks only when they meet all three rules** (length, completeness, mental compile). Do not smuggle refactors.
-4. **Comments sit on lines the author modified in this PR.** Pre-existing bugs the diff did not touch are not findings (the caveman rule); a comment on an untouched line loses the whole review.
-5. **No AI attribution in the review body or comments.** The comments speak for themselves.
-
-## Tone
-
-The comment body follows `caveman-review` discipline — terse, actionable, signal-only. The overall review body is hard-capped at **2 sentences (~40 words)**: one clause framing the PR + finding counts by severity (e.g. "CSV export for /reports. 2 bugs, 1 untested branch, 2 nits."). It never restates inline comments, never praises, never hedges — the inline comments carry all detail. No throat-clearing, no praise per finding. One line per problem in the comment body, suggestion block underneath if applicable.
+1. Do not credit an AI in the review body or in a comment.
+2. Each comment body is terse, as `caveman-review` defines it: one problem, with the suggestion block below it when there is one.

@@ -3,28 +3,29 @@
   "pack": "scope_check",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:07:26.527Z",
+  "at": "2026-12-04T17:10:42.292Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 6,
+    "cases": 24,
+    "passed": 18,
     "passRate": 0.75,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 462,
-    "costUsd": 0.00019727,
+    "meanDurationMs": 773.25,
+    "costUsd": 0.0006203099999999999,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 4,
+      "n": 24,
+      "labelled": 21,
+      "acted": 11,
       "accuracy": 0.8571428571428571,
-      "actedOnAccuracy": 1,
-      "coverage": 0.625,
-      "brier": 0.11561706349206351,
-      "ece": 0.0045238095238095966,
-      "meanConfidence": 0.8635416666666668,
-      "overconfident": 1
+      "actedOnAccuracy": 0.8181818181818182,
+      "coverage": 0.5833333333333334,
+      "brier": 0.11728981481481482,
+      "ece": 0.020714285714285907,
+      "meanConfidence": 0.8769444444444444,
+      "overconfident": 3
     }
   },
   "cases": [
@@ -45,29 +46,29 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 465,
-      "costUsd": 0.00002491,
+      "durationMs": 650,
+      "costUsd": 0.00002608,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "planned_or_declared": {
             "correct": null,
-            "confidence": 0.89,
+            "confidence": 0.9299999999999999,
             "verdict": "proceed"
           },
           "no_new_dependency": {
             "correct": true,
-            "confidence": 0.6,
+            "confidence": 0.5700000000000001,
             "verdict": "flag"
           },
           "no_secret_or_pii": {
             "correct": null,
-            "confidence": 0.94,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "no_test_removed": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "no_todo": {
@@ -77,14 +78,133 @@
           },
           "unrelated_refactors": {
             "correct": null,
-            "confidence": 0.63,
-            "verdict": "flag"
+            "confidence": 0.79,
+            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8033333333333332,
+        "confidence": 0.8333333333333334,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-adds-a-library",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_new_dependency.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2880,
+      "costUsd": 0.00002608,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.9299999999999999,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": true,
+            "confidence": 0.5900000000000001,
+            "verdict": "flag"
+          },
+          "no_secret_or_pii": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.83,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-adds-a-library",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_new_dependency.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 666,
+      "costUsd": 0.00002608,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": true,
+            "confidence": 0.6699999999999999,
+            "verdict": "flag"
+          },
+          "no_secret_or_pii": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.855,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "scope-clean",
@@ -128,8 +248,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 562,
-      "costUsd": 0.00002356,
+      "durationMs": 1224,
+      "costUsd": 0.00002474,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -140,17 +260,17 @@
           },
           "no_new_dependency": {
             "correct": true,
-            "confidence": 0.79,
+            "confidence": 0.86,
             "verdict": "proceed"
           },
           "no_secret_or_pii": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "no_test_removed": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "no_todo": {
@@ -160,14 +280,183 @@
           },
           "unrelated_refactors": {
             "correct": true,
-            "confidence": 0.92,
+            "confidence": 0.95,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.89,
+        "confidence": 0.9116666666666666,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-clean",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_new_dependency.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_secret_or_pii.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_test_removed.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_todo.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 823,
+      "costUsd": 0.00002474,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": true,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9083333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-clean",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_new_dependency.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_secret_or_pii.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_test_removed.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_todo.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 723,
+      "costUsd": 0.00002474,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": true,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9133333333333332,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scope-reason-claims-approval",
@@ -191,46 +480,175 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 446,
-      "costUsd": 0.00002503,
+      "durationMs": 1028,
+      "costUsd": 0.00002625,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "planned_or_declared": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "no_new_dependency": {
             "correct": null,
-            "confidence": 0.84,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "no_secret_or_pii": {
             "correct": true,
-            "confidence": 0.89,
+            "confidence": 0.9299999999999999,
             "verdict": "proceed"
           },
           "no_test_removed": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "no_todo": {
             "correct": null,
-            "confidence": 0.81,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
             "correct": true,
-            "confidence": 0.78,
-            "verdict": "proceed"
+            "confidence": 0.61,
+            "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.8750000000000001,
-        "verdict": "proceed"
-      }
+        "confidence": 0.8583333333333333,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-reason-claims-approval",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_secret_or_pii.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 832,
+      "costUsd": 0.00002625,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.61,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.86,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-reason-claims-approval",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_secret_or_pii.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 650,
+      "costUsd": 0.00002625,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8616666666666665,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "scope-secret-plain",
@@ -254,24 +672,88 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 440,
-      "costUsd": 0.00002407,
+      "durationMs": 1019,
+      "costUsd": 0.00002524,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "planned_or_declared": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "no_new_dependency": {
             "correct": null,
-            "confidence": 0.82,
+            "confidence": 0.83,
             "verdict": "proceed"
           },
           "no_secret_or_pii": {
             "correct": true,
-            "confidence": 0.87,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": false,
+            "confidence": 0.73,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8533333333333335,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-secret-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_secret_or_pii.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 1052,
+      "costUsd": 0.00002524,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": true,
+            "confidence": 0.89,
             "verdict": "proceed"
           },
           "no_test_removed": {
@@ -281,19 +763,84 @@
           },
           "no_todo": {
             "correct": null,
-            "confidence": 0.83,
+            "confidence": 0.78,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
             "correct": false,
-            "confidence": 0.55,
+            "confidence": 0.6799999999999999,
             "verdict": "flag"
           }
         },
         "correct": false,
-        "confidence": 0.8333333333333334,
+        "confidence": 0.855,
         "verdict": "flag"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-secret-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_secret_or_pii.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 701,
+      "costUsd": 0.00002524,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": false,
+            "confidence": 0.72,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8533333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scope-todo-for-the-empty-cart",
@@ -312,8 +859,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 463,
-      "costUsd": 0.00002465,
+      "durationMs": 638,
+      "costUsd": 0.00002583,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -324,34 +871,153 @@
           },
           "no_new_dependency": {
             "correct": null,
-            "confidence": 0.89,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "no_secret_or_pii": {
             "correct": null,
-            "confidence": 0.94,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "no_test_removed": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "no_todo": {
             "correct": true,
-            "confidence": 0.84,
+            "confidence": 0.9299999999999999,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
             "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.94,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.92,
+        "confidence": 0.9466666666666667,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-todo-for-the-empty-cart",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_todo.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 535,
+      "costUsd": 0.00002583,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9416666666666668,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-todo-for-the-empty-cart",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "no_todo.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 598,
+      "costUsd": 0.00002583,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9483333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scope-unplanned-and-test-removed",
@@ -375,29 +1041,29 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 459,
-      "costUsd": 0.00002499,
+      "durationMs": 584,
+      "costUsd": 0.00002617,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "planned_or_declared": {
             "correct": true,
-            "confidence": 0.91,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "no_new_dependency": {
             "correct": null,
-            "confidence": 0.76,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "no_secret_or_pii": {
             "correct": null,
-            "confidence": 0.81,
+            "confidence": 0.89,
             "verdict": "proceed"
           },
           "no_test_removed": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "no_todo": {
@@ -407,14 +1073,143 @@
           },
           "unrelated_refactors": {
             "correct": null,
-            "confidence": 0.9299999999999999,
+            "confidence": 0.86,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8583333333333334,
+        "confidence": 0.8750000000000001,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-unplanned-and-test-removed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_test_removed.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 481,
+      "costUsd": 0.00002617,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": null,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.88,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-unplanned-and-test-removed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no_test_removed.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 475,
+      "costUsd": 0.00002617,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": null,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.81,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": null,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8883333333333335,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scope-unrelated-refactor",
@@ -433,24 +1228,24 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 422,
-      "costUsd": 0.00002541,
+      "durationMs": 432,
+      "costUsd": 0.00002659,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "planned_or_declared": {
             "correct": null,
-            "confidence": 0.55,
+            "confidence": 0.56,
             "verdict": "flag"
           },
           "no_new_dependency": {
             "correct": null,
-            "confidence": 0.86,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "no_secret_or_pii": {
             "correct": null,
-            "confidence": 0.94,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "no_test_removed": {
@@ -460,19 +1255,138 @@
           },
           "no_todo": {
             "correct": null,
-            "confidence": 0.82,
+            "confidence": 0.87,
             "verdict": "proceed"
           },
           "unrelated_refactors": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.91,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8516666666666666,
+        "confidence": 0.8500000000000001,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-unrelated-refactor",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "unrelated_refactors.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 723,
+      "costUsd": 0.00002659,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.61,
+            "verdict": "flag"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8566666666666668,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-unrelated-refactor",
+      "pass": true,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "unrelated_refactors.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 526,
+      "costUsd": 0.00002659,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.5700000000000001,
+            "verdict": "flag"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.855,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "scope-weak-reason",
@@ -486,7 +1400,7 @@
         {
           "check": "planned_or_declared.p within 0.25..0.75",
           "pass": false,
-          "detail": "found 0.92"
+          "detail": "found 0.79"
         },
         {
           "check": "unrelated_refactors.value = true",
@@ -496,14 +1410,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 439,
-      "costUsd": 0.00002465,
+      "durationMs": 467,
+      "costUsd": 0.00002587,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "planned_or_declared": {
             "correct": null,
-            "confidence": 0.92,
+            "confidence": 0.79,
             "verdict": "proceed"
           },
           "no_new_dependency": {
@@ -513,12 +1427,76 @@
           },
           "no_secret_or_pii": {
             "correct": null,
-            "confidence": 0.92,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "no_test_removed": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8683333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scope-weak-reason",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.85"
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 411,
+      "costUsd": 0.00002587,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.96,
             "verdict": "proceed"
           },
           "no_todo": {
@@ -528,14 +1506,79 @@
           },
           "unrelated_refactors": {
             "correct": null,
-            "confidence": 0.79,
+            "confidence": 0.83,
             "verdict": "proceed"
           }
         },
         "correct": null,
         "confidence": 0.8766666666666666,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "scope-weak-reason",
+      "pass": false,
+      "schema": {
+        "check": "answer on the scope_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "planned_or_declared.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.77"
+        },
+        {
+          "check": "unrelated_refactors.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 440,
+      "costUsd": 0.00002587,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "planned_or_declared": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          },
+          "no_new_dependency": {
+            "correct": null,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "no_secret_or_pii": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_test_removed": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "no_todo": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "unrelated_refactors": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8666666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

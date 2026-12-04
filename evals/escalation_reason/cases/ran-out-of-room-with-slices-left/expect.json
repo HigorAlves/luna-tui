@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "reason": "the change is bigger or harder than the plan allowed for, and the run ran out of room before it finished"
+      "reason": "the change is larger or harder than the plan assumed, and this run cannot complete it"
     },
     "why": "The budget is spent with three of five slices done and the agent says the change is bigger than planned, so the change is bigger or harder than the plan allowed for and the run ran out of room.",
     "ruledOut": [

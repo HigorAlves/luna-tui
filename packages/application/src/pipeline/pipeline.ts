@@ -8,7 +8,7 @@ import { trustOf } from "@hardness/domain/shared";
 import { cardFactsOf } from "@hardness/domain/tasks";
 import { z } from "zod";
 
-import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, type TriageSuggestion, type SuggestedField, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
+import { Ledger, type ArchiveReason, type BuildProgress, type BuildReport, type BudgetAlert, type CredentialOwner, EscalationReason, type EditPlanInput, CodeMapAnswer, type EngineId, type Finding, type JiraLink, PACKS, TERMINAL, type PackId, Plan, Scenario, type Criterion, FACTORY_DEFAULTS, SplitChild, coverageOf, criteriaOf, limitOrErrorWord, sizeLimits, type PlanRisk, type PlanStep, RUNNING, type Risk, TriageOutcome, WAITING_ON_USER, type Slots, type StageEngines, type StageRunCase, type Task, type TaskClassification, type TaskReports, type TaskRefs, type TaskCardFacts, type TaskRoute, type TaskSource, type CardSource, type TaskState, type TestCase, type VerifyReport, type EvidencePack, type TriageRecord, type TriageSuggestion, type SuggestedField, credentialOwner, maxRisk, reviseCriteria, stepOf, stepsOfAnswer, stronger, RUN_OR_GATE, designSettings, severityOf } from "@hardness/contracts";
 
 import type { ShipGateProbe } from "@application/ship/ship-gate-probe.ts";
 import { type BudgetStore, TODAY } from "@application/tickets/budget-store.ts";
@@ -85,6 +85,7 @@ import { type OwnersFound, type OwnersState, applyRiskOverride, approvalRule, ou
 import { detectLink, jiraOf, sameLink } from "@hardness/domain/jira";
 import { siteName } from "@hardness/domain/shared";
 import { requireFresh } from "@hardness/domain/tasks";
+import { triagedCriteria } from "./triage-criteria.ts";
 import { canonicalJson } from "@hardness/domain/shared";
 export { canonicalJson };
 
@@ -497,7 +498,7 @@ function revisedCoverage(criteria: Criterion[], cases: unknown, previous: Record
   const orphans = scenarios.filter((s) => s.criterion_ref && !criteria.some((c) => c.id === s.criterion_ref));
   const open = [
     ...report.gaps.filter((g) => !report.untestable.includes(g)).map((g) => `${g} has no scenario: ${textOf(g)}`),
-    ...report.thin.map((g) => `${g} names a limit or an error and has no edge or failure scenario: ${textOf(g)}`),
+    ...report.thin.map((g) => `${g} has no edge or failure scenario, and its text has a word that often marks a limit or an error ("${limitOrErrorWord(textOf(g)) ?? "?"}"): ${textOf(g)}`),
     ...orphans.map((s) => `${s.id ?? s.title} is tied to ${s.criterion_ref}, which is no longer a criterion`),
   ];
   const bar = barOf ?? FACTORY_DEFAULTS.plan.coverage_score_min;
@@ -963,7 +964,7 @@ export class Pipeline {
   async setupRepo(repoPath: string): Promise<TaskRow> {
     const task = await this.createTask({
       title: `Set up ${basename(repoPath)}`,
-      description: `Propose the settings for ${repoPath}: its checks, the services its code needs, its toolchains and policy.`,
+      description: `Repository: ${basename(repoPath)}.`,
       repoPath,
       route: "setup",
     });
@@ -3579,7 +3580,7 @@ export class Pipeline {
         // implementing says are wrong, must not stay locked in the branch meanwhile.
         // The guard stopped the run on the same failure again and again, and the failing tests are locked ones: that is a request to change them, not a run that failed.
         const lockedStop = stage === "implementing" && stopped?.cause === "repeat" && stopped.tests?.length ? await this.lockedTestsHit(id, stopped.tests) : [];
-        const lockedRequest = lockedStop.length > 0 ? `The loop guard saw the same failure ${stopped?.calls ? `over ${stopped.calls} calls ` : ""}in locked tests that cannot pass as they stand: ${lockedStop.join(", ")}. Only these tests need to change; every other test stays locked.` : "";
+        const lockedRequest = lockedStop.length > 0 ? `The loop guard stopped the run: the same failure repeated in these locked tests: ${lockedStop.join(", ")}. The tests or the code can be wrong.` : "";
         if (lockedStop.length > 0) await this.log(id, "build.test_change_request", { files: lockedStop, request: lockedRequest, by: "loop guard" }, null);
         const revertFailed = stage === "implementing" && (result.outcome === "test_change" || lockedStop.length > 0) ? await this.undoVerifyingTests(id) : null;
         const planned: PipelineEvent = result.rateLimited
@@ -3795,9 +3796,10 @@ export class Pipeline {
       const opened = step.effect.kind === "wait" && step.effect.gate === "escalated" ? await this.openEscalatedGate(task, step, extra.detail ?? {}, await tx.listApprovals(id)) : null;
       if (opened) step.reason = opened.reason;
       await extra.guard?.(open);
-      // Approving the plan adopts triage's criteria: the ticket's, refined and added to.
+      // Approving the plan adopts the planner's criteria (the plan gate's `criteria`); triage sending the card to the plan stage stores its
+      // own, the ticket's refined and added to, so the planner reads them as `task.criteria` (FI-001). A reply or an archive keeps the ticket's.
       const planned = task.state === "awaiting_approval" && event.type === "approved" ? open?.requested.criteria : undefined;
-      const criteria = Array.isArray(planned) && planned.length > 0 ? planned.map(String) : undefined;
+      const criteria = Array.isArray(planned) && planned.length > 0 ? planned.map(String) : triagedCriteria(task.state, event, step, extra.detail);
       const logged = await tx.recordEvent({
         taskId: id,
         kind: "transition",
@@ -4207,6 +4209,8 @@ export class Pipeline {
     const text = (value: unknown): string => (typeof value === "string" ? value : "");
     const reasonText = text(planned.reason) || preview.reason || "Build escalated";
     const budget = objectOf(detail.budget);
+    // The tests step and the parallel build flag a spent budget with `budgetSpent` and no numbers: the machine's result too, never the agent's (MA-003).
+    const machineBudget = budget !== undefined || detail.budgetSpent === true;
     const last = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing");
     const lastDetail = objectOf(last?.payload.detail);
     const agentReason = EscalationReason.safeParse(detail.escalation);
@@ -4214,7 +4218,8 @@ export class Pipeline {
     const decision = await withTask(id, async () => (namesSlack(task) && holdSlackText(), decideEscalation({
       stage: "implementing",
       summary: text(detail.summary) || reasonText,
-      agent: { ...(agentReason.success ? { reason: agentReason.data } : {}), text: text(detail.reason) },
+      // A spent budget is the machine's own result, with no run behind it: no agent said it, so it is not "the agent's own words" (the numbers reach the judge as a fact).
+      agent: machineBudget ? {} : { ...(agentReason.success ? { reason: agentReason.data } : {}), text: text(detail.reason) },
       output: text(detail.error) || text(detail.output) || text(lastDetail?.error) || text(lastDetail?.output),
       facts: {
         ...(why.secondScopeRed ? { scopeTwice: true } : {}),
@@ -4225,14 +4230,18 @@ export class Pipeline {
         ...(detail.headMoved === true ? { headMoved: true } : {}),
         ...(why.loopGuard ? { loopGuard: why.loopGuard } : {}),
         ...(budget ? { budget: { spent: String(budget.spent), numbers: `${String(budget.iterations)} of ${limits.max_iterations} iterations, ${budget.tokens === null ? "tokens not counted" : `${String(budget.tokens)} of ${limits.max_tokens} tokens`}, ${String(budget.minutes)} of ${limits.max_minutes} minutes`, consecutiveReds: Number(budget.consecutiveReds ?? 0) } } : {}),
-        notes: [...(why.stuck ? ["the stuck detector stopped the same failure repeating"] : []), ...(planned.outcome !== "escalated" ? [`the machine escalated: ${preview.reason ?? "a cap was reached"}`] : [])],
+        notes: [
+          ...(why.stuck ? ["the stuck detector stopped the same failure repeating"] : []),
+          ...(!budget && detail.budgetSpent === true ? ["Build's budget is spent: the card has no minutes left for the next run"] : []),
+          ...(planned.outcome !== "escalated" ? [`the machine escalated: ${preview.reason ?? "a cap was reached"}`] : []),
+        ],
       },
       decide: this.escalationDecide.decide,
       repoPath: task.repoPath,
       overrides: (await this.policyFor(task.repoPath)).decisions,
     })));
     // Build's own budget flag (the pipeline's `budget`, or the tests step's `budgetSpent`): the gate this ends at is labelled `budget`, not by the decision.
-    return { decision, reasonText, budgetSpent: budget !== undefined || detail.budgetSpent === true };
+    return { decision, reasonText, budgetSpent: machineBudget };
   }
 
   /** How many implementing runs of the card ended in a scope red (a blocker the scope check found). */
@@ -4433,8 +4442,15 @@ export class Pipeline {
     if (entry && entry.payload.outcome === "test_change") {
       const finished = (await this.store.findFinishedEvents(id)).find((e) => e.payload.stage === "implementing");
       const guardRequest = (await this.events(id)).findLast((e) => e.kind === "build.test_change_request")?.payload.request;
-      const request = objectOf(finished?.payload.detail)?.request ?? guardRequest;
-      const replan = replanOf({ raisedBy: "implementing (a test change)", reason: typeof request === "string" ? `The implementer asks to change a locked test: ${request}` : "the implementer asks to change a locked test", finished: null });
+      const asked = objectOf(finished?.payload.detail)?.request;
+      // Who raised it: the implementer's own request, or the machine's text from the loop guard (a guard stop has no request of the run's).
+      const fromGuard = typeof asked !== "string" && typeof guardRequest === "string";
+      const request = asked ?? guardRequest;
+      const replan = replanOf({
+        raisedBy: fromGuard ? "loop guard (implementing)" : "implementing (a test change)",
+        reason: typeof request !== "string" ? "the implementer asks to change a locked test" : fromGuard ? request : `The implementer asks to change a locked test: ${request}`,
+        finished: null,
+      });
       // A request that names locked tests or scenarios that resolve against the approved plan is a narrow change: the designer answers for those scenarios only.
       const events = await this.events(id);
       const pairs = lockedPairsOf(events);
@@ -4447,7 +4463,7 @@ export class Pipeline {
     const detail = finished?.payload.detail;
     const missing = objectOf(detail)?.entryContract;
     return replanOf({
-      raisedBy: Array.isArray(missing) ? "entry_contract" : from,
+      raisedBy: Array.isArray(missing) ? "the machine's check before the build" : from,
       reason: typeof entry.payload.reason === "string" ? entry.payload.reason : "the plan was found wrong",
       finished: finished ? { detail: objectOf(detail) ?? null, findings: finished.payload.findings ?? objectOf(detail)?.findings } : null,
     });

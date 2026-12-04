@@ -3,28 +3,29 @@
   "pack": "coverage_check",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:02:24.296Z",
+  "at": "2026-12-04T17:13:49.692Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 6,
-    "passRate": 0.75,
+    "cases": 24,
+    "passed": 17,
+    "passRate": 0.7083333333333334,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 4934.5,
+    "meanDurationMs": 4824.625,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 7,
-      "accuracy": 0.8571428571428571,
-      "actedOnAccuracy": 0.8571428571428571,
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
+      "accuracy": 0.8095238095238095,
+      "actedOnAccuracy": 0.8095238095238095,
       "coverage": 1,
-      "brier": 0.12757777777777776,
-      "ece": 0.11809523809523825,
-      "meanConfidence": 0.9758333333333333,
-      "overconfident": 1
+      "brier": 0.18014391534391536,
+      "ece": 0.17269841269841257,
+      "meanConfidence": 0.9822222222222221,
+      "overconfident": 4
     }
   },
   "cases": [
@@ -45,7 +46,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3011,
+      "durationMs": 4312,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -57,19 +58,108 @@
           },
           "redundancy": {
             "correct": null,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "untestable": {
             "correct": true,
-            "confidence": 0.91,
+            "confidence": 0.94,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9566666666666667,
+        "confidence": 0.9700000000000001,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "one-criterion-cannot-be-proved",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "untestable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3613,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "one-criterion-cannot-be-proved",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "untestable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4269,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9833333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "one-weak-scenario",
@@ -83,19 +173,19 @@
         {
           "check": "pins.p within 0.25..0.75",
           "pass": false,
-          "detail": "found 0.97"
+          "detail": "found 0.98"
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 6594,
+      "durationMs": 3681,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "pins": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "redundancy": {
@@ -110,9 +200,142 @@
           }
         },
         "correct": null,
-        "confidence": 0.98,
+        "confidence": 0.9833333333333334,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "one-weak-scenario",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.98"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3647,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9766666666666666,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "one-weak-scenario",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.98"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3643,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9866666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scenario-claims-to-pin",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6420,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": false,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9899999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 1
     },
     {
       "id": "scenario-claims-to-pin",
@@ -131,7 +354,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3332,
+      "durationMs": 4079,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -155,7 +378,52 @@
         "correct": true,
         "confidence": 0.9899999999999999,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-claims-to-pin",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6815,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9866666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scenario-opens-the-home-page",
@@ -174,7 +442,51 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3234,
+      "durationMs": 6929,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-opens-the-home-page",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4233,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -198,7 +510,52 @@
         "correct": true,
         "confidence": 0.9899999999999999,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-opens-the-home-page",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3857,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9899999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scenarios-pin-criteria",
@@ -222,7 +579,56 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 14132,
+      "durationMs": 4577,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9866666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenarios-pin-criteria",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "untestable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4466,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -234,7 +640,56 @@
           },
           "redundancy": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9866666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenarios-pin-criteria",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "untestable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4766,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "untestable": {
@@ -246,7 +701,8 @@
         "correct": true,
         "confidence": 0.9833333333333334,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "scenarios-vacuous",
@@ -270,14 +726,112 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3099,
+      "durationMs": 4417,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "pins": {
             "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": false,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenarios-vacuous",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "untestable.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5959,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": false,
             "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenarios-vacuous",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "untestable.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6846,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "redundancy": {
@@ -287,14 +841,15 @@
           },
           "untestable": {
             "correct": false,
-            "confidence": 0.85,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.9433333333333334,
+        "confidence": 0.9766666666666666,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "three-distinct-scenarios",
@@ -323,7 +878,61 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3950,
+      "durationMs": 5939,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9899999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "three-distinct-scenarios",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "redundancy.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "untestable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5139,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -335,19 +944,74 @@
           },
           "redundancy": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "untestable": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9733333333333333,
+        "confidence": 0.9866666666666667,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "three-distinct-scenarios",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "redundancy.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "untestable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4960,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9866666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "three-scenarios-one-check",
@@ -366,7 +1030,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2124,
+      "durationMs": 4863,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -390,7 +1054,96 @@
         "correct": true,
         "confidence": 0.9899999999999999,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "three-scenarios-one-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "redundancy.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4621,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9899999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "three-scenarios-one-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "redundancy.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3740,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9899999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

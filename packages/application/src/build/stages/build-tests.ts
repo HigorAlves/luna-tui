@@ -6,7 +6,7 @@ import { workingNow } from "@hardness/domain/build";
 import { approvedScenarios } from "@hardness/domain/pipeline";
 import { isCommandCheck } from "@hardness/domain/verify";
 import { plannedMissingModule } from "@hardness/domain/planning";
-import { redReviewLine } from "@hardness/domain/build";
+import { redReviewFix, redReviewLine, redReviewOutcome } from "@hardness/domain/build";
 import { isDocsOnly } from "@hardness/domain/shared";
 import { safe } from "@hardness/domain/shared";
 import { isPlainRepoPath } from "@hardness/contracts";
@@ -30,9 +30,9 @@ export interface TestsDiff {
 
 export interface BuildTestsDeps {
   /** The implementer, handed the tests the step made (by scenario). */
-  implement: (context: StageContext, extra: { scenarioTests?: { scenario: string; file: string }[]; /** Source files that hold Rust's inline tests, which the implementer may change. */ inlineTests?: string[]; sweepFailures?: { name: string; tail: string }[]; scopeBase?: string; /** Every path of the tests commit: none may change without a person. */ testsFiles?: string[] }) => Promise<StageResult>;
-  /** The test writer, as a sub-run; a second round carries what the first left out as `plan.review`. */
-  runWriter: (context: StageContext, extra: { plan?: PlanContext }) => Promise<StageResult>;
+  implement: (context: StageContext, extra: { scenarioTests?: { scenario: string; file: string }[]; /** Source files that hold Rust's inline tests, which the implementer may change. */ inlineTests?: string[]; sweepFailures?: { name: string; tail: string; own?: string[]; base?: string }[]; scopeBase?: string; /** Every path of the tests commit: none may change without a person. */ testsFiles?: string[] }) => Promise<StageResult>;
+  /** The test writer, as a sub-run; a second round carries what the first left out as `plan.review`. `noTestScenarios` are the scenarios the machine asks no test for: the writer is not shown them. `machineChecks` names the same ids to the writer, so it writes no test for them (FT-002). */
+  runWriter: (context: StageContext, extra: { plan?: PlanContext; noTestScenarios?: string[]; machineChecks?: string[] }) => Promise<StageResult>;
   /** The red_check decision for one scenario's test; `skipped` when it did not answer in time (it never blocks). `problems` are what a confident no said is wrong. */
   judgeRed: (check: CheckContext, repoPath: string | null, waive?: readonly string[]) => Promise<{ verdict: string; problems: string[] }>;
   /** The source of the scenario's tagged test, read from the worktree, capped; null when it cannot be read. The judge reads it beside the writer's report. */
@@ -80,7 +80,21 @@ function problemsOf(facts: ScenarioTagFacts): string[] {
   ];
 }
 
-const reviewContext = (review: string[]): PlanContext => ({ record: null, brief: "", criteria: [], assumptions: [], slices: [], review });
+/** What the writer's next round reads. `fixes` are the machine's own second-person lines (ids, counts, plain paths): machine text, not data. `outcomes` are the scenarios' quoted outcomes, which a model wrote: they stay in a data block. */
+interface SendBack { fixes: string[]; outcomes: string[] }
+
+/** The lines of `problemsOf`, as the writer is told: second person, one action each. */
+function fixesOf(facts: ScenarioTagFacts): string[] {
+  const path = (p: string) => (isPlainRepoPath(p) ? safe(p).slice(0, 120) : "(a path that is not a plain repository path)");
+  return [
+    ...(facts.missing.length ? [`No test is tagged @scenario:<id> for ${facts.missing.slice(0, MAX_NAMED).join(", ")}. Add a tagged test for each.`] : []),
+    ...(facts.ambiguous.length ? [`A test line carries several scenario ids. Put one @scenario:<id> on each line: ${facts.ambiguous.slice(0, MAX_NAMED).map(path).join(", ")}.`] : []),
+    ...(facts.nonTest.length ? [`Change only test files and their fixtures. Revert: ${facts.nonTest.slice(0, MAX_NAMED).map(path).join(", ")}.`] : []),
+    ...(facts.removed.length ? [`You removed a test file. Restore it: ${facts.removed.slice(0, MAX_NAMED).map(path).join(", ")}.`] : []),
+  ];
+}
+
+const reviewContext = (review: SendBack): PlanContext => ({ record: null, brief: "", criteria: [], assumptions: [], slices: [], fixes: review.fixes, ...(review.outcomes.length ? { review: review.outcomes } : {}) });
 
 export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
   return async (context) => {
@@ -225,7 +239,7 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
     let redMisses = 0;
     /** Scenarios the last round flagged: a round that flags fewer earns another, up to RED_ROUNDS_MAX. */
     let lastFlagged = Number.POSITIVE_INFINITY;
-    let review: string[] | undefined;
+    let review: SendBack | undefined;
     let holdsToday: { scenario: string; reason: string }[] = [];
     // A red judged right once keeps its verdict while its test and its output are the same: a round sends the writer back as a whole, and
     // re-asking every scenario every round gave a slightly noisy judge enough draws to flag one it had accepted twice before.
@@ -233,7 +247,9 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
     for (;;) {
       const round = await budgeted();
       if (!round) return { ...spentResult(), ...(writerUsage ? { usage: writerUsage } : {}) };
-      const written = await deps.runWriter(round, review ? { plan: reviewContext(review) } : {});
+      // The machine decides which scenarios it checks itself: the writer is not shown them, and is told their ids (FT-002).
+      const noTest = [...commandChecks, ...browserChecks];
+      const written = await deps.runWriter(round, { ...(review ? { plan: reviewContext(review) } : {}), ...(noTest.length ? { noTestScenarios: noTest, machineChecks: noTest } : {}) });
       writerUsage = addUsage(writerUsage, written.usage);
       if (written.outcome !== "pass") return withUsage(written, writerUsage);
       const where = written.workspace?.worktreePath ?? worktree;
@@ -242,8 +258,9 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       const base = written.run?.inputCommit;
       if (!base) return { outcome: "fail", detail: { error: "the tests step does not know the commit the writer started from" } };
       if ((await deps.git.head(where)) !== base) {
-        review = ["the writer made a commit: it writes files only, the machine makes the commit"];
-        if (tagMisses >= 1) return escalate(where, base, review);
+        const commitProblem = "the writer made a commit: it writes files only, the machine makes the commit";
+        review = { fixes: ["You made a commit. Do not commit: the machine commits."], outcomes: [] };
+        if (tagMisses >= 1) return escalate(where, base, [commitProblem]);
         await deps.git.reset(where, base);
         tagMisses += 1;
         continue;
@@ -259,11 +276,12 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
       const required = scenarios.filter((s) => !holdsToday.some((h) => h.scenario === s.id));
       const facts = scenarioTags({ ...pending, scenarios: required });
       if (!facts.ok) {
-        review = problemsOf(facts);
+        const tagProblems = problemsOf(facts);
+        review = { fixes: fixesOf(facts), outcomes: [] };
         // Another round while each leaves fewer scenarios untested than the one before (a 50-scenario card adds some each round), once otherwise.
         const fewer = facts.missing.length < lastMissing;
         lastMissing = facts.missing.length;
-        if (tagMisses >= TAG_ROUNDS_MAX || (tagMisses >= 1 && !fewer)) return escalate(where, base, review, undefined, facts.nonTest.length === 0 && facts.removed.length === 0);
+        if (tagMisses >= TAG_ROUNDS_MAX || (tagMisses >= 1 && !fewer)) return escalate(where, base, tagProblems, undefined, facts.nonTest.length === 0 && facts.removed.length === 0);
         tagMisses += 1;
         continue;
       }
@@ -275,16 +293,19 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
         async (s) => {
           const id = s.id!;
           const output = reds[id];
-          if (output === undefined) return { id, verdict: "missing", problems: [`${id}: no red reported; run its test and report the failing output with scenario_red`] };
+          if (output === undefined) return { id, verdict: "missing", problems: [`${id}: no red reported; run its test and report the failing output with scenario_red`], fixes: [`${id}: no red reported. Run its test and report the failure with \`scenario_red\`.`], outcomes: [] };
           // A summary of the failure ("./testing/harness missing (lambda not built)") is no output: neither the machine nor the judge can read it.
-          if (!RUNNER_LINE.test(output)) return { id, verdict: "summary", problems: [`${id}: the reported red is a summary, not the runner's own lines; run the test and paste the runner's own error lines with their file paths`] };
+          if (!RUNNER_LINE.test(output)) {
+            const summary = `${id}: the reported red is a summary, not the runner's own lines; run the test and paste the runner's own error lines with their file paths`;
+            return { id, verdict: "summary", problems: [summary], fixes: [summary], outcomes: [] };
+          }
           const file = facts.tagged[id];
           const test = file && deps.readTest ? await deps.readTest(where, file, id).catch(() => null) : null;
           const check: CheckContext = { kind: "red", scenario: { id, title: s.title, given: s.given ?? null, when: s.when ?? null, then: s.then ?? null, approach: s.approach }, exists: id in facts.tagged, output, ...(test ? { test } : {}) };
           const same = `${id}\u0000${test ?? ""}\u0000${output}`;
           if (accepted.has(same)) {
             await context.emit?.("scenario.red_check", { scenario: id, verdict: "proceed", asked: 0, flagged: 0, testRead: test !== null, kept: true });
-            return { id, verdict: "proceed", problems: [] };
+            return { id, verdict: "proceed", problems: [], fixes: [], outcomes: [] };
           }
           // New code's test cannot import what the plan creates yet: a missing module the plan names is the right reason, so that question is
           // waived (red_check reads an import error as a wrong reason, and a card that adds a lambda failed every scenario on it). Whether the
@@ -295,12 +316,20 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
           // The task's events say what each scenario's judge said, so an escalation is never only a sentence.
           await context.emit?.("scenario.red_check", { scenario: id, verdict: vote.verdict, asked: vote.askings.length, flagged: vote.askings.filter((a) => a.flagged).length, testRead: test !== null, ...(planned !== null ? { planned } : {}), ...(vote.problems.length ? { problems: vote.problems.map((p) => safe(p).slice(0, 200)) } : {}) });
           // The writer is told what to change: the outcome to assert, or the fixture to write, not only the judge's words.
-          return { id, verdict: vote.verdict, problems: vote.problems.map((p) => redReviewLine({ id, title: s.title, then: s.then ?? null }, safe(p).slice(0, 400), output)) };
+          const scenario = { id, title: s.title, then: s.then ?? null };
+          const flagged = vote.problems.map((p) => safe(p).slice(0, 400));
+          return {
+            id,
+            verdict: vote.verdict,
+            problems: flagged.map((p) => redReviewLine(scenario, p, output)),
+            fixes: flagged.map((p) => redReviewFix(scenario, p, output)),
+            outcomes: flagged.flatMap((p) => redReviewOutcome(scenario, p) ?? []),
+          };
         },
       );
       const problems = judged.flatMap((j) => j.problems);
       if (problems.length > 0) {
-        review = problems;
+        review = { fixes: judged.flatMap((j) => j.fixes), outcomes: judged.flatMap((j) => j.outcomes) };
         // Three rounds, and more while each flags fewer scenarios than the one before (a 30-scenario card fixes a few each round).
         const flaggedNow = judged.filter((j) => j.problems.length > 0).length;
         const progressing = flaggedNow < lastFlagged;

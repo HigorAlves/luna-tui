@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "format": "an API or CLI change: screenshots when there is something to see, else a terminal capture of the commands and the scenarios' tests"
+      "format": "an API or CLI change, or a UI change when a film is not possible: a terminal capture of the API or CLI, or screenshots of the UI"
     },
     "why": "A batch endpoint with no web surface and no browser run: an API change, so a terminal capture of the checks.",
     "ruledOut": [

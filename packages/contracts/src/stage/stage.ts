@@ -123,6 +123,8 @@ export const Finding = z.object({
   design: z.object({ source: z.enum(["parity", "a11y"]), frame: z.string().optional(), node: z.string().optional(), element: z.string(), viewport: z.string().optional(), state: z.string().optional(), kind: z.string(), expected: z.string().optional(), actual: z.string().optional() }).optional(),
   /** A review's confirmation was not sure of this finding: the gate shows it marked; the posted comment carries no mark. */
   unsure: z.boolean().optional(),
+  /** A note about the review itself (no second opinion, a check it left unproved), for the report. It says nothing about the code, so it never goes to Build as a prior finding. */
+  review_note: z.boolean().optional(),
   /** Ids of the duplicates folded into this finding by `mergeDuplicateFindings`. */
   merged: z.array(z.string()).optional(),
 });
@@ -338,6 +340,8 @@ export const CiContext = z.object({
   logs: z.string().nullable(),
   /** The failed jobs were re-run this many times and stayed red: the failure is not intermittent, whatever its look. Absent when they were not re-run. */
   reruns: z.object({ rounds: z.number().int().min(1) }).optional(),
+  /** Set by the ship watch: the pull request is shipped, the machine already judged the failure real, and only the findings are used. */
+  after: z.literal("ship").optional(),
 });
 export type CiContext = z.infer<typeof CiContext>;
 
@@ -396,11 +400,17 @@ export const ReviewContext = z.object({
   tickets: z.array(ReviewTicket).optional(),
   /** The board cards the review is linked to (by a fact, or by the pr_link decision); absent reads as none. Their criteria and description are a spec too. */
   cards: z.array(ReviewCard).optional(),
+  /** A re-review pass (not the main reviewer): `diff` is only what changed since this commit, while `files` is the whole PR. */
+  deltaSince: z.string().optional(),
   /** A re-review: the PR was reviewed before, so `diff` is only what changed since `since` (the commit our latest review read), unless `note` says the whole diff is here. `threads` are our own open threads, each with what the settle decision made of it; the reviewer answers the ones left `unsettled`. */
   rereview: z
     .object({
       since: z.string(),
       note: z.string().optional(),
+      /** The person sent back the last draft, and nothing new was committed: the whole diff is here. */
+      redraft: z.boolean().optional(),
+      /** Nothing new to read (only replies, or a merge of the base): the reviewer answers the threads and its findings are dropped. */
+      quiet: z.boolean().optional(),
       threads: z.array(
         z.object({
           id: z.string(),
@@ -444,7 +454,8 @@ export type ThreadsContext = z.infer<typeof ThreadsContext>;
  *  text of the rules file's VIPs, Notes and Learned sections; a watch counts as the person. */
 export const SlackTriageContext = z.object({
   me: z.object({ id: z.string(), name: z.string() }),
-  watches: z.array(z.object({ label: z.string(), kind: z.string() })),
+  /** `key` is the id an item's `matched` line prints for this watch: `usergroup:S0123`, `channel:C0456`, `keyword:<word>`, `broadcast:here`. */
+  watches: z.array(z.object({ label: z.string(), kind: z.string(), key: z.string().optional() })),
   rules: z.string(),
   items: z.array(
     z.object({
@@ -619,6 +630,8 @@ export const VulnTriageContext = z.object({
   policy: z.object({ path: z.string(), text: z.string().max(12_000) }).nullable(),
   /** YYYY-MM-DD. */
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD"),
+  /** YYYY-MM-DD: the alert's creation date plus 7, 30, 90 or 180 days for its severity. The machine computes it; the policy may give another. */
+  defaultDeadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").optional(),
 });
 export type VulnTriageContext = z.infer<typeof VulnTriageContext>;
 
@@ -1011,6 +1024,8 @@ export const TaskClassification = z.object({
   recordId: z.string().optional(),
   /** Every question's answer with its own confidence. */
   signals: z.record(z.string(), z.object({ answer: z.union([z.string(), z.number(), z.boolean(), z.null()]), confidence: z.number().min(0).max(1) })).optional(),
+  /** The signal names the machine flagged for this run, after the repo's policy (FI-003). Set only on the triage agent's input; never saved. */
+  flagged: z.array(z.string().max(40)).max(20).optional(),
 });
 export type TaskClassification = z.infer<typeof TaskClassification>;
 
@@ -1019,12 +1034,41 @@ export type TaskClassification = z.infer<typeof TaskClassification>;
 export const ArchiveReason = z.enum(["duplicate", "sla_expired", "rejected", "not_for_agent", "pr_closed", "no_setup", "no_answer", "split", "cancelled"]);
 export type ArchiveReason = z.infer<typeof ArchiveReason>;
 
+/** Who wrote a comment of a review thread, as a decision state names it (PQ-005): the caller knows which side Luna is on. */
+export const THREAD_ROLES = {
+  rereview: { ours: "reviewer", theirs: "PR author or another person" },
+  shipped: { ours: "PR author", theirs: "reviewer or another person" },
+} as const;
+
 /** Why a stage stopped on purpose: `plan_wrong` the plan cannot be built as written (the planner runs again with the evidence),
  *  `env_broken` the sandbox or toolchain is, `flaky_tests` the tests do not hold still, `too_complex`
  *  the work is bigger than one stage, `undeclared_scope` it needs files or packages the plan did not name, `head_moved` the PR head moved after
  *  the evidence pack was made (Evidence runs again), `design_budget` the card's design budget is spent, `budget` Build's minutes, iterations or tokens are spent (a fact the machine decides, never the agent), `merge_conflict` the ui-designer's commits conflicted with the implementer's twice. */
 export const EscalationReason = z.enum(["plan_wrong", "env_broken", "flaky_tests", "too_complex", "undeclared_scope", "head_moved", "design_budget", "budget", "merge_conflict", "other"]);
 export type EscalationReason = z.infer<typeof EscalationReason>;
+
+/** The escalation reasons an agent may give, each with what it means, in the words the agent reads.
+ *  The one home of these meanings: the header of every stage whose answer has `escalation` prints
+ *  them (apps/factory/src/core/render/render.ts, escalationLine). The machine sets the other reasons itself. */
+export const AGENT_ESCALATION_REASONS = {
+  plan_wrong: "the approved plan cannot be built as written.",
+  env_broken: "a service, a tool, a credential, the network or the container is at fault, not the change.",
+  flaky_tests: "a test fails and passes with no change to the code.",
+  too_complex: "the change is larger or harder than the plan assumed, and this run cannot complete it.",
+  undeclared_scope: "the work needs files or changes that the plan does not name.",
+  other: "no other value is correct.",
+} as const satisfies Partial<Record<EscalationReason, string>>;
+
+/** The escalation reasons only the machine sets: an agent never gives one. */
+export const MACHINE_ESCALATION_REASONS: readonly EscalationReason[] = EscalationReason.options.filter((r) => !(r in AGENT_ESCALATION_REASONS));
+
+/** The meanings of `escalation` as one passage: each agent reason with its meaning, then the reasons the agent must not use. */
+export function escalationReasonsText(): string {
+  const values = Object.entries(AGENT_ESCALATION_REASONS).map(([reason, meaning]) => `\`${reason}\`: ${meaning}`);
+  const machine = MACHINE_ESCALATION_REASONS.map((r) => `\`${r}\``);
+  const list = machine.length > 1 ? `${machine.slice(0, -1).join(", ")} or ${machine.at(-1)}` : machine.join("");
+  return [`Values of \`escalation\`:`, ...values.map((v) => `- ${v}`), `Do not use ${list}. The machine sets them.`].join("\n");
+}
 
 /** How risky a change or a ticket reads: on one scale for the triage record and the evidence pack. */
 export const Risk = z.enum(["none", "low", "medium", "high"]);
@@ -1170,12 +1214,23 @@ export type OnlyTests = z.infer<typeof OnlyTests>;
 export const PlanContext = z.object({
   /** The machine's fact that every file the plan touches is documentation (or a test): the test designer writes reading checks, no test. */
   docsOnly: z.boolean().optional(),
+  /** The machine's fact that the repository never gets a browser run (luna.yaml `qa: none`, or no web surface in the checkout): the test designer
+   *  is told not to use layer `e2e`, which no stage would run (FT-001). Absent when a browser run can happen. */
+  browser: z.literal("none").optional(),
+  /** The machine's fact that the ticket has an approved plan: the top-level `plan` is that plan, not the one under review (NEW-1). Absent when no plan was approved. */
+  approved: z.literal(true).optional(),
   record: TriageRecord.nullable(),
   brief: z.string(),
   criteria: z.array(z.string()),
   assumptions: z.array(z.string()),
   slices: z.array(Slice),
   rollback: z.string().optional(),
+  /** The criteria with the ids the approved plan stored (FT-010): a narrow test change names them by those ids, not by position. */
+  criteria_ids: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
+  /** For plan_check: the plan's migration order, empty when the plan gives none. Absent when the stage does not show it. */
+  migration: z.string().optional(),
+  /** For plan_check: the plan's feature flags, empty when the plan gives none. Absent when the stage does not show them. */
+  flags: z.array(z.string()).optional(),
   cases: z.array(TestCase).optional(),
   gaps: z.array(z.string()).optional(),
   /** What coverage found wrong with the last scenarios (criteria with no edge or failure scenario, a "does not pin"), for the designer's next round. */
@@ -1183,16 +1238,21 @@ export const PlanContext = z.object({
   round: z.number().int().optional(),
   /** What plan_check found wrong with the last plan, for the planner's next round. */
   review: z.array(z.string()).optional(),
+  /** What the tests step's last round got wrong, as the machine's own lines for the test writer (ids, counts, plain paths): machine text, never data. The scenarios' quoted outcomes ride in `review`. */
+  fixes: z.array(z.string()).optional(),
   /** The code map the plan stage opened with, for the planner and the decisions; null when the repo has no graph. */
   map: CodeMapAnswer.nullable().optional(),
   /** The risk scored before the plan, which the planner writes for. */
   risk: PlanRisk.optional(),
-  /** A plan found wrong in Build, Verify or review is back with the planner: who raised it, why and the evidence (all data: flattened and capped by the machine). */
+  /** A plan found wrong in Build, Verify or review is back with the planner: who raised it, why and the evidence (all data: flattened and capped by the machine).
+   *  A red CI after ship starts its `reason` with CI_REPLAN_REASON: its requests are the CI investigator's diagnosis, not a review's. */
   replan: z
     .object({
       raised_by: z.string(),
       reason: z.string(),
       output: z.string().optional(),
+      /** Which field of the raising run `output` holds: its `output`, its `error` or its `summary`. Absent in a record from before: read as `output`. */
+      outputFrom: z.enum(["output", "error", "summary"]).optional(),
       findings: z.array(z.string()).optional(),
       thread: z.string().optional(),
       /** A whole review found the plan wrong: every request of it (the thread's words and the reader's summary), each flattened and capped by itself. */
@@ -1261,7 +1321,10 @@ export const CheckContext = z.object({
       path: z.string().nullable(),
       line: z.number().int().nullable(),
       originalLine: z.number().int().nullable().optional(),
-      comments: z.array(z.object({ author: z.string(), ours: z.boolean(), body: z.string() })),
+      /** `role` is who the commenter is on this pull request, set by the caller: on a re-review our comments are the reviewer's; on our own shipped PR they are the PR author's. */
+      comments: z.array(z.object({ author: z.string(), ours: z.boolean(), body: z.string(), role: z.string().max(40).optional() })),
+      /** The comment that started the thread, when `comments` was cut to the last ones. */
+      first: z.object({ author: z.string(), role: z.string().max(40), body: z.string() }).optional(),
       original: z.string(),
       current: z.string(),
       delta: z.string(),
@@ -1445,6 +1508,8 @@ export const ShipContext = z.object({
       /** The scenarios the fix may have changed (named by the reader, or whose tagged test file the fix changed). */
       affected: z.array(z.object({ id: z.string(), text: z.string(), result: z.string() })).max(50).optional(),
       threadSummary: z.string(),
+      /** The Evidence Pack's text that evidence_valid judges (capped by the machine): its summary, how to verify and its findings. */
+      pack: z.object({ summary: z.string().max(2000), howToVerify: z.string().max(2000), findings: z.array(z.string().max(300)).max(30) }).optional(),
     })
     .optional(),
   retro: z
@@ -1516,6 +1581,8 @@ export const IntakeContext = z.object({
   history: z.array(z.object({ author: z.string().nullable(), text: z.string() })).max(50),
   attachments: z.array(z.object({ name: z.string(), url: z.string(), mediaType: z.string().optional(), size: z.number().optional() })).max(20),
   hints: z.record(z.string(), z.union([z.string(), z.number()])).nullable(),
+  /** The cards the duplicate check linked as related (ids), for triage to name in `reason` (FI-011). */
+  related: z.array(z.string()).max(20).optional(),
 });
 export type IntakeContext = z.infer<typeof IntakeContext>;
 
@@ -1566,7 +1633,7 @@ export const TicketContext = z.object({
   labels: z.array(z.string().max(120)).max(30),
   sprint: z.string().max(120).nullable(),
   dueAt: z.string().max(60).nullable(),
-  comments: z.array(z.object({ author: z.string().max(120), text: z.string().max(500) })).max(10),
+  comments: z.array(z.object({ author: z.string().max(120), text: z.string().max(500), /** The machine's own earlier comment, not a person's. */ byMachine: z.boolean().optional() })).max(10),
   linked: z.array(z.string().max(200)).max(20),
   epic: z.string().max(200).nullable(),
   recent: z.array(z.object({ key: z.string().max(200), title: z.string().max(300) })).max(10),
@@ -1574,6 +1641,8 @@ export const TicketContext = z.object({
   candidates: z.array(z.object({ slot: z.number().int().min(1).max(5), kind: z.enum(["open", "closed", "backlog"]), title: z.string().max(500), summary: z.string().max(1000) })).max(5),
   /** The assessment, for the packs that read it (ticket_recommend, ticket_reply). */
   assessment: z.object({ priority: z.string().max(10), size: z.string().max(10), blastRadius: z.string().max(10), costOfDelay: z.number(), costOfDoing: z.number(), score: z.number() }).nullable().optional(),
+  /** For `ticket_reply` only: why the machine asks for the reply (the machine's own word). */
+  replyPath: z.enum(["question", "recommended decline", "declined from the backlog"]).optional(),
 });
 export type TicketContext = z.infer<typeof TicketContext>;
 
@@ -1635,7 +1704,7 @@ export type VideoFixCard = z.infer<typeof VideoFixCard>;
 export const VideoContext = z.object({
   scenarios: z.array(TestCase),
   record: TriageRecord.nullable(),
-  pack: z.object({ summary: z.string(), howToVerify: z.string(), risk: Risk.nullable() }),
+  pack: z.object({ summary: z.string(), howToVerify: z.string(), risk: Risk.nullable(), /** The commit the Evidence Pack is of: the timeline's `meta.commit`. */ commitSha: z.string().optional() }),
   /** `steps.jsonl` lines from the browser run, capped at 400. */
   steps: z.array(z.string()).max(400),
   chapters: z.array(z.object({ title: z.string(), start: z.number() })),
@@ -1693,11 +1762,17 @@ export const StageInput = z.object({
     .object({
       brief: z.string(),
       criteria: z.array(z.string()),
+      /** The criteria with the ids the approved plan document stores (a re-plan never reuses a retired id); absent for a gate without that document. */
+      criteria_ids: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
       assumptions: z.array(z.string()),
       /** The slices the planner proposed, when it split the work. */
       slices: z.array(z.unknown()).optional(),
       /** How to undo the change, from the plan. */
       rollback: z.string().optional(),
+      /** How the change moves data or a schema, and in what order: the planner's `migration`, from the approved plan document. */
+      migration: z.string().optional(),
+      /** The names of the flags the change ships behind: the planner's `flags[]`, from the approved plan document. */
+      flags: z.array(z.string()).optional(),
       /** The code map the plan stage opened with; its files count as planned. */
       map: CodeMapAnswer.nullable().optional(),
       /** The risk the plan was approved at. */
@@ -1712,6 +1787,10 @@ export const StageInput = z.object({
       answers: z.record(z.string(), z.string()),
       /** Who made it, when it was the machine (an escalated gate it answered itself, after the wait `gates.escalated` allows); absent means a person. */
       by: z.enum(["person", "machine"]).optional(),
+      /** Why the run stopped, for an escalated gate the machine answered: the gate's cleaned reason, so the resumed run reads what it must change. */
+      stopped: z.string().optional(),
+      /** True when the machine's answer (`reason`) is a text of its own stop table (gate-auto STOPS), not an option that the stopped run wrote: only then is it an instruction outside the block. */
+      fromTable: z.boolean().optional(),
     }),
   ),
   /** The MCP tools the machine bridged for this run (RFC 0013): served as luna tools; each call goes through the checks mailbox. */
@@ -1759,11 +1838,18 @@ export const StageInput = z.object({
     /** Build's tests step: the test each scenario got (its id and the test file), for the implementer to build against and never weaken. */
     scenarioTests: z.array(z.object({ scenario: z.string(), file: z.string() })).optional(),
     /** Build's regression sweep failed: each failing check's name and the tail of its output, flattened and capped (data, never instruction). */
-    sweepFailures: z.array(z.object({ name: z.string(), tail: z.string() })).optional(),
+    /** `own` (the failing lines only the change has, repository output) and `base` (8 characters) are set for a check that also fails on the base. */
+    sweepFailures: z.array(z.object({ name: z.string(), tail: z.string(), own: z.array(z.string()).optional(), base: z.string().optional() })).optional(),
+    /** triage, sent round once: the record fields its last answer left out, in the machine's own words (machine text, never data; FI-002, MS-005). */
+    triage: z.object({ missing: z.array(z.string()) }).optional(),
     /** Where the task branch forked from the repo; verifying diffs against it. */
     baseCommit: z.string().nullable().optional(),
+    /** verifying, in a fix round on a shipped PR: the commit the fix started from and the one line of what the review asked (a reviewer's words: data). */
+    fixDelta: z.object({ base: z.string(), request: z.string() }).optional(),
     /** verifying: how many approved scenarios are browser checks the e2e stage runs after Verify (left out of `testCases`). */
     browserScenarios: z.number().int().nonnegative().optional(),
+    /** build_tests: the scenario ids the machine checks itself (a repo command that must pass, a browser scenario): the writer writes no test for them (FT-002). */
+    machineChecks: z.array(z.string().max(40)).max(200).optional(),
     /** implementing: locked test files a person approved changing, after the implementer's test-change request named them. */
     unlockedTests: z.array(z.string()).optional(),
     /** implementing and verifying: the machine's fact that the approved plan touches only documentation (packages/domain/src/shared/docs-only.ts): no test is written for it. */
@@ -1931,3 +2017,6 @@ export const StageOutput = z.object({
   path: ["outcome"],
 });
 export type StageOutput = z.infer<typeof StageOutput>;
+
+/** How the reason of a re-plan for a red CI after ship starts (ship-monitor writes it): the planner's lead then asks for a fix of the failing check, not answers to a review (FS-012). */
+export const CI_REPLAN_REASON = "a failing CI check after ship needs a new plan";

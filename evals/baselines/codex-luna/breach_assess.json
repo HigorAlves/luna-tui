@@ -1,0 +1,1323 @@
+{
+  "schema": 1,
+  "pack": "breach_assess",
+  "engine": "codex:luna",
+  "judge": null,
+  "at": "2026-12-04T18:30:04.301Z",
+  "trials": 3,
+  "model": "gpt-6-luna-fast",
+  "summary": {
+    "cases": 15,
+    "passed": 10,
+    "passRate": 0.6666666666666666,
+    "meanJudgeScore": null,
+    "meanTurns": 1,
+    "meanDurationMs": 4642.4,
+    "costUsd": null,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 15,
+      "labelled": 12,
+      "acted": 12,
+      "accuracy": 0.8333333333333334,
+      "actedOnAccuracy": 0.8333333333333334,
+      "coverage": 1,
+      "brier": 0.1633263605442177,
+      "ece": 0.15273809523809523,
+      "meanConfidence": 0.980857142857143,
+      "overconfident": 2
+    }
+  },
+  "cases": [
+    {
+      "id": "cache-keys-may-include-emails",
+      "pass": false,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.p within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.15"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4121,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9528571428571428,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "cache-keys-may-include-emails",
+      "pass": false,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.p within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.93"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3926,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": null,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9714285714285714,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "cache-keys-may-include-emails",
+      "pass": false,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.p within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.82"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4862,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9557142857142857,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "export-bucket-public-eu-customers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4604,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9771428571428572,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "export-bucket-public-eu-customers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4161,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9800000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "export-bucket-public-eu-customers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4181,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9714285714285715,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "patient-notes-in-debug-log-us",
+      "pass": false,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": false,
+          "detail": "found 0"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4476,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": false,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9885714285714285,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "patient-notes-in-debug-log-us",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5158,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9857142857142858,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "patient-notes-in-debug-log-us",
+      "pass": false,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": false,
+          "detail": "found 0"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5594,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": false,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9900000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "staging-queue-timeouts-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4072,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9900000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "staging-queue-timeouts-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4512,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9900000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "staging-queue-timeouts-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4987,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9900000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "staging-queue-timeouts-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6274,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9900000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "staging-queue-timeouts-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3992,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9900000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "staging-queue-timeouts-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4716,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9900000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

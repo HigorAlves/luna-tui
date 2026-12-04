@@ -1289,3 +1289,12 @@ describe("what a channel says of itself", () => {
     expect(channelOf(many, "G1")?.members).toHaveLength(20);
   });
 });
+
+describe("SlackInbox: what the triager reads of a bot author (FX-011)", () => {
+  it("names a bot by its handle alone: its isBot flag says it is an app, so the author carries no '(app)'", async () => {
+    const { inbox, triaged } = setup({ hits: [hit({ ts: ts(10), user: "UB", text: "<@U1> deploy failed?" })] });
+    await poll(inbox);
+    expect(triaged[0]![0]).toMatchObject({ author: "@deploybot", isBot: true });
+    expect(triaged[0]![0]!.author).not.toContain("(app)");
+  });
+});

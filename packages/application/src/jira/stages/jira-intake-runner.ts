@@ -66,7 +66,8 @@ export function jiraContext(issue: JiraIssue, repoPath: string | null, classific
     priority: issue.priority,
     labels: issue.labels,
     dueAt: issue.dueAt,
-    comments: issue.comments.map((c) => `${c.author}: ${c.text}`),
+    // MA-004: a person's comment is `person <name>`, so no display name can pass for the machine's mark.
+    comments: issue.comments.map((c) => `${c.mine ? "Luna (this machine)" : `person ${c.author}`}: ${c.text}`),
     repoPath,
     ...(classification ? { classification } : {}),
   };

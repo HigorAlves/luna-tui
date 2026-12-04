@@ -5,7 +5,7 @@
 // agent-browser commands used: `set viewport W H`, `screenshot <path>` (never --annotate: the reviewer compares pixels) and `eval --stdin` (the script on stdin, so its size and quotes never meet a shell), whose stdout is the value as pretty-printed JSON (probed on agent-browser 0.39.2), so the whole stdout is parsed.
 import { spawnSync } from "node:child_process";
 
-import { capture, checkArgs } from "./qa-capture-lib.mjs";
+import { PARITY_DIR, capture, checkArgs } from "./qa-capture-lib.mjs";
 
 const [scenario, viewport, state, w, h, ...extra] = process.argv.slice(2);
 const args = { scenario, viewport, state, width: /^\d+$/.test(w ?? "") ? Number(w) : NaN, height: /^\d+$/.test(h ?? "") ? Number(h) : NaN };
@@ -47,7 +47,7 @@ const page = {
 };
 
 try {
-  const { elements } = await capture(page, args, { dir: process.env.QA_PARITY_DIR || "/out/files/qa/parity" });
+  const { elements } = await capture(page, args, { dir: process.env.QA_PARITY_DIR || PARITY_DIR });
   process.stdout.write(`captured ${scenario} ${viewport} ${state}: ${elements} elements\n`);
 } catch (error) {
   if (error instanceof DriverFailure) process.exit(error.status);

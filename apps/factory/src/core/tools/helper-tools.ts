@@ -166,13 +166,13 @@ export function helperTools(options: HelperToolsOptions) {
       } catch {
         // unreadable HEAD: leave the branch as it is
       }
-      if (head !== tip) return { error: `the machine could not move the card's branch, so it did not record slice ${slice.id}'s pick, but the pick is in your branch under your later commits; do not reset, stop and report this to the person` };
+      if (head !== tip) return { error: `the machine could not move the ticket's branch, so it did not record slice ${slice.id}'s pick, but the pick is in your branch under your later commits. Do not reset the branch. Stop. Answer kind escalated, escalation other, and give this message as the reason.` };
       try {
         git(options.work, ["reset", "--keep", before]);
       } catch (error) {
-        return { error: `the machine could not move the card's branch, and your branch could not be put back: ${failure(error)}` };
+        return { error: `the machine could not move the ticket's branch, and your branch could not be put back: ${failure(error)}` };
       }
-      return { error: typeof done.reason === "string" ? `the machine could not move the card's branch: ${done.reason}` : "the machine could not move the card's branch" };
+      return { error: typeof done.reason === "string" ? `the machine could not move the ticket's branch: ${done.reason}` : "the machine could not move the ticket's branch" };
     }
     finish(slice, tip, note);
     return null;
@@ -196,7 +196,7 @@ export function helperTools(options: HelperToolsOptions) {
     try {
       git(options.work, ["merge-base", "--is-ancestor", tip, "HEAD"]);
     } catch {
-      return `the machine holds slice ${slice.id} as committed at ${tip.slice(0, 8)}, which your branch does not contain; do not reset or rewrite your branch, and tell the person`;
+      return `the machine holds slice ${slice.id} as committed at ${tip.slice(0, 8)}, which your branch does not contain. Do not reset the branch. Stop. Answer kind escalated, escalation other, and give this message as the reason.`;
     }
     finish(slice, tip, known?.note ?? `picked by the machine: ${tip.slice(0, 8)}`);
     return null;

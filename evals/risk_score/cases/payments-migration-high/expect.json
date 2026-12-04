@@ -49,7 +49,7 @@
       "blast_radius": "A subsystem, a contract others implement, or infrastructure",
       "reversibility": "Data or external state changes that a revert does not undo",
       "data_sensitivity": "Credentials, payments, personal data",
-      "complexity": "Several modules, or a new mechanism"
+      "complexity": "Hard: several modules must change together, or a new mechanism"
     },
     "why": "Moving card tokens to a new vault and deleting the old column reaches a subsystem, cannot be undone by a revert and handles payment data: the top level on all three. Several modules and a new store make it L.",
     "ruledOut": [

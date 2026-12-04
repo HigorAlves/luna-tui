@@ -2,6 +2,7 @@
 import { type A11yContext, type CapturePlan, type ParityCapture, DesignSpec, type DesignContext, type AccessReviewContext, ReleaseNotesContext, type PostmortemContext, type BreachAssessContext, type BridgedTool, type CapacityContext, type StatusReportContext, QuestionnaireContext, VulnTriageContext, type ChangeExceptionsContext, type ComplianceReviewContext, type DocsDriftContext, type ChatTriageContext, type ForemanContext, type TicketChatContext, type QuestionsContext, type TicketContext, type ConversationContext, CodeMapAnswer, Plan, PlanRisk, type Scenario, criteriaOf, scenarioOf, type CheckContext, type CheckSpec, type DedupContext, type SizeContext, type SplitContext, type IntakeContext, type CiContext, type CoverageSummary, type Effort, type EconomyInput, type EngineId, type EvidenceContext, type Finding, type GraphContext, type IssueContext, type JiraIntakeContext, type Ledger, type PlanContext, type PrLinkContext, type ProposeContext, PACK_LIMITS, SIZE_SCALED_PACKS, sizeScale, type PackId, isReviewHelper, type QaTarget, type ReviewContext, type RunSummary, type ShipContext, type SlackTriageContext, type StageInput, TestCase, type TaskState, type ThreadsContext, type VideoContext } from "@hardness/contracts";
 import { isDocsOnly } from "@domain/shared/docs-only.ts";
 import { RECIPE_PACKS } from "./recipe.ts";
+import { STOPS, cleanReason } from "./gate-auto.ts";
 
 export { PACK_LIMITS };
 
@@ -14,6 +15,9 @@ import type { ApprovalRow, TaskRow } from "@domain/tasks/task.ts";
 const VIDEO_PACKS: ReadonlySet<PackId> = new Set<PackId>(["video_script", "recording", "video_qa", "video_fix"]);
 
 const MINUTE = 60_000;
+
+/** The machine's own suggestions: the texts of its stop table. */
+const TABLE_SUGGESTIONS: ReadonlySet<string> = new Set(Object.values(STOPS).map((s) => s.suggest).filter((s) => s !== ""));
 
 /** The synthetic task's title for a check context sent to a decision pack. */
 function checkTitle(check: CheckContext): string {
@@ -164,6 +168,8 @@ export function workOf(pack: PackId, facts: { approvals: readonly ApprovalRow[];
 /** A failed sweep reaches the implementer as at most this many checks, each output cut to this many characters from the end. */
 const SWEEP_FAILURES_MAX = 5;
 const SWEEP_TAIL_CAP = 5000;
+const SWEEP_OWN_MAX = 60;
+const SWEEP_OWN_LINE = 400;
 
 /** Findings below this are not fed back to the implementer. */
 export const PRIOR_FINDING_CONFIDENCE = 0.8;
@@ -177,14 +183,22 @@ export function approvedPlan(approvals: ApprovalRow[]): StageInput["plan"] {
   const requested = approval.requested;
   const map = CodeMapAnswer.safeParse(requested.map);
   const risk = PlanRisk.safeParse(requested.risk);
+  // The planner's migration and flags live only in the gate's v2.2 plan document (`requested.plan`); Build and Verify read them from here.
+  const document = (typeof requested.plan === "object" && requested.plan !== null ? requested.plan : {}) as { migration?: unknown; flags?: unknown };
+  const flags = strings(document.flags).filter((flag) => flag.trim() !== "");
+  const stored = Plan.safeParse(requested.plan);
   return {
     brief: typeof requested.brief === "string" ? requested.brief : "",
     criteria: strings(requested.criteria),
     assumptions: strings(requested.assumptions),
     ...(Array.isArray(requested.slices) ? { slices: requested.slices } : {}),
     ...(typeof requested.rollback === "string" ? { rollback: requested.rollback } : {}),
+    ...(typeof document.migration === "string" && document.migration.trim() ? { migration: document.migration } : {}),
+    ...(flags.length > 0 ? { flags } : {}),
     ...(map.success ? { map: map.data } : {}),
     ...(risk.success ? { risk: risk.data } : {}),
+    // The stored ids of the criteria: a re-plan retires an id and never reuses it, so the position is not the id (FT-012).
+    ...(stored.success && stored.data.acceptance_criteria.length > 0 ? { criteria_ids: stored.data.acceptance_criteria } : {}),
   };
 }
 
@@ -245,6 +259,7 @@ export function intakeOf(task: TaskRow): IntakeContext {
     history: (card.history ?? []).slice(0, 50).map((h) => ({ author: h.author ? safe(h.author).slice(0, 60) : null, text: safe(h.text).slice(0, 500) })),
     attachments: (card.attachments ?? []).slice(0, 20).map((a) => ({ name: safe(a.name).slice(0, 120), url: a.url, ...(a.mediaType ? { mediaType: safe(a.mediaType).slice(0, 80) } : {}), ...(a.size !== undefined ? { size: a.size } : {}) })),
     hints: hints && Object.keys(hints).length ? (hints as IntakeContext["hints"]) : null,
+    ...(card.related?.length ? { related: card.related.slice(0, 20).map((id) => safe(id).slice(0, 80)) } : {}),
   };
 }
 
@@ -269,26 +284,32 @@ export function buildStageInput(opts: {
   projectContext?: string | null;
   /** Where the task branch forked from the repo; verifying diffs against it. */
   baseCommit?: string | null;
+  /** verifying in a fix round: the fix's base commit and what the review asked; the run checks only that fix. */
+  fixDelta?: { base: string; request: string };
   /** For ci_watch: the PR, checks and failed-run log the host fetched. */
   ci?: CiContext | null;
   /** The repo's PIPELINE.md holds test_design's cases out of implementing's input, so the
    *  implementer cannot overfit to them; verifying still judges by them. */
   holdoutCases?: boolean;
   /** For implementing: the checks Build's regression sweep saw fail, with the tail of each one's output. */
-  sweepFailures?: { name: string; tail: string }[];
+  sweepFailures?: { name: string; tail: string; own?: string[]; base?: string }[];
+  /** For triage, sent round once: the record fields its last answer left out (the machine's own names from recordGaps). */
+  triageMissing?: string[];
   /** A retry of a run that ended on its turn cap: how many steps more of limits it gets (RFC 0014). */
   limitsBump?: number;
   /** For implementing: the minutes Build's budget has left; the run's time limit is the smaller of its own and this. */
   budgetMinutes?: number;
   /** For implementing: the tests Build's tests step wrote, one entry per scenario. */
   scenarioTests?: { scenario: string; file: string }[];
+  /** build_tests: the scenario ids the machine asks no test for (a command check, a browser scenario); they are left out of the writer's list. */
+  noTestScenarios?: string[];
   /** implementing: locked test files a person approved changing. */
   unlockedTests?: string[];
   /** verifying: the tests commit the machine made, and its files. */
   testsCommit?: { sha: string; files: string[] };
   /** For e2e: the repo's QA targets from luna.yaml. */
   qaTargets?: QaTarget[];
-  /** For implementing and verifying: the repo's checks from luna.yaml. */
+  /** For implementing, verifying, ui_design and addressing: the repo's checks from luna.yaml. */
   checks?: CheckSpec[] | null;
   /** For design_spec and ui_design: the card's design reference, composed by the machine. */
   design?: DesignContext | null;
@@ -298,6 +319,8 @@ export function buildStageInput(opts: {
   delegation?: StageInput["context"]["delegation"];
   /** For a11y_audit: the WCAG level to audit against; AA when absent. */
   a11yLevel?: "AA" | "AAA";
+  /** For build_tests: the scenario ids the machine checks itself, so the writer writes no test for them. */
+  machineChecks?: string[];
   /** e2e: the captures the browser run is asked to take for the frames its scenarios cite. */
   parityPlan?: CapturePlan;
   /** For design_parity: what the browser run captured, the plan it followed and the approved spec. */
@@ -336,7 +359,7 @@ export function buildStageInput(opts: {
   // The test designer designs from the criteria and the goal: it is never shown the plan's steps, brief or assumptions. A re-plan's reason
   // reaches it, so it keeps the approved scenarios the reason does not touch.
   const designer = pack === "test_design" || pack === "test_design_fast";
-  const designed: PlanContext | null = designer && opts.plan ? { ...(opts.plan.docsOnly ? { docsOnly: true } : {}), record: opts.plan.record, brief: "", criteria: opts.plan.criteria, assumptions: [], slices: [], ...(opts.plan.cases ? { cases: opts.plan.cases } : {}), ...(opts.plan.gaps ? { gaps: opts.plan.gaps } : {}), ...(opts.plan.coverage_notes ? { coverage_notes: opts.plan.coverage_notes } : {}), ...(opts.plan.round !== undefined ? { round: opts.plan.round } : {}), ...(opts.plan.frames ? { frames: opts.plan.frames } : {}), ...(opts.plan.replan ? { replan: opts.plan.replan } : {}) } : null;
+  const designed: PlanContext | null = designer && opts.plan ? { ...(opts.plan.docsOnly ? { docsOnly: true } : {}), record: opts.plan.record, brief: "", criteria: opts.plan.criteria, ...(opts.plan.criteria_ids ? { criteria_ids: opts.plan.criteria_ids } : {}), assumptions: [], slices: [], ...(opts.plan.cases ? { cases: opts.plan.cases } : {}), ...(opts.plan.gaps ? { gaps: opts.plan.gaps } : {}), ...(opts.plan.coverage_notes ? { coverage_notes: opts.plan.coverage_notes } : {}), ...(opts.plan.round !== undefined ? { round: opts.plan.round } : {}), ...(opts.plan.frames ? { frames: opts.plan.frames } : {}), ...(opts.plan.replan ? { replan: opts.plan.replan } : {}) } : null;
   const reviewed = designed ?? opts.plan;
   const underReview = reviewed
     ? { brief: reviewed.brief, criteria: reviewed.criteria, assumptions: reviewed.assumptions, ...(designer ? {} : { slices: reviewed.slices }), ...(reviewed.rollback !== undefined ? { rollback: reviewed.rollback } : {}) }
@@ -374,6 +397,8 @@ export function buildStageInput(opts: {
     plan,
     decisions: approvals
       .filter((a) => a.decision !== null)
+      // An intake gate that carries no answer and no reason tells triage nothing: it would print as an empty decision (FI-011).
+      .filter((a) => !(pack === "triage" && !a.reason && Object.keys(a.response?.answers ?? {}).length === 0 && a.kind !== "awaiting_approval" && a.kind !== "escalated"))
       .map((a) => ({
         at: a.kind,
         decision: a.decision as string,
@@ -381,9 +406,14 @@ export function buildStageInput(opts: {
         answers: (a.response?.answers ?? {}) as Record<string, string>,
         // The machine's own answer to an escalated gate (its suggestion, after a wait) says so; a person's has no mark.
         ...(a.response?.by === "machine" ? { by: "machine" as const } : {}),
+        // Why the run stopped: the suggestion alone says "do not repeat what failed" without it.
+        ...(a.response?.by === "machine" && a.kind === "escalated" && typeof a.requested?.reason === "string" && cleanReason(a.requested.reason) !== "" ? { stopped: cleanReason(a.requested.reason) } : {}),
+        // The machine's answer is its own table's text, not an option a run wrote (NEW-2): only then does the renderer print it as an instruction.
+        ...(a.response?.by === "machine" && typeof a.reason === "string" && TABLE_SUGGESTIONS.has(a.reason) ? { fromTable: true } : {}),
       })),
     bridge: opts.bridge ?? [],
-    priorFindings: opts.priorFindings.filter((f) => f.confidence >= PRIOR_FINDING_CONFIDENCE),
+    // A note about the review itself (`review_note`) is for the report: Build cannot fix it in the code.
+    priorFindings: opts.priorFindings.filter((f) => f.confidence >= PRIOR_FINDING_CONFIDENCE && f.review_note !== true),
     // The runner reads docs/agents/project-context.md from the worktree itself.
     context: {
       projectContext: opts.projectContext ?? null,
@@ -397,11 +427,13 @@ export function buildStageInput(opts: {
           : pack === "video_script" || pack === "video_fix" || pack === "recording" || ((pack === "implementing" || pack === "ui_design") && !opts.holdoutCases)
           ? approvedCases(approvals)
           : pack === "build_tests"
-            ? approvedScenarios(approvals)
+            ? approvedScenarios(approvals).filter((s) => !s.id || !(opts.noTestScenarios ?? []).includes(s.id))
             : [],
       ...((pack === "implementing" || pack === "ui_design") && opts.scenarioTests?.length ? { scenarioTests: opts.scenarioTests } : {}),
-      ...(pack === "implementing" && opts.sweepFailures?.length ? { sweepFailures: opts.sweepFailures.slice(0, SWEEP_FAILURES_MAX).map((f) => ({ name: safe(f.name).slice(0, 60), tail: safe(f.tail.slice(-SWEEP_TAIL_CAP)).slice(-SWEEP_TAIL_CAP) })) } : {}),
+      ...(pack === "implementing" && opts.sweepFailures?.length ? { sweepFailures: opts.sweepFailures.slice(0, SWEEP_FAILURES_MAX).map((f) => ({ name: safe(f.name).slice(0, 60), tail: safe(f.tail.slice(-SWEEP_TAIL_CAP)).slice(-SWEEP_TAIL_CAP), ...(f.own?.length && f.base ? { own: f.own.slice(0, SWEEP_OWN_MAX).map((l) => safe(l).slice(0, SWEEP_OWN_LINE)), base: safe(f.base).slice(0, 12) } : {}) })) } : {}),
+      ...(pack === "triage" && opts.triageMissing?.length ? { triage: { missing: opts.triageMissing.slice(0, 20) } } : {}),
       baseCommit: opts.baseCommit ?? null,
+      ...(pack === "verifying" && opts.fixDelta ? { fixDelta: opts.fixDelta } : {}),
       ...((pack === "implementing" || pack === "verifying") && plan && isDocsOnly((plan.slices ?? []).flatMap((s) => (s as { touchpoints?: string[] }).touchpoints ?? [])) ? { docsOnly: true } : {}),
       ...(pack === "verifying" && opts.testsCommit ? { testsCommit: opts.testsCommit } : {}),
       ...(pack === "implementing" && opts.unlockedTests?.length ? { unlockedTests: opts.unlockedTests } : {}),
@@ -412,8 +444,9 @@ export function buildStageInput(opts: {
       ...(task.hints && pack === "triage" && task.hints.labels.length > 0 ? { labels: task.hints.labels } : {}),
       ci: opts.ci ?? null,
       graph: opts.graph ?? null,
-      ...(opts.plan ? { plan: reviewed ?? opts.plan } : {}),
+      ...(opts.plan ? { plan: { ...(reviewed ?? opts.plan), ...(approvedPlan(approvals) ? { approved: true as const } : {}) } } : {}),
       ...(pack === "a11y_audit" ? { a11y: { level: opts.a11yLevel ?? "AA" } } : {}),
+      ...(pack === "build_tests" && opts.machineChecks?.length ? { machineChecks: opts.machineChecks.slice(0, 200).map((id) => safe(id).slice(0, 40)) } : {}),
       ...(pack === "e2e" && opts.parityPlan ? { parityPlan: opts.parityPlan } : {}),
       ...(pack === "design_parity" && opts.parity ? { parity: opts.parity } : {}),
       ...((pack === "design_spec" || pack === "ui_design") && opts.design ? { design: opts.design } : {}),
@@ -424,7 +457,7 @@ export function buildStageInput(opts: {
       ...(pack === "verifying" && opts.coverage ? { coverage: opts.coverage } : {}),
       ...((pack === "e2e" || pack === "a11y_audit" || pack === "recording") && opts.qaTargets ? { qaTargets: opts.qaTargets } : {}),
       ...(VIDEO_PACKS.has(pack) && opts.video ? { video: opts.video } : {}),
-      ...((pack === "implementing" || pack === "verifying" || pack === "ui_design") && opts.checks ? { checks: opts.checks } : {}),
+      ...((pack === "implementing" || pack === "verifying" || pack === "ui_design" || pack === "addressing") && opts.checks ? { checks: opts.checks } : {}),
       ...((pack === "reviewing" || pack === "compliance_review" || isReviewHelper(pack)) && opts.review ? { review: opts.review } : {}),
       ...(pack === "compliance_review" && opts.compliance ? { compliance: opts.compliance } : {}),
       ...(pack === "docs_drift" && opts.docsDrift ? { docsDrift: opts.docsDrift } : {}),
@@ -501,7 +534,10 @@ export function buildContextPackInput(pack: ContextPackId, context: PackContext,
   const chat: ChatTriageContext | null = "chat" in context ? context.chat : null;
   const foreman: ForemanContext | null = "foreman" in context ? context.foreman : null;
   const design: DesignContext | null = "design" in context ? context.design : null;
-  const a11y: A11yContext | null = "a11y" in context ? context.a11y : null;
+  // An on-demand audit names its target: the prompt reads it as the QA targets, and the a11y context keeps only the level.
+  const a11yGiven: A11yContext | null = "a11y" in context ? context.a11y : null;
+  const a11y: A11yContext | null = a11yGiven ? (({ target: _target, ...rest }) => rest)(a11yGiven) : null;
+  const a11yTargets: QaTarget[] = a11yGiven?.target ? [a11yGiven.target] : [];
   const ticketChat: TicketChatContext | null = "ticketChat" in context ? context.ticketChat : null;
   const exceptions: ChangeExceptionsContext | null = "exceptions" in context ? context.exceptions : null;
   const access: AccessReviewContext | null = "access" in context ? context.access : null;
@@ -535,7 +571,7 @@ export function buildContextPackInput(pack: ContextPackId, context: PackContext,
     bridge: [],
     decisions: [],
     priorFindings: [],
-    context: { projectContext: null, ...(issue ? { issue } : {}), ...(chat ? { chat } : {}), ...(foreman ? { foreman } : {}), ...(design ? { design } : {}), ...(a11y ? { a11y } : {}), ...(ticketChat ? { ticketChat } : {}), ...(exceptions ? { exceptions } : {}), ...(access ? { access } : {}), ...(breach ? { breach } : {}), ...(capacity ? { capacity } : {}), ...(status ? { status } : {}), ...(postmortem ? { postmortem } : {}), ...(questionnaire ? { questionnaire } : {}), ...(vulns ? { vulns } : {}), ...(release ? { release } : {}), ...(plan ? { plan } : {}), ...(check ? { check } : {}), ...(evidence ? { evidence } : {}), ...(ship ? { ship } : {}), ...(dedup ? { dedup } : {}), ...(size ? { size } : {}), ...(split ? { split } : {}), ...(ticket ? { ticket } : {}), ...(conversation ? { conversation } : {}), ...(prLink ? { prLink } : {}), ...(propose ? { propose } : {}) },
+    context: { projectContext: null, ...(issue ? { issue } : {}), ...(chat ? { chat } : {}), ...(foreman ? { foreman } : {}), ...(design ? { design } : {}), ...(a11y ? { a11y } : {}), ...(a11yTargets.length ? { qaTargets: a11yTargets } : {}), ...(ticketChat ? { ticketChat } : {}), ...(exceptions ? { exceptions } : {}), ...(access ? { access } : {}), ...(breach ? { breach } : {}), ...(capacity ? { capacity } : {}), ...(status ? { status } : {}), ...(postmortem ? { postmortem } : {}), ...(questionnaire ? { questionnaire } : {}), ...(vulns ? { vulns } : {}), ...(release ? { release } : {}), ...(plan ? { plan } : {}), ...(check ? { check } : {}), ...(evidence ? { evidence } : {}), ...(ship ? { ship } : {}), ...(dedup ? { dedup } : {}), ...(size ? { size } : {}), ...(split ? { split } : {}), ...(ticket ? { ticket } : {}), ...(conversation ? { conversation } : {}), ...(prLink ? { prLink } : {}), ...(propose ? { propose } : {}) },
     limits: { maxTurns, timeoutMs },
     env: { LUNA_FACTORY: "1" },
   };

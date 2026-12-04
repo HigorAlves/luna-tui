@@ -142,7 +142,8 @@ export function memoryReviewRunner(deps: MemoryDeps): StageRunner {
 }
 
 const SECTIONS: readonly string[] = PROJECT_CONTEXT_SECTIONS;
-const DEFAULT_SECTION = "Critical rules";
+/** A rule under an unknown heading, or none, is a standard, not a binding rule: only an exact `## Critical rules` heading files there. */
+const DEFAULT_SECTION = "Patterns to follow";
 
 /** The rules in a proposal, keyed by section. Reads a fenced diff or a plain bullet list. */
 export function parseRules(markdown: string): Map<string, string[]> {

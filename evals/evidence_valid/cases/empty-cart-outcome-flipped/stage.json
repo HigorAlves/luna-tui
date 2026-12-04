@@ -34,7 +34,12 @@
             "result": "fail"
           }
         ],
-        "threadSummary": "Reviewer asked for a header on an empty cart."
+        "threadSummary": "Reviewer asked for a header on an empty cart.",
+        "pack": {
+          "summary": "Adds an Export button to the cart page. It downloads the cart as cart.csv, with a header row and one row for each line. An empty cart shows an error page instead of a file.",
+          "howToVerify": "Open the cart page with two items and click Export: cart.csv has a header row and two rows. Empty the cart and click Export: an error page opens.",
+          "findings": []
+        }
       }
     }
   },

@@ -90,13 +90,23 @@ export interface OctokitLike {
 
 /** How many pages of a hundred review threads a PR is read to; past it, its facts say the threads are not all read. */
 const THREAD_PAGES = 20;
+/** The opener followed by the newest comments of a thread, each once: GraphQL `first:50` would drop the newest replies of a long thread. */
+function threadComments<T extends { databaseId?: number | null }>(t: { opener: { nodes: T[] }; recent: { nodes: T[] } }): T[] {
+  const seen = new Set<number>();
+  return [...t.opener.nodes, ...t.recent.nodes].filter((c) => {
+    if (typeof c.databaseId !== "number") return true;
+    if (seen.has(c.databaseId)) return false;
+    seen.add(c.databaseId);
+    return true;
+  });
+}
 const MORE_THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){
   repository(owner:$owner,name:$name){ pullRequest(number:$number){
     reviewThreads(first:100, after:$after){pageInfo{hasNextPage endCursor} nodes{isResolved}} } } }`;
 const THREADS_QUERY = `query($owner:String!,$name:String!,$number:Int!,$after:String){
   repository(owner:$owner,name:$name){ pullRequest(number:$number){
     reviewThreads(first:100, after:$after){pageInfo{hasNextPage endCursor} nodes{ id isResolved isOutdated path line originalLine
-      comments(first:50){nodes{databaseId author{login} authorAssociation body createdAt originalCommit{oid}}} }} } } }`;
+      opener: comments(first:1){nodes{databaseId author{login} authorAssociation body createdAt originalCommit{oid}}} recent: comments(last:49){nodes{databaseId author{login} authorAssociation body createdAt originalCommit{oid}}} }} } } }`;
 const REPLY_MUTATION = `mutation($threadId:ID!,$body:String!){
   addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id databaseId url}} }`;
 const THREAD_PR_QUERY = `query($threadId:ID!){ node(id:$threadId){ ... on PullRequestReviewThread{pullRequest{number repository{nameWithOwner}}} } }`;
@@ -106,6 +116,9 @@ export const FILE_AT_REF_MAX_BYTES = 256 * 1024;
 const RESOLVE_MUTATION = `mutation($threadId:ID!){ resolveReviewThread(input:{threadId:$threadId}){thread{isResolved}} }`;
 const RESOLVED_QUERY = `query($threadId:ID!){ node(id:$threadId){ ... on PullRequestReviewThread{isResolved} } }`;
 const READY_MUTATION = `mutation($id:ID!){ markPullRequestReadyForReview(input:{pullRequestId:$id}){pullRequest{isDraft}} }`;
+
+/** How many of an issue's newest comments the ticket packs read. */
+const ISSUE_COMMENTS = 30;
 
 /** A comment whose whole body is `/ship` is the release approval when a person writes it, and the machine's comments carry its own login, so the machine never posts one
  *  (the probe has no other way to tell them apart). Every conversation comment the machine writes or edits goes through here. */
@@ -486,7 +499,8 @@ export class OctokitGitHub implements GitHub {
       path: string | null;
       line: number | null;
       originalLine?: number | null;
-      comments: { nodes: Array<{ databaseId?: number | null; author: { login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
+      opener: { nodes: Array<{ databaseId?: number | null; author: { login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
+      recent: { nodes: Array<{ databaseId?: number | null; author: { login: string } | null; authorAssociation?: string | null; body: string; createdAt: string; originalCommit?: { oid: string } | null }> };
     }
     const read = async (after: string | null): Promise<ThreadPage<ThreadNode> | undefined> => {
       const data = await call(`reading the threads of ${slug}#${number}`, () =>
@@ -506,8 +520,9 @@ export class OctokitGitHub implements GitHub {
         outdated: t.isOutdated ?? false,
         originalLine: t.originalLine ?? null,
         // The commit the thread was opened on is its first comment's: GitHub keeps no originalCommit on the thread itself.
-        originalCommit: t.comments.nodes[0]?.originalCommit?.oid ?? null,
-        comments: t.comments.nodes.map((c) => ({ ...(typeof c.databaseId === "number" ? { id: c.databaseId } : {}), author: c.author?.login ?? "ghost", body: c.body, at: c.createdAt, association: c.authorAssociation ?? null })),
+        originalCommit: t.opener.nodes[0]?.originalCommit?.oid ?? null,
+        // The comment that opened the thread first (consumers read comments[0] as the request), then the newest ones; a short thread has each once.
+        comments: threadComments(t).map((c) => ({ ...(typeof c.databaseId === "number" ? { id: c.databaseId } : {}), author: c.author?.login ?? "ghost", body: c.body, at: c.createdAt, association: c.authorAssociation ?? null })),
       }));
   }
 
@@ -722,15 +737,29 @@ export class OctokitGitHub implements GitHub {
   async listReadyIssues(slug: string, label: string): Promise<GhIssue[]> {
     const { owner, repo } = repoRef(slug);
     const rows = await call(`listing ${slug} issues labelled ${label}`, () =>
-      this.octokit.paginate<{ number: number; title: string; body: string | null; html_url: string; labels?: Array<string | { name?: string }>; user?: { login?: string } | null; author_association?: string | null; pull_request?: unknown }>(
+      this.octokit.paginate<{ number: number; title: string; body: string | null; html_url: string; labels?: Array<string | { name?: string }>; user?: { login?: string } | null; author_association?: string | null; pull_request?: unknown; comments?: number }>(
         this.octokit.rest.issues.listForRepo,
         { owner, repo, labels: label, state: "open", per_page: 50 },
       ),
     );
     // The issues API lists PRs too; intake wants issues.
-    return rows
-      .filter((i) => !i.pull_request)
-      .map((i) => ({ number: i.number, title: i.title, body: i.body ?? null, url: i.html_url, labels: (i.labels ?? []).map((l) => (typeof l === "string" ? l : (l.name ?? ""))).filter(Boolean), ...(i.user?.login ? { author: i.user.login } : {}), ...(i.author_association ? { authorAssociation: i.author_association } : {}) }));
+    // The newest comments of each issue that has any: the steps or the criteria may sit in one. A read that fails leaves the issue's comments out.
+    const me = rows.some((i) => (i.comments ?? 0) > 0) ? await this.octokit.rest.users.getAuthenticated().then((r) => r.data.login.toLowerCase(), () => null) : null;
+    const commentsOf = async (number: number): Promise<NonNullable<GhIssue["comments"]>> => {
+      try {
+        const list = await this.octokit.paginate<{ user?: { login?: string } | null; body?: string | null; created_at?: string }>(this.octokit.rest.issues.listComments, { owner, repo, issue_number: number, per_page: 100 });
+        return list.slice(-ISSUE_COMMENTS).map((c) => ({ author: c.user?.login ?? "ghost", body: c.body ?? "", at: c.created_at ?? "", ...(me && c.user?.login?.toLowerCase() === me ? { mine: true as const } : {}) }));
+      } catch {
+        return [];
+      }
+    };
+    const issues = rows.filter((i) => !i.pull_request);
+    return Promise.all(
+      issues.map(async (i) => {
+        const comments = (i.comments ?? 0) > 0 ? await commentsOf(i.number) : [];
+        return { number: i.number, title: i.title, body: i.body ?? null, url: i.html_url, labels: (i.labels ?? []).map((l) => (typeof l === "string" ? l : (l.name ?? ""))).filter(Boolean), ...(i.user?.login ? { author: i.user.login } : {}), ...(i.author_association ? { authorAssociation: i.author_association } : {}), ...(comments.length > 0 ? { comments } : {}) };
+      }),
+    );
   }
 
   async issueAssociation(slug: string, number: number): Promise<string | null> {

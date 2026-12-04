@@ -22,6 +22,8 @@ export interface DecomposeInput {
   limits: Pick<SizeLimits, "target" | "hard" | "maxChildren" | "maxRounds">;
   /** A person's comment when the split was sent back, for a new set of rounds. */
   note?: string;
+  /** The steps of the plan that was over the limit, when the split follows a plan. */
+  planSteps?: { description: string; files: string[]; est_loc: number }[];
 }
 
 export type DecomposeResult =
@@ -33,6 +35,13 @@ const CHECK_SENTENCES: Record<string, string> = {
   covers: "the children together leave something out of the original",
   no_overlap: "a piece of the work is in more than one child",
   stand_alone: "a child cannot be merged and tested on its own",
+};
+
+/** What a doubtful "yes" from split_check says to the next round: the check was not sure, which is not a defect. */
+const UNSURE_SENTENCES: Record<string, string> = {
+  covers: "the children together do everything the original asks",
+  no_overlap: "every piece of the work is in exactly one child",
+  stand_alone: "each child can be merged and tested on its own",
 };
 
 const cap = (text: string, max: number): string => safe(text).slice(0, max);
@@ -47,11 +56,12 @@ export async function decompositionLoop(deps: DecomposeDeps, input: DecomposeInp
   const files = input.files.slice(0, 40).map((f) => ({ path: cap(f.path, 300), ...(f.role ? { role: cap(f.role, 100) } : {}) }));
   const note = input.note ? cap(input.note, 2000) : undefined;
   const limit = { target: limits.target, hard: limits.hard, maxChildren: limits.maxChildren };
+  const planSteps = (input.planSteps ?? []).slice(0, 30).map((s) => ({ description: cap(s.description, 500), files: s.files.slice(0, 20).map((f) => cap(f, 300)), est_loc: Number.isFinite(s.est_loc) ? s.est_loc : 0 }));
 
   let children: SplitChild[] = [];
   let issues: string[] = [];
   for (let round = 1; round <= limits.maxRounds; round++) {
-    const context: SplitContext = { origin, files, limit, children, round, ...(issues.length ? { issues } : {}), ...(note ? { note } : {}) };
+    const context: SplitContext = { origin, files, limit, children, round, ...(issues.length ? { issues } : {}), ...(note ? { note } : {}), ...(planSteps.length ? { planSteps } : {}) };
     let parsed: ReturnType<typeof DecomposeAnswer.safeParse>;
     try {
       parsed = DecomposeAnswer.safeParse(await deps.decompose(context));
@@ -81,7 +91,9 @@ export async function decompositionLoop(deps: DecomposeDeps, input: DecomposeInp
     const answered = checked;
     issues = Object.keys(PACKS.split_check.questions).flatMap((q) => {
       const value = (answered[q] as { value?: unknown } | undefined)?.value;
-      return value !== true || verdicts[q] === "ask" ? [CHECK_SENTENCES[q] ?? `${q}: the check was not satisfied`] : [];
+      // A sure "no" is a defect. An unsure answer, either way, is a doubt: the decomposer is told the check was not sure, not that a child is wrong.
+      if (verdicts[q] === "ask") return [`the split check was not sure that ${UNSURE_SENTENCES[q] ?? q}. Check each child again; change only a child that fails.`];
+      return value !== true ? [CHECK_SENTENCES[q] ?? `${q}: the check was not satisfied`] : [];
     });
     if (issues.length === 0) {
       const recordId = recordIdOf(answered);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NO_PROGRESS, type ProgressFact, minutesSinceProgress, noProgressStop } from "../build-progress.ts";
+import { NO_PROGRESS, NO_PROGRESS_SUGGESTION, type ProgressFact, minutesSinceProgress, noProgressStop } from "../build-progress.ts";
 
 const MIN = 60_000;
 const at = (minute: number): number => minute * MIN;
@@ -79,7 +79,7 @@ describe("noProgressStop", () => {
     expect(stop!.reason).toContain("→ Bash run the suite");
     expect(stop!.failing).toBe("FAIL cart.test.ts: expected 2, got 3");
     expect(stop!.tried).toEqual(["ran the suite 4 times"]);
-    expect(stop!.options[0]).toMatch(/run Build again/i);
+    expect(stop!.options[0]).toBe(NO_PROGRESS_SUGGESTION);
     expect(stop!.fault).toBe("unknown");
   });
 

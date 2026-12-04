@@ -6,7 +6,7 @@
 // catalog's price.
 import { type QuestionSet, type ResolvedEngine, lowestBar } from "@hardness/contracts";
 
-import { decisionSummary, stateOf } from "../../core/render/decide.ts";
+import { decisionSummary, jevCallOf, stateOf } from "../../core/render/decide.ts";
 import { EMPTY_RUN, type RunOutcome } from "../../core/run/output.ts";
 import { NO_TELEMETRY } from "../../core/telemetry/telemetry.ts";
 import { NO_INSTRUCTIONS, type RunContext, type Runtime, deadlineMs } from "../../core/run/runtime.ts";
@@ -67,7 +67,8 @@ export function jevRuntime(transport: () => JevTransport = jevTransport): Runtim
       let via: JevTransport | null = null;
       try {
         via = transport();
-        const call: JevCall = { state: stateOf(input), questions: pack.questions, engine };
+        const sent = jevCallOf(pack.questions, stateOf(input));
+        const call: JevCall = { state: sent.state as Record<string, Json>, questions: sent.questions, engine };
         if (dry) {
           emit({ kind: "session", payload: { model: engine.modelId, text: JSON.stringify(await via.request(call), null, 2) } });
           let structured: Record<string, unknown> | null = null;

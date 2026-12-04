@@ -8,7 +8,7 @@ import type { GateAuto, GateFault, GatePayload, TaskRoute, TaskState } from "@ha
 
 import { LOOP_STUCK } from "@hardness/contracts";
 
-import { NO_PROGRESS } from "@domain/build/build-progress.ts";
+import { NO_PROGRESS, NO_PROGRESS_SUGGESTION } from "@domain/build/build-progress.ts";
 import { transientCause } from "./transient.ts";
 
 export type StopKind =
@@ -47,15 +47,16 @@ export interface Stop {
 
 /** The one table. Adding a kind here is the only way a stop becomes machine-answerable. */
 export const STOPS: Record<StopKind, Stop> = {
-  env_broken: { auto: "retry", suggest: "run the stage again: the network or the sandbox may be back", fault: "environment" },
-  merge_conflict: { auto: "suggestion", suggest: "merge the base branch into the card again and resolve the conflicts file by file, keeping what both sides meant", fault: "base" },
-  flaky_tests: { auto: "suggestion", suggest: "run the failing tests again; if they pass without a change, treat the failure as a flake and carry on", fault: "base" },
-  undeclared_scope: { auto: "suggestion", suggest: "declare each file outside the plan that the change needs, with its reason (outOfMap), and put back only what this run itself changed and the change does not need; never undo what was on the branch before this run", fault: "change" },
-  other: { auto: "retry", suggest: "run the stage again, taking the reason above into account", fault: "unknown" },
+  env_broken: { auto: "retry", suggest: "The last run stopped on the environment. Do the same work again.", fault: "environment" },
+  // Only the ui-designer helper raises this stop (its commits conflict with the implementer's): a person merges them, so the machine does not answer it.
+  merge_conflict: { auto: null, suggest: "", fault: "change", person: "the ui-designer's commits conflict with the implementer's: a person merges them" },
+  flaky_tests: { auto: "suggestion", suggest: "Run the failing tests again. If they pass with no change, continue the work. If a test fails for a reason of its own (a clock, the network), follow your prompt's rule for a wrong test.", fault: "base" },
+  undeclared_scope: { auto: "suggestion", suggest: "Declare in outOfMap each file outside the plan that the change needs, with its reason. Revert the other files that this run changed. Do not revert changes that were on the branch before this run.", fault: "change" },
+  other: { auto: "retry", suggest: "Run the stage again. Change what the stop reason names.", fault: "unknown" },
   stage_failed: { auto: "retry", suggest: "run the stage again", fault: "unknown" },
   crash: { auto: "retry", suggest: "run the stage again", fault: "harness" },
-  loop_guard: { auto: "suggestion", suggest: "run Build again, and do not repeat what failed: take another way to it, build what a test needs before running it, or name the locked tests that cannot pass as they stand", fault: "unknown" },
-  no_progress: { auto: "suggestion", suggest: "run Build again, and take another way to it: read the last failing line first, change what it names before running anything again, or name the locked tests that cannot pass as they stand", fault: "unknown" },
+  loop_guard: { auto: "suggestion", suggest: NO_PROGRESS_SUGGESTION, fault: "unknown" },
+  no_progress: { auto: "suggestion", suggest: NO_PROGRESS_SUGGESTION, fault: "unknown" },
   too_complex: { auto: null, suggest: "", fault: "change", person: "too big for the engine: a person splits the card or raises the limits" },
   plan_wrong: { auto: null, suggest: "", fault: "change", person: "a plan found wrong: only a person approves a plan" },
   head_moved: { auto: null, suggest: "", fault: "change", person: "the branch moved after the evidence was made: a person looks first" },
@@ -253,7 +254,7 @@ export function explainGate(facts: StopFacts): Pick<GatePayload, "reason" | "opt
   const stop = STOPS[kind];
   const conflicts = strings(facts.requested.conflicts);
   let reason = cleanReason(facts.reason);
-  if (reason === "" && kind === "merge_conflict" && conflicts.length > 0) reason = `The base branch conflicts with the change in ${conflicts.join(", ")}.`;
+  if (reason === "" && kind === "merge_conflict" && conflicts.length > 0) reason = `The ui-designer's commits conflict with the implementer's in ${conflicts.join(", ")}.`;
   if (reason === "") reason = `The card stopped${facts.resumeTo ? ` at ${facts.resumeTo}` : ""}.`;
   const given = strings(facts.requested.options);
   const options = given.length > 0 ? given : stop.auto !== null && personReason(facts, kind) === null ? [`${stop.suggest}${kind === "merge_conflict" && conflicts.length > 0 ? `. Conflicting files: ${conflicts.join(", ")}` : ""}`] : [];
@@ -289,6 +290,9 @@ export class NoGateToHoldError extends Error {
   }
 }
 
+/** How much of the machine's suggestion a record line keeps: every suggestion of STOPS fits whole (MD-003 made flaky_tests' longer than the old 160). */
+export const AUTO_LINE_SUGGESTION_MAX = 300;
+
 /** The automatic answers for the ship gate's record: how many, and one line each (what stopped, what the machine did). */
 export function autoAnswerRecord(approvals: ReadonlyArray<{ kind: string; decision: string | null; response: Record<string, unknown> | null; requested: Record<string, unknown>; decidedAt: Date | null }>): { count: number; lines: string[] } | null {
   const answered = approvals.filter((a) => a.kind === "escalated" && a.decision === "approved" && a.response?.by === "machine");
@@ -296,7 +300,7 @@ export function autoAnswerRecord(approvals: ReadonlyArray<{ kind: string; decisi
   const lines = answered.slice(-20).map((a) => {
     const stopped = cleanReason(str(a.requested.reason)) || "a stop";
     const did = str(a.response?.suggestion) || "ran the stage again";
-    return `${a.decidedAt ? `${a.decidedAt.toISOString().slice(0, 16).replace("T", " ")} ` : ""}stopped: ${stopped.slice(0, 160)}; the machine: ${did.slice(0, 160)}`;
+    return `${a.decidedAt ? `${a.decidedAt.toISOString().slice(0, 16).replace("T", " ")} ` : ""}stopped: ${stopped.slice(0, 160)}; the machine: ${did.slice(0, AUTO_LINE_SUGGESTION_MAX)}`;
   });
   return { count: answered.length, lines };
 }

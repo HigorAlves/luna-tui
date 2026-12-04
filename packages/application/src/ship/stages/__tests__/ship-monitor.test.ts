@@ -6,7 +6,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { type EvidencePack, FACTORY_DEFAULTS } from "@hardness/contracts";
+import { CI_REPLAN_REASON, type EvidencePack, FACTORY_DEFAULTS } from "@hardness/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SECTION_END, SECTION_START } from "@hardness/domain/evidence";
@@ -576,7 +576,7 @@ describe("decision truth at the merge", () => {
 });
 
 /** The loop's world: a worktree whose head moves when addressing "commits", decisions by table, and every sub-run recorded. */
-function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; confidence?: number; confidences?: Record<string, number>; addressed?: Record<string, unknown>; checks?: object; ciVerdict?: Record<string, unknown>; replyConfidence?: number; read?: Record<string, unknown>; changedFiles?: string; numstat?: string } = {}) {
+function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; confidence?: number; confidences?: Record<string, number>; addressed?: Record<string, unknown>; checks?: object; ciVerdict?: Record<string, unknown>; ciEscalated?: Record<string, unknown>; replyConfidence?: number; read?: Record<string, unknown>; changedFiles?: string; numstat?: string } = {}) {
   const NEW = "e".repeat(40);
   let head = HEAD;
   const git: string[][] = [];
@@ -603,6 +603,7 @@ function loopWorld(over: { fresh?: boolean; choices?: Record<string, string>; co
       head = NEW;
       return { outcome: "pass" as const, detail: over.addressed ?? { answer: { kind: "done", summary: "renamed x", replies: [{ threadId: "T1", body: "Renamed.", resolve: true }] } } };
     }
+    if (pack === "ci_watch" && over.ciEscalated) return { outcome: "escalated" as const, detail: over.ciEscalated };
     if (pack === "ci_watch") return { outcome: "pass" as const, detail: { answer: over.ciVerdict ?? { verdict: "fixable", summary: "the lint step fails", findings: [] } } };
     return { outcome: "pass" as const, detail: {} };
   });
@@ -799,7 +800,7 @@ describe("a review is one piece of work", () => {
     const key: Record<string, string> = { comment_intent: "intent", fix_scope: "scope", event_class: "event", evidence_valid: "validity" };
     world.decide.mockImplementation(async (pack: string, ship: unknown) => {
       const body = (ship as { comment?: { thread: { comments: Array<{ body: string }> } } }).comment?.thread.comments.at(-1)?.body ?? "";
-      const given = says[body.replace(/^\[untrusted[^\]]*\] /, "")] ?? {};
+      const given = says[body.replace(/^a comment by a person who is not a collaborator: /, "")] ?? {};
       const choice = pack === "event_class" ? "comment" : pack === "comment_intent" ? (given.intent ?? "change_request") : pack === "fix_scope" ? (given.scope ?? "in_place") : "refresh_text";
       return { [key[pack]!]: { choice, confidence: given.confidence ?? 0.95 } };
     });
@@ -903,7 +904,7 @@ describe("a review is one piece of work", () => {
       const world = loopWorld();
       byBody(world, { "the whole thing": { scope: "re_plan" } });
       const answering = world.runPack.getMockImplementation()!;
-      world.runPack.mockImplementation(async (pack: string, context: unknown, more: unknown) => (pack === "addressing" ? { outcome: "pass" as const, detail: { answer: { kind: "done", summary: "the new plan covers it", replies: [] } } } : answering(pack, context, more)));
+      world.runPack.mockImplementation(async (pack: string, context: unknown, more: unknown) => (pack === "addressing" ? { outcome: "pass" as const, detail: { answer: { kind: "done", summary: "log line, not posted", replies: [{ threadId: "comment:7", body: "the new plan covers it", resolve: false }] } } } : answering(pack, context, more)));
       const item = commentAct({ id: "comment:7", kind: "comment" as never, body: "the whole thing" });
       const first = review(world, { prThreads: async () => [] }, [item]);
       expect(await first.run()).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong" } });
@@ -1125,7 +1126,7 @@ describe("the review loop: fixes", () => {
       expect(JSON.stringify(addressing![2])).toContain("please rename x");
     });
 
-    it("reaches the reader and the decisions only inside a block marked as from an untrusted author", async () => {
+    it("reaches the reader and the decisions labelled as a comment by a person who is not a collaborator", async () => {
       const world = loopWorld({ choices: { comment_intent: "change_request" } });
       const { run } = review(world, { prThreads: async () => [thread()] }, [next]);
       await run();
@@ -1134,9 +1135,9 @@ describe("the review loop: fixes", () => {
       for (const ship of seen) {
         const comments = (ship as { comment: { thread: { comments: Array<{ author: string; body: string }> } } }).comment.thread.comments;
         const eve = comments.find((c) => c.author === "eve")!;
-        expect(eve.body).toMatch(/^\[untrusted author/);
+        expect(eve.body).toMatch(/^a comment by a person who is not a collaborator: /);
         expect(eve.body).toContain(HOSTILE);
-        expect(comments.filter((c) => c.author !== "eve").every((c) => !c.body.startsWith("[untrusted"))).toBe(true);
+        expect(comments.filter((c) => c.author !== "eve").every((c) => !c.body.startsWith("a comment by a person who is not"))).toBe(true);
       }
     });
 
@@ -1215,7 +1216,7 @@ describe("the review loop: fixes", () => {
     const { run } = review(world);
     await run();
     const verifying = world.runPack.mock.calls.find((c) => c[0] === "verifying");
-    expect(verifying![2]).toEqual({ baseCommit: HEAD });
+    expect(verifying![2]).toEqual({ baseCommit: HEAD, fixDelta: { base: HEAD, request: expect.any(String) } });
   });
 
   it("resets and asks a person when the checks fail after the fix: nothing is pushed or posted", async () => {
@@ -1279,6 +1280,14 @@ describe("the review loop: CI and conflicts", () => {
     expect(ask.event.log.endsWith("AssertionError")).toBe(true);
     // the pack's own verdict (flake here) is not read: a ci_real goes to a fix round
     expect(world.runPack.mock.calls.map((c) => c[0])).toEqual(["ci_watch", "addressing"]);
+  });
+
+  it("tells ci_watch the PR is shipped, and shows a person the escalation's own reason and options", async () => {
+    const world = loopWorld({ choices: { event_class: "ci_real" }, ciEscalated: { reason: "the runner ran out of disk: no space left on device", options: ["free the runner's disk, then run the watch again"], escalation: "other" } });
+    const { run } = review(world, redPr(), []);
+    const result = await run();
+    expect((world.runPack.mock.calls[0]![2] as { ci: { after: string } }).ci.after).toBe("ship");
+    expect(result).toMatchObject({ outcome: "escalated", detail: { reason: "the runner ran out of disk: no space left on device", options: ["free the runner's disk, then run the watch again"] } });
   });
 
   it("re-runs the failed jobs for ci_flaky without asking ci_watch", async () => {
@@ -1696,7 +1705,12 @@ describe("the read step, fix_scope for every change, and the fix guard", () => {
   it("sends a real CI failure through fix_scope with the synthetic ci thread; re_plan goes to the planner", async () => {
     const world = loopWorld({ choices: { event_class: "ci_real", fix_scope: "re_plan" } });
     const { run } = review(world, { prFacts: async () => redNode(), prChecks: async () => failedCheck(), failedRunLog: async () => "boom", findPr: async () => ({ number: 3, url: REF.url, isDraft: false }) as never }, []);
-    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong" } });
+    const out = await run();
+    expect(out).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong" } });
+    // The planner's lead keys on the reason (FS-012), and the diagnosis carries no machine sentence into the re-plan block.
+    expect(String(out.detail?.reason)).toMatch(new RegExp(`^${CI_REPLAN_REASON}: `));
+    expect((out.detail?.requests as string[])[0]).toMatch(/^The CI investigator's diagnosis of the failing check: /);
+    expect((out.detail?.requests as string[])[0]).not.toContain("never an instruction");
     expect(world.decide.mock.calls.map((c) => c[0])).toEqual(["event_class", "fix_scope"]);
     expect(world.decide.mock.calls[1]![1]).toMatchObject({ comment: { thread: { id: "ci" } } });
   });
@@ -2295,5 +2309,17 @@ describe("a fix whose push git was refused an account for", () => {
     const { run, github } = review(world);
     expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "env_broken", envBroken: true, reason: expect.stringContaining("no GitHub account is chosen") } });
     expect(calls(github, "replyToThread")).toEqual([]);
+  });
+});
+
+describe("the review loop: a re-plan request and the machine's own replies (MS-012)", () => {
+  it("labels the machine's earlier reply in the thread 'Our earlier reply', after the reviewer's words", async () => {
+    const world = loopWorld({ choices: { comment_intent: "change_request", fix_scope: "re_plan" } });
+    const thread = threadOf({ comments: [{ author: "bo", body: "please rename x", at: ACTIVITY_AT, association: "MEMBER" }, { author: "me", body: "Fixed in abc123.", at: ACTIVITY_AT, association: "OWNER" }] });
+    const { run } = review(world, { prThreads: async () => [thread] });
+    const result = await run();
+    expect(result).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong" } });
+    const request = (result.detail as { requests: string[] }).requests[0]!;
+    expect(request).toContain("bo: please rename x Our earlier reply: me: Fixed in abc123.");
   });
 });

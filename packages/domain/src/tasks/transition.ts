@@ -437,6 +437,8 @@ function prStageDone(task: Snapshot, event: Extract<PipelineEvent, { type: "stag
     case "implementing":
       if (outcome === "pass") return run("verifying", retries);
       if (outcome === "fail") return enterImplementing(retries);
+      // A PR task has no plan to send a test change back to: a person decides, with the request as the reason (FB-004).
+      if (outcome === "test_change") return escalate(`a locked test must change, and this task has no plan to re-plan: ${event.reason ?? "no reason given"}`, "implementing", retries);
       break;
     case "verifying":
       if (outcome === "pass") return run("delivering", retries);

@@ -7,8 +7,8 @@ import { type ClassifyOptions, type DecisionOverrides, FACTORY_DEFAULTS, type Fa
 import { type Located, fastLane, ownersCheck } from "@hardness/domain/planning";
 import { goalRefOf } from "@hardness/domain/planning";
 import { trustOf } from "@hardness/domain/shared";
-import { composeRecord, recordComplete } from "@hardness/domain/planning";
-import { askedQuestions, triageVerdicts } from "@hardness/domain/planning";
+import { MAX_SUMMARY_WORDS, composeRecord, recordGaps } from "@hardness/domain/planning";
+import { askedQuestions, flaggedSignals, triageVerdicts, withPersonAnswers } from "@hardness/domain/planning";
 
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
@@ -130,7 +130,10 @@ export function withTriageSignals(triage: StageRunner, deps: TriageSignalDeps): 
       const kept = task.classification ? "the previous reading is kept" : "going on without one";
       try {
         const options: ClassifyOptions = repo ? { weights: repo.factory.scoring.weights, bands: repo.factory.scoring.bands } : {};
-        classification = await deps.classify(issueOf(task, answersOf(context.approvals)), task.repoPath, options);
+        const answered = answersOf(context.approvals);
+        classification = await deps.classify(issueOf(task, answered), task.repoPath, options);
+        // A field the person answered is that answer, with full confidence: the reading does not ask it again (FI-004).
+        if (classification && answered.length > 0) classification = withPersonAnswers(classification, answered);
         if (classification) await deps.save(task.id, { classification });
         else await context.note?.(`triage signals gave no reading; ${kept}`).catch(() => {});
       } catch (error) {
@@ -206,7 +209,10 @@ export function withTriageSignals(triage: StageRunner, deps: TriageSignalDeps): 
       finished.add(rerun);
       return rerun;
     };
-    const enriched = classification ? { ...context, task: { ...task, classification } } : context;
+    // The agent sees `flagged` only on the signals the machine itself flagged, after the repo's policy (FI-003): a reading kept from before is judged the same way.
+    const reading = classification ?? task.classification ?? null;
+    const flagged = reading ? flaggedSignals(triageVerdicts(reading, (repo?.factory ?? FACTORY_DEFAULTS).triage, { ...(repo?.decisions?.triage_signals ? { overrides: repo.decisions.triage_signals } : {}) }), reading) : [];
+    const enriched = reading ? { ...context, task: { ...task, classification: { ...reading, ...(flagged.length ? { flagged } : {}) } } } : context;
     // A field under its flag bar is the person's to settle, not the agent's: the stage stops and asks, and the signals
     // are read again with the answers. Only a reading taken this time can ask.
     if (classification) {
@@ -234,6 +240,8 @@ export function withTriageSignals(triage: StageRunner, deps: TriageSignalDeps): 
         ? { decision: "fast_lane", ...(lane.ownersNotChecked ? { note: `owners not checked: ${lane.ownersNotChecked}`, ownersNotChecked: lane.ownersNotChecked } : {}) }
         : { decision: "plan", note: `not the fast lane: ${lane.failing}` };
     };
+    /** The machine's own fields are missing: the signals gave no reading, and the agent cannot write them. The stage stops at once. */
+    const noReading = (result: StageResult, fields: string[]): StageResult => ({ ...result, outcome: "escalated", detail: { ...result.detail, reason: `the triage signals gave no reading for: ${fields.join(", ")}`, escalation: "other" } });
     /** One run of the agent, its questions held to the bounds. */
     const runAgent = async (ctx: StageContext): Promise<StageResult> => {
       const agent = await triage(ctx);
@@ -246,10 +254,12 @@ export function withTriageSignals(triage: StageRunner, deps: TriageSignalDeps): 
       // The machine composes the record and checks it: an incomplete one sends the agent round once with what is missing, then a person decides.
       const lane = await laneOf(finalContext, result);
       let record = recordOf(finalContext, result, finalContext.task, lane.decision, lane.ownersNotChecked);
-      let check = recordComplete(record);
-      if (!check.complete) {
-        const guidance = { id: "triage-record", taskId: task.id, kind: "triage", requested: {}, decision: "sent_back", reason: `The record you wrote is incomplete: ${check.missing.join(", ")}. Write the summary (at most 120 words), the goal sentence, the decision and the reason in full.`, response: null, createdAt: new Date(), decidedAt: new Date() } as unknown as StageContext["approvals"][number];
-        finalContext = { ...enriched, approvals: [...enriched.approvals, guidance] };
+      let gaps = recordGaps(record);
+      if (gaps.machine.length > 0) return noReading(result, gaps.machine);
+      if (gaps.agent.length > 0) {
+        // Only the agent's own fields go back to it. The machine's fields come from the signals: the agent cannot write them. They go as the
+        // machine's own line (context.triage.missing), never as an approval: a decision is data that the agent must not obey (FI-002, MS-005).
+        finalContext = { ...enriched, triageMissing: gaps.agent };
         result = await runAgent(finalContext);
         if (finished.has(result)) return result;
         if (result.outcome === "pass") {
@@ -258,8 +268,9 @@ export function withTriageSignals(triage: StageRunner, deps: TriageSignalDeps): 
           lane.note = again.note;
           lane.ownersNotChecked = again.ownersNotChecked;
           record = recordOf(finalContext, result, finalContext.task, lane.decision, lane.ownersNotChecked);
-          check = recordComplete(record);
-          if (!check.complete) return { ...result, outcome: "escalated", detail: { ...result.detail, reason: `triage could not write a complete Triage Record: missing ${check.missing.join(", ")}`, escalation: "other" } };
+          gaps = recordGaps(record);
+          if (gaps.machine.length > 0) return noReading(result, gaps.machine);
+          if (gaps.agent.length > 0) return { ...result, outcome: "escalated", detail: { ...result.detail, reason: `triage could not write a complete Triage Record: missing ${gaps.agent.join(", ")}`, escalation: "other" } };
         }
       }
       if (result.outcome === "pass" && record) {

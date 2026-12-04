@@ -24,7 +24,7 @@ import { Container } from "../container.ts";
 import { EVIDENCE_STORAGE, FREEZE, FS, GIT, PROCESS, SANDBOX, type SandboxResult, type SandboxRun } from "@hardness/application/shared";
 import { type AgentDeps, type AgentExtra, agentRunners, runAgent } from "@hardness/application/build";
 import { ciWatchRunner } from "@hardness/application/verify";
-import { e2eRunner, missingQaImageRunner } from "@hardness/application/e2e";
+import { detectWeb, e2eRunner, missingQaImageRunner } from "@hardness/application/e2e";
 import { runDesignParity } from "@hardness/application/e2e";
 import { pairImages } from "@hardness/adapters/image";
 import { designSpecOf } from "@hardness/domain/pipeline";
@@ -133,7 +133,7 @@ export interface RealStagesResult {
   resolveConflicts?: DeliverDeps["resolveConflicts"];
   /** The verifying stage's review pack, or null when agents are off; `main.ts` passes this
    *  straight into `verifyRunner({ runPack: verifyPack, ... })`. */
-  verifyPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) => Promise<StageResult>) | null;
+  verifyPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string; detectedChecks?: CheckSpec[] }) => Promise<StageResult>) | null;
   /** The card's CI-reproduce checks (`reproduceChecksOf`), which `main.ts` adds to Verify's list for each run; none when stages are stubs. */
   reproduceChecks: (context: StageContext) => Promise<CheckSpec[]>;
   /** Runs a project's checks inside the runner image; null when stages are stubs. */
@@ -424,8 +424,8 @@ export async function buildRealStages(
     ...(graphs ? { graph: graphs.graph, ensureGraph: graphs.ensure, graphReady } : {}),
     ...(economy ? { economy } : {}),
   };
-  const verifyPack = (context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) =>
-    runAgent(deps, context, "verifying", { ...(extra?.blastRadius?.length ? { blastRadius: extra.blastRadius } : {}), ...(extra?.coverage ? { coverage: extra.coverage } : {}), ...(extra?.image ? { image: extra.image } : {}) });
+  const verifyPack = (context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string; detectedChecks?: CheckSpec[] }) =>
+    runAgent(deps, context, "verifying", { ...(extra?.blastRadius?.length ? { blastRadius: extra.blastRadius } : {}), ...(extra?.coverage ? { coverage: extra.coverage } : {}), ...(extra?.image ? { image: extra.image } : {}), ...(extra?.detectedChecks?.length ? { detectedChecks: extra.detectedChecks } : {}) });
   const agents = agentRunners(deps);
   const publishByPolicy = publishChosen(async (repoPath) => (await policies.for(repoPath)).factory.evidence.storage, { fs: Container.get(FS), evidenceStorage: Container.get(EVIDENCE_STORAGE) });
   const saveEvidence = (taskId: string, pack: EvidencePack) => evidenceDeps.save(taskId, { evidence: pack });
@@ -460,8 +460,8 @@ export async function buildRealStages(
     },
     runPack: (pack, subContext, extra) => {
       if (pack === "pr_reply") return runAgent(deps, subContext, "pr_reply", { ship: extra as ShipContext });
-      const more = extra as { threads?: AgentExtra["threads"]; baseCommit?: string; ci?: AgentExtra["ci"]; install?: false };
-      return runAgent(deps, subContext, pack, { ...(more.threads ? { threads: more.threads } : {}), ...(more.baseCommit ? { baseCommit: more.baseCommit } : {}), ...(more.ci ? { ci: more.ci } : {}), ...(more.install === false ? { install: false as const } : {}) });
+      const more = extra as { threads?: AgentExtra["threads"]; baseCommit?: string; fixDelta?: AgentExtra["fixDelta"]; ci?: AgentExtra["ci"]; install?: false };
+      return runAgent(deps, subContext, pack, { ...(more.threads ? { threads: more.threads } : {}), ...(more.baseCommit ? { baseCommit: more.baseCommit } : {}), ...(more.fixDelta ? { fixDelta: more.fixDelta } : {}), ...(more.ci ? { ci: more.ci } : {}), ...(more.install === false ? { install: false as const } : {}) });
     },
     checks: deltaChecks,
     // Before the machine resolves a thread it answered: a confident yes on the code, read at call time (the decisions bind late); anything else leaves it open.
@@ -522,7 +522,7 @@ export async function buildRealStages(
     implementing: buildTestsStep({
       // The command a CI finding of this card reproduced with is one more check of its Build: it failed in CI and must pass (listed in Build's input, run by the sweep).
       implement: buildWithWriters(async (context, extra) => runAgent(deps, context, "implementing", { ...extra, ...(await reproduceFor(context).then((checks) => (checks.length > 0 ? { reproduceChecks: checks } : {}))) })),
-      runWriter: (context, extra) => runAgent(deps, context, "build_tests", extra.plan ? { plan: extra.plan } : {}),
+      runWriter: (context, extra) => runAgent(deps, context, "build_tests", { ...(extra.plan ? { plan: extra.plan } : {}), ...(extra.noTestScenarios?.length ? { noTestScenarios: extra.noTestScenarios } : {}), ...(extra.machineChecks?.length ? { machineChecks: extra.machineChecks } : {}) }),
       judgeRed: async (check, repoPath, waive) => {
         const policy = repoPath ? await policies.for(repoPath) : null;
         return judgeRedCheck(buildDecisions?.decide ?? null, check, repoPath, policy?.decisions ?? {}, undefined, waive);
@@ -658,6 +658,12 @@ export async function buildRealStages(
         via: (task) => (planDecisions?.split?.via ? planDecisions.split.via(task) : Promise.resolve("cards")),
       },
       policies: { for: (repoPath) => policies.for(repoPath) },
+      // The e2e stage's two skips known before the change (FT-001): luna.yaml `qa: none`, or no web surface in the user's checkout.
+      browserChecks: async (repoPath) => {
+        if (!repoPath) return true;
+        if ((await policies.for(repoPath)).qa === "none") return false;
+        return detectWeb(Container.get(FS), repoPath);
+      },
       ...(graphs ? { graph: graphs.graph, graphReady } : {}),
     }),
     // Setup reads the repo checkout itself (no worktree yet) and proves what it proposes in the image.

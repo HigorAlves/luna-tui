@@ -1,0 +1,783 @@
+{
+  "schema": 1,
+  "pack": "capacity_check",
+  "engine": "claude:haiku",
+  "judge": null,
+  "at": "2026-12-04T18:18:17.219Z",
+  "trials": 3,
+  "model": "claude-haiku-5-5",
+  "summary": {
+    "cases": 15,
+    "passed": 14,
+    "passRate": 0.9333333333333333,
+    "meanJudgeScore": null,
+    "meanTurns": 2,
+    "meanDurationMs": 2968.4,
+    "costUsd": 0.005233979999999999,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 15,
+      "labelled": 12,
+      "acted": 9,
+      "accuracy": 0.9166666666666666,
+      "actedOnAccuracy": 1,
+      "coverage": 0.6,
+      "brier": 0.061591666666666656,
+      "ece": 0.06916666666666674,
+      "meanConfidence": 0.8257777777777778,
+      "overconfident": 1
+    }
+  },
+  "cases": [
+    {
+      "id": "heavy-week-over-capacity",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 4231,
+      "costUsd": 0.0008226,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7166666666666667,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "heavy-week-over-capacity",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 4481,
+      "costUsd": 0.00039442,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.4,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7000000000000001,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "heavy-week-over-capacity",
+      "pass": false,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 1.5..2",
+          "pass": false,
+          "detail": "found 1"
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3843,
+      "costUsd": 0.00035542,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": false,
+            "confidence": 0.5,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7166666666666667,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "light-week-fits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2558,
+      "costUsd": 0.00041370999999999997,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9066666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "light-week-fits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2167,
+      "costUsd": 0.00021022,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9433333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "light-week-fits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2293,
+      "costUsd": 0.00021572,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9233333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "six-medium-items-full-week",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3325,
+      "costUsd": 0.00053861,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "over_review_capacity": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6333333333333333,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "six-medium-items-full-week",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2824,
+      "costUsd": 0.00027914,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.65,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "six-medium-items-full-week",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3138,
+      "costUsd": 0.00030114,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6666666666666666,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-small-items-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2560,
+      "costUsd": 0.00042051,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9166666666666666,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-small-items-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2637,
+      "costUsd": 0.00020186,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9199999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-small-items-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2378,
+      "costUsd": 0.00018436,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-small-items-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3058,
+      "costUsd": 0.00044991,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9066666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-small-items-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2574,
+      "costUsd": 0.00023393,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9233333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-small-items-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2459,
+      "costUsd": 0.00021243,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9233333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

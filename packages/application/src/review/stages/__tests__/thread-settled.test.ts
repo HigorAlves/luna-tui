@@ -28,7 +28,7 @@ describe("a thread is resolved only when the code shows it is fixed", () => {
   it("is settled on a confident yes, judged on the code then, the code now and what changed in its file since", async () => {
     const t = rig();
     expect(await t.ask()).toBe(true);
-    expect(t.asked[0]).toMatchObject({ path: "src/a.ts", original: "one\ntwo\nthree", current: "setActor()", comments: [{ ours: false, body: expect.stringMatching(/^\[untrusted.*drops the actor/) }] });
+    expect(t.asked[0]).toMatchObject({ path: "src/a.ts", original: "one\ntwo\nthree", current: "setActor()", comments: [{ ours: false, body: expect.stringMatching(/^(?!\[untrusted).*drops the actor/) }] });
     expect(t.asked[0]!.delta).toContain("setActor()");
     expect(t.asked[0]!.delta).not.toContain("other");
   });

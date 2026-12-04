@@ -14,11 +14,6 @@ type HelperSpec = Pick<AgentDefinition, "tools" | "skills" | "maxTurns">;
 /** What a subagent helper runs as when the pack's role dispatches it: read-only, its own skills;
  *  its engine is the pack's helper entry's. */
 const HELPER: Partial<Record<AgentRole, HelperSpec>> = {
-  "security-reviewer": {
-    tools: ["Read", "Glob", "Grep", "Bash(git diff:*)", "Bash(git log:*)"],
-    skills: [`${PLUGIN_NAME}:review-contract`],
-    maxTurns: 25,
-  },
   // One reviewer per regime of the compliance lead: read the diff and the code around it, nothing else.
   "soc2-reviewer": { tools: ["Read", "Glob", "Grep"], maxTurns: 20 },
   "hipaa-reviewer": { tools: ["Read", "Glob", "Grep"], maxTurns: 20 },
@@ -28,11 +23,8 @@ const HELPER: Partial<Record<AgentRole, HelperSpec>> = {
   // The path-triggered reviewers: the changed files and the code around them, nothing else.
   "migration-reviewer": { tools: ["Read", "Glob", "Grep"], maxTurns: 20 },
   "iac-reviewer": { tools: ["Read", "Glob", "Grep"], maxTurns: 20 },
-  "reply-drafter": {
-    tools: ["Read", "Glob", "Grep"],
-    skills: [`${PLUGIN_NAME}:receiving-code-review`],
-    maxTurns: 15,
-  },
+  // The role holds its own wording rules: no skill (SK-077).
+  "reply-drafter": { tools: ["Read", "Glob", "Grep"], maxTurns: 15 },
 };
 
 /** The helpers the SDK runs as subagents: the ones on a Claude engine. The rest are `delegate`'s. */
