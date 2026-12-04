@@ -211,7 +211,7 @@ export function renderCheck(check: CheckContext, pack?: string): string {
         : []),
       ...(check.slice ? [`Slice ${check.slice.id}: ${check.slice.title}`, ...bullets("Acceptance", check.slice.acceptance)] : []),
       ...(check.test ? [`The test, as the machine read it from the worktree:\n${check.test}`] : []),
-      `Failing output (the report of the agent that wrote the test):\n${check.output ?? "(none)"}`,
+      `Failing output (the report of the agent that ran the test):\n${check.output ?? "(none)"}`,
     ].join("\n");
   }
   if (check.kind === "escalation") {

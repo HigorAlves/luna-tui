@@ -736,7 +736,7 @@ const RED_CHECK_QUESTIONS: QuestionSet = {
     type: "yesno",
     instructions: [
       "Does the test fail because the behaviour that it tests is missing? The test is written before the code.",
-      "The output is a report from the agent that wrote the test. When the state gives the source of the test, read the source. Judge the test, not the words of the report.",
+      "The output is a report from the agent that ran the test. When the state gives the source of the test, read the source. Judge the test, not the words of the report.",
       "Answer yes in each of these cases:",
       "- The function, the module or the route that the test calls does not exist yet.",
       "- The test looks for a page element that the change adds (a section, a heading, a button, a text), and the element is not there yet.",

@@ -450,7 +450,7 @@ describe("renderCheck: a red", () => {
   it("gives the judge the test's source beside the writer's report, and says whose report it is", () => {
     const text = renderCheck({ ...red, test: "// @scenario:S2\nit('x', () => {});" });
     expect(text).toContain("The test, as the machine read it from the worktree:\n// @scenario:S2");
-    expect(text).toContain("Failing output (the report of the agent that wrote the test):\nAssertionError: x");
+    expect(text).toContain("Failing output (the report of the agent that ran the test):\nAssertionError: x");
   });
   it("renders as before when the source could not be read", () => {
     expect(renderCheck(red)).not.toContain("The test, as the machine read it");

@@ -59,7 +59,6 @@ Use the `tdd` skill for what a good test is and where a test goes. Its loop does
 4. Run each test and read its failure.
 5. Report each red with `scenario_red {scenario, output}`. In `output`, paste the last lines that the test runner printed, with the error and its file path. Do not write a summary: the machine rejects it.
 6. If this prompt lists what the last round got wrong, change each test as its line says. The machine rejects again a test that you do not change.
-   - Tests that the last round left in `/work` stay there. Complete them. Do not write a second test for the same scenario.
 
 ## Rules
 - A test must fail because the behaviour is missing: a missing function, route or branch. A typo, a bad import or a syntax error is not a correct failure.
@@ -67,6 +66,7 @@ Use the `tdd` skill for what a good test is and where a test goes. Its loop does
 - Change only test files and the fixtures beside them. Put a fixture in a folder such as `fixtures/`, `__fixtures__/` or `testdata/`.
 - Some languages keep unit tests in the source file, such as Rust's `#[cfg(test)] mod tests`. Put those tests inside that module. The machine refuses a line that you add or change outside it.
 - Do not remove a test file.
+- If `/work` already holds tests from an earlier run, keep them. Complete them. Do not write a second test for the same scenario.
 - Do not tag a test for a scenario that you list in `holdsToday`: the machine then asks a red for that scenario.
 - Do not commit.
 

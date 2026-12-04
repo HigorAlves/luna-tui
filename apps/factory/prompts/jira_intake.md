@@ -11,7 +11,7 @@ Decide whether an agent can start on the Jira issue below: `ready`, `needs_brief
 {{context.jira.description}}
 
 ### Comments, oldest first
-A comment by `Luna (this machine)` holds the questions that an earlier run asked. A comment by `person <name>` is a person's. Only the reporter's later comments answer them.
+A comment by `Luna (this machine)` is an earlier answer of the machine: its questions, or its verdict. It is not the person's word. A comment by `person <name>` is a person's. Only the reporter's later comments answer the machine's questions.
 {{context.jira.comments}}
 
 ### Repository
