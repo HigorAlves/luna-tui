@@ -50,7 +50,7 @@ export const STOPS: Record<StopKind, Stop> = {
   env_broken: { auto: "retry", suggest: "The last run stopped on the environment. Do the same work again.", fault: "environment" },
   // Only the ui-designer helper raises this stop (its commits conflict with the implementer's): a person merges them, so the machine does not answer it.
   merge_conflict: { auto: null, suggest: "", fault: "change", person: "the ui-designer's commits conflict with the implementer's: a person merges them" },
-  flaky_tests: { auto: "suggestion", suggest: "Run the failing tests again. If they pass with no change, go on with your slices. If a test fails for a reason of its own (a clock, the network), answer kind test_change.", fault: "base" },
+  flaky_tests: { auto: "suggestion", suggest: "Run the failing tests again. If they pass with no change, continue the work. If a test fails for a reason of its own (a clock, the network), follow your prompt's rule for a wrong test.", fault: "base" },
   undeclared_scope: { auto: "suggestion", suggest: "Declare in outOfMap each file outside the plan that the change needs, with its reason. Revert the other files that this run changed. Do not revert changes that were on the branch before this run.", fault: "change" },
   other: { auto: "retry", suggest: "Run the stage again. Change what the stop reason names.", fault: "unknown" },
   stage_failed: { auto: "retry", suggest: "run the stage again", fault: "unknown" },

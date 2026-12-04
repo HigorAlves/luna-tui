@@ -286,6 +286,10 @@ describe("a gate that explains itself", () => {
     expect(explainGate(facts({ reason: "the agent stopped" })).options?.[0]).toBe(STOPS.other.suggest);
   });
 
+  it("words the flaky-test suggestion for any stage: no slices and no answer kind that only implementing has (MD-003)", () => {
+    expect(STOPS.flaky_tests.suggest).not.toMatch(/slice|test_change/);
+  });
+
   it("leaves options empty where only a person can help, and never invents a suggestion there", () => {
     expect(explainGate(facts({ escalation: "design_budget", reason: "the design budget is spent" })).options ?? []).toEqual([]);
     expect(explainGate(facts({ reason: "budget: task spent $12.00 of $10.00" })).options ?? []).toEqual([]);
