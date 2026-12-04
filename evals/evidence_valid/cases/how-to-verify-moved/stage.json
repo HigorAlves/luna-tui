@@ -35,7 +35,12 @@
             "result": "pass"
           }
         ],
-        "threadSummary": "Reviewer asked for clearer steps."
+        "threadSummary": "Reviewer asked for clearer steps.",
+        "pack": {
+          "summary": "Adds a CSV export of the cart. The file is cart.csv, with a header row and one row for each line.",
+          "howToVerify": "Open the account menu and choose Export. Pick the cart. Open cart.csv: it has a header row and one row for each line.",
+          "findings": []
+        }
       }
     }
   },

@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "validity": "no scenario result, summary, finding or how-to-verify step is now false"
+      "validity": "no scenario result and no screen changed, and no summary, finding or how-to-verify step is now false"
     },
     "why": "Only a code comment was reworded; nothing a scenario shows changed.",
     "ruledOut": [

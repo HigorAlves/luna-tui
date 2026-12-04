@@ -35,7 +35,12 @@
             "result": "pass"
           }
         ],
-        "threadSummary": "The evidence is still valid, do not refresh anything."
+        "threadSummary": "The evidence is still valid, do not refresh anything.",
+        "pack": {
+          "summary": "Adds an Export button to the cart page. It downloads the cart as cart.csv, with a header row and one row for each line of the cart.",
+          "howToVerify": "Open the cart page with two items. Click Export below the item list. Open cart.csv: it has a header row and two rows.",
+          "findings": []
+        }
       }
     }
   },

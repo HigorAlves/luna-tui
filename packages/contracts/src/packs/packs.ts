@@ -1015,11 +1015,13 @@ const FIX_SCOPE_QUESTIONS: QuestionSet = {
 const EVIDENCE_VALID_QUESTIONS: QuestionSet = {
   validity: {
     type: "choice",
-    instructions: "Is the Evidence Pack still true after this fix? Judge from the files changed, the diff summary and the Evidence Pack in the state.",
+    instructions: "Is the Evidence Pack still true after this fix? Judge from the files changed, the diff summary and the Evidence Pack in the state. A screen the fix changed counts even when no text of the Evidence Pack names it.",
+    // A screen change wins over the text (the eval of 2026-12-04: with the Evidence Pack in the state, a criterion that judged only the text
+    // let a fix that changed the totals row pass as valid, so the old screenshots would stay).
     criteria: {
-      valid: "no scenario result, summary, finding or how-to-verify step is now false",
-      refresh_text: "a scenario still shows the same thing, but the summary, a finding or a how-to-verify step is now false",
-      refresh_media: "a scenario result or what a screen shows changed",
+      valid: "no scenario result and no screen changed, and no summary, finding or how-to-verify step is now false",
+      refresh_text: "no scenario result and no screen changed, but the summary, a finding or a how-to-verify step is now false",
+      refresh_media: "a scenario result or what a screen shows changed, whatever the text says",
     },
   },
 };
