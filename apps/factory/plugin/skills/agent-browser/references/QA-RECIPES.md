@@ -6,6 +6,7 @@ The procedure of a browser run with `agent-browser`. Each command here is one si
 
 - Have the base URL of the target. When the dev server already answers, use it. Do not start a second server.
 - Have the approved scenarios from the prompt, each with its title copied without a change. Give each one a number `<n>`.
+- Write `/out/files/qa/steps.md` with the Write tool: the header of [STEPS-TEMPLATE.md](STEPS-TEMPLATE.md). That makes the folder.
 
 ## Open, capture, record
 
@@ -16,8 +17,6 @@ agent-browser record start "/out/files/qa/qa-recording.webm"
 agent-browser set viewport 375 667 2          # a phone-sized viewport
 agent-browser set device "iPhone 14"          # or a named device
 ```
-
-The first Write into `/out/files/qa/` makes the folder.
 
 ## Sign in
 

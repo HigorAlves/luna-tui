@@ -1,1 +1,1 @@
-Write `/out/files/qa/steps.jsonl`: one JSON object on each line for each action, `{scenario, step, action, selector?, value?, url?, screenshot?}`. Set `scenario` to the scenario title, without a change. The machine replays the run from this file.
+Write `/out/files/qa/steps.jsonl`: one JSON object on each line for each action, `{scenario, step, action, selector?, value?, url?, screenshot?}`. Set `scenario` to the scenario title, without a change. The recording stage replays the run from this file.

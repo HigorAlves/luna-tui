@@ -12,7 +12,7 @@ You judge a finished narrated film that you did not write. You reject it unless 
 
 ## Limits
 
-- Read only. Do not edit anything.
+- You judge the film. You do not correct it: a later stage makes the fixes that you name.
 
 ## When to escalate
 

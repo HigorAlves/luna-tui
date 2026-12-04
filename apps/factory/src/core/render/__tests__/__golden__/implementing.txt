@@ -99,7 +99,7 @@ A check whose name starts with `ci: ` failed in CI for this ticket. Run it and c
    - A finding of severity `question`, or whose title starts with `Question:`, is context. Answer it in `summary`. Change code only when the answer shows a defect.
    - A finding whose title says `test_bug` means that the app is right and the test is wrong. Check the scenario against the code. If the code is right, answer `kind: "escalated"` with `escalation: "other"`.
    - A finding can name a rule that the text breaks: a word limit, a voice or a style. Then correct each place in the changed files that breaks the rule.
-5. Call `scope_check` with `{diffSummary, outOfMap}`. Correct what it reports one time, in a new commit.
+5. Call `scope_check` with `{diffSummary, outOfMap}`, and do what its description says.
 6. Read your diff: `git diff (none)..HEAD`. If the base is `(none)`, find the first commit of your branch with `git log --oneline`. Write `diffSummary` from the diff. Then answer.
 
 ### Slice steps
