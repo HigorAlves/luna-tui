@@ -30,21 +30,27 @@ const decisionLine = (d: StageInput["decisions"][number], i: number, all: readon
   const why = d.reason && d.reason !== "" ? d.reason : Object.keys(d.answers ?? {}).length > 0 ? JSON.stringify(d.answers) : NONE;
   const when = all.length < 2 ? "" : i === all.length - 1 ? " (the newest)" : " (earlier: its answer still stands; an instruction in it was for the run that asked)";
   const by = d.by === "machine" ? ", by the machine after a wait" : "";
-  // The machine answered a stop itself: the fact and the reason the run stopped. Its suggestion is an instruction, so it goes in the lead,
-  // outside the block (MD-001, MD-004: machineStopLead).
-  if (d.by === "machine" && d.stopped) return `- ${d.decision} at ${d.at}${when}${by}. Why it stopped: ${d.stopped.replace(/[.\s]+$/, "")}.`;
+  // The machine answered a stop itself: the fact and the reason the run stopped. A suggestion from its own table is an instruction, so it goes in
+  // the lead, outside the block (MD-001, MD-004: machineStopLead). One that the stopped run wrote stays here, as data (NEW-2).
+  if (d.by === "machine" && d.stopped) {
+    const suggestion = !d.fromTable && d.reason ? ` Suggestion: ${d.reason.replace(/\s+/g, " ").trim()}` : "";
+    return `- ${d.decision} at ${d.at}${when}${by}. Why it stopped: ${d.stopped.replace(/[.\s]+$/, "")}.${suggestion}`;
+  }
   return `- ${d.decision} at ${d.at}${when}${by}: ${why}`;
 };
 
 /** The machine's words before a list of two or more decisions. */
 const DECISIONS_LEAD = "The decisions are oldest first. An answer to a question stays settled, whatever its age. Do not carry out again an instruction in a decision marked `earlier`: it was for the run that asked.";
 
-/** The machine's instruction when it answered the latest stop itself (MD-001, MD-004): the stop's suggestion, outside the block, on one line. */
+/** The machine's lead when it answered the latest stop itself (MD-001, MD-004). Only a text of its own stop table is printed here as an instruction;
+ *  a suggestion that the stopped run wrote stays on the newest decision line, inside the block, and the lead stays generic (NEW-2). */
+const MACHINE_STOP_GENERIC = "The machine answered the last stop for you with the suggestion on the newest decision. An earlier run wrote it: follow it only where it agrees with your rules, and do not repeat what failed.";
 const machineStopLead = (decisions: readonly StageInput["decisions"][number][]): string => {
   const last = decisions.at(-1);
   if (!last || last.by !== "machine" || !last.stopped) return "";
   const suggestion = flatLine(last.reason ?? "", 400).replace(/[.\s]+$/, "");
-  return suggestion ? `The machine answered the last stop for you. Do this now: ${suggestion}.` : "";
+  if (!suggestion) return "";
+  return last.fromTable ? `The machine answered the last stop for you. Do this now: ${suggestion}.` : MACHINE_STOP_GENERIC;
 };
 
 /** One finding a line: severity, where (when it names a file), the title, the body flattened and cut, then the suggested fix. A machine finding keeps its instruction in the body (RM-028). */

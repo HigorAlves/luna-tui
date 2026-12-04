@@ -1785,6 +1785,8 @@ export const StageInput = z.object({
       by: z.enum(["person", "machine"]).optional(),
       /** Why the run stopped, for an escalated gate the machine answered: the gate's cleaned reason, so the resumed run reads what it must change. */
       stopped: z.string().optional(),
+      /** True when the machine's answer (`reason`) is a text of its own stop table (gate-auto STOPS), not an option that the stopped run wrote: only then is it an instruction outside the block. */
+      fromTable: z.boolean().optional(),
     }),
   ),
   /** The MCP tools the machine bridged for this run (RFC 0013): served as luna tools; each call goes through the checks mailbox. */

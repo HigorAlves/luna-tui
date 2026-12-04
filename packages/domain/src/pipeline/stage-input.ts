@@ -2,7 +2,7 @@
 import { type A11yContext, type CapturePlan, type ParityCapture, DesignSpec, type DesignContext, type AccessReviewContext, ReleaseNotesContext, type PostmortemContext, type BreachAssessContext, type BridgedTool, type CapacityContext, type StatusReportContext, QuestionnaireContext, VulnTriageContext, type ChangeExceptionsContext, type ComplianceReviewContext, type DocsDriftContext, type ChatTriageContext, type ForemanContext, type TicketChatContext, type QuestionsContext, type TicketContext, type ConversationContext, CodeMapAnswer, Plan, PlanRisk, type Scenario, criteriaOf, scenarioOf, type CheckContext, type CheckSpec, type DedupContext, type SizeContext, type SplitContext, type IntakeContext, type CiContext, type CoverageSummary, type Effort, type EconomyInput, type EngineId, type EvidenceContext, type Finding, type GraphContext, type IssueContext, type JiraIntakeContext, type Ledger, type PlanContext, type PrLinkContext, type ProposeContext, PACK_LIMITS, SIZE_SCALED_PACKS, sizeScale, type PackId, isReviewHelper, type QaTarget, type ReviewContext, type RunSummary, type ShipContext, type SlackTriageContext, type StageInput, TestCase, type TaskState, type ThreadsContext, type VideoContext } from "@hardness/contracts";
 import { isDocsOnly } from "@domain/shared/docs-only.ts";
 import { RECIPE_PACKS } from "./recipe.ts";
-import { cleanReason } from "./gate-auto.ts";
+import { STOPS, cleanReason } from "./gate-auto.ts";
 
 export { PACK_LIMITS };
 
@@ -15,6 +15,9 @@ import type { ApprovalRow, TaskRow } from "@domain/tasks/task.ts";
 const VIDEO_PACKS: ReadonlySet<PackId> = new Set<PackId>(["video_script", "recording", "video_qa", "video_fix"]);
 
 const MINUTE = 60_000;
+
+/** The machine's own suggestions: the texts of its stop table. */
+const TABLE_SUGGESTIONS: ReadonlySet<string> = new Set(Object.values(STOPS).map((s) => s.suggest).filter((s) => s !== ""));
 
 /** The synthetic task's title for a check context sent to a decision pack. */
 function checkTitle(check: CheckContext): string {
@@ -402,6 +405,8 @@ export function buildStageInput(opts: {
         ...(a.response?.by === "machine" ? { by: "machine" as const } : {}),
         // Why the run stopped: the suggestion alone says "do not repeat what failed" without it.
         ...(a.response?.by === "machine" && a.kind === "escalated" && typeof a.requested?.reason === "string" && cleanReason(a.requested.reason) !== "" ? { stopped: cleanReason(a.requested.reason) } : {}),
+        // The machine's answer is its own table's text, not an option a run wrote (NEW-2): only then does the renderer print it as an instruction.
+        ...(a.response?.by === "machine" && typeof a.reason === "string" && TABLE_SUGGESTIONS.has(a.reason) ? { fromTable: true } : {}),
       })),
     bridge: opts.bridge ?? [],
     // A note about the review itself (`review_note`) is for the report: Build cannot fix it in the code.

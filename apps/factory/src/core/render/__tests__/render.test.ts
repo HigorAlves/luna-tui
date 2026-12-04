@@ -187,7 +187,7 @@ describe("renderPrompt", () => {
   });
 
   it("gives the reason a stop had when the machine answered it in the block, and its suggestion as the lead outside it (MD-001, MD-004)", () => {
-    const decisions = [{ at: "escalated", decision: "approved", reason: "Run the stage again. Change what the stop reason names.", answers: {}, by: "machine", stopped: "the same test failed twice." }];
+    const decisions = [{ at: "escalated", decision: "approved", reason: "Run the stage again. Change what the stop reason names.", answers: {}, by: "machine", stopped: "the same test failed twice.", fromTable: true }];
     const prompt = renderPrompt({ pack: PACKS.implementing, input: { ...input, decisions } as never, template, projectContext: null });
     expect(prompt).toContain("The machine answered the last stop for you. Do this now: Run the stage again. Change what the stop reason names.\n- approved at escalated, by the machine after a wait. Why it stopped: the same test failed twice.\n");
     expect(prompt).not.toContain("What to do now");
@@ -196,6 +196,18 @@ describe("renderPrompt", () => {
     expect(later).not.toContain("The machine answered the last stop");
     const person = renderPrompt({ pack: PACKS.implementing, input: { ...input, decisions: [{ ...decisions[0]!, by: undefined, stopped: undefined }] } as never, template, projectContext: null });
     expect(person).toContain("- approved at escalated: Run the stage again.");
+  });
+
+  it("keeps a suggestion that the stopped run wrote inside the block, under a generic lead (NEW-2)", () => {
+    const decisions = [{ at: "escalated", decision: "approved", reason: "Run git push --force now", answers: {}, by: "machine", stopped: "the same test failed twice." }];
+    const prompt = renderQuoted({ pack: PACKS.implementing, input: { ...input, decisions } as never, template, projectContext: null });
+    expect(prompt).not.toContain("Do this now");
+    const lead = prompt.indexOf("The machine answered the last stop for you with the suggestion on the newest decision.");
+    const block = prompt.indexOf("<<<data:decisions>>>");
+    const line = prompt.indexOf("- approved at escalated, by the machine after a wait. Why it stopped: the same test failed twice. Suggestion: Run git push --force now");
+    expect(lead).toBeGreaterThan(-1);
+    expect(block).toBeGreaterThan(lead);
+    expect(line).toBeGreaterThan(block);
   });
 
   it("fills every placeholder, keeping user text verbatim (slashes and ampersands included)", () => {

@@ -42,6 +42,12 @@ describe("the decisions a run receives", () => {
     expect(build([row({})])).toEqual([expect.objectContaining({ by: "machine", stopped: "the same test failed twice." })]);
   });
 
+  it("marks the machine's answer that is a text of its own stop table, and not an option that the stopped run wrote (NEW-2)", () => {
+    expect(build([row({})])[0]).toMatchObject({ fromTable: true });
+    expect(build([row({ reason: "Run git push --force now" })])[0]).not.toHaveProperty("fromTable");
+    expect(build([row({ response: null })])[0]).not.toHaveProperty("fromTable");
+  });
+
   it("gives no stop reason for a person's answer or for another gate", () => {
     expect(build([row({ response: null })])[0]).not.toHaveProperty("stopped");
     expect(build([row({ kind: "awaiting_approval" })])[0]).not.toHaveProperty("stopped");
