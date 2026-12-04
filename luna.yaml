@@ -20,7 +20,7 @@ checks:
     paths: ["apps/machine/**", "apps/factory/**", "evals/**", "packages/**", "config/**", "turbo.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
     minutes: 3
   - name: tests
-    run: pnpm turbo run test --filter='!site'
+    run: pnpm turbo run test --filter='!site' --concurrency=2
     paths: ["apps/machine/**", "apps/factory/**", "evals/**", "packages/**", "config/**", "turbo.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
     minutes: 10
   - name: boundaries

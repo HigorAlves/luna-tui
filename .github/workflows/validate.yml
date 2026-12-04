@@ -11,7 +11,7 @@ jobs:
   # service's superuser, so turbo runs them side by side.
   workspace:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       TEST_DATABASE_URL: postgres://hardness:hardness@127.0.0.1:5433/hardness_test
     services:
@@ -50,7 +50,7 @@ jobs:
       # Includes the factory conformance test (every answer a pack may give must ingest) and the evals' replay grading.
       # The site's tests run in the site job: its jsdom suites time out when they share a runner with the database suites.
       - name: Unit tests
-        run: pnpm turbo run test --filter='!site'
+        run: pnpm turbo run test --filter='!site' --concurrency=2
       # The layer rules (.dependency-cruiser.cjs), then the rules' own test.
       - name: Boundaries
         run: pnpm boundaries

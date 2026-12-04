@@ -88,6 +88,8 @@ export function jiraWhy(error: unknown): string {
   if (error instanceof JiraNotFoundError) return "no such issue (404)";
   if (error instanceof SiteRequiredError || error instanceof UnknownSiteError || error instanceof NoJiraTokenError) return error.message;
   if (error instanceof JiraError) return error.status === null ? "Jira was not reached" : `Jira answered ${error.status}`;
+  // A fault in the machine's own code (not Jira's words, which never reach a log): say what it was.
+  if (error instanceof TypeError || error instanceof ReferenceError) return `${error.name}: ${error.message}`;
   return error instanceof Error ? error.name : "failed";
 }
 
