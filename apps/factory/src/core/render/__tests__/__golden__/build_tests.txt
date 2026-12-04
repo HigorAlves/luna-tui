@@ -27,8 +27,10 @@ Brief: (none)
 (none)
 
 The machine does not list two kinds of scenario here, and it asks no test for them:
-- a scenario that only runs a command of the repository and expects it to pass. The machine runs the command when the code exists.
+- a command check. Its `when` names a command of the repository, and its `then` asks only that the command pass ("it exits 0"). The repository's commands are its package scripts, its `luna.yaml` checks, its script files and the test and lint commands of its toolchains. The machine runs the command when the code exists.
 - a browser scenario (layer `e2e`). The `e2e` stage runs it in a browser when the code exists.
+
+A listed scenario that only runs a command is one whose command the machine did not find. Write a test that runs it, or list it in `holdsToday` when it passes today.
 
 ### Code map
 (none)
@@ -51,6 +53,7 @@ The text of `docs/agents/project-context.md` in this block holds the rules of th
    - Put the tag `@scenario:<id>` in the name of the test, or in a comment on the line above it. Put one tag on each line.
    - Use the testing conventions in the project context to decide where a test goes and how you name it.
 2. A scenario that already holds before the change cannot have a red test. Example: "no dependency is added". Write no test for it. List it in `holdsToday` with the reason.
+   - A scenario whose `given` starts with "Before and after the change" is an invariant. Check that it holds today, then list it in `holdsToday`.
 3. A scenario where a command of the repository must report an error is a behaviour, and it needs a test. Write the bad input as a fixture beside the test. Run the command on it from the test. Assert that the command fails with the message of the rule.
 4. Run each test and read its failure.
 5. Report each red with `scenario_red {scenario, output}`. In `output`, paste the last lines that the test runner printed, with the error and its file path. Do not write a summary: the machine rejects it.
