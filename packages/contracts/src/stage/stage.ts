@@ -1026,6 +1026,29 @@ export type ArchiveReason = z.infer<typeof ArchiveReason>;
 export const EscalationReason = z.enum(["plan_wrong", "env_broken", "flaky_tests", "too_complex", "undeclared_scope", "head_moved", "design_budget", "budget", "merge_conflict", "other"]);
 export type EscalationReason = z.infer<typeof EscalationReason>;
 
+/** The escalation reasons an agent may give, each with what it means, in the words the agent reads.
+ *  The one home of these meanings: the header of every stage whose answer has `escalation` prints
+ *  them (apps/factory/src/core/render/render.ts, escalationLine). The machine sets the other reasons itself. */
+export const AGENT_ESCALATION_REASONS = {
+  plan_wrong: "the approved plan cannot be built as written.",
+  env_broken: "a service, a tool, a credential, the network or the container is at fault, not the change.",
+  flaky_tests: "a test fails and passes with no change to the code.",
+  too_complex: "the change is larger or harder than the plan assumed, and this run cannot complete it.",
+  undeclared_scope: "the work needs files or changes that the plan does not name.",
+  other: "no other value is correct.",
+} as const satisfies Partial<Record<EscalationReason, string>>;
+
+/** The escalation reasons only the machine sets: an agent never gives one. */
+export const MACHINE_ESCALATION_REASONS: readonly EscalationReason[] = EscalationReason.options.filter((r) => !(r in AGENT_ESCALATION_REASONS));
+
+/** The meanings of `escalation` as one passage: each agent reason with its meaning, then the reasons the agent must not use. */
+export function escalationReasonsText(): string {
+  const values = Object.entries(AGENT_ESCALATION_REASONS).map(([reason, meaning]) => `\`${reason}\`: ${meaning}`);
+  const machine = MACHINE_ESCALATION_REASONS.map((r) => `\`${r}\``);
+  const list = machine.length > 1 ? `${machine.slice(0, -1).join(", ")} or ${machine.at(-1)}` : machine.join("");
+  return [`Values of \`escalation\`:`, ...values.map((v) => `- ${v}`), `Do not use ${list}. The machine sets them.`].join("\n");
+}
+
 /** How risky a change or a ticket reads: on one scale for the triage record and the evidence pack. */
 export const Risk = z.enum(["none", "low", "medium", "high"]);
 export type Risk = z.infer<typeof Risk>;
