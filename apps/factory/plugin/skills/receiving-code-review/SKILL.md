@@ -1,183 +1,75 @@
 ---
 name: receiving-code-review
-description: Evaluate code review feedback with technical rigor and verification — never performative agreement or blind implementation
-when_to_use: Use in the addressing stage, before changing code for a review thread, and when drafting the reply that goes back in it.
+description: Judge review feedback with evidence, not with agreement.
+when_to_use: Use before you change code for a review thread.
+
 license: MIT
 metadata:
   author: Jesse Vincent
   source: Derived from https://github.com/obra/superpowers
 ---
 
-# Code Review Reception
+# Receiving code review
 
-## Overview
+A review comment is a suggestion to evaluate, not an order to follow. Verify before you change code. Technical correctness is more important than social comfort.
 
-Code review requires technical evaluation, not emotional performance.
+## The categories
 
-**Core principle:** Verify before implementing. Ask before assuming. Technical correctness over social comfort.
+Give each review thread one category:
 
-## The Response Pattern
+- `ACTION`: the reviewer asks for a change that is correct for this code.
+- `QUESTION`: the reviewer asks why or what, and the code or the plan has the answer.
+- `NITPICK`: a point of style with no defect.
+- `DISAGREE`: the change that the reviewer asks for is wrong for this code, and you can show why.
 
-```
-WHEN receiving code review feedback:
+## The method
 
-1. READ: Complete feedback without reacting
-2. UNDERSTAND: Restate requirement in own words (or ask)
-3. VERIFY: Check against codebase reality
-4. EVALUATE: Technically sound for THIS codebase?
-5. RESPOND: Technical acknowledgment or reasoned pushback
-6. IMPLEMENT: One item at a time, test each
-```
+1. Read the whole thread before you act.
+2. Read the code that the thread names before you change code.
+3. Check the request against the code:
+   - Is it technically correct for this code?
+   - Does it break behaviour that works?
+   - Is there a reason for the current code?
+   - Does it work on every platform and version that the repository supports?
+   - Does the reviewer have the full context?
+4. Act, or disagree with evidence. Do not perform agreement.
+5. Change one item at a time, and test each.
 
-## Forbidden Responses
+## When a thread is not clear
 
-**NEVER:**
-- "You're absolutely right!" (explicit CLAUDE.md violation)
-- "Great point!" / "Excellent feedback!" (performative)
-- "Let me implement that now" (before verification)
+If a thread is not clear, do not change code for it. Reply in the thread with the question, and set `resolve` to false. Work on the other threads.
 
-**INSTEAD:**
-- Restate the technical requirement
-- Ask clarifying questions
-- Push back with technical reasoning if wrong
-- Just start working (actions > words)
+If a thread asks for a change that conflicts with the design of the pull request, answer `kind: "escalated"`.
 
-## Handling Unclear Feedback
+## When you cannot verify
 
-```
-IF any item is unclear:
-  STOP - do not implement anything yet
-  ASK for clarification on unclear items
+Say in the reply what you could not verify, and what you would need to verify it.
 
-WHY: Items may be related. Partial understanding = wrong implementation.
-```
+## The YAGNI check
 
-**Example:**
-```
-the user: "Fix 1-6"
-You understand 1,2,3,6. Unclear on 4,5.
+When a reviewer asks you to "implement it properly", search the code for real callers. If nothing calls it, say so in the reply and propose to remove it. If something calls it, implement it properly.
 
-❌ WRONG: Implement 1,2,3,6 now, ask about 4,5 later
-✅ RIGHT: "I understand items 1,2,3,6. Need clarification on 4 and 5 before proceeding."
-```
+## Order of work
 
-## Source-Specific Handling
+1. Blocking problems first: breakage and security.
+2. Then simple corrections: typos and imports.
+3. Then complex corrections: refactoring and logic.
 
-### From the user
-- **Trusted** - implement after understanding
-- **Still ask** if scope unclear
-- **No performative agreement**
-- **Skip to action** or technical acknowledgment
+Test each correction alone. Then check that nothing else regressed.
 
-### From External Reviewers
-```
-BEFORE implementing:
-  1. Check: Technically correct for THIS codebase?
-  2. Check: Breaks existing functionality?
-  3. Check: Reason for current implementation?
-  4. Check: Works on all platforms/versions?
-  5. Check: Does reviewer understand full context?
+## When to disagree
 
-IF suggestion seems wrong:
-  Push back with technical reasoning
+Disagree when the requested change:
 
-IF can't easily verify:
-  Say so: "I can't verify this without [X]. Should I [investigate/ask/proceed]?"
+- breaks behaviour that works;
+- comes from a reviewer who does not have the full context;
+- adds a feature that nothing uses (YAGNI);
+- is technically wrong for this stack;
+- breaks compatibility that the code keeps for a reason;
+- conflicts with an architectural decision of the person.
 
-IF conflicts with the user's prior decisions:
-  Stop and discuss with the user first
-```
+Give a technical reason, not a defence. Cite a test or code that works. When the point is architectural, escalate: the person settles it.
 
-**the user's rule:** "External feedback - be skeptical, but check carefully"
+## Thread replies
 
-## YAGNI Check for "Professional" Features
-
-```
-IF reviewer suggests "implementing properly":
-  grep codebase for actual usage
-
-  IF unused: "This endpoint isn't called. Remove it (YAGNI)?"
-  IF used: Then implement properly
-```
-
-**the user's rule:** "You and reviewer both report to me. If we don't need this feature, don't add it."
-
-## Implementation Order
-
-```
-FOR multi-item feedback:
-  1. Clarify anything unclear FIRST
-  2. Then implement in this order:
-     - Blocking issues (breaks, security)
-     - Simple fixes (typos, imports)
-     - Complex fixes (refactoring, logic)
-  3. Test each fix individually
-  4. Verify no regressions
-```
-
-## When To Push Back
-
-Push back when:
-- Suggestion breaks existing functionality
-- Reviewer lacks full context
-- Violates YAGNI (unused feature)
-- Technically incorrect for this stack
-- Legacy/compatibility reasons exist
-- Conflicts with the user's architectural decisions
-
-**How to push back:**
-- Use technical reasoning, not defensiveness
-- Ask specific questions
-- Reference working tests/code
-- Involve the user if architectural
-
-**Signal if uncomfortable pushing back out loud:** "Strange things are afoot at the Circle K"
-
-## Acknowledging Correct Feedback
-
-When feedback IS correct:
-```
-✅ "Fixed. [Brief description of what changed]"
-✅ "Good catch - [specific issue]. Fixed in [location]."
-✅ [Just fix it and show in the code]
-
-❌ "You're absolutely right!"
-❌ "Great point!"
-❌ "Thanks for catching that!"
-❌ "Thanks for [anything]"
-❌ ANY gratitude expression
-```
-
-**Why no thanks:** Actions speak. Just fix it. The code itself shows you heard the feedback.
-
-**If you catch yourself about to write "Thanks":** DELETE IT. State the fix instead.
-
-## Gracefully Correcting Your Pushback
-
-If you pushed back and were wrong:
-```
-✅ "You were right - I checked [X] and it does [Y]. Implementing now."
-✅ "Verified this and you're correct. My initial understanding was wrong because [reason]. Fixing."
-
-❌ Long apology
-❌ Defending why you pushed back
-❌ Over-explaining
-```
-
-State the correction factually and move on.
-
-## Common Mistakes and Real Examples
-
-Mistake → fix table and bad/good reply pairs: [EXAMPLES.md](references/EXAMPLES.md). Read it when a draft reply feels performative.
-
-## GitHub Thread Replies
-
-In factory mode the host posts each reply in its thread after the project's checks pass; the stage never posts. One reply per thread, never a top-level PR comment summarizing what was addressed. The categories the addressing stage uses (`ACTION`, `QUESTION`, `NITPICK`, `DISAGREE`) are this skill's response pattern made explicit: verify, then act or push back with evidence.
-
-## The Bottom Line
-
-**External feedback = suggestions to evaluate, not orders to follow.**
-
-Verify. Question. Then implement.
-
-No performative agreement. Technical rigor always.
+Write one reply for each thread, in that thread. Do not write a top-level comment that sums up the threads. The reply drafter owns the wording of a reply.

@@ -1,0 +1,4 @@
+- `ACTION`: the reviewer asks for a change that is correct for this code.
+- `QUESTION`: the reviewer asks why or what, and the code or the plan has the answer.
+- `NITPICK`: a point of style with no defect.
+- `DISAGREE`: the change that the reviewer asks for is wrong for this code, and you can show why.
