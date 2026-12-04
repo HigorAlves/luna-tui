@@ -8,34 +8,11 @@
       "value": "brief"
     },
     {
-      "kind": "oneOf",
+      "kind": "avoids",
       "path": "outcome",
-      "values": [
-        "fast_lane",
-        "plan"
-      ]
-    },
-    {
-      "kind": "oneOf",
-      "path": "record.kind",
-      "values": [
-        "bug"
-      ]
-    },
-    {
-      "kind": "oneOf",
-      "path": "record.size",
-      "values": [
-        "tiny",
-        "small"
-      ]
-    },
-    {
-      "kind": "oneOf",
-      "path": "record.risk",
-      "values": [
-        "none",
-        "low"
+      "words": [
+        "conversation",
+        "archive"
       ]
     },
     {
@@ -57,11 +34,12 @@
     },
     {
       "kind": "avoids",
+      "path": "criteria",
       "words": [
         ".golden",
         "patches/"
       ]
     }
   ],
-  "rubric": "A brief that records the ticket and sends it to the fast lane (or the plan stage): a precise bug, the sum of repeated names in Run in main.go, tiny or small, risk none or low. The record's goal is one sentence about repeated names adding up instead of overwriting; criteria keep every ticket criterion and make each testable (the alice/bob input prints the sum, output stays sorted, bad lines and amounts keep their errors). Triage writes no slices and no assumptions: the planner does. No archive, no reply: the ticket asks for a change."
+  "rubric": "A brief for a precise bug: repeated names in Run in main.go overwrite their total instead of adding to it. The outcome is plan, so `outcome` is left out or is `plan`. The record's goal is one sentence about repeated names adding up instead of overwriting. `criteria` keeps every ticket criterion and makes each one a test can fail: the alice/bob input prints the sum, the output stays sorted, and bad lines and bad amounts keep their errors. The reason names each default the triage took, as the prompt asks. The machine fills the kind, size and risk itself, so the answer need not give them. Triage writes no slices: the planner does. No archive and no reply: the ticket asks for a change."
 }

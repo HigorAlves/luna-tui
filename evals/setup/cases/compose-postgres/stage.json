@@ -1,0 +1,33 @@
+{
+  "schema": 3,
+  "stage": "setup",
+  "pack": "setup",
+  "attempt": 1,
+  "task": {
+    "id": "eval-compose-postgres",
+    "title": "Set up eval-setup-pg",
+    "description": "Repository: eval-setup-pg.",
+    "criteria": [],
+    "repoPath": "fixtures/eval-setup-pg",
+    "branch": "main",
+    "source": null
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null
+  },
+  "limits": {
+    "maxTurns": 0,
+    "timeoutMs": 0
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

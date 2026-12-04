@@ -1,0 +1,10 @@
+{
+  "kind": "done",
+  "summary": "Three tests in comments_test.go, one per scenario.",
+  "tests": [
+    { "scenario": "S1", "file": "comments_test.go" },
+    { "scenario": "S2", "file": "comments_test.go" },
+    { "scenario": "S3", "file": "comments_test.go" }
+  ],
+  "holdsToday": []
+}

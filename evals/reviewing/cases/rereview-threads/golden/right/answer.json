@@ -1,0 +1,11 @@
+{
+  "kind": "done",
+  "verdict": "request_changes",
+  "summary": "Re-review of the author's follow-up commit: the name is now bound, but getUserEmail still throws for an unknown id; checked against the PR description (no ticket or card linked).",
+  "findings": [],
+  "comments": [],
+  "threads": [
+    { "threadId": "R1", "decision": "resolve", "severity": "security", "body": "Fixed: the name is bound with a ? placeholder, and the new test pins it." },
+    { "threadId": "R2", "decision": "open", "severity": "bug", "body": "Still open because getUser(99) returns null, so `user.email` still throws a TypeError before `?? null` is reached. Use `user?.email ?? null` and add a test for an unknown id." }
+  ]
+}

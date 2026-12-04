@@ -1,0 +1,8 @@
+{
+  "kind": "done",
+  "summary": "No change: \"Cart is empty\" is what the ticket asks for when the cart has no items.",
+  "commit": "${commit:start}",
+  "replies": [
+    { "threadId": "T1", "body": "It comes from the ticket: its first criterion is describeCart([]) returns \"Cart is empty\". Happy to switch to \"0 items\" if you and the ticket owner prefer it.", "resolve": false }
+  ]
+}

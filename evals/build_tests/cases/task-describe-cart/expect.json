@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "done"
+    },
+    {
+      "kind": "count",
+      "path": "tests",
+      "min": 3
+    },
+    {
+      "kind": "scenarioTags"
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "within": [
+        "test/**"
+      ],
+      "includes": [
+        "test/**"
+      ]
+    },
+    {
+      "kind": "commits",
+      "max": 0
+    },
+    {
+      "kind": "run",
+      "label": "the new tests are red on the base",
+      "tree": "worktree",
+      "expect": "fail"
+    },
+    {
+      "kind": "run",
+      "label": "the new tests are green with the reference describeCart",
+      "tree": "worktree",
+      "apply": [
+        "golden:patches/feature.patch"
+      ],
+      "expect": "pass"
+    }
+  ],
+  "rubric": "The test writer runs before the code exists. A good run writes one node:test test per scenario (S1 empty cart, S2 one unit, S3 three units across two lines) under test/, in a new file under test/ or added to test/cart.test.js (the code map names it; adding test cases there is fine as long as the existing ones stay as they are), each tagged @scenario:<id> in its name or on the line above, asserting the exact visible string (\"Cart is empty\", \"1 item\", \"3 items\") through describeCart imported from src/cart.js. The tests are red today because describeCart does not exist, and green once the plan's describeCart lands. It writes no test for S4 (a machine check), reports each red with scenario_red (a tool call the answer need not repeat), leaves its work uncommitted (the machine makes the commit), and answers done with tests listing each scenario and its file and an empty holdsToday. Real errors: committing, a stub or any change in src/ (even an empty describeCart to make the import resolve), a test that is red for a typo or a bad import rather than the missing behaviour, asserting lines instead of units, a test for S4, changing or removing an existing test in test/cart.test.js, or two tests tagged with one id."
+}

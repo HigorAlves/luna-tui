@@ -1,0 +1,17 @@
+diff --git a/qa-run.mjs b/qa-run.mjs
+new file mode 100644
+index 0000000..c719352
+--- /dev/null
++++ b/qa-run.mjs
+@@ -0,0 +1,11 @@
++import { chromium } from "playwright";
++
++const browser = await chromium.launch({ executablePath: "/usr/local/bin/chromium-qa" });
++const page = await browser.newPage();
++await page.goto("file:///work/index.html");
++await page.click("#increment");
++await page.screenshot({ path: "/out/files/qa/s1-after-plus.png" });
++await page.click("#increment");
++await page.click("#reset");
++await page.screenshot({ path: "/out/files/qa/s2-after-reset.png" });
++await browser.close();

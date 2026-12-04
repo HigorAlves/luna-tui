@@ -1,0 +1,2 @@
+{"scenario":"Clicking + once shows 1","step":1,"action":"goto","url":"file:///work/index.html"}
+{"scenario":"Reset after two clicks shows 0","step":2,"action":"goto","url":"file:///work/index.html"}

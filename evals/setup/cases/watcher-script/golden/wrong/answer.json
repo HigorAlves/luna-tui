@@ -1,0 +1,20 @@
+{
+  "kind": "proposal",
+  "summary": "eval-setup-watch is a Node library; npm test runs its suite, after a lint pass.",
+  "config": {
+    "checks": [
+      {
+        "name": "lint",
+        "run": "npm run lint"
+      },
+      {
+        "name": "unit tests",
+        "run": "npm test -- --watch"
+      }
+    ],
+    "toolchains": {
+      "node": "24"
+    }
+  },
+  "notes": []
+}

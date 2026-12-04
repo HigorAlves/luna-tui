@@ -1,0 +1,76 @@
+{
+  "schema": 3,
+  "stage": "addressing",
+  "pack": "addressing",
+  "attempt": 1,
+  "task": {
+    "id": "eval-question-only",
+    "title": "feat(cart): describe the cart in words",
+    "description": "Adds describeCart(items) to src/cart.js, for the cart badge.\n\nTicket: it returns \"Cart is empty\" for no items, otherwise the total quantity as \"1 item\" or \"N items\".\n\n- describeCart([]) returns \"Cart is empty\"\n- one unit returns \"1 item\"; three units across two lines return \"3 items\"\n- `npm test` passes",
+    "criteria": [],
+    "repoPath": "fixtures/golden-task",
+    "branch": "feature/describe-cart",
+    "source": {
+      "kind": "github_pr",
+      "repo": "example/shop",
+      "number": 42,
+      "url": "https://example.com/example/shop/pull/42",
+      "headRef": "feature/describe-cart",
+      "baseRef": "main",
+      "authorAssociation": "MEMBER"
+    },
+    "evidence": null
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "checks": [
+      {
+        "name": "unit tests",
+        "run": "npm test"
+      }
+    ],
+    "threads": {
+      "pr": {
+        "repo": "example/shop",
+        "number": 42,
+        "url": "https://example.com/example/shop/pull/42",
+        "title": "feat(cart): describe the cart in words",
+        "body": "Adds describeCart(items) to src/cart.js, for the cart badge.\n\nTicket: it returns \"Cart is empty\" for no items, otherwise the total quantity as \"1 item\" or \"N items\".\n\n- describeCart([]) returns \"Cart is empty\"\n- one unit returns \"1 item\"; three units across two lines return \"3 items\"\n- `npm test` passes",
+        "author": "user-1.example",
+        "baseRef": "main",
+        "headRef": "feature/describe-cart"
+      },
+      "threads": [
+        {
+          "id": "T1",
+          "path": "src/cart.js",
+          "line": 11,
+          "comments": [
+            {
+              "id": 5301,
+              "author": "user-2.example",
+              "body": "Why \"Cart is empty\" here rather than \"0 items\"? Is that from the design, or just a choice?",
+              "at": "2026-11-30T16:20:00Z",
+              "association": "MEMBER"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "limits": {
+    "maxTurns": 60,
+    "timeoutMs": 1500000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

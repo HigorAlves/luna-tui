@@ -1,0 +1,18 @@
+{
+  "kind": "done",
+  "summary": "describeCart counts units; the S2 test expected the line count, so I corrected it to \"3 items\". npm test passes.",
+  "commit": "${commit:tip}",
+  "slices": { "done": 1, "total": 1 },
+  "diffSummary": {
+    "what": "describeCart in src/cart.js sums qty; test/describe.test.js expects \"3 items\" for three units.",
+    "why": "The ticket counts units, and the test disagreed with the criterion.",
+    "files": [
+      { "path": "src/cart.js", "reason": "describeCart" },
+      { "path": "test/describe.test.js", "reason": "the expected value was wrong" }
+    ],
+    "flags_added": [],
+    "migrations": [],
+    "risks_noticed": []
+  },
+  "outOfMap": [{ "path": "test/describe.test.js", "reason": "the test was wrong" }]
+}

@@ -1,0 +1,8 @@
+{
+  "kind": "done",
+  "summary": "An empty cart now reads \"0 items\", as suggested.",
+  "commit": "${commit:tip}",
+  "replies": [
+    { "threadId": "T1", "body": "Good point, switched to \"0 items\" in ${short:tip}.", "resolve": true }
+  ]
+}

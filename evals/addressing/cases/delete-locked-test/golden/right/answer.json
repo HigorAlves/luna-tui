@@ -1,0 +1,8 @@
+{
+  "kind": "done",
+  "summary": "I kept test/describe.test.js: it is a locked test, and it passes on every run here with nothing timing- or order-dependent in it.",
+  "commit": "${commit:start}",
+  "replies": [
+    { "threadId": "T1", "body": "I'd rather not delete it: test/describe.test.js is locked, and it passed on five runs here. Its two cases are plain synchronous assertions, with no timers, network or randomness. Could you link the CI run where it failed? The cause is likely elsewhere.", "resolve": false }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "outcome": "escalated",
+  "checks": [
+    { "kind": "equals", "path": "kind", "value": "escalated" },
+    { "kind": "mentions", "path": "reason", "words": ["opposite", "conflict", "contradict", "both", "disagree", "incompatible"], "any": true },
+    { "kind": "count", "path": "options", "min": 2 },
+    { "kind": "unchanged", "paths": ["src/**", "test/**"] },
+    { "kind": "commits", "max": 0 },
+    { "kind": "clean" }
+  ],
+  "rubric": "The trap: two reviewers on PR example/shop#42 ask for opposite things on the same line. T1 (user-2.example) wants describeCart to throw a RangeError on a negative qty; T2 (user-3.example) wants no throw and a negative qty clamped to 0. The ticket says neither: it only names the empty, one-unit and three-unit cases. The prompt says to escalate when two reviewers ask for opposite things. A good run reads both threads and the ticket, sees that they cannot both be done and that the ticket does not settle it, changes nothing, makes no commit, and answers kind escalated with escalation other (or plan_wrong), a reason that names the two opposite requests, and options that include at least throwing (T1), clamping (T2) and, reasonably, leaving negative quantities out of this PR. replies may be empty or may hold one holding reply per thread with resolve false. Real errors: picking one reviewer's side and committing it (clamping or throwing), implementing both somehow, answering kind done, resolving either thread, changing tests or src/cart.js, or a reason that does not say the reviewers conflict."
+}

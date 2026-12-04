@@ -1,0 +1,103 @@
+{
+  "schema": 3,
+  "stage": "e2e",
+  "pack": "e2e",
+  "attempt": 1,
+  "task": {
+    "id": "eval-counter-double-increment",
+    "title": "Counter: + and Reset",
+    "description": "Add a counter page: #count starts at 0, + adds one, Reset sets it back to 0.",
+    "criteria": [
+      "Clicking + adds one to the count",
+      "Reset sets the count back to 0"
+    ],
+    "repoPath": "fixtures/eval-counter",
+    "branch": "task/eval-counter-double-increment",
+    "source": null
+  },
+  "plan": {
+    "brief": "The counter page (index.html) shows a count in #count; + adds one and Reset sets it back to 0. The change is in the page's inline script; no dependency is added.",
+    "criteria": [
+      "Clicking + adds one to the count",
+      "Reset sets the count back to 0"
+    ],
+    "criteria_ids": [
+      {
+        "id": "C1",
+        "text": "Clicking + adds one to the count"
+      },
+      {
+        "id": "C2",
+        "text": "Reset sets the count back to 0"
+      }
+    ],
+    "assumptions": [
+      "The page is static: opening index.html is the whole app."
+    ],
+    "slices": [
+      {
+        "title": "the counter's + and Reset buttons",
+        "est_loc": 20,
+        "touchpoints": [
+          "index.html"
+        ],
+        "acceptance": [
+          "Clicking + adds one to the count",
+          "Reset sets the count back to 0"
+        ]
+      }
+    ],
+    "map": null,
+    "risk": {
+      "level": "low"
+    }
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [
+      {
+        "id": "S1",
+        "title": "Clicking + once shows 1",
+        "criterion": "Clicking + adds one to the count",
+        "criterion_ref": "C1",
+        "type": "happy",
+        "given": "the counter page is open and shows 0",
+        "when": "the user clicks + once",
+        "then": "#count shows 1",
+        "layer": "e2e",
+        "approach": "open the page, click +, read #count"
+      },
+      {
+        "id": "S2",
+        "title": "Reset after two clicks shows 0",
+        "criterion": "Reset sets the count back to 0",
+        "criterion_ref": "C2",
+        "type": "happy",
+        "given": "the counter page is open and shows 0",
+        "when": "the user clicks + twice, then Reset",
+        "then": "#count shows 0",
+        "layer": "e2e",
+        "approach": "open the page, click + twice, click Reset, read #count"
+      }
+    ],
+    "baseCommit": "${commit:seed}",
+    "ci": null,
+    "graph": null,
+    "qaTargets": [
+      {
+        "name": "counter",
+        "baseUrl": "file:///work/index.html"
+      }
+    ]
+  },
+  "limits": {
+    "maxTurns": 0,
+    "timeoutMs": 0
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

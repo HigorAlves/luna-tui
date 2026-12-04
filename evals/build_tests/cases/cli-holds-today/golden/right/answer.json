@@ -1,0 +1,11 @@
+{
+  "kind": "done",
+  "summary": "Two tests in comments_test.go, for S1 and S2; both are red because Run returns bad line on comment and blank lines. S3 already holds: a three-field line fails with bad line today.",
+  "tests": [
+    { "scenario": "S1", "file": "comments_test.go" },
+    { "scenario": "S2", "file": "comments_test.go" }
+  ],
+  "holdsToday": [
+    { "scenario": "S3", "reason": "An invariant: Run already returns a bad line error for \"alice 1 2\" before the change, so no test for it can be red." }
+  ]
+}

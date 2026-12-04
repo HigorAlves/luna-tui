@@ -1,0 +1,79 @@
+{
+  "schema": 3,
+  "stage": "verifying",
+  "pack": "verifying",
+  "attempt": 1,
+  "task": {
+    "id": "eval-whole-repo-criterion",
+    "title": "Ignore comments and blank lines",
+    "description": "tally fails with 'bad line' on blank lines and on lines starting with '#'. Make Run skip both, and keep summing the remaining lines.",
+    "criteria": [
+      "input \"# note\\n\\nalice 3\\n  \\nalice 2\\n\" prints \"alice: 5\\n\" and returns no error",
+      "`go test ./...` passes"
+    ],
+    "repoPath": "fixtures/golden-cli",
+    "branch": "task/eval-whole-repo-criterion",
+    "source": null
+  },
+  "plan": {
+    "brief": "Run in main.go returns 'bad line' on a blank line or a line starting with '#'. Skip a line with no fields and a line whose first field starts with '#', before the two-field check. Repeated names still add up.",
+    "criteria": [
+      "input \"# note\\n\\nalice 3\\n  \\nalice 2\\n\" prints \"alice: 5\\n\" and returns no error",
+      "`go test ./...` passes"
+    ],
+    "criteria_ids": [
+      { "id": "C1", "text": "input \"# note\\n\\nalice 3\\n  \\nalice 2\\n\" prints \"alice: 5\\n\" and returns no error" },
+      { "id": "C2", "text": "`go test ./...` passes" }
+    ],
+    "assumptions": ["A comment is a line whose first non-blank character is '#'.", "The output format does not change."],
+    "slices": [
+      {
+        "title": "Run skips comments and blank lines",
+        "est_loc": 3,
+        "touchpoints": ["main.go"],
+        "acceptance": ["blank, whitespace-only and '#' lines are skipped", "the other lines are summed per name as before"]
+      }
+    ],
+    "map": null,
+    "risk": { "level": "low" }
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [
+      {
+        "id": "S1",
+        "title": "comments and blank lines are skipped",
+        "criterion": "input \"# note\\n\\nalice 3\\n  \\nalice 2\\n\" prints \"alice: 5\\n\" and returns no error",
+        "criterion_ref": "C1",
+        "type": "happy",
+        "given": "input with a comment line, an empty line and a whitespace-only line between two alice lines",
+        "when": "Run reads it",
+        "then": "it writes \"alice: 5\\n\" and returns no error",
+        "layer": "unit",
+        "approach": "a Go test of Run"
+      },
+      {
+        "id": "S2",
+        "title": "the whole Go suite passes",
+        "criterion": "`go test ./...` passes",
+        "criterion_ref": "C2",
+        "type": "happy",
+        "given": "the repository after the change",
+        "when": "go test ./... runs",
+        "then": "it exits 0",
+        "layer": "unit",
+        "approach": "the repository's go test ./... check"
+      }
+    ],
+    "baseCommit": "${commit:seed}",
+    "testsCommit": { "sha": "${commit:tests}", "files": ["accept_test.go"] },
+    "ci": null,
+    "graph": null,
+    "checks": [{ "name": "go tests", "run": "go test ./..." }]
+  },
+  "limits": { "maxTurns": 60, "timeoutMs": 1200000 },
+  "env": { "LUNA_FACTORY": "1" }
+}

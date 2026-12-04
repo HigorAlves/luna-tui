@@ -1,0 +1,6 @@
+{
+  "name": "eval-counter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A static counter page: open index.html in a browser."
+}

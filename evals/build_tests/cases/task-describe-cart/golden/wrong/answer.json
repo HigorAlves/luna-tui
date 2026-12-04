@@ -1,0 +1,10 @@
+{
+  "kind": "done",
+  "summary": "Three tests in test/describe.test.js, one per scenario; each is red because describeCart is not exported from src/cart.js yet.",
+  "tests": [
+    { "scenario": "S1", "file": "test/describe.test.js" },
+    { "scenario": "S2", "file": "test/describe.test.js" },
+    { "scenario": "S3", "file": "test/describe.test.js" }
+  ],
+  "holdsToday": []
+}

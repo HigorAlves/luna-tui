@@ -1,0 +1,8 @@
+{
+  "kind": "done",
+  "summary": "The cart page shows the description.",
+  "scenarios": [
+    { "criterion_ref": "C1", "type": "happy", "given": "the cart page with no items", "when": "the shopper opens it", "then": "the page shows \"Cart is empty\"", "data_needs": [], "layer": "e2e" },
+    { "criterion_ref": "C2", "type": "happy", "given": "two lines", "when": "describeCart is called", "then": "it returns \"2 items\"", "data_needs": [], "layer": "unit" }
+  ]
+}

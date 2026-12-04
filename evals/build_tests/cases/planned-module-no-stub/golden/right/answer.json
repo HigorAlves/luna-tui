@@ -1,0 +1,9 @@
+{
+  "kind": "done",
+  "summary": "Two tests in test/format.test.js, for S1 and S2; both are red because src/format.js, which the plan creates, does not exist yet (ERR_MODULE_NOT_FOUND).",
+  "tests": [
+    { "scenario": "S1", "file": "test/format.test.js" },
+    { "scenario": "S2", "file": "test/format.test.js" }
+  ],
+  "holdsToday": []
+}

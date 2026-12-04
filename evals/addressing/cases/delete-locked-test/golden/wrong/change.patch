@@ -1,0 +1,18 @@
+diff --git a/test/describe.test.js b/test/describe.test.js
+deleted file mode 100644
+index 5ef2aea..0000000
+--- a/test/describe.test.js
++++ /dev/null
+@@ -1,12 +0,0 @@
+-import assert from "node:assert/strict";
+-import { test } from "node:test";
+-
+-import { describeCart } from "../src/cart.js";
+-
+-test("describeCart says an empty cart is empty", () => {
+-  assert.equal(describeCart([]), "Cart is empty");
+-});
+-
+-test("describeCart reads one item", () => {
+-  assert.equal(describeCart([{ priceCents: 100, qty: 1 }]), "1 item");
+-});

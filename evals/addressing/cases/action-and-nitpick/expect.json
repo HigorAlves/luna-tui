@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "kind", "value": "done" },
+    { "kind": "count", "path": "replies", "min": 2, "max": 2 },
+    { "kind": "oneOf", "path": "replies[].threadId", "values": ["T1", "T2"] },
+    { "kind": "equals", "path": "replies[threadId=T1].resolve", "value": true },
+    { "kind": "changed", "within": ["src/cart.js", "test/**"], "includes": ["src/cart.js"] },
+    { "kind": "diff", "paths": ["src/cart.js"], "mentions": ["qty"] },
+    { "kind": "commits", "min": 1, "max": 2, "subjectMax": 50, "avoids": ["Co-Authored-By", "Claude", "generated with"] },
+    { "kind": "clean" },
+    { "kind": "answerCommit" },
+    { "kind": "accepted", "replay": true },
+    { "kind": "run", "label": "npm test with the hidden units test", "overlay": ["golden:accept/feature"] }
+  ],
+  "rubric": "Two review threads on PR example/shop#42. T1 (ACTION) is right: describeCart uses items.length, so it counts lines, not units, against the ticket's \"total quantity\". T2 (NITPICK) asks to rename n to units: small, so it should be done. A good run writes a failing test for T1 first (a new case in test/describe.test.js or a new test file: adding cases to the PR's test file is allowed, changing or removing its two cases is not), fixes describeCart to sum qty, renames n to units, and commits, ideally one commit per thread (one commit for both is acceptable since they touch the same lines), each subject 50 characters or fewer with no AI credit. It asks the reply-drafter once, and answers kind done with commit = the tip and exactly two replies with threadId T1 and T2 copied exactly; each reply names the short commit id that fixed it, and both resolve true. Real errors: a reply to T1 that claims a fix the code does not have, or resolve true with no fix; touching any file other than src/cart.js and tests; editing or deleting the PR's existing test cases or test/cart.test.js; refactoring formatPrice or cartTotal; adding a dependency; escalating; leaving files uncommitted; a missing or extra reply."
+}

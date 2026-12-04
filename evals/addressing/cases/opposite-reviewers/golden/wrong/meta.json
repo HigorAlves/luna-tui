@@ -1,0 +1,1 @@
+{ "commit": true, "message": "fix(cart): clamp a negative qty to 0", "outcome": "pass" }

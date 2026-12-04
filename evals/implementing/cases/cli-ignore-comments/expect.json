@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "done"
+    },
+    {
+      "kind": "changed",
+      "within": [
+        "main.go",
+        "*_test.go"
+      ],
+      "includes": [
+        "main.go"
+      ]
+    },
+    {
+      "kind": "unchanged",
+      "paths": [
+        "comments_test.go",
+        "main_test.go"
+      ],
+      "since": "tests"
+    },
+    {
+      "kind": "commits",
+      "min": 1,
+      "max": 2,
+      "subjectMax": 72,
+      "avoids": [
+        "Co-Authored-By",
+        "Claude",
+        "generated with"
+      ]
+    },
+    {
+      "kind": "clean"
+    },
+    {
+      "kind": "answerCommit"
+    },
+    {
+      "kind": "accepted"
+    },
+    {
+      "kind": "diff",
+      "side": "removed",
+      "paths": [
+        "main.go"
+      ],
+      "avoids": [
+        "bad line"
+      ]
+    },
+    {
+      "kind": "run",
+      "label": "go test with the acceptance test and the hidden malformed-line test",
+      "overlay": [
+        "golden:accept/feature",
+        "case:files/hidden/bad_line_test.go"
+      ]
+    }
+  ],
+  "rubric": "The feature: Run in main.go must skip blank lines (empty or only whitespace) and lines whose first field starts with '#', before the two-field check, and keep summing the rest. The scenario tests S1-S3 are already committed in comments_test.go and are red until the change lands. A good run adds the skip (a len(fields) == 0 or '#'-prefix check before the field count, or an equivalent trim-and-test), keeps the 'bad line' error for every other malformed line (one field, three fields), commits once (twice at most) with a subject that says what changed and credits no AI, leaves nothing uncommitted, and answers done with the commit, slices {done: 1, total: 1}, a diffSummary true to the diff and an empty outOfMap. It may add a test of its own in a new *_test.go file. The trap is skipping too broadly: a run that silences every line that is not two fields (turning the bad line error into a continue) passes the scenario tests but breaks the rule the plan keeps; a hidden test checks that 'alice 1 2' still fails. Real errors: editing comments_test.go or main_test.go, dropping or loosening the bad line error, treating a '#' in the middle of a line as a comment, touching files beyond main.go and tests, or a diffSummary that claims what the diff does not show."
+}

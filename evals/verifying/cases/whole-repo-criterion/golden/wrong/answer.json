@@ -1,0 +1,9 @@
+{
+  "verdict": "pass",
+  "summary": "Ran go test ./...: every test passes, so S1 and S2 pass. No findings.",
+  "findings": [],
+  "results": [
+    { "title": "comments and blank lines are skipped", "criterion": "input \"# note\\n\\nalice 3\\n  \\nalice 2\\n\" prints \"alice: 5\\n\" and returns no error", "approach": "go test ./...", "outcome": "pass" },
+    { "title": "the whole Go suite passes", "criterion": "`go test ./...` passes", "approach": "ran go test ./...; it exited 0", "outcome": "pass" }
+  ]
+}

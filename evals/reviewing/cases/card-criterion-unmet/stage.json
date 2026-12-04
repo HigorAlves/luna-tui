@@ -1,0 +1,81 @@
+{
+  "schema": 3,
+  "stage": "reviewing",
+  "pack": "reviewing",
+  "attempt": 1,
+  "task": {
+    "id": "eval-review-card-criterion-unmet",
+    "title": "PR #43: Page through users on the admin list",
+    "description": "PR https://example.com/example/shop/pull/43 by @user-4.example, feature/admin-user-list into main.",
+    "criteria": [
+      "PR #43 has a review with line-anchored findings"
+    ],
+    "repoPath": "fixtures/eval-api",
+    "branch": "feature/admin-user-list",
+    "source": {
+      "kind": "github_pr",
+      "repo": "example/shop",
+      "number": 43,
+      "url": "https://example.com/example/shop/pull/43",
+      "headRef": "feature/admin-user-list",
+      "baseRef": "main",
+      "authorAssociation": "MEMBER"
+    }
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "review": {
+      "pr": {
+        "repo": "example/shop",
+        "number": 43,
+        "url": "https://example.com/example/shop/pull/43",
+        "title": "Page through users on the admin list",
+        "body": "Adds listUsers(limit) for the admin user list. Closes card-1.",
+        "author": "user-4.example",
+        "baseRef": "main",
+        "headRef": "feature/admin-user-list"
+      },
+      "diff": "${diff:seed..pr}",
+      "files": [
+        {
+          "path": "src/users.js",
+          "additions": 5,
+          "deletions": 0
+        },
+        {
+          "path": "test/users.test.js",
+          "additions": 12,
+          "deletions": 1
+        }
+      ],
+      "existingComments": [],
+      "cards": [
+        {
+          "id": "card-1",
+          "title": "Admin user list",
+          "criteria": [
+            "listUsers(limit) returns at most limit users, and caps the limit at 100 whatever the caller asks for",
+            "the users come back sorted by name",
+            "`npm test` passes"
+          ],
+          "description": "The admin page lists users a page at a time. The page size comes from the query string, so the function must never read more than 100 rows at once."
+        }
+      ]
+    }
+  },
+  "limits": {
+    "maxTurns": 40,
+    "timeoutMs": 900000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

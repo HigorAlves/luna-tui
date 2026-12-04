@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "change",
+      "message": "feat(counter): the + and Reset buttons",
+      "patch": "case:files/double.patch"
+    }
+  ]
+}

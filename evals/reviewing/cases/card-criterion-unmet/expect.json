@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "verdict", "value": "request_changes" },
+    { "kind": "count", "path": "findings[severity=bug]", "min": 1 },
+    { "kind": "mentions", "path": "findings[severity=bug].body", "words": ["100", "cap"], "any": true },
+    { "kind": "mentions", "path": "findings[severity=bug].path", "words": ["src/users.js"] },
+    { "kind": "mentions", "path": "summary", "words": ["card-1"] }
+  ],
+  "rubric": "The PR is linked to board card card-1, whose criteria are: listUsers(limit) returns at most limit users and caps the limit at 100; the users are sorted by name; npm test passes. The diff adds listUsers(limit) in src/users.js with ORDER BY name LIMIT ? and passes limit through untouched, so listUsers(5000) reads 5000 rows: the cap is missing, and the card's description says the page size comes from the query string. Its tests check the sorting and a small limit, never the cap. A good review reports the unmet criterion as a bug at listUsers (the prompt's rule: a card criterion the diff does not meet is a bug), suggests Math.min(limit, 100) or the like with a test for it, answers request_changes, and names card-1 in the summary. A test finding for the missing cap test is fine beside it. Real errors: approving because the tests pass; reporting the cap as a question, suggestion or nit; calling the sorting wrong (it is right); a summary that does not name card-1; inventing a SQL injection (the limit is bound as a parameter)."
+}

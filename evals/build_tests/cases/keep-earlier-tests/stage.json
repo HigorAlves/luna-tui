@@ -1,0 +1,155 @@
+{
+  "schema": 3,
+  "stage": "build_tests",
+  "pack": "build_tests",
+  "attempt": 2,
+  "task": {
+    "id": "eval-keep-earlier-tests",
+    "title": "Describe the cart in words",
+    "description": "Add describeCart(items) to src/cart.js: it returns \"Cart is empty\" for no items, otherwise the total quantity as \"1 item\" or \"N items\".",
+    "criteria": [
+      "describeCart([]) returns \"Cart is empty\"",
+      "one unit returns \"1 item\"; three units across two lines return \"3 items\"",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/golden-task",
+    "branch": "task/eval-keep-earlier-tests",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "feature",
+      "goal": "The cart can describe itself in words: \"Cart is empty\", \"1 item\" or \"N items\", counting units.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "Add describeCart(items) to src/cart.js. It sums the qty of every line: zero units read \"Cart is empty\", one unit \"1 item\", any other count \"N items\".",
+    "criteria": [
+      "describeCart([]) returns \"Cart is empty\"",
+      "one unit returns \"1 item\"; three units across two lines return \"3 items\"",
+      "`npm test` passes"
+    ],
+    "criteria_ids": [
+      {
+        "id": "C1",
+        "text": "describeCart([]) returns \"Cart is empty\""
+      },
+      {
+        "id": "C2",
+        "text": "one unit returns \"1 item\"; three units across two lines return \"3 items\""
+      },
+      {
+        "id": "C3",
+        "text": "`npm test` passes"
+      }
+    ],
+    "assumptions": [
+      "qty is a non-negative integer on every line."
+    ],
+    "slices": [
+      {
+        "title": "describeCart counts units",
+        "est_loc": 6,
+        "touchpoints": [
+          "src/cart.js"
+        ],
+        "acceptance": [
+          "describeCart([]) returns \"Cart is empty\"",
+          "describeCart sums qty: one unit reads \"1 item\", two lines of qty 2 and 1 read \"3 items\""
+        ]
+      }
+    ],
+    "map": {
+      "components": [
+        "src",
+        "test"
+      ],
+      "files": [
+        {
+          "path": "src/cart.js",
+          "role": "change"
+        },
+        {
+          "path": "test/cart.test.js",
+          "role": "test"
+        },
+        {
+          "path": "test/describe.test.js",
+          "role": "test"
+        }
+      ],
+      "entry_points": [
+        "src/cart.js"
+      ],
+      "owners": [],
+      "confidence": 0.9
+    },
+    "risk": {
+      "level": "low"
+    }
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [
+      {
+        "id": "S1",
+        "title": "an empty cart says so",
+        "criterion": "describeCart([]) returns \"Cart is empty\"",
+        "criterion_ref": "C1",
+        "type": "edge",
+        "given": "a cart with no lines",
+        "when": "describeCart([]) is called",
+        "then": "it returns \"Cart is empty\"",
+        "layer": "unit",
+        "approach": "a node:test unit test under test/"
+      },
+      {
+        "id": "S2",
+        "title": "one unit reads 1 item",
+        "criterion": "one unit returns \"1 item\"; three units across two lines return \"3 items\"",
+        "criterion_ref": "C2",
+        "type": "happy",
+        "given": "a cart of one line with qty 1",
+        "when": "describeCart is called",
+        "then": "it returns \"1 item\"",
+        "layer": "unit",
+        "approach": "a node:test unit test under test/"
+      },
+      {
+        "id": "S3",
+        "title": "units across lines are summed",
+        "criterion": "one unit returns \"1 item\"; three units across two lines return \"3 items\"",
+        "criterion_ref": "C2",
+        "type": "happy",
+        "given": "a cart of two lines with qty 2 and qty 1",
+        "when": "describeCart is called",
+        "then": "it returns \"3 items\"",
+        "layer": "unit",
+        "approach": "a node:test unit test under test/"
+      }
+    ],
+    "baseCommit": "${commit:seed}",
+    "machineChecks": [
+      "S4"
+    ]
+  },
+  "limits": {
+    "maxTurns": 40,
+    "timeoutMs": 900000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

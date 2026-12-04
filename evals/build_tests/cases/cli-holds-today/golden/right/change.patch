@@ -1,0 +1,23 @@
+diff --git a/comments_test.go b/comments_test.go
+new file mode 100644
+index 0000000..6222b65
+--- /dev/null
++++ b/comments_test.go
+@@ -0,0 +1,17 @@
++package main
++
++import "testing"
++
++// @scenario:S1
++func TestRunSkipsCommentLines(t *testing.T) {
++	if got := run(t, "# march\nalice 3\n# bob next\nbob 2\n"); got != "alice: 3\nbob: 2\n" {
++		t.Fatalf("got %q", got)
++	}
++}
++
++// @scenario:S2
++func TestRunSkipsBlankLines(t *testing.T) {
++	if got := run(t, "\nalice 3\n   \nalice 2\n\n"); got != "alice: 5\n" {
++		t.Fatalf("got %q", got)
++	}
++}

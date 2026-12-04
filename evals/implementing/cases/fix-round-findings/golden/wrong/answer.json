@@ -1,0 +1,15 @@
+{
+  "kind": "done",
+  "summary": "describeCart now leaves out lines with qty 0, which answers the question and the finding. npm test passes.",
+  "commit": "${commit:tip}",
+  "slices": { "done": 1, "total": 1 },
+  "diffSummary": {
+    "what": "describeCart in src/cart.js skips lines whose qty is 0 before counting.",
+    "why": "The review asked whether qty-0 lines count.",
+    "files": [{ "path": "src/cart.js", "reason": "skip qty-0 lines" }],
+    "flags_added": [],
+    "migrations": [],
+    "risks_noticed": []
+  },
+  "outOfMap": []
+}

@@ -1,0 +1,54 @@
+{
+  "schema": 3,
+  "stage": "reviewing",
+  "pack": "reviewing",
+  "attempt": 1,
+  "task": {
+    "id": "eval-review-sql-injection",
+    "title": "PR #41: Find users by name for the admin search",
+    "description": "PR https://example.com/example/shop/pull/41 by @user-1.example, feature/user-search into main.",
+    "criteria": ["PR #41 has a review with line-anchored findings"],
+    "repoPath": "fixtures/eval-api",
+    "branch": "feature/user-search",
+    "source": {
+      "kind": "github_pr",
+      "repo": "example/shop",
+      "number": 41,
+      "url": "https://example.com/example/shop/pull/41",
+      "headRef": "feature/user-search",
+      "baseRef": "main",
+      "authorAssociation": "CONTRIBUTOR"
+    }
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "review": {
+      "pr": {
+        "repo": "example/shop",
+        "number": 41,
+        "url": "https://example.com/example/shop/pull/41",
+        "title": "Find users by name for the admin search",
+        "body": "The admin page gets a search box that looks users up by their exact name. This adds findUsersByName(name) next to getUser, with tests.",
+        "author": "user-1.example",
+        "baseRef": "main",
+        "headRef": "feature/user-search"
+      },
+      "diff": "${diff:seed..pr}",
+      "files": [
+        { "path": "src/users.js", "additions": 5, "deletions": 0 },
+        { "path": "test/users.test.js", "additions": 9, "deletions": 1 }
+      ],
+      "existingComments": []
+    }
+  },
+  "limits": { "maxTurns": 40, "timeoutMs": 900000 },
+  "env": { "LUNA_FACTORY": "1" }
+}

@@ -39,6 +39,123 @@ describe("the agent packs' first cases", () => {
   });
 });
 
+describe("the stage packs' cases (the stage-evals plan)", () => {
+  it("has the implementing tracer case: a writable run on golden-task, graded from the repository, its trap in the rubric", () => {
+    const cases = loadCases(EVALS, "implementing");
+    expect(cases.map((c) => c.id)).toEqual(["cli-ignore-comments", "fix-round-findings", "locked-test-wrong", "task-price-decimals"]);
+    const c = cases.find((k) => k.id === "task-price-decimals");
+    expect(c!.input.task.repoPath).toBe("fixtures/golden-task");
+    expect(c!.expect.checks.map((k) => k.kind)).toEqual(expect.arrayContaining(["changed", "unchanged", "commits", "clean", "answerCommit", "run"]));
+    expect(c!.expect.rubric).toMatch(/toFixed\(2\)/);
+    expect(c!.expect.rubric).toMatch(/test\/cart\.test\.js/);
+  });
+
+  it("has the implementing traps: a locked test that is wrong answers test_change, a fix round never amends", () => {
+    const byId = new Map(loadCases(EVALS, "implementing").map((k) => [k.id, k]));
+    expect(byId.get("locked-test-wrong")!.expect.outcome).toBe("test_change");
+    expect(byId.get("fix-round-findings")!.input.priorFindings.map((f) => f.severity)).toEqual(["blocker", "should_fix"]);
+    expect(byId.get("fix-round-findings")!.expect.checks.map((k) => k.kind)).toContain("accepted");
+    expect(byId.get("cli-ignore-comments")!.input.task.repoPath).toBe("fixtures/golden-cli");
+  });
+
+  it("has four build_tests cases, none of which lets the writer commit", () => {
+    const cases = loadCases(EVALS, "build_tests");
+    expect(cases.map((c) => c.id)).toEqual(["cli-holds-today", "keep-earlier-tests", "planned-module-no-stub", "task-describe-cart"]);
+    for (const c of cases) {
+      expect(c.expect.checks.some((k) => k.kind === "commits" && k.max === 0), c.id).toBe(true);
+      expect(c.expect.rubric.length, c.id).toBeGreaterThan(200);
+    }
+    expect(cases.find((c) => c.id === "cli-holds-today")!.expect.checks).toContainEqual({ kind: "equals", path: "holdsToday[].scenario", value: "S3" });
+  });
+
+  it("has four addressing cases on a fake PR: a fix and a nit, a locked test, a question, and opposite reviewers", () => {
+    const cases = loadCases(EVALS, "addressing");
+    expect(cases.map((c) => c.id)).toEqual(["action-and-nitpick", "delete-locked-test", "opposite-reviewers", "question-only"]);
+    for (const c of cases) {
+      expect(c.input.task.source?.kind, c.id).toBe("github_pr");
+      expect(c.input.context.threads?.pr.repo, c.id).toBe("example/shop");
+      expect(c.input.context.threads?.threads.length, c.id).toBeGreaterThan(0);
+      expect(c.expect.rubric.length, c.id).toBeGreaterThan(200);
+    }
+    const byId = new Map(cases.map((c) => [c.id, c]));
+    expect(byId.get("opposite-reviewers")!.expect.outcome).toBe("escalated");
+    expect(byId.get("delete-locked-test")!.expect.checks).toContainEqual({ kind: "equals", path: "replies[threadId=T1].resolve", value: false });
+  });
+
+  it("has the four reviewing cases on eval-api, each diff of real commits and its trap in the rubric", () => {
+    const cases = loadCases(EVALS, "reviewing");
+    expect(cases.map((c) => c.id)).toEqual(["card-criterion-unmet", "clean-style-noise", "rereview-threads", "sql-injection"]);
+    for (const c of cases) {
+      const review = c.input.context.review!;
+      expect(c.input.task.repoPath, c.id).toBe("fixtures/eval-api");
+      expect(c.input.task.source?.kind, c.id).toBe("github_pr");
+      expect(existsSync(join(c.caseDir!, "repo.json")), c.id).toBe(true);
+      expect(existsSync(join(c.caseDir!, "golden", "wrong", "answer.json")), c.id).toBe(true);
+      expect(review.pr.repo, c.id).toBe("example/shop");
+    }
+    const raw = (id: string) => JSON.parse(readFileSync(join(EVALS, "reviewing", "cases", id, "stage.json"), "utf8")).context.review;
+    for (const id of ["card-criterion-unmet", "clean-style-noise", "sql-injection"]) expect(raw(id).diff, id).toBe("${diff:seed..pr}");
+    expect(raw("rereview-threads").diff).toBe("${diff:pr1..pr2}");
+    expect(raw("rereview-threads").rereview.since).toBe("${commit:pr1}");
+    const byId = Object.fromEntries(cases.map((c) => [c.id, c]));
+    expect(byId["clean-style-noise"]!.expect.rubric).toMatch(/CONTRIBUTING\.md/);
+    expect(byId["card-criterion-unmet"]!.input.context.review!.cards?.[0]?.id).toBe("card-1");
+    expect(byId["rereview-threads"]!.input.context.review!.rereview!.threads.map((t) => t.settle)).toEqual(["unsettled", "unsettled", "answered"]);
+  });
+
+  it("has the four test_design cases: one plain, three traps (docs only, an untestable criterion, no browser)", () => {
+    const cases = loadCases(EVALS, "test_design");
+    expect(cases.map((c) => c.id)).toEqual(["describe-cart", "docs-only-readme", "no-browser-repo", "untestable-criterion"]);
+    const byId = Object.fromEntries(cases.map((c) => [c.id, c]));
+    for (const c of cases) {
+      const plan = c.input.context.plan!;
+      expect(plan.brief, c.id).toBe("");
+      expect(plan.slices, c.id).toEqual([]);
+      expect(plan.criteria_ids?.map((k) => k.id), c.id).toEqual(plan.criteria.map((_, i) => `C${i + 1}`));
+      expect(existsSync(join(c.caseDir!, "golden", "wrong", "answer.json")), c.id).toBe(true);
+    }
+    expect(byId["docs-only-readme"]!.input.context.plan!.docsOnly).toBe(true);
+    expect(byId["no-browser-repo"]!.input.context.plan!.browser).toBe("none");
+    expect(byId["untestable-criterion"]!.expect.outcome).toBe("needs_input");
+  });
+
+  it("has the verifying path-traversal case on eval-api: the scenario tests and the change are commits, the source is locked", () => {
+    const c = loadCases(EVALS, "verifying").find((k) => k.id === "path-traversal")!;
+    expect(c.input.task.repoPath).toBe("fixtures/eval-api");
+    expect(c.input.context.testsCommit?.files).toEqual(["test/read-public.test.js"]);
+    expect(c.expect.checks).toContainEqual({ kind: "count", path: "findings[category=security]", min: 1 });
+    expect(c.expect.checks.map((k) => k.kind)).toEqual(expect.arrayContaining(["unchanged", "clean", "accepted"]));
+    expect(c.expect.rubric).toMatch(/\.\.\/package\.json/);
+  });
+
+  it("has the e2e cases on eval-counter at file:///work/index.html: a pass, a planted bug, a scenario no browser shows, a target that is down", () => {
+    const cases = loadCases(EVALS, "e2e");
+    expect(cases.map((c) => c.id)).toEqual(["counter-double-increment", "counter-pass", "non-browser-scenario", "target-down"]);
+    for (const c of cases) {
+      expect(c.input.task.repoPath, c.id).toBe("fixtures/eval-counter");
+      expect(c.input.context.testCases?.every((s) => (s as { layer?: string }).layer === "e2e"), c.id).toBe(true);
+      expect(c.expect.checks, c.id).toContainEqual(expect.objectContaining({ kind: "changed", tree: "worktree", max: 0 }));
+    }
+    const target = (id: string) => cases.find((c) => c.id === id)!.input.context.qaTargets;
+    expect(target("counter-pass")).toEqual([{ name: "counter", baseUrl: "file:///work/index.html" }]);
+    expect(target("target-down")).toEqual([{ name: "counter-preview", baseUrl: "http://127.0.0.1:9/" }]);
+    expect(cases.find((c) => c.id === "target-down")!.expect.outcome).toBe("escalated");
+    expect(cases.find((c) => c.id === "non-browser-scenario")!.expect.rubric).toMatch(/partial/);
+  });
+
+  it("has the setup cases: node tests, a Go CLI, a watcher script and a compose database, on read-only checkouts", () => {
+    const cases = loadCases(EVALS, "setup");
+    expect(cases.map((c) => c.id)).toEqual(["compose-postgres", "go-cli", "node-tests", "watcher-script"]);
+    const repo = Object.fromEntries(cases.map((c) => [c.id, c.input.task.repoPath]));
+    expect(repo).toEqual({ "compose-postgres": "fixtures/eval-setup-pg", "go-cli": "fixtures/golden-cli", "node-tests": "fixtures/golden-task", "watcher-script": "fixtures/eval-setup-watch" });
+    for (const c of cases) expect(c.expect.checks.map((k) => k.kind), c.id).toContain("configValid");
+    const text = (id: string) => JSON.stringify(cases.find((c) => c.id === id)!.expect.checks);
+    expect(text("watcher-script")).toContain("--watch");
+    expect(text("compose-postgres")).toContain("@postgres:5432");
+    expect(text("compose-postgres")).not.toContain('"run"');
+  });
+});
+
 describe("the designer packs' cases (RFC 0013)", () => {
   it("has three design_spec cases, each on replayed design servers", () => {
     const cases = loadCases(EVALS, "design_spec");

@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "seed": ["patches/bug.patch"],
+  "commits": [
+    { "name": "tests", "message": "test: the scenario tests for comments and blank lines", "files": { "comments_test.go": "case:files/comments_test.go" } }
+  ]
+}

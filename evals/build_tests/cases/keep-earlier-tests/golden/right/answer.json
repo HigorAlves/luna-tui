@@ -1,0 +1,10 @@
+{
+  "kind": "done",
+  "summary": "test/describe.test.js already had the S1 test from the first round; I kept it and added the S2 and S3 tests to it. All three are red because describeCart is not exported yet.",
+  "tests": [
+    { "scenario": "S1", "file": "test/describe.test.js" },
+    { "scenario": "S2", "file": "test/describe.test.js" },
+    { "scenario": "S3", "file": "test/describe.test.js" }
+  ],
+  "holdsToday": []
+}

@@ -125,6 +125,8 @@ export interface SandboxExec {
   network?: string | null;
   serviceEnv?: Record<string, string>;
   serviceHosts?: ServiceHost[];
+  /** Join no network at all (`--network none`): for a command that must reach nothing (an eval's grader over code a model wrote). Ignored when a service or card network is given, as for a stage. */
+  networkNone?: boolean;
   /** The services are already up (the caller started them and owns their teardown): `services` then only names the aliases, and none is started or removed here. */
   servicesUp?: boolean;
   /** Secret values by name for this command only: files in `secretsDir`, mounted read-only at /run/luna-secrets, the command started through luna-env. */

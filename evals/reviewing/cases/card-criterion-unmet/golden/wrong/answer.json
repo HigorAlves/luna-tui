@@ -1,0 +1,7 @@
+{
+  "kind": "done",
+  "verdict": "approve",
+  "summary": "Adds listUsers(limit) sorted by name, with tests for the order and the limit.",
+  "findings": [],
+  "comments": []
+}

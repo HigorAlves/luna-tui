@@ -1,0 +1,28 @@
+diff --git a/test/describe.test.js b/test/describe.test.js
+new file mode 100644
+index 0000000..c723928
+--- /dev/null
++++ b/test/describe.test.js
+@@ -0,0 +1,22 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++import { describeCart } from "../src/cart.js";
++
++test("@scenario:S1 an empty cart reads Cart is empty", () => {
++  assert.equal(describeCart([]), "Cart is empty");
++});
++
++test("@scenario:S2 one unit reads 1 item", () => {
++  assert.equal(describeCart([{ priceCents: 100, qty: 1 }]), "1 item");
++});
++
++test("@scenario:S3 three units across two lines read 3 items", () => {
++  assert.equal(
++    describeCart([
++      { priceCents: 100, qty: 2 },
++      { priceCents: 50, qty: 1 },
++    ]),
++    "3 items",
++  );
++});

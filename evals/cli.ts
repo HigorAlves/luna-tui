@@ -17,6 +17,7 @@
 //   pnpm eval propose --repo <abs path> [--machine <url>] [--dry-run]   posts the scorecards to the machine, which drafts a luna.yaml proposal card for the repo
 //   pnpm eval admit --pack <p> --engine <e> --against <claude:*> [--write]   whether the engine may join a pack that reads images: its saved baseline against Claude's; exits 0 on a pass, 1 on a fail, 2 on a missing baseline
 //   pnpm eval build-helper --engine <e> [--case <id>]... [--no-baseline] [--dry] [--image <tag>]   `implementing` on 3 cards (a logic slice and a UI slice) with the ui-designer helper, and with delegation off; reports both slices committed, scope, picks, conflicts and wall clock. Local only
+//   pnpm eval check-case [--pack <p>]... [--case <id>]... [--leg right|base|wrong|all] [--golden] [--no-docker] [--keep] [--image <tag>]   the golden self-test of the agent packs' cases: no model; exits 1 when a case misbehaves
 //   pnpm eval scorecard                    evals/scorecard.md over every decision baseline
 //   pnpm eval defaults [--write] [--except <pack>...]              the default per slot by the scorecard's rule; --write updates packages/contracts/src/decisions/decision-defaults.json
 import { DECISION_DEFAULTS, EngineId, PACKS, PackId, decisionEngines } from "@hardness/contracts";
@@ -280,6 +281,44 @@ if (command === "harvest") {
   if (abort.signal.aborted) console.log("interrupted: the report covers the cases that finished");
   console.log(renderReport(engine, reports));
   process.exit(reports.every((r) => r.pass) ? 0 : 1);
+} else if (command === "check-case") {
+  const { values } = parseArgs({ args: process.argv.slice(3), options: { pack: { type: "string", multiple: true }, case: { type: "string", multiple: true }, leg: { type: "string", default: "all" }, golden: { type: "boolean", default: false }, "no-docker": { type: "boolean", default: false }, keep: { type: "boolean", default: false }, image: { type: "string", default: process.env.RUNNER_IMAGE ?? "hardness-runner:dev" } } });
+  const { LEGS, checkCase, formatCaseReport, packsWithGolden } = await import("./src/check-case.ts");
+  const { loadCases } = await import("./src/cases.ts");
+  const { useMachineRepos } = await import("./src/workspace.ts");
+  const legArg = values.golden ? "right" : values.leg!;
+  if (legArg !== "all" && !(LEGS as readonly string[]).includes(legArg)) fail("--leg must be right, base, wrong or all");
+  const legs = legArg === "all" ? LEGS : [legArg as (typeof LEGS)[number]];
+  const packs = values.pack?.length ? values.pack.map((p) => PackId.safeParse(p).data ?? fail(`--pack must be one of ${PackId.options.join(", ")}`)) : packsWithGolden(EVALS);
+  if (packs.length === 0) fail("no case has golden/ legs yet: pass --pack");
+  let run = null;
+  if (!values["no-docker"]) {
+    if (!(await imageExists(values.image!))) fail(`no image ${values.image}: build it (\`pnpm --filter @hardness/machine runner:build\`), pass --image, or pass --no-docker to skip the run checks`);
+    const { execInSandbox } = await import("@hardness/adapters/docker");
+    const { exec } = await import("@hardness/adapters/process");
+    run = { image: values.image!, git: (args: string[], options: { env: NodeJS.ProcessEnv; cwd?: string }) => exec("git", args, options), sandbox: (r: Parameters<typeof execInSandbox>[0], options: { timeoutMs: number }) => execInSandbox(r, options), keep: values.keep };
+  }
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  useMachineRepos(mkdtempSync(join(tmpdir(), "luna-check-case-repos-")));
+  let bad = 0;
+  for (const pack of packs) {
+    let cases;
+    try {
+      cases = loadCases(EVALS, pack).filter((c) => !values.case?.length || values.case.includes(c.id));
+    } catch (error) {
+      console.log(`BAD  ${pack}: ${(error as Error).message}`);
+      bad++;
+      continue;
+    }
+    for (const c of cases) {
+      const report = await checkCase(c, legs, { root: resolve(EVALS, ".."), run, keep: values.keep });
+      console.log(formatCaseReport(report));
+      if (!report.ok) bad++;
+    }
+  }
+  console.log(bad === 0 ? "\ncheck-case: every case behaves" : `\ncheck-case: ${bad} case(s) misbehave`);
+  process.exit(bad === 0 ? 0 : 1);
 } else if (command === "scorecard" || command === "defaults") {
   const { values } = parseArgs({ args: process.argv.slice(3), options: { write: { type: "boolean", default: false }, except: { type: "string", multiple: true, default: [] } } });
   const cards = loadBaselines(EVALS);

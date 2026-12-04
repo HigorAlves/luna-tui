@@ -1359,6 +1359,13 @@ describe("renderPrompt", () => {
     expect(renderPrompt({ pack: PACKS.eval_judge, input, template })).toContain("(none) (none)\nrubric: (none)");
   });
 
+  it("renders what the run changed in the case's repository for eval_judge, (none) for a case with no repository", () => {
+    const judged = { pack: "implementing" as const, caseId: "c", rubric: "r", input: "{}", checks: "[]", answer: "{}" };
+    const render = (j: typeof judged & { repo?: string }) => renderPrompt({ pack: PACKS.eval_judge, input: { ...input, pack: "eval_judge", stage: "eval_judge", context: { projectContext: null, eval: j } }, template: "repo:\n{{context.eval.repo}}" });
+    expect(render({ ...judged, repo: "M src/cart.js\n-  a\n+  b" })).toContain("repo:\nM src/cart.js\n-  a\n+  b");
+    expect(render(judged)).toContain("repo:\n(none)");
+  });
+
   it("names a script pack's agent as script", () => {
     expect(renderPrompt({ pack: PACKS.evidence, input: { ...input, pack: "evidence", stage: "evidence" }, template: "{{agent}}" })).toMatch(/\nscript$/);
   });

@@ -1,0 +1,21 @@
+diff --git a/test/format.test.js b/test/format.test.js
+new file mode 100644
+index 0000000..f4c3a43
+--- /dev/null
++++ b/test/format.test.js
+@@ -0,0 +1,15 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++import { formatQty } from "../src/format.js";
++
++// @scenario:S1
++test("formatQty reads one as 1 item", () => {
++  assert.equal(formatQty(1), "1 item");
++});
++
++// @scenario:S2
++test("formatQty reads zero as no items and more than one in the plural", () => {
++  assert.equal(formatQty(0), "no items");
++  assert.equal(formatQty(4), "4 items");
++});

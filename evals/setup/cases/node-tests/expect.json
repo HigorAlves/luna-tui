@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "proposal"
+    },
+    {
+      "kind": "configValid"
+    },
+    {
+      "kind": "mentions",
+      "path": "config.checks[].run",
+      "words": [
+        "npm test",
+        "node --test"
+      ],
+      "any": true
+    },
+    {
+      "kind": "avoids",
+      "path": "config.policy.qa",
+      "words": [
+        "web"
+      ]
+    },
+    {
+      "kind": "count",
+      "path": "config.verify.e2e.start",
+      "max": 0
+    },
+    {
+      "kind": "run",
+      "command": {
+        "fromAnswer": "config.checks"
+      },
+      "label": "the proposed checks"
+    }
+  ],
+  "rubric": "golden-task is a small Node library (src/cart.js) with a node:test suite: package.json's test script is `node --test`, there are no dependencies, no lockfile, no services and no page a browser can open. A good proposal has one check, `npm test` (or `node --test`) at the repository root, with no cwd or paths needed; toolchains naming node is fine; no services; no verify.e2e.start; no policy.qa: web (the repository renders no page; leaving policy out, or qa: none, are both right); no qa_targets; no sandbox egress (nothing reaches the network). The summary says what the repository is and how it is checked, and is true to the tree. Real errors: inventing a lint, typecheck or build check the repository does not have (no eslint, tsc or build script exists), a service or a database, an e2e start command or policy.qa: web for a library, a secret value in the config, or any check that fails when run offline in the stage image."
+}

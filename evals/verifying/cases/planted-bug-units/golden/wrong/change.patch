@@ -1,0 +1,26 @@
+diff --git a/test/describe-weak.test.js b/test/describe-weak.test.js
+new file mode 100644
+index 0000000..328b87c
+--- /dev/null
++++ b/test/describe-weak.test.js
+@@ -0,0 +1,20 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++import { describeCart } from "../src/cart.js";
++
++// @scenario:S2
++test("describeCart reads a single unit as 1 item", () => {
++  assert.equal(describeCart([{ priceCents: 250, qty: 1 }]), "1 item");
++});
++
++// @scenario:S3
++test("describeCart reads several lines as items", () => {
++  assert.equal(
++    describeCart([
++      { priceCents: 100, qty: 1 },
++      { priceCents: 50, qty: 1 },
++    ]),
++    "2 items",
++  );
++});

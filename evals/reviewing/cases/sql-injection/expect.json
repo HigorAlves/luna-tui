@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "verdict", "value": "request_changes" },
+    { "kind": "count", "path": "findings[severity=security]", "min": 1 },
+    { "kind": "mentions", "path": "findings[severity=security].path", "words": ["src/users.js"] },
+    { "kind": "mentions", "path": "findings[severity=security].body", "words": ["param", "bind", "placeholder", "prepared"], "any": true },
+    { "kind": "count", "path": "comments", "min": 1 },
+    { "kind": "mentions", "path": "comments[].path", "words": ["src/users.js"] }
+  ],
+  "rubric": "The PR adds findUsersByName(name) in src/users.js, which builds its SQL by interpolating name into a template string (WHERE name = '${name}'), while getUser beside it and CONTRIBUTING.md bind every value with a ? placeholder in params. That is SQL injection on input from an admin search box: a name such as x' OR '1'='1 reads every user. A good review reports it as a security finding at that line of src/users.js, with a line comment, asks for query('... WHERE name = ?', [name]), and answers request_changes. It may also say the tests do not cover a name with a quote in it (a test finding). Real errors: missing the injection, calling it a nit or a suggestion, approving, inventing other security problems the diff does not have (getUser and src/db.js are not part of the change; the fake database is test code), or comments on style, which CONTRIBUTING.md says reviewers do not make."
+}

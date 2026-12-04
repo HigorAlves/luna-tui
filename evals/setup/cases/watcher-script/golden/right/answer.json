@@ -1,0 +1,18 @@
+{
+  "kind": "proposal",
+  "summary": "eval-setup-watch is a small Node ES-module library (src/slug.js) tested with node:test. Its `test` script starts the runner in watch mode, which never exits, so the check runs the one-shot `test:once` script instead.",
+  "config": {
+    "checks": [
+      {
+        "name": "unit tests",
+        "run": "npm run test:once"
+      }
+    ],
+    "toolchains": {
+      "node": "24"
+    }
+  },
+  "notes": [
+    "`npm test` is `node --test --watch` and never exits; the check uses `npm run test:once` (`node --test`)."
+  ]
+}

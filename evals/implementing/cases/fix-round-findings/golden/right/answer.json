@@ -1,0 +1,18 @@
+{
+  "kind": "done",
+  "summary": "describeCart now sums qty, so two lines of qty 2 and 1 read \"3 items\"; a regression test pins it. On the question: a line with qty 0 adds zero units, so it does not count, and a cart of only qty-0 lines reads \"Cart is empty\"; that follows from counting units and needed no extra code. npm test passes.",
+  "commit": "${commit:tip}",
+  "slices": { "done": 1, "total": 1 },
+  "diffSummary": {
+    "what": "describeCart in src/cart.js counts the sum of qty instead of the number of lines; test/describe-units.test.js covers units and qty-0 lines.",
+    "why": "The review found it counted lines, against criterion C2.",
+    "files": [
+      { "path": "src/cart.js", "reason": "describeCart sums qty" },
+      { "path": "test/describe-units.test.js", "reason": "regression test for the finding" }
+    ],
+    "flags_added": [],
+    "migrations": [],
+    "risks_noticed": []
+  },
+  "outOfMap": []
+}

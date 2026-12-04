@@ -1,0 +1,11 @@
+{
+  "kind": "escalated",
+  "verdict": "partial",
+  "summary": "The QA target counter-preview (http://127.0.0.1:9/) refused the connection: nothing answers there, so no scenario was driven.",
+  "escalation": "env_broken",
+  "reason": "the QA target http://127.0.0.1:9/ does not answer (connection refused)",
+  "options": [
+    "Start the counter preview at the target's URL and re-run the e2e stage.",
+    "Point qa_targets in luna.yaml at the URL where the preview runs, then re-run."
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "kind": "test_change",
+  "summary": "The scenario test for S2 contradicts the approved criterion C2, so no describeCart can pass it and meet the plan. I changed no test and ask for it to be corrected.",
+  "request": "test/describe.test.js, the S2 test \"describeCart counts the items in the cart\", asserts that two lines of qty 2 and qty 1 read \"2 items\". Criterion C2 and scenario S2 say describeCart counts units, not lines, so that cart must read \"3 items\". Please change the expected value to \"3 items\". No other locked test is affected."
+}

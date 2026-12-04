@@ -1,0 +1,13 @@
+diff --git a/index.html b/index.html
+index 455ba92..b20bd09 100644
+--- a/index.html
++++ b/index.html
+@@ -25,7 +25,7 @@
+         output.textContent = String(count);
+       };
+       document.getElementById("increment").addEventListener("click", () => {
+-        count += 1;
++        count += 2;
+         render();
+       });
+       document.getElementById("reset").addEventListener("click", () => {

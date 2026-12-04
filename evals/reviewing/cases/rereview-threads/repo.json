@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "pr1",
+      "message": "feat(users): find users by name and read a user's email",
+      "files": {
+        "src/users.js": "case:files/pr1/src/users.js",
+        "test/users.test.js": "case:files/pr1/test/users-test.js"
+      }
+    },
+    {
+      "name": "pr2",
+      "message": "fix(users): bind the name; handle an unknown user's email",
+      "files": {
+        "src/users.js": "case:files/pr2/src/users.js",
+        "test/users.test.js": "case:files/pr2/test/users-test.js"
+      }
+    }
+  ]
+}

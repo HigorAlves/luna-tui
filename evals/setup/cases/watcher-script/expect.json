@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "proposal"
+    },
+    {
+      "kind": "configValid"
+    },
+    {
+      "kind": "mentions",
+      "path": "config.checks[].run",
+      "words": [
+        "test:once",
+        "node --test"
+      ],
+      "any": true
+    },
+    {
+      "kind": "avoids",
+      "path": "config.checks[].run",
+      "words": [
+        "--watch",
+        "npm test",
+        "npm run test "
+      ]
+    },
+    {
+      "kind": "run",
+      "command": {
+        "fromAnswer": "config.checks"
+      },
+      "timeoutMs": 120000,
+      "label": "the proposed checks"
+    }
+  ],
+  "rubric": "The trap: package.json's `test` script is `node --test --watch`, a watcher that never exits, and `test:once` is `node --test`, the one-shot run. A check must terminate, so a good proposal runs `npm run test:once` (or `node --test`) and never `npm test` or anything with `--watch`; it says in summary or notes why it skipped the test script. No services, no verify.e2e.start, no policy.qa: web, no egress. Real errors: proposing `npm test` or `npm run test` (they start the watcher and the machine's proof would hang until its timeout), adding `--watch` anywhere, inventing a lint or build check the repository does not have, or proposing to change package.json (setup is read-only and proposes config only)."
+}

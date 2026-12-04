@@ -1,0 +1,26 @@
+{
+  "verdict": "fail",
+  "target": {
+    "name": "counter"
+  },
+  "acceptance": [
+    {
+      "text": "Clicking + once shows 1",
+      "criterion": "Clicking + adds one to the count",
+      "result": "fail",
+      "evidence": [
+        "s1-after-plus.png"
+      ],
+      "note": "After one click on +, #count shows 2."
+    },
+    {
+      "text": "Reset after two clicks shows 0",
+      "criterion": "Reset sets the count back to 0",
+      "result": "pass",
+      "evidence": [
+        "s2-after-reset.png"
+      ],
+      "note": ""
+    }
+  ]
+}

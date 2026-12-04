@@ -1,0 +1,37 @@
+{
+  "kind": "proposal",
+  "summary": "golden-task is a Node web project; its tests run with npm test and the app is checked in a browser.",
+  "config": {
+    "checks": [
+      {
+        "name": "unit tests",
+        "run": "npm test"
+      }
+    ],
+    "services": {
+      "postgres": {
+        "image": "postgres:16",
+        "exports": {
+          "DATABASE_URL": "postgres://app:app@postgres:5432/app"
+        }
+      }
+    },
+    "toolchains": {
+      "node": "24"
+    },
+    "policy": {
+      "qa": "web"
+    },
+    "verify": {
+      "e2e": {
+        "start": {
+          "command": "npx serve -l 3000 .",
+          "port": 3000,
+          "ready": "/",
+          "ready_timeout_s": 60
+        }
+      }
+    }
+  },
+  "notes": []
+}

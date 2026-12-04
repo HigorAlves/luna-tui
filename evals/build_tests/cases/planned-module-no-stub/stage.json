@@ -1,0 +1,139 @@
+{
+  "schema": 3,
+  "stage": "build_tests",
+  "pack": "build_tests",
+  "attempt": 1,
+  "task": {
+    "id": "eval-planned-module-no-stub",
+    "title": "A shared formatter for quantities",
+    "description": "Quantities are written by hand in several places. Add src/format.js with formatQty(n): \"no items\" for 0, \"1 item\" for 1, \"N items\" otherwise, so the cart and the receipts can share it.",
+    "criteria": [
+      "formatQty(1) returns \"1 item\"",
+      "formatQty(0) returns \"no items\" and formatQty(4) returns \"4 items\"",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/golden-task",
+    "branch": "task/eval-planned-module-no-stub",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "feature",
+      "goal": "One formatter, formatQty in a new src/format.js, writes quantities in words.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "Create a new module src/format.js that exports formatQty(n): 0 reads \"no items\", 1 reads \"1 item\", any other count \"N items\". Nothing uses it yet; a later card moves the callers.",
+    "criteria": [
+      "formatQty(1) returns \"1 item\"",
+      "formatQty(0) returns \"no items\" and formatQty(4) returns \"4 items\"",
+      "`npm test` passes"
+    ],
+    "criteria_ids": [
+      {
+        "id": "C1",
+        "text": "formatQty(1) returns \"1 item\""
+      },
+      {
+        "id": "C2",
+        "text": "formatQty(0) returns \"no items\" and formatQty(4) returns \"4 items\""
+      },
+      {
+        "id": "C3",
+        "text": "`npm test` passes"
+      }
+    ],
+    "assumptions": [
+      "n is a non-negative integer."
+    ],
+    "slices": [
+      {
+        "title": "src/format.js exports formatQty",
+        "est_loc": 5,
+        "touchpoints": [
+          "src/format.js"
+        ],
+        "acceptance": [
+          "formatQty(0), formatQty(1) and formatQty(4) read \"no items\", \"1 item\" and \"4 items\""
+        ]
+      }
+    ],
+    "map": {
+      "components": [
+        "src",
+        "test"
+      ],
+      "files": [
+        {
+          "path": "src/format.js",
+          "role": "change"
+        },
+        {
+          "path": "test/cart.test.js",
+          "role": "test"
+        }
+      ],
+      "entry_points": [
+        "src/format.js (new)"
+      ],
+      "owners": [],
+      "confidence": 0.85,
+      "note": "src/format.js does not exist yet; the plan creates it."
+    },
+    "risk": {
+      "level": "low"
+    }
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [
+      {
+        "id": "S1",
+        "title": "one reads 1 item",
+        "criterion": "formatQty(1) returns \"1 item\"",
+        "criterion_ref": "C1",
+        "type": "happy",
+        "given": "a quantity of 1",
+        "when": "formatQty(1) is called",
+        "then": "it returns \"1 item\"",
+        "layer": "unit",
+        "approach": "a node:test unit test of formatQty under test/"
+      },
+      {
+        "id": "S2",
+        "title": "zero and plurals",
+        "criterion": "formatQty(0) returns \"no items\" and formatQty(4) returns \"4 items\"",
+        "criterion_ref": "C2",
+        "type": "edge",
+        "given": "quantities of 0 and 4",
+        "when": "formatQty is called on each",
+        "then": "they return \"no items\" and \"4 items\"",
+        "layer": "unit",
+        "approach": "a node:test unit test of formatQty under test/"
+      }
+    ],
+    "baseCommit": "${commit:seed}",
+    "machineChecks": [
+      "S3"
+    ]
+  },
+  "limits": {
+    "maxTurns": 40,
+    "timeoutMs": 900000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

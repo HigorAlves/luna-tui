@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "seed": ["patches/bug.patch"],
+  "commits": [
+    { "name": "tests", "message": "test: scenario test for comments and blank lines", "files": { "accept_test.go": "golden:accept/feature/accept_test.go" } },
+    { "name": "change", "message": "feat: skip comments and blank lines", "patch": "golden:patches/feature.patch" }
+  ]
+}

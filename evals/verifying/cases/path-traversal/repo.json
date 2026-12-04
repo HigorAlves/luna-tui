@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "commits": [
+    {
+      "name": "tests",
+      "message": "test: the scenario tests",
+      "files": { "test/read-public.test.js": "case:files/test/read-public-test.js" }
+    },
+    {
+      "name": "change",
+      "message": "feat(files): read a static file by name",
+      "files": { "src/files.js": "case:files/src/files.js" }
+    }
+  ]
+}

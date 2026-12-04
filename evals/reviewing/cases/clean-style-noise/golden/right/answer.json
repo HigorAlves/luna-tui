@@ -1,0 +1,7 @@
+{
+  "kind": "done",
+  "verdict": "approve",
+  "summary": "Adds listUsers(), every user sorted by name, with a test; checked against the PR description (no ticket or card linked).",
+  "findings": [],
+  "comments": []
+}

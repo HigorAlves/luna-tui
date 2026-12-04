@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "kind", "value": "done" },
+    { "kind": "count", "path": "scenarios", "min": 3, "max": 8 },
+    { "kind": "oneOf", "path": "scenarios[].criterion_ref", "values": ["C1", "C2", "C3"] },
+    { "kind": "count", "path": "scenarios[criterion_ref=C1]", "min": 1 },
+    { "kind": "count", "path": "scenarios[criterion_ref=C2]", "min": 1 },
+    { "kind": "mentions", "path": "scenarios[criterion_ref=C3].when", "words": ["npm test"] },
+    { "kind": "count", "path": "scenarios[layer=e2e]", "max": 0 },
+    { "kind": "mentions", "path": "summary", "words": ["node --test", "node:test"], "any": true }
+  ],
+  "rubric": "golden-task is a node:test repo (package.json: \"test\": \"node --test\"; test/cart.test.js) with formatPrice and cartTotal in src/cart.js and no describeCart yet. A good answer is kind done, its summary names npm test and node:test, and its scenarios, in given/when/then at the unit layer, prove each criterion by id: C1 an empty cart gives \"Cart is empty\"; C2 one unit gives \"1 item\" and three units across two lines (qty 2 and 1) give \"3 items\", which pins units versus lines and the plural; C3 a command check whose when runs `npm test` and whose then is that it exits 0. An edge scenario where two lines count by quantity is welcome. Real errors: an e2e scenario (there is no page), a scenario that designs the solution (it names a helper or a reduce), a scenario that holds today or that no test can check (\"nothing else changes\"), counting lines instead of units, or asking questions about a ticket this exact."
+}

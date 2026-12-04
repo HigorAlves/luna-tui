@@ -14,12 +14,14 @@
     "@hardness/contracts": "workspace:*",
     "@hardness/domain": "workspace:*",
     "@hardness/machine": "workspace:*",
+    "picomatch": "4.0.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@hardness/typescript-config": "workspace:*",
     "@hardness/vitest-config": "workspace:*",
     "@types/node": "^26.6.5",
+    "@types/picomatch": "4.0.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"

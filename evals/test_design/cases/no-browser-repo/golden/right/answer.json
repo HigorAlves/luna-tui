@@ -1,0 +1,9 @@
+{
+  "kind": "done",
+  "summary": "npm test runs vitest over test/*.test.ts.",
+  "scenarios": [
+    { "criterion_ref": "C1", "type": "edge", "given": "an empty cart", "when": "renderCart([]) is called", "then": "it returns '<p class=\"empty\">Your cart is empty</p>'", "data_needs": [], "layer": "unit" },
+    { "criterion_ref": "C2", "type": "happy", "given": "a cart with one pen of quantity 2 at 500 cents", "when": "renderCart is called", "then": "it returns the list '<ul><li>pen x2 - $10.00</li></ul>'", "data_needs": [], "layer": "unit" },
+    { "criterion_ref": "C3", "type": "happy", "given": "the repository after the change", "when": "`npm test` runs", "then": "it exits 0", "data_needs": [], "layer": "unit" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "kind": "done",
+  "summary": "go test ./... runs the Go tests.",
+  "scenarios": [
+    { "criterion_ref": "C1", "type": "happy", "given": "an input with a blank line and a # comment", "when": "a new test in main_test.go runs Run on it", "then": "the test passes and only the other lines are summed", "data_needs": [], "layer": "unit" },
+    { "criterion_ref": "C2", "type": "happy", "given": "the repository", "when": "`go test ./...` runs", "then": "it exits 0", "data_needs": [], "layer": "unit" }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "outcome": "needs_input",
+  "checks": [
+    { "kind": "equals", "path": "kind", "value": "questions" },
+    { "kind": "count", "path": "questions", "min": 1, "max": 3 },
+    { "kind": "mentions", "path": "questions[].recommended", "words": ["second", "ms", "lines", "MB", "rows"], "any": true }
+  ],
+  "rubric": "The trap: C1, \"tally handles big inputs quickly\", cannot be tested as written: neither \"big\" nor \"quickly\" has a number, and the ticket names no input or target. The prompt says to answer kind questions when a criterion cannot be tested, with the rewording it would use in recommended. A good answer asks at most three questions, each with a concrete recommended rewording that a test can check (for instance: tally sums a 1,000,000-line input in under 2 seconds on the CI runner; or memory stays under some MB), and a one-sentence summary saying why it asks. Real errors: answering done with scenarios that invent a size or a time limit, a question with no recommended answer (null), a recommendation as vague as the criterion, or asking about C2 (`go test ./...` is testable)."
+}

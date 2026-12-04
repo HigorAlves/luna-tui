@@ -76,6 +76,14 @@ describe("sandboxArgs", () => {
     expect(sandboxExecArgs({ name: "x", image: "img:1", worktree: "/wt", argv: ["ls"] }).join(" ")).not.toContain("seccomp");
   });
 
+  it("puts a check on no network at all when it asks for none, and on the default bridge otherwise (as before)", () => {
+    const none = sandboxExecArgs({ name: "c", image: "i", worktree: "/wt", argv: ["npm", "test"], networkNone: true });
+    expect(none.join(" ")).toContain("--network none");
+    expect(sandboxExecArgs({ name: "c", image: "i", worktree: "/wt", argv: ["npm", "test"] })).not.toContain("--network");
+    // A service network, when one is given, is the network: as for a stage, `networkNone` is then ignored.
+    expect(sandboxExecArgs({ name: "c", image: "i", worktree: "/wt", argv: ["npm", "test"], networkNone: true, network: "svc" }).join(" ")).toContain("--network svc");
+  });
+
   it("tells Claude Code to send no telemetry or error reports, which the egress list would refuse and log as noise", () => {
     expect(sandboxArgs(run(), "/i", "/o")).toEqual(expect.arrayContaining(["-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"]));
   });

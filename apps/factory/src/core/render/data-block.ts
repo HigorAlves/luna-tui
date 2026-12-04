@@ -73,7 +73,7 @@ const block = [
   "context.questionnaire.name", "context.questionnaire.requester", "context.questionnaire.markdown", "context.questionnaire.policies", "context.questionnaire.bank",
   "context.split", "context.jira.classification", "context.jira.issue", "context.jira.description", "context.jira.comments", "context.intake", "context.comments", "context.labels", "context.ticket", "context.check", "context.propose", "context.factCandidates",
   "context.conversation.thread", "context.conversation.card", "context.conversation.evidence", "context.conversation.docs", "context.conversation.tone",
-  "context.eval.rubric", "context.eval.input", "context.eval.checks", "context.eval.answer",
+  "context.eval.rubric", "context.eval.input", "context.eval.checks", "context.eval.answer", "context.eval.repo",
 ];
 
 /** Every template variable, as the machine's own text, a foreign single line or a foreign block. */
@@ -230,6 +230,8 @@ export const CAPS: Readonly<Record<string, number>> = {
   "context.eval.answer": 120_000,
   "context.eval.checks": 120_000,
   "context.eval.rubric": 48_000,
+  // The diff a run left: the runner caps it near 30k characters; this is the backstop.
+  "context.eval.repo": 40_000,
 };
 export const capOf = (name: string): number => CAPS[name] ?? FIELD_CAP;
 

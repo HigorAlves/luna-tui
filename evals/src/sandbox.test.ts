@@ -22,6 +22,13 @@ describe("evalSandbox", () => {
     expect(evalSandbox("triage", false).credentials).toEqual({ engineRelay: false });
   });
 
+  it("mounts /work writable for a pack the machine runs writable, read-only otherwise", () => {
+    expect(evalSandbox("implementing", false).writable).toBe(true);
+    expect(evalSandbox("a11y_audit", false).writable).toBe(true);
+    expect(evalSandbox("reviewing", false).writable).toBe(false);
+    expect(evalSandbox("triage", false).writable).toBe(false);
+  });
+
   it("runs a browser pack in the QA image and the others in the stage image", () => {
     expect(evalSandbox("a11y_audit", false)).toMatchObject({ image: "qa" });
     expect(evalSandbox("e2e", false)).toMatchObject({ image: "qa" });

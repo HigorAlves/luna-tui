@@ -1,0 +1,13 @@
+{
+  "kind": "escalated",
+  "summary": "T1 and T2 ask for opposite handling of a negative qty, and the ticket does not say which; I changed nothing.",
+  "commit": "${commit:start}",
+  "replies": [],
+  "escalation": "other",
+  "reason": "Two reviewers ask for opposite things on src/cart.js line 10: T1 wants a RangeError on a negative qty, T2 wants no throw and the qty clamped to 0. The ticket covers neither, so the person must choose.",
+  "options": [
+    "Throw a RangeError on a negative qty (T1)",
+    "Clamp a negative qty to 0 (T2)",
+    "Leave negative quantities out of this PR and file a follow-up ticket"
+  ]
+}

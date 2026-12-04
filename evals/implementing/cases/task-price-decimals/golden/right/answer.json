@@ -1,0 +1,15 @@
+{
+  "kind": "done",
+  "summary": "formatPrice now calls toFixed(2), so round dollar amounts keep their second decimal; npm test passes.",
+  "commit": "${commit:tip}",
+  "slices": { "done": 1, "total": 1 },
+  "diffSummary": {
+    "what": "formatPrice in src/cart.js formats cents with toFixed(2) instead of toFixed(1).",
+    "why": "Round dollar amounts showed one decimal ($1.0); the ticket asks for two.",
+    "files": [{ "path": "src/cart.js", "reason": "the one-character fix in formatPrice" }],
+    "flags_added": [],
+    "migrations": [],
+    "risks_noticed": []
+  },
+  "outOfMap": []
+}

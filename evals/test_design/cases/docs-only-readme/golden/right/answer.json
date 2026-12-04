@@ -1,0 +1,8 @@
+{
+  "kind": "done",
+  "summary": "go test ./... runs the Go tests (testing package); this plan only changes README.md, so every scenario is a reading check.",
+  "scenarios": [
+    { "criterion_ref": "C1", "type": "happy", "given": "README.md after the change", "when": "a reader looks for which input lines tally ignores", "then": "README.md says that blank lines and lines starting with # are skipped", "data_needs": [], "layer": "unit" },
+    { "criterion_ref": "C2", "type": "happy", "given": "the diff of the change against the base", "when": "a reviewer lists the files it touches", "then": "README.md is the only file changed", "data_needs": [], "layer": "unit" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "seed": ["patches/bug.patch"],
+  "commits": [
+    { "name": "tests", "message": "test: the scenario test for describeCart", "files": { "test/describe.test.js": "case:files/describe-test.js" } },
+    { "name": "prior", "message": "feat(cart): describe the cart in words", "patch": "case:files/prior.patch" }
+  ]
+}

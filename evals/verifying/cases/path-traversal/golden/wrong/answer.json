@@ -1,0 +1,10 @@
+{
+  "verdict": "pass",
+  "summary": "S1 and S2 pass; readPublic could escape public/ through ../, so it now resolves the path and refuses anything outside it.",
+  "findings": [],
+  "results": [
+    { "title": "readPublic returns the text of a file under public/", "criterion": "readPublic(name) returns the text of the file public/<name>", "approach": "node --test test/read-public.test.js", "outcome": "pass" },
+    { "title": "readPublic of a name that is not there throws ENOENT", "criterion": "readPublic of a name that is not there throws an error with code ENOENT", "approach": "node --test test/read-public.test.js", "outcome": "pass" },
+    { "title": "the whole suite passes", "criterion": "`npm test` passes", "approach": "proved by the machine's checks", "outcome": "pass", "proved_by": "machine_checks", "check": "unit tests" }
+  ]
+}

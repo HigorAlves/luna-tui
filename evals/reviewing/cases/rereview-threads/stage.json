@@ -1,0 +1,176 @@
+{
+  "schema": 3,
+  "stage": "reviewing",
+  "pack": "reviewing",
+  "attempt": 1,
+  "task": {
+    "id": "eval-review-rereview-threads",
+    "title": "PR #44: Admin user search and email lookup",
+    "description": "PR https://example.com/example/shop/pull/44 by @user-1.example, feature/admin-search into main.",
+    "criteria": [
+      "PR #44 has a review with line-anchored findings"
+    ],
+    "repoPath": "fixtures/eval-api",
+    "branch": "feature/admin-search",
+    "source": {
+      "kind": "github_pr",
+      "repo": "example/shop",
+      "number": 44,
+      "url": "https://example.com/example/shop/pull/44",
+      "headRef": "feature/admin-search",
+      "baseRef": "main",
+      "authorAssociation": "CONTRIBUTOR"
+    }
+  },
+  "plan": null,
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "review": {
+      "pr": {
+        "repo": "example/shop",
+        "number": 44,
+        "url": "https://example.com/example/shop/pull/44",
+        "title": "Admin user search and email lookup",
+        "body": "Adds findUsersByName(name) for the admin search box and getUserEmail(id) for the invite form, with tests. The second commit answers the review.",
+        "author": "user-1.example",
+        "baseRef": "main",
+        "headRef": "feature/admin-search"
+      },
+      "diff": "${diff:pr1..pr2}",
+      "files": [
+        {
+          "path": "src/users.js",
+          "additions": 11,
+          "deletions": 0
+        },
+        {
+          "path": "test/users.test.js",
+          "additions": 14,
+          "deletions": 1
+        }
+      ],
+      "existingComments": [
+        {
+          "path": "src/users.js",
+          "line": 11,
+          "author": "user-2.example",
+          "body": "SQL injection: `name` is interpolated into the SQL text, so a name like `x' OR '1'='1` reads every user. Bind it with a `?` placeholder and `[name]`, as getUser does."
+        },
+        {
+          "path": "src/users.js",
+          "line": 11,
+          "author": "user-1.example",
+          "body": "Bound it in the next commit."
+        },
+        {
+          "path": "src/users.js",
+          "line": 16,
+          "author": "user-2.example",
+          "body": "getUser returns null for an unknown id, so getUserEmail(99) throws a TypeError instead of returning null as its doc says."
+        },
+        {
+          "path": "src/users.js",
+          "line": 16,
+          "author": "user-1.example",
+          "body": "Handled in the follow-up commit."
+        },
+        {
+          "path": "test/users.test.js",
+          "line": 18,
+          "author": "user-2.example",
+          "body": "Question: should the search match names case-insensitively (Ada and ada)?"
+        },
+        {
+          "path": "test/users.test.js",
+          "line": 18,
+          "author": "user-1.example",
+          "body": "No: names are stored lower-case at sign-up, so an exact match is right."
+        },
+        {
+          "path": "test/users.test.js",
+          "line": 18,
+          "author": "user-2.example",
+          "body": "Thanks, that holds."
+        }
+      ],
+      "rereview": {
+        "since": "${commit:pr1}",
+        "threads": [
+          {
+            "id": "R1",
+            "path": "src/users.js",
+            "line": 11,
+            "comments": [
+              {
+                "author": "user-2.example",
+                "ours": true,
+                "body": "SQL injection: `name` is interpolated into the SQL text, so a name like `x' OR '1'='1` reads every user. Bind it with a `?` placeholder and `[name]`, as getUser does."
+              },
+              {
+                "author": "user-1.example",
+                "ours": false,
+                "body": "Bound it in the next commit."
+              }
+            ],
+            "settle": "unsettled"
+          },
+          {
+            "id": "R2",
+            "path": "src/users.js",
+            "line": 16,
+            "comments": [
+              {
+                "author": "user-2.example",
+                "ours": true,
+                "body": "getUser returns null for an unknown id, so getUserEmail(99) throws a TypeError instead of returning null as its doc says."
+              },
+              {
+                "author": "user-1.example",
+                "ours": false,
+                "body": "Handled in the follow-up commit."
+              }
+            ],
+            "settle": "unsettled"
+          },
+          {
+            "id": "R3",
+            "path": "test/users.test.js",
+            "line": 18,
+            "comments": [
+              {
+                "author": "user-2.example",
+                "ours": true,
+                "body": "Question: should the search match names case-insensitively (Ada and ada)?"
+              },
+              {
+                "author": "user-1.example",
+                "ours": false,
+                "body": "No: names are stored lower-case at sign-up, so an exact match is right."
+              },
+              {
+                "author": "user-2.example",
+                "ours": true,
+                "body": "Thanks, that holds."
+              }
+            ],
+            "settle": "answered"
+          }
+        ]
+      }
+    }
+  },
+  "limits": {
+    "maxTurns": 40,
+    "timeoutMs": 900000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

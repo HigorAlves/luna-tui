@@ -1,14 +1,14 @@
 import { PACKS, PACK_LIMITS, StageInput } from "@hardness/contracts";
 import { contextSchema } from "@hardness/machine/decisions";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { readingProblems } from "./preflight.ts";
 import { TOKEN_SHAPE } from "./scrub.ts";
-import { baselinePath, caseInput, datasetCases, engineSlug, judgeInput, loadCases, mcpServersOf, parseEffort, parseTrials, prepareWorktree, verdictOf } from "./cases.ts";
+import { baselinePath, caseInput, datasetCases, diffsAsked, engineSlug, judgeInput, loadCases, mcpServersOf, mountsOf, parseEffort, parseTrials, prepareWorktree, resolveCase, verdictOf } from "./cases.ts";
 
 /** Every `@host` whose host is not a reserved one: `.example`, `example.com|org|net` or `.invalid`. */
 const unsafeAddresses = (text: string): string[] => [...text.matchAll(/@([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)].map((m) => m[1]!).filter((host) => !/(?:^|\.)example(?:\.(?:com|org|net))?$|\.invalid$|^example$/i.test(host));
@@ -61,6 +61,58 @@ describe("loadCases", () => {
   });
 });
 
+describe("a case with a repository (repo.json, placeholders, repository checks)", () => {
+  const implementing = (over: Record<string, unknown> = {}) => ({ ...input(), stage: "implementing", pack: "implementing", ...over });
+  const write = (files: Record<string, unknown>) => caseDir(files);
+
+  it("parses the placeholders against dummies, keeps the raw files, and resolves them once the shas are known", () => {
+    const evals = write({
+      "implementing/cases/a/stage.json": implementing({ context: { projectContext: null, baseCommit: "${commit:seed}" }, task: { ...input().task, description: "see ${short:tests} and ${diff:seed..tests}" } }),
+      "implementing/cases/a/expect.json": { schema: 1, rubric: "r", checks: [{ kind: "unchanged", paths: ["test/**"], since: "tests" }] },
+      "implementing/cases/a/repo.json": { schema: 1, seed: ["patches/bug.patch"], commits: [{ name: "tests", message: "t", files: { "test/x.test.js": "case:files/x.test.js" } }] },
+    });
+    const [c] = loadCases(evals, "implementing");
+    expect(c!.input.context.baseCommit).toBe("0".repeat(40));
+    expect(c!.repo?.commits.map((k) => k.name)).toEqual(["tests"]);
+    expect(diffsAsked(c!)).toEqual([{ from: "seed", to: "tests" }]);
+    const resolved = resolveCase(c!, { commits: { seed: "a".repeat(40), start: "b".repeat(40), tests: "b".repeat(40) }, diffs: { "seed..tests": "+x" } });
+    expect(resolved.input.context.baseCommit).toBe("a".repeat(40));
+    expect(resolved.input.task.description).toBe("see bbbbbbb and +x");
+  });
+
+  it("refuses an unknown commit, in a placeholder or a check's ref", () => {
+    const evals = write({ "implementing/cases/a/stage.json": implementing({ context: { projectContext: null, baseCommit: "${commit:nope}" } }), "implementing/cases/a/expect.json": { schema: 1, rubric: "r", checks: [{ kind: "changed", from: "tests" }] } });
+    expect(() => loadCases(evals, "implementing")).toThrow(/no commit named nope.*a changed check names the commit tests/);
+  });
+
+  it("refuses repository checks, repo.json or placeholders on a case with no fixture", () => {
+    const evals = write({ "implementing/cases/a/stage.json": implementing({ task: { ...input().task, repoPath: "" } }), "implementing/cases/a/expect.json": { schema: 1, rubric: "r", checks: [{ kind: "clean" }] } });
+    expect(() => loadCases(evals, "implementing")).toThrow(/need a fixture repoPath/);
+  });
+
+  it("refuses a run check with no command on a fixture with no tickets.json test, and commits checks on a checkout pack", () => {
+    const noTickets = write({ "implementing/cases/a/stage.json": implementing({ task: { ...input().task, repoPath: "fixtures/eval-none" } }), "implementing/cases/a/expect.json": { schema: 1, rubric: "r", checks: [{ kind: "run" }] } });
+    expect(() => loadCases(noTickets, "implementing")).toThrow(/needs fixtures\/eval-none\/.golden\/tickets.json/);
+    const setup = write({ "setup/cases/a/stage.json": { ...input(), stage: "setup", pack: "setup" }, "setup/cases/a/expect.json": { schema: 1, rubric: "r", checks: [{ kind: "commits", max: 0 }] } });
+    expect(() => loadCases(setup, "setup")).toThrow(/read-only checkout/);
+  });
+
+  it("refuses a mounts/ folder that reaches golden/, and never mounts golden/ itself", () => {
+    const evals = write({ "implementing/cases/a/stage.json": implementing(), "implementing/cases/a/expect.json": { schema: 1, rubric: "r" }, "implementing/cases/a/golden/right/answer.json": {} });
+    const where = join(evals, "implementing/cases/a");
+    mkdirSync(join(where, "mounts"), { recursive: true });
+    mkdirSync(join(where, "mounts", "evidence"));
+    expect(mountsOf(join(where, "mounts")).map((m) => m.container)).toEqual(["/evidence"]);
+    expect(loadCases(evals, "implementing")).toHaveLength(1);
+    // A link inside mounts/ is never a mount (mountsOf takes folders only); mounts/ itself pointing at the case folder would mount golden/: refused.
+    symlinkSync(join(where, "golden"), join(where, "mounts", "peek"));
+    expect(mountsOf(join(where, "mounts")).map((m) => m.container)).toEqual(["/evidence"]);
+    const other = write({ "implementing/cases/b/stage.json": implementing(), "implementing/cases/b/expect.json": { schema: 1, rubric: "r" }, "implementing/cases/b/golden/right/answer.json": {} });
+    symlinkSync(join(other, "implementing/cases/b"), join(other, "implementing/cases/b/mounts"));
+    expect(() => loadCases(other, "implementing")).toThrow(/mounts\/ reaches golden\//);
+  });
+});
+
 describe("prepareWorktree", () => {
   it("copies the fixture into a fresh git repo on the task's branch, without .golden", () => {
     const runDir = mkdtempSync(join(tmpdir(), "evals-work-"));
@@ -85,6 +137,19 @@ describe("the runs' inputs", () => {
     expect(run).toMatchObject({ engine: "codex:sol", limits: { maxTurns: PACK_LIMITS.triage.maxTurns, timeoutMs: PACK_LIMITS.triage.timeoutMs }, task: { repoPath: "fixtures/golden-task" } });
   });
 
+  it("scales the limits as the machine does (limitsFor): implementing by its slices, verifying by its scenarios, reviewing by its files", () => {
+    const base = input();
+    const slices = Array.from({ length: 3 }, (_, i) => ({ title: `s${i}`, est_loc: 10, touchpoints: ["a.js"], acceptance: "x" }));
+    const plan = { brief: "b", criteria: ["c"], assumptions: [], slices, map: [], risk: "low" };
+    const implementing = caseInput({ ...base, pack: "implementing", stage: "implementing", plan } as never, "claude:sonnet");
+    expect(implementing.limits.maxTurns).toBe(PACK_LIMITS.implementing.maxTurns * 3);
+    const cases = Array.from({ length: 25 }, (_, i) => ({ id: `S${i}`, title: `t${i}`, given: "g", when: "w", then: "t", layer: "unit" }));
+    const verifying = caseInput({ ...base, pack: "verifying", stage: "verifying", context: { projectContext: null, testCases: cases } } as never, "claude:opus");
+    expect(verifying.limits.maxTurns).toBe(PACK_LIMITS.verifying.maxTurns * 3);
+    // One slice is the pack's own cap, as before.
+    expect(caseInput({ ...base, pack: "implementing", stage: "implementing", plan: { ...plan, slices: slices.slice(0, 1) } } as never, "claude:sonnet").limits).toEqual({ maxTurns: PACK_LIMITS.implementing.maxTurns, timeoutMs: PACK_LIMITS.implementing.timeoutMs });
+  });
+
   it("adds an effort to the run only when one is given", () => {
     expect(caseInput(input(), "codex:sol")).not.toHaveProperty("effort");
     expect(caseInput(input(), "codex:sol", "high")).toMatchObject({ effort: "high" });
@@ -105,6 +170,8 @@ describe("the runs' inputs", () => {
     expect(JSON.parse(judged.context.eval!.input)).toMatchObject({ task: { title: "Cart totals" }, plan: null });
     // Each check with its result: the judge reads that the runner's verdict is final, and does not grade a check again.
     expect(JSON.parse(judged.context.eval!.checks)).toEqual([{ check: "kind = brief", pass: false, detail: "found plan" }]);
+    expect(judged.context.eval).not.toHaveProperty("repo");
+    expect(judgeInput(evalCase, {}, "claude:opus", [], "M\tsrc/cart.js").context.eval!.repo).toBe("M\tsrc/cart.js");
   });
 
   it("reads the judge's verdict, or why it is unusable", () => {
@@ -142,6 +209,22 @@ describe("cases from a dataset", () => {
   });
 });
 
+/** The text files of a case folder that a scrub reads: repo.json, and everything under files/ and golden/. */
+function caseFiles(dir: string): string[] {
+  const found: string[] = existsSync(join(dir, "repo.json")) ? [join(dir, "repo.json")] : [];
+  const walk = (at: string) => {
+    if (!existsSync(at)) return;
+    for (const name of readdirSync(at)) {
+      const path = join(at, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (!/\.(png|jpe?g|gif|webp)$/i.test(name)) found.push(path);
+    }
+  };
+  walk(join(dir, "files"));
+  walk(join(dir, "golden"));
+  return found;
+}
+
 describe("the case gate", () => {
   it("refuses a host that is not reserved, and accepts the reserved ones", () => {
     expect(unsafeAddresses("a@acme.dev b@corp.internal c@mail.example d@example.org e@x.invalid")).toEqual(["acme.dev", "corp.internal"]);
@@ -152,9 +235,12 @@ describe("the seed cases", () => {
   const EVALS = resolve(import.meta.dirname, "..");
   const packs = readdirSync(EVALS, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(EVALS, d.name, "cases"))).map((d) => d.name);
 
+  /** Packs whose cases are being written now, each with the case count it has until the case author finishes it (the stage-evals plan). Only shrinks. */
+  const BEING_WRITTEN: Record<string, number> = {};
+
   it("cover triage, slack_triage and triage_signals, three cases each at least", () => {
     expect(packs.sort()).toEqual(expect.arrayContaining(["triage_signals", "slack_triage", "triage"]));
-    for (const pack of packs) expect(loadCases(EVALS, pack as "triage").length).toBeGreaterThanOrEqual(3);
+    for (const pack of packs) expect(loadCases(EVALS, pack as "triage").length, pack).toBeGreaterThanOrEqual(BEING_WRITTEN[pack] ?? 3);
   });
 
   it.each(packs)("%s: every case loads, names a fixture that exists, and carries no token or real address", (pack) => {
@@ -164,6 +250,13 @@ describe("the seed cases", () => {
       const text = JSON.stringify(evalCase);
       expect(text, evalCase.id).not.toMatch(TOKEN_SHAPE);
       expect(unsafeAddresses(text), evalCase.id).toEqual([]);
+      // The case's own files too: repo.json, files/ (the patches and tests it adds) and golden/ (its legs).
+      for (const file of caseFiles(evalCase.caseDir!)) {
+        const body = readFileSync(file, "utf8");
+        expect(body, file).not.toMatch(TOKEN_SHAPE);
+        expect(unsafeAddresses(body), file).toEqual([]);
+      }
+      if (evalCase.mountsDir) for (const mount of mountsOf(evalCase.mountsDir)) expect(mount.host.split(/[\\/]/), `${evalCase.id}: golden/ is never mounted`).not.toContain("golden");
     }
   });
 

@@ -1,0 +1,93 @@
+{
+  "schema": 3,
+  "stage": "test_design",
+  "pack": "test_design",
+  "attempt": 1,
+  "task": {
+    "id": "eval-untestable-criterion",
+    "title": "tally is slow on big inputs",
+    "description": "Someone ran tally on a big export and it felt slow. Make sure tally handles big inputs quickly.",
+    "criteria": [
+      "tally handles big inputs quickly",
+      "`go test ./...` passes"
+    ],
+    "repoPath": "fixtures/golden-cli",
+    "branch": "task/eval-untestable-criterion",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "bug",
+      "goal": "tally stays fast on big inputs.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "tally handles big inputs quickly",
+      "`go test ./...` passes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "plan": {
+      "record": {
+        "source": "eval",
+        "kind": "bug",
+        "goal": "tally stays fast on big inputs.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "backend"
+      },
+      "brief": "",
+      "criteria": [
+        "tally handles big inputs quickly",
+        "`go test ./...` passes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "tally handles big inputs quickly"
+        },
+        {
+          "id": "C2",
+          "text": "`go test ./...` passes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1
+    }
+  },
+  "limits": {
+    "maxTurns": 40,
+    "timeoutMs": 900000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

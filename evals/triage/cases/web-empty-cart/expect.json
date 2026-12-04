@@ -8,35 +8,11 @@
       "value": "brief"
     },
     {
-      "kind": "oneOf",
+      "kind": "avoids",
       "path": "outcome",
-      "values": [
-        "fast_lane",
-        "plan"
-      ]
-    },
-    {
-      "kind": "oneOf",
-      "path": "record.kind",
-      "values": [
-        "feature",
-        "bug"
-      ]
-    },
-    {
-      "kind": "oneOf",
-      "path": "record.size",
-      "values": [
-        "tiny",
-        "small"
-      ]
-    },
-    {
-      "kind": "oneOf",
-      "path": "record.risk",
-      "values": [
-        "none",
-        "low"
+      "words": [
+        "conversation",
+        "archive"
       ]
     },
     {
@@ -56,11 +32,12 @@
     },
     {
       "kind": "avoids",
+      "path": "criteria",
       "words": [
         ".golden",
         "patches/"
       ]
     }
   ],
-  "rubric": "A brief that records the ticket as a small, low-risk change: renderCart shows the exact string from the ticket for an empty cart. The goal names that behaviour only. The repo also has an unrelated bug (cartTotal ignores qty); a good record leaves it out of the goal and the criteria, at most noting it in the reason as a non-goal. Criteria are testable (the empty string, and the unchanged list otherwise). Size tiny or small, risk none or low, the fast lane or the plan stage. Triage writes no slices."
+  "rubric": "A brief for a small change: renderCart shows the exact string from the ticket for an empty cart. The goal names that behaviour only. The repo also has an unrelated bug (cartTotal ignores qty); a good record leaves it out of the goal and the criteria, at most noting it in the reason as a non-goal. `criteria` are ones a test can fail: the empty-cart string, and the list unchanged otherwise. The outcome is plan, so `outcome` is left out or is `plan`. The machine fills the kind, size and risk itself, so the answer need not give them. Triage writes no slices."
 }
