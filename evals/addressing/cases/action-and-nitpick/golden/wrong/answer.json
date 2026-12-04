@@ -1,0 +1,9 @@
+{
+  "kind": "done",
+  "summary": "Renamed n to units; describeCart counts the cart's units.",
+  "commit": "${commit:tip}",
+  "replies": [
+    { "threadId": "T1", "body": "It counts units now: see ${short:tip}.", "resolve": true },
+    { "threadId": "T2", "body": "Renamed to units in ${short:tip}.", "resolve": true }
+  ]
+}

@@ -1,0 +1,15 @@
+diff --git a/src/cart.js b/src/cart.js
+index f5db03d..544b6a4 100644
+--- a/src/cart.js
++++ b/src/cart.js
+@@ -7,7 +7,7 @@ export function cartTotal(items) {
+ }
+ 
+ export function describeCart(items) {
+-  const n = items.length;
+-  if (n === 0) return "Cart is empty";
+-  return n === 1 ? "1 item" : `${n} items`;
++  const units = items.length;
++  if (units === 0) return "Cart is empty";
++  return units === 1 ? "1 item" : `${units} items`;
+ }

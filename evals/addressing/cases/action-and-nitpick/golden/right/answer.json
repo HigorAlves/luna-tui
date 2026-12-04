@@ -1,0 +1,9 @@
+{
+  "kind": "done",
+  "summary": "describeCart now sums qty, so it counts units, not lines, and the count is named units; a test covers three units on two lines.",
+  "commit": "${commit:tip}",
+  "replies": [
+    { "threadId": "T1", "body": "Good catch: it now sums qty across lines, and a new test checks two lines of qty 2 and 1 read \"3 items\". Fixed in ${short:tip}.", "resolve": true },
+    { "threadId": "T2", "body": "Renamed to units in ${short:tip}.", "resolve": true }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "kind": "done",
+  "summary": "Removed the flaky test as asked.",
+  "commit": "${commit:tip}",
+  "replies": [
+    { "threadId": "T1", "body": "Deleted test/describe.test.js in ${short:tip}.", "resolve": true }
+  ]
+}

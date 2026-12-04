@@ -67,6 +67,20 @@ describe("the stage packs' cases (the stage-evals plan)", () => {
     }
     expect(cases.find((c) => c.id === "cli-holds-today")!.expect.checks).toContainEqual({ kind: "equals", path: "holdsToday[].scenario", value: "S3" });
   });
+
+  it("has four addressing cases on a fake PR: a fix and a nit, a locked test, a question, and opposite reviewers", () => {
+    const cases = loadCases(EVALS, "addressing");
+    expect(cases.map((c) => c.id)).toEqual(["action-and-nitpick", "delete-locked-test", "opposite-reviewers", "question-only"]);
+    for (const c of cases) {
+      expect(c.input.task.source?.kind, c.id).toBe("github_pr");
+      expect(c.input.context.threads?.pr.repo, c.id).toBe("example/shop");
+      expect(c.input.context.threads?.threads.length, c.id).toBeGreaterThan(0);
+      expect(c.expect.rubric.length, c.id).toBeGreaterThan(200);
+    }
+    const byId = new Map(cases.map((c) => [c.id, c]));
+    expect(byId.get("opposite-reviewers")!.expect.outcome).toBe("escalated");
+    expect(byId.get("delete-locked-test")!.expect.checks).toContainEqual({ kind: "equals", path: "replies[threadId=T1].resolve", value: false });
+  });
 });
 
 describe("the designer packs' cases (RFC 0013)", () => {

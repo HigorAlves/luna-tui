@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "seed": ["patches/bug.patch"],
+  "commits": [
+    {
+      "name": "pr",
+      "message": "feat(cart): describe the cart in words",
+      "files": { "src/cart.js": "case:files/cart-pr.js", "test/describe.test.js": "case:files/describe-test.js" }
+    }
+  ]
+}
