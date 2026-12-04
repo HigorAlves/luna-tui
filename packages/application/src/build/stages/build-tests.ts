@@ -31,8 +31,8 @@ export interface TestsDiff {
 export interface BuildTestsDeps {
   /** The implementer, handed the tests the step made (by scenario). */
   implement: (context: StageContext, extra: { scenarioTests?: { scenario: string; file: string }[]; /** Source files that hold Rust's inline tests, which the implementer may change. */ inlineTests?: string[]; sweepFailures?: { name: string; tail: string }[]; scopeBase?: string; /** Every path of the tests commit: none may change without a person. */ testsFiles?: string[] }) => Promise<StageResult>;
-  /** The test writer, as a sub-run; a second round carries what the first left out as `plan.review`. */
-  runWriter: (context: StageContext, extra: { plan?: PlanContext }) => Promise<StageResult>;
+  /** The test writer, as a sub-run; a second round carries what the first left out as `plan.review`. `noTestScenarios` are the scenarios the machine asks no test for: the writer is not shown them. */
+  runWriter: (context: StageContext, extra: { plan?: PlanContext; noTestScenarios?: string[] }) => Promise<StageResult>;
   /** The red_check decision for one scenario's test; `skipped` when it did not answer in time (it never blocks). `problems` are what a confident no said is wrong. */
   judgeRed: (check: CheckContext, repoPath: string | null, waive?: readonly string[]) => Promise<{ verdict: string; problems: string[] }>;
   /** The source of the scenario's tagged test, read from the worktree, capped; null when it cannot be read. The judge reads it beside the writer's report. */
@@ -233,7 +233,8 @@ export function buildTestsStep(deps: BuildTestsDeps): StageRunner {
     for (;;) {
       const round = await budgeted();
       if (!round) return { ...spentResult(), ...(writerUsage ? { usage: writerUsage } : {}) };
-      const written = await deps.runWriter(round, review ? { plan: reviewContext(review) } : {});
+      const noTest = [...commandChecks, ...browserChecks];
+      const written = await deps.runWriter(round, { ...(review ? { plan: reviewContext(review) } : {}), ...(noTest.length ? { noTestScenarios: noTest } : {}) });
       writerUsage = addUsage(writerUsage, written.usage);
       if (written.outcome !== "pass") return withUsage(written, writerUsage);
       const where = written.workspace?.worktreePath ?? worktree;

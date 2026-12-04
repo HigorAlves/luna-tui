@@ -207,6 +207,15 @@ describe("a scenario that only runs one of the repo's commands", () => {
     expect(result.detail).toMatchObject({ testsStep: { status: "committed", commandChecks: ["S13"] } });
   });
 
+  it("does not show the writer the scenarios it asks no test for: the command check and the browser scenario", async () => {
+    const extras: Array<{ noTestScenarios?: string[] }> = [];
+    const f = fakes([tagged("S1")], { repoCommands: async () => ["pnpm board:test"] }, [{ S1: "FAIL: no part marker" }]);
+    const writer = f.deps.runWriter;
+    f.deps.runWriter = async (c, extra) => (extras.push(extra), writer(c, extra));
+    await buildTestsStep(f.deps)(context([withCheck]));
+    expect(extras[0]).toMatchObject({ noTestScenarios: ["S13"] });
+  });
+
   it("still asks for a test when the repo has no such command", async () => {
     const f = fakes([tagged("S1")], { repoCommands: async () => [] }, [{ S1: "FAIL" }]);
     const result = await buildTestsStep(f.deps)(context([withCheck]));

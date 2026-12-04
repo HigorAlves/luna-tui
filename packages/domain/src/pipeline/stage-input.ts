@@ -284,6 +284,8 @@ export function buildStageInput(opts: {
   budgetMinutes?: number;
   /** For implementing: the tests Build's tests step wrote, one entry per scenario. */
   scenarioTests?: { scenario: string; file: string }[];
+  /** build_tests: the scenario ids the machine asks no test for (a command check, a browser scenario); they are left out of the writer's list. */
+  noTestScenarios?: string[];
   /** implementing: locked test files a person approved changing. */
   unlockedTests?: string[];
   /** verifying: the tests commit the machine made, and its files. */
@@ -399,7 +401,7 @@ export function buildStageInput(opts: {
           : pack === "video_script" || pack === "video_fix" || pack === "recording" || ((pack === "implementing" || pack === "ui_design") && !opts.holdoutCases)
           ? approvedCases(approvals)
           : pack === "build_tests"
-            ? approvedScenarios(approvals)
+            ? approvedScenarios(approvals).filter((s) => !s.id || !(opts.noTestScenarios ?? []).includes(s.id))
             : [],
       ...((pack === "implementing" || pack === "ui_design") && opts.scenarioTests?.length ? { scenarioTests: opts.scenarioTests } : {}),
       ...(pack === "implementing" && opts.sweepFailures?.length ? { sweepFailures: opts.sweepFailures.slice(0, SWEEP_FAILURES_MAX).map((f) => ({ name: safe(f.name).slice(0, 60), tail: safe(f.tail.slice(-SWEEP_TAIL_CAP)).slice(-SWEEP_TAIL_CAP) })) } : {}),
