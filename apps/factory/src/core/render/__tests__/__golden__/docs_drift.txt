@@ -8,7 +8,9 @@ The worktree is `/work`, on the head branch `task/t1-fix` of the change. Read th
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 ### Repository
 (none)

@@ -500,7 +500,7 @@ describe("planStage", () => {
     await run(context());
     const rounds = calls.filter((c) => c.pack === "test_design");
     expect(rounds).toHaveLength(2);
-    expect(rounds[1]!.plan).toEqual({ record, brief: "", criteria: ["no panic", "stays selected"], assumptions: [], slices: [], cases: [{ title: "case 0", criterion: "no panic", approach: "run it" }], gaps: ["stays selected"], coverage_notes: ["C2 has no scenario: stays selected"], round: 2 });
+    expect(rounds[1]!.plan).toEqual({ record, brief: "", criteria: ["no panic", "stays selected"], assumptions: [], slices: [], cases: [{ title: "case 0", criterion: "no panic", approach: "run it" }], coverage_notes: ["C2 has no scenario: stays selected"], round: 2 });
     const fast = setup({}, withGraph);
     await fast.run(context({ task: fastTask }));
     expect(fast.calls.find((c) => c.pack === "test_design_fast")!.plan).toEqual({ record: fastTask.record, brief: "", criteria: ["no panic", "stays selected"], assumptions: [], slices: [], round: 1 });
@@ -528,11 +528,31 @@ describe("planStage", () => {
     expect(decided.filter((d) => d.pack === "risk_score")).toHaveLength(1);
   });
 
+  it("tells the test designer that the repository has no browser checks when it can get no browser run, and nothing otherwise (FT-001)", async () => {
+    const asked: Array<string | null> = [];
+    const none = setup({}, { browserChecks: async (repo) => (asked.push(repo), false) });
+    await none.run(context());
+    expect(none.calls.find((c) => c.pack === "test_design")!.plan).toMatchObject({ browser: "none" });
+    expect(asked).toHaveLength(1);
+    const web = setup({}, { browserChecks: async () => true });
+    await web.run(context());
+    expect(web.calls.find((c) => c.pack === "test_design")!.plan).not.toHaveProperty("browser");
+    // A check that fails says nothing: the designer is not told to drop e2e on a guess.
+    const broken = setup({}, { browserChecks: async () => Promise.reject(new Error("unreadable")) });
+    await broken.run(context());
+    expect(broken.calls.find((c) => c.pack === "test_design")!.plan).not.toHaveProperty("browser");
+    const absent = setup();
+    await absent.run(context());
+    expect(absent.calls.find((c) => c.pack === "test_design")!.plan).not.toHaveProperty("browser");
+  });
+
   it("re-runs the test designer with the criteria no case names, until they are all covered", async () => {
     const { run, calls, decided } = setup({ test_design: [cased("no panic"), cased("no panic", "stays selected")] });
     const result = await run(context());
     expect(calls.map((c) => [c.pack, c.runId])).toEqual([["plan", "r1-plan"], ["test_design", "r1-tests-1"], ["test_design", "r1-tests-2"]]);
-    expect(calls[2]!.plan).toMatchObject({ gaps: ["stays selected"], round: 2, cases: [{ criterion: "no panic" }] });
+    // The open criterion reaches the designer once, with its id, in the coverage notes (FT-013): no second list without ids.
+    expect(calls[2]!.plan).toMatchObject({ round: 2, cases: [{ criterion: "no panic" }], coverage_notes: [expect.stringMatching(/^C2 has no scenario: stays selected/)] });
+    expect(calls[2]!.plan).not.toHaveProperty("gaps");
     expect(decided.filter((d) => d.pack === "coverage_check")).toHaveLength(2);
     // coverage_check is told no gap: it reads the criteria and the scenarios and the machine counts the rest.
     expect(decided.find((d) => d.pack === "coverage_check")!.plan).toMatchObject({ criteria: ["no panic", "stays selected"], cases: [{ criterion: "no panic" }] });

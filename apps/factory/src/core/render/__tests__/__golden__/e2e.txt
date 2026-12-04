@@ -17,7 +17,9 @@ Drive each approved scenario against the running app. Write the QA files to `/ou
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 ### Scenarios
 Drive these approved scenarios and no other. Each one is a given, when and then that the plan was approved on.

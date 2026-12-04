@@ -1024,6 +1024,8 @@ export const TaskClassification = z.object({
   recordId: z.string().optional(),
   /** Every question's answer with its own confidence. */
   signals: z.record(z.string(), z.object({ answer: z.union([z.string(), z.number(), z.boolean(), z.null()]), confidence: z.number().min(0).max(1) })).optional(),
+  /** The signal names the machine flagged for this run, after the repo's policy (FI-003). Set only on the triage agent's input; never saved. */
+  flagged: z.array(z.string().max(40)).max(20).optional(),
 });
 export type TaskClassification = z.infer<typeof TaskClassification>;
 
@@ -1212,6 +1214,9 @@ export type OnlyTests = z.infer<typeof OnlyTests>;
 export const PlanContext = z.object({
   /** The machine's fact that every file the plan touches is documentation (or a test): the test designer writes reading checks, no test. */
   docsOnly: z.boolean().optional(),
+  /** The machine's fact that the repository never gets a browser run (luna.yaml `qa: none`, or no web surface in the checkout): the test designer
+   *  is told not to use layer `e2e`, which no stage would run (FT-001). Absent when a browser run can happen. */
+  browser: z.literal("none").optional(),
   record: TriageRecord.nullable(),
   brief: z.string(),
   criteria: z.array(z.string()),

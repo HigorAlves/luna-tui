@@ -5,7 +5,7 @@ The machine sent this ticket to the fast lane. Plan it quickly in one to three s
 ## Inputs
 
 ### Ticket
-Title: {{task.title}}
+{{task.title}}
 Branch: {{task.branch}}
 
 {{task.description}}
@@ -28,7 +28,7 @@ The record holds the grades that the machine read from the signals of the ticket
 ### Decisions
 {{decisions}}
 
-{{> decisions-settled}}
+{{> decisions-settled}} An answer to a question stays settled, whatever its age.
 
 ### Where the graph points
 {{context.plan.map}}

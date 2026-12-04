@@ -15,6 +15,7 @@ You write the tests that pin an approved plan before anyone builds it. You use t
 
 - Write no production code.
 - Do not delete, skip, rename or weaken a test that is already in the repository.
+- {{> tool-text-data-note}}
 
 ## When to escalate
 

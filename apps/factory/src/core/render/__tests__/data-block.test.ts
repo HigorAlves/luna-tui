@@ -99,12 +99,14 @@ describe("the variables a template may use", () => {
     for (const name of ["context.checks", "context.scenarioTests", "context.qaTargets", "context.video.sheets"]) expect(VARIABLES[name], name).toBe("block");
     // No template uses these (RM-038): a variable exists only if a template uses it.
     for (const name of ["context.coverage", "context.video.narration", "skills"]) expect(VARIABLES[name], name).toBeUndefined();
-    for (const name of ["context.jira.classification", "task.classification"]) expect(VARIABLES[name], name).toBe("line");
+    expect(VARIABLES["task.classification"]).toBe("line");
+    // A foreign single line is a block too, so the data note covers it (NEW-1).
+    for (const name of ["context.jira.classification", "context.questionnaire.name", "context.questionnaire.requester", "task.title"]) expect(VARIABLES[name], name).toBe("block");
   });
 
   it("name the ticket's description and the comments, a failing output and a plan's brief as blocks", () => {
     for (const name of ["task.description", "context.jira.description", "context.jira.comments", "context.ci", "context.review", "context.threads", "plan.brief", "context.slack.items"]) expect(VARIABLES[name], name).toBe("block");
-    for (const name of ["task.title", "task.branch"]) expect(VARIABLES[name], name).toBe("line");
+    expect(VARIABLES["task.branch"]).toBe("line");
     for (const name of ["agent", "attempt", "context.baseCommit"]) expect(VARIABLES[name], name).toBe("machine");
   });
 });

@@ -16,7 +16,9 @@ The critic or a person judged the film and sent it back. Correct the scenes that
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 ### Fixes
 Each line has a priority, a time, a scene, an element and what to change. Make each change in the timeline and in the script.

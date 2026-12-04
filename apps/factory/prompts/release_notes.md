@@ -1,6 +1,6 @@
 # Release notes: draft the notes of a release from the merged pull requests (text only)
 
-There is no worktree and nothing to run: `/work` is empty and you have no tools. Everything that you need is below. Write the notes of this release for a user of the product.
+Write the notes of this release for a user of the product.
 
 ## Inputs
 
@@ -18,9 +18,8 @@ There is no worktree and nothing to run: `/work` is empty and you have no tools.
 
 ## Rules
 
-- {{> never-invent}}
-- {{> no-secrets}}
-- {{> reader-decides}}
+- Leave out a pull request that only changes tests, builds or internal tools, unless a user could notice it.
+- Put each change in one section only.
 
 ## Answer
 

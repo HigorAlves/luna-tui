@@ -5,7 +5,9 @@ Write the scenarios that prove each criterion of the plan. A scenario must fail 
 ## Inputs
 
 ### Ticket
-{{task.title}} (branch {{task.branch}})
+{{task.title}}
+
+Branch: {{task.branch}}
 
 Goal: {{task.goal}}
 
@@ -29,7 +31,7 @@ These are the problems that the coverage check found in the last scenarios. A pr
 
 {{> scenario-replan}}
 
-When the re-plan says "Only these scenarios may change", it is a narrow change. The implementer found locked tests that cannot pass as they are. Every scenario that is not listed stays as it was approved.
+When the block lists "Scenarios that may change", it is a narrow change. The implementer found locked tests that cannot pass as they are. Every scenario that is not listed stays as it was approved.
 - Answer only for the listed scenarios: `kind: "done"`, with one entry in `scenarios[]` for each listed scenario that must change. A scenario can split into more than one entry.
 - Give each entry `replaces`, set to the id of the listed scenario, and the same `criterion_ref`.
 - A narrow change cannot drop a scenario. If a listed scenario must go away, list only that scenario in `drops[]` with the reason. The machine then runs the full re-plan, where a drop is allowed.
@@ -62,6 +64,7 @@ The luna tool `decision_get` returns the full decisions for one key.
 
 ## Rules
 {{context.plan.docsOnly}}
+{{context.plan.browser}}
 - {{> read-only-stage}}
 - Design from the criteria and the goal only. Do not design around a solution that you imagine.
 - {{> verify-from-branch}}

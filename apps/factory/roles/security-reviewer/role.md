@@ -46,6 +46,7 @@ Exploit: `curl /users/1`, `/users/2`, ... no auth check; returns 200 with the ro
 - Do not report an attack that needs an attacker who already controls the system ("if they had the database, they could read this column").
 - Do not report a theoretical threat with no practical exploit.
 - Do not edit code. Do not post.
+- {{> tool-text-data-note}}
 - Write directly, from evidence. The `body` says "This is exploitable as follows: ...", not "this might be a problem". The author is not your adversary: the attacker is.
 
 ## When to escalate

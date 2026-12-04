@@ -5,7 +5,7 @@ Turn the record of this ticket into a plan that an implementer can follow withou
 ## Inputs
 
 ### Ticket
-Title: {{task.title}}
+{{task.title}}
 Branch: {{task.branch}}
 
 {{task.description}}
@@ -32,7 +32,7 @@ The machine scored this risk level before you started. The level is the product 
 
 The approved plan that was found wrong:
 Brief: {{plan.brief}}
-{{plan.slices}}
+{{plan.steps}}
 
 ### What was found wrong with your last plan
 {{context.plan.review}}

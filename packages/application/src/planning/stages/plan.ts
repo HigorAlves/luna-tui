@@ -109,6 +109,9 @@ export interface PlanDeps {
     via?: (task: StageContext["task"]) => Promise<"cards" | "tickets">;
   };
   /** Each repo's luna.yaml bars for the decisions. */
+  /** Whether the repository can get a browser run at all: false when luna.yaml says `qa: none` or the checkout has no web surface, the two
+   *  skips of the e2e stage that are known before the change exists. Absent, the designer is told nothing (FT-001). */
+  browserChecks?: (repoPath: string | null) => Promise<boolean>;
   policies: { for(repoPath: string | null): Promise<{ decisions: Record<string, DecisionOverrides>; graph?: boolean; factory?: { size?: FactoryConfig["size"]; fast_lane?: FactoryConfig["fast_lane"]; plan: { coverage_rounds: number; plan_check_retries: number; coverage_score_min?: number; approvers?: FactoryConfig["plan"]["approvers"]; council?: Partial<CouncilConfig> }; triage?: FactoryConfig["triage"]; graph?: FactoryConfig["graph"] } }> };
   /** The machine's code graphs: a repo with one (and its luna.yaml `policy.graph` on) gets a code map before the plan. */
   graph?: {
@@ -235,6 +238,10 @@ export function planStage(deps: PlanDeps): StageRunner {
 
     /** A sub-run's context: a derived run id, nothing that ties it to the stage's own container or engine. */
     const sub = (suffix: string): StageContext => ({ ...context, runId: `${context.runId}-${suffix}`, started: undefined, resume: undefined, engine: undefined });
+    /** Whether the repository never gets a browser run, asked once per stage: an `e2e` scenario there is proved by no stage (FT-001). A failed check says nothing. */
+    let browserNone: Promise<boolean> | null = null;
+    const noBrowser = (): Promise<boolean> =>
+      (browserNone ??= deps.browserChecks ? deps.browserChecks(task.repoPath ?? null).then((can) => !can, () => false) : Promise.resolve(false));
     /** The stage ends as the sub-run did (needs_input, a failure, a usage limit), with what ran so far. */
     const ended = (result: StageResult): StageResult => ({ ...result, ...combine([...results, result]) });
 
@@ -253,7 +260,7 @@ export function planStage(deps: PlanDeps): StageRunner {
       testRuns += 1;
       // The frames come from the spec the gate was approved with: the design step has not run in a narrow change, and a scenario that cites a frame keeps it.
       const approvedSpec = designSpecOf(context.approvals);
-      const designed = await deps.runPack("test_design", sub(`tests-${testRuns}`), { plan: { ...(isDocsOnly(touchpoints) ? { docsOnly: true } : {}), record: task.record ?? null, brief: "", criteria, ...(parsedPlan?.success ? { criteria_ids: parsedPlan.data.acceptance_criteria } : {}), assumptions: [], slices: [], cases: approved, round: 1, replan: context.replan!, ...(approvedSpec ? framesOf(approvedSpec) : {}) } });
+      const designed = await deps.runPack("test_design", sub(`tests-${testRuns}`), { plan: { ...(isDocsOnly(touchpoints) ? { docsOnly: true } : {}), record: task.record ?? null, brief: "", criteria, ...(parsedPlan?.success ? { criteria_ids: parsedPlan.data.acceptance_criteria } : {}), assumptions: [], slices: [], cases: approved, round: 1, replan: context.replan!, ...(approvedSpec ? framesOf(approvedSpec) : {}), ...((await noBrowser()) ? { browser: "none" as const } : {}) } });
       if (designed.outcome !== "pass") return { result: ended(designed) };
       results.push(designed);
       const answered = ((designed.detail?.cases as Scenario[] | undefined) ?? []).filter((c) => c && typeof c === "object");
@@ -655,7 +662,7 @@ export function planStage(deps: PlanDeps): StageRunner {
         testRuns += 1;
         const designed = await deps.runPack(lane === "fast" ? "test_design_fast" : "test_design", sub(`tests-${testRuns}`), {
           // The designer reads the criteria and the goal only: no steps, brief, assumptions, map or risk.
-          plan: { ...(isDocsOnly(plan.slices.flatMap((s) => s.touchpoints ?? [])) ? { docsOnly: true } : {}), record: task.record ?? null, brief: "", criteria: plan.criteria, assumptions: [], slices: [], ...(cases.length ? { cases } : {}), ...(gaps.length ? { gaps } : {}), ...(notes.length ? { coverage_notes: notes } : {}), ...(approvedBefore.length && context.replan ? { replan: context.replan } : {}), round: roundsOnThisPlan, ...framesPart },
+          plan: { ...(isDocsOnly(plan.slices.flatMap((s) => s.touchpoints ?? [])) ? { docsOnly: true } : {}), ...((await noBrowser()) ? { browser: "none" as const } : {}), record: task.record ?? null, brief: "", criteria: plan.criteria, assumptions: [], slices: [], ...(cases.length ? { cases } : {}), ...(notes.length ? { coverage_notes: notes } : {}), ...(approvedBefore.length && context.replan ? { replan: context.replan } : {}), round: roundsOnThisPlan, ...framesPart },
         });
         if (designed.outcome !== "pass") return ended(designed);
         results.push(designed);

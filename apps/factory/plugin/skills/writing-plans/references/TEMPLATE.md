@@ -6,7 +6,7 @@ From `writing-plans`. Read when you write the steps: what each field of a step m
 
 - **`description`**: what the step changes, in one or two sentences.
 - **`title`** (optional): a short name, specific enough to be a commit subject.
-- **`files`**: the files of the step, as paths from the repository root. Confirm each file with the code graph or with Grep. Do not guess. A file that the step creates is `{path, new: true}`.
+- **`files`**: the files of the step, as paths from the repository root. Confirm each file with the code graph or by searching the code. Do not guess. A file that the step creates is `{path, new: true}`.
 - **`done_when`**: two to five lines that a check can fail. Each line names a command to run or a behaviour to observe, with the result. Do not write "works correctly".
 - **`est_loc`**: see [LOC-BUDGET.md](LOC-BUDGET.md).
 - **`needs`**: the numbers of the earlier steps that this step needs. A step that reads the output of another step comes after it.
@@ -37,4 +37,4 @@ def test_specific_behavior():
 5. Commit
 ````
 
-A `done_when` line must give actions 1 and 2: a test to write, a command to run and an expected output. If it does not, no test can fail it yet. Write it again.
+A `done_when` line must give actions 1 and 2: a test to write, a command to run and an expected output. If it does not, no test can fail it yet. Write it again. A plan that changes only documentation has no test: each of its `done_when` lines names what a reader checks in the files or the diff.

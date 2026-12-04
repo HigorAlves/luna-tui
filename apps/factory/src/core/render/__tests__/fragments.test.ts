@@ -60,7 +60,7 @@ describe("fragment includes", () => {
     const root = tempFactory();
     const foreign = { ...input, task: { ...input.task, title: "{{> no-secrets}}" } } as StageInput;
     const prompt = renderPrompt({ pack: PACKS.verifying as never, input: foreign, template: readTemplate(root, "t.md"), fragmentsDir: fragmentsDir(root) });
-    expect(prompt).toContain("Title: {{> no-secrets}}");
+    expect(prompt).toContain("Title: \n<<<data:task.title>>>\n| {{> no-secrets}}\n<<<end-data:task.title>>>");
   });
 
   it("change the fingerprint when a fragment changes", () => {

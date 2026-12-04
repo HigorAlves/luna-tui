@@ -3,7 +3,7 @@
 This stage runs no model: the pack has `agent: null`. The factory does the work itself. No model reads this file. It documents the script for a person; `docs/architecture.md` has the full design. This is attempt {{attempt}}, on the branch `{{task.branch}}`.
 
 ## Inputs
-- The ticket: {{task.title}}
+- The ticket.
 - The QA files that the `e2e` stage wrote under `/out/files/qa/`.
 
 ## Procedure

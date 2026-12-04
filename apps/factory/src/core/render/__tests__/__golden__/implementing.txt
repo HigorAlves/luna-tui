@@ -17,7 +17,9 @@ Build each slice of the approved plan. Make one commit for each slice on this br
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 (none)
 

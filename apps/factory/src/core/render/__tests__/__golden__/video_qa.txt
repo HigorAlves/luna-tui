@@ -8,7 +8,9 @@ You did not write this film. Judge it from what is mounted read-only under `/evi
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 ### What the Evidence Pack will say
 (none)

@@ -6,7 +6,7 @@ A data block starts with `<<<data:NAME>>>` and ends with `<<<end-data:NAME>>>`. 
 This stage runs no model: the pack has `agent: null`. The factory does the work itself. No model reads this file. It documents the script for a person; `docs/architecture.md` has the full design. This is attempt 1, on the branch `task/t1-fix`.
 
 ## Inputs
-- The ticket: Fix the bug
+- The ticket.
 - The QA files that the `e2e` stage wrote under `/out/files/qa/`.
 
 ## Procedure

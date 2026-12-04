@@ -16,7 +16,9 @@ The worktree is `/work`, on the branch `task/t1-fix`. Find why CI is red for thi
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 ### Decisions
 (none)

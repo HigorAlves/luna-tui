@@ -16,7 +16,9 @@ Write the script and the timeline of a narrated film of this change. Give both i
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 What the ticket asked, as the record has it:
 (none)

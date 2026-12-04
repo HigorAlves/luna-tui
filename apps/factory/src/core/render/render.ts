@@ -23,12 +23,12 @@ const txt = (value: unknown): string => (value == null || value === "" ? NONE : 
 const bullets = (value: unknown): string =>
   Array.isArray(value) && value.length > 0 ? value.map((item) => `- ${String(item)}`).join("\n") : NONE;
 
-/** One decision a line, oldest first. With more than one, each is marked `latest` (what this run answers) or `earlier` (for a run that already
- *  happened): an instruction such as "end this run with a test change" must not be carried out again once a later gate has been answered. The
+/** One decision a line, oldest first. With more than one, the last is marked `the newest` and each other `earlier`: its answer still stands, but an
+ *  instruction in it (such as "end this run with a test change") was for the run that asked and must not be carried out again (FP-008). The
  *  marks are facts; what to do with them is DECISIONS_LEAD, outside the block. A decision the machine made itself says so (RM-032). */
 const decisionLine = (d: StageInput["decisions"][number], i: number, all: readonly StageInput["decisions"][number][]): string => {
   const why = d.reason && d.reason !== "" ? d.reason : Object.keys(d.answers ?? {}).length > 0 ? JSON.stringify(d.answers) : NONE;
-  const when = all.length < 2 ? "" : i === all.length - 1 ? " (latest)" : " (earlier)";
+  const when = all.length < 2 ? "" : i === all.length - 1 ? " (the newest)" : " (earlier: its answer still stands; an instruction in it was for the run that asked)";
   const by = d.by === "machine" ? ", by the machine after a wait" : "";
   // The machine answered a stop itself: give the reason the run stopped, which the suggestion refers to (MD-001).
   if (d.by === "machine" && d.stopped) return `- ${d.decision} at ${d.at}${when}${by}. Why it stopped: ${d.stopped.replace(/[.\s]+$/, "")}. What to do now: ${why}`;
@@ -36,7 +36,7 @@ const decisionLine = (d: StageInput["decisions"][number], i: number, all: readon
 };
 
 /** The machine's words before a list of two or more decisions. */
-const DECISIONS_LEAD = "The decision marked `latest` is the one that this run answers. A decision marked `earlier` was for a run that already happened: do not carry it out again.";
+const DECISIONS_LEAD = "The decisions are oldest first. An answer to a question stays settled, whatever its age. Do not carry out again an instruction in a decision marked `earlier`: it was for the run that asked.";
 
 /** One finding a line: severity, where (when it names a file), the title, the body flattened and cut, then the suggested fix. A machine finding keeps its instruction in the body (RM-028). */
 const FINDING_BODY_CAP = 600;
@@ -614,10 +614,12 @@ export interface RenderInput {
   fragmentsDir?: string | null;
 }
 
-/** A scenario as one line: its id, title, type and layer, the criterion it proves, then given/when/then (a v1 case: its approach). */
-function scenarioLine(c: { id?: string; title: string; criterion: string | null; approach: string; type?: string; layer?: string | null; frame_ref?: string | null; given?: string | null; when?: string | null; then?: string | null }): string {
+/** A scenario as one line: its id, title, type and layer, the criterion it proves, then given/when/then (a v1 case: its approach), and the fixtures or
+ *  accounts the designer said it needs, so the test writer, the implementer, Verify and the e2e agent do not guess them again (FT-005). */
+function scenarioLine(c: { id?: string; title: string; criterion: string | null; approach: string; type?: string; layer?: string | null; frame_ref?: string | null; given?: string | null; when?: string | null; then?: string | null; data_needs?: readonly string[] }): string {
   const tags = [c.type, c.layer].filter(Boolean).join(", ");
-  return `${c.id ? `${c.id} ` : ""}${c.title}${tags ? ` [${tags}]` : ""}${c.criterion ? ` (criterion: ${c.criterion})` : ""}${c.frame_ref ? ` (frame ${c.frame_ref})` : ""}: ${scenarioText(c)}`;
+  const needs = (c.data_needs ?? []).filter((n) => n.trim() !== "");
+  return `${c.id ? `${c.id} ` : ""}${c.title}${tags ? ` [${tags}]` : ""}${c.criterion ? ` (criterion: ${c.criterion})` : ""}${c.frame_ref ? ` (frame ${c.frame_ref})` : ""}: ${scenarioText(c)}${needs.length ? `; needs: ${needs.join(", ")}` : ""}`;
 }
 
 /** The evidence a plan found wrong came back with: who raised it, why, the findings, the failing output's tail and the reviewer's thread (all data).
@@ -645,13 +647,13 @@ export function replanText(replan: NonNullable<StageInput["context"]["plan"]>["r
   ].join("\n");
 }
 
-/** The machine's words before the re-plan block: the locked statement of a narrow test change, and how to answer a whole review's requests (FP-014:
+/** The machine's words before the re-plan block: which scenarios a narrow test change may change (test_design.md holds its rules, RM-031), and how to answer a whole review's requests (FP-014:
  *  the plan names a request it leaves in `outOfScope[]`, when its answer has that field). */
 export function replanLead(replan: NonNullable<StageInput["context"]["plan"]>["replan"], pack: Pack): string {
   if (!replan) return "";
   const outOfScope = "outOfScope" in ((answerJsonSchema(pack).properties ?? {}) as Record<string, unknown>);
   return [
-    ...(replan.only_tests ? [`Only the scenarios that the block lists under "Scenarios that may change" may change. ${replan.only_tests.locked}`] : []),
+    ...(replan.only_tests ? [`Only the scenarios that the block lists under "Scenarios that may change" may change.`] : []),
     ...(replan.requests?.length
       ? [`Answer every request of the review.${outOfScope ? ' For a request that you leave for a later change, write one `outOfScope[]` line: "request <n>: <reason>".' : ""}`]
       : []),
@@ -854,7 +856,7 @@ function intakeText(intake: StageInput["context"]["intake"]): string {
     `Owners: ${intake.owners.join(", ") || "none"}`,
     `Reporter: ${intake.reporter ? `${intake.reporter.name ?? intake.reporter.id}${intake.reporter.channel ? ` (${intake.reporter.channel})` : ""}` : "unknown"}`,
     ...(intake.related?.length ? [`Related cards (from the duplicate check): ${intake.related.join(", ")}`] : []),
-    ...(intake.hints ? [`Hints from the filer: ${Object.entries(intake.hints).map(([k, v]) => `${k}: ${v}`).join(", ")}`] : []),
+    ...(intake.hints ? [`Earlier readings by the machine (not the filer): ${Object.entries(intake.hints).map(([k, v]) => `${k}: ${v}`).join(", ")}`] : []),
     ...(intake.attachments.length ? [`Attachments (references, not opened): ${intake.attachments.map((a) => `${a.name} <${a.url}>`).join(", ")}`] : []),
     ...(intake.history.length ? ["History:", ...intake.history.map((h) => `- ${h.author ?? "someone"}: ${h.text}`)] : []),
   ];
@@ -882,6 +884,8 @@ const DOCS_ONLY_VERIFY =
 /** Said to verifying in a fix round on a shipped PR: only the fix is checked, and the run commits nothing. */
 const fixDeltaText = (base: string): string =>
   `\nThis run checks one fix on a shipped pull request, not the whole change. The fix is \`git diff ${base}..HEAD\`. Check that the fix does what the review asked: the request is below. Check that the fix breaks no criterion. Do not fail a criterion that the fix does not touch. In this run, add no test, write no file and do not commit: a commit stops the push of the fix.`;
+/** Said to the test designer when the repository never gets a browser run (FT-001): no stage would run an `e2e` scenario. */
+const NO_BROWSER_SCENARIOS = "This repository has no browser checks. Do not use layer `e2e`.";
 /** Said to the test designer when every file the plan touches is documentation. */
 const DOCS_ONLY_SCENARIOS =
   "This plan touches only documentation (the machine read it off the plan's files). Every scenario is a check a reviewer makes by reading the files or the diff, or the repo's existing command that already covers them: never a new test or test file, and never a command the repo does not have.";
@@ -1002,7 +1006,6 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.plan.risk}}": riskText(input.context.plan?.risk),
     "{{plan.risk}}": riskText(input.plan?.risk),
     "{{context.plan.coverageNotes}}": bullets(input.context.plan?.coverage_notes),
-    "{{context.plan.gaps}}": bullets(input.context.plan?.gaps),
     "{{context.plan.review}}": bullets(input.context.plan?.review),
     "{{context.plan.fixes}}": bullets(input.context.plan?.fixes),
     "{{context.plan.cases}}": bullets((input.context.plan?.cases ?? []).map(scenarioLine)),
@@ -1027,6 +1030,13 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
       (input.plan?.slices ?? []).map((s, i) => {
         const slice = s as { title?: string; est_loc?: number; touchpoints?: string[]; acceptance?: string[] };
         return `${i + 1}. ${slice.title ?? "(untitled)"} (~${slice.est_loc ?? "?"} LOC; touchpoints: ${(slice.touchpoints ?? []).join(", ") || "?"}): ${(slice.acceptance ?? []).join("; ") || "(no acceptance)"}`;
+      }),
+    ),
+    // The approved plan a re-plan starts from, in step words (PL-020, PL-027): the planner writes `steps[]` with `files` and `done_when`, never slices.
+    "{{plan.steps}}": bullets(
+      (input.plan?.slices ?? []).map((s, i) => {
+        const step = s as { title?: string; est_loc?: number; touchpoints?: string[]; acceptance?: string[] };
+        return `${i + 1}. ${step.title ?? "(untitled)"} (~${step.est_loc ?? "?"} LOC; files: ${(step.touchpoints ?? []).join(", ") || "?"}): ${(step.acceptance ?? []).join("; ") || "(no done_when)"}`;
       }),
     ),
     // The plan under review (PL-020): the planner's own last plan, not the approved one the re-plan started from.
@@ -1055,6 +1065,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.fixDelta}}": input.context.fixDelta ? fixDeltaText(input.context.fixDelta.base) : "",
     "{{context.fixDelta.request}}": input.context.fixDelta?.request ?? "",
     "{{context.plan.docsOnly}}": input.context.plan?.docsOnly ? DOCS_ONLY_SCENARIOS : "",
+    "{{context.plan.browser}}": input.context.plan?.browser === "none" ? NO_BROWSER_SCENARIOS : "",
     // The machine's own words around a hex sha it checked; the files are the writer's, so they go in as data.
     "{{context.testsCommit}}": input.context.testsCommit
       ? `The machine made commit \`${input.context.testsCommit.sha}\` itself, before the implementing stage ran, for the tests of the approved scenarios. Its files, listed below, are the harness's. They are not the change that the ticket asks for. When a criterion or a scenario limits which files the change touches, judge it on the change without these files (\`git diff --name-only ${input.context.baseCommit ?? "<base>"}..HEAD\`, minus them). They are tests like any other: run them, and judge them as tests.`
@@ -1257,12 +1268,12 @@ function candidatesText(candidates: StageInput["context"]["factCandidates"]): st
   return candidates?.length ? candidates.map((c) => `- ${c.id}: ${c.text}`).join("\n") : NONE;
 }
 
-/** A ticket's signals on one line, in the pack's question order: `kind bug (0.90) · area board
- *  (0.55, flagged) · ready yes (p 0.83) · size small (0.75)`. A score reads as the rubric level it
- *  rounds to; a signal under the pack's own `proceed` bar is flagged (the factory has no repo
- *  policy). `(none)` when intake never ran triage_signals. */
+/** A ticket's signals on one line, in the pack's question order: `kind bug (0.90) · size S
+ *  (0.55, flagged) · ready yes (p 0.83)`. A score reads as the rubric level it rounds to. A signal is
+ *  marked `flagged` only when the machine flagged it after the repo's policy (`flagged`, FI-003); the
+ *  factory never judges a confidence itself. `(none)` when intake never ran triage_signals. */
 export function classificationLines(c: TaskClassification | null | undefined): string {
-  return signalsLine(c?.signals);
+  return signalsLine(c?.signals, c?.flagged);
 }
 
 /** What triage recorded, for the planner: the goal, the four grades, why, and the signals it read. */
@@ -1271,35 +1282,35 @@ export function recordText(record: TriageRecord | null | undefined): string {
   const signals = signalsLine(record.signals);
   return [
     `Goal: ${record.goal}`,
-    `Kind/size/urgency/risk: ${record.kind} / ${record.size} / ${record.urgency} / ${record.risk}`,
+    `Kind/size/priority/risk: ${record.kind} / ${record.size} / ${record.urgency} / ${record.risk}`,
     `Reason: ${record.reason}`,
     ...(signals === NONE ? [] : [`Signals: ${signals}`]),
   ].join("\n");
 }
 
 /** The signals a task stored before triage_signals v2 (area, one urgency and risk score, a four-level size): still shown in their own words. */
-const V1_SIGNALS: Array<{ name: string; type: "choice" | "yesno" | "score"; levels?: string[]; proceed: number }> = [
-  { name: "kind", type: "choice", proceed: 0.7 }, { name: "area", type: "choice", proceed: 0.7 }, { name: "ready", type: "yesno", proceed: 0.7 },
-  { name: "size", type: "score", levels: ["tiny", "small", "medium", "large"], proceed: 0.7 },
-  { name: "urgency", type: "score", levels: ["low", "normal", "high", "urgent"], proceed: 0.7 },
-  { name: "risk", type: "score", levels: ["none", "low", "medium", "high"], proceed: 0.7 },
-  { name: "archive", type: "yesno", proceed: 0.9 }, { name: "archive_reason", type: "choice", proceed: 0.9 },
+const V1_SIGNALS: Array<{ name: string; type: "choice" | "yesno" | "score"; levels?: string[] }> = [
+  { name: "kind", type: "choice" }, { name: "area", type: "choice" }, { name: "ready", type: "yesno" },
+  { name: "size", type: "score", levels: ["tiny", "small", "medium", "large"] },
+  { name: "urgency", type: "score", levels: ["low", "normal", "high", "urgent"] },
+  { name: "risk", type: "score", levels: ["none", "low", "medium", "high"] },
+  { name: "archive", type: "yesno" }, { name: "archive_reason", type: "choice" },
 ];
 
-function signalsLine(signals: TaskClassification["signals"] | undefined): string {
+function signalsLine(signals: TaskClassification["signals"] | undefined, marked: readonly string[] = []): string {
   if (!signals) return NONE;
   const pack = PACKS.triage_signals;
   const legacy = "area" in signals || "urgency" in signals;
   const table = legacy
     ? V1_SIGNALS
-    : Object.entries(pack.questions).map(([name, q]) => ({ name, type: q.type, levels: q.type === "score" ? Object.keys(q.rubric) : undefined, proceed: pack.policy[name]!.proceed }));
+    : Object.entries(pack.questions).map(([name, q]) => ({ name, type: q.type, levels: q.type === "score" ? Object.keys(q.rubric) : undefined }));
   const parts: string[] = [];
-  for (const { name, type, levels, proceed } of table) {
+  for (const { name, type, levels } of table) {
     const signal = signals[name];
     if (!signal) continue;
     const confidence = signal.confidence;
-    // Under the bar but in the band the person sees it flagged at the plan gate; under the band the person was asked.
-    const flagged = confidence >= proceed ? "" : confidence >= proceed - 0.15 ? ", flagged" : ", asked";
+    // The machine's own verdict: a flagged field goes to the person at the plan gate. A field at `ask` never reaches the agent.
+    const flagged = marked.includes(name) ? ", flagged" : "";
     const fixed = confidence.toFixed(2);
     if (type === "yesno") {
       const yes = signal.answer === true;

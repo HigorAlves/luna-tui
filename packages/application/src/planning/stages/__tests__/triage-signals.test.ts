@@ -125,7 +125,8 @@ describe("withTriageSignals", () => {
     await runner(context());
     expect(asked).toEqual([[{ title: "Which Postgres?", description: "Is 14 fine?", labels: [], source: "https://github.com/o/n/issues/7" }, "/repo"]]);
     expect(saved.filter((p) => "classification" in (p as [string, object])[1])).toEqual([["t1", { classification }]]);
-    expect(seen?.classification).toEqual(classification);
+    // The agent's copy also names what the machine flagged (FI-003); the saved reading does not.
+    expect(seen?.classification).toEqual({ ...classification, flagged: ["risk_prelim", "archive"] });
   });
 
   it("runs the signals on every entry, even for a card that has some, and the new reading replaces the old", async () => {
@@ -176,7 +177,8 @@ describe("withTriageSignals", () => {
     await withTriageSignals(inner, { classify: async () => null, save })(context({ task: old, note }));
     await withTriageSignals(inner, { classify: null, save })(context());
     // The last card has no reading to compose a record from: the agent cannot write those fields, so it is not sent round.
-    expect(seen).toEqual([classification, classification, null]);
+    const flaggedCopy = { ...classification, flagged: ["risk_prelim", "archive"] };
+    expect(seen).toEqual([flaggedCopy, flaggedCopy, null]);
     expect(saved.filter((p) => "classification" in (p as [string, object])[1])).toEqual([]);
     expect(lines).toEqual([expect.stringContaining("boom")]);
     expect(notes).toEqual([expect.stringContaining("boom"), expect.stringContaining("kept")]);
@@ -208,6 +210,20 @@ describe("withTriageSignals and the confidence policy", () => {
     const runner = withTriageSignals(async () => (ran++, agentPass()), { classify: async () => read({ size: { answer: "S", confidence: 0.5 } }), save: async () => {} });
     expect((await runner(context())).outcome).toBe("pass");
     expect(ran).toBe(1);
+  });
+
+  it("hands the agent the machine's own flags, after the repo's policy, and none for a field it let through (FI-003)", async () => {
+    const seen: Array<string[] | undefined> = [];
+    const agent = async (ctx: Parameters<Parameters<typeof withTriageSignals>[0]>[0]) => (seen.push(ctx.task.classification?.flagged), agentPass());
+    await withTriageSignals(agent, { classify: async () => read({ size: { answer: "S", confidence: 0.5 }, time: { answer: 1, confidence: 0.6 } }), save: async () => {} })(context());
+    expect(seen[0]).toEqual(["size", "time"]);
+    // The repo lowered the size bar: the same reading is no longer flagged.
+    const factory = { ...FACTORY_DEFAULTS, triage: { ...FACTORY_DEFAULTS.triage, confidence: { ...FACTORY_DEFAULTS.triage.confidence, size: 0.4 } } };
+    await withTriageSignals(agent, { classify: async () => read({ size: { answer: "S", confidence: 0.5 } }), policy: async () => ({ factory }), save: async () => {} })(context());
+    expect(seen[1]).toBeUndefined();
+    // A reading kept from before is judged the same way.
+    await withTriageSignals(agent, { classify: async () => null, save: async () => {} })(context({ task: task({ classification: read({ size: { answer: "S", confidence: 0.5 } }) }) }));
+    expect(seen[2]).toEqual(["size"]);
   });
 
   it("takes the repo's bars: its luna.yaml confidence config and its policy.decisions per question", async () => {

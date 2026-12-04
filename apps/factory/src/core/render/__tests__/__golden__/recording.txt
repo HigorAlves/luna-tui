@@ -17,7 +17,9 @@ Replay the approved scenarios against the running app, slowly, and record the br
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 ### Scenarios
 The approved scenarios. The scene ids are in the timeline. The titles are copied without a change.

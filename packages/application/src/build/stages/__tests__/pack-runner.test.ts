@@ -534,6 +534,13 @@ describe("agent stages through packs", () => {
     expect(result.detail?.replaces).toEqual(["S4", null]);
   });
 
+  it("reads a narrow change's criterion refs by the stored ids the designer was shown, not by position, after a gate edit removed C2 (FT-010)", async () => {
+    const plan = { record: null, brief: "", criteria: ["A coupon applies once", "An expired coupon is refused"], criteria_ids: [{ id: "C1", text: "A coupon applies once" }, { id: "C3", text: "An expired coupon is refused" }], assumptions: [], slices: [], round: 1 };
+    const scenarios = [{ criterion_ref: "C3", type: "failure", given: "an expired coupon", when: "it is applied", then: "the cart shows the expiry error", layer: "unit", replaces: "S2" }];
+    const result = await runAgent(deps(fakeSandbox(output({ answer: { kind: "done", summary: "s", scenarios } }))), { ...context("test_design"), runId: "r1-tests-1" }, "test_design", { plan });
+    expect(result.detail?.cases).toEqual([expect.objectContaining({ criterion_ref: "C3", criterion: "An expired coupon is refused" })]);
+  });
+
   it("flattens and caps what the planner says it changed before it is stored on the gate: one line, no markup, no mention, no issue reference", async () => {
     const answer = { kind: "done", summary: "s", brief: "b", criteria: ["c"], slices: [{ title: "s", est_loc: 1, touchpoints: ["a.ts"], acceptance: ["c"] }], changed: `dropped x\n<img src=x> @everyone closes #12 [t](https://evil.example) ${"w".repeat(2000)}` };
     const result = await runAgent(deps(fakeSandbox(output({ answer }))), { ...context("test_design"), runId: "r1-plan" }, "plan", {});

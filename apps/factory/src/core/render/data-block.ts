@@ -56,11 +56,11 @@ export type VariableKind = "machine" | "line" | "block";
 // Only what the machine alone writes (a constant, a count, an enum, a hash, a path it chose). Traced one by one: the checks and QA targets
 // are the repository's own text, the scenario tests and the video's sheets carry names a model or a tool wrote, and a classification holds
 // labels a model answered: all foreign.
-const machine = ["agent", "attempt", "plan.risk", "context.plan.risk", "context.baseCommit", "context.testsCommit", "context.docsOnly", "context.fixDelta", "context.unlockedTests.note", "context.browserScenarios", "context.plan.docsOnly", "context.plan.fixes", "context.graph", "context.chat.source", "context.jira.repoPath", "plan.fallback", "context.video.budgetS", "context.conversation.relation", "context.foreman.now", "context.design.refs", "context.a11y.level", "context.machineChecks", "context.delegation", "context.writer", "context.helper.base", "context.parityPlan", "context.ticketChat.repo", "context.foreman.truncated", "context.foreman.packs", "context.exceptions.repo", "context.exceptions.period", "context.status.week", "context.status.from", "context.status.to", "context.status.metrics", "context.status.capacity", "context.vulns.repo", "context.vulns.today", "context.sweepNote", "context.vulns.defaultDeadline", "context.release.repo", "context.release.tag", "context.release.since", "context.compliance.repo", "context.questionnaire.repo", "context.compliance.regimes", "context.access.org", "context.access.period", "context.postmortem.breach", "context.docsDrift.repo", "context.questionnaire.source", "context.helper.attempt", "context.ci.reruns", "context.threads.machine"];
-const line = ["task.title", "task.branch", "task.goal", "task.classification", "context.jira.classification", "context.slack.me", "context.chat.me", "context.questionnaire.requester", "context.questionnaire.name", "context.eval.pack", "context.eval.case"];
+const machine = ["agent", "attempt", "plan.risk", "context.plan.risk", "context.baseCommit", "context.testsCommit", "context.docsOnly", "context.fixDelta", "context.unlockedTests.note", "context.browserScenarios", "context.plan.docsOnly", "context.plan.browser", "context.plan.fixes", "context.graph", "context.chat.source", "context.jira.repoPath", "plan.fallback", "context.video.budgetS", "context.conversation.relation", "context.foreman.now", "context.design.refs", "context.a11y.level", "context.machineChecks", "context.delegation", "context.writer", "context.helper.base", "context.parityPlan", "context.ticketChat.repo", "context.foreman.truncated", "context.foreman.packs", "context.exceptions.repo", "context.exceptions.period", "context.status.week", "context.status.from", "context.status.to", "context.status.metrics", "context.status.capacity", "context.vulns.repo", "context.vulns.today", "context.sweepNote", "context.vulns.defaultDeadline", "context.release.repo", "context.release.tag", "context.release.since", "context.compliance.repo", "context.questionnaire.repo", "context.compliance.regimes", "context.access.org", "context.access.period", "context.postmortem.breach", "context.docsDrift.repo", "context.questionnaire.source", "context.helper.attempt", "context.ci.reruns", "context.threads.machine"];
+const line = ["task.branch", "task.goal", "task.classification", "context.slack.me", "context.chat.me", "context.eval.pack", "context.eval.case"];
 const block = [
-  "task.description", "task.criteria", "task.record", "task.evidence", "plan.brief", "plan.criteria", "plan.criteria.ids", "plan.assumptions", "plan.migration", "plan.flags", "plan.slices",
-  "context.plan.map", "plan.map", "context.plan.shortlist", "context.plan.replan", "context.plan.coverageNotes", "context.plan.gaps", "context.plan.review", "context.plan.checked", "context.plan.cases", "context.plan.council", "context.plan.designSpec", "context.plan.frames", "context.helper.slice", "context.helper.message", "context.helper.locks", "context.helper.conflict", "context.writer.locked", "context.parityCaptures", "context.parityUncited", "context.designSpec",
+  "task.title", "task.description", "task.criteria", "task.record", "task.evidence", "plan.brief", "plan.criteria", "plan.criteria.ids", "plan.assumptions", "plan.migration", "plan.flags", "plan.slices", "plan.steps",
+  "context.plan.map", "plan.map", "context.plan.shortlist", "context.plan.replan", "context.plan.coverageNotes", "context.plan.review", "context.plan.checked", "context.plan.cases", "context.plan.council", "context.plan.designSpec", "context.plan.frames", "context.helper.slice", "context.helper.message", "context.helper.locks", "context.helper.conflict", "context.writer.locked", "context.parityCaptures", "context.parityUncited", "context.designSpec",
   "context.questions.list", "context.questions.card", "context.questions.answers",
   "context.sweepFailures", "context.blastRadius", "context.checks", "context.scenarioTests", "context.testsCommit.files", "context.unlockedTests", "context.qaTargets", "context.video.sheets", "decisions", "priorFindings", "context.projectContext", "context.testCases", "context.ci", "context.review", "context.threads", "context.ship", "context.retro",
   "context.video.scenarios", "context.video.steps", "context.video.chapters", "context.video.target", "context.video.timeline", "context.video.report", "context.video.transcript", "context.video.fixCards", "context.video.pack", "context.fixDelta.request",
@@ -70,8 +70,8 @@ const block = [
   "context.exceptions.controls", "context.exceptions.items", "context.vulns.alert", "context.vulns.policy", "context.release.prs", "context.status.shipped", "context.status.inFlight", "context.status.blocked", "context.status.merged", "context.status.compliance", "context.compliance.controls", "context.access.flags", "context.access.removed",
   "context.postmortem.incident",
   "context.docsDrift.changedFiles", "context.docsDrift.docFiles",
-  "context.questionnaire.markdown", "context.questionnaire.policies", "context.questionnaire.bank",
-  "context.split", "context.jira.issue", "context.jira.description", "context.jira.comments", "context.intake", "context.comments", "context.labels", "context.ticket", "context.check", "context.propose", "context.factCandidates",
+  "context.questionnaire.name", "context.questionnaire.requester", "context.questionnaire.markdown", "context.questionnaire.policies", "context.questionnaire.bank",
+  "context.split", "context.jira.classification", "context.jira.issue", "context.jira.description", "context.jira.comments", "context.intake", "context.comments", "context.labels", "context.ticket", "context.check", "context.propose", "context.factCandidates",
   "context.conversation.thread", "context.conversation.card", "context.conversation.evidence", "context.conversation.docs", "context.conversation.tone",
   "context.eval.rubric", "context.eval.input", "context.eval.checks", "context.eval.answer",
 ];
@@ -86,6 +86,8 @@ export const VARIABLES: Readonly<Record<string, VariableKind>> = Object.freeze({
 /** The cap of a block, per variable. Every block variable is listed (a test checks): a cut is a decision made here, never the default a new variable fell into. The work the agent must read whole (WHOLE: criteria, slices, scenarios, findings) gets 200,000, so in practice only PROMPT_CAP bounds it, and a cut of it stops the stage before the model runs. The work itself (the plan, its slices, the approved scenarios, the findings to fix) is capped high enough that a long plan arrives whole: a cut list leaves the agent steps it cannot see and must guess. */
 export const CAPS: Readonly<Record<string, number>> = {
   // The task and the plan.
+  // A title is one line, and a Jira or Slack writer can put an instruction in it (NEW-1: a single line was flattened, outside the data note).
+  "task.title": 2_000,
   "task.description": DescriptionCap,
   "task.criteria": 200_000,
   "task.record": 16_000,
@@ -97,12 +99,12 @@ export const CAPS: Readonly<Record<string, number>> = {
   "plan.migration": 32_000,
   "plan.flags": 8_000,
   "plan.slices": 200_000,
+  "plan.steps": 200_000,
   "context.plan.map": 32_000,
   "plan.map": 32_000,
   "context.plan.shortlist": 32_000,
   "context.plan.replan": 80_000,
   "context.plan.coverageNotes": 32_000,
-  "context.plan.gaps": 32_000,
   "context.plan.review": 32_000,
   "context.plan.checked": 200_000,
   "context.plan.council": 80_000,
@@ -153,6 +155,8 @@ export const CAPS: Readonly<Record<string, number>> = {
   "context.check": 16_000,
   "context.propose": 64_000,
   "context.factCandidates": 8_000,
+  // The classifier's first read: one line of labels a model answered.
+  "context.jira.classification": 2_000,
   "context.jira.issue": 16_000,
   "context.jira.description": DescriptionCap,
   "context.jira.comments": 48_000,
@@ -201,6 +205,9 @@ export const CAPS: Readonly<Record<string, number>> = {
   "context.docsDrift.changedFiles": 160_000,
   "context.docsDrift.docFiles": 64_000,
   // The drafter reads the file (100,000 characters at most), up to twenty policy pages of 12,000 and a hundred bank pages of 2,000, each with its path.
+  // The file name and the requester are one line each, written outside the company.
+  "context.questionnaire.name": 1_000,
+  "context.questionnaire.requester": 1_000,
   "context.questionnaire.markdown": 100_000,
   "context.questionnaire.policies": 250_000,
   "context.questionnaire.bank": 210_000,
@@ -226,7 +233,7 @@ export const capOf = (name: string): number => CAPS[name] ?? FIELD_CAP;
 
 /** The blocks that are the work itself: a run on a cut one answers a task it was only half given, so the stage does not run (main.ts). */
 export const WHOLE: ReadonlySet<string> = new Set([
-  "task.criteria", "plan.criteria", "plan.criteria.ids", "plan.slices", "context.plan.cases", "context.testCases", "context.scenarioTests", "context.video.scenarios", "priorFindings",
+  "task.criteria", "plan.criteria", "plan.criteria.ids", "plan.slices", "plan.steps", "context.plan.cases", "context.testCases", "context.scenarioTests", "context.video.scenarios", "priorFindings",
 ]);
 
 /** What a prompt lost of one variable: `chars` characters, to its cap or to what was left of the prompt's budget. */

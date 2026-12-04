@@ -8,7 +8,9 @@ The worktree is `/work`, on the head branch `task/t1-fix` of the change. Ask the
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 (none)
 
@@ -31,7 +33,7 @@ Each page is under its path.
 
 1. Find the diff.
    - If the change block holds the diff, use it: it is the whole change.
-   - If the change block names a folder of diff files, read the files that you need from that folder.
+   - If the line above the change block names a folder of diff files, read the files that you need from that folder.
    - If it holds neither, run `git diff (none)..HEAD` in `/work`.
 2. Use `Read` on `/work` to see what a hunk does in its file.
 3. Note which surfaces the diff touches: personal data, health data (PHI), authentication or access, logging, storage, third-party calls, retention or deletion, infrastructure.
@@ -52,4 +54,4 @@ Each page is under its path.
 - `summary`: two sentences or fewer. Say what the diff does in one clause, give the finding counts by severity, and say which regimes you skipped and why.
 
 ### What the machine does with the answer
-Your findings join the review of the change. A `security` finding at confidence 0.8 or more blocks the change. Beside the `verifying` stage, it sends the ticket back to the `implementing` stage. On a pull request, it requests changes.
+Your findings join the review of the change. A `security` finding at confidence 0.8 or more blocks the change. In the `verifying` stage, it sends the ticket back to the `implementing` stage. On a pull request, it requests changes.

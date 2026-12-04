@@ -8,7 +8,9 @@ A reviewer commented on this pull request. Say what the comment asks. When the E
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 ### Decisions
 (none)
