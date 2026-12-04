@@ -1,0 +1,849 @@
+{
+  "schema": 1,
+  "pack": "already_raised",
+  "engine": "codex:luna",
+  "judge": null,
+  "at": "2026-12-04T17:33:15.835Z",
+  "trials": 3,
+  "model": "gpt-6-luna-fast",
+  "summary": {
+    "cases": 24,
+    "passed": 21,
+    "passRate": 0.875,
+    "meanJudgeScore": null,
+    "meanTurns": 1,
+    "meanDurationMs": 3224.8333333333335,
+    "costUsd": null,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
+      "accuracy": 1,
+      "actedOnAccuracy": 1,
+      "coverage": 1,
+      "brier": 0.00021428571428571474,
+      "ece": 0.01285714285714279,
+      "meanConfidence": 0.9874999999999998,
+      "overconfident": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "bot-already-said-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2931,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "bot-already-said-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3254,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "bot-already-said-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3399,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "comment-on-a-nearby-line-about-tests",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2906,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "comment-on-a-nearby-line-about-tests",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3144,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "comment-on-a-nearby-line-about-tests",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2908,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "human-reviewer-said-the-same",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3509,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "human-reviewer-said-the-same",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3018,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "human-reviewer-said-the-same",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3075,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "other-file-same-words",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3203,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "other-file-same-words",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3793,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "other-file-same-words",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2881,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "overlapping-but-wider-comment",
+      "pass": false,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.p within 0.2..0.85",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3299,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "overlapping-but-wider-comment",
+      "pass": false,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.p within 0.2..0.85",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2947,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "overlapping-but-wider-comment",
+      "pass": false,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.p within 0.2..0.85",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4135,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-file-different-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3122,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-file-different-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3229,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-file-different-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3135,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-line-other-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3088,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-line-other-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3403,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-line-other-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3037,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-line-other-problem-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3469,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-line-other-problem-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3353,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-line-other-problem-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3158,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

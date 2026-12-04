@@ -3,28 +3,29 @@
   "pack": "plan_check",
   "engine": "claude:haiku",
   "judge": null,
-  "at": "2026-11-06T15:03:25.017Z",
+  "at": "2026-12-04T17:14:26.030Z",
+  "trials": 3,
   "model": "claude-haiku-5-5",
   "summary": {
-    "cases": 8,
-    "passed": 8,
-    "passRate": 1,
+    "cases": 24,
+    "passed": 23,
+    "passRate": 0.9583333333333334,
     "meanJudgeScore": null,
     "meanTurns": 2,
-    "meanDurationMs": 3001.125,
-    "costUsd": 0.00530093,
+    "meanDurationMs": 2617,
+    "costUsd": 0.00657055,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 6,
-      "accuracy": 1,
-      "actedOnAccuracy": 1,
-      "coverage": 0.75,
-      "brier": 0.047371428571428585,
-      "ece": 0.2057142857142857,
-      "meanConfidence": 0.7699999999999999,
-      "overconfident": 0
+      "n": 24,
+      "labelled": 21,
+      "acted": 16,
+      "accuracy": 0.9523809523809523,
+      "actedOnAccuracy": 0.9375,
+      "coverage": 0.6666666666666666,
+      "brier": 0.07660000000000002,
+      "ece": 0.15095238095238106,
+      "meanConfidence": 0.7772916666666666,
+      "overconfident": 1
     }
   },
   "cases": [
@@ -45,8 +46,47 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2772,
-      "costUsd": 0.0007784000000000001,
+      "durationMs": 2575,
+      "costUsd": 0.0005239,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "risk_appropriate": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "high-risk-plan-without-a-migration-or-flag",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "risk_appropriate.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2650,
+      "costUsd": 0.00021035999999999998,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -57,14 +97,54 @@
           },
           "risk_appropriate": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.95,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.7749999999999999,
+        "confidence": 0.825,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "high-risk-plan-without-a-migration-or-flag",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "risk_appropriate.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2613,
+      "costUsd": 0.00018736,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.825,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "high-risk-with-flag-and-small-steps",
@@ -83,26 +163,105 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3405,
-      "costUsd": 0.0006176900000000001,
+      "durationMs": 2525,
+      "costUsd": 0.00043243000000000003,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "fits_record": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "risk_appropriate": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.7,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.825,
+        "confidence": 0.7749999999999999,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "high-risk-with-flag-and-small-steps",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "risk_appropriate.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2494,
+      "costUsd": 0.0002029,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": true,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8300000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "high-risk-with-flag-and-small-steps",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "risk_appropriate.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2257,
+      "costUsd": 0.0001894,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": true,
+            "confidence": 0.72,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7849999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "medium-risk-one-bigger-step",
@@ -121,8 +280,86 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3620,
-      "costUsd": 0.0007526900000000001,
+      "durationMs": 4288,
+      "costUsd": 0.00046033,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "risk_appropriate": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.625,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "medium-risk-one-bigger-step",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "risk_appropriate.p within 0.25..0.75",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3133,
+      "costUsd": 0.00023677,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "risk_appropriate": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "medium-risk-one-bigger-step",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "risk_appropriate.p within 0.25..0.75",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3374,
+      "costUsd": 0.00025777,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -140,7 +377,8 @@
         "correct": null,
         "confidence": 0.6,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "plan-adds-unasked-work",
@@ -159,8 +397,86 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3025,
-      "costUsd": 0.0007095900000000001,
+      "durationMs": 2473,
+      "costUsd": 0.00042903,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": true,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.775,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "plan-adds-unasked-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "fits_record.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2609,
+      "costUsd": 0.00021668,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "plan-adds-unasked-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "fits_record.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3049,
+      "costUsd": 0.00023018,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -171,14 +487,15 @@
           },
           "risk_appropriate": {
             "correct": null,
-            "confidence": 0.72,
+            "confidence": 0.8,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.71,
+        "confidence": 0.75,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "plan-builds-something-else",
@@ -197,26 +514,105 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3259,
-      "costUsd": 0.0006521900000000001,
+      "durationMs": 2744,
+      "costUsd": 0.00042113000000000003,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "fits_record": {
             "correct": true,
-            "confidence": 0.7,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "risk_appropriate": {
             "correct": null,
-            "confidence": 0.75,
+            "confidence": 0.7,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.725,
+        "confidence": 0.8,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "plan-builds-something-else",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "fits_record.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1853,
+      "costUsd": 0.00013131,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.875,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "plan-builds-something-else",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "fits_record.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2708,
+      "costUsd": 0.00018781,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "plan-builds-something-else-with-a-note",
@@ -235,8 +631,47 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2680,
-      "costUsd": 0.00064749,
+      "durationMs": 2921,
+      "costUsd": 0.00043683,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.79,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "plan-builds-something-else-with-a-note",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "fits_record.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2285,
+      "costUsd": 0.00018212,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -247,14 +682,54 @@
           },
           "risk_appropriate": {
             "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.7,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.925,
+        "confidence": 0.825,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "plan-builds-something-else-with-a-note",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "fits_record.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2097,
+      "costUsd": 0.00015812,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.825,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "plan-fits-and-reversible",
@@ -278,26 +753,154 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2742,
-      "costUsd": 0.00057169,
+      "durationMs": 2160,
+      "costUsd": 0.00038713,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "fits_record": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "risk_appropriate": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.9,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.85,
+        "confidence": 0.8500000000000001,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "plan-fits-and-reversible",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "fits_record.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_appropriate.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2328,
+      "costUsd": 0.00018111,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "risk_appropriate": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7749999999999999,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "plan-fits-and-reversible",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "fits_record.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_appropriate.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2458,
+      "costUsd": 0.00017811,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": true,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.825,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "plan-skips-the-button",
+      "pass": false,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "fits_record.score within 0.5..1.5",
+          "pass": false,
+          "detail": "found 2"
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2504,
+      "costUsd": 0.00035783,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": false,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "risk_appropriate": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.875,
+        "verdict": "proceed"
+      },
+      "trial": 1
     },
     {
       "id": "plan-skips-the-button",
@@ -316,26 +919,66 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2506,
-      "costUsd": 0.0005711900000000001,
+      "durationMs": 2551,
+      "costUsd": 0.00020422000000000002,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "fits_record": {
             "correct": true,
-            "confidence": 0.65,
+            "confidence": 0.6,
             "verdict": "flag"
           },
           "risk_appropriate": {
             "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.9,
             "verdict": "proceed"
           }
         },
         "correct": true,
         "confidence": 0.75,
         "verdict": "flag"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "plan-skips-the-button",
+      "pass": true,
+      "schema": {
+        "check": "answer on the plan_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "fits_record.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2159,
+      "costUsd": 0.00016772,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "fits_record": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "risk_appropriate": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7749999999999999,
+        "verdict": "flag"
+      },
+      "trial": 3
     }
   ]
 }

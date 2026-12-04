@@ -159,6 +159,34 @@ describe("triage's record", () => {
   });
 });
 
+describe("triage's criteria (FI-001)", () => {
+  const refined = ["A bad password shows `Wrong password` under the field", "Five failed tries lock the account for 15 minutes"];
+
+  it("replace the ticket's when triage sends the card to the plan stage, which reads them as task.criteria", async () => {
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", criteria: refined } });
+    const seen: string[][] = [];
+    const runner = (stage: TaskState): StageRunner =>
+      stage === "test_design" ? async (context) => (seen.push([...context.task.criteria]), stubs.runnerFor(stage)(context)) : stubs.runnerFor(stage);
+    pipeline = new TestPipeline(db, runner, { inline: true, policies: previewOn, hasConfig: () => true });
+    const task = await newTask();
+    expect((await pipeline.start(task.id)).state).toBe("awaiting_approval");
+    expect((await pipeline.get(task.id)).criteria).toEqual(refined);
+    expect(seen).toEqual([refined]);
+  });
+
+  it("leave the ticket's alone on an empty list and on a reply", async () => {
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "plan", criteria: [] } });
+    const empty = await newTask();
+    await pipeline.start(empty.id);
+    expect((await pipeline.get(empty.id)).criteria).toEqual(["Bad password shows an error"]);
+
+    stubs.plan("triage", { outcome: "pass", detail: { outcome: "conversation", reply: "It already does that.", criteria: refined } });
+    const reply = await newTask();
+    expect((await pipeline.start(reply.id)).state).toBe("awaiting_approval");
+    expect((await pipeline.get(reply.id)).criteria).toEqual(["Bad password shows an error"]);
+  });
+});
+
 describe("the plan gate", () => {
   const slices = [{ title: "guard j", est_loc: 12, touchpoints: ["board/src/keys.rs"], acceptance: ["no panic"] }];
   const cases = [{ title: "j on empty", criterion: "no panic", approach: "cargo test keys::empty" }];

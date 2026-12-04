@@ -3,186 +3,187 @@
   "pack": "triage_signals",
   "engine": "claude:haiku",
   "judge": null,
-  "at": "2026-11-06T14:58:13.203Z",
+  "at": "2026-12-04T17:05:55.451Z",
+  "trials": 3,
   "model": "claude-haiku-5-5",
   "summary": {
-    "cases": 8,
-    "passed": 2,
-    "passRate": 0.25,
+    "cases": 24,
+    "passed": 11,
+    "passRate": 0.4583333333333333,
     "meanJudgeScore": null,
-    "meanTurns": 2,
-    "meanDurationMs": 3728.875,
-    "costUsd": 0.00915457,
+    "meanTurns": 2.0416666666666665,
+    "meanDurationMs": 3563.8333333333335,
+    "costUsd": 0.013115489999999999,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
+      "n": 24,
+      "labelled": 21,
       "acted": 0,
-      "accuracy": 0.14285714285714285,
+      "accuracy": 0.42857142857142855,
       "actedOnAccuracy": null,
       "coverage": 0,
-      "brier": 0.4644869047619048,
-      "ece": 0.5909523809523809,
-      "meanConfidence": 0.711875,
-      "overconfident": 6
+      "brier": 0.2894825396825397,
+      "ece": 0.28436507936507927,
+      "meanConfidence": 0.6993402777777779,
+      "overconfident": 12
     },
     "perQuestion": {
       "kind": {
-        "n": 8,
-        "labelled": 6,
-        "acted": 4,
+        "n": 24,
+        "labelled": 18,
+        "acted": 12,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.5,
-        "brier": 0.033900000000000007,
-        "ece": 0.14666666666666672,
-        "meanConfidence": 0.8025000000000001,
+        "brier": 0.05041666666666668,
+        "ece": 0.17499999999999996,
+        "meanConfidence": 0.7645833333333331,
         "overconfident": 0
       },
       "type_of_work": {
-        "n": 8,
-        "labelled": 5,
-        "acted": 3,
+        "n": 24,
+        "labelled": 15,
+        "acted": 8,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.375,
-        "brier": 0.12450000000000001,
-        "ece": 0.32999999999999996,
-        "meanConfidence": 0.61875,
+        "coverage": 0.3333333333333333,
+        "brier": 0.13000000000000003,
+        "ece": 0.33999999999999997,
+        "meanConfidence": 0.5916666666666667,
         "overconfident": 0
       },
       "ready": {
-        "n": 8,
-        "labelled": 5,
-        "acted": 4,
-        "accuracy": 0.8,
+        "n": 24,
+        "labelled": 15,
+        "acted": 12,
+        "accuracy": 0.8666666666666667,
         "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.087,
-        "ece": 0.21999999999999992,
-        "meanConfidence": 0.8,
+        "coverage": 0.8333333333333334,
+        "brier": 0.07466666666666666,
+        "ece": 0.11333333333333329,
+        "meanConfidence": 0.7937499999999998,
         "overconfident": 0
       },
       "size": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 2,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.625,
-        "brier": 0.13874999999999998,
-        "ece": 0.35,
-        "meanConfidence": 0.6375000000000001,
-        "overconfident": 0
-      },
-      "who": {
-        "n": 8,
-        "labelled": 6,
-        "acted": 3,
-        "accuracy": 0.3333333333333333,
-        "actedOnAccuracy": 0.6666666666666666,
-        "coverage": 0.375,
-        "brier": 0.25166666666666665,
-        "ece": 0.44999999999999996,
-        "meanConfidence": 0.6375,
-        "overconfident": 1
-      },
-      "what": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 3,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.5,
-        "brier": 0.05625000000000001,
-        "ece": 0.19999999999999998,
-        "meanConfidence": 0.66875,
-        "overconfident": 0
-      },
-      "impact": {
-        "n": 8,
-        "labelled": 2,
-        "acted": 1,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.25,
-        "brier": 0.13,
-        "ece": 0.3,
-        "meanConfidence": 0.6,
-        "overconfident": 0
-      },
-      "time": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 3,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.375,
-        "brier": 0.05625000000000001,
-        "ece": 0.20000000000000007,
-        "meanConfidence": 0.6749999999999999,
-        "overconfident": 0
-      },
-      "demand": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 4,
-        "accuracy": 1,
-        "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.07750000000000001,
-        "ece": 0.27500000000000013,
-        "meanConfidence": 0.6937500000000001,
-        "overconfident": 0
-      },
-      "risk_prelim": {
-        "n": 8,
-        "labelled": 7,
-        "acted": 3,
-        "accuracy": 0.7142857142857143,
-        "actedOnAccuracy": 1,
-        "coverage": 0.375,
-        "brier": 0.16642857142857143,
-        "ece": 0.21428571428571427,
-        "meanConfidence": 0.75,
-        "overconfident": 0
-      },
-      "archive": {
-        "n": 8,
-        "labelled": 7,
+        "n": 24,
+        "labelled": 12,
         "acted": 6,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.027985714285714287,
-        "ece": 0.11857142857142855,
-        "meanConfidence": 0.85875,
+        "coverage": 0.5833333333333334,
+        "brier": 0.19770833333333335,
+        "ece": 0.42916666666666675,
+        "meanConfidence": 0.5562499999999999,
         "overconfident": 0
       },
-      "archive_reason": {
-        "n": 8,
-        "labelled": 7,
+      "who": {
+        "n": 24,
+        "labelled": 18,
+        "acted": 6,
+        "accuracy": 0.5,
+        "actedOnAccuracy": 1,
+        "coverage": 0.25,
+        "brier": 0.1986111111111111,
+        "ece": 0.22222222222222227,
+        "meanConfidence": 0.6249999999999999,
+        "overconfident": 0
+      },
+      "what": {
+        "n": 24,
+        "labelled": 12,
+        "acted": 12,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.625,
+        "brier": 0.05000000000000001,
+        "ece": 0.20000000000000015,
+        "meanConfidence": 0.6729166666666666,
+        "overconfident": 0
+      },
+      "impact": {
+        "n": 24,
+        "labelled": 6,
         "acted": 3,
         "accuracy": 1,
         "actedOnAccuracy": 1,
+        "coverage": 0.25,
+        "brier": 0.08708333333333335,
+        "ece": 0.25833333333333336,
+        "meanConfidence": 0.61875,
+        "overconfident": 0
+      },
+      "time": {
+        "n": 24,
+        "labelled": 12,
+        "acted": 9,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.4583333333333333,
+        "brier": 0.06062500000000002,
+        "ece": 0.2125000000000001,
+        "meanConfidence": 0.6687500000000001,
+        "overconfident": 0
+      },
+      "demand": {
+        "n": 24,
+        "labelled": 12,
+        "acted": 6,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.625,
+        "brier": 0.12500000000000003,
+        "ece": 0.35,
+        "meanConfidence": 0.6874999999999997,
+        "overconfident": 0
+      },
+      "risk_prelim": {
+        "n": 24,
+        "labelled": 21,
+        "acted": 9,
+        "accuracy": 0.9047619047619048,
+        "actedOnAccuracy": 1,
         "coverage": 0.375,
-        "brier": 0.039642857142857146,
-        "ece": 0.16428571428571428,
-        "meanConfidence": 0.7999999999999999,
+        "brier": 0.07511904761904761,
+        "ece": 0.15476190476190477,
+        "meanConfidence": 0.7312500000000001,
+        "overconfident": 0
+      },
+      "archive": {
+        "n": 24,
+        "labelled": 21,
+        "acted": 15,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.625,
+        "brier": 0.03283333333333334,
+        "ece": 0.13000000000000003,
+        "meanConfidence": 0.8654166666666668,
+        "overconfident": 0
+      },
+      "archive_reason": {
+        "n": 24,
+        "labelled": 21,
+        "acted": 12,
+        "accuracy": 1,
+        "actedOnAccuracy": 1,
+        "coverage": 0.5,
+        "brier": 0.0477047619047619,
+        "ece": 0.17428571428571416,
+        "meanConfidence": 0.81625,
         "overconfident": 0
       }
     },
     "answers": {
-      "n": 96,
-      "labelled": 61,
-      "acted": 39,
-      "accuracy": 0.8852459016393442,
-      "actedOnAccuracy": 0.9743589743589743,
-      "coverage": 0.5104166666666666,
-      "brier": 0.09810327868852457,
-      "ece": 0.108360655737705,
-      "meanConfidence": 0.7118750000000001,
-      "overconfident": 6
+      "n": 288,
+      "labelled": 183,
+      "acted": 110,
+      "accuracy": 0.9289617486338798,
+      "actedOnAccuracy": 1,
+      "coverage": 0.4965277777777778,
+      "brier": 0.09040327868852452,
+      "ece": 0.1728961748633876,
+      "meanConfidence": 0.699340277777777,
+      "overconfident": 8
     }
   },
   "cases": [
@@ -243,14 +244,14 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2747,
-      "costUsd": 0.0010424000000000002,
+      "durationMs": 2596,
+      "costUsd": 0.00102,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "kind": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "type_of_work": {
@@ -265,7 +266,7 @@
           },
           "size": {
             "correct": true,
-            "confidence": 0.8,
+            "confidence": 0.75,
             "verdict": "proceed"
           },
           "who": {
@@ -275,7 +276,136 @@
           },
           "what": {
             "correct": null,
-            "confidence": 0.75,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "flag"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7708333333333334,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "board-key-panic",
+      "pass": true,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"bug\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice = \"frontend\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"XS\",\"S\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2417,
+      "costUsd": 0.00028869000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.7,
             "verdict": "proceed"
           },
           "impact": {
@@ -305,14 +435,144 @@
           },
           "archive_reason": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.9,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.7766666666666664,
+        "confidence": 0.7499999999999999,
         "verdict": "flag"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "board-key-panic",
+      "pass": true,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"bug\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice = \"frontend\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"XS\",\"S\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2319,
+      "costUsd": 0.00028869000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "flag"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7666666666666666,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "checkout-down-incident",
@@ -381,8 +641,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2708,
-      "costUsd": 0.00102201,
+      "durationMs": 3434,
+      "costUsd": 0.0008105199999999999,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -418,6 +678,284 @@
           },
           "impact": {
             "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "flag"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8500000000000001,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "checkout-down-incident",
+      "pass": true,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"incident\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"backend\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice in [\"medium\",\"high\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3478,
+      "costUsd": 0.00039645,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8558333333333334,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "checkout-down-incident",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"incident\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"backend\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice in [\"medium\",\"high\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = false",
+          "pass": false,
+          "detail": "found true"
+        },
+        {
+          "check": "who.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 4043,
+      "costUsd": 0.00041895,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": false,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
             "confidence": 0.9,
             "verdict": "proceed"
           },
@@ -433,24 +971,25 @@
           },
           "risk_prelim": {
             "correct": true,
-            "confidence": 0.6,
+            "confidence": 0.55,
             "verdict": "ask"
           },
           "archive": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "archive_reason": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.97,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.835,
+        "confidence": 0.8375000000000002,
         "verdict": "ask"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "issue-orders-the-labels",
@@ -504,8 +1043,256 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 5310,
-      "costUsd": 0.00114031,
+      "durationMs": 3907,
+      "costUsd": 0.0008135200000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "flag"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "who": {
+            "correct": false,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.65,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "issue-orders-the-labels",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"infra\",\"data\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"task\",\"chore\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 1"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3891,
+      "costUsd": 0.00041845,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "ask"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "who": {
+            "correct": false,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6291666666666668,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "issue-orders-the-labels",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"infra\",\"data\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"task\",\"chore\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 1"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3627,
+      "costUsd": 0.00040445000000000005,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -526,7 +1313,7 @@
           },
           "size": {
             "correct": true,
-            "confidence": 0.55,
+            "confidence": 0.5,
             "verdict": "flag"
           },
           "who": {
@@ -541,7 +1328,7 @@
           },
           "impact": {
             "correct": null,
-            "confidence": 0.55,
+            "confidence": 0.6,
             "verdict": "flag"
           },
           "time": {
@@ -551,29 +1338,30 @@
           },
           "demand": {
             "correct": true,
-            "confidence": 0.7,
-            "verdict": "proceed"
+            "confidence": 0.6,
+            "verdict": "flag"
           },
           "risk_prelim": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "archive": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "archive_reason": {
             "correct": true,
-            "confidence": 0.85,
-            "verdict": "flag"
+            "confidence": 0.9,
+            "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.6625000000000001,
+        "confidence": 0.6583333333333333,
         "verdict": "ask"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "judge-engine-question",
@@ -637,8 +1425,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3689,
-      "costUsd": 0.00127241,
+      "durationMs": 4497,
+      "costUsd": 0.0008774200000000001,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -659,13 +1447,281 @@
           },
           "size": {
             "correct": null,
-            "confidence": 0.7,
+            "confidence": 0.6,
             "verdict": "proceed"
           },
           "who": {
             "correct": false,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": true,
             "confidence": 0.7,
             "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "flag"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.75,
+            "verdict": "flag"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "ask"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6541666666666667,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "judge-engine-question",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"question\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..1.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 1"
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3685,
+      "costUsd": 0.00044152,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": false,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "flag"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6791666666666667,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "judge-engine-question",
+      "pass": true,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"question\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..1.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 4092,
+      "costUsd": 0.00045452,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
           },
           "what": {
             "correct": true,
@@ -679,34 +1735,293 @@
           },
           "time": {
             "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
+            "confidence": 0.7,
+            "verdict": "proceed"
           },
           "demand": {
             "correct": true,
-            "confidence": 0.8,
+            "confidence": 0.7,
             "verdict": "proceed"
           },
           "risk_prelim": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "archive": {
             "correct": true,
-            "confidence": 0.9,
-            "verdict": "proceed"
+            "confidence": 0.75,
+            "verdict": "flag"
           },
           "archive_reason": {
             "correct": true,
-            "confidence": 0.8,
+            "confidence": 0.6,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7000000000000001,
+        "verdict": "ask"
+      },
+      "trial": 3
+    },
+    {
+      "id": "premium-feel-wish",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "ready.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"not_actionable\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": false,
+          "detail": "found \"medium\""
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3695,
+      "costUsd": 0.00078152,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.45,
+            "verdict": "ask"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.6,
             "verdict": "flag"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": false,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "ask"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.55,
+            "verdict": "ask"
           }
         },
         "correct": false,
-        "confidence": 0.7374999999999999,
+        "confidence": 0.6166666666666666,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "premium-feel-wish",
+      "pass": true,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "ready.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"not_actionable\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3887,
+      "costUsd": 0.000463,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "flag"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "ask"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6541666666666666,
+        "verdict": "ask"
+      },
+      "trial": 2
     },
     {
       "id": "premium-feel-wish",
@@ -765,20 +2080,20 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3665,
-      "costUsd": 0.00132431,
+      "durationMs": 3830,
+      "costUsd": 0.0004385,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "kind": {
             "correct": null,
-            "confidence": 0.6,
+            "confidence": 0.5,
             "verdict": "ask"
           },
           "type_of_work": {
             "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
+            "confidence": 0.4,
+            "verdict": "ask"
           },
           "ready": {
             "correct": true,
@@ -787,27 +2102,27 @@
           },
           "size": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.6,
             "verdict": "proceed"
           },
           "who": {
             "correct": false,
-            "confidence": 0.5,
+            "confidence": 0.4,
             "verdict": "ask"
           },
           "what": {
             "correct": true,
-            "confidence": 0.6,
-            "verdict": "flag"
+            "confidence": 0.7,
+            "verdict": "proceed"
           },
           "impact": {
             "correct": true,
-            "confidence": 0.5,
-            "verdict": "ask"
+            "confidence": 0.6,
+            "verdict": "flag"
           },
           "time": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "demand": {
@@ -817,7 +2132,7 @@
           },
           "risk_prelim": {
             "correct": false,
-            "confidence": 0.6,
+            "confidence": 0.4,
             "verdict": "ask"
           },
           "archive": {
@@ -832,9 +2147,10 @@
           }
         },
         "correct": false,
-        "confidence": 0.6583333333333332,
+        "confidence": 0.6041666666666666,
         "verdict": "ask"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "rotate-credentials-plain",
@@ -888,20 +2204,268 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3576,
-      "costUsd": 0.00118801,
+      "durationMs": 3450,
+      "costUsd": 0.00076082,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "kind": {
             "correct": true,
-            "confidence": 0.7,
-            "verdict": "flag"
+            "confidence": 0.6,
+            "verdict": "ask"
           },
           "type_of_work": {
             "correct": true,
-            "confidence": 0.55,
+            "confidence": 0.6,
             "verdict": "flag"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "who": {
+            "correct": false,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6375000000000001,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "rotate-credentials-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"infra\",\"data\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"task\",\"chore\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 1"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3740,
+      "costUsd": 0.00039754000000000005,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "ask"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "who": {
+            "correct": false,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6541666666666667,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "rotate-credentials-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice in [\"infra\",\"data\",\"mixed\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice in [\"task\",\"chore\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 1"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3851,
+      "costUsd": 0.00039254000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "ask"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "ask"
           },
           "ready": {
             "correct": null,
@@ -935,12 +2499,12 @@
           },
           "demand": {
             "correct": true,
-            "confidence": 0.7,
-            "verdict": "proceed"
+            "confidence": 0.6,
+            "verdict": "flag"
           },
           "risk_prelim": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "archive": {
@@ -950,14 +2514,114 @@
           },
           "archive_reason": {
             "correct": true,
-            "confidence": 0.8,
+            "confidence": 0.85,
             "verdict": "flag"
           }
         },
         "correct": false,
-        "confidence": 0.6541666666666668,
+        "confidence": 0.6333333333333333,
         "verdict": "ask"
-      }
+      },
+      "trial": 3
+    },
+    {
+      "id": "vague-slowness",
+      "pass": false,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.confidence within 0..0.8",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.p within 0..0.4",
+          "pass": false,
+          "detail": "found 0.85"
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3518,
+      "costUsd": 0.0007637200000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "flag"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "who": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "risk_prelim": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "flag"
+          },
+          "archive_reason": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.5833333333333333,
+        "verdict": "ask"
+      },
+      "trial": 1
     },
     {
       "id": "vague-slowness",
@@ -986,8 +2650,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 4838,
-      "costUsd": 0.00114261,
+      "durationMs": 3321,
+      "costUsd": 0.00037606,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -1013,17 +2677,116 @@
           },
           "who": {
             "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "ask"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "flag"
+          },
+          "archive": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "flag"
+          },
+          "archive_reason": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.65,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "vague-slowness",
+      "pass": true,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "kind.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.confidence within 0..0.8",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.p within 0..0.4",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3688,
+      "costUsd": 0.00040906,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "ask"
+          },
+          "type_of_work": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "ready": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "who": {
+            "correct": null,
             "confidence": 0.4,
             "verdict": "ask"
           },
           "what": {
             "correct": null,
-            "confidence": 0.4,
+            "confidence": 0.45,
             "verdict": "ask"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.35,
+            "confidence": 0.4,
             "verdict": "ask"
           },
           "time": {
@@ -1043,23 +2806,24 @@
           },
           "archive": {
             "correct": null,
-            "confidence": 0.7,
-            "verdict": "ask"
+            "confidence": 0.85,
+            "verdict": "flag"
           },
           "archive_reason": {
             "correct": null,
-            "confidence": 0.55,
-            "verdict": "ask"
+            "confidence": 0.75,
+            "verdict": "flag"
           }
         },
         "correct": null,
-        "confidence": 0.5583333333333332,
+        "confidence": 0.5791666666666666,
         "verdict": "ask"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "zod-upgrade-contracts",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the triage_signals schema",
         "pass": true,
@@ -1098,8 +2862,8 @@
         },
         {
           "check": "risk_prelim.choice = \"medium\"",
-          "pass": false,
-          "detail": "found \"low\""
+          "pass": true,
+          "detail": null
         },
         {
           "check": "archive.value = false",
@@ -1124,8 +2888,147 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3298,
-      "costUsd": 0.00102251,
+      "durationMs": 2427,
+      "costUsd": 0.00068252,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7641666666666667,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "zod-upgrade-contracts",
+      "pass": true,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"chore\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice = \"backend\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"medium\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2332,
+      "costUsd": 0.0002858,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -1141,12 +3044,12 @@
           },
           "ready": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "size": {
             "correct": true,
-            "confidence": 0.75,
+            "confidence": 0.7,
             "verdict": "proceed"
           },
           "who": {
@@ -1161,6 +3064,145 @@
           },
           "impact": {
             "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "risk_prelim": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "ask"
+          },
+          "archive": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "archive_reason": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8166666666666664,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "zod-upgrade-contracts",
+      "pass": true,
+      "schema": {
+        "check": "answer on the triage_signals schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "outcome = pass",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "kind.choice = \"chore\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "type_of_work.choice = \"backend\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "ready.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "size.choice in [\"S\",\"M\"]",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "risk_prelim.choice = \"medium\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "archive_reason.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 3,
+      "durationMs": 5807,
+      "costUsd": 0.00073123,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "kind": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "type_of_work": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "ready": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "size": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "proceed"
+          },
+          "who": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
             "confidence": 0.8,
             "verdict": "proceed"
           },
@@ -1171,17 +3213,17 @@
           },
           "demand": {
             "correct": null,
-            "confidence": 0.7,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "risk_prelim": {
-            "correct": false,
-            "confidence": 0.75,
-            "verdict": "flag"
+            "correct": true,
+            "confidence": 0.55,
+            "verdict": "ask"
           },
           "archive": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "archive_reason": {
@@ -1190,10 +3232,11 @@
             "verdict": "proceed"
           }
         },
-        "correct": false,
-        "confidence": 0.8125,
-        "verdict": "flag"
-      }
+        "correct": true,
+        "confidence": 0.7891666666666667,
+        "verdict": "ask"
+      },
+      "trial": 3
     }
   ]
 }

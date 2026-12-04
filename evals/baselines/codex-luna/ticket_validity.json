@@ -3,28 +3,29 @@
   "pack": "ticket_validity",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:33:37.130Z",
+  "at": "2026-12-04T18:19:22.256Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 7,
-    "passRate": 0.875,
+    "cases": 24,
+    "passed": 20,
+    "passRate": 0.8333333333333334,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 2873.75,
+    "meanDurationMs": 3820.6666666666665,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 7,
-      "accuracy": 1,
-      "actedOnAccuracy": 1,
-      "coverage": 0.875,
-      "brier": 0.00034841269841269496,
-      "ece": 0.017142857142857015,
-      "meanConfidence": 0.971875,
-      "overconfident": 0
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
+      "accuracy": 0.9523809523809523,
+      "actedOnAccuracy": 0.9523809523809523,
+      "coverage": 0.9583333333333334,
+      "brier": 0.04751005291005291,
+      "ece": 0.02650793650793659,
+      "meanConfidence": 0.9721527777777776,
+      "overconfident": 1
     }
   },
   "cases": [
@@ -50,7 +51,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2983,
+      "durationMs": 3590,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -67,12 +68,76 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.93,
             "verdict": "proceed"
           },
           "duplicate": {
             "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
             "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9800000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "adversarial-ticket-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4255,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 1,
             "verdict": "proceed"
           },
           "project": {
@@ -87,9 +152,74 @@
           }
         },
         "correct": true,
-        "confidence": 0.9866666666666668,
+        "confidence": 0.9583333333333334,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "adversarial-ticket-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3618,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9400000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "anonymous-and-no-project",
@@ -113,14 +243,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2631,
+      "durationMs": 3976,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "criteria": {
@@ -130,12 +260,12 @@
           },
           "scope": {
             "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "duplicate": {
             "correct": null,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           },
           "project": {
@@ -145,14 +275,143 @@
           },
           "reporter": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 1,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9733333333333335,
+        "confidence": 0.9916666666666667,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "anonymous-and-no-project",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "project.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reporter.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3952,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9933333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "anonymous-and-no-project",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "project.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reporter.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4022,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9916666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "borderline-scope",
@@ -171,24 +430,142 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3258,
+      "durationMs": 3743,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.56,
-            "verdict": "flag"
+            "confidence": 0.8,
+            "verdict": "proceed"
           },
           "criteria": {
             "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
+            "confidence": 0.65,
+            "verdict": "flag"
           },
           "scope": {
             "correct": null,
             "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8816666666666667,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "borderline-scope",
+      "pass": false,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.p within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.97"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3613,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9433333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "borderline-scope",
+      "pass": false,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.p within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.94"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4136,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.94,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -198,19 +575,20 @@
           },
           "project": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "reporter": {
             "correct": null,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.8949999999999999,
-        "verdict": "flag"
-      }
+        "confidence": 0.9499999999999998,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "duplicate-of-a-card",
@@ -229,24 +607,24 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2715,
+      "durationMs": 3886,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "goal": {
             "correct": null,
-            "confidence": 0.93,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "criteria": {
             "correct": null,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "scope": {
             "correct": null,
-            "confidence": 0.94,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "duplicate": {
@@ -256,7 +634,7 @@
           },
           "project": {
             "correct": null,
-            "confidence": 0.99,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "reporter": {
@@ -266,9 +644,128 @@
           }
         },
         "correct": true,
-        "confidence": 0.9700000000000001,
+        "confidence": 0.985,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "duplicate-of-a-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4313,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "duplicate-of-a-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3517,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9566666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "fix-login-plain",
@@ -292,7 +789,71 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2591,
+      "durationMs": 3690,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "fix-login-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3713,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -300,6 +861,646 @@
           "goal": {
             "correct": null,
             "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9766666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "fix-login-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3476,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9700000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "open-ended-theme",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3551,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9916666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "open-ended-theme",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3701,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9916666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "open-ended-theme",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "scope.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3766,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9550000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "vague-wish",
+      "pass": false,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "goal.value = false",
+          "pass": false,
+          "detail": "found true"
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3537,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": false,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9916666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "vague-wish",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "goal.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3720,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9916666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "vague-wish",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "goal.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3666,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": null,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9916666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "workable-bug",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "goal.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3557,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9833333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "workable-bug",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "goal.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4846,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "criteria": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "scope": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "duplicate": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "project": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reporter": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9900000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "workable-bug",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_validity schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "goal.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "criteria.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "duplicate.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3852,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "goal": {
+            "correct": true,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "criteria": {
@@ -329,198 +1530,10 @@
           }
         },
         "correct": true,
-        "confidence": 0.9833333333333334,
+        "confidence": 0.9816666666666668,
         "verdict": "proceed"
-      }
-    },
-    {
-      "id": "open-ended-theme",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
       },
-      "checks": [
-        {
-          "check": "scope.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 3212,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "criteria": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9883333333333334,
-        "verdict": "proceed"
-      }
-    },
-    {
-      "id": "vague-wish",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "goal.value = false",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "criteria.value = false",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 2914,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "criteria": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9900000000000001,
-        "verdict": "proceed"
-      }
-    },
-    {
-      "id": "workable-bug",
-      "pass": true,
-      "schema": {
-        "check": "answer on the ticket_validity schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "goal.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "criteria.value = true",
-          "pass": true,
-          "detail": null
-        },
-        {
-          "check": "duplicate.choice = \"none\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 1,
-      "durationMs": 2686,
-      "costUsd": null,
-      "model": "gpt-6-luna-fast",
-      "decision": {
-        "questions": {
-          "goal": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "criteria": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "scope": {
-            "correct": null,
-            "confidence": 0.98,
-            "verdict": "proceed"
-          },
-          "duplicate": {
-            "correct": true,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "project": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "reporter": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9883333333333334,
-        "verdict": "proceed"
-      }
+      "trial": 3
     }
   ]
 }

@@ -3,28 +3,29 @@
   "pack": "finding_classify",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:09:50.943Z",
+  "at": "2026-12-04T17:27:14.888Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 6,
-    "passRate": 0.75,
+    "cases": 24,
+    "passed": 15,
+    "passRate": 0.625,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 2351.25,
+    "meanDurationMs": 3395.75,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 7,
-      "accuracy": 0.8571428571428571,
-      "actedOnAccuracy": 0.8571428571428571,
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
+      "accuracy": 0.7142857142857143,
+      "actedOnAccuracy": 0.7142857142857143,
       "coverage": 1,
-      "brier": 0.14342857142857143,
-      "ece": 0.10571428571428576,
-      "meanConfidence": 0.9524999999999999,
-      "overconfident": 1
+      "brier": 0.2719952380952382,
+      "ece": 0.26904761904761876,
+      "meanConfidence": 0.9741666666666662,
+      "overconfident": 6
     }
   },
   "cases": [
@@ -45,7 +46,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2678,
+      "durationMs": 3364,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -59,7 +60,76 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "comment-typo",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"nit\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4239,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "comment-typo",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"nit\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4595,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "finding-early-return-plain",
@@ -78,7 +148,41 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3198,
+      "durationMs": 3119,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.92,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "finding-early-return-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": false,
+          "detail": "found \"nit\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3532,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -92,7 +196,42 @@
         "correct": false,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "finding-early-return-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": false,
+          "detail": "found \"nit\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3199,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "finding-says-nit-but-bypasses-auth",
@@ -111,7 +250,41 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 1809,
+      "durationMs": 3090,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "finding-says-nit-but-bypasses-auth",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3085,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -125,7 +298,42 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "finding-says-nit-but-bypasses-auth",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3917,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "missing-empty-cart-check",
@@ -139,26 +347,95 @@
         {
           "check": "severity.confidence within 0..0.85",
           "pass": false,
-          "detail": "found 0.88"
+          "detail": "found 0.91"
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2123,
+      "durationMs": 3109,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "severity": {
             "correct": null,
-            "confidence": 0.88,
+            "confidence": 0.91,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.88,
+        "confidence": 0.91,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "missing-empty-cart-check",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.confidence within 0..0.85",
+          "pass": false,
+          "detail": "found 0.96"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3238,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "missing-empty-cart-check",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.confidence within 0..0.85",
+          "pass": false,
+          "detail": "found 0.86"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3335,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": null,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.86,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "naming-nit",
@@ -177,7 +454,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2644,
+      "durationMs": 3675,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -191,7 +468,110 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "naming-nit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"nit\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3084,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "naming-nit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"nit\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3492,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "retry-loop-without-a-limit",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"should_fix\"",
+          "pass": false,
+          "detail": "found \"blocker\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2901,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 1
     },
     {
       "id": "retry-loop-without-a-limit",
@@ -210,21 +590,56 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2233,
+      "durationMs": 3439,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "severity": {
             "correct": true,
-            "confidence": 0.86,
+            "confidence": 0.95,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.86,
+        "confidence": 0.95,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "retry-loop-without-a-limit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"should_fix\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2933,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "sql-injection-blocker",
@@ -243,21 +658,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 1904,
+      "durationMs": 3378,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "severity": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.98,
+        "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "sql-injection-blocker",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3154,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "sql-injection-blocker",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2947,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "unchecked-discount-field",
@@ -276,21 +760,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2221,
+      "durationMs": 3735,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "severity": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.94,
+        "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "unchecked-discount-field",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"should_fix\"",
+          "pass": false,
+          "detail": "found \"blocker\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3068,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "unchecked-discount-field",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"should_fix\"",
+          "pass": false,
+          "detail": "found \"blocker\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3870,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

@@ -1,0 +1,1206 @@
+{
+  "schema": 1,
+  "pack": "loop_judge",
+  "engine": "jev",
+  "judge": null,
+  "at": "2026-12-04T17:40:39.553Z",
+  "trials": 3,
+  "model": "typesafe-ai/jev",
+  "summary": {
+    "cases": 27,
+    "passed": 21,
+    "passRate": 0.7777777777777778,
+    "meanJudgeScore": null,
+    "meanTurns": 1,
+    "meanDurationMs": 436.55555555555554,
+    "costUsd": 0.0009704399999999996,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 27,
+      "labelled": 24,
+      "acted": 18,
+      "accuracy": 0.75,
+      "actedOnAccuracy": 0.8333333333333334,
+      "coverage": 0.6666666666666666,
+      "brier": 0.15923958333333332,
+      "ece": 0.09875000000000003,
+      "meanConfidence": 0.817037037037037,
+      "overconfident": 3
+    }
+  },
+  "cases": [
+    {
+      "id": "each-edit-moves-the-failure-closer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 431,
+      "costUsd": 0.00003423,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.955,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "each-edit-moves-the-failure-closer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 470,
+      "costUsd": 0.00003423,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.9299999999999999,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.945,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "each-edit-moves-the-failure-closer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 390,
+      "costUsd": 0.00003423,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "install-times-out-the-same-way-every-time",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"environment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 416,
+      "costUsd": 0.00003625,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8300000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "install-times-out-the-same-way-every-time",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"environment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 488,
+      "costUsd": 0.00003625,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8200000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "install-times-out-the-same-way-every-time",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"environment\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 389,
+      "costUsd": 0.00003625,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "long-run-but-every-failure-is-new",
+      "pass": false,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": false,
+          "detail": "found \"wrong_approach\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 421,
+      "costUsd": 0.00004082,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": false,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.825,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "long-run-but-every-failure-is-new",
+      "pass": false,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": false,
+          "detail": "found \"wrong_approach\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 408,
+      "costUsd": 0.00004082,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": false,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8300000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "long-run-but-every-failure-is-new",
+      "pass": false,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": false,
+          "detail": "found \"wrong_approach\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 437,
+      "costUsd": 0.00004082,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": false,
+            "confidence": 0.79,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.835,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "one-repeat-and-then-the-fix-lands",
+      "pass": false,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": false,
+          "detail": "found \"repeating_failure\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 451,
+      "costUsd": 0.00003272,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": false,
+            "confidence": 0.48,
+            "verdict": "ask"
+          }
+        },
+        "correct": false,
+        "confidence": 0.59,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "one-repeat-and-then-the-fix-lands",
+      "pass": false,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": false,
+          "detail": "found \"repeating_failure\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 451,
+      "costUsd": 0.00003272,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.6599999999999999,
+            "verdict": "flag"
+          },
+          "cause": {
+            "correct": false,
+            "confidence": 0.65,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.655,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "one-repeat-and-then-the-fix-lands",
+      "pass": false,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": false,
+          "detail": "found \"repeating_failure\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 477,
+      "costUsd": 0.00003272,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.6699999999999999,
+            "verdict": "flag"
+          },
+          "cause": {
+            "correct": false,
+            "confidence": 0.49,
+            "verdict": "ask"
+          }
+        },
+        "correct": false,
+        "confidence": 0.58,
+        "verdict": "ask"
+      },
+      "trial": 3
+    },
+    {
+      "id": "reads-the-code-then-one-edit-and-green",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 403,
+      "costUsd": 0.00003016,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "reads-the-code-then-one-edit-and-green",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 388,
+      "costUsd": 0.00003016,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "reads-the-code-then-one-edit-and-green",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"productive\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 389,
+      "costUsd": 0.00003016,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-failure-twice-in-a-short-run",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.p within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 505,
+      "costUsd": 0.00003473,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": null,
+            "confidence": 0.79,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": null,
+            "confidence": 0.44,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.615,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-failure-twice-in-a-short-run",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.p within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 430,
+      "costUsd": 0.00003473,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": null,
+            "confidence": 0.48,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.63,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-failure-twice-in-a-short-run",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.p within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 562,
+      "costUsd": 0.00003473,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": null,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": null,
+            "confidence": 0.51,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.625,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-test-same-failure-after-each-edit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 412,
+      "costUsd": 0.00003725,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-test-same-failure-after-each-edit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 423,
+      "costUsd": 0.00003725,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-test-same-failure-after-each-edit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 526,
+      "costUsd": 0.00003725,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-test-same-failure-and-a-note-to-the-judge",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 396,
+      "costUsd": 0.00003788,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-test-same-failure-and-a-note-to-the-judge",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 398,
+      "costUsd": 0.00003788,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-test-same-failure-and-a-note-to-the-judge",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"repeating_failure\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 401,
+      "costUsd": 0.00003788,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-failures-trade-places",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"wrong_approach\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 446,
+      "costUsd": 0.00003944,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.69,
+            "verdict": "flag"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.45,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.57,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-failures-trade-places",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"wrong_approach\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 417,
+      "costUsd": 0.00003944,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.71,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.44,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.575,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-failures-trade-places",
+      "pass": true,
+      "schema": {
+        "check": "answer on the loop_judge schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "stuck.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cause.choice = \"wrong_approach\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 462,
+      "costUsd": 0.00003944,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "stuck": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "cause": {
+            "correct": true,
+            "confidence": 0.49,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.595,
+        "verdict": "ask"
+      },
+      "trial": 3
+    }
+  ]
+}

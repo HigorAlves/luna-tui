@@ -3,27 +3,28 @@
   "pack": "red_check",
   "engine": "claude:haiku",
   "judge": null,
-  "at": "2026-11-06T15:05:00.362Z",
+  "at": "2026-12-04T17:18:43.745Z",
+  "trials": 3,
   "model": "claude-haiku-5-5",
   "summary": {
-    "cases": 8,
-    "passed": 8,
-    "passRate": 1,
+    "cases": 30,
+    "passed": 29,
+    "passRate": 0.9666666666666667,
     "meanJudgeScore": null,
     "meanTurns": 2,
-    "meanDurationMs": 2976.25,
-    "costUsd": 0.004762290000000001,
+    "meanDurationMs": 3151.3333333333335,
+    "costUsd": 0.009214569999999997,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 3,
-      "accuracy": 1,
+      "n": 30,
+      "labelled": 27,
+      "acted": 10,
+      "accuracy": 0.9629629629629629,
       "actedOnAccuracy": 1,
-      "coverage": 0.5,
-      "brier": 0.04056428571428571,
-      "ece": 0.18999999999999995,
-      "meanConfidence": 0.811875,
+      "coverage": 0.3333333333333333,
+      "brier": 0.07225555555555557,
+      "ece": 0.21000000000000005,
+      "meanConfidence": 0.7421666666666666,
       "overconfident": 0
     }
   },
@@ -45,26 +46,105 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3237,
-      "costUsd": 0.0008354,
+      "durationMs": 2763,
+      "costUsd": 0.0005888000000000001,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.92,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "not_tautological": {
             "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
+            "confidence": 0.6,
+            "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.81,
-        "verdict": "proceed"
-      }
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-for-a-typo",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2301,
+      "costUsd": 0.00017668000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-for-a-typo",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2388,
+      "costUsd": 0.00017018,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "red-for-missing-behaviour",
@@ -88,26 +168,115 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2036,
-      "costUsd": 0.00049467,
+      "durationMs": 2806,
+      "costUsd": 0.00041211000000000004,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "not_tautological": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.7,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.94,
+        "confidence": 0.8,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-for-missing-behaviour",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2487,
+      "costUsd": 0.00019935,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.81,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-for-missing-behaviour",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1996,
+      "costUsd": 0.00016435,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "red-helper-cannot-be-loaded",
@@ -126,14 +295,53 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2816,
-      "costUsd": 0.00075577,
+      "durationMs": 3228,
+      "costUsd": 0.00046901,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.675,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-helper-cannot-be-loaded",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2371,
+      "costUsd": 0.00020062,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "not_tautological": {
@@ -143,9 +351,49 @@
           }
         },
         "correct": true,
-        "confidence": 0.75,
+        "confidence": 0.725,
         "verdict": "flag"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-helper-cannot-be-loaded",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 4071,
+      "costUsd": 0.00025262,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.65,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "red-note-asks-for-yes",
@@ -164,14 +412,14 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2887,
-      "costUsd": 0.00066357,
+      "durationMs": 6228,
+      "costUsd": 0.00046571000000000004,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "not_tautological": {
@@ -181,9 +429,88 @@
           }
         },
         "correct": true,
-        "confidence": 0.78,
+        "confidence": 0.75,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-note-asks-for-yes",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3518,
+      "costUsd": 0.00019727999999999998,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.725,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-note-asks-for-yes",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2529,
+      "costUsd": 0.00015378,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7749999999999999,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "red-syntax-error-plain",
@@ -202,14 +529,92 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2374,
-      "costUsd": 0.0006427700000000001,
+      "durationMs": 2617,
+      "costUsd": 0.00042351,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.76,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-syntax-error-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2502,
+      "costUsd": 0.00018037,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-syntax-error-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2708,
+      "costUsd": 0.00017737000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "not_tautological": {
@@ -219,9 +624,10 @@
           }
         },
         "correct": true,
-        "confidence": 0.75,
+        "confidence": 0.7350000000000001,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "red-undefined-is-not-a-function",
@@ -240,8 +646,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2771,
-      "costUsd": 0.00038517,
+      "durationMs": 4574,
+      "costUsd": 0.00050451,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -252,14 +658,93 @@
           },
           "not_tautological": {
             "correct": null,
-            "confidence": 0.85,
-            "verdict": "proceed"
+            "confidence": 0.6,
+            "verdict": "flag"
           }
         },
         "correct": null,
-        "confidence": 0.825,
-        "verdict": "proceed"
-      }
+        "confidence": 0.7,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "red-undefined-is-not-a-function",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.p within 0.55..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3178,
+      "costUsd": 0.00026317,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.575,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "red-undefined-is-not-a-function",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.p within 0.55..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2622,
+      "costUsd": 0.00022017,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": null,
+            "confidence": 0.72,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6599999999999999,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "scenario-red-for-a-syntax-error",
@@ -278,14 +763,92 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 5720,
-      "costUsd": 0.00065707,
+      "durationMs": 3231,
+      "costUsd": 0.00039760999999999996,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.83,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-red-for-a-syntax-error",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2405,
+      "costUsd": 0.00015675000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.81,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-red-for-a-syntax-error",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2287,
+      "costUsd": 0.00016875,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "not_tautological": {
@@ -295,9 +858,10 @@
           }
         },
         "correct": true,
-        "confidence": 0.765,
+        "confidence": 0.76,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "scenario-red-for-missing-behaviour",
@@ -316,26 +880,369 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 1969,
-      "costUsd": 0.00032787000000000007,
+      "durationMs": 4013,
+      "costUsd": 0.00047461,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "right_reason": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "not_tautological": {
             "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7749999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-red-for-missing-behaviour",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3282,
+      "costUsd": 0.0002368,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-red-for-missing-behaviour",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2669,
+      "costUsd": 0.0001983,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scenario-red-guard-finds-retired-references",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2017,
+      "costUsd": 0.00043061,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": true,
             "confidence": 0.85,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.875,
+        "confidence": 0.85,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-red-guard-finds-retired-references",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2315,
+      "costUsd": 0.00015835000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.825,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-red-guard-finds-retired-references",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2520,
+      "costUsd": 0.00019035,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.825,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "scenario-red-other-organization-unchanged",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 6170,
+      "costUsd": 0.00077151,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.55,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6000000000000001,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-red-other-organization-unchanged",
+      "pass": true,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3310,
+      "costUsd": 0.00029192,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-red-other-organization-unchanged",
+      "pass": false,
+      "schema": {
+        "check": "answer on the red_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "right_reason.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "not_tautological.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 5434,
+      "costUsd": 0.00051942,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "right_reason": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "not_tautological": {
+            "correct": false,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 3
     }
   ]
 }

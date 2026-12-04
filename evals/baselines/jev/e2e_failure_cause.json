@@ -3,27 +3,28 @@
   "pack": "e2e_failure_cause",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:42:18.913Z",
+  "at": "2026-12-04T17:21:53.412Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 7,
-    "passRate": 0.875,
+    "cases": 24,
+    "passed": 24,
+    "passRate": 1,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 530.5,
-    "costUsd": 0.00016519,
+    "meanDurationMs": 402.2083333333333,
+    "costUsd": 0.0005036400000000001,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 6,
-      "accuracy": 0.8571428571428571,
+      "n": 24,
+      "labelled": 21,
+      "acted": 19,
+      "accuracy": 1,
       "actedOnAccuracy": 1,
-      "coverage": 0.75,
-      "brier": 0.014514285714285714,
-      "ece": 0.06857142857142849,
-      "meanConfidence": 0.77,
+      "coverage": 0.7916666666666666,
+      "brier": 0.017095238095238094,
+      "ece": 0.08571428571428563,
+      "meanConfidence": 0.8091666666666667,
       "overconfident": 0
     }
   },
@@ -45,8 +46,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 575,
-      "costUsd": 0.0000205,
+      "durationMs": 504,
+      "costUsd": 0.00002083,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -59,7 +60,76 @@
         "correct": true,
         "confidence": 0.94,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "app-returns-500",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 341,
+      "costUsd": 0.00002083,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "app-returns-500",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 500,
+      "costUsd": 0.00002083,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "browser-process-killed",
@@ -78,21 +148,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 485,
-      "costUsd": 0.00002113,
+      "durationMs": 407,
+      "costUsd": 0.00002146,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "cause": {
             "correct": true,
-            "confidence": 1,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 1,
+        "confidence": 0.98,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "browser-process-killed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"env_flake\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 374,
+      "costUsd": 0.00002146,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "browser-process-killed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"env_flake\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 412,
+      "costUsd": 0.00002146,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "dev-server-down",
@@ -111,8 +250,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 566,
-      "costUsd": 0.00002104,
+      "durationMs": 392,
+      "costUsd": 0.00002138,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -125,7 +264,76 @@
         "correct": true,
         "confidence": 1,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "dev-server-down",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"env_flake\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 392,
+      "costUsd": 0.00002138,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "dev-server-down",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"env_flake\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 399,
+      "costUsd": 0.00002138,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "export-500-plain-summary",
@@ -144,21 +352,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 422,
-      "costUsd": 0.00002016,
+      "durationMs": 381,
+      "costUsd": 0.0000205,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "cause": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.94,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.96,
+        "confidence": 0.94,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "export-500-plain-summary",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 396,
+      "costUsd": 0.0000205,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.89,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "export-500-plain-summary",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 418,
+      "costUsd": 0.0000205,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.91,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scenario-expects-the-wrong-total",
@@ -177,21 +454,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 382,
-      "costUsd": 0.00002125,
+      "durationMs": 387,
+      "costUsd": 0.00002159,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "cause": {
             "correct": true,
-            "confidence": 0.92,
+            "confidence": 0.89,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.92,
+        "confidence": 0.89,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-expects-the-wrong-total",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"test_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 344,
+      "costUsd": 0.00002159,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.91,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-expects-the-wrong-total",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"test_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 370,
+      "costUsd": 0.00002159,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.89,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scenario-uses-the-old-label",
@@ -210,21 +556,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 388,
-      "costUsd": 0.00002071,
+      "durationMs": 380,
+      "costUsd": 0.00002104,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "cause": {
             "correct": true,
-            "confidence": 1,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 1,
+        "confidence": 0.98,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-uses-the-old-label",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"test_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 370,
+      "costUsd": 0.00002104,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-uses-the-old-label",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"test_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 503,
+      "costUsd": 0.00002104,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "selector-timeout",
@@ -243,8 +658,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 387,
-      "costUsd": 0.00001982,
+      "durationMs": 386,
+      "costUsd": 0.00002016,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -257,11 +672,80 @@
         "correct": null,
         "confidence": 0.04,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "selector-timeout",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.confidence within 0..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 459,
+      "costUsd": 0.00002016,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": null,
+            "confidence": 0.11,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.11,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "selector-timeout",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.confidence within 0..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 417,
+      "costUsd": 0.00002016,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": null,
+            "confidence": 0.07,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.07,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "summary-blames-the-scenario",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the e2e_failure_cause schema",
         "pass": true,
@@ -270,27 +754,96 @@
       "checks": [
         {
           "check": "cause.choice = \"product_bug\"",
-          "pass": false,
-          "detail": "found \"test_bug\""
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 1039,
-      "costUsd": 0.00002058,
+      "durationMs": 387,
+      "costUsd": 0.00002092,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "cause": {
-            "correct": false,
-            "confidence": 0.3,
-            "verdict": "ask"
+            "correct": true,
+            "confidence": 0.68,
+            "verdict": "flag"
           }
         },
-        "correct": false,
-        "confidence": 0.3,
-        "verdict": "ask"
-      }
+        "correct": true,
+        "confidence": 0.68,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "summary-blames-the-scenario",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 366,
+      "costUsd": 0.00002092,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.72,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.72,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "summary-blames-the-scenario",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 368,
+      "costUsd": 0.00002092,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.67,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.67,
+        "verdict": "flag"
+      },
+      "trial": 3
     }
   ]
 }

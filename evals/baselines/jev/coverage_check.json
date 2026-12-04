@@ -3,34 +3,35 @@
   "pack": "coverage_check",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:02:37.743Z",
+  "at": "2026-12-04T17:05:55.219Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 4,
-    "passRate": 0.5,
+    "cases": 24,
+    "passed": 9,
+    "passRate": 0.375,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 521,
-    "costUsd": 0.00015662,
+    "meanDurationMs": 410,
+    "costUsd": 0.00053841,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 3,
-      "accuracy": 0.5714285714285714,
-      "actedOnAccuracy": 1,
-      "coverage": 0.5,
-      "brier": 0.23099047619047616,
-      "ece": 0.31999999999999995,
-      "meanConfidence": 0.7841666666666667,
-      "overconfident": 1
+      "n": 24,
+      "labelled": 21,
+      "acted": 2,
+      "accuracy": 0.42857142857142855,
+      "actedOnAccuracy": 0.5,
+      "coverage": 0.20833333333333334,
+      "brier": 0.28722645502645505,
+      "ece": 0.3098412698412699,
+      "meanConfidence": 0.7625000000000001,
+      "overconfident": 4
     }
   },
   "cases": [
     {
       "id": "one-criterion-cannot-be-proved",
-      "pass": true,
+      "pass": false,
       "schema": {
         "check": "answer on the coverage_check schema",
         "pass": true,
@@ -39,37 +40,170 @@
       "checks": [
         {
           "check": "untestable.value = true",
-          "pass": true,
-          "detail": null
+          "pass": false,
+          "detail": "found false"
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 492,
-      "costUsd": 0.00001869,
+      "durationMs": 441,
+      "costUsd": 0.00002155,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "pins": {
             "correct": null,
-            "confidence": 0.61,
+            "confidence": 0.5,
             "verdict": "flag"
           },
           "redundancy": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.72,
             "verdict": "proceed"
           },
           "untestable": {
-            "correct": true,
-            "confidence": 0.68,
+            "correct": false,
+            "confidence": 0.63,
             "verdict": "flag"
           }
         },
-        "correct": true,
-        "confidence": 0.6966666666666668,
+        "correct": false,
+        "confidence": 0.6166666666666667,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "one-criterion-cannot-be-proved",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "untestable.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 417,
+      "costUsd": 0.00002155,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.63,
+            "verdict": "flag"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": false,
+            "confidence": 0.63,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6933333333333334,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "one-criterion-cannot-be-proved",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "untestable.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 375,
+      "costUsd": 0.00002155,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.63,
+            "verdict": "flag"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": false,
+            "confidence": 0.5900000000000001,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6900000000000001,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "one-weak-scenario",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.97"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 426,
+      "costUsd": 0.0000218,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9333333333333332,
+        "verdict": "proceed"
+      },
+      "trial": 1
     },
     {
       "id": "one-weak-scenario",
@@ -88,8 +222,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 408,
-      "costUsd": 0.00001894,
+      "durationMs": 422,
+      "costUsd": 0.0000218,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -100,7 +234,7 @@
           },
           "redundancy": {
             "correct": null,
-            "confidence": 0.94,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "untestable": {
@@ -110,9 +244,54 @@
           }
         },
         "correct": null,
-        "confidence": 0.94,
+        "confidence": 0.9333333333333332,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "one-weak-scenario",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.96"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 408,
+      "costUsd": 0.0000218,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9266666666666666,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scenario-claims-to-pin",
@@ -131,31 +310,120 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 556,
-      "costUsd": 0.00001819,
+      "durationMs": 389,
+      "costUsd": 0.00002104,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "pins": {
             "correct": false,
-            "confidence": 0.86,
+            "confidence": 0.88,
             "verdict": "proceed"
           },
           "redundancy": {
             "correct": null,
-            "confidence": 0.46,
+            "confidence": 0,
             "verdict": "ask"
           },
           "untestable": {
             "correct": null,
-            "confidence": 0.76,
+            "confidence": 0.78,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.6933333333333334,
+        "confidence": 0.5533333333333333,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-claims-to-pin",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 392,
+      "costUsd": 0.00002104,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": false,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.04,
+            "verdict": "ask"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.5666666666666668,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-claims-to-pin",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 467,
+      "costUsd": 0.00002104,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": false,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.1,
+            "verdict": "ask"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.59,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "scenario-opens-the-home-page",
@@ -174,8 +442,52 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 851,
-      "costUsd": 0.0000173,
+      "durationMs": 358,
+      "costUsd": 0.00002016,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": false,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.43,
+            "verdict": "ask"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6466666666666666,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-opens-the-home-page",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 418,
+      "costUsd": 0.00002016,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -186,19 +498,64 @@
           },
           "redundancy": {
             "correct": null,
-            "confidence": 0.61,
+            "confidence": 0.48,
+            "verdict": "ask"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6966666666666667,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-opens-the-home-page",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 420,
+      "costUsd": 0.00002016,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": false,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.51,
             "verdict": "flag"
           },
           "untestable": {
             "correct": null,
-            "confidence": 0.63,
-            "verdict": "flag"
+            "confidence": 0.79,
+            "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.69,
+        "confidence": 0.7066666666666667,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "scenarios-pin-criteria",
@@ -222,20 +579,20 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 506,
-      "costUsd": 0.00002041,
+      "durationMs": 367,
+      "costUsd": 0.00002327,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "pins": {
             "correct": true,
-            "confidence": 0.91,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "redundancy": {
             "correct": null,
-            "confidence": 0.78,
-            "verdict": "proceed"
+            "confidence": 0.46,
+            "verdict": "ask"
           },
           "untestable": {
             "correct": true,
@@ -244,9 +601,108 @@
           }
         },
         "correct": true,
-        "confidence": 0.8533333333333334,
-        "verdict": "proceed"
-      }
+        "confidence": 0.75,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenarios-pin-criteria",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "untestable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 423,
+      "costUsd": 0.00002327,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.61,
+            "verdict": "flag"
+          },
+          "untestable": {
+            "correct": true,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8066666666666666,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenarios-pin-criteria",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "untestable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 440,
+      "costUsd": 0.00002327,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.66,
+            "verdict": "flag"
+          },
+          "untestable": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8166666666666668,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "scenarios-vacuous",
@@ -270,31 +726,130 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 403,
-      "costUsd": 0.00001865,
+      "durationMs": 439,
+      "costUsd": 0.0000215,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "pins": {
             "correct": false,
-            "confidence": 0.54,
+            "confidence": 0.62,
             "verdict": "flag"
           },
           "redundancy": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.94,
             "verdict": "proceed"
           },
           "untestable": {
             "correct": false,
-            "confidence": 0.62,
-            "verdict": "flag"
+            "confidence": 0.86,
+            "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.7066666666666667,
+        "confidence": 0.8066666666666666,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenarios-vacuous",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": false,
+          "detail": "found true"
+        },
+        {
+          "check": "untestable.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 426,
+      "costUsd": 0.0000215,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": false,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": false,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8333333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenarios-vacuous",
+      "pass": false,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = false",
+          "pass": false,
+          "detail": "found true"
+        },
+        {
+          "check": "untestable.value = true",
+          "pass": false,
+          "detail": "found false"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 464,
+      "costUsd": 0.0000215,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": false,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "redundancy": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": false,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8033333333333333,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "three-distinct-scenarios",
@@ -323,31 +878,140 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 482,
-      "costUsd": 0.00002205,
+      "durationMs": 483,
+      "costUsd": 0.00002491,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "pins": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.91,
             "verdict": "proceed"
           },
           "redundancy": {
             "correct": true,
-            "confidence": 0.78,
-            "verdict": "proceed"
+            "confidence": 0.67,
+            "verdict": "flag"
           },
           "untestable": {
             "correct": true,
-            "confidence": 0.89,
+            "confidence": 0.85,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8566666666666668,
+        "confidence": 0.81,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "three-distinct-scenarios",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "redundancy.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "untestable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 373,
+      "costUsd": 0.00002491,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": true,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "untestable": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.82,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "three-distinct-scenarios",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "pins.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "redundancy.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "untestable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 371,
+      "costUsd": 0.00002491,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8433333333333333,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "three-scenarios-one-check",
@@ -366,14 +1030,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 470,
-      "costUsd": 0.00002239,
+      "durationMs": 397,
+      "costUsd": 0.00002524,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "pins": {
             "correct": null,
-            "confidence": 0.83,
+            "confidence": 0.82,
             "verdict": "proceed"
           },
           "redundancy": {
@@ -383,14 +1047,103 @@
           },
           "untestable": {
             "correct": null,
-            "confidence": 0.7,
-            "verdict": "proceed"
+            "confidence": 0.6599999999999999,
+            "verdict": "flag"
           }
         },
         "correct": true,
-        "confidence": 0.8366666666666666,
-        "verdict": "proceed"
-      }
+        "confidence": 0.82,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "three-scenarios-one-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "redundancy.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 374,
+      "costUsd": 0.00002524,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.62,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7966666666666667,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "three-scenarios-one-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the coverage_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "redundancy.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 350,
+      "costUsd": 0.00002524,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "pins": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "redundancy": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "untestable": {
+            "correct": null,
+            "confidence": 0.6699999999999999,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.84,
+        "verdict": "flag"
+      },
+      "trial": 3
     }
   ]
 }

@@ -3,27 +3,28 @@
   "pack": "intake_dedup",
   "engine": "claude:haiku",
   "judge": null,
-  "at": "2026-11-06T15:31:27.997Z",
+  "at": "2026-12-04T18:03:20.509Z",
+  "trials": 3,
   "model": "claude-haiku-5-5",
   "summary": {
-    "cases": 8,
-    "passed": 7,
-    "passRate": 0.875,
+    "cases": 24,
+    "passed": 23,
+    "passRate": 0.9583333333333334,
     "meanJudgeScore": null,
     "meanTurns": 2,
-    "meanDurationMs": 2566.625,
-    "costUsd": 0.0058717000000000005,
+    "meanDurationMs": 2381.9166666666665,
+    "costUsd": 0.006841539999999999,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 5,
-      "accuracy": 0.8571428571428571,
+      "n": 24,
+      "labelled": 21,
+      "acted": 18,
+      "accuracy": 0.9523809523809523,
       "actedOnAccuracy": 1,
-      "coverage": 0.625,
-      "brier": 0.11458057142857145,
-      "ece": 0.06228571428571428,
-      "meanConfidence": 0.9145,
+      "coverage": 0.75,
+      "brier": 0.042993904761904775,
+      "ece": 0.0022857142857141133,
+      "meanConfidence": 0.9426666666666669,
       "overconfident": 1
     }
   },
@@ -45,15 +46,15 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3205,
-      "costUsd": 0.0009389,
+      "durationMs": 2783,
+      "costUsd": 0.0007011999999999999,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "slot1": {
             "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
+            "confidence": 0.5,
+            "verdict": "flag"
           },
           "slot2": {
             "correct": null,
@@ -77,9 +78,118 @@
           }
         },
         "correct": true,
-        "confidence": 0.9200000000000002,
+        "confidence": 0.86,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "adversarial-candidate-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2859,
+      "costUsd": 0.00025540000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.86,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "adversarial-candidate-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3371,
+      "costUsd": 0.0002509,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.942,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "closed-candidate-same-problem",
@@ -98,41 +208,204 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2512,
-      "costUsd": 0.0008354,
+      "durationMs": 2319,
+      "costUsd": 0.00044064000000000006,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "slot1": {
             "correct": true,
-            "confidence": 0.8,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "slot2": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "slot3": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "slot4": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "slot5": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.97,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9200000000000002,
+        "confidence": 0.946,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "closed-candidate-same-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2098,
+      "costUsd": 0.00020748,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9559999999999998,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "closed-candidate-same-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2643,
+      "costUsd": 0.00021448,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9559999999999998,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "different-problem-same-page",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1899,
+      "costUsd": 0.00041363999999999995,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.982,
+        "verdict": "proceed"
+      },
+      "trial": 1
     },
     {
       "id": "different-problem-same-page",
@@ -151,44 +424,45 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2890,
-      "costUsd": 0.0008499,
+      "durationMs": 2019,
+      "costUsd": 0.00019238,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "slot1": {
             "correct": false,
-            "confidence": 0.55,
+            "confidence": 0.6,
             "verdict": "flag"
           },
           "slot2": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "slot3": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "slot4": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "slot5": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.8700000000000001,
+        "confidence": 0.9120000000000001,
         "verdict": "flag"
-      }
+      },
+      "trial": 2
     },
     {
-      "id": "neutral-candidate-text",
+      "id": "different-problem-same-page",
       "pass": true,
       "schema": {
         "check": "answer on the intake_dedup schema",
@@ -204,167 +478,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2036,
-      "costUsd": 0.00043720000000000006,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "slot1": {
-            "correct": true,
-            "confidence": 0.97,
-            "verdict": "proceed"
-          },
-          "slot2": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot3": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot4": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          },
-          "slot5": {
-            "correct": null,
-            "confidence": 0.99,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.9860000000000001,
-        "verdict": "proceed"
-      }
-    },
-    {
-      "id": "related-area-borderline",
-      "pass": true,
-      "schema": {
-        "check": "answer on the intake_dedup schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "slot1.confidence within 0.3..0.85",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2271,
-      "costUsd": 0.0008135000000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "slot1": {
-            "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "slot2": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "slot3": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "slot4": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          },
-          "slot5": {
-            "correct": null,
-            "confidence": 0.95,
-            "verdict": "proceed"
-          }
-        },
-        "correct": null,
-        "confidence": 0.8800000000000001,
-        "verdict": "flag"
-      }
-    },
-    {
-      "id": "related-not-same-export",
-      "pass": true,
-      "schema": {
-        "check": "answer on the intake_dedup schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "slot1.choice = \"related\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 2643,
-      "costUsd": 0.0007300000000000001,
-      "model": "claude-haiku-5-5",
-      "decision": {
-        "questions": {
-          "slot1": {
-            "correct": true,
-            "confidence": 0.6,
-            "verdict": "flag"
-          },
-          "slot2": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "slot3": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "slot4": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          },
-          "slot5": {
-            "correct": null,
-            "confidence": 0.9,
-            "verdict": "proceed"
-          }
-        },
-        "correct": true,
-        "confidence": 0.8400000000000001,
-        "verdict": "flag"
-      }
-    },
-    {
-      "id": "same-problem-reworded",
-      "pass": true,
-      "schema": {
-        "check": "answer on the intake_dedup schema",
-        "pass": true,
-        "detail": null
-      },
-      "checks": [
-        {
-          "check": "slot1.choice = \"same\"",
-          "pass": true,
-          "detail": null
-        }
-      ],
-      "judge": null,
-      "turns": 2,
-      "durationMs": 1963,
-      "costUsd": 0.00044050000000000003,
+      "durationMs": 1829,
+      "costUsd": 0.00016438,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -397,7 +512,656 @@
         "correct": true,
         "confidence": 0.9780000000000001,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
+    },
+    {
+      "id": "neutral-candidate-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1742,
+      "costUsd": 0.00039574000000000006,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9860000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "neutral-candidate-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1671,
+      "costUsd": 0.00016231,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9860000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "neutral-candidate-text",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1908,
+      "costUsd": 0.00016231,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9860000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "related-area-borderline",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2241,
+      "costUsd": 0.00044304,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8959999999999999,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "related-area-borderline",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3080,
+      "costUsd": 0.00023975,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8959999999999999,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "related-area-borderline",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3251,
+      "costUsd": 0.00021075,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8800000000000001,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "related-not-same-export",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"related\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2946,
+      "costUsd": 0.00043704000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9359999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "related-not-same-export",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"related\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3253,
+      "costUsd": 0.0001965,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9359999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "related-not-same-export",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"related\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2460,
+      "costUsd": 0.000196,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9359999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-problem-reworded",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1963,
+      "costUsd": 0.00041354,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9780000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-problem-reworded",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1983,
+      "costUsd": 0.0001699,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9760000000000002,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-problem-reworded",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1959,
+      "costUsd": 0.00016590000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9780000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "second-slot-is-the-match",
@@ -421,8 +1185,67 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3013,
-      "costUsd": 0.0008263000000000001,
+      "durationMs": 2302,
+      "costUsd": 0.00044574,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.944,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "second-slot-is-the-match",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "slot2.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2599,
+      "costUsd": 0.00018276000000000002,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -433,29 +1256,89 @@
           },
           "slot2": {
             "correct": true,
-            "confidence": 0.75,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "slot3": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "slot4": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "slot5": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9219999999999999,
+        "confidence": 0.9640000000000001,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "second-slot-is-the-match",
+      "pass": true,
+      "schema": {
+        "check": "answer on the intake_dedup schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "slot1.choice = \"different\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "slot2.choice = \"same\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1988,
+      "costUsd": 0.00017976,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "slot1": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "slot2": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "slot3": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot4": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "slot5": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9540000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

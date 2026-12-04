@@ -74,6 +74,7 @@ If the block lists related tickets from the duplicate check, name them in `reaso
 - `record`: `{goal, reason}`.
   - `goal`: write in one sentence what the change must achieve. Write `none` only when the outcome is `conversation` or `archive`.
   - `reason`: why you picked the outcome, and each default that you took.
+- `criteria[]`: write each ticket criterion so that a test can fail it. Add the criteria that the change needs. This list replaces the ticket's criteria.
 - `outcome`: `plan`, `conversation` or `archive`. Leave it out for `plan`.
 - `reply`: for `conversation`, the text of the reply.
 - `archiveReason`: for `archive`, one of `duplicate`, `out_of_scope`, `stale` or `not_actionable`.
