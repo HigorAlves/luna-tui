@@ -126,7 +126,7 @@ A test file that exists on the repository's default branch is locked. Do not del
 - Do not change a scenario test. Do not change another file of the commit that added the scenario tests.
 - You can make one kind of edit to a locked test. The edit must keep each assertion and each test case. Examples: a path that the change moved, an import that the change renamed.
 - Make that edit in its own commit. List the file in `diffSummary.files` with the reason. The machine checks that no assertion, test case or skip changed.
-- If a locked test is wrong in another way, change nothing in it. Answer `kind: "test_change"`.
+- If a locked test or a scenario test is wrong in another way, change nothing in it. Answer `kind: "test_change"`.
 - A locked test is also wrong when it fails for a reason of its own. Examples: it reads git history, a clock, the network or a path on this machine. If CI or a finding says that such a test fails, answer `kind: "test_change"`. Do not answer `done` while it fails.
 - Each `test_change` needs a new plan and the approval of a person. Ask one time for all the tests. Before you answer, search the repository for each locked test that the change breaks in the same way.
 

@@ -33,7 +33,7 @@ export const LUNA_TOOLS = {
   },
   slice_set: {
     description:
-      "Set the status of a slice: pending, red, green, committed or escalated. With committed, give `commit` (the sha) and `actualLoc` (the lines added and deleted). With red, give `note`: the last lines of the failing output. The result of a red has `check`, with `verdict` and `problems`. When `problems` has an entry and you wrote the test in this run, correct the test and set red again. Do not change a locked test: your prompt says what to answer. When `problems` is empty, continue. The verdict skipped means that the machine did not answer: continue.",
+      "Set the status of a slice: pending, red, green, committed or escalated. With committed, give `commit` (the sha) and `actualLoc` (the lines added and deleted). With red, give `note`: the last lines of the failing output. The result of a red has `check`, with `verdict` and `problems`. When `problems` has an entry and you wrote the test in this run, correct the test and set red again. Do not change a test that you did not write in this run: your prompt says what to answer. When `problems` is empty, continue. The verdict skipped means that the machine did not answer: continue.",
     input: {
       id: z.number().int(),
       status: STATUS,

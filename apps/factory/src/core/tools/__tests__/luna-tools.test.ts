@@ -205,7 +205,7 @@ describe("what the luna tools say of themselves", () => {
     expect(LUNA_TOOLS.scope_check.description).toContain("wait: call slice_wait for each slice that `problems` names, then call scope_check again.");
     expect(LUNA_TOOLS.slice_wait.description).toContain("merge_conflict: do not build it; complete your other slices and answer.");
     expect(LUNA_TOOLS.slice_wait.description).toContain("refused, failed or cancelled: the slice is yours again; build it.");
-    expect(LUNA_TOOLS.slice_set.description).toContain("Do not change a locked test: your prompt says what to answer.");
+    expect(LUNA_TOOLS.slice_set.description).toContain("Do not change a test that you did not write in this run: your prompt says what to answer.");
     expect(LUNA_TOOLS.card_search.description).toContain("The result has `cards`");
     for (const tool of ["slice_delegate", "slice_wait"] as const) expect(LUNA_TOOLS[tool].description).not.toMatch(/helper/);
   });

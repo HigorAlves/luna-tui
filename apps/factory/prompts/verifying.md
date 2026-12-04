@@ -87,7 +87,8 @@ The machine runs these after your review, on the whole worktree, and only when y
 
 ### Tests
 - {{> locked-tests}}
-- Do not change source code. You can add a test file.
+- Do not change source code.
+- Do not change or remove a test case that exists, also one that only this branch has. You can add a test file, or add test cases to a test file.
 - Every test that was there must still pass without a change. The machine replays the original file and resets your commit when it fails.
 - If you disagree with a test, write a `should_fix` finding of category `tests`.
 - Test the behaviour, not the implementation.
