@@ -4461,7 +4461,7 @@ export class Pipeline {
     const detail = finished?.payload.detail;
     const missing = objectOf(detail)?.entryContract;
     return replanOf({
-      raisedBy: Array.isArray(missing) ? "entry_contract" : from,
+      raisedBy: Array.isArray(missing) ? "the machine's check before the build" : from,
       reason: typeof entry.payload.reason === "string" ? entry.payload.reason : "the plan was found wrong",
       finished: finished ? { detail: objectOf(detail) ?? null, findings: finished.payload.findings ?? objectOf(detail)?.findings } : null,
     });

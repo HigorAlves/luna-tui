@@ -289,7 +289,7 @@ describe("a plan found wrong comes back to the planner with its evidence", () =>
     await new PgTaskStore(db).updateTask(task.id, { record: { goal: "g" } as never });
     await p.decide(task.id, "approved");
     expect(seen.length).toBe(2);
-    expect(seen[1]).toMatchObject({ raised_by: "entry_contract", reason: expect.stringMatching(/scenario for criterion C1.*code map/) });
+    expect(seen[1]).toMatchObject({ raised_by: "the machine's check before the build", reason: expect.stringMatching(/scenario for criterion C1.*code map/) });
     expect((await p.events(task.id)).filter((e) => e.kind === "build.entry_contract")).toHaveLength(1);
     expect((await p.get(task.id)).state).toBe("awaiting_approval");
     await p.decide(task.id, "approved");
