@@ -15,7 +15,7 @@ export const DATA_NOTE =
 
 const NONE = "(none)";
 /** What the machine itself says for a field with nothing in it: never foreign text, so never quoted. Exact strings, nothing that merely looks like one. */
-const EMPTY_VALUES: ReadonlySet<string> = new Set([NONE, "(none declared; detect the suite from the tree)", "(none: no capture was taken, so every frame is not_compared)"]);
+const EMPTY_VALUES: ReadonlySet<string> = new Set([NONE, "(none declared; detect the suite from the worktree)", "(none: no capture was taken, so every frame is not_compared)"]);
 // Every control character but the line break and the tab; the C1 range holds NEL (U+0085), a line break too.
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
 const BREAKS = /\r\n|[\r\n\u2028\u2029\u0085]/;
@@ -262,5 +262,5 @@ export function foreignValue(name: string, value: string, budget: { take: (text:
 export function cutReason(cuts: readonly Cut[]): string | null {
   const lost = cuts.filter((c) => c.whole);
   if (lost.length === 0) return null;
-  return `the stage's input was cut, so the agent was never run on a half-read task: ${lost.map((c) => `${c.name} lost ${c.chars} characters (its cap is ${c.cap}; the prompt carries at most ${PROMPT_CAP})`).join("; ")}. Raise the cap in apps/factory/src/core/render/data-block.ts or split the plan.`;
+  return `the stage's input was cut, so the agent was never run on a half-read ticket: ${lost.map((c) => `${c.name} lost ${c.chars} characters (its cap is ${c.cap}; the prompt carries at most ${PROMPT_CAP})`).join("; ")}. Raise the cap in apps/factory/src/core/render/data-block.ts or split the plan.`;
 }

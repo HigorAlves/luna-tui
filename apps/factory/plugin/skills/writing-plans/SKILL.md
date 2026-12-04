@@ -53,8 +53,8 @@ Each step holds the real content that an engineer needs. Do not write:
 
 After you write the whole plan, compare it with the ticket. Run the self-check in [plan-document-reviewer-prompt.md](plan-document-reviewer-prompt.md) before you answer. In short:
 
-1. **Ticket coverage**: for each requirement of the ticket, find the step that builds it and the criterion that proves it.
+1. **Ticket coverage**: for each criterion of the ticket, find the step that builds it and the criterion that proves it.
 2. **Placeholders**: search the plan for the patterns under "No placeholders" and correct them.
 3. **Names**: the types, signatures, paths and property names of a later step must match the ones that an earlier step adds. A function called `clearLayers()` in step 3 and `clearFullLayers()` in step 7 is a defect.
 
-Correct each problem in place. If a requirement of the ticket has no step, add the step.
+Correct each problem in place. If a criterion of the ticket has no step, add the step.

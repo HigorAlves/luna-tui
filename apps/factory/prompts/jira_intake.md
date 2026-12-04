@@ -15,7 +15,7 @@ A comment by `Luna (this machine)` holds the questions that an earlier run asked
 {{context.jira.comments}}
 
 ### Repository
-`/work` is a clean, read-only checkout of the default branch of this repository. It is empty when the repository is not known.
+`/work` is a clean, read-only worktree of the default branch of this repository. It is empty when the repository is not known.
 {{context.jira.repoPath}}
 
 ### First read of a classifier
@@ -23,8 +23,9 @@ A small model wrote this hint. It is not a verdict. Check it against the issue a
 {{context.jira.classification}}
 
 ### Project context
-The text of `docs/agents/project-context.md` of the repository, when it has one.
 {{context.projectContext}}
+
+{{> project-context}}
 
 ## Procedure
 

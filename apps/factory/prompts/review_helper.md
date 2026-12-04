@@ -12,7 +12,7 @@ You are one pass of a pull request review. The worktree is `/work`, on the head 
 ### Code graph
 {{context.graph}}
 
-When the line above names a graph, run `graphify affected "<symbol>" --depth 2 --graph <path>` to find the code that depends on what the diff changes. With no graph, use `Grep`.
+When the line above names a graph, run `graphify affected "<symbol>" --depth 2 --graph <path>` to find the code that depends on what the diff changes. With no graph, search the files.
 
 ### Project context
 {{context.projectContext}}
@@ -32,7 +32,7 @@ The machine fetched this pull request.
 
 1. Start from the diff above. When the section says that it is a re-review, review only the new lines. Read older code only for context.
 2. On a very big pull request, the section says that the diff is not inline. Then read the files that it names, first the files that your lens needs.
-3. Use `git diff`, `git log` and `Read` on `/work` to confirm what a hunk does in context.
+3. Use `git diff` and `git log`, and read the files in `/work`, to confirm what a hunk does in context.
 4. Decide first if anything in the change is in scope for your lens.
    - When nothing is, answer at once with `findings: []` and a one-line `summary` that says so.
    - Then do not read further. Do not stretch your lens to find something.
@@ -52,7 +52,7 @@ The machine fetched this pull request.
 
 ## Answer
 
-Answer `{summary, findings[]}`, whatever other output shape your role describes. Write `summary` in two sentences at most: what you checked and what you found.
+Answer `{summary, findings[]}`. Write `summary` in two sentences at most: what you checked and what you found.
 
 ## What the machine does with your answer
 

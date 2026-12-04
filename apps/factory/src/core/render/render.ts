@@ -878,7 +878,7 @@ function intakeText(intake: StageInput["context"]["intake"]): string {
     `Project: ${intake.project ?? "none"}`,
     `Owners: ${intake.owners.join(", ") || "none"}`,
     `Reporter: ${intake.reporter ? `${intake.reporter.name ?? intake.reporter.id}${intake.reporter.channel ? ` (${intake.reporter.channel})` : ""}` : "unknown"}`,
-    ...(intake.related?.length ? [`Related cards (from the duplicate check): ${intake.related.join(", ")}`] : []),
+    ...(intake.related?.length ? [`Related tickets (from the duplicate check): ${intake.related.join(", ")}`] : []),
     ...(intake.hints ? [`Earlier readings by the machine (not the filer): ${Object.entries(intake.hints).map(([k, v]) => `${k}: ${v}`).join(", ")}`] : []),
     ...(intake.attachments.length ? [`Attachments (references, not opened): ${intake.attachments.map((a) => `${a.name} <${a.url}>`).join(", ")}`] : []),
     ...(intake.history.length ? ["History:", ...intake.history.map((h) => `- ${h.author ?? "someone"}: ${h.text}`)] : []),
@@ -900,7 +900,7 @@ const DOCS_ONLY_BUILD =
   "This plan changes only documentation. Write no test and no test file. For each slice: change the files, commit, then set the slice `committed`. Do not set a slice `red`. Run a command only when a scenario names it, and run only that command. If a scenario names a suite for the whole package or the whole repository, do not run it: the verifying stage judges that scenario against the machine's own checks. If this branch added a test file that only checks the text, delete that file: this is the one case where you delete a test file. The locked-tests rule does not apply to it.";
 /** Said to the implementer of a task with no plan (FB-004: a test change has no re-plan to go to). The ledger steps are implementing.md step 1 (RM-029). */
 const PR_FALLBACK =
-  "This ticket has no plan. The ticket and the prior findings are the plan. Stay on the current branch: it is the branch of the pull request. A test change cannot go to a re-plan, because there is no plan. If a locked test must change, answer kind \"escalated\". Name the test and the cause in `reason`.";
+  "This ticket has no plan. The ticket and the prior findings are the plan. Stay on the current branch: it is the branch of the pull request. A test change cannot go to a re-plan, because there is no plan. So in this run the `test_change` rule under Locked tests does not apply: if a locked test must change, answer kind \"escalated\". Name the test and the cause in `reason`.";
 /** Said to the verifier when every file the approved plan touches is documentation. */
 const DOCS_ONLY_VERIFY =
   "This change is only documentation. Write no test. Check each scenario by reading the files and the diff. Run a command only when the scenario names it, and run only that command. Do not run a suite for the whole package or the whole repository.";
@@ -1094,7 +1094,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.plan.browser}}": input.context.plan?.browser === "none" ? NO_BROWSER_SCENARIOS : "",
     // The machine's own words around a hex sha it checked; the files are the writer's, so they go in as data.
     "{{context.testsCommit}}": input.context.testsCommit
-      ? `The machine made commit \`${input.context.testsCommit.sha}\` itself, before the implementing stage ran, for the tests of the approved scenarios. Its files, listed below, are the harness's. They are not the change that the ticket asks for. When a criterion or a scenario limits which files the change touches, judge it on the change without these files (\`git diff --name-only ${input.context.baseCommit ?? "<base>"}..HEAD\`, minus them). They are tests like any other: run them, and judge them as tests.`
+      ? `The machine made commit \`${input.context.testsCommit.sha}\` itself, before the implementing stage ran, for the tests of the approved scenarios. Its files, listed below, are the machine's. They are not the change that the ticket asks for. When a criterion or a scenario limits which files the change touches, judge it on the change without these files (\`git diff --name-only ${input.context.baseCommit ?? "<base>"}..HEAD\`, minus them). They are tests like any other: run them, and judge them as tests.`
       : "This ticket has no tests commit of the machine's: every file that the branch changed is part of the change.",
     "{{context.browserScenarios}}": input.context.browserScenarios
       ? `${input.context.browserScenarios === 1 ? "1 more scenario is a browser scenario" : `${input.context.browserScenarios} more scenarios are browser scenarios`}. When the change touches a rendered page, the e2e stage runs ${input.context.browserScenarios === 1 ? "it" : "them"} in a browser after you. Do not prove ${input.context.browserScenarios === 1 ? "it" : "them"} here.`
@@ -1124,7 +1124,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
             return `${c.name}: \`${c.run}\`${where}${scope}${machine}`;
           }),
         )
-      : "(none declared; detect the suite from the tree)",
+      : "(none declared; detect the suite from the worktree)",
     "{{context.qaTargets}}": bullets((input.context.qaTargets ?? []).map((t) => `${t.name}: ${t.baseUrl}${t.credential ? ` (credential: ${t.credential})` : ""}`)),
     "{{context.video.scenarios}}": video.scenarios,
     "{{context.video.steps}}": video.steps,
@@ -1288,7 +1288,7 @@ function manualBlock(lines: readonly string[] | undefined, repoPath: string): st
 function proposeText(propose: StageInput["context"]["propose"]): string {
   if (!propose) return NONE;
   const known = propose.known.length > 0 ? propose.known.map((k) => `- ${k}`).join("\n") : NONE;
-  const runs = propose.digests.map((d) => [`Run ${d.runId} (${d.pack}, card ${d.cardId}, ${d.outcome}, ${d.calls} observed calls)`, ...(d.lines.length > 0 ? d.lines.map((l) => `  ${l}`) : ["  (no lines)"])].join("\n"));
+  const runs = propose.digests.map((d) => [`Run ${d.runId} (${d.pack}, ticket ${d.cardId}, ${d.outcome}, ${d.calls} observed calls)`, ...(d.lines.length > 0 ? d.lines.map((l) => `  ${l}`) : ["  (no lines)"])].join("\n"));
   return [`Repository: ${propose.repo}`, "", "Facts already held:", known, "", "Runs, oldest first (each line: intent | command | how it ended):", runs.length > 0 ? runs.join("\n\n") : NONE].join("\n");
 }
 

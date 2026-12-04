@@ -7,6 +7,8 @@ One change is too big for one pull request. Propose how to cut it into smaller c
 ### Project context
 {{context.projectContext}}
 
+{{> project-context}}
+
 ### The change, the limits and what was wrong on a later round
 {{context.split}}
 

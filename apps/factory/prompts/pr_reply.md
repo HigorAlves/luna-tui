@@ -13,6 +13,8 @@ A reviewer commented on this pull request. Say what the comment asks. When the E
 ### Project context
 {{context.projectContext}}
 
+{{> project-context}}
+
 ### The thread, and the Evidence Pack's scenarios with their ids
 {{context.ship}}
 

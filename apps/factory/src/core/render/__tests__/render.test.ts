@@ -1,4 +1,4 @@
-import { AGENT_ESCALATION_REASONS, type AgentPack, CI_REPLAN_REASON, PACKS, type StageInput, helperPack } from "@hardness/contracts";
+import { AGENT_ESCALATION_REASONS, type AgentPack, CI_REPLAN_REASON, PACKS, type StageInput, answerJsonSchema, helperPack } from "@hardness/contracts";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -142,7 +142,10 @@ describe("the implementing prompt's plan fallback", () => {
     // The ledger steps are the template's step 1, said once (RM-029); a test change has no re-plan to go to (FB-004).
     expect(prompt).toContain("This ticket has no plan. The ticket and the prior findings are the plan.");
     expect(prompt).not.toContain("call `slice_init` with one slice for each prior finding");
-    expect(prompt).toContain('If a locked test must change, answer kind "escalated".');
+    expect(prompt).toContain('if a locked test must change, answer kind "escalated".');
+    // The fallback says that it overrides the template's test_change rule, and the role does not forbid the escalation (NEW-3).
+    expect(prompt).toContain("in this run the `test_change` rule under Locked tests does not apply");
+    expect(readFileSync(new URL("../../../../roles/implementer/role.md", import.meta.url), "utf8")).not.toContain("not a reason to escalate");
   });
 });
 
@@ -266,6 +269,16 @@ describe("renderPrompt", () => {
     expect(escalationLine(PACKS.slack_triage)).toContain("no escalation");
     expect(escalationLine(PACKS.reviewing_memory)).toContain("no escalation");
     expect(renderPrompt({ pack: PACKS.implementing, input, template: "x" })).not.toContain("questions");
+  });
+
+  it("states the escalation fields as the header does: a prompt line that lists them names `escalation` when the answer has it (NEW-4)", () => {
+    for (const pack of Object.values(PACKS)) {
+      if (pack.kind === "decision" || !pack.agent) continue;
+      const properties = (answerJsonSchema(pack).properties ?? {}) as Record<string, { enum?: unknown[] }>;
+      if (!(properties.kind?.enum ?? []).includes("escalated") || !("escalation" in properties)) continue;
+      const lines = readFileSync(new URL(`../../../../prompts/${pack.template}`, import.meta.url), "utf8").split("\n").filter((l) => /escalated/.test(l) && /`reason`/.test(l));
+      for (const line of lines) expect(line, pack.id).toContain("`escalation`");
+    }
   });
 
   it("renders the CI facts, the base commit and the QA targets for the packs that read them", () => {
@@ -611,7 +624,7 @@ describe("renderPrompt", () => {
     const checks = [{ name: "board tests", run: "cargo test", cwd: "board", paths: ["board/**"] }, { name: "lint", run: "pnpm lint" }];
     const rich = { ...input, context: { ...input.context, checks } };
     expect(renderPrompt({ pack: PACKS.implementing, input: rich, template })).toContain("checks:\n- board tests: `cargo test` in board/ (for changes under board/**)\n- lint: `pnpm lint`");
-    expect(renderPrompt({ pack: PACKS.implementing, input, template })).toContain("checks:\n(none declared; detect the suite from the tree)");
+    expect(renderPrompt({ pack: PACKS.implementing, input, template })).toContain("checks:\n(none declared; detect the suite from the worktree)");
   });
 
   it("renders the same PR context for each review pass, with the pass's own role and an empty-findings exit", () => {
@@ -1572,10 +1585,11 @@ describe("verifying: the machine's tests commit", () => {
   const verify = (testsCommit?: { sha: string; files: string[] }) =>
     renderQuoted({ pack: PACKS.verifying, input: { ...input, pack: "verifying", stage: "verifying", context: { ...input.context, baseCommit: "de1ae7a", ...(testsCommit ? { testsCommit } : {}) } } as never, template });
 
-  it("tells Verify the tests commit's files are the harness's, so a 'which files change' scenario is judged without them", () => {
+  it("tells Verify the tests commit's files are the machine's, so a 'which files change' scenario is judged without them", () => {
     const prompt = verify({ sha: "a7aa421", files: ["contracts/src/readme-ste.test.ts"] });
     expect(prompt).toContain("The machine made commit `a7aa421` itself");
     expect(prompt).toContain("judge it on the change without these files");
+    expect(prompt).toContain("listed below, are the machine's.");
     // The files are the writer's: quoted as data, never as the machine's words.
     expect(prompt).toMatch(/<<<data:context\.testsCommit\.files>>>\n\| - contracts\/src\/readme-ste\.test\.ts\n<<<end-data:context\.testsCommit\.files>>>/);
   });

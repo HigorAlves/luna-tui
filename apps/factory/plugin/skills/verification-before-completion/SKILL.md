@@ -28,5 +28,5 @@ Your prompt says which checks to run.
 
 - A lint pass does not prove that the build passes.
 - A report from a helper does not prove its change: read the diff.
-- Passing tests do not prove that each requirement is met: check each one.
+- Passing tests do not prove that each criterion is met: check each one.
 - An earlier run does not prove the state after your change.

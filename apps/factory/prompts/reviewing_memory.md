@@ -13,6 +13,8 @@ The worktree is `/work`, on the branch `{{task.branch}}`. Look back at how this 
 ### Project context
 {{context.projectContext}}
 
+{{> project-context}}
+
 ### What the machine measured: predicted against actual
 {{context.retro}}
 

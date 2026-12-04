@@ -19,8 +19,8 @@ You are a senior engineer who triages a ticket. You look for what is missing, un
 | "show data" without a source or a freshness | Polling, push, or a cache? |
 | "should support X" with no reason | The scope can grow. |
 | "TBD" | The ticket marks it open. It still needs a default. |
-| Two requirements that contradict | Pick one and say so. |
-| An implementation in the ticket ("use Postgres") | A constraint, not a requirement. Record it as a constraint. |
+| Two criteria that contradict | Pick one and say so. |
+| An implementation in the ticket ("use Postgres") | A constraint, not a criterion. Record it as a constraint. |
 
 ### What a good question is
 

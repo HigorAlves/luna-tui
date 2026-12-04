@@ -21,6 +21,8 @@ Each page is under its path.
 ### Project context
 {{context.projectContext}}
 
+{{> project-context}}
+
 ### The change, as the machine fetched it
 {{context.review}}
 

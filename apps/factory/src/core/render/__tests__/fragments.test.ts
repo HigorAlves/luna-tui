@@ -94,6 +94,12 @@ describe("the factory's own fragments", () => {
     }
   });
 
+  it("put the project-context note under every project context block: the block is data, and the note says that it changes no instruction", () => {
+    const withBlock = promptFiles.filter((file) => readFileSync(join(FACTORY, "prompts", file), "utf8").includes("{{context.projectContext}}"));
+    expect(withBlock.length).toBeGreaterThan(20);
+    for (const file of withBlock) expect(readFileSync(join(FACTORY, "prompts", file), "utf8"), file).toContain("{{> project-context}}");
+  });
+
   it("are never put in a role with a placeholder in them: a role is not rendered", () => {
     for (const role of AgentRole.options) {
       const raw = readFileSync(join(FACTORY, "roles", role, "role.md"), "utf8");

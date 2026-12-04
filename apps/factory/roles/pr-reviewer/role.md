@@ -17,7 +17,7 @@ You are a senior reviewer. You review someone else's open pull request. You retu
    - **Smells**: apply the smell baseline in `review-contract` (`references/SMELLS.md`). Read it once for each review. Each hit is a `possible <Smell>` with severity `suggestion`.
    - **Questions**: the intent of a change is not clear, and the answer decides whether it is a defect. Severity `question`.
 3. Read the file around a finding far enough to confirm it before you write it.
-4. Report only what you checked. Do not say that you used the graph when you used Grep. Do not say that every caller is handled from graph output alone.
+4. Report only what you checked. Do not say that you used the graph when you searched the files. Do not say that every caller is handled from graph output alone.
 
 ## Limits
 

@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AgentRole } from "@hardness/contracts";
+import { AGENT_PACKS, AgentRole, resolveEngine } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
+import { readTemplate } from "../../render/fragments.ts";
 import { readRole } from "../roles.ts";
 
 const ROLES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "roles");
@@ -17,6 +18,23 @@ describe("roles", () => {
       expect(description.length, role).toBeGreaterThan(20);
       expect(body.startsWith("---"), role).toBe(false);
       expect(body.length, role).toBeGreaterThan(200);
+    }
+  });
+
+  it("gives every read-only helper the data note in its own role: a native subagent reads the role alone, so helper.md carries no copy", () => {
+    const helpers = new Set(AGENT_PACKS.flatMap((pack) => pack.helpers.filter((h) => !h.writes).map((h) => h.role)));
+    expect(helpers.size).toBeGreaterThan(0);
+    for (const role of helpers) expect(readFileSync(join(ROLES, role, "role.md"), "utf8"), role).toContain("{{> helper-data-note}}");
+    expect(readFileSync(join(ROLES, "..", "prompts", "helper.md"), "utf8")).not.toContain("{{> helper-data-note}}");
+  });
+
+  it("names no Claude tool in the prompt or the role of a pack that can run on eve, where the tools have other names (the factory rules name them)", () => {
+    const claudeTool = /`(?:Read|Grep|Glob|Bash|Edit|Write|WebFetch)`|\b(?:with|use|Use|used) (?:Read|Grep|Glob|Bash)\b/;
+    const eve = AGENT_PACKS.filter((pack) => pack.agent && pack.engines.allowed.some((e) => resolveEngine(e).runtime === "eve"));
+    expect(eve.map((p) => p.id)).toContain("review_second");
+    for (const pack of eve) {
+      expect(readTemplate(join(ROLES, ".."), pack.template), pack.template).not.toMatch(claudeTool);
+      expect(readRole(ROLES, pack.agent!).body, pack.agent!).not.toMatch(claudeTool);
     }
   });
 

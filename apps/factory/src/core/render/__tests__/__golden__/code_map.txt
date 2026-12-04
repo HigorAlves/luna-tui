@@ -29,7 +29,7 @@ The machine matched the words of the goal against the labels and paths of the gr
 ### Code graph
 Code graph: (none: search the files)
 
-When the line above names a graph, follow the `code-discovery` skill before you search with Grep: `graphify <verb> ... --graph <path>`. The skill lists the verbs and says how to use a stale graph.
+When the line above names a graph, follow the `code-discovery` skill before you search the files: `graphify <verb> ... --graph <path>`. The skill lists the verbs and says how to use a stale graph.
 
 ### Project context
 (none)

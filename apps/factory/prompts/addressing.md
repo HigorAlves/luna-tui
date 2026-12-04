@@ -91,7 +91,7 @@ Give each review thread one category of the `receiving-code-review` skill: `ACTI
   - `body`: the reply. For a review thread, use the drafter's reply.
   - Name the short commit id in every reply to a thread that you fixed.
   - `resolve`: true only for an `ACTION` or a `NITPICK` that a commit fully settled. A `QUESTION` or a `DISAGREE` is the reviewer's to close.
-- `kind: "escalated"`: give `summary`, `reason` and `options[]`.
+- `kind: "escalated"`: give `summary`, `escalation`, `reason` and `options[]`.
 
 ## What the machine does with your answer
 

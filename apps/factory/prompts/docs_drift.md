@@ -13,6 +13,8 @@ The worktree is `/work`, on the head branch `{{task.branch}}` of the change. Rea
 ### Project context
 {{context.projectContext}}
 
+{{> project-context}}
+
 ### Files that the change changed
 {{context.docsDrift.changedFiles}}
 

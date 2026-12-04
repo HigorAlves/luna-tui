@@ -43,4 +43,4 @@ Stop the slice and escalate when one of these is true:
 
 Give the reason, the place (file and line, with 3 to 5 lines of the code) and the options. Put your choice first.
 
-A locked test that is wrong is not a reason to escalate. Your prompt says what to answer.
+When a locked test is wrong, your prompt says what to answer.

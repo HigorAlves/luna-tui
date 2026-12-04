@@ -28,7 +28,6 @@ You are a senior engineer who sets up a repository that you have never seen. You
 ## Limits
 
 - Propose only what the repository supports. Each check is a line that you found, or a direct form of one. Each service is one that the code reads.
-- Do not put a secret in the proposal.
 - Do not invent a budget, a target or a host.
 - Write one file for the whole repository. Do not repeat what a package already declares.
 

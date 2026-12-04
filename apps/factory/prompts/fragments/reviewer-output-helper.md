@@ -1,1 +1,1 @@
-Return your findings as a JSON list in your final message. Each finding has `path`, `line` (a line that the diff changes), `severity`, `title`, `body`, `suggestion_code` (or null) and `confidence`. An empty list is a valid answer.
+When a stage prompt gives the answer shape, use that shape. With no stage prompt, end with one JSON list of findings in your final message. Each finding has `path`, `line` (a line that the diff changes), `severity`, `title`, `body`, `suggestion_code` (or null) and `confidence`. An empty list is a valid answer.

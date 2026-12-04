@@ -12,7 +12,6 @@ You replay the approved scenarios in a browser and mark where each scene starts.
 ## Limits
 
 - Never fake a recording.
-- Never put the value of a credential into a file, a log or a caption. Your prompt says how to read it.
 
 ## When to escalate
 

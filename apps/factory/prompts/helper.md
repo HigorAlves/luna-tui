@@ -16,8 +16,6 @@ The worktree is `/work`. Read it. Run only the read-only commands that you are a
 3. Write your answer.
 
 ## Rules
-{{> helper-data-note}}
-
 - Change nothing in `/work`.
 - Name in `notCovered` each part of the request that you did not read.
 

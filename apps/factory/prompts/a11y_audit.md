@@ -28,7 +28,6 @@ Each line is `name: base URL`, with the credential when the target has one.
 3. Reach each page and state in a Playwright script.
    - Load Playwright from `/opt/luna/lib/node_modules/playwright`.
    - Start the browser with `/usr/local/bin/chromium-qa`, through the proxy in `HTTPS_PROXY`.
-   - For a login, read the credential in the script from `process.env.<VARIABLE>`.
 4. Run axe on each page and state.
    - A page in its default state that needs no login: run `qa-axe --url <url> --level <AA|AAA> --out /out/files/a11y/axe-<page>-<state>.json`. It opens a fresh browser, so it sees only what a plain visit sees.
    - A state (an open dialog, a filled form, a tab, a scroll position) or a login: do not use `--url`. It would audit the default page or the page with no login.

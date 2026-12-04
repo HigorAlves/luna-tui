@@ -13,6 +13,8 @@ The worktree is `/work`, on the branch `{{task.branch}}`. Find why CI is red for
 ### Project context
 {{context.projectContext}}
 
+{{> project-context}}
+
 ### CI
 The machine fetched the pull request, every check and the end of the failed log, outside this container.
 {{context.ci}}
@@ -71,7 +73,7 @@ The machine fetched the pull request, every check and the end of the failed log,
   - Give a finding only when your `confidence` in the cause is 0.8 or more. The machine does not pass a finding below 0.8 to the implementer. If you are less sure of the cause, answer `needs_debug`.
   - A failure can come from a gate that only CI runs, such as a threshold that its own script computes. Then add `reproduce: {command, cwd}` to that finding. Copy the command and the folder of the failed step from the log.
   - The machine keeps `reproduce` only when it is a command of the repository with no shell syntax. It runs that command as one more check until CI is green. When the log shows no such step, leave `reproduce` out.
-- For `infra`, `needs_debug` and `conflict_unresolvable`, answer `kind: "escalated"`. Put the log line that proves the verdict in `reason`. Put the next actions in `options[]`, each one string. Give the other fields too.
+- For `infra`, `needs_debug` and `conflict_unresolvable`, answer `kind: "escalated"`. Put the log line that proves the verdict in `reason`. Put the next actions in `options[]`, each one string. Set `escalation`, and give the other fields too.
 
 ## What the machine does with your answer
 
