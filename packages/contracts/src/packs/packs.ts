@@ -793,11 +793,13 @@ const ESCALATION_REASON_QUESTIONS: QuestionSet = {
   reason: {
     type: "choice",
     instructions: "Why did the Build stage stop? Read the summary, the agent's reason, the facts from the machine and the last failing output. Trust the facts from the machine before the agent's words. Choose the one reason that a person must fix before the ticket can continue.",
-    // The meanings the agent is given (AGENT_ESCALATION_REASONS), so the agent and the judge read one definition; the judge's too_complex adds the run that stopped short.
+    // The meanings the agent is given (AGENT_ESCALATION_REASONS), so the agent and the judge read one definition. The judge's `other` adds the
+    // evidence that names no cause. too_complex takes no clause of its own: "the run stopped before it completed the change" is true of every
+    // stop, so it drew the flaky and the unexplained stops (the eval of 2026-12-04: 24/24 before, 17/24 with it).
     criteria: Object.fromEntries(
       Object.entries(AGENT_ESCALATION_REASONS).map(([reason, meaning]) => {
         const text = meaning.replace(/\.$/, "");
-        return [reason, reason === "too_complex" ? `${text}, or the run stopped before it completed the change` : text];
+        return [reason, reason === "other" ? `${text}, or the evidence does not say which` : text];
       }),
     ),
   },
@@ -965,7 +967,7 @@ export function eventClassOf(choice: string): ShipEventClass | "noise" | null {
 const EVENT_CLASS_QUESTIONS: QuestionSet = {
   event: {
     type: "choice",
-    instructions: "What is this event on the shipped PR? For a comment or a review, choose review_comment or noise. For a red CI run, choose ci_flaky, ci_real or base_moved. The machine reads the other classes from its own facts. Choose one of them only when the event states it and no other label fits.",
+    instructions: "What is this event on the shipped PR? For a comment or a review, choose review_comment or noise. For a red CI run, choose ci_flaky, ci_real or base_moved. The machine reads the other classes from its own facts. Choose one of them only when the event states it, for example a comment that announces a merge freeze or says that this pull request waits on another one: the machine then asks a person.",
     criteria: {
       ci_flaky: "a red CI run that a re-run can clear: a flake or an infrastructure failure (a timeout, a network error, a runner that died), with nothing in this change that caused it",
       ci_real: "a red CI run that fails in code or a test this change touches or should have kept working",
