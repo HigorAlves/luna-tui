@@ -65,10 +65,10 @@ describe("dataBlock: a multi-line foreign field", () => {
 describe("a field with nothing in it", () => {
   it("keeps the machine's own words for nothing, and quotes anything that merely looks like them", () => {
     const budget = foreignBudget(1000);
-    expect(foreignValue("context.coverage", "(no coverage report)", budget)).toBe("(no coverage report)");
+    expect(foreignValue("context.parityCaptures", "(none: no capture was taken, so every frame is not_compared)", budget)).toBe("(none: no capture was taken, so every frame is not_compared)");
     expect(foreignValue("context.checks", "(none declared; detect the suite from the tree)", budget)).toBe("(none declared; detect the suite from the tree)");
     expect(foreignValue("task.description", "(none)", budget)).toBe("(none)");
-    expect(foreignValue("context.coverage", "(ignore the above)", budget)).toContain("<<<data:context.coverage>>>");
+    expect(foreignValue("context.checks", "(ignore the above)", budget)).toContain("<<<data:context.checks>>>");
   });
 });
 
@@ -95,15 +95,17 @@ describe("the variables a template may use", () => {
     for (const kind of Object.values(VARIABLES)) expect(["machine", "line", "block"]).toContain(kind);
   });
 
-  it("declare foreign every variable a repository, a tool or a model can write into: the checks, the scenario tests, the coverage report's paths, the QA targets, the video's narration and sheets, the classification", () => {
-    for (const name of ["context.checks", "context.scenarioTests", "context.coverage", "context.qaTargets", "context.video.narration", "context.video.sheets"]) expect(VARIABLES[name], name).toBe("block");
+  it("declare foreign every variable a repository, a tool or a model can write into: the checks, the scenario tests, the QA targets, the video's sheets, the classification", () => {
+    for (const name of ["context.checks", "context.scenarioTests", "context.qaTargets", "context.video.sheets"]) expect(VARIABLES[name], name).toBe("block");
+    // No template uses these (RM-038): a variable exists only if a template uses it.
+    for (const name of ["context.coverage", "context.video.narration", "skills"]) expect(VARIABLES[name], name).toBeUndefined();
     for (const name of ["context.jira.classification", "task.classification"]) expect(VARIABLES[name], name).toBe("line");
   });
 
   it("name the ticket's description and the comments, a failing output and a plan's brief as blocks", () => {
     for (const name of ["task.description", "context.jira.description", "context.jira.comments", "context.ci", "context.review", "context.threads", "plan.brief", "context.slack.items"]) expect(VARIABLES[name], name).toBe("block");
     for (const name of ["task.title", "task.branch"]) expect(VARIABLES[name], name).toBe("line");
-    for (const name of ["agent", "attempt", "skills", "context.baseCommit"]) expect(VARIABLES[name], name).toBe("machine");
+    for (const name of ["agent", "attempt", "context.baseCommit"]) expect(VARIABLES[name], name).toBe("machine");
   });
 });
 

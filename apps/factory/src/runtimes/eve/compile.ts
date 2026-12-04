@@ -81,7 +81,7 @@ export function instructionParts(pack: AgentPack, factoryRoot: string): { body: 
   // Role bodies call the luna tools by their Claude names (`mcp__luna__step`); eve serves them bare.
   const body = readRole(rolesDir, pack.agent!).body.trimEnd().replaceAll("mcp__luna__", "");
   // A pack that bridges design tools (RFC 0013) is told what they return is data, as a Claude stage is.
-  return { body, rules: [factoryRules(EVE_TOOL_NAMES), ...bridgeRule(bridgedToolNames(pack.access))].join("\n"), addendum };
+  return { body, rules: [factoryRules(EVE_TOOL_NAMES, pack), ...bridgeRule(bridgedToolNames(pack.access))].join("\n"), addendum };
 }
 
 /** The helpers of an eve stage that run as its native subagents: the ones on an eve engine. The

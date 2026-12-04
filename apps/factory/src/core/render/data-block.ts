@@ -15,7 +15,7 @@ export const DATA_NOTE =
 
 const NONE = "(none)";
 /** What the machine itself says for a field with nothing in it: never foreign text, so never quoted. Exact strings, nothing that merely looks like one. */
-const EMPTY_VALUES: ReadonlySet<string> = new Set([NONE, "(no coverage report)", "(none declared; detect the suite from the tree)"]);
+const EMPTY_VALUES: ReadonlySet<string> = new Set([NONE, "(none declared; detect the suite from the tree)", "(none: no capture was taken, so every frame is not_compared)"]);
 // Every control character but the line break and the tab; the C1 range holds NEL (U+0085), a line break too.
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
 const BREAKS = /\r\n|[\r\n\u2028\u2029\u0085]/;
@@ -54,15 +54,15 @@ export function foreignBudget(total: number = PROMPT_CAP): { take: (text: string
 export type VariableKind = "machine" | "line" | "block";
 
 // Only what the machine alone writes (a constant, a count, an enum, a hash, a path it chose). Traced one by one: the checks and QA targets
-// are the repository's own text, the scenario tests and the video's narration and sheets carry names a model or a tool wrote, the coverage
-// report lists paths from a report the container wrote, and a classification holds labels a model answered: all foreign.
-const machine = ["agent", "attempt", "skills", "plan.risk", "context.plan.risk", "context.baseCommit", "context.testsCommit", "context.docsOnly", "context.unlockedTests.note", "context.browserScenarios", "context.plan.docsOnly", "context.graph", "context.chat.source", "context.jira.repoPath", "plan.fallback", "context.video.budgetS", "context.conversation.relation", "context.conversation.note", "context.foreman.now", "context.design.refs", "context.a11y.level", "context.delegation", "context.writer", "context.helper.base", "context.parityPlan", "context.ticketChat.repo", "context.foreman.truncated", "context.foreman.packs", "context.exceptions.repo", "context.exceptions.period", "context.status.week", "context.status.from", "context.status.to", "context.status.metrics", "context.status.capacity", "context.vulns.repo", "context.vulns.today", "context.release.repo", "context.release.tag", "context.release.since", "context.compliance.repo", "context.questionnaire.repo", "context.compliance.regimes", "context.access.org", "context.access.period", "context.postmortem.breach", "context.docsDrift.repo", "context.questionnaire.source"];
+// are the repository's own text, the scenario tests and the video's sheets carry names a model or a tool wrote, and a classification holds
+// labels a model answered: all foreign.
+const machine = ["agent", "attempt", "plan.risk", "context.plan.risk", "context.baseCommit", "context.testsCommit", "context.docsOnly", "context.unlockedTests.note", "context.browserScenarios", "context.plan.docsOnly", "context.graph", "context.chat.source", "context.jira.repoPath", "plan.fallback", "context.video.budgetS", "context.conversation.relation", "context.conversation.note", "context.foreman.now", "context.design.refs", "context.a11y.level", "context.delegation", "context.writer", "context.helper.base", "context.parityPlan", "context.ticketChat.repo", "context.foreman.truncated", "context.foreman.packs", "context.exceptions.repo", "context.exceptions.period", "context.status.week", "context.status.from", "context.status.to", "context.status.metrics", "context.status.capacity", "context.vulns.repo", "context.vulns.today", "context.release.repo", "context.release.tag", "context.release.since", "context.compliance.repo", "context.questionnaire.repo", "context.compliance.regimes", "context.access.org", "context.access.period", "context.postmortem.breach", "context.docsDrift.repo", "context.questionnaire.source"];
 const line = ["task.title", "task.branch", "task.goal", "task.classification", "context.jira.classification", "context.slack.me", "context.chat.me", "context.questionnaire.requester", "context.questionnaire.name", "context.eval.pack", "context.eval.case"];
 const block = [
   "task.description", "task.criteria", "task.record", "task.evidence", "plan.brief", "plan.criteria", "plan.criteria.ids", "plan.assumptions", "plan.slices",
   "context.plan.map", "context.plan.shortlist", "context.plan.replan", "context.plan.coverageNotes", "context.plan.gaps", "context.plan.review", "context.plan.cases", "context.plan.council", "context.plan.designSpec", "context.plan.frames", "context.helper.slice", "context.helper.message", "context.helper.locks", "context.helper.conflict", "context.writer.locked", "context.parityCaptures", "context.parityUncited", "context.designSpec",
   "context.questions.list", "context.questions.card", "context.questions.answers",
-  "context.sweepFailures", "context.blastRadius", "context.checks", "context.scenarioTests", "context.testsCommit.files", "context.unlockedTests", "context.coverage", "context.qaTargets", "context.video.narration", "context.video.sheets", "decisions", "priorFindings", "context.projectContext", "context.testCases", "context.ci", "context.review", "context.threads", "context.ship", "context.retro",
+  "context.sweepFailures", "context.blastRadius", "context.checks", "context.scenarioTests", "context.testsCommit.files", "context.unlockedTests", "context.qaTargets", "context.video.sheets", "decisions", "priorFindings", "context.projectContext", "context.testCases", "context.ci", "context.review", "context.threads", "context.ship", "context.retro",
   "context.video.scenarios", "context.video.steps", "context.video.chapters", "context.video.target", "context.video.timeline", "context.video.report", "context.video.transcript", "context.video.fixCards",
   "context.slack.watches", "context.slack.rules", "context.slack.items", "context.chat.rules", "context.chat.items",
   "context.ticketChat.message", "context.ticketChat.history", "context.ticketChat.notes", "context.ticketChat.draft",
@@ -132,7 +132,6 @@ export const CAPS: Readonly<Record<string, number>> = {
   "context.sweepFailures": 32_000,
   "context.blastRadius": 32_000,
   "context.checks": 32_000,
-  "context.coverage": 32_000,
   "context.qaTargets": 16_000,
   "context.projectContext": 48_000,
   "context.review": 200_000,
@@ -206,7 +205,6 @@ export const CAPS: Readonly<Record<string, number>> = {
   "context.video.steps": 32_000,
   "context.video.chapters": 16_000,
   "context.video.target": 8_000,
-  "context.video.narration": 32_000,
   "context.video.sheets": 32_000,
   "context.video.fixCards": 32_000,
   "context.video.report": 32_000,

@@ -8,7 +8,7 @@ import { type Pack, answerJsonSchema, lowestBar, CHECKS_DIR } from "@hardness/co
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { decisionSummary, renderDecision, stateOf } from "../../core/render/decide.ts";
+import { DECIDE_SYSTEM_PROMPT, decisionSummary, renderDecision, stateOf } from "../../core/render/decide.ts";
 import { DELEGATE } from "../../core/run/delegate.ts";
 import { maskedPack } from "../../core/economy/mask.ts";
 import { economySession } from "../../core/economy/session.ts";
@@ -18,7 +18,7 @@ import { GRAPH_ROOT } from "../../core/guards/roots.ts";
 
 import { EMPTY_RUN, type RunOutcome, timeRanOut } from "../../core/run/output.ts";
 import { bridgeNames } from "../../core/tools/luna-tools.ts";
-import { FACTORY_RULES, bridgeRule } from "../../core/render/render.ts";
+import { CLAUDE_TOOL_NAMES, bridgeRule, factoryRules } from "../../core/render/render.ts";
 import { NO_TELEMETRY } from "../../core/telemetry/telemetry.ts";
 import { type Instructions, NO_INSTRUCTIONS, type RunContext, type Runtime, deadlineMs } from "../../core/run/runtime.ts";
 import { claudeTools } from "./access.ts";
@@ -56,7 +56,7 @@ function instructions(pack: Pack, factoryRoot: string): Instructions {
   const definitions = Object.entries(agentDefinitions(pack, join(factoryRoot, "roles"), ""));
   return {
     role: definitions.map(([name, d]) => `${name}\n${d.prompt}`).join("\n\n"),
-    rules: FACTORY_RULES,
+    rules: factoryRules(CLAUDE_TOOL_NAMES, pack),
     skills: definitions.flatMap(([, d]) => d.skills ?? []).map((skill) => skill.replace(`${PLUGIN_NAME}:`, "")),
   };
 }
@@ -122,10 +122,11 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
     additionalDirectories: [paths.input, paths.out, paths.scratch, ...(paths.images ?? [])],
     agent: pack.agent,
     agents: agentDefinitions(pack, join(paths.factoryRoot, "roles"), engine.modelId, ctx.effort ?? pack.effort),
-    systemPrompt: { type: "preset" as const, preset: "claude_code" as const, append: [FACTORY_RULES, ...bridgeRule(bridgeNames(input.bridge)), ...commandsLine(pack.access.commands)].join("\n") },
+    systemPrompt: { type: "preset" as const, preset: "claude_code" as const, append: [factoryRules(CLAUDE_TOOL_NAMES, pack), ...bridgeRule(bridgeNames(input.bridge))].join("\n") },
     plugins: [{ type: "local" as const, path: join(paths.factoryRoot, "plugin") }],
-    // With skills masked the SDK offers only the rest (it hides the others from the model and rejects their calls); with no mask the key is absent.
-    ...(pack !== ctx.pack && ctx.pack.kind === "agent" && pack.skills.length !== ctx.pack.skills.length ? { skills: pack.skills.map((skill) => `${PLUGIN_NAME}:${skill}`) } : {}),
+    // Always the pack's own skills (SK-008), masked or not: the SDK offers only these (it hides the plugin's others from the model and rejects their
+    // calls), so a Claude run sees the same set as an eve run of the same pack.
+    skills: pack.skills.map((skill) => `${PLUGIN_NAME}:${skill}`),
     settingSources: [] as [],
     // Commits and PRs are the person's: the SDK adds no Co-Authored-By trailer and no "Generated with" line (the guard still refuses one).
     settings: NO_ATTRIBUTION,
@@ -176,13 +177,6 @@ async function answerFromRead(ctx: RunContext, closing: string, transport: Trans
   return closed.ok ? { ...closed, ...spent, partial: true } : { ...first, ...spent, rateLimited: first.rateLimited || closed.rateLimited, resetsAt: closed.resetsAt ?? first.resetsAt };
 }
 
-/** The shell's command list as one more rule line. The SDK refuses an unlisted command with a generic message that names
- *  no command (a model once read it as "Bash is broken" and escalated), and eve's guard names the list but this runtime's
- *  rules did not. A pack with no commands has no shell, so no line. */
-function commandsLine(commands: string[]): string[] {
-  return commands.length === 0 ? [] : [`Commands this stage's Bash may run: ${commands.join(", ")}. A command outside them is refused with a message that names no command; that means the command is not listed, not that Bash is broken.`];
-}
-
 /** No attribution on a commit or a PR, from any run: they are the person's work. */
 const NO_ATTRIBUTION = { attribution: false, includeCoAuthoredBy: false };
 
@@ -199,7 +193,7 @@ async function decide(ctx: RunContext, transport?: Transport): Promise<RunOutcom
   const { pack, engine, input, dry, emit } = ctx;
   if (pack.kind !== "decision") throw new Error(`decide() called for ${pack.id}`);
   const options: Options = {
-    systemPrompt: "You answer typed questions about a software ticket for an automated pipeline. Be calibrated and terse.",
+    systemPrompt: DECIDE_SYSTEM_PROMPT,
     tools: [],
     allowedTools: [],
     permissionMode: "dontAsk",

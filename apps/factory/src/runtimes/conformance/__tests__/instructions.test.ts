@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { readRole } from "../../../core/run/roles.ts";
-import { FACTORY_RULES } from "../../../core/render/render.ts";
+import { CLAUDE_TOOL_NAMES, factoryRules } from "../../../core/render/render.ts";
 import { claude } from "../../claude/run.ts";
 import { agentFiles } from "../../eve/compile.ts";
 import { eve } from "../../eve/run.ts";
@@ -21,7 +21,7 @@ describe("runtime instructions", () => {
     const pack = PACKS.reviewing;
     const given = claude.instructions(pack, FACTORY_ROOT);
     for (const role of [pack.agent!, ...pack.helpers.map((h) => h.role)]) expect(given.role).toContain(readRole(ROLES, role).body);
-    expect(given.rules).toBe(FACTORY_RULES);
+    expect(given.rules).toBe(factoryRules(CLAUDE_TOOL_NAMES, pack));
     expect(given.skills).toEqual(expect.arrayContaining(pack.skills));
     expect(given.skills).toContain("review-contract");
   });

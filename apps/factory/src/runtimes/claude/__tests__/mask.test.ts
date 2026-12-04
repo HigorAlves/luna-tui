@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { FACTORY_RULES } from "../../../core/render/render.ts";
+import { CLAUDE_TOOL_NAMES, factoryRules } from "../../../core/render/render.ts";
 import { claudeRuntime, guardPolicy } from "../run.ts";
 
 const FACTORY = join(import.meta.dirname, "..", "..", "..", "..");
@@ -36,11 +36,11 @@ async function optionsFor(pack: PackId, mask?: ToolMask, dry = false) {
 }
 
 describe("the Claude runtime with a mask", () => {
-  it("without one, loads the pack's tools, subagents and skills, and sends no skills filter", async () => {
+  it("without one, loads the pack's tools, subagents and skills, and offers only the pack's own skills, as eve does (SK-008)", async () => {
     const { options } = await optionsFor("triage");
     expect(options?.tools).toEqual(expect.arrayContaining(["WebFetch", "Agent", "Skill", "mcp__luna__card_search"]));
     expect(Object.keys(options!.agents!)).toEqual(["triage-planner", "reply-drafter"]);
-    expect(options).not.toHaveProperty("skills");
+    expect(options?.skills).toEqual(PACKS.triage.skills.map((skill) => `luna-factory:${skill}`));
   });
 
   it("names the stage input, the output and the scratch folder as additional directories, so a shell read of /in matches the SDK's scope", async () => {
@@ -68,11 +68,11 @@ describe("the Claude runtime with a mask", () => {
   it("tells the model which commands its shell may run, and that a refusal naming none does not mean the shell is broken", async () => {
     const { options } = await optionsFor("plan");
     const append = (options?.systemPrompt as { append: string }).append;
-    expect(append).toContain(FACTORY_RULES);
+    expect(append).toContain(factoryRules(CLAUDE_TOOL_NAMES, PACKS.plan));
     expect(append).toContain("git log, git diff");
-    expect(append).toContain("not that Bash is broken");
+    expect(append).toContain("It does not mean that Bash is broken.");
     const none = (await optionsFor("ticket_reply")).options;
-    expect((none?.systemPrompt as { append: string }).append).not.toContain("not that Bash is broken");
+    expect((none?.systemPrompt as { append: string }).append).not.toContain("Bash");
   });
 
   it("registers only the luna tools the pack's access lists, so a pack is never offered a tool it is refused", async () => {
