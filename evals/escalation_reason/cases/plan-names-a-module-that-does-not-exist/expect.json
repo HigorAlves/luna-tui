@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "reason": "the approved plan cannot be built as written"
+      "reason": "the approved plan cannot be built as written, for example a step names a file or a module that does not exist, or the steps contradict each other or the code"
     },
     "why": "The plan calls for ./payments/v2, which is not in the repository: a step names something that does not exist.",
     "ruledOut": [

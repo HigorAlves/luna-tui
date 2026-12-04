@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "format": "a change with something to see or run, when a film is not possible: screenshots of a UI, or a terminal capture of an API or CLI"
+      "format": "an API or CLI change, or a UI change when a film is not possible: a terminal capture of the API or CLI, or screenshots of the UI"
     },
     "why": "A command-line flag with no web surface: the commands and their output show it.",
     "ruledOut": [
