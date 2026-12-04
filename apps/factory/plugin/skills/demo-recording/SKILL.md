@@ -41,6 +41,8 @@ await page.waitForTimeout(narration.durationFor("add-coupon"));  // ms: the plan
 await narration.finish(page);                // closes the page, so the video is written, and writes timing.json
 ```
 
+- To sign in, use the variable that the target line names after `env:`. The machine puts its value in the environment of the run: `await page.fill("#password", process.env.QA_PASSWORD ?? "")`. Do not print or log the value, and do not put it in a caption.
+
 - There is no narration when you record. `narration.durationFor(scene)` reads the planned length from `/video-job/timeline.json`.
 - The scene ids are the ids of the timeline.
 - `caption(page, text, ms)` puts a caption on the page for `ms`. `cta(page, text, ms)` puts a call to action on the page in the same way.
