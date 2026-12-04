@@ -1,9 +1,9 @@
 // The conversation reply pack's template variables. Their kinds are declared once, in `VARIABLES` (data-block.ts), like every other variable:
-// `relation` and `note` are the machine's own words, the rest is foreign text and the renderer quotes it in a data block. This file only
+// `relation` is the machine's own word, the rest is foreign text and the renderer quotes it in a data block. This file only
 // says what each variable holds; it quotes nothing itself.
 import type { ConversationContext } from "@hardness/contracts";
 
-import { DATA_NOTE, VARIABLES, type VariableKind } from "./data-block.ts";
+import { VARIABLES, type VariableKind } from "./data-block.ts";
 
 const PREFIX = "context.conversation.";
 
@@ -24,7 +24,6 @@ export function conversationText(context: ConversationContext): Record<string, s
     docs: lines(reply?.docs ?? []),
     tone: lines((reply?.tone ?? []).flatMap((t, i) => [`example ${i + 1}, the machine wrote: ${t.machine}`, `example ${i + 1}, the person sent: ${t.person}`])),
     relation: reply?.relation ?? "none",
-    note: DATA_NOTE,
   };
   return Object.fromEntries(Object.entries(values).map(([name, value]) => [`{{${PREFIX}${name}}}`, value]));
 }
