@@ -85,6 +85,7 @@ import { type OwnersFound, type OwnersState, applyRiskOverride, approvalRule, ou
 import { detectLink, jiraOf, sameLink } from "@hardness/domain/jira";
 import { siteName } from "@hardness/domain/shared";
 import { requireFresh } from "@hardness/domain/tasks";
+import { triagedCriteria } from "./triage-criteria.ts";
 import { canonicalJson } from "@hardness/domain/shared";
 export { canonicalJson };
 
@@ -3795,9 +3796,10 @@ export class Pipeline {
       const opened = step.effect.kind === "wait" && step.effect.gate === "escalated" ? await this.openEscalatedGate(task, step, extra.detail ?? {}, await tx.listApprovals(id)) : null;
       if (opened) step.reason = opened.reason;
       await extra.guard?.(open);
-      // Approving the plan adopts the planner's criteria (the plan gate's `criteria`); triage writes none (FI-001).
+      // Approving the plan adopts the planner's criteria (the plan gate's `criteria`); triage sending the card to the plan stage stores its
+      // own, the ticket's refined and added to, so the planner reads them as `task.criteria` (FI-001). A reply or an archive keeps the ticket's.
       const planned = task.state === "awaiting_approval" && event.type === "approved" ? open?.requested.criteria : undefined;
-      const criteria = Array.isArray(planned) && planned.length > 0 ? planned.map(String) : undefined;
+      const criteria = Array.isArray(planned) && planned.length > 0 ? planned.map(String) : triagedCriteria(task.state, event, step, extra.detail);
       const logged = await tx.recordEvent({
         taskId: id,
         kind: "transition",
