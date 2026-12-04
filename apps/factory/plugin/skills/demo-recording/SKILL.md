@@ -11,10 +11,19 @@ Drive the browser with Playwright, slowly, as a person would show the app.
 ## Playwright in the image
 
 - The image has Playwright and Chromium. Do not install them.
-- Start the browser with `/usr/local/bin/chromium-qa`.
-- Give Playwright the proxy in `HTTPS_PROXY` as `proxy.server`.
-- Set Playwright's video option to record into `/out/files/video/`.
-- After `narration.finish(page)`, save the video with `await page.video().saveAs("/out/files/video/recording.webm")`.
+- Load Playwright from the image, start the browser with `/usr/local/bin/chromium-qa` and the proxy in `HTTPS_PROXY`, and record the video on the context:
+
+```js
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("/opt/luna/lib/node_modules/playwright");
+const proxy = process.env.HTTPS_PROXY;
+const bypass = (process.env.NO_PROXY ?? "").split(",").map((n) => n.trim()).filter(Boolean).join(",");
+const browser = await chromium.launch({ executablePath: "/usr/local/bin/chromium-qa", ...(proxy ? { proxy: { server: proxy, ...(bypass ? { bypass } : {}) } } : {}) });
+const context = await browser.newContext({ baseURL: "<base URL>", recordVideo: { dir: "/out/files/video/" } });
+```
+
+- Run the spec with `node <file>`, not with `npx playwright test`.
+- After `narration.finish(page)`, save the video with `await page.video().saveAs("/out/files/video/recording.webm")`. Then close the context and the browser.
 
 ## The fixture
 
