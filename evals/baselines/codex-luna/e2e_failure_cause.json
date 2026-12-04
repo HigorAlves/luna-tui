@@ -3,27 +3,28 @@
   "pack": "e2e_failure_cause",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:42:05.175Z",
+  "at": "2026-12-04T17:42:20.198Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 8,
+    "cases": 24,
+    "passed": 24,
     "passRate": 1,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 2486.125,
+    "meanDurationMs": 3450.1666666666665,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 7,
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
       "accuracy": 1,
       "actedOnAccuracy": 1,
       "coverage": 0.875,
-      "brier": 0.00025714285714285764,
-      "ece": 0.014285714285714235,
-      "meanConfidence": 0.9475,
+      "brier": 0.00010952380952380975,
+      "ece": 0.010000000000000231,
+      "meanConfidence": 0.9345833333333332,
       "overconfident": 0
     }
   },
@@ -45,21 +46,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2570,
+      "durationMs": 3094,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "cause": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.98,
+        "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "app-returns-500",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3486,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "app-returns-500",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3008,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "browser-process-killed",
@@ -78,7 +148,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 1884,
+      "durationMs": 3216,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -92,7 +162,76 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "browser-process-killed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"env_flake\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3445,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "browser-process-killed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"env_flake\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3351,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "dev-server-down",
@@ -111,7 +250,41 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2357,
+      "durationMs": 3167,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "dev-server-down",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"env_flake\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3284,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -125,7 +298,42 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "dev-server-down",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"env_flake\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3308,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "export-500-plain-summary",
@@ -144,21 +352,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 1939,
+      "durationMs": 3142,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "cause": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.97,
+        "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "export-500-plain-summary",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3078,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "export-500-plain-summary",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3311,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scenario-expects-the-wrong-total",
@@ -177,7 +454,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2625,
+      "durationMs": 4697,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -191,7 +468,76 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-expects-the-wrong-total",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"test_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2779,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-expects-the-wrong-total",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"test_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3835,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "scenario-uses-the-old-label",
@@ -210,7 +556,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2393,
+      "durationMs": 3970,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -224,7 +570,76 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "scenario-uses-the-old-label",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"test_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3763,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "scenario-uses-the-old-label",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"test_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3944,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "selector-timeout",
@@ -243,21 +658,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3995,
+      "durationMs": 2743,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "cause": {
             "correct": null,
-            "confidence": 0.68,
+            "confidence": 0.54,
             "verdict": "flag"
           }
         },
         "correct": null,
-        "confidence": 0.68,
+        "confidence": 0.54,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "selector-timeout",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.confidence within 0..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4110,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.55,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "selector-timeout",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.confidence within 0..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3183,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.55,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "summary-blames-the-scenario",
@@ -276,7 +760,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2126,
+      "durationMs": 3415,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -290,7 +774,76 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "summary-blames-the-scenario",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4356,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "summary-blames-the-scenario",
+      "pass": true,
+      "schema": {
+        "check": "answer on the e2e_failure_cause schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "cause.choice = \"product_bug\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3119,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "cause": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

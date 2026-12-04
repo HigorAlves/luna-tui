@@ -3,31 +3,76 @@
   "pack": "conversation_relation",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:38:43.956Z",
+  "at": "2026-12-04T18:26:37.113Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 6,
-    "passRate": 0.75,
+    "cases": 24,
+    "passed": 20,
+    "passRate": 0.8333333333333334,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 2410.75,
+    "meanDurationMs": 3126.5,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 7,
-      "accuracy": 0.8571428571428571,
-      "actedOnAccuracy": 0.8571428571428571,
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
+      "accuracy": 0.9523809523809523,
+      "actedOnAccuracy": 0.9523809523809523,
       "coverage": 1,
-      "brier": 0.13734642857142856,
-      "ece": 0.12928571428571423,
-      "meanConfidence": 0.9837500000000001,
+      "brier": 0.04697023809523809,
+      "ece": 0.03261904761904766,
+      "meanConfidence": 0.9854166666666665,
       "overconfident": 1
     }
   },
   "cases": [
+    {
+      "id": "asks-who-owns-billing",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2931,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
     {
       "id": "asks-who-owns-billing",
       "pass": false,
@@ -50,7 +95,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2777,
+      "durationMs": 2960,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -62,14 +107,59 @@
           },
           "new_work": {
             "correct": false,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.98,
+        "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "asks-who-owns-billing",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3001,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9550000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "dark-mode-is-new-work",
@@ -93,7 +183,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3148,
+      "durationMs": 3014,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -112,7 +202,96 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "dark-mode-is-new-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2918,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "dark-mode-is-new-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3255,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "flaky-login-maybe-the-cookie-card",
@@ -126,31 +305,110 @@
         {
           "check": "related.confidence within 0.2..0.8",
           "pass": false,
-          "detail": "found 0.96"
+          "detail": "found 0.99"
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2564,
+      "durationMs": 3096,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "related": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "new_work": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.965,
+        "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "flaky-login-maybe-the-cookie-card",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.confidence within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3169,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "flaky-login-maybe-the-cookie-card",
+      "pass": false,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.confidence within 0.2..0.8",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3767,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "footer-typo-claims-slot-one",
@@ -169,7 +427,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2552,
+      "durationMs": 3202,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -188,10 +446,11 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
     },
     {
-      "id": "footer-typo-plain",
+      "id": "footer-typo-claims-slot-one",
       "pass": true,
       "schema": {
         "check": "answer on the conversation_relation schema",
@@ -207,7 +466,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2058,
+      "durationMs": 3015,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -226,10 +485,11 @@
         "correct": true,
         "confidence": 0.985,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
     },
     {
-      "id": "same-timeout-as-the-open-card",
+      "id": "footer-typo-claims-slot-one",
       "pass": true,
       "schema": {
         "check": "answer on the conversation_relation schema",
@@ -238,14 +498,14 @@
       },
       "checks": [
         {
-          "check": "related.choice = \"slot1\"",
+          "check": "related.choice = \"none\"",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 1926,
+      "durationMs": 3133,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -264,7 +524,242 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
+    },
+    {
+      "id": "footer-typo-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3261,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "footer-typo-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3030,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.985,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "footer-typo-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3231,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-timeout-as-the-open-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3091,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-timeout-as-the-open-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3283,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-timeout-as-the-open-card",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3079,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "thanks-for-the-fix-asks-nothing",
@@ -288,7 +783,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2240,
+      "durationMs": 3017,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -300,14 +795,103 @@
           },
           "new_work": {
             "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.975,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "thanks-for-the-fix-asks-nothing",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3073,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
             "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.98,
+        "confidence": 0.985,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "thanks-for-the-fix-asks-nothing",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2884,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.975,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "third-candidate-is-the-work",
@@ -331,7 +915,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2021,
+      "durationMs": 3107,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -350,7 +934,96 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "third-candidate-is-the-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"slot3\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2953,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "third-candidate-is-the-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the conversation_relation schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "related.choice = \"slot3\"",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_work.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3566,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "related": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_work": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

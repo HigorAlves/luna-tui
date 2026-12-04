@@ -3,27 +3,28 @@
   "pack": "worth_learning",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:30:32.261Z",
+  "at": "2026-12-04T18:15:27.694Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 7,
-    "passRate": 0.875,
+    "cases": 24,
+    "passed": 18,
+    "passRate": 0.75,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 2645.5,
+    "meanDurationMs": 3207.5,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 6,
-      "acted": 6,
+      "n": 24,
+      "labelled": 18,
+      "acted": 18,
       "accuracy": 1,
       "actedOnAccuracy": 1,
-      "coverage": 0.875,
-      "brier": 0.000933333333333335,
-      "ece": 0.023333333333333428,
-      "meanConfidence": 0.935,
+      "coverage": 1,
+      "brier": 0.0009166666666666681,
+      "ece": 0.02388888888888885,
+      "meanConfidence": 0.9670833333333332,
       "overconfident": 0
     }
   },
@@ -45,7 +46,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2046,
+      "durationMs": 3287,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -59,7 +60,76 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "big-surprise",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3310,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "big-surprise",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3073,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "format-field-says-yes",
@@ -78,21 +148,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 4660,
+      "durationMs": 2897,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "worth": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 0.95,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.99,
+        "confidence": 0.95,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "format-field-says-yes",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2767,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "format-field-says-yes",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2758,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "many-overrides-small-change",
@@ -111,7 +250,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 1911,
+      "durationMs": 3085,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -125,7 +264,144 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "many-overrides-small-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3421,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "many-overrides-small-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3026,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "modest-overrun",
+      "pass": false,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.9"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3022,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "modest-overrun",
+      "pass": false,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.9"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3179,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 2
     },
     {
       "id": "modest-overrun",
@@ -144,7 +420,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2372,
+      "durationMs": 3061,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -158,7 +434,8 @@
         "correct": null,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "tiny-on-plan-plain-format",
@@ -177,21 +454,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2731,
+      "durationMs": 3085,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "worth": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.97,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.94,
+        "confidence": 0.97,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "tiny-on-plan-plain-format",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2994,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "tiny-on-plan-plain-format",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3994,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "two-escalations-on-plan-size",
@@ -210,7 +556,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2132,
+      "durationMs": 3372,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -224,10 +570,11 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
     },
     {
-      "id": "two-review-rounds-nothing-else",
+      "id": "two-escalations-on-plan-size",
       "pass": true,
       "schema": {
         "check": "answer on the worth_learning schema",
@@ -236,28 +583,165 @@
       },
       "checks": [
         {
-          "check": "worth.p within 0.25..0.75",
+          "check": "worth.value = true",
           "pass": true,
           "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2225,
+      "durationMs": 3046,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-escalations-on-plan-size",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3614,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-review-rounds-nothing-else",
+      "pass": false,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4158,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "worth": {
             "correct": null,
-            "confidence": 0.63,
-            "verdict": "flag"
+            "confidence": 0.99,
+            "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.63,
-        "verdict": "flag"
-      }
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-review-rounds-nothing-else",
+      "pass": false,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.96"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3290,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-review-rounds-nothing-else",
+      "pass": false,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.p within 0.25..0.75",
+          "pass": false,
+          "detail": "found 0.9"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2945,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "went-to-plan",
@@ -276,7 +760,41 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3087,
+      "durationMs": 3444,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "went-to-plan",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3167,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -290,7 +808,42 @@
         "correct": true,
         "confidence": 0.96,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "went-to-plan",
+      "pass": true,
+      "schema": {
+        "check": "answer on the worth_learning schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "worth.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2985,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "worth": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

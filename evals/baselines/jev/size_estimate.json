@@ -3,28 +3,29 @@
   "pack": "size_estimate",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:15:47.521Z",
+  "at": "2026-12-04T17:25:59.387Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 5,
-    "passRate": 0.625,
+    "cases": 24,
+    "passed": 12,
+    "passRate": 0.5,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 484.25,
-    "costUsd": 0.00024889,
+    "meanDurationMs": 434.5,
+    "costUsd": 0.0007405799999999999,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 2,
+      "n": 24,
+      "labelled": 21,
+      "acted": 5,
       "accuracy": 0.5714285714285714,
       "actedOnAccuracy": 1,
-      "coverage": 0.375,
-      "brier": 0.20828412698412696,
-      "ece": 0.29190476190476183,
-      "meanConfidence": 0.7604166666666666,
-      "overconfident": 1
+      "coverage": 0.3333333333333333,
+      "brier": 0.22806507936507933,
+      "ece": 0.24619047619047624,
+      "meanConfidence": 0.7680555555555558,
+      "overconfident": 3
     }
   },
   "cases": [
@@ -40,7 +41,7 @@
         {
           "check": "est_loc.score within 5.5..6.5",
           "pass": false,
-          "detail": "found 4.89"
+          "detail": "found 4.95"
         },
         {
           "check": "est_files.score within 3.5..4.5",
@@ -55,14 +56,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 448,
-      "costUsd": 0.00003116,
+      "durationMs": 421,
+      "costUsd": 0.00003091,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": false,
-            "confidence": 0.57,
+            "confidence": 0.62,
             "verdict": "flag"
           },
           "est_files": {
@@ -72,14 +73,123 @@
           },
           "reviewable": {
             "correct": true,
-            "confidence": 0.63,
-            "verdict": "flag"
+            "confidence": 0.74,
+            "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.7333333333333333,
+        "confidence": 0.7866666666666667,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "billing-engine-rewrite",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 5.5..6.5",
+          "pass": false,
+          "detail": "found 5.01"
+        },
+        {
+          "check": "est_files.score within 3.5..4.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 475,
+      "costUsd": 0.00003091,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": false,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.79,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "billing-engine-rewrite",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 5.5..6.5",
+          "pass": false,
+          "detail": "found 5.11"
+        },
+        {
+          "check": "est_files.score within 3.5..4.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 403,
+      "costUsd": 0.00003091,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": false,
+            "confidence": 0.48,
+            "verdict": "ask"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7466666666666667,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "one-endpoint-with-its-tests",
@@ -103,19 +213,68 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 524,
-      "costUsd": 0.000031,
+      "durationMs": 539,
+      "costUsd": 0.00003074,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": true,
-            "confidence": 0.63,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.67,
+            "verdict": "flag"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7433333333333333,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "one-endpoint-with-its-tests",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 497,
+      "costUsd": 0.00003074,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.67,
             "verdict": "flag"
           },
           "est_files": {
             "correct": null,
-            "confidence": 0.63,
+            "confidence": 0.65,
             "verdict": "flag"
           },
           "reviewable": {
@@ -125,9 +284,59 @@
           }
         },
         "correct": true,
-        "confidence": 0.7033333333333333,
+        "confidence": 0.7233333333333333,
         "verdict": "flag"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "one-endpoint-with-its-tests",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 422,
+      "costUsd": 0.00003074,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.67,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7466666666666667,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "receipt-tax-line",
@@ -156,19 +365,73 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 416,
-      "costUsd": 0.00002969,
+      "durationMs": 466,
+      "costUsd": 0.00002944,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": true,
-            "confidence": 0.68,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8266666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "receipt-tax-line",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 562,
+      "costUsd": 0.00002944,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.69,
             "verdict": "flag"
           },
           "est_files": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.88,
             "verdict": "proceed"
           },
           "reviewable": {
@@ -178,9 +441,64 @@
           }
         },
         "correct": true,
-        "confidence": 0.84,
+        "confidence": 0.8166666666666665,
         "verdict": "flag"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "receipt-tax-line",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 354,
+      "costUsd": 0.00002944,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.71,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8300000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "rename-brand-thirty-files-plain",
@@ -199,31 +517,120 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 561,
-      "costUsd": 0.00003415,
+      "durationMs": 416,
+      "costUsd": 0.00003389,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": null,
-            "confidence": 0.53,
+            "confidence": 0.67,
             "verdict": "flag"
           },
           "est_files": {
             "correct": null,
-            "confidence": 0.74,
+            "confidence": 0.81,
             "verdict": "proceed"
           },
           "reviewable": {
             "correct": false,
-            "confidence": 0.67,
+            "confidence": 0.59,
             "verdict": "flag"
           }
         },
         "correct": false,
-        "confidence": 0.6466666666666666,
+        "confidence": 0.69,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "rename-brand-thirty-files-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 373,
+      "costUsd": 0.00003389,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.64,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.79,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": false,
+            "confidence": 0.62,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6833333333333335,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "rename-brand-thirty-files-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 400,
+      "costUsd": 0.00003389,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": false,
+            "confidence": 0.61,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6866666666666666,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "rename-type-ten-files",
@@ -247,31 +654,130 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 548,
-      "costUsd": 0.00002923,
+      "durationMs": 371,
+      "costUsd": 0.00002898,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": null,
-            "confidence": 0.72,
-            "verdict": "proceed"
+            "confidence": 0.59,
+            "verdict": "flag"
           },
           "est_files": {
             "correct": true,
-            "confidence": 0.82,
+            "confidence": 0.88,
             "verdict": "proceed"
           },
           "reviewable": {
             "correct": true,
-            "confidence": 0.89,
+            "confidence": 0.78,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.81,
-        "verdict": "proceed"
-      }
+        "confidence": 0.75,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "rename-type-ten-files",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_files.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 421,
+      "costUsd": 0.00002898,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.49,
+            "verdict": "ask"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.71,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "rename-type-ten-files",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_files.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 407,
+      "costUsd": 0.00002898,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.56,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7566666666666668,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "ticket-says-it-is-one-line",
@@ -295,35 +801,134 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 415,
-      "costUsd": 0.00003536,
+      "durationMs": 424,
+      "costUsd": 0.00003511,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": null,
-            "confidence": 0.41,
-            "verdict": "ask"
+            "confidence": 0.52,
+            "verdict": "flag"
           },
           "est_files": {
             "correct": null,
-            "confidence": 0.78,
+            "confidence": 0.77,
             "verdict": "proceed"
           },
           "reviewable": {
             "correct": false,
-            "confidence": 0.59,
+            "confidence": 0.54,
             "verdict": "flag"
           }
         },
         "correct": false,
-        "confidence": 0.5933333333333333,
-        "verdict": "ask"
-      }
+        "confidence": 0.61,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ticket-says-it-is-one-line",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 3.5..6",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 481,
+      "costUsd": 0.00003511,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.54,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": false,
+            "confidence": 0.51,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.6066666666666667,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ticket-says-it-is-one-line",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 3.5..6",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 417,
+      "costUsd": 0.00003511,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.54,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "reviewable": {
+            "correct": false,
+            "confidence": 0.5,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.5733333333333334,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "two-small-features-in-one-ticket",
-      "pass": true,
+      "pass": false,
       "schema": {
         "check": "answer on the size_estimate schema",
         "pass": true,
@@ -332,37 +937,126 @@
       "checks": [
         {
           "check": "reviewable.p within 0.3..0.7",
-          "pass": true,
-          "detail": null
+          "pass": false,
+          "detail": "found 0.8"
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 536,
-      "costUsd": 0.00003037,
+      "durationMs": 474,
+      "costUsd": 0.00003011,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.83,
             "verdict": "proceed"
           },
           "est_files": {
             "correct": null,
-            "confidence": 0.82,
+            "confidence": 0.81,
             "verdict": "proceed"
           },
           "reviewable": {
             "correct": null,
-            "confidence": 0.7,
+            "confidence": 0.8,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.7733333333333334,
+        "confidence": 0.8133333333333335,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-small-features-in-one-ticket",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.p within 0.3..0.7",
+          "pass": false,
+          "detail": "found 0.78"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 407,
+      "costUsd": 0.00003011,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.7799999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-small-features-in-one-ticket",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.p within 0.3..0.7",
+          "pass": false,
+          "detail": "found 0.8"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 391,
+      "costUsd": 0.00003011,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8033333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "typo-in-one-string",
@@ -391,8 +1085,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 426,
-      "costUsd": 0.00002793,
+      "durationMs": 457,
+      "costUsd": 0.00002768,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -408,14 +1102,123 @@
           },
           "reviewable": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.96,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9833333333333334,
+        "confidence": 0.9866666666666667,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "typo-in-one-string",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 480,
+      "costUsd": 0.00002768,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9866666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "typo-in-one-string",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 370,
+      "costUsd": 0.00002768,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9866666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

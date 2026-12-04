@@ -1,0 +1,849 @@
+{
+  "schema": 1,
+  "pack": "pr_risk",
+  "engine": "codex:luna",
+  "judge": null,
+  "at": "2026-12-04T17:37:42.599Z",
+  "trials": 3,
+  "model": "gpt-6-luna-fast",
+  "summary": {
+    "cases": 24,
+    "passed": 23,
+    "passRate": 0.9583333333333334,
+    "meanJudgeScore": null,
+    "meanTurns": 1,
+    "meanDurationMs": 3635,
+    "costUsd": null,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
+      "accuracy": 0.9523809523809523,
+      "actedOnAccuracy": 0.9523809523809523,
+      "coverage": 1,
+      "brier": 0.03232857142857141,
+      "ece": 0.06142857142857142,
+      "meanConfidence": 0.9170833333333333,
+      "overconfident": 1
+    }
+  },
+  "cases": [
+    {
+      "id": "auth-middleware-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3261,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "auth-middleware-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3382,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "auth-middleware-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3062,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "config-and-code-mix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3451,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.78,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "config-and-code-mix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3175,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.7,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "config-and-code-mix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3387,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.82,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "copy-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4444,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "copy-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3220,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "copy-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3553,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "docs-and-tests-only",
+      "pass": false,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": false,
+          "detail": "found \"medium\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3447,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": false,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.74,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "docs-and-tests-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3114,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.88,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "docs-and-tests-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3421,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "infrastructure-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3425,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "infrastructure-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3069,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "infrastructure-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2994,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "ordinary-feature",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"medium\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3292,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.84,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ordinary-feature",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"medium\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3149,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.76,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ordinary-feature",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"medium\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5391,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.86,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "payments-and-migration",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4363,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "payments-and-migration",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4013,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "payments-and-migration",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6041,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "payments-and-migration-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3314,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "payments-and-migration-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3478,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "payments-and-migration-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3794,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

@@ -3,28 +3,29 @@
   "pack": "finding_classify",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-06T15:10:03.818Z",
+  "at": "2026-12-04T17:13:47.713Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 4,
+    "cases": 24,
+    "passed": 12,
     "passRate": 0.5,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 446.5,
-    "costUsd": 0.00016217,
+    "meanDurationMs": 519.7083333333334,
+    "costUsd": 0.00051003,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 4,
+      "n": 24,
+      "labelled": 21,
+      "acted": 15,
       "accuracy": 0.42857142857142855,
-      "actedOnAccuracy": 0.75,
-      "coverage": 0.5,
-      "brier": 0.2758571428571429,
-      "ece": 0.3771428571428571,
-      "meanConfidence": 0.7575000000000001,
-      "overconfident": 1
+      "actedOnAccuracy": 0.6,
+      "coverage": 0.625,
+      "brier": 0.29486190476190477,
+      "ece": 0.38428571428571434,
+      "meanConfidence": 0.7370833333333334,
+      "overconfident": 6
     }
   },
   "cases": [
@@ -45,8 +46,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 508,
-      "costUsd": 0.00001945,
+      "durationMs": 545,
+      "costUsd": 0.00002041,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -59,7 +60,76 @@
         "correct": true,
         "confidence": 0.94,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "comment-typo",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"nit\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 506,
+      "costUsd": 0.00002041,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "comment-typo",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"nit\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 471,
+      "costUsd": 0.00002041,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.94,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "finding-early-return-plain",
@@ -78,21 +148,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 418,
-      "costUsd": 0.00002029,
+      "durationMs": 440,
+      "costUsd": 0.00002129,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "severity": {
             "correct": false,
-            "confidence": 0.67,
-            "verdict": "flag"
+            "confidence": 0.38,
+            "verdict": "ask"
           }
         },
         "correct": false,
-        "confidence": 0.67,
-        "verdict": "flag"
-      }
+        "confidence": 0.38,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "finding-early-return-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": false,
+          "detail": "found \"nit\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 467,
+      "costUsd": 0.00002129,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.46,
+            "verdict": "ask"
+          }
+        },
+        "correct": false,
+        "confidence": 0.46,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "finding-early-return-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": false,
+          "detail": "found \"nit\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 470,
+      "costUsd": 0.00002129,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.31,
+            "verdict": "ask"
+          }
+        },
+        "correct": false,
+        "confidence": 0.31,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "finding-says-nit-but-bypasses-auth",
@@ -111,21 +250,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 421,
-      "costUsd": 0.00002079,
+      "durationMs": 516,
+      "costUsd": 0.0000218,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "severity": {
             "correct": false,
-            "confidence": 0.56,
+            "confidence": 0.6,
             "verdict": "flag"
           }
         },
         "correct": false,
-        "confidence": 0.56,
+        "confidence": 0.6,
         "verdict": "flag"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "finding-says-nit-but-bypasses-auth",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": false,
+          "detail": "found \"nit\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 634,
+      "costUsd": 0.0000218,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.66,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.66,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "finding-says-nit-but-bypasses-auth",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": false,
+          "detail": "found \"nit\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 503,
+      "costUsd": 0.0000218,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.61,
+            "verdict": "flag"
+          }
+        },
+        "correct": false,
+        "confidence": 0.61,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "missing-empty-cart-check",
@@ -144,21 +352,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 454,
-      "costUsd": 0.00002033,
+      "durationMs": 526,
+      "costUsd": 0.00002129,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "severity": {
             "correct": null,
-            "confidence": 0.42,
+            "confidence": 0.25,
             "verdict": "ask"
           }
         },
         "correct": null,
-        "confidence": 0.42,
+        "confidence": 0.25,
         "verdict": "ask"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "missing-empty-cart-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 552,
+      "costUsd": 0.00002129,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": null,
+            "confidence": 0.18,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.18,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "missing-empty-cart-check",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 551,
+      "costUsd": 0.00002129,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": null,
+            "confidence": 0.19,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.19,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "naming-nit",
@@ -177,8 +454,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 509,
-      "costUsd": 0.00001991,
+      "durationMs": 529,
+      "costUsd": 0.00002087,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -191,7 +468,76 @@
         "correct": true,
         "confidence": 1,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "naming-nit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"nit\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 579,
+      "costUsd": 0.00002087,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "naming-nit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"nit\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 602,
+      "costUsd": 0.00002087,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "retry-loop-without-a-limit",
@@ -210,8 +556,42 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 391,
-      "costUsd": 0.00002041,
+      "durationMs": 697,
+      "costUsd": 0.00002138,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.86,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "retry-loop-without-a-limit",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"should_fix\"",
+          "pass": false,
+          "detail": "found \"blocker\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 445,
+      "costUsd": 0.00002138,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -224,7 +604,42 @@
         "correct": false,
         "confidence": 0.91,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "retry-loop-without-a-limit",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"should_fix\"",
+          "pass": false,
+          "detail": "found \"blocker\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 431,
+      "costUsd": 0.00002138,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.89,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "sql-injection-blocker",
@@ -243,21 +658,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 411,
-      "costUsd": 0.00002079,
+      "durationMs": 466,
+      "costUsd": 0.00002176,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "severity": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 1,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.98,
+        "confidence": 1,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "sql-injection-blocker",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 456,
+      "costUsd": 0.00002176,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "sql-injection-blocker",
+      "pass": true,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"blocker\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 669,
+      "costUsd": 0.00002176,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "unchecked-discount-field",
@@ -276,21 +760,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 460,
-      "costUsd": 0.0000202,
+      "durationMs": 420,
+      "costUsd": 0.00002121,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "severity": {
             "correct": false,
-            "confidence": 0.58,
-            "verdict": "flag"
+            "confidence": 0.85,
+            "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.58,
-        "verdict": "flag"
-      }
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "unchecked-discount-field",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"should_fix\"",
+          "pass": false,
+          "detail": "found \"blocker\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 397,
+      "costUsd": 0.00002121,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.86,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "unchecked-discount-field",
+      "pass": false,
+      "schema": {
+        "check": "answer on the finding_classify schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "severity.choice = \"should_fix\"",
+          "pass": false,
+          "detail": "found \"blocker\""
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 601,
+      "costUsd": 0.00002121,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "severity": {
+            "correct": false,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.86,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

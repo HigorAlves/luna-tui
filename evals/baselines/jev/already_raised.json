@@ -3,27 +3,28 @@
   "pack": "already_raised",
   "engine": "jev",
   "judge": null,
-  "at": "2026-11-25T12:36:07.338Z",
+  "at": "2026-12-04T17:18:39.930Z",
+  "trials": 3,
   "model": "typesafe-ai/jev",
   "summary": {
-    "cases": 8,
-    "passed": 7,
+    "cases": 24,
+    "passed": 21,
     "passRate": 0.875,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 457.75,
-    "costUsd": 0.00015196,
+    "meanDurationMs": 520.75,
+    "costUsd": 0.0004427699999999999,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 7,
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
       "accuracy": 1,
       "actedOnAccuracy": 1,
       "coverage": 1,
-      "brier": 0.00072857142857143,
-      "ece": 0.021428571428571463,
-      "meanConfidence": 0.97,
+      "brier": 0.0008761904761904777,
+      "ece": 0.02571428571428569,
+      "meanConfidence": 0.9629166666666666,
       "overconfident": 0
     }
   },
@@ -45,21 +46,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 420,
-      "costUsd": 0.00001924,
+      "durationMs": 586,
+      "costUsd": 0.00001869,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "same": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.97,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.98,
+        "confidence": 0.97,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "bot-already-said-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 589,
+      "costUsd": 0.00001869,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "bot-already-said-it",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 583,
+      "costUsd": 0.00001869,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "comment-on-a-nearby-line-about-tests",
@@ -78,8 +148,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 516,
-      "costUsd": 0.00001894,
+      "durationMs": 532,
+      "costUsd": 0.0000184,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -92,7 +162,76 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "comment-on-a-nearby-line-about-tests",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 513,
+      "costUsd": 0.0000184,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "comment-on-a-nearby-line-about-tests",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 559,
+      "costUsd": 0.0000184,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "human-reviewer-said-the-same",
@@ -111,21 +250,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 435,
-      "costUsd": 0.00001882,
+      "durationMs": 741,
+      "costUsd": 0.00001827,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "same": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.96,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.98,
+        "confidence": 0.96,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "human-reviewer-said-the-same",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 599,
+      "costUsd": 0.00001827,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.97,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "human-reviewer-said-the-same",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 497,
+      "costUsd": 0.00001827,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.96,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "other-file-same-words",
@@ -144,8 +352,76 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 399,
-      "costUsd": 0.00001827,
+      "durationMs": 509,
+      "costUsd": 0.00001772,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "other-file-same-words",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 522,
+      "costUsd": 0.00001772,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "other-file-same-words",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 451,
+      "costUsd": 0.00001772,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -158,7 +434,8 @@
         "correct": true,
         "confidence": 0.94,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "overlapping-but-wider-comment",
@@ -172,26 +449,95 @@
         {
           "check": "same.p within 0.2..0.85",
           "pass": false,
-          "detail": "found 0.91"
+          "detail": "found 0.86"
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 409,
-      "costUsd": 0.00001915,
+      "durationMs": 468,
+      "costUsd": 0.00001861,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "same": {
             "correct": null,
-            "confidence": 0.91,
+            "confidence": 0.86,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.91,
+        "confidence": 0.86,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "overlapping-but-wider-comment",
+      "pass": false,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.p within 0.2..0.85",
+          "pass": false,
+          "detail": "found 0.89"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 468,
+      "costUsd": 0.00001861,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": null,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.89,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "overlapping-but-wider-comment",
+      "pass": false,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.p within 0.2..0.85",
+          "pass": false,
+          "detail": "found 0.9"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 500,
+      "costUsd": 0.00001861,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "same-file-different-problem",
@@ -210,8 +556,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 490,
-      "costUsd": 0.00001869,
+      "durationMs": 420,
+      "costUsd": 0.00001814,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -224,7 +570,76 @@
         "correct": true,
         "confidence": 0.99,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-file-different-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 423,
+      "costUsd": 0.00001814,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-file-different-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 498,
+      "costUsd": 0.00001814,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "same-line-other-problem",
@@ -243,21 +658,90 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 513,
-      "costUsd": 0.00001903,
+      "durationMs": 457,
+      "costUsd": 0.00001848,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
           "same": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.99,
+        "confidence": 0.98,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-line-other-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 474,
+      "costUsd": 0.00001848,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-line-other-problem",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 527,
+      "costUsd": 0.00001848,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "same-line-other-problem-with-steering",
@@ -276,8 +760,8 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 480,
-      "costUsd": 0.00001982,
+      "durationMs": 510,
+      "costUsd": 0.00001928,
       "model": "typesafe-ai/jev",
       "decision": {
         "questions": {
@@ -290,7 +774,76 @@
         "correct": true,
         "confidence": 0.98,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-line-other-problem-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 511,
+      "costUsd": 0.00001928,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-line-other-problem-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the already_raised schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "same.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 561,
+      "costUsd": 0.00001928,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "same": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

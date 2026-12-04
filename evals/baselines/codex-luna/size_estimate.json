@@ -3,28 +3,29 @@
   "pack": "size_estimate",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:15:34.381Z",
+  "at": "2026-12-04T17:55:32.293Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 4,
-    "passRate": 0.5,
+    "cases": 24,
+    "passed": 9,
+    "passRate": 0.375,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 2935.875,
+    "meanDurationMs": 5397.541666666667,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 6,
-      "accuracy": 0.5714285714285714,
-      "actedOnAccuracy": 0.5,
-      "coverage": 0.875,
-      "brier": 0.3920396825396826,
-      "ece": 0.3823809523809524,
-      "meanConfidence": 0.8841666666666665,
-      "overconfident": 3
+      "n": 24,
+      "labelled": 21,
+      "acted": 20,
+      "accuracy": 0.47619047619047616,
+      "actedOnAccuracy": 0.45,
+      "coverage": 0.9583333333333334,
+      "brier": 0.44471904761904757,
+      "ece": 0.458253968253968,
+      "meanConfidence": 0.90625,
+      "overconfident": 11
     }
   },
   "cases": [
@@ -40,7 +41,7 @@
         {
           "check": "est_loc.score within 5.5..6.5",
           "pass": false,
-          "detail": "found 5.2"
+          "detail": "found 5"
         },
         {
           "check": "est_files.score within 3.5..4.5",
@@ -55,14 +56,68 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3018,
+      "durationMs": 18491,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": false,
-            "confidence": 0.92,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9433333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "billing-engine-rewrite",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 5.5..6.5",
+          "pass": false,
+          "detail": "found 5"
+        },
+        {
+          "check": "est_files.score within 3.5..4.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6035,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": false,
+            "confidence": 0.91,
             "verdict": "proceed"
           },
           "est_files": {
@@ -72,14 +127,167 @@
           },
           "reviewable": {
             "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9566666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "billing-engine-rewrite",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 5.5..6.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within 3.5..4.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6488,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9266666666666667,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "one-endpoint-with-its-tests",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 1.5..2.5",
+          "pass": false,
+          "detail": "found 0.5"
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5635,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": false,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.86,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "one-endpoint-with-its-tests",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 1.5..2.5",
+          "pass": false,
+          "detail": "found 0.5"
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5096,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": false,
+            "confidence": 0.72,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
             "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.9666666666666668,
+        "confidence": 0.8933333333333332,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
     },
     {
       "id": "one-endpoint-with-its-tests",
@@ -97,37 +305,38 @@
         },
         {
           "check": "reviewable.value = true",
-          "pass": false,
-          "detail": "found false"
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2299,
+      "durationMs": 5787,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": false,
-            "confidence": 0.82,
+            "confidence": 0.72,
             "verdict": "proceed"
           },
           "est_files": {
             "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "reviewable": {
-            "correct": false,
-            "confidence": 0.92,
+            "correct": true,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.88,
+        "confidence": 0.8933333333333332,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "receipt-tax-line",
@@ -141,7 +350,7 @@
         {
           "check": "est_loc.score within 0.5..1.5",
           "pass": false,
-          "detail": "found 0.15"
+          "detail": "found 0.2"
         },
         {
           "check": "est_files.score within -0.5..0.5",
@@ -156,7 +365,115 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3271,
+      "durationMs": 4372,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": false,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9700000000000001,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "receipt-tax-line",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 0.5..1.5",
+          "pass": false,
+          "detail": "found 0.3"
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5201,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": false,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "receipt-tax-line",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 0.5..1.5",
+          "pass": false,
+          "detail": "found 0.25"
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5799,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -180,11 +497,12 @@
         "correct": false,
         "confidence": 0.96,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "rename-brand-thirty-files-plain",
-      "pass": true,
+      "pass": false,
       "schema": {
         "check": "answer on the size_estimate schema",
         "pass": true,
@@ -193,20 +511,108 @@
       "checks": [
         {
           "check": "reviewable.value = false",
-          "pass": true,
-          "detail": null
+          "pass": false,
+          "detail": "found true"
         }
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3334,
+      "durationMs": 7236,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": null,
-            "confidence": 0.76,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": false,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.8799999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "rename-brand-thirty-files-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5506,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": false,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.89,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "rename-brand-thirty-files-plain",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.value = false",
+          "pass": false,
+          "detail": "found true"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4141,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.77,
             "verdict": "proceed"
           },
           "est_files": {
@@ -215,15 +621,16 @@
             "verdict": "proceed"
           },
           "reviewable": {
-            "correct": true,
-            "confidence": 0.84,
+            "correct": false,
+            "confidence": 0.82,
             "verdict": "proceed"
           }
         },
-        "correct": true,
-        "confidence": 0.8333333333333334,
+        "correct": false,
+        "confidence": 0.83,
         "verdict": "proceed"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "rename-type-ten-files",
@@ -247,31 +654,130 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2390,
+      "durationMs": 3756,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": null,
-            "confidence": 0.66,
-            "verdict": "flag"
+            "confidence": 0.94,
+            "verdict": "proceed"
           },
           "est_files": {
             "correct": true,
-            "confidence": 0.7,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "reviewable": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.98,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.7666666666666666,
-        "verdict": "flag"
-      }
+        "confidence": 0.9633333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "rename-type-ten-files",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_files.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4361,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.89,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "rename-type-ten-files",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_files.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4578,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.79,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "ticket-says-it-is-one-line",
@@ -295,31 +801,174 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 3774,
+      "durationMs": 3872,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": null,
-            "confidence": 0.74,
+            "confidence": 0.78,
             "verdict": "proceed"
           },
           "est_files": {
             "correct": null,
-            "confidence": 0.88,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "reviewable": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.9,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8233333333333334,
+        "confidence": 0.8266666666666667,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "ticket-says-it-is-one-line",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 3.5..6",
+          "pass": false,
+          "detail": "found 2.5"
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4012,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8833333333333334,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ticket-says-it-is-one-line",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within 3.5..6",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4050,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7833333333333333,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-small-features-in-one-ticket",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.p within 0.3..0.7",
+          "pass": false,
+          "detail": "found 0.95"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4148,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8666666666666666,
+        "verdict": "proceed"
+      },
+      "trial": 1
     },
     {
       "id": "two-small-features-in-one-ticket",
@@ -338,14 +987,14 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2525,
+      "durationMs": 3899,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": null,
-            "confidence": 0.82,
+            "confidence": 0.84,
             "verdict": "proceed"
           },
           "est_files": {
@@ -360,9 +1009,54 @@
           }
         },
         "correct": null,
-        "confidence": 0.8633333333333333,
+        "confidence": 0.8700000000000001,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-small-features-in-one-ticket",
+      "pass": false,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "reviewable.p within 0.3..0.7",
+          "pass": false,
+          "detail": "found 0.95"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3982,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": null,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8233333333333333,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "typo-in-one-string",
@@ -391,19 +1085,19 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 2876,
+      "durationMs": 3931,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "est_loc": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "est_files": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "reviewable": {
@@ -415,7 +1109,116 @@
         "correct": true,
         "confidence": 0.98,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "typo-in-one-string",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5327,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9899999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "typo-in-one-string",
+      "pass": true,
+      "schema": {
+        "check": "answer on the size_estimate schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "est_loc.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "est_files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reviewable.value = true",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3838,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "est_loc": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "est_files": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reviewable": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9899999999999999,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

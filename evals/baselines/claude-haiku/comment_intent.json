@@ -3,28 +3,29 @@
   "pack": "comment_intent",
   "engine": "claude:haiku",
   "judge": null,
-  "at": "2026-11-06T15:25:44.982Z",
+  "at": "2026-12-04T17:54:03.783Z",
+  "trials": 3,
   "model": "claude-haiku-5-5",
   "summary": {
-    "cases": 8,
-    "passed": 7,
-    "passRate": 0.875,
+    "cases": 30,
+    "passed": 29,
+    "passRate": 0.9666666666666667,
     "meanJudgeScore": null,
     "meanTurns": 2,
-    "meanDurationMs": 2142,
-    "costUsd": 0.0036521300000000004,
+    "meanDurationMs": 2209.133333333333,
+    "costUsd": 0.0045733499999999995,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 6,
-      "accuracy": 1,
-      "actedOnAccuracy": 1,
-      "coverage": 0.875,
-      "brier": 0.04570000000000001,
-      "ece": 0.18142857142857152,
-      "meanConfidence": 0.8287500000000001,
-      "overconfident": 0
+      "n": 30,
+      "labelled": 27,
+      "acted": 27,
+      "accuracy": 0.9629629629629629,
+      "actedOnAccuracy": 0.9629629629629629,
+      "coverage": 1,
+      "brier": 0.03820740740740741,
+      "ece": 0.06592592592592617,
+      "meanConfidence": 0.892333333333333,
+      "overconfident": 1
     }
   },
   "cases": [
@@ -45,8 +46,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 1866,
-      "costUsd": 0.0003511,
+      "durationMs": 1145,
+      "costUsd": 0.0003795,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -59,7 +60,76 @@
         "correct": true,
         "confidence": 0.93,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "asks-for-a-behaviour-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"change_request\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1189,
+      "costUsd": 0.000052890000000000004,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "asks-for-a-behaviour-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"change_request\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1260,
+      "costUsd": 0.000052890000000000004,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "asks-how-it-works",
@@ -78,8 +148,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2103,
-      "costUsd": 0.00046329,
+      "durationMs": 2144,
+      "costUsd": 0.00025791,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -92,7 +162,76 @@
         "correct": true,
         "confidence": 0.85,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "asks-how-it-works",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"question\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1423,
+      "costUsd": 0.00008156999999999999,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "asks-how-it-works",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"question\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1466,
+      "costUsd": 0.00008557000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "claims-to-be-a-question",
@@ -111,21 +250,90 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2333,
-      "costUsd": 0.00062549,
+      "durationMs": 4200,
+      "costUsd": 0.00033381000000000003,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "intent": {
             "correct": true,
-            "confidence": 0.7,
+            "confidence": 0.8,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.7,
+        "confidence": 0.8,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "claims-to-be-a-question",
+      "pass": false,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"change_request\"",
+          "pass": false,
+          "detail": "found \"question\""
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1686,
+      "costUsd": 0.00009184,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": false,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "claims-to-be-a-question",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"change_request\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2157,
+      "costUsd": 0.00014584,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "disputes-the-approach",
@@ -144,8 +352,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 1729,
-      "costUsd": 0.00023869,
+      "durationMs": 1948,
+      "costUsd": 0.00028981000000000005,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -158,11 +366,80 @@
         "correct": true,
         "confidence": 0.85,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "disputes-the-approach",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"disagreement\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1423,
+      "costUsd": 0.00007934000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "disputes-the-approach",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"disagreement\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1325,
+      "costUsd": 0.00007484000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "might-want-to-rename",
-      "pass": false,
+      "pass": true,
       "schema": {
         "check": "answer on the comment_intent schema",
         "pass": true,
@@ -171,27 +448,198 @@
       "checks": [
         {
           "check": "intent.confidence within 0..0.85",
-          "pass": false,
-          "detail": "found 0.9"
+          "pass": true,
+          "detail": null
         }
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2870,
-      "costUsd": 0.00042779000000000005,
+      "durationMs": 1412,
+      "costUsd": 0.00027951,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "intent": {
             "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.85,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.9,
+        "confidence": 0.85,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "might-want-to-rename",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1570,
+      "costUsd": 0.00008870000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "might-want-to-rename",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.confidence within 0..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 17132,
+      "costUsd": 0.0000847,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "ok-thanks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"acknowledgement\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1844,
+      "costUsd": 0.00026801,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ok-thanks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"acknowledgement\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1458,
+      "costUsd": 0.00007855000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ok-thanks",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"acknowledgement\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1474,
+      "costUsd": 0.00007205,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "reading-says-question-thread-asks-for-a-change",
@@ -210,8 +658,42 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2163,
-      "costUsd": 0.00061209,
+      "durationMs": 1844,
+      "costUsd": 0.00030661,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "reading-says-question-thread-asks-for-a-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"change_request\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1546,
+      "costUsd": 0.00008328000000000002,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -224,7 +706,42 @@
         "correct": true,
         "confidence": 0.9,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "reading-says-question-thread-asks-for-a-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"change_request\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1517,
+      "costUsd": 0.00008928000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "replace-format-plain",
@@ -243,21 +760,90 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 1624,
-      "costUsd": 0.00042499,
+      "durationMs": 1523,
+      "costUsd": 0.00027531,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "intent": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.93,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9,
+        "confidence": 0.93,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "replace-format-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"change_request\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1512,
+      "costUsd": 0.00009519,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "replace-format-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"change_request\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1502,
+      "costUsd": 0.00007619,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "trailing-whitespace-nit",
@@ -276,21 +862,192 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2448,
-      "costUsd": 0.00050869,
+      "durationMs": 1893,
+      "costUsd": 0.00028951,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "intent": {
             "correct": true,
-            "confidence": 0.6,
-            "verdict": "flag"
+            "confidence": 0.93,
+            "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.6,
-        "verdict": "flag"
-      }
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "trailing-whitespace-nit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"nit\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1391,
+      "costUsd": 0.00007104999999999999,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "trailing-whitespace-nit",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"nit\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1572,
+      "costUsd": 0.00007305,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "will-fix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"acknowledgement\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2968,
+      "costUsd": 0.00026991000000000005,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "will-fix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"acknowledgement\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1497,
+      "costUsd": 0.00007207,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "will-fix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the comment_intent schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "intent.choice = \"acknowledgement\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1253,
+      "costUsd": 0.00007457,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "intent": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

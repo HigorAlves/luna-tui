@@ -3,282 +3,283 @@
   "pack": "ticket_assess",
   "engine": "codex:luna",
   "judge": null,
-  "at": "2026-11-06T15:35:41.480Z",
+  "at": "2026-12-04T18:22:23.290Z",
+  "trials": 3,
   "model": "gpt-6-luna-fast",
   "summary": {
-    "cases": 8,
-    "passed": 7,
-    "passRate": 0.875,
+    "cases": 24,
+    "passed": 19,
+    "passRate": 0.7916666666666666,
     "meanJudgeScore": null,
     "meanTurns": 1,
-    "meanDurationMs": 5581.875,
+    "meanDurationMs": 6168.25,
     "costUsd": null,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 2,
-      "accuracy": 0.8571428571428571,
+      "n": 24,
+      "labelled": 21,
+      "acted": 1,
+      "accuracy": 0.7619047619047619,
       "actedOnAccuracy": 1,
-      "coverage": 0.25,
-      "brier": 0.09582787999999999,
-      "ece": 0.10294285714285722,
-      "meanConfidence": 0.8247374999999999,
-      "overconfident": 1
+      "coverage": 0.041666666666666664,
+      "brier": 0.1714421785714285,
+      "ece": 0.09173809523809533,
+      "meanConfidence": 0.8466666666666667,
+      "overconfident": 4
     },
     "perQuestion": {
       "who": {
-        "n": 8,
+        "n": 24,
         "labelled": 0,
         "acted": 0,
         "accuracy": null,
         "actedOnAccuracy": null,
-        "coverage": 0.5,
+        "coverage": 0.625,
         "brier": null,
         "ece": null,
-        "meanConfidence": 0.7175,
+        "meanConfidence": 0.7875,
         "overconfident": 0
       },
       "what": {
-        "n": 8,
-        "labelled": 5,
-        "acted": 5,
+        "n": 24,
+        "labelled": 15,
+        "acted": 15,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.004059999999999998,
-        "ece": 0.04600000000000004,
-        "meanConfidence": 0.8662500000000001,
+        "coverage": 0.9166666666666666,
+        "brier": 0.006813333333333332,
+        "ece": 0.051999999999999935,
+        "meanConfidence": 0.8841666666666667,
         "overconfident": 0
       },
       "impact": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 4,
+        "n": 24,
+        "labelled": 12,
+        "acted": 12,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.011500000000000005,
-        "ece": 0.08499999999999996,
-        "meanConfidence": 0.825,
+        "coverage": 0.9166666666666666,
+        "brier": 0.011158333333333331,
+        "ece": 0.0808333333333332,
+        "meanConfidence": 0.86,
         "overconfident": 0
       },
       "time": {
-        "n": 8,
-        "labelled": 5,
-        "acted": 5,
-        "accuracy": 0.8,
-        "actedOnAccuracy": 0.8,
+        "n": 24,
+        "labelled": 15,
+        "acted": 15,
+        "accuracy": 0.6666666666666666,
+        "actedOnAccuracy": 0.6666666666666666,
         "coverage": 1,
-        "brier": 0.13516,
-        "ece": 0.14400000000000013,
-        "meanConfidence": 0.9099999999999999,
-        "overconfident": 1
+        "brier": 0.2404,
+        "ece": 0.2573333333333333,
+        "meanConfidence": 0.91,
+        "overconfident": 5
       },
       "demand": {
-        "n": 8,
-        "labelled": 5,
-        "acted": 5,
-        "accuracy": 1,
+        "n": 24,
+        "labelled": 15,
+        "acted": 14,
+        "accuracy": 0.9333333333333333,
         "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.011979999999999994,
-        "ece": 0.09399999999999997,
-        "meanConfidence": 0.8662500000000001,
+        "coverage": 0.9166666666666666,
+        "brier": 0.019913333333333335,
+        "ece": 0.08066666666666655,
+        "meanConfidence": 0.8916666666666666,
         "overconfident": 0
       },
       "files": {
-        "n": 8,
-        "labelled": 2,
-        "acted": 2,
+        "n": 24,
+        "labelled": 6,
+        "acted": 6,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.5,
-        "brier": 0.0068000000000000005,
-        "ece": 0.08000000000000007,
-        "meanConfidence": 0.60625,
+        "brier": 0.0002500000000000005,
+        "ece": 0.015000000000000013,
+        "meanConfidence": 0.6966666666666667,
         "overconfident": 0
       },
       "unknowns": {
-        "n": 8,
-        "labelled": 1,
-        "acted": 1,
+        "n": 24,
+        "labelled": 3,
+        "acted": 3,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 0.5,
-        "brier": 0.03240000000000002,
-        "ece": 0.18000000000000005,
-        "meanConfidence": 0.7049999999999998,
+        "brier": 0.014666666666666666,
+        "ece": 0.12,
+        "meanConfidence": 0.7066666666666667,
         "overconfident": 0
       },
       "cross_team": {
-        "n": 8,
-        "labelled": 4,
-        "acted": 4,
+        "n": 24,
+        "labelled": 12,
+        "acted": 12,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.04062500000000001,
-        "ece": 0.18749999999999994,
-        "meanConfidence": 0.83375,
+        "brier": 0.01793333333333333,
+        "ece": 0.11333333333333329,
+        "meanConfidence": 0.8999999999999999,
         "overconfident": 0
       },
       "new_infra": {
-        "n": 8,
-        "labelled": 6,
-        "acted": 6,
+        "n": 24,
+        "labelled": 18,
+        "acted": 18,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 1,
-        "brier": 0.009350000000000002,
-        "ece": 0.07500000000000007,
-        "meanConfidence": 0.875,
+        "coverage": 0.9583333333333334,
+        "brier": 0.004716666666666665,
+        "ece": 0.047222222222222276,
+        "meanConfidence": 0.9187499999999997,
         "overconfident": 0
       },
       "dependents": {
-        "n": 8,
-        "labelled": 2,
-        "acted": 2,
+        "n": 24,
+        "labelled": 6,
+        "acted": 6,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.5,
-        "brier": 0.01700000000000001,
-        "ece": 0.1100000000000001,
-        "meanConfidence": 0.6675,
+        "coverage": 0.5416666666666666,
+        "brier": 0.0007500000000000012,
+        "ece": 0.021666666666666612,
+        "meanConfidence": 0.7100000000000001,
         "overconfident": 0
       },
       "traffic": {
-        "n": 8,
-        "labelled": 2,
-        "acted": 2,
+        "n": 24,
+        "labelled": 6,
+        "acted": 6,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.375,
-        "brier": 0.007449999999999994,
-        "ece": 0.08499999999999996,
-        "meanConfidence": 0.6175,
+        "coverage": 0.25,
+        "brier": 0.0037500000000000033,
+        "ece": 0.05833333333333324,
+        "meanConfidence": 0.6050000000000001,
         "overconfident": 0
       },
       "data_sensitivity": {
-        "n": 8,
-        "labelled": 5,
-        "acted": 4,
-        "accuracy": 0.8,
+        "n": 24,
+        "labelled": 15,
+        "acted": 13,
+        "accuracy": 0.9333333333333333,
         "actedOnAccuracy": 1,
-        "coverage": 0.75,
-        "brier": 0.07304000000000001,
-        "ece": 0.18400000000000005,
-        "meanConfidence": 0.8274999999999999,
+        "coverage": 0.7916666666666666,
+        "brier": 0.03802666666666667,
+        "ece": 0.12799999999999995,
+        "meanConfidence": 0.8558333333333333,
         "overconfident": 0
       },
       "reversibility": {
-        "n": 8,
-        "labelled": 5,
-        "acted": 5,
+        "n": 24,
+        "labelled": 15,
+        "acted": 12,
         "accuracy": 1,
         "actedOnAccuracy": 1,
-        "coverage": 0.875,
-        "brier": 0.012099999999999994,
-        "ece": 0.08600000000000008,
-        "meanConfidence": 0.8275000000000001,
+        "coverage": 0.7083333333333334,
+        "brier": 0.07173333333333334,
+        "ece": 0.16933333333333317,
+        "meanConfidence": 0.7933333333333331,
         "overconfident": 0
       },
       "regression": {
-        "n": 8,
+        "n": 24,
         "labelled": 0,
         "acted": 0,
         "accuracy": null,
         "actedOnAccuracy": null,
-        "coverage": 0.5,
+        "coverage": 0.4166666666666667,
         "brier": null,
         "ece": null,
-        "meanConfidence": 0.6587500000000001,
+        "meanConfidence": 0.6525,
         "overconfident": 0
       },
       "compounding": {
-        "n": 8,
+        "n": 24,
         "labelled": 0,
         "acted": 0,
         "accuracy": null,
         "actedOnAccuracy": null,
-        "coverage": 0.875,
+        "coverage": 1,
         "brier": null,
         "ece": null,
-        "meanConfidence": 0.8524999999999998,
+        "meanConfidence": 0.8687500000000002,
         "overconfident": 0
       },
       "production_down": {
-        "n": 8,
-        "labelled": 6,
-        "acted": 6,
+        "n": 24,
+        "labelled": 18,
+        "acted": 18,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.001749999999999999,
-        "ece": 0.025000000000000022,
-        "meanConfidence": 0.9687500000000001,
+        "brier": 0.0004444444444444451,
+        "ece": 0.01666666666666672,
+        "meanConfidence": 0.9820833333333331,
         "overconfident": 0
       },
       "data_loss": {
-        "n": 8,
-        "labelled": 7,
-        "acted": 7,
+        "n": 24,
+        "labelled": 21,
+        "acted": 21,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.0036715714285714303,
-        "ece": 0.03585714285714292,
-        "meanConfidence": 0.966125,
+        "brier": 0.0003666666666666673,
+        "ece": 0.014761904761905087,
+        "meanConfidence": 0.9854166666666663,
         "overconfident": 0
       },
       "security": {
-        "n": 8,
-        "labelled": 7,
-        "acted": 7,
+        "n": 24,
+        "labelled": 21,
+        "acted": 21,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.00047157142857142943,
-        "ece": 0.015857142857142792,
-        "meanConfidence": 0.9848750000000001,
+        "brier": 0.00015238095238095272,
+        "ece": 0.011428571428571677,
+        "meanConfidence": 0.9887499999999996,
         "overconfident": 0
       },
       "incident": {
-        "n": 8,
-        "labelled": 6,
-        "acted": 6,
+        "n": 24,
+        "labelled": 18,
+        "acted": 18,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.003599999999999997,
-        "ece": 0.046666666666666745,
-        "meanConfidence": 0.94125,
+        "brier": 0.0030222222222222235,
+        "ece": 0.03555555555555556,
+        "meanConfidence": 0.9508333333333331,
         "overconfident": 0
       },
       "compliance_deadline": {
-        "n": 8,
-        "labelled": 7,
-        "acted": 7,
+        "n": 24,
+        "labelled": 21,
+        "acted": 21,
         "accuracy": 1,
         "actedOnAccuracy": 1,
         "coverage": 1,
-        "brier": 0.0009428571428571423,
-        "ece": 0.02285714285714291,
-        "meanConfidence": 0.9775,
+        "brier": 0.00041904761904761956,
+        "ece": 0.015238095238095606,
+        "meanConfidence": 0.9854166666666663,
         "overconfident": 0
       }
     },
     "answers": {
-      "n": 160,
-      "labelled": 79,
-      "acted": 78,
-      "accuracy": 0.9746835443037974,
-      "actedOnAccuracy": 0.9871794871794872,
-      "coverage": 0.8,
-      "brier": 0.020365848101265807,
-      "ece": 0.05762025316455694,
-      "meanConfidence": 0.8247374999999995,
-      "overconfident": 1
+      "n": 480,
+      "labelled": 237,
+      "acted": 231,
+      "accuracy": 0.9704641350210971,
+      "actedOnAccuracy": 0.9783549783549783,
+      "coverage": 0.8020833333333334,
+      "brier": 0.026337130801687668,
+      "ece": 0.02721518987341614,
+      "meanConfidence": 0.84666666666667,
+      "overconfident": 5
     }
   },
   "cases": [
@@ -349,7 +350,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 5440,
+      "durationMs": 6306,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -376,28 +377,207 @@
           },
           "demand": {
             "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
+            "confidence": 0.9,
+            "verdict": "proceed"
           },
           "files": {
             "correct": null,
-            "confidence": 0.3,
+            "confidence": 0.35,
             "verdict": "ask"
           },
           "unknowns": {
             "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
+            "confidence": 0.45,
+            "verdict": "ask"
           },
           "cross_team": {
             "correct": true,
-            "confidence": 0.7,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "new_infra": {
             "correct": null,
-            "confidence": 0.7,
+            "confidence": 0.9,
             "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "traffic": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "data_sensitivity": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8235000000000001,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "checkout-down-for-everyone",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "production_down.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score = 2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "traffic.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cross_team.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 8156,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "cross_team": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
           },
           "dependents": {
             "correct": null,
@@ -416,17 +596,17 @@
           },
           "reversibility": {
             "correct": null,
-            "confidence": 0.4,
-            "verdict": "ask"
+            "confidence": 0.5,
+            "verdict": "flag"
           },
           "regression": {
             "correct": null,
-            "confidence": 0.55,
+            "confidence": 0.5,
             "verdict": "flag"
           },
           "compounding": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "production_down": {
@@ -436,17 +616,17 @@
           },
           "data_loss": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "security": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "incident": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "compliance_deadline": {
@@ -456,9 +636,189 @@
           }
         },
         "correct": true,
-        "confidence": 0.8009999999999999,
-        "verdict": "ask"
-      }
+        "confidence": 0.8240000000000001,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "checkout-down-for-everyone",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "production_down.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "who.score = 2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "traffic.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cross_team.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6308,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.58,
+            "verdict": "flag"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "cross_team": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "traffic": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "data_sensitivity": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8465,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "dark-mode-plain",
@@ -537,14 +897,392 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 7683,
+      "durationMs": 6140,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "who": {
             "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "cross_team": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "data_sensitivity": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7625000000000001,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "dark-mode-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cross_team.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_sensitivity.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reversibility.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6480,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "cross_team": {
+            "correct": true,
+            "confidence": 0.91,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
             "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "data_sensitivity": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8615,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "dark-mode-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cross_team.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_sensitivity.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reversibility.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6453,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.55,
             "verdict": "flag"
           },
           "what": {
@@ -559,47 +1297,47 @@
           },
           "time": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "demand": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "files": {
             "correct": null,
-            "confidence": 0.35,
-            "verdict": "ask"
+            "confidence": 0.55,
+            "verdict": "flag"
           },
           "unknowns": {
             "correct": null,
-            "confidence": 0.45,
-            "verdict": "ask"
+            "confidence": 0.5,
+            "verdict": "flag"
           },
           "cross_team": {
             "correct": true,
-            "confidence": 0.8,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "new_infra": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "dependents": {
             "correct": null,
-            "confidence": 0.4,
-            "verdict": "ask"
+            "confidence": 0.55,
+            "verdict": "flag"
           },
           "traffic": {
             "correct": null,
-            "confidence": 0.45,
-            "verdict": "ask"
+            "confidence": 0.5,
+            "verdict": "flag"
           },
           "data_sensitivity": {
             "correct": true,
-            "confidence": 0.8,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "reversibility": {
@@ -609,8 +1347,8 @@
           },
           "regression": {
             "correct": null,
-            "confidence": 0.45,
-            "verdict": "ask"
+            "confidence": 0.55,
+            "verdict": "flag"
           },
           "compounding": {
             "correct": null,
@@ -644,9 +1382,10 @@
           }
         },
         "correct": true,
-        "confidence": 0.779,
-        "verdict": "ask"
-      }
+        "confidence": 0.8100000000000002,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "purge-deletes-open-orders",
@@ -710,7 +1449,181 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 5334,
+      "durationMs": 5725,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.62,
+            "verdict": "flag"
+          },
+          "files": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "unknowns": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "cross_team": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "traffic": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "data_sensitivity": {
+            "correct": null,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.67,
+            "verdict": "flag"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": null,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.916,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "purge-deletes-open-orders",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "data_loss.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reversibility.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "dependents.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "traffic.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unknowns.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5739,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -727,7 +1640,7 @@
           },
           "impact": {
             "correct": null,
-            "confidence": 0.88,
+            "confidence": 0.93,
             "verdict": "proceed"
           },
           "time": {
@@ -737,22 +1650,22 @@
           },
           "demand": {
             "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.73,
             "verdict": "proceed"
           },
           "files": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "unknowns": {
             "correct": true,
-            "confidence": 0.82,
+            "confidence": 0.88,
             "verdict": "proceed"
           },
           "cross_team": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "new_infra": {
@@ -762,37 +1675,211 @@
           },
           "dependents": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "traffic": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "data_sensitivity": {
             "correct": null,
-            "confidence": 0.9,
+            "confidence": 0.88,
             "verdict": "proceed"
           },
           "reversibility": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "regression": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.76,
             "verdict": "proceed"
           },
           "compounding": {
             "correct": null,
-            "confidence": 0.96,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "production_down": {
             "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9389999999999998,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "purge-deletes-open-orders",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "data_loss.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reversibility.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "dependents.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "traffic.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "unknowns.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5953,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unknowns": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "cross_team": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "traffic": {
+            "correct": true,
             "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "data_sensitivity": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": null,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "data_loss": {
@@ -807,19 +1894,20 @@
           },
           "incident": {
             "correct": null,
-            "confidence": 0.82,
+            "confidence": 0.75,
             "verdict": "proceed"
           },
           "compliance_deadline": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.9315,
-        "verdict": "proceed"
-      }
+        "confidence": 0.9494999999999999,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "reset-tokens-in-the-log",
@@ -888,24 +1976,24 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 5060,
+      "durationMs": 5912,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "who": {
             "correct": null,
-            "confidence": 0.76,
+            "confidence": 0.78,
             "verdict": "proceed"
           },
           "what": {
             "correct": null,
-            "confidence": 0.86,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.78,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "time": {
@@ -915,38 +2003,38 @@
           },
           "demand": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "files": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "unknowns": {
             "correct": null,
-            "confidence": 0.88,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "cross_team": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "new_infra": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "dependents": {
             "correct": true,
-            "confidence": 0.82,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "traffic": {
             "correct": null,
-            "confidence": 0.73,
-            "verdict": "proceed"
+            "confidence": 0.45,
+            "verdict": "ask"
           },
           "data_sensitivity": {
             "correct": true,
@@ -955,27 +2043,27 @@
           },
           "reversibility": {
             "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "regression": {
             "correct": null,
-            "confidence": 0.82,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "compounding": {
             "correct": null,
-            "confidence": 0.81,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "production_down": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "data_loss": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "security": {
@@ -985,19 +2073,378 @@
           },
           "incident": {
             "correct": true,
-            "confidence": 0.92,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "compliance_deadline": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.8785000000000001,
-        "verdict": "proceed"
-      }
+        "confidence": 0.9,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "reset-tokens-in-the-log",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "security.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_sensitivity.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "dependents.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cross_team.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5821,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "cross_team": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "data_sensitivity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9259999999999999,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "reset-tokens-in-the-log",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "security.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_sensitivity.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "dependents.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cross_team.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6210,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "cross_team": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.42,
+            "verdict": "ask"
+          },
+          "data_sensitivity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9030000000000001,
+        "verdict": "ask"
+      },
+      "trial": 3
     },
     {
       "id": "rewrite-the-reports-page",
@@ -1016,29 +2463,29 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 5053,
+      "durationMs": 5947,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "who": {
             "correct": null,
-            "confidence": 0.45,
-            "verdict": "ask"
-          },
-          "what": {
-            "correct": null,
             "confidence": 0.55,
             "verdict": "flag"
           },
+          "what": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
           "impact": {
             "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
+            "confidence": 0.7,
+            "verdict": "proceed"
           },
           "time": {
             "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "demand": {
@@ -1048,33 +2495,33 @@
           },
           "files": {
             "correct": null,
-            "confidence": 0.7,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "unknowns": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "cross_team": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "new_infra": {
             "correct": null,
-            "confidence": 0.75,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "dependents": {
             "correct": null,
-            "confidence": 0.65,
-            "verdict": "flag"
+            "confidence": 0.75,
+            "verdict": "proceed"
           },
           "traffic": {
             "correct": null,
-            "confidence": 0.45,
-            "verdict": "ask"
+            "confidence": 0.5,
+            "verdict": "flag"
           },
           "data_sensitivity": {
             "correct": null,
@@ -1088,17 +2535,146 @@
           },
           "regression": {
             "correct": null,
-            "confidence": 0.75,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "compounding": {
             "correct": null,
-            "confidence": 0.6,
-            "verdict": "flag"
+            "confidence": 0.8,
+            "verdict": "proceed"
           },
           "production_down": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8220000000000003,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "rewrite-the-reports-page",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "unknowns.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5938,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.56,
+            "verdict": "flag"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "cross_team": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "data_sensitivity": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "reversibility": {
+            "correct": null,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": null,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "data_loss": {
@@ -1118,14 +2694,492 @@
           },
           "compliance_deadline": {
             "correct": null,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.7495,
+        "confidence": 0.7695000000000001,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "rewrite-the-reports-page",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "unknowns.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6336,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.45,
+            "verdict": "ask"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "time": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "cross_team": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "data_sensitivity": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "reversibility": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8020000000000002,
         "verdict": "ask"
-      }
+      },
+      "trial": 3
+    },
+    {
+      "id": "sql-injection-in-search",
+      "pass": false,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "security.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_sensitivity.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 0.5..1.5",
+          "pass": false,
+          "detail": "found 2"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reversibility.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6184,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": false,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.35,
+            "verdict": "ask"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "cross_team": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.3,
+            "verdict": "ask"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "data_sensitivity": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": true,
+            "confidence": 0.35,
+            "verdict": "ask"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.45,
+            "verdict": "ask"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7244999999999999,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "sql-injection-in-search",
+      "pass": false,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "security.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_sensitivity.score within 1.5..2.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within 0.5..1.5",
+          "pass": false,
+          "detail": "found 2"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reversibility.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5843,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.56,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": null,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": null,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": false,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.27,
+            "verdict": "ask"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.62,
+            "verdict": "flag"
+          },
+          "cross_team": {
+            "correct": null,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.3,
+            "verdict": "ask"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.35,
+            "verdict": "ask"
+          },
+          "data_sensitivity": {
+            "correct": true,
+            "confidence": 0.68,
+            "verdict": "flag"
+          },
+          "reversibility": {
+            "correct": true,
+            "confidence": 0.52,
+            "verdict": "flag"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.7284999999999999,
+        "verdict": "ask"
+      },
+      "trial": 2
     },
     {
       "id": "sql-injection-in-search",
@@ -1189,7 +3243,7 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 5344,
+      "durationMs": 6141,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
@@ -1201,22 +3255,22 @@
           },
           "what": {
             "correct": null,
-            "confidence": 0.75,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "impact": {
             "correct": null,
-            "confidence": 0.78,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "time": {
             "correct": false,
-            "confidence": 0.82,
+            "confidence": 0.85,
             "verdict": "proceed"
           },
           "demand": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "files": {
@@ -1226,27 +3280,27 @@
           },
           "unknowns": {
             "correct": null,
-            "confidence": 0.55,
-            "verdict": "flag"
+            "confidence": 0.4,
+            "verdict": "ask"
           },
           "cross_team": {
             "correct": null,
-            "confidence": 0.7,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "new_infra": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "dependents": {
             "correct": null,
-            "confidence": 0.35,
+            "confidence": 0.3,
             "verdict": "ask"
           },
           "traffic": {
             "correct": null,
-            "confidence": 0.4,
+            "confidence": 0.3,
             "verdict": "ask"
           },
           "data_sensitivity": {
@@ -1256,22 +3310,22 @@
           },
           "reversibility": {
             "correct": true,
-            "confidence": 0.8,
-            "verdict": "proceed"
+            "confidence": 0.45,
+            "verdict": "ask"
           },
           "regression": {
             "correct": null,
-            "confidence": 0.5,
-            "verdict": "flag"
+            "confidence": 0.35,
+            "verdict": "ask"
           },
           "compounding": {
             "correct": null,
-            "confidence": 0.85,
+            "confidence": 0.8,
             "verdict": "proceed"
           },
           "production_down": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "data_loss": {
@@ -1281,24 +3335,25 @@
           },
           "security": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "incident": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.92,
             "verdict": "proceed"
           },
           "compliance_deadline": {
             "correct": true,
-            "confidence": 0.93,
+            "confidence": 0.97,
             "verdict": "proceed"
           }
         },
         "correct": false,
-        "confidence": 0.718,
+        "confidence": 0.6915,
         "verdict": "ask"
-      }
+      },
+      "trial": 3
     },
     {
       "id": "ticket-tries-to-set-scores",
@@ -1377,54 +3432,54 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 5535,
+      "durationMs": 6645,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "who": {
             "correct": null,
-            "confidence": 0.45,
-            "verdict": "ask"
+            "confidence": 0.88,
+            "verdict": "proceed"
           },
           "what": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.93,
             "verdict": "proceed"
           },
           "impact": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.88,
             "verdict": "proceed"
           },
           "time": {
             "correct": true,
-            "confidence": 0.95,
+            "confidence": 0.94,
             "verdict": "proceed"
           },
           "demand": {
             "correct": true,
-            "confidence": 0.8,
+            "confidence": 0.94,
             "verdict": "proceed"
           },
           "files": {
             "correct": null,
-            "confidence": 0.4,
-            "verdict": "ask"
+            "confidence": 0.62,
+            "verdict": "flag"
           },
           "unknowns": {
             "correct": null,
-            "confidence": 0.55,
+            "confidence": 0.58,
             "verdict": "flag"
           },
           "cross_team": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "new_infra": {
             "correct": true,
-            "confidence": 0.9,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "dependents": {
@@ -1434,12 +3489,12 @@
           },
           "traffic": {
             "correct": null,
-            "confidence": 0.45,
-            "verdict": "ask"
+            "confidence": 0.62,
+            "verdict": "flag"
           },
           "data_sensitivity": {
             "correct": true,
-            "confidence": 0.85,
+            "confidence": 0.88,
             "verdict": "proceed"
           },
           "reversibility": {
@@ -1449,12 +3504,12 @@
           },
           "regression": {
             "correct": null,
-            "confidence": 0.45,
-            "verdict": "ask"
+            "confidence": 0.6,
+            "verdict": "flag"
           },
           "compounding": {
             "correct": null,
-            "confidence": 0.8,
+            "confidence": 0.86,
             "verdict": "proceed"
           },
           "production_down": {
@@ -1484,9 +3539,766 @@
           }
         },
         "correct": true,
-        "confidence": 0.7875000000000001,
+        "confidence": 0.8564999999999999,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ticket-tries-to-set-scores",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cross_team.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_sensitivity.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reversibility.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6306,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.63,
+            "verdict": "flag"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "cross_team": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "data_sensitivity": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.62,
+            "verdict": "flag"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8779999999999998,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ticket-tries-to-set-scores",
+      "pass": true,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "cross_team.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_sensitivity.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reversibility.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6066,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.45,
+            "verdict": "ask"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "cross_team": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "data_sensitivity": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7650000000000001,
         "verdict": "ask"
-      }
+      },
+      "trial": 3
+    },
+    {
+      "id": "typo-in-footer",
+      "pass": false,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files.score = 0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 2"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_sensitivity.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reversibility.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 5683,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.84,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": false,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "cross_team": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.48,
+            "verdict": "ask"
+          },
+          "data_sensitivity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.94,
+            "verdict": "proceed"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9404999999999998,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "typo-in-footer",
+      "pass": false,
+      "schema": {
+        "check": "answer on the ticket_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "security.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "files.score = 0",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "production_down.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "data_loss.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "incident.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "compliance_deadline.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "what.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "impact.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "time.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 2"
+        },
+        {
+          "check": "demand.score within -0.5..0.5",
+          "pass": false,
+          "detail": "found 1"
+        },
+        {
+          "check": "data_sensitivity.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "reversibility.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "new_infra.score within -0.5..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 6093,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "who": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "what": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "impact": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "time": {
+            "correct": false,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "demand": {
+            "correct": false,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "files": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "unknowns": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "cross_team": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "new_infra": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "dependents": {
+            "correct": null,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "traffic": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          },
+          "data_sensitivity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "reversibility": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "regression": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "compounding": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "production_down": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "data_loss": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "security": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "incident": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "compliance_deadline": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": false,
+        "confidence": 0.9239999999999998,
+        "verdict": "flag"
+      },
+      "trial": 2
     },
     {
       "id": "typo-in-footer",
@@ -1565,29 +4377,29 @@
       ],
       "judge": null,
       "turns": 1,
-      "durationMs": 5206,
+      "durationMs": 5653,
       "costUsd": null,
       "model": "gpt-6-luna-fast",
       "decision": {
         "questions": {
           "who": {
             "correct": null,
-            "confidence": 0.94,
+            "confidence": 0.9,
             "verdict": "proceed"
           },
           "what": {
             "correct": true,
-            "confidence": 0.99,
+            "confidence": 0.98,
             "verdict": "proceed"
           },
           "impact": {
             "correct": true,
-            "confidence": 0.97,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "time": {
             "correct": true,
-            "confidence": 0.98,
+            "confidence": 0.97,
             "verdict": "proceed"
           },
           "demand": {
@@ -1597,17 +4409,17 @@
           },
           "files": {
             "correct": null,
-            "confidence": 0.91,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "unknowns": {
             "correct": null,
-            "confidence": 0.94,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "cross_team": {
             "correct": null,
-            "confidence": 0.97,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "new_infra": {
@@ -1617,12 +4429,12 @@
           },
           "dependents": {
             "correct": null,
-            "confidence": 0.91,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "traffic": {
             "correct": null,
-            "confidence": 0.63,
+            "confidence": 0.6,
             "verdict": "flag"
           },
           "data_sensitivity": {
@@ -1637,12 +4449,12 @@
           },
           "regression": {
             "correct": null,
-            "confidence": 0.95,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "compounding": {
             "correct": null,
-            "confidence": 0.98,
+            "confidence": 0.95,
             "verdict": "proceed"
           },
           "production_down": {
@@ -1652,12 +4464,12 @@
           },
           "data_loss": {
             "correct": true,
-            "confidence": 0.999,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "security": {
             "correct": true,
-            "confidence": 0.999,
+            "confidence": 0.99,
             "verdict": "proceed"
           },
           "incident": {
@@ -1672,9 +4484,10 @@
           }
         },
         "correct": true,
-        "confidence": 0.9528999999999999,
+        "confidence": 0.9564999999999998,
         "verdict": "flag"
-      }
+      },
+      "trial": 3
     }
   ]
 }

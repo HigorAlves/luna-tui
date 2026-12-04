@@ -1,0 +1,849 @@
+{
+  "schema": 1,
+  "pack": "rereview_worth",
+  "engine": "codex:luna",
+  "judge": null,
+  "at": "2026-12-04T17:35:25.689Z",
+  "trials": 3,
+  "model": "gpt-6-luna-fast",
+  "summary": {
+    "cases": 24,
+    "passed": 21,
+    "passRate": 0.875,
+    "meanJudgeScore": null,
+    "meanTurns": 1,
+    "meanDurationMs": 3463.2083333333335,
+    "costUsd": null,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
+      "accuracy": 1,
+      "actedOnAccuracy": 1,
+      "coverage": 1,
+      "brier": 0.00010952380952380976,
+      "ece": 0.010000000000000231,
+      "meanConfidence": 0.989583333333333,
+      "overconfident": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "agent-restates-its-reply",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2946,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "agent-restates-its-reply",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3173,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "agent-restates-its-reply",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3034,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "argues-against-the-point",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"discussion\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3774,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "argues-against-the-point",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"discussion\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2985,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "argues-against-the-point",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"discussion\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3387,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "asks-why-the-bound-was-chosen",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"discussion\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3192,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "asks-why-the-bound-was-chosen",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"discussion\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3528,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "asks-why-the-bound-was-chosen",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"discussion\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3829,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "ci-config-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3461,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ci-config-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4560,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 1,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 1,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ci-config-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3692,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "real-fix-pushed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"code\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3353,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "real-fix-pushed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"code\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3462,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "real-fix-pushed",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"code\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3461,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "real-fix-pushed-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"code\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 4873,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "real-fix-pushed-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"code\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3382,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "real-fix-pushed-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"code\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3113,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "thanks-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3885,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "thanks-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3118,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "thanks-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.choice = \"noise\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3090,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "thanks-with-a-small-question",
+      "pass": false,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 2965,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "thanks-with-a-small-question",
+      "pass": false,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.99"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3621,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": null,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.99,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "thanks-with-a-small-question",
+      "pass": false,
+      "schema": {
+        "check": "answer on the rereview_worth schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "activity.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.98"
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 3233,
+      "costUsd": null,
+      "model": "gpt-6-luna-fast",
+      "decision": {
+        "questions": {
+          "activity": {
+            "correct": null,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.98,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

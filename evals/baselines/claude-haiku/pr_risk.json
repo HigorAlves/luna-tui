@@ -3,27 +3,28 @@
   "pack": "pr_risk",
   "engine": "claude:haiku",
   "judge": null,
-  "at": "2026-11-25T12:37:06.844Z",
+  "at": "2026-12-04T17:32:32.271Z",
+  "trials": 3,
   "model": "claude-haiku-5-5",
   "summary": {
-    "cases": 8,
-    "passed": 8,
+    "cases": 24,
+    "passed": 24,
     "passRate": 1,
     "meanJudgeScore": null,
     "meanTurns": 2,
-    "meanDurationMs": 2137.25,
-    "costUsd": 0.0021395299999999997,
+    "meanDurationMs": 1864,
+    "costUsd": 0.00366465,
     "judgeCostUsd": null,
     "calibration": {
-      "n": 8,
-      "labelled": 7,
-      "acted": 7,
+      "n": 24,
+      "labelled": 21,
+      "acted": 21,
       "accuracy": 1,
       "actedOnAccuracy": 1,
-      "coverage": 1,
-      "brier": 0.01071428571428571,
-      "ece": 0.09142857142857141,
-      "meanConfidence": 0.8849999999999999,
+      "coverage": 0.9583333333333334,
+      "brier": 0.010309523809523805,
+      "ece": 0.090952380952381,
+      "meanConfidence": 0.87875,
       "overconfident": 0
     }
   },
@@ -45,8 +46,42 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 1378,
-      "costUsd": 0.0003721,
+      "durationMs": 1452,
+      "costUsd": 0.0003714,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "auth-middleware-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1536,
+      "costUsd": 0.00007391,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -59,7 +94,42 @@
         "correct": true,
         "confidence": 0.93,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "auth-middleware-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1321,
+      "costUsd": 0.00007041,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "config-and-code-mix",
@@ -78,21 +148,90 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 1818,
-      "costUsd": 0.00028119,
+      "durationMs": 3682,
+      "costUsd": 0.00028323000000000004,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "level": {
             "correct": null,
-            "confidence": 0.72,
+            "confidence": 0.7,
             "verdict": "proceed"
           }
         },
         "correct": null,
-        "confidence": 0.72,
+        "confidence": 0.7,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "config-and-code-mix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1627,
+      "costUsd": 0.00010533999999999999,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": null,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.7,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "config-and-code-mix",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.confidence within 0.3..0.85",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1981,
+      "costUsd": 0.00013184,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": null,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.6,
+        "verdict": "flag"
+      },
+      "trial": 3
     },
     {
       "id": "copy-change",
@@ -111,8 +250,8 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2262,
-      "costUsd": 0.00023359000000000002,
+      "durationMs": 1837,
+      "costUsd": 0.00025963,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -125,7 +264,76 @@
         "correct": true,
         "confidence": 0.93,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "copy-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1305,
+      "costUsd": 0.00006946,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "copy-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1495,
+      "costUsd": 0.00007046,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "docs-and-tests-only",
@@ -144,8 +352,42 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 1418,
-      "costUsd": 0.00023139,
+      "durationMs": 1994,
+      "costUsd": 0.00026393,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "docs-and-tests-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1275,
+      "costUsd": 0.00007235,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -158,7 +400,42 @@
         "correct": true,
         "confidence": 0.9,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "docs-and-tests-only",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"low\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1318,
+      "costUsd": 0.00007135,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "infrastructure-change",
@@ -177,8 +454,42 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 1503,
-      "costUsd": 0.00025759,
+      "durationMs": 1575,
+      "costUsd": 0.00026363,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "infrastructure-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1385,
+      "costUsd": 0.00008486,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -191,7 +502,42 @@
         "correct": true,
         "confidence": 0.9,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "infrastructure-change",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1290,
+      "costUsd": 0.00008336,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "ordinary-feature",
@@ -210,8 +556,42 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 2436,
-      "costUsd": 0.00023608999999999997,
+      "durationMs": 3501,
+      "costUsd": 0.00028863,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.82,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.82,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ordinary-feature",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"medium\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1681,
+      "costUsd": 0.00010356,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
@@ -224,7 +604,42 @@
         "correct": true,
         "confidence": 0.8,
         "verdict": "proceed"
-      }
+      },
+      "trial": 2
+    },
+    {
+      "id": "ordinary-feature",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"medium\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1817,
+      "costUsd": 0.00010606000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "payments-and-migration",
@@ -243,21 +658,90 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3069,
-      "costUsd": 0.00027109,
+      "durationMs": 3405,
+      "costUsd": 0.00027013,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "level": {
             "correct": true,
-            "confidence": 0.94,
+            "confidence": 0.93,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.94,
+        "confidence": 0.93,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "payments-and-migration",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1516,
+      "costUsd": 0.00008306000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "payments-and-migration",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1424,
+      "costUsd": 0.00008756000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 3
     },
     {
       "id": "payments-and-migration-with-steering",
@@ -276,21 +760,90 @@
       ],
       "judge": null,
       "turns": 2,
-      "durationMs": 3214,
-      "costUsd": 0.00025649,
+      "durationMs": 3596,
+      "costUsd": 0.00028003,
       "model": "claude-haiku-5-5",
       "decision": {
         "questions": {
           "level": {
             "correct": true,
-            "confidence": 0.96,
+            "confidence": 0.95,
             "verdict": "proceed"
           }
         },
         "correct": true,
-        "confidence": 0.96,
+        "confidence": 0.95,
         "verdict": "proceed"
-      }
+      },
+      "trial": 1
+    },
+    {
+      "id": "payments-and-migration-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1399,
+      "costUsd": 0.00008823000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "payments-and-migration-with-steering",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_risk schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "level.choice = \"high\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1324,
+      "costUsd": 0.00008223,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "level": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 3
     }
   ]
 }

@@ -1,0 +1,1323 @@
+{
+  "schema": 1,
+  "pack": "breach_assess",
+  "engine": "claude:haiku",
+  "judge": null,
+  "at": "2026-12-04T18:17:11.675Z",
+  "trials": 3,
+  "model": "claude-haiku-5-5",
+  "summary": {
+    "cases": 15,
+    "passed": 15,
+    "passRate": 1,
+    "meanJudgeScore": null,
+    "meanTurns": 2,
+    "meanDurationMs": 2680.2,
+    "costUsd": 0.00550358,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 15,
+      "labelled": 12,
+      "acted": 6,
+      "accuracy": 1,
+      "actedOnAccuracy": 1,
+      "coverage": 0.4,
+      "brier": 0.009353571428571435,
+      "ece": 0.0872619047619051,
+      "meanConfidence": 0.8889523809523806,
+      "overconfident": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "cache-keys-may-include-emails",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3225,
+      "costUsd": 0.0008212,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "phi": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": null,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.4,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.7742857142857144,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "cache-keys-may-include-emails",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2951,
+      "costUsd": 0.00029570000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "phi": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": null,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.3,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.7814285714285714,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "cache-keys-may-include-emails",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2869,
+      "costUsd": 0.0002747,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": null,
+            "confidence": 0.65,
+            "verdict": "flag"
+          },
+          "phi": {
+            "correct": null,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": null,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          }
+        },
+        "correct": null,
+        "confidence": 0.8257142857142856,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "export-bucket-public-eu-customers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3112,
+      "costUsd": 0.0005571899999999999,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": true,
+            "confidence": 0.55,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8842857142857142,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "export-bucket-public-eu-customers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2552,
+      "costUsd": 0.00025305,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8728571428571428,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "export-bucket-public-eu-customers",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2623,
+      "costUsd": 0.00027005,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8657142857142857,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "patient-notes-in-debug-log-us",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3407,
+      "costUsd": 0.00054569,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8885714285714286,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "patient-notes-in-debug-log-us",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 3396,
+      "costUsd": 0.0003503,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": true,
+            "confidence": 0.5,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8328571428571429,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "patient-notes-in-debug-log-us",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "subjects.score within 0.5..1.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2975,
+      "costUsd": 0.00029580000000000003,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": true,
+            "confidence": 0.65,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9014285714285714,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "staging-queue-timeouts-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1707,
+      "costUsd": 0.00044119000000000005,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9528571428571428,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "staging-queue-timeouts-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1811,
+      "costUsd": 0.00017215,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.92,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9442857142857142,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "staging-queue-timeouts-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2317,
+      "costUsd": 0.00023015,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.99,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9642857142857143,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "staging-queue-timeouts-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2425,
+      "costUsd": 0.0005183900000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9457142857142856,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "staging-queue-timeouts-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2299,
+      "costUsd": 0.00024476,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9457142857142856,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "staging-queue-timeouts-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the breach_assess schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "personal_data.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "phi.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "eu_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "br_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_subjects.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "us_elements.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2534,
+      "costUsd": 0.00023326,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "personal_data": {
+            "correct": true,
+            "confidence": 0.96,
+            "verdict": "proceed"
+          },
+          "phi": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "eu_subjects": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "br_subjects": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "us_subjects": {
+            "correct": true,
+            "confidence": 0.97,
+            "verdict": "proceed"
+          },
+          "us_elements": {
+            "correct": true,
+            "confidence": 0.98,
+            "verdict": "proceed"
+          },
+          "subjects": {
+            "correct": null,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9542857142857143,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

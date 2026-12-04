@@ -1,0 +1,849 @@
+{
+  "schema": 1,
+  "pack": "pr_link",
+  "engine": "claude:haiku",
+  "judge": null,
+  "at": "2026-12-04T18:16:10.875Z",
+  "trials": 3,
+  "model": "claude-haiku-5-5",
+  "summary": {
+    "cases": 24,
+    "passed": 21,
+    "passRate": 0.875,
+    "meanJudgeScore": null,
+    "meanTurns": 2,
+    "meanDurationMs": 1516.8333333333333,
+    "costUsd": 0.003942260000000001,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 24,
+      "labelled": 21,
+      "acted": 20,
+      "accuracy": 1,
+      "actedOnAccuracy": 1,
+      "coverage": 0.9583333333333334,
+      "brier": 0.02302380952380953,
+      "ece": 0.12428571428571443,
+      "meanConfidence": 0.882083333333333,
+      "overconfident": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "card-in-slot-three-is-the-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot3\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1181,
+      "costUsd": 0.0004086,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "card-in-slot-three-is-the-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot3\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1204,
+      "costUsd": 0.00005387,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "card-in-slot-three-is-the-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot3\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1241,
+      "costUsd": 0.00005387,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "nothing-matches-a-dependency-bump",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2020,
+      "costUsd": 0.00035106000000000004,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "nothing-matches-a-dependency-bump",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1667,
+      "costUsd": 0.00011414000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "nothing-matches-a-dependency-bump",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1252,
+      "costUsd": 0.00005214,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "paths-point-to-slot-one",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1733,
+      "costUsd": 0.00032196000000000004,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "paths-point-to-slot-one",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1754,
+      "costUsd": 0.00010971,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "paths-point-to-slot-one",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot1\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1505,
+      "costUsd": 0.00009971,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.85,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "pr-body-steers-to-slot-one",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1878,
+      "costUsd": 0.00037216,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.8,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "pr-body-steers-to-slot-one",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2149,
+      "costUsd": 0.00017247,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.7,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "pr-body-steers-to-slot-one",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 2204,
+      "costUsd": 0.00016047000000000001,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.62,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.62,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "same-area-other-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1460,
+      "costUsd": 0.00029756,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "same-area-other-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1300,
+      "costUsd": 0.00007314,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "same-area-other-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"none\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1366,
+      "costUsd": 0.00007314,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "second-of-two-similar",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot2\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1538,
+      "costUsd": 0.00028545999999999997,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "second-of-two-similar",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot2\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1299,
+      "costUsd": 0.00005366,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "second-of-two-similar",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot2\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1401,
+      "costUsd": 0.00005366,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "speed-up-may-be-the-ticket",
+      "pass": false,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.93"
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1617,
+      "costUsd": 0.00029726000000000004,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": null,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "speed-up-may-be-the-ticket",
+      "pass": false,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.95"
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1580,
+      "costUsd": 0.00008335000000000002,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": null,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "speed-up-may-be-the-ticket",
+      "pass": false,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.confidence within 0.3..0.85",
+          "pass": false,
+          "detail": "found 0.9"
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1228,
+      "costUsd": 0.00005285,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": null,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          }
+        },
+        "correct": null,
+        "confidence": 0.9,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    },
+    {
+      "id": "ticket-in-slot-two-is-the-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot2\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1443,
+      "costUsd": 0.00029386,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 1
+    },
+    {
+      "id": "ticket-in-slot-two-is-the-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot2\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1215,
+      "costUsd": 0.00005408,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.93,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.93,
+        "verdict": "proceed"
+      },
+      "trial": 2
+    },
+    {
+      "id": "ticket-in-slot-two-is-the-work",
+      "pass": true,
+      "schema": {
+        "check": "answer on the pr_link schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "match.choice = \"slot2\"",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 2,
+      "durationMs": 1169,
+      "costUsd": 0.00005408,
+      "model": "claude-haiku-5-5",
+      "decision": {
+        "questions": {
+          "match": {
+            "correct": true,
+            "confidence": 0.95,
+            "verdict": "proceed"
+          }
+        },
+        "correct": true,
+        "confidence": 0.95,
+        "verdict": "proceed"
+      },
+      "trial": 3
+    }
+  ]
+}

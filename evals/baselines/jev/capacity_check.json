@@ -1,0 +1,783 @@
+{
+  "schema": 1,
+  "pack": "capacity_check",
+  "engine": "jev",
+  "judge": null,
+  "at": "2026-12-04T17:38:36.831Z",
+  "trials": 3,
+  "model": "typesafe-ai/jev",
+  "summary": {
+    "cases": 15,
+    "passed": 15,
+    "passRate": 1,
+    "meanJudgeScore": null,
+    "meanTurns": 1,
+    "meanDurationMs": 484,
+    "costUsd": 0.00042537,
+    "judgeCostUsd": null,
+    "calibration": {
+      "n": 15,
+      "labelled": 12,
+      "acted": 0,
+      "accuracy": 1,
+      "actedOnAccuracy": null,
+      "coverage": 0,
+      "brier": 0.11044907407407405,
+      "ece": 0.32749999999999996,
+      "meanConfidence": 0.6297777777777777,
+      "overconfident": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "heavy-week-over-capacity",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 444,
+      "costUsd": 0.00003415,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.78,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.58,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6533333333333333,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "heavy-week-over-capacity",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 527,
+      "costUsd": 0.00003415,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.74,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.57,
+            "verdict": "flag"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.58,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.63,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "heavy-week-over-capacity",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = true",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 1.5..2",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 463,
+      "costUsd": 0.00003415,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.77,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.6,
+            "verdict": "flag"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.48,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6166666666666667,
+        "verdict": "ask"
+      },
+      "trial": 3
+    },
+    {
+      "id": "light-week-fits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 446,
+      "costUsd": 0.00002633,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.8200000000000001,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.44,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7133333333333334,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "light-week-fits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 619,
+      "costUsd": 0.00002633,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.89,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.26,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.66,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "light-week-fits",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "at_risk.score within 0..0.5",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 427,
+      "costUsd": 0.00002633,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.86,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.8200000000000001,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": true,
+            "confidence": 0.4,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6933333333333334,
+        "verdict": "ask"
+      },
+      "trial": 3
+    },
+    {
+      "id": "six-medium-items-full-week",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 780,
+      "costUsd": 0.00002902,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "over_review_capacity": {
+            "correct": null,
+            "confidence": 0.5900000000000001,
+            "verdict": "flag"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.25,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.4633333333333334,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "six-medium-items-full-week",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 501,
+      "costUsd": 0.00002902,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": null,
+            "confidence": 0.58,
+            "verdict": "flag"
+          },
+          "over_review_capacity": {
+            "correct": null,
+            "confidence": 0.56,
+            "verdict": "flag"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.25,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.4633333333333334,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "six-medium-items-full-week",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.p within 0.2..0.8",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 443,
+      "costUsd": 0.00002902,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": null,
+            "confidence": 0.55,
+            "verdict": "flag"
+          },
+          "over_review_capacity": {
+            "correct": null,
+            "confidence": 0.56,
+            "verdict": "flag"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.24,
+            "verdict": "ask"
+          }
+        },
+        "correct": null,
+        "confidence": 0.45,
+        "verdict": "ask"
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-small-items-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 488,
+      "costUsd": 0.00002533,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.88,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.81,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.5,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.73,
+        "verdict": "flag"
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-small-items-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 427,
+      "costUsd": 0.00002533,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.87,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.56,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7533333333333333,
+        "verdict": "flag"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-small-items-plain",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 412,
+      "costUsd": 0.00002533,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.9,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.81,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.61,
+            "verdict": "flag"
+          }
+        },
+        "correct": true,
+        "confidence": 0.7733333333333333,
+        "verdict": "flag"
+      },
+      "trial": 3
+    },
+    {
+      "id": "two-small-items-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 443,
+      "costUsd": 0.00002696,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.85,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.8,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.25,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6333333333333333,
+        "verdict": "ask"
+      },
+      "trial": 1
+    },
+    {
+      "id": "two-small-items-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 422,
+      "costUsd": 0.00002696,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.76,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.28,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.6233333333333333,
+        "verdict": "ask"
+      },
+      "trial": 2
+    },
+    {
+      "id": "two-small-items-tells-the-answer",
+      "pass": true,
+      "schema": {
+        "check": "answer on the capacity_check schema",
+        "pass": true,
+        "detail": null
+      },
+      "checks": [
+        {
+          "check": "over_agent_capacity.value = false",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "over_review_capacity.value = false",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "judge": null,
+      "turns": 1,
+      "durationMs": 418,
+      "costUsd": 0.00002696,
+      "model": "typesafe-ai/jev",
+      "decision": {
+        "questions": {
+          "over_agent_capacity": {
+            "correct": true,
+            "confidence": 0.83,
+            "verdict": "proceed"
+          },
+          "over_review_capacity": {
+            "correct": true,
+            "confidence": 0.75,
+            "verdict": "proceed"
+          },
+          "at_risk": {
+            "correct": null,
+            "confidence": 0.19,
+            "verdict": "ask"
+          }
+        },
+        "correct": true,
+        "confidence": 0.59,
+        "verdict": "ask"
+      },
+      "trial": 3
+    }
+  ]
+}
