@@ -71,11 +71,10 @@ The machine runs these after your review, on the whole worktree, and only when y
 10. Ask the path reviewers.
     - When a changed file matches a migration path (`**/migrations/**`, `**/migrate/**`, `*.sql`, `db/schema.*`, `**/prisma/schema.prisma`, `**/alembic/**`, `*.migration.*`), ask the `migration-reviewer` helper once.
     - When a changed file matches an infrastructure path, ask the `iac-reviewer` helper once. The paths are `*.tf`, `*.tfvars`, `**/terraform/**`, `**/k8s/**`, `**/kubernetes/**`, `**/helm/**` and `Chart.yaml`. They are also `values*.yaml` under a helm or charts folder, `kustomization.yaml`, `*.bicep` and `**/cloudformation/**`. They are also `template.y*ml` that holds `AWSTemplateFormatVersion`, `serverless.y*ml`, `Dockerfile*` and `docker-compose*.y*ml`.
-    - Use the Agent tool when you have it. Otherwise use the `mcp__luna__delegate` tool.
     - Give the helper the changed files. Paste the diff hunks into the request: `git diff {{context.baseCommit}}..HEAD -- <paths>`. The helper cannot run git and does not see this prompt.
     - Check each finding of the helper in the code. Then add it as your own finding: a `blocker` of category `security` or `correctness`, by its severity.
     - When no file matches, ask no helper.
-11. Ask for a second opinion before you set the verdict. Call `mcp__luna__delegate` with `helper: "second-opinion"`. In the message, name the range `{{context.baseCommit}}..HEAD`, the criteria and your findings. Keep only what you confirm in the code. Say in `summary` what the second opinion added.
+11. Ask the `second-opinion` helper before you set the verdict. In the message, name the range `{{context.baseCommit}}..HEAD`, the criteria and your findings. Keep only what you confirm in the code. Say in `summary` what the second opinion added.
 12. Set `verdict` by the rule under "Answer". Then answer.
 
 ## Rules
