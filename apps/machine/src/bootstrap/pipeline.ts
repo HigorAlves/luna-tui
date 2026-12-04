@@ -59,10 +59,8 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
         .then((spentTodayUsd) =>
           computeMetrics(db, { since: parseSince("7d"), slots: m.pipeline.slots, budget: { ...m.pipeline.budget, spentTodayUsd } }),
         )
-        .then(
-          (metrics) => bus.publish({ type: "task.metrics", metrics }),
-          (error: unknown) => console.error("could not publish metrics", error),
-        );
+        .then((metrics) => bus.publish({ type: "task.metrics", metrics }))
+        .catch((error: unknown) => console.error("could not publish metrics", error));
     }, METRICS_DEBOUNCE_MS);
     metricsTimer.unref();
   }
@@ -76,11 +74,12 @@ export async function buildPipeline(m: Machine): Promise<Pick<Machine, "channelC
     void m.replies.handle(event);
     m.jira.onEvent(event);
     if (event.kind === "transition" || event.kind === "task.created" || event.kind === "approval.partial" || event.kind.startsWith("jira.")) {
-      m.pipeline.get(event.taskId).then(
-        async (task) =>
-          bus.publish({ type: "task.updated", task: toTask(task, await m.pipeline.taskUsage(task.id), await m.slaClocks.for(task), await m.pipeline.glance(task.id), m.pipeline.budgetOf(task)), seq: Number(task.seq) }),
-        (error: unknown) => console.error("could not publish task update", error),
-      );
+      // One catch for the whole chain: a read inside the callback (usage, SLA, glance) that fails is logged, never an unhandled rejection.
+      m.pipeline
+        .get(event.taskId)
+        .then(async (task) =>
+          bus.publish({ type: "task.updated", task: toTask(task, await m.pipeline.taskUsage(task.id), await m.slaClocks.for(task), await m.pipeline.glance(task.id), m.pipeline.budgetOf(task)), seq: Number(task.seq) }))
+        .catch((error: unknown) => console.error("could not publish task update", error));
     }
     if (event.kind === "transition") scheduleMetrics();
   }
