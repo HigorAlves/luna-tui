@@ -455,6 +455,9 @@ importers:
       '@hardness/machine':
         specifier: workspace:*
         version: link:../apps/machine
+      picomatch:
+        specifier: 4.0.7
+        version: 4.0.7
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -468,6 +471,9 @@ importers:
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
+      '@types/picomatch':
+        specifier: 4.0.2
+        version: 4.0.2
       tsx:
         specifier: ^4.23.15
         version: 4.23.15

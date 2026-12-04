@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { Check, Expect, resolvePath, runCheck } from "./expect.ts";
+import { Check, Expect, describeCheck, isRepoCheck, refsOf, resolvePath, runCheck } from "./expect.ts";
 
 const answer = {
   kind: "brief",
@@ -70,5 +70,59 @@ describe("Expect", () => {
     expect(Expect.safeParse({ schema: 1 }).success).toBe(false);
     expect(Expect.safeParse({ schema: 1, rubric: "r", checks: [{ kind: "regex", path: "a" }] }).success).toBe(false);
     expect(Expect.safeParse({ schema: 1, rubric: "r", outcome: "maybe" }).success).toBe(false);
+  });
+});
+
+describe("the repository checks", () => {
+  it("parse with their defaults: from and since the start, the committed tree, a run that must pass", () => {
+    expect(Check.parse({ kind: "changed" })).toEqual({ kind: "changed", from: "start", tree: "committed" });
+    expect(Check.parse({ kind: "unchanged", paths: ["test/**"] })).toEqual({ kind: "unchanged", paths: ["test/**"], since: "start", tree: "committed" });
+    expect(Check.parse({ kind: "commits" })).toEqual({ kind: "commits", from: "start" });
+    expect(Check.parse({ kind: "answerCommit" })).toEqual({ kind: "answerCommit", path: "commit" });
+    expect(Check.parse({ kind: "diff" })).toEqual({ kind: "diff", from: "start", tree: "committed", side: "added" });
+    expect(Check.parse({ kind: "run" })).toEqual({ kind: "run", tree: "committed", overlay: [], apply: [], expect: "pass", timeoutMs: 300_000 });
+    expect(Check.parse({ kind: "outFiles" })).toEqual({ kind: "outFiles", under: "files", dir: "qa", present: [] });
+    expect(Check.parse({ kind: "accepted" })).toEqual({ kind: "accepted", clean: true, replay: false });
+    expect(Check.parse({ kind: "configValid" })).toEqual({ kind: "configValid", path: "config" });
+  });
+
+  it("refuses a bad ref, a file ref that climbs out, a dir with .., a timeout over 15 minutes", () => {
+    expect(Check.safeParse({ kind: "changed", from: "HEAD~1" }).success).toBe(false);
+    expect(Check.safeParse({ kind: "run", overlay: ["golden:../../secret"] }).success).toBe(false);
+    expect(Check.safeParse({ kind: "run", apply: ["/etc/passwd"] }).success).toBe(false);
+    expect(Check.safeParse({ kind: "outFiles", dir: "../x" }).success).toBe(false);
+    expect(Check.safeParse({ kind: "run", timeoutMs: 1_000_000 }).success).toBe(false);
+  });
+
+  it("are routed away from the answer: runCheck fails one, isRepoCheck and refsOf name them", () => {
+    const changed = Check.parse({ kind: "changed", from: "tests" });
+    expect(isRepoCheck(changed)).toBe(true);
+    expect(isRepoCheck(Check.parse({ kind: "configValid" }))).toBe(false);
+    expect(refsOf(changed)).toEqual(["tests"]);
+    expect(refsOf(Check.parse({ kind: "unchanged", paths: ["a"], since: "seed" }))).toEqual(["seed"]);
+    expect(runCheck({}, changed)).toMatchObject({ pass: false, detail: expect.stringContaining("repository check") });
+  });
+
+  it("each describe themselves in one line", () => {
+    const line = (raw: unknown) => describeCheck(Check.parse(raw));
+    expect(line({ kind: "changed", within: ["src/cart.js"], includes: ["src/cart.js"] })).toBe("files changed since start within src/cart.js, includes src/cart.js");
+    expect(line({ kind: "changed", tree: "worktree", max: 0 })).toBe("files changed since start (with the work tree) count 0..0");
+    expect(line({ kind: "unchanged", paths: ["test/**"], since: "tests" })).toBe("test/** unchanged since tests");
+    expect(line({ kind: "commits", min: 1, max: 2, subjectMax: 50 })).toBe("commits since start: count 1..2, subjects at most 50 characters");
+    expect(line({ kind: "clean" })).toBe("nothing left uncommitted");
+    expect(line({ kind: "answerCommit" })).toBe("commit is the committed tip");
+    expect(line({ kind: "diff", side: "removed", paths: ["test/a.js"], avoids: ["@scenario:S1"] })).toBe("diff since start in test/a.js (removed lines) avoids @scenario:S1");
+    expect(line({ kind: "scenarioTags" })).toBe("every scenario tagged in a test file (scenarioTags)");
+    expect(line({ kind: "run", tree: "worktree", apply: ["golden:patches/feature.patch"], expect: "fail" })).toBe("run the fixture's test command (with the work tree) [apply golden:patches/feature.patch]: fail");
+    expect(line({ kind: "run", command: { fromAnswer: "config.checks" } })).toBe("run the commands at config.checks: pass");
+    expect(line({ kind: "outFiles", present: ["qa-manifest.json"], names: "criteria[].evidence[]" })).toBe("out/files/qa holds qa-manifest.json, each name at criteria[].evidence[]");
+    expect(line({ kind: "accepted", replay: true })).toBe("the machine would accept the run (locked tests replayed)");
+    expect(line({ kind: "configValid" })).toBe("config is a valid luna.yaml");
+  });
+
+  it("configValid runs the machine's own luna.yaml validation over the answer", () => {
+    expect(runCheck({ config: { checks: [{ name: "unit", run: "npm test" }] } }, Check.parse({ kind: "configValid" })).pass).toBe(true);
+    expect(runCheck({ config: { checks: [{ name: "luna-app", run: "x" }] } }, Check.parse({ kind: "configValid" }))).toMatchObject({ pass: false, detail: expect.stringContaining("luna-app") });
+    expect(runCheck({}, Check.parse({ kind: "configValid" }))).toMatchObject({ pass: false, detail: "nothing there" });
   });
 });
