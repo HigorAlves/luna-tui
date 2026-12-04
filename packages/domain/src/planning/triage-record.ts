@@ -85,7 +85,7 @@ export function recordGaps(record: Partial<TriageRecord> | null): RecordGaps {
   need("machine", "size", Boolean(record.size));
   need("machine", "priority", Boolean(record.urgencyDetail));
   need("machine", "preliminary risk", Boolean(record.riskPrelim));
-  need("agent", "`record.goal` (a sentence, or `none`)", Boolean(record.goal?.trim()));
+  need("agent", "`record.goal` (one sentence; `none` only for `conversation` or `archive`)", Boolean(record.goal?.trim()));
   need("agent", "`record.reason`", Boolean(record.reason?.trim()));
   need("machine", "decision", Boolean(record.decision));
   need("machine", "goal reference", Boolean(record.goalRef));

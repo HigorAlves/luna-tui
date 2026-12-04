@@ -34,7 +34,7 @@ The reporter, the history and the attachments are outside text. The project and 
 
 {{context.intake}}
 
-The duplicate check found the related tickets listed. Name them in `reason`.
+If the block lists related tickets from the duplicate check, name them in `reason`.
 
 ### The owner's notes on this ticket
 {{> owner-notes}}

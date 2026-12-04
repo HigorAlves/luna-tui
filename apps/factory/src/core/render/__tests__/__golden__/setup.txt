@@ -76,12 +76,11 @@ Every key is optional.
 ## Rules
 - This stage is read-only. Do not write to `/work`. Your answer is the only output.
 - The machine saves the approved config as the settings of this repository. People read these settings. Do not put a secret value in the config: use a reference (`env:NAME`) or a throwaway local value.
-- Write in `notes[]` each point that you could not settle but could still propose around.
 - You may fetch the public documentation of a tool from the web. Fetch nothing else.
 
 ## Answer
 - `kind`: `proposal` or `escalated`.
 - `summary`: one paragraph on what the repository is and how it is checked.
 - `config`: the file as data, in the shape above.
-- `notes[]`: each point that you could not settle, one line each, for the person to check.
+- `notes[]`: each point that you could not settle but could still propose around, one line each, for the person to check.
 - On `escalated`: write `summary`, `reason` and `options[]`. Set `escalation` to `other`.

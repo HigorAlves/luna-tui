@@ -627,6 +627,12 @@ describe("renderPrompt", () => {
     expect(none).not.toContain("<<<data:context.plan.browser");
     const web = renderQuoted({ pack: PACKS.test_design, input: { ...input, context: { ...input.context, plan } } as never, template: real });
     expect(web).not.toContain("no browser checks");
+    // With no browser run, the design frames are not shown: "each frame needs an e2e scenario" cannot contradict "do not use e2e" (FT-006).
+    const frames = [{ id: "1:2", name: "Cart", viewport: null, states: ["default"] }];
+    for (const template of [real, readFileSync(new URL("../../../../prompts/test_design_fast.md", import.meta.url), "utf8")]) {
+      expect(renderQuoted({ pack: PACKS.test_design, input: { ...input, context: { ...input.context, plan: { ...plan, frames } } } as never, template })).toContain("1:2");
+      expect(renderQuoted({ pack: PACKS.test_design, input: { ...input, context: { ...input.context, plan: { ...plan, frames, browser: "none" } } } as never, template })).not.toContain("1:2");
+    }
   });
 
   it("prints a scenario's data needs on its line for every later pack, and nothing when it needs none (FT-005)", () => {

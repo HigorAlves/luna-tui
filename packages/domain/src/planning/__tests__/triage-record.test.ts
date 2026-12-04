@@ -50,7 +50,7 @@ describe("composeRecord's caps", () => {
 describe("recordGaps", () => {
   it("splits what the agent writes from what the machine fills from the signals", () => {
     expect(recordGaps(composeRecord({ ...base, classification: null, summary: "", draft: { goal: "", reason: "r" } }))).toEqual({
-      agent: ["`record.goal` (a sentence, or `none`)", "`summary`"],
+      agent: ["`record.goal` (one sentence; `none` only for `conversation` or `archive`)", "`summary`"],
       machine: ["kind", "type of work", "size", "priority", "preliminary risk"],
     });
     expect(recordGaps(composeRecord(base))).toEqual({ agent: [], machine: [] });
@@ -67,7 +67,7 @@ describe("recordComplete", () => {
   });
 
   it("wants a goal sentence and a summary of at most 120 words", () => {
-    expect(recordComplete(composeRecord({ ...base, draft: { goal: "  ", reason: "r" } })).missing).toEqual(["`record.goal` (a sentence, or `none`)"]);
+    expect(recordComplete(composeRecord({ ...base, draft: { goal: "  ", reason: "r" } })).missing).toEqual(["`record.goal` (one sentence; `none` only for `conversation` or `archive`)"]);
     const long = Array.from({ length: 121 }, () => "word").join(" ");
     expect(recordComplete(composeRecord({ ...base, summary: long })).missing).toEqual(["a `summary` of at most 120 words (this one has 121)"]);
     expect(recordComplete(composeRecord({ ...base, summary: long.split(" ").slice(0, 120).join(" ") })).complete).toBe(true);
