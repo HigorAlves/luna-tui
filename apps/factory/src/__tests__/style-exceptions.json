@@ -1,16 +1,1 @@
-{
-  "apps/factory/plugin/skills/tdd/references/tests.md": {
-    "longSentences": {
-      "count": 1,
-      "reason": "seed: the text before the rewrite"
-    }
-  },
-  "apps/factory/prompts/reviewing.md": {
-    "terms": {
-      "card": {
-        "count": 6,
-        "reason": "`card`: the board cards linked to the review, as the renderer's \"Linked board cards\" section names them"
-      }
-    }
-  }
-}
+{}

@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { type Exceptions, MAX_WORDS, PROMPT_SECTIONS, RETIRED, checkFile, proseSegments, sectionProblems, sentences, textFiles, wordCount } from "./style.ts";
+import { type Exceptions, MAX_WORDS, PROMPT_SECTIONS, RETIRED, checkFile, machineProse, proseSegments, sectionProblems, sentences, sourceStrings, textFiles, wordCount } from "./style.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, "..", "..", "..", "..");
@@ -21,6 +21,8 @@ describe("the style checks", () => {
   it("count a long sentence and leave code, placeholders and includes out", () => {
     const text = "Run `pnpm --filter @hardness/factory exec vitest run src/a.test.ts --reporter verbose` now. {{> no-secrets}}\n\n```\na very long line of code that has many many words in it and goes on and on and on and on and on\n```\n";
     expect(proseSegments(text)).toEqual(["Run CODE now."]);
+    // A blank line before a fence is not its indent: the fence still closes on a bare ``` line, also at the end of the file.
+    expect(proseSegments("Before.\n\n```ts\nconst a = 1; // a comment with many words in it\n});\n```")).toEqual(["Before."]);
     const long = Array.from({ length: MAX_WORDS + 1 }, (_, i) => `Word${i}`).join(" ") + ".";
     expect(sentences(`Short one. ${long}`)).toHaveLength(2);
     expect(wordCount(long)).toBe(MAX_WORDS + 1);
@@ -36,10 +38,35 @@ describe("the style checks", () => {
     expect(Object.keys(tmp.terms).sort()).toEqual(["subagent", "the harness"]);
   });
 
+  it("read the string literals of a source, with interpolations as X, and leave out comments and Error messages", () => {
+    const src = [
+      '// "a comment, not a literal"',
+      'const a = "The machine runs it.";',
+      "const b = `Run ${pack.id} with ${list.map((x) => `item ${x}`).join(\", \")} now.`;",
+      'throw new Error("a person reads this message");',
+      "const c = 'single quoted text';",
+    ].join("\n");
+    expect(sourceStrings(src)).toEqual(["The machine runs it.", "item X", ", ", "Run X with X now.", "single quoted text"]);
+    expect(machineProse("const d = `Use \\`git log\\` and {{task.title}} here.`;")).toEqual(["Use CODE and X here."]);
+  });
+
   it("name a missing standard section and one out of order", () => {
     expect(sectionProblems("# T\n## Inputs\n## Procedure\n## Rules\n## Answer\n", PROMPT_SECTIONS)).toEqual([]);
     expect(sectionProblems("# T\n## Inputs\n## Extra\n## Answer\n## Procedure\n", PROMPT_SECTIONS)).toEqual(['missing "## Rules"', "out of order: Inputs, Answer, Procedure (the order is Inputs, Procedure, Rules, Answer)"]);
   });
+});
+
+// The machine's own sentences in the renderer reach the model too: the header, the leads before the data blocks and the notes. They keep the
+// glossary. The sentence length is not checked here: a literal is often a part of a sentence, joined to others at run time.
+describe("the machine's own text in the renderer keeps the glossary", () => {
+  for (const path of ["apps/factory/src/core/render/render.ts", "apps/factory/src/core/render/data-block.ts"]) {
+    it(path, () => {
+      const prose = machineProse(readFileSync(join(ROOT, path), "utf8"));
+      expect(prose.length, "the literals were read").toBeGreaterThan(3);
+      const problems = RETIRED.filter((t) => !t.only || t.only.test(path)).flatMap((t) => prose.flatMap((p) => [...p.matchAll(t.pattern)].map((m) => `"${t.id}" in: ${p.slice(Math.max(0, m.index! - 40), m.index! + 60)} (write ${t.use})`)));
+      expect(problems, problems.join("\n")).toEqual([]);
+    });
+  }
 });
 
 describe("the model-facing text keeps the house rules", () => {
