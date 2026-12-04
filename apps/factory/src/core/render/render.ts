@@ -229,6 +229,9 @@ const foremanText = (foreman: StageInput["context"]["foreman"]) => {
       card.state,
       card.column,
       card.gate ? `gate ${card.gate}${card.gateSummary ? ` (${card.gateSummary})` : ""}` : null,
+      // The two facts the foreman role's limits name: a config card and a gate with its own confirm flow (foremanActionProblem drops an approve of either).
+      card.route === "config" ? "route config" : null,
+      card.gateOutcome ? `decides ${card.gateOutcome}` : null,
       card.escalation ? `escalated: ${card.escalation}` : null,
       card.flagged && card.flagged.length > 0 ? `flagged: ${card.flagged.join(", ")}` : null,
       card.council ? (card.council.open > 0 ? `council: ${card.council.open} finding${card.council.open === 1 ? "" : "s"} open` : card.council.passed ? "council: passed" : "council: did not pass") : null,
@@ -399,7 +402,7 @@ const statusText = (status: StageInput["context"]["status"]) => {
     week: status.week,
     from: status.from,
     to: status.to,
-    metrics: `created ${m.created}, closed ${m.closed}, open ${m.open}, waiting on you ${m.waitingOnYou}, lead time ${m.leadTimeHours === null ? "unknown" : `${m.leadTimeHours} h`}, first pass ${pct(m.firstPassRate)}, escalation rate ${pct(m.escalationRate)}, cost $${m.costUsd.toFixed(2)}`,
+    metrics: `created ${m.created}, closed ${m.closed}, open ${m.open}, waiting on the person ${m.waitingOnYou}, lead time ${m.leadTimeHours === null ? "unknown" : `${m.leadTimeHours} h`}, first pass ${pct(m.firstPassRate)}, escalation rate ${pct(m.escalationRate)}, cost $${m.costUsd.toFixed(2)}`,
     shipped: list(status.shipped.map((s) => `- ${s.title} (${s.repo ?? "no repo"}, ${s.pr ?? "no PR"})`)),
     inFlight: list(status.inFlight.map((s) => `- ${s.title} [${s.state}]`)),
     blocked: list(status.blocked.map((b) => `- ${b.title}: ${b.why}`)),

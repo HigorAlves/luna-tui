@@ -73,6 +73,9 @@ function run(input: unknown, env: Record<string, string> = {}, files: Record<str
 // slack_triage, chat_triage, foreman and eval_judge have no worktree and read no project context; their dry runs are below. council_second defaults to an eve engine: its dry run is below.
 const agentPacks = AGENT_PACKS.filter((p) => p.agent !== null && p.id !== "slack_triage" && p.id !== "chat_triage" && p.id !== "foreman" && p.id !== "ticket_chat" && p.id !== "change_exceptions" && p.id !== "access_review" && p.id !== "postmortem" && p.id !== "questionnaire" && p.id !== "vuln_triage" && p.id !== "release_notes" && p.id !== "status_report" && p.id !== "eval_judge" && p.id !== "council_second").map((p) => p.id);
 
+// These run only on demand, over an empty /work, so their prompts print no project context block (OT-028).
+const NO_PROJECT_CONTEXT = new Set(["ticket_reply", "fact_propose", "conversation_reply"]);
+
 describe("factory main (dry run)", () => {
   it.each(agentPacks)("%s: renders the prompt, prints the options and leaves a valid result", (pack) => {
     const { code, stdout, out, result } = run(stageInput(pack));
@@ -80,7 +83,8 @@ describe("factory main (dry run)", () => {
     const prompt = readFileSync(join(out, "prompt.md"), "utf8");
     expect(prompt).not.toContain("{{");
     expect(prompt).toContain(`You run the \`${pack}\` stage`);
-    expect(prompt).toContain("Keep it small.");
+    if (NO_PROJECT_CONTEXT.has(pack)) expect(prompt).not.toContain("Keep it small.");
+    else expect(prompt).toContain("Keep it small.");
     const options = JSON.parse(stdout.slice(stdout.indexOf("{"), stdout.lastIndexOf("}") + 1));
     const def = PACKS[pack] as AgentPack;
     expect(options).toMatchObject({ agent: def.agent, agents: [def.agent, ...helpersOn(def, "claude").filter((h) => resolveEngine(h.engine).runtime === "claude").map((h) => h.role)], model: resolveEngine(def.engines.default).modelId, effort: def.effort, maxTurns: 5, permissionMode: "dontAsk", settingSources: [], hooks: ["PreToolUse"], mcpServers: ["luna"] });

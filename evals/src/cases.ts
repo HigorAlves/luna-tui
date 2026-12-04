@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Datapoint } from "@hardness/machine/telemetry";
 
 import { casesOfDatapoints } from "./datasets.ts";
-import { Expect } from "./expect.ts";
+import { type CheckResult, Expect } from "./expect.ts";
 import type { JudgeVerdict } from "./grade.ts";
 
 export interface EvalCase {
@@ -103,8 +103,8 @@ export function caseInput(input: StageInput, engine: EngineId, effort?: Effort):
   return { ...input, engine, limits: { maxTurns, timeoutMs }, ...(effort ? { effort } : {}) };
 }
 
-/** What the judge reads about one case and one answer. */
-export function judgeInput(evalCase: EvalCase, answer: unknown, engine: EngineId): StageInput {
+/** What the judge reads about one case and one answer: with each deterministic check's result, so it does not grade a check again. */
+export function judgeInput(evalCase: EvalCase, answer: unknown, engine: EngineId, checks: CheckResult[]): StageInput {
   const { task, plan, decisions, context } = evalCase.input;
   const { maxTurns, timeoutMs } = PACK_LIMITS.eval_judge;
   return {
@@ -125,7 +125,7 @@ export function judgeInput(evalCase: EvalCase, answer: unknown, engine: EngineId
         caseId: evalCase.id,
         rubric: evalCase.expect.rubric,
         input: JSON.stringify({ task, plan, decisions, context }, null, 2),
-        checks: JSON.stringify(evalCase.expect.checks, null, 2),
+        checks: JSON.stringify(checks.map(({ check, pass, detail }) => ({ check, pass, detail })), null, 2),
         answer: JSON.stringify(answer, null, 2),
       },
     },

@@ -96,14 +96,15 @@ describe("the runs' inputs", () => {
     expect(() => parseEffort("max")).toThrow("--effort must be low, medium or high");
   });
 
-  it("gives the judge the case, its rubric and checks, and the answer, on its own engine and limits", () => {
+  it("gives the judge the case, its rubric, the result of each check, and the answer, on its own engine and limits", () => {
     const evalCase = { id: "bug", pack: "triage" as const, input: input(), expect: { schema: 1 as const, rubric: "names formatPrice", checks: [{ kind: "equals" as const, path: "kind", value: "brief" }] } };
-    const judged = judgeInput(evalCase, { kind: "brief" }, "claude:opus");
+    const judged = judgeInput(evalCase, { kind: "brief" }, "claude:opus", [{ check: "kind = brief", pass: false, detail: "found plan" }]);
     expect(StageInput.safeParse(judged).success).toBe(true);
     expect(judged).toMatchObject({ pack: "eval_judge", engine: "claude:opus", limits: { maxTurns: PACK_LIMITS.eval_judge.maxTurns }, task: { repoPath: "" } });
     expect(judged.context.eval).toMatchObject({ pack: "triage", caseId: "bug", rubric: "names formatPrice", answer: '{\n  "kind": "brief"\n}' });
     expect(JSON.parse(judged.context.eval!.input)).toMatchObject({ task: { title: "Cart totals" }, plan: null });
-    expect(JSON.parse(judged.context.eval!.checks)).toEqual([{ kind: "equals", path: "kind", value: "brief" }]);
+    // Each check with its result: the judge reads that the runner's verdict is final, and does not grade a check again.
+    expect(JSON.parse(judged.context.eval!.checks)).toEqual([{ check: "kind = brief", pass: false, detail: "found plan" }]);
   });
 
   it("reads the judge's verdict, or why it is unusable", () => {

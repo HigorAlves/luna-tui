@@ -34,6 +34,7 @@ import { parseArgs } from "node:util";
 
 import { type EvalCase, baselinePath, bridgeGrantsOf, caseInput, datasetCases, engineSlug, judgeInput, loadCases, mcpServersOf, mountsOf, parseEffort, parseTrials, prepareWorktree, verdictOf } from "./src/cases.ts";
 import { IGNORED_EFFORT, effortProblems, honourEffort, visionProblems } from "./src/effort-check.ts";
+import type { CheckResult } from "./src/expect.ts";
 import { formatDiff, formatScorecard } from "./src/format.ts";
 import { type CaseResult, type JudgeVerdict, type Scorecard, caseResult, diffScorecards, gradeAnswer, scorecard } from "./src/grade.ts";
 import { evalDatapoint } from "./src/report.ts";
@@ -153,9 +154,9 @@ async function runCase(evalCase: EvalCase, engine: EngineId, index: number, tria
     { credentials, sandbox: runSandbox, policies, ...(egress ? { egress } : {}) },
   ).catch((error: Error) => ({ output: null, error: error.message }) as const);
   const caseRun = { id: evalCase.id, output: run.output, error: run.error, wallMs: Date.now() - started };
-  const { answer, schema } = gradeAnswer(pack, evalCase.expect, caseRun);
+  const { answer, schema, checks } = gradeAnswer(pack, evalCase.expect, caseRun);
   let verdict: JudgeVerdict | null = null;
-  if (judge && schema.pass) verdict = await judgeAnswer(evalCase, answer, judge, join(runDir, "judge"));
+  if (judge && schema.pass) verdict = await judgeAnswer(evalCase, answer, checks, judge, join(runDir, "judge"));
   else if (judge) verdict = { error: "not judged: no answer on the schema" };
   const honoured = honourEffort(effort, run.output, caseResult(pack, evalCase.expect, caseRun, verdict));
   if (honoured.ignored) effortIgnored = true;
@@ -177,10 +178,10 @@ async function runCase(evalCase: EvalCase, engine: EngineId, index: number, tria
   return result;
 }
 
-async function judgeAnswer(evalCase: EvalCase, answer: unknown, engine: EngineId, runDir: string): Promise<JudgeVerdict> {
+async function judgeAnswer(evalCase: EvalCase, answer: unknown, checks: CheckResult[], engine: EngineId, runDir: string): Promise<JudgeVerdict> {
   mkdirSync(join(runDir, "work"), { recursive: true });
   const run = await runPackOnce(
-    { name: `hardness-eval-judge-${slug(evalCase.id)}-${stamp.slice(11, 19)}-${Math.random().toString(36).slice(2, 6)}`, image, runDir, worktree: join(runDir, "work"), input: judgeInput(evalCase, answer, engine), engine, labels: { luna: "eval" }, egressKind: sandboxOf("eval_judge").egressKind, trust: sandboxOf("eval_judge").trust },
+    { name: `hardness-eval-judge-${slug(evalCase.id)}-${stamp.slice(11, 19)}-${Math.random().toString(36).slice(2, 6)}`, image, runDir, worktree: join(runDir, "work"), input: judgeInput(evalCase, answer, engine, checks), engine, labels: { luna: "eval" }, egressKind: sandboxOf("eval_judge").egressKind, trust: sandboxOf("eval_judge").trust },
     { credentials, sandbox: runSandbox, policies, ...(egress ? { egress } : {}) },
   ).catch((error: Error) => ({ output: null, error: error.message }) as const);
   if (run.error !== null) return { error: `judge: ${run.error}` };
