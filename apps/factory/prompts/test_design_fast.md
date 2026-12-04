@@ -30,7 +30,7 @@ Each frame listed above needs a scenario of layer `e2e` that sets `frame_ref` to
 ### Decisions
 {{decisions}}
 
-The luna tool `decision_get` returns the full decisions for one key.
+{{> decisions-settled}}
 
 ### Project context
 {{context.projectContext}}

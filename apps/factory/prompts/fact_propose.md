@@ -14,7 +14,7 @@ The block names the repository, the facts that it already holds, and its last ru
 2. Write each fact as a plain sentence about how the repository works.
 3. Put in `cites` the ids of the runs that show the fact. Each run that you cite must show the fact.
 4. Write the detector of each fact as data, in the grammar under "Detector".
-5. Check each detector against every run that you cite. `scope` must hold. `confirm` must hold. `contradict` must not hold.
+5. Check each detector against every run that you cite. `confirm` must hold. `contradict` must not hold. `scope` must hold too, but you cannot check an `edited`, `tests_passed` or `tests_failed` atom in it: the digests do not show them.
 6. Drop a fact that fails the check.
 
 ## Rules

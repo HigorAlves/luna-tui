@@ -1,7 +1,7 @@
 import { PACKS, type StageInput } from "@hardness/contracts";
 import { describe, expect, it } from "vitest";
 
-import { ANSWERS_NOTE, DECIDE_SYSTEM_PROMPT, DECISION_DATA_NOTE, decisionSummary, renderBreach, renderCapacity, renderCheck, renderConversation, renderDecision, renderEvidence, renderPlan, renderShip, stateOf } from "../decide.ts";
+import { ANSWERS_NOTE, DECIDE_SYSTEM_PROMPT, DECISION_DATA_NOTE, JEV_ANSWERS_NOTE, decisionSummary, jevCallOf, renderBreach, renderCapacity, renderCheck, renderConversation, renderDecision, renderEvidence, renderPlan, renderShip, stateOf } from "../decide.ts";
 
 const questions = PACKS.triage_signals.questions;
 
@@ -95,6 +95,31 @@ describe("stateOf", () => {
     expect(text).toContain(`${ANSWERS_NOTE}\n<<<data:state.answers>>>\n| - Which OS?: macOS\n<<<end-data:state.answers>>>`);
     expect(text.indexOf("<<<end-data:state.description>>>")).toBeLessThan(text.indexOf(ANSWERS_NOTE));
   });
+
+  it("sends Jev the machine's lines with the questions, never inside the state its note calls data (NEW-1)", () => {
+    const base = { task: { title: "T", description: "D" }, context: { issue: { title: "I", description: "E", answers: [{ question: "Which OS?", answer: "macOS" }] } } } as unknown as StageInput;
+    const sent = jevCallOf(questions, stateOf(base));
+    expect(sent.state).toEqual({ note: DECISION_DATA_NOTE, title: "I", description: "E", answers: ["Which OS?: macOS"] });
+    for (const q of Object.values(sent.questions)) expect(q.instructions).toContain(JEV_ANSWERS_NOTE);
+    expect(Object.keys(sent.questions)).toEqual(Object.keys(questions));
+    // No answers, no machine line: the questions go as the pack wrote them.
+    const plain = jevCallOf(questions, stateOf({ task: { title: "T", description: "D" }, context: {} } as unknown as StageInput));
+    expect(plain.questions).toBe(questions);
+  });
+
+  it("keeps a ticket's machine lines out of the description: outside the block on Claude and eve, with the questions on Jev (MA-004)", () => {
+    const ticket = { key: "PAY-1", title: "Refund", description: "d", type: null, priority: null, reporter: null, reachable: true, labels: [], sprint: null, dueAt: null, comments: [{ author: "Ana", text: "it fails" }, { author: "x", text: "which OS?", byMachine: true }], linked: [], epic: null, recent: [], files: [], candidates: [] };
+    const state = stateOf({ task: { title: "T", description: "D" }, context: { ticket } } as unknown as StageInput);
+    expect(state.description).toContain("person Ana: it fails");
+    expect(state.description).toContain("Luna (this machine): which OS?");
+    expect(state.description).not.toContain("earlier answer");
+    expect(state.notes).toEqual(["A comment by Luna (this machine) is the machine's earlier answer. A comment by `person <name>` is a person's."]);
+    const text = renderDecision(PACKS.ticket_validity.questions, state);
+    expect(text.indexOf(state.notes![0]!)).toBeLessThan(text.indexOf("<<<data:state.description>>>"));
+    const sent = jevCallOf(PACKS.ticket_validity.questions, state);
+    expect(sent.state).not.toHaveProperty("notes");
+    for (const q of Object.values(sent.questions)) expect(q.instructions).toContain("A comment by Luna (this machine)");
+  });
 });
 
 describe("a plan as the state", () => {
@@ -169,7 +194,7 @@ describe("a check context", () => {
     const check = { kind: "escalation", escalation: { stage: "implementing", summary: "Could not finish slice 2", agentReason: "plan_wrong", agentWord: "the plan names a module that is not there", output: "Error: Cannot find module './payments/v2'", facts: ["6 runs spent"] } };
     const state = stateOf({ ...base, context: { projectContext: null, check } } as never);
     expect(state.title).toBe("Escalation from implementing");
-    for (const part of ["Stage: implementing", "Summary: Could not finish slice 2", "The agent's own reason: plan_wrong", "The agent's own words: the plan names a module that is not there", "Facts the machine knows:\n- 6 runs spent", "Last failing output (tail):\nError: Cannot find module './payments/v2'"]) expect(state.description).toContain(part);
+    for (const part of ["Stage: Build (implementing)", "Summary: Could not finish slice 2", "The agent's own reason: plan_wrong", "The agent's own words: the plan names a module that is not there", "Facts the machine knows:\n- 6 runs spent", "Last failing output (tail):\nError: Cannot find module './payments/v2'"]) expect(state.description).toContain(part);
   });
 
   it("leaves out the tests switched off in place and the weakened scenario tests: the machine judges them, and no question names them (PQ-016)", () => {

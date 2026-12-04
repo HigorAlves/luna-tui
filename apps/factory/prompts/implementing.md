@@ -51,7 +51,7 @@ The test designer wrote these scenarios. They show what the finished change must
 ### Decisions
 {{decisions}}
 
-The luna tool `decision_get` returns the full decisions for one key.
+{{> decisions-settled}}
 
 ### Code graph
 {{context.graph}}

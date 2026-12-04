@@ -15,6 +15,9 @@ export const DECIDE_SYSTEM_PROMPT = "You answer typed questions about a state fo
 /** The machine's line before the answers a person gave to the machine's questions about a ticket (FI-004). */
 export const ANSWERS_NOTE = "A person answered these questions. Use each answer as the value of its question, with high confidence.";
 
+/** ANSWERS_NOTE as Jev reads it: with the questions, since Jev's state is all data (its note says so), and naming the state's field (NEW-1). */
+export const JEV_ANSWERS_NOTE = "The state's `answers` are a person's answers to the machine's questions. Use each answer as the value of its question, with high confidence.";
+
 /** What a decision reads: the issue as intake sent it. */
 export type DecisionState = {
   /** DECISION_DATA_NOTE: stateOf always sets it. */
@@ -26,6 +29,9 @@ export type DecisionState = {
   /** What a person answered, one `question: answer` each; outside the description, under ANSWERS_NOTE. */
   answers?: string[];
   answersNote?: string;
+  /** The machine's own lines about the description (a ticket's machine-comment mark, its reply path): never data, so outside the state's block on
+   *  Claude and eve, and with the questions on Jev. */
+  notes?: string[];
 };
 
 const KIND_WORDS = { open: "open card", closed: "closed card", backlog: "backlog item" } as const;
@@ -93,18 +99,27 @@ export function renderSplit(split: SplitContext): string {
   ].join("\n");
 }
 
-/** The ticket context as text: the ticket, its comments and enrichment, then the candidates by slot. A stranger wrote all of it. */
+/** The mark of a comment the machine posted (MA-004). A person's comment is `person <name>`, so no display name can look like it. */
+export const MACHINE_AUTHOR = "Luna (this machine)";
+
+/** The machine's own lines about a ticket, outside its data block: what the machine's comment mark means, and the reply path the caller set. */
+export function ticketNotes(ticket: TicketContext): string[] {
+  return [
+    ...(ticket.comments.some((c) => c.byMachine) ? [`A comment by ${MACHINE_AUTHOR} is the machine's earlier answer. A comment by \`person <name>\` is a person's.`] : []),
+    ...(ticket.replyPath ? [`Reply path: ${ticket.replyPath}.`] : []),
+  ];
+}
+
+/** The ticket context as text: the ticket, its comments and enrichment, then the candidates by slot. A stranger wrote all of it; the machine's own
+ *  lines about it are ticketNotes'. */
 export function renderTicket(ticket: TicketContext): string {
   return [
-    // MA-004: a comment the machine posted is marked, and the state says what the mark means; the reply path is a fact the caller set.
-    ...(ticket.comments.some((c) => c.byMachine) ? ["A comment by Luna (this machine) is the machine's earlier answer, not the person's."] : []),
-    ...(ticket.replyPath ? [`Reply path: ${ticket.replyPath}.`] : []),
     `Ticket ${ticket.key}: ${ticket.title}`,
     `Type: ${ticket.type ?? "unknown"} · Priority: ${ticket.priority ?? "unknown"} · Reporter: ${ticket.reporter ?? "none"} · Labels: ${ticket.labels.join(", ") || "none"}`,
     `Sprint: ${ticket.sprint ?? "none"} · Due: ${ticket.dueAt ?? "none"}`,
     ticket.description,
     "Comments:",
-    ...(ticket.comments.length > 0 ? ticket.comments.map((c) => `${c.byMachine ? "Luna (this machine)" : c.author}: ${c.text}`) : ["(none)"]),
+    ...(ticket.comments.length > 0 ? ticket.comments.map((c) => `${c.byMachine ? MACHINE_AUTHOR : `person ${c.author}`}: ${c.text}`) : ["(none)"]),
     `Linked tickets: ${ticket.linked.join(", ") || "none"} · Epic: ${ticket.epic ?? "none"}`,
     "Recent tickets from the same reporter or component:",
     ...ticket.recent.map((r) => `${r.key}: ${r.title}`),
@@ -203,7 +218,8 @@ export function renderCheck(check: CheckContext, pack?: string): string {
     const e = check.escalation;
     return e
       ? [
-          `Stage: ${e.stage}`,
+          // The question asks about "the Build stage": name the stage the same way, with the pack id it ran as (PQ-018).
+          `Stage: ${e.stage === "implementing" ? "Build (implementing)" : e.stage}`,
           `Summary: ${e.summary}`,
           ...(e.agentReason ? [`The agent's own reason: ${e.agentReason}`] : []),
           ...(e.agentWord ? [`The agent's own words: ${e.agentWord}`] : []),
@@ -445,7 +461,10 @@ function stateBody(input: StageInput): Omit<DecisionState, "note"> {
   if (breach) return { title: `Incident: ${breach.title}`, description: renderBreach(breach) };
   if (prLink) return { title: `Pull request: ${prLink.pr.title}`, description: renderPrLink(prLink) };
   if (conversation) return { title: `Conversation in #${conversation.channel}`, description: renderConversation(conversation) };
-  if (ticket) return { title: `Ticket ${ticket.key}`, description: renderTicket(ticket) };
+  if (ticket) {
+    const notes = ticketNotes(ticket);
+    return { title: `Ticket ${ticket.key}`, description: renderTicket(ticket), ...(notes.length > 0 && { notes }) };
+  }
   if (size) return { title: "Change size", description: renderSize(size) };
   if (split) return { title: "Split check", description: renderSplit(split) };
   if (dedup) return { title: "Duplicate check", description: renderDedup(dedup) };
@@ -484,12 +503,23 @@ const ANSWER_RULE = [
   "A confidence is a probability from 0 to 1 that your answer is correct. A confidence of 0.5 means that you do not know.",
 ].join(" ");
 
+/** What Jev is sent: the state without the machine's own lines, which ride on every question's instructions instead. Jev reads the whole state
+ *  as data under DECISION_DATA_NOTE, so a machine line inside it would be a line it is told not to obey (NEW-1). */
+export function jevCallOf(questions: QuestionSet, state: DecisionState): { state: DecisionState; questions: QuestionSet } {
+  const { answersNote, notes, ...data } = state;
+  const lines = [...(notes ?? []), ...(answersNote ? [JEV_ANSWERS_NOTE] : [])];
+  if (lines.length === 0) return { state: data, questions };
+  const extra = lines.join(" ");
+  return { state: data, questions: Object.fromEntries(Object.entries(questions).map(([name, q]) => [name, { ...q, instructions: [q.instructions, extra].filter(Boolean).join(" ") }])) as QuestionSet };
+}
+
 export function renderDecision(questions: QuestionSet, state: DecisionState): string {
   const extras = [state.labels?.length ? `Labels: ${flatLine(state.labels.join(", "))}` : "", state.source ? `Source: ${flatLine(state.source)}` : ""].filter(Boolean);
   return [
     "# State",
     DATA_NOTE,
     `**${flatLine(state.title)}**`,
+    ...(state.notes ?? []),
     dataBlock("state.description", state.description, DescriptionCap),
     ...extras,
     ...(state.answers?.length ? [state.answersNote ?? ANSWERS_NOTE, dataBlock("state.answers", state.answers.map((a) => `- ${a}`).join("\n"))] : []),

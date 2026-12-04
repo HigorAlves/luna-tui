@@ -69,7 +69,7 @@ Do these steps for the slice, in order.
 Commit rule: {{> commit-rule}}
 
 ## Rules
-- Change only the planned files of your slice. You can add a new file only in the same directory as a planned file.
+- Change only the touchpoints of your slice. You can add a new file only in the same directory as a touchpoint.
 - Do not change a file in the implementer's list, not even to correct an import. Write the change that it needs in `notes`.
 - Do not change a manifest, a lockfile, a file under `.github/` or a test file of the ticket. If you change one, the machine refuses the whole slice.
 - If a scenario test that covers your slice is wrong, do not change it. Make no commit, set `escalation` and say why in `notes`.
