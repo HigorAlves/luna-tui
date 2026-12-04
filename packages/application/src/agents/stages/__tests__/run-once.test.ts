@@ -252,3 +252,51 @@ describe("runPackOnce with bridged tools, a QA image and a QA target (RFC 0013)"
     expect((seen!.input as { bridge: unknown[] }).bridge).toEqual([]);
   });
 });
+
+describe("runPackOnce for a pack that writes (an eval of implementing, verifying, ...)", () => {
+  const done = async (run: SandboxRun): Promise<SandboxResult> => {
+    mkdirSync(join(run.runDir, "out"), { recursive: true });
+    writeFileSync(join(run.runDir, "out", "result.json"), JSON.stringify(result));
+    return { exitCode: 0, timedOut: false, aborted: false, transcriptPath: "" };
+  };
+
+  it("mounts /work writable with the git identity it is handed; read-only with no identity by default; never a git dir", async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "run-once-w-"));
+    const seen: SandboxRun[] = [];
+    const credentials = { prepare: async () => ({ env: {}, mounts: [], release: async () => {} }) };
+    const base = { name: "c", image: "img", runDir, worktree: join(runDir, "work"), input, engine: "claude:haiku" as const, labels: {} };
+    await runPackOnce({ ...base, writable: true, gitIdentity: { name: "evals", email: "evals@example.invalid" } }, { credentials, sandbox: async (r) => (seen.push(r), done(r)) });
+    expect(seen[0]).toMatchObject({ writable: true, gitDir: null, gitIdentity: { name: "evals", email: "evals@example.invalid" } });
+    await runPackOnce(base, { credentials, sandbox: async (r) => (seen.push(r), done(r)) });
+    expect(seen[1]).toMatchObject({ writable: false, gitDir: null });
+    expect(seen[1]).not.toHaveProperty("gitIdentity");
+  });
+
+  it("with helpers on, prepares each helper's credential on another engine too, adds its owner to the list and releases both", async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "run-once-h-"));
+    const released: string[] = [];
+    const asked: Array<{ owners: string[] }> = [];
+    let seen: SandboxRun | undefined;
+    const credentials = {
+      prepare: async (engine: string) => ({ env: { [engine.startsWith("codex") ? "CODEX" : "CLAUDE"]: "x" }, mounts: [], release: async () => void released.push(engine) }),
+      check: async () => ({ available: true as const }),
+    };
+    const verifying = { ...input, pack: "verifying" as const, stage: "verifying" as const };
+    await runPackOnce(
+      { name: "c", image: "img", runDir, worktree: runDir, input: verifying, engine: "claude:opus", labels: {}, egressKind: "agent", helperCredentials: true },
+      { credentials, sandbox: async (r) => ((seen = r), done(r)), egress: { for: async (r) => (asked.push(r as never), { allow: [], allowPrivate: [], proxyImage: "img" }) } },
+    );
+    expect(seen!.credential.env).toEqual({ CLAUDE: "x", CODEX: "x" });
+    expect(asked[0]!.owners.sort()).toEqual(["claude", "codex"]);
+    expect(released.sort()).toEqual(["claude:opus", "codex:sol"]);
+  });
+
+  it("without helpers, a pack with a helper on another engine gets only its own engine's credential (as before)", async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "run-once-h0-"));
+    const prepared: string[] = [];
+    const credentials = { prepare: async (engine: string) => (prepared.push(engine), { env: {}, mounts: [], release: async () => {} }) };
+    const verifying = { ...input, pack: "verifying" as const, stage: "verifying" as const };
+    await runPackOnce({ name: "c", image: "img", runDir, worktree: runDir, input: verifying, engine: "claude:opus", labels: {} }, { credentials, sandbox: done });
+    expect(prepared).toEqual(["claude:opus"]);
+  });
+});

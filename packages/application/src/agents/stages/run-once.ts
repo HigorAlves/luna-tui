@@ -2,7 +2,7 @@
 // prepared under the run folder and released once the container is gone; the input written to
 // /in, the container run by the docker sandbox like every stage, /out/result.json read back and
 // validated. The Slack triage runner, Jira intake and the replay evals (evals/run.ts) run a pack this way.
-import { type EngineId, type StageInput, StageOutput, credentialOwner, STAGE_FILE } from "@hardness/contracts";
+import { type EngineId, PACKS, type StageInput, StageOutput, credentialOwner, helpersOn, resolveEngine, STAGE_FILE } from "@hardness/contracts";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -15,6 +15,7 @@ import type { EgressPolicy } from "@application/sandbox/egress-policy.ts";
 import type { Mcp } from "../mcp.ts";
 import type { PolicyStore } from "@application/projects/policy.ts";
 import { buildWatch } from "@application/build/stages/build-watch.ts";
+import { prepareStageCredentials } from "@application/build/stages/stage-credentials.ts";
 import { DESIGN_MOUNT, type McpCallRow, cappedRow, mcpAnswers } from "@application/e2e/stages/design-bridge.ts";
 
 const MINUTE = 60_000;
@@ -25,8 +26,16 @@ export interface OneRun {
   image: string;
   /** The run folder: in/, out/, the transcript and the credential's per-run copy go here. */
   runDir: string;
-  /** Mounted read-only at /work: an empty folder, or a checkout the pack may read. */
+  /** Mounted at /work: an empty folder, or a checkout the pack may read; read-only unless `writable`. */
   worktree: string;
+  /** Mount /work writable, for a pack that edits and commits (an eval of implementing, verifying, ...). The folder must be one the
+   *  host never runs git in afterwards (its `.git` is the agent's): commits come back only as bundles in /out/bundles. No git dir is ever mounted. */
+  writable?: boolean;
+  /** Who a writable run commits as: the container has no gitconfig of its own. */
+  gitIdentity?: { name: string; email: string } | null;
+  /** Also prepare the credential of each of the pack's helpers on another engine (verifying's second opinion on Codex), as the pack runner does
+   *  (`prepareStageCredentials`), and add each helper's owner to the egress list. A helper's credential that is missing is left out with a note. */
+  helperCredentials?: boolean;
   input: StageInput;
   /** The engine whose credential the run gets; the input names the same one. */
   engine: EngineId;
@@ -53,7 +62,8 @@ export interface OneRun {
 }
 
 export interface OneRunDeps {
-  credentials: Pick<Credentials, "prepare">;
+  /** `check` is needed only for a run with `helperCredentials`. */
+  credentials: Pick<Credentials, "prepare"> & Partial<Pick<Credentials, "check">>;
   /** Runs the container: the docker sandbox's `runSandbox`; tests pass a fake. */
   sandbox: (run: SandboxRun) => Promise<SandboxResult>;
   /** The list a pack run with no repository may reach (its engine's hosts); absent, the run joins an ordinary bridge as before. */
@@ -76,15 +86,30 @@ export async function runPackOnce(run: OneRun, deps: OneRunDeps): Promise<OneRun
   }
 }
 
+/** The credential owners whose hosts the run's egress list opens: the engine's, and with `helperCredentials` each helper's on another engine. */
+function ownersOf(run: OneRun): Array<ReturnType<typeof credentialOwner>> {
+  const own = credentialOwner(run.engine);
+  const pack = PACKS[run.input.pack];
+  if (!run.helperCredentials || pack.kind === "decision") return [own];
+  return [...new Set([own, ...helpersOn(pack, resolveEngine(run.engine).runtime).map((h) => credentialOwner(h.engine))])];
+}
+
+/** The credentials port with its `check`, which helper credentials need. */
+function withCheck(credentials: OneRunDeps["credentials"]): Credentials {
+  if (!credentials.check) throw new Error("runPackOnce: helperCredentials needs a credentials port with check");
+  return credentials as Credentials;
+}
+
 async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
   let credential;
   try {
-    credential = await deps.credentials.prepare(run.engine, run.runDir, { signal: run.signal, timeoutMs: run.credentialWaitMs ?? run.input.limits.timeoutMs });
+    const wait = { signal: run.signal, timeoutMs: run.credentialWaitMs ?? run.input.limits.timeoutMs };
+    credential = run.helperCredentials ? await prepareStageCredentials(withCheck(deps.credentials), PACKS[run.input.pack], run.engine, run.runDir, wait) : await deps.credentials.prepare(run.engine, run.runDir, wait);
   } catch (error) {
     if (error instanceof CredentialWaitError) return { output: null, error: error.message, ...(run.signal?.aborted ? {} : { credentialBusy: true as const }) };
     throw error;
   }
-  const egress = deps.egress ? await deps.egress.for({ repoPath: null, kind: run.egressKind ?? "pack", owners: [credentialOwner(run.engine)], ...(credential.relay ? { relayed: ["claude" as const] } : {}), ...(run.egressTargets?.length ? { targets: run.egressTargets } : {}) }).catch((error) => credential.release().then(() => Promise.reject(error))) : undefined;
+  const egress = deps.egress ? await deps.egress.for({ repoPath: null, kind: run.egressKind ?? "pack", owners: ownersOf(run), ...(credential.relay ? { relayed: ["claude" as const] } : {}), ...(run.egressTargets?.length ? { targets: run.egressTargets } : {}) }).catch((error) => credential.release().then(() => Promise.reject(error))) : undefined;
   // The container is sized by the machine's sandbox policy (cpu, memory, process limit, seccomp, runtime, which also run the daemon's start checks); the input is text a stranger may have written.
   const size = deps.policies ? sandboxSizeOf(await deps.policies.for(null).catch((error) => credential.release().then(() => Promise.reject(error))), run.trust ?? "untrusted") : undefined;
   const bridge = run.bridge;
@@ -95,8 +120,9 @@ async function runOnce(run: OneRun, deps: OneRunDeps): Promise<OneRunResult> {
     image: run.image,
     runDir: run.runDir,
     worktree: run.worktree,
-    writable: false,
+    writable: run.writable === true,
     gitDir: null,
+    ...(run.gitIdentity ? { gitIdentity: run.gitIdentity } : {}),
     input: (bridge ? { ...run.input, bridge: bridge.tools } : run.input) as unknown as Record<string, unknown>,
     timeoutMs: run.input.limits.timeoutMs,
     credential: { env: credential.env, mounts: credential.mounts, ...(credential.relay ? { relay: credential.relay } : {}) },
