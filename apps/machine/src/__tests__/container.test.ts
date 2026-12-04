@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { credentialsPort } from "@hardness/adapters/credentials";
 import { sandboxPort } from "@hardness/adapters/docker";
 import { evidenceStoragePort } from "@hardness/adapters/evidence-storage";
 import { freezePort } from "@hardness/adapters/freeze";
@@ -17,7 +16,6 @@ describe("the container", () => {
     ["process", PROCESS, processPort],
     ["fs", FS, fsPort],
     ["sandbox", SANDBOX, sandboxPort],
-    ["credentials", CREDENTIALS, credentialsPort],
     ["evidence storage", EVIDENCE_STORAGE, evidenceStoragePort],
     ["freeze", FREEZE, freezePort],
     ["image", IMAGE, imagePort],
@@ -26,10 +24,15 @@ describe("the container", () => {
   });
 
   it("holds a function behind each method of a port", () => {
-    for (const port of [gitPort, processPort, fsPort, sandboxPort, credentialsPort, evidenceStoragePort, freezePort, imagePort]) {
+    for (const port of [gitPort, processPort, fsPort, sandboxPort, evidenceStoragePort, freezePort, imagePort]) {
       expect(Object.keys(port).length).toBeGreaterThan(0);
     }
     expect(typeof Container.get(GIT).headCommit).toBe("function");
     expect(typeof Container.get(PROCESS).exec).toBe("function");
+  });
+
+  it("binds no default to the credentials token: only bootstrap binds it, to the gated loader", () => {
+    // An ungated default would give a stage the real token, past the runtime kill switch and the monthly caps.
+    expect(() => Container.get(CREDENTIALS)).toThrow();
   });
 });

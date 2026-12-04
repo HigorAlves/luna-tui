@@ -2,7 +2,7 @@
 // decisions that are bound late, once PackRuns exists.
 import type { BudgetAlert, EvidenceContext } from "@hardness/contracts";
 import { join } from "node:path";
-import { PROCESS } from "@hardness/application/shared";
+import { CREDENTIALS, PROCESS } from "@hardness/application/shared";
 import { Container } from "../container.ts";
 import { machineCredentials } from "@hardness/adapters/credentials";
 import { imageId, imageLabel, removeContainer, runSandbox } from "@hardness/adapters/docker";
@@ -70,6 +70,8 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
     runtimeKillSwitch(config.disabledRuntimes),
     engineBudgetGate({ budgets: config.engineBudgets, repoBudgets: repoEngineBudgets, spend: engineSpend }),
   ]);
+  // The one binding of the credentials token: the gated loader, so a use case that reads the port gets the relay's placeholder and both gates.
+  Container.set(CREDENTIALS, credentials);
   if (config.disabledRuntimes.length > 0) console.log(`runtimes off (MACHINE_DISABLE_RUNTIMES): ${config.disabledRuntimes.join(", ")}`);
   /** Triage's signals: the classifier is built after the stages (it needs PackRuns), so it is bound below. */
   const triageSignals: TriageSignalDeps = { classify: null, graph, policy: (repoPath) => policies.for(repoPath), save: (id, patch) => engineSpend.updateTask(id, patch) };

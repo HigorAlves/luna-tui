@@ -42,7 +42,8 @@ Read overconfidence (wrong at or above the bar) and ECE when two numbers look al
   - Edit the entry by hand in `packages/contracts/src/decisions/decision-defaults.json`.
   - Say why in its `reason` (`override: ...`).
   - The command `pnpm --filter @hardness/contracts exec vitest run` checks the file. Every decision pack must have an entry. Every engine must be within the pack's `allowed` list (`jev`, `claude:haiku`, `codex:luna`). Every entry must have a reason and a date.
-  - A bad file fails that test. The machine then falls back to the built-in default (Jev, then `claude:haiku`). It does not fail at boot.
+  - The machine imports the file, so the build carries it. A file that is not valid JSON fails the build (`pnpm start`, the stage image) and stops `pnpm dev` at boot.
+  - A valid file with a bad entry fails that test. For that entry the machine uses the built-in default (Jev, then `claude:haiku`).
 - A repo can still pin an engine per task or in `luna.yaml`. This file is only the default.
 
 ## What to re-run

@@ -32,6 +32,19 @@ describe("writeReport", () => {
     expect(existsSync(file)).toBe(true);
   });
 
+  it("reads a relative path from where the person ran pnpm (INIT_CWD), not from evals/", () => {
+    const dir = mkdtempSync(join(tmpdir(), "out-"));
+    const before = process.env.INIT_CWD;
+    process.env.INIT_CWD = dir;
+    try {
+      expect(writeReport("report.txt", ["a"])).toBe(join(dir, "report.txt"));
+      expect(readFileSync(join(dir, "report.txt"), "utf8")).toBe("a\n");
+    } finally {
+      if (before === undefined) delete process.env.INIT_CWD;
+      else process.env.INIT_CWD = before;
+    }
+  });
+
   it("strips bidirectional and zero-width characters from the lines it writes", () => {
     const dir = mkdtempSync(join(tmpdir(), "out-"));
     const file = join(dir, "r.txt");
