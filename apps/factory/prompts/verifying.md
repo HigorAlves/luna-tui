@@ -1,8 +1,7 @@
 # Verifying: prove the change with tests, then review it
 
 The worktree is `/work`. It is on the branch `{{task.branch}}`.
-Prove with real tests that the change meets the plan. Commit the tests. Then review the diff for problems.
-Each round starts from nothing: you are not given the findings of an earlier round. Review the whole change.
+Prove with real tests that the change meets the plan. Then review the diff for problems.
 {{context.fixDelta}}
 {{context.fixDelta.request}}
 

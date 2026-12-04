@@ -134,6 +134,6 @@ export function redirectText(s: Spiral): string {
     `${s.testRuns} check(s). The same failure came back ` +
     `${s.repeatedFailures} time(s). ` +
     "Change your approach: read the failing test again, and test a different cause before you edit. " +
-    "If your prompt tells you to stop in this case, stop as it says."
+    "If your role or your prompt tells you to stop in this case, stop as it says."
   );
 }

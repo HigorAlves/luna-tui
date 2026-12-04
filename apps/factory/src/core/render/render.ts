@@ -548,7 +548,8 @@ export function factoryRules(names: RuleToolNames, pack: RulePack): string {
           `${names.ask ? `${names.ask} ` : ""}Your prompt tells you what to do when you cannot settle something.`,
           [
             "The machine reads your structured answer as the result of the stage.",
-            ...(pack.writable ? ["It also takes the commits that you make."] : []),
+            // Only a pack that can commit: e2e, a11y_audit and recording write /work but commit nothing the machine keeps.
+            ...(pack.writable && access.commands.includes("git commit") ? ["It also takes the commits that you make."] : []),
             ...(files ? ["It also takes the files that your prompt tells you to write under /out/files."] : []),
             "It reads no other text that you write.",
           ].join(" "),
@@ -875,16 +876,19 @@ function graphText(graph: StageInput["context"]["graph"]): string {
 /** Said to the implementer when every file the approved plan touches is documentation (the machine reads it off the plan's files). */
 const DOCS_ONLY_BUILD =
   "This plan changes only documentation. Write no test and no test file. For each slice: change the files, commit, then set the slice `committed`. Do not set a slice `red`. Run a command only when a scenario names it, and run only that command. If a scenario names a suite for the whole package or the whole repository, do not run it: the verifying stage judges that scenario against the machine's own checks. If this branch added a test file that only checks the text, delete that file: this is the one case where you delete a test file. The locked-tests rule does not apply to it.";
-/** Said to the implementer of a PR task, which has no plan (FB-004: a test change has no re-plan to go to; FB-005: a resumed run's ledger already holds slices). */
+/** Said to the implementer of a task with no plan (FB-004: a test change has no re-plan to go to). The ledger steps are implementing.md step 1 (RM-029). */
 const PR_FALLBACK =
-  "This ticket has no plan: it is a PR task that fixes CI or a review thread. The ticket and the prior findings are the plan. Stay on the current branch: it is the PR's own. If the ledger is empty, call `slice_init` with one slice for each prior finding, in order. If the ledger already has slices, call `slice_list` and fix each prior finding in a new commit. Do not call `slice_init` then. A test change cannot go to a re-plan, because there is no plan. If a locked test must change, answer kind \"escalated\". Name the test and the cause in `reason`.";
+  "This ticket has no plan. The ticket and the prior findings are the plan. Stay on the current branch: it is the branch of the pull request. A test change cannot go to a re-plan, because there is no plan. If a locked test must change, answer kind \"escalated\". Name the test and the cause in `reason`.";
 /** Said to the verifier when every file the approved plan touches is documentation. */
 const DOCS_ONLY_VERIFY =
   "This change is only documentation. Write no test. Check each scenario by reading the files and the diff. Run a command only when the scenario names it, and run only that command. Do not run a suite for the whole package or the whole repository.";
-/** Said to verifying in a fix round on a shipped PR: only the fix is checked, and the run commits nothing. */
+/** Said to verifying in a full round: the scope of the review. */
+const WHOLE_CHANGE =
+  "Each round starts from nothing: you are not given the findings of an earlier round. Review the whole change.";
+/** Said to verifying in a fix round on a shipped PR, in place of WHOLE_CHANGE: only the fix is checked, and the run commits nothing.
+ *  The run is read-only for /work and has no `git add` or `git commit` (apps/factory/src/core/run/run-pack.ts). */
 const fixDeltaText = (base: string): string =>
-  `\nThis run checks one fix on a shipped pull request, not the whole change. The fix is \`git diff ${base}..HEAD\`. Check that the fix does what the review asked: the request is below. Check that the fix breaks no criterion. Do not fail a criterion that the fix does not touch. In this run, add no test, write no file and do not commit: a commit stops the push of the fix.`;
-/** Said to the test designer when the repository never gets a browser run (FT-001): no stage would run an `e2e` scenario. */
+  `This run checks one fix on a shipped pull request, not the whole change. The fix is \`git diff ${base}..HEAD\`. Check that the fix does what the review asked: the request is below. Check that the fix breaks no criterion. Do not fail a criterion that the fix does not touch. In this run, add no test, write no file in /work and do not commit: a commit stops the push of the fix. Skip the steps that add, format and commit tests. Prove a scenario with the tests that exist, or by reading the code. The machine refuses \`git add\` and \`git commit\` in this run.`;
 const NO_BROWSER_SCENARIOS = "This repository has no browser checks. Do not use layer `e2e`.";
 /** Said to the test designer when every file the plan touches is documentation. */
 const DOCS_ONLY_SCENARIOS =
@@ -925,7 +929,6 @@ const helperText = (helper: StageInput["context"]["helper"]) => {
     locks: helper ? ["This slice's files:", list(helper.locks.mine), "The implementer's files:", list(helper.locks.theirs)].join("\n") : NONE,
     base: helper ? txt(helper.base) : NONE,
     conflict: helper?.conflict ? list(helper.conflict.files) : NONE,
-    attempt: String(helper?.attempt ?? 1),
   };
 };
 
@@ -1059,10 +1062,9 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.helper.locks}}": helper.locks,
     "{{context.helper.base}}": helper.base,
     "{{context.helper.conflict}}": helper.conflict,
-    "{{context.helper.attempt}}": helper.attempt,
     "{{context.docsOnly}}": input.context.docsOnly ? (pack.id === "verifying" ? DOCS_ONLY_VERIFY : DOCS_ONLY_BUILD) : "",
     // A fix round on a shipped PR: the run checks that one fix, and its own commits would stop the push.
-    "{{context.fixDelta}}": input.context.fixDelta ? fixDeltaText(input.context.fixDelta.base) : "",
+    "{{context.fixDelta}}": input.context.fixDelta ? fixDeltaText(input.context.fixDelta.base) : WHOLE_CHANGE,
     "{{context.fixDelta.request}}": input.context.fixDelta?.request ?? "",
     "{{context.plan.docsOnly}}": input.context.plan?.docsOnly ? DOCS_ONLY_SCENARIOS : "",
     "{{context.plan.browser}}": input.context.plan?.browser === "none" ? NO_BROWSER_SCENARIOS : "",
@@ -1127,7 +1129,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.ticketChat.draft}}": ticketChat.draft,
     "{{context.design.refs}}": design.refs,
     "{{context.a11y.level}}": a11yLevelText(input.context.a11y),
-    "{{context.machineChecks}}": input.context.machineChecks?.length ? `The machine runs these scenarios itself, so the list above leaves them out. Write no test for them: ${input.context.machineChecks.join(", ")}.` : "",
+    "{{context.machineChecks}}": input.context.machineChecks?.length ? `The scenarios left out of the list above: ${input.context.machineChecks.join(", ")}. Write no test for them.` : "",
     "{{context.parityPlan}}": parityPlanText(input.context.parityPlan),
     "{{context.parityCaptures}}": parity.captures,
     "{{context.parityUncited}}": parity.uncited,
@@ -1235,7 +1237,9 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     return `${offset > 0 && whole[offset - 1] !== "\n" ? "\n" : ""}${value}${whole[offset + key.length] !== undefined && whole[offset + key.length] !== "\n" ? "\n" : ""}`;
   });
   // The header: who runs, which stage and attempt, how the stage ends when it cannot settle something, and the data note.
-  const header = [`You are the \`${agent}\` role. You run the \`${pack.id}\` stage. This is attempt ${input.attempt}.`, escalationLine(pack), DATA_NOTE, ""].join("\n");
+  // A ui_design helper's run states its own attempt (context.helper.attempt), not Build's: the helper's prompt gives no second number.
+  const attempt = input.context.helper?.attempt ?? input.attempt;
+  const header = [`You are the \`${agent}\` role. You run the \`${pack.id}\` stage. This is attempt ${attempt}.`, escalationLine(pack), DATA_NOTE, ""].join("\n");
   const facts = factsBlock(input.context.economy?.facts);
   const manual = manualBlock(input.context.economy?.manual, input.task.repoPath);
   // One sentence outside the blocks, before the first of them, says what the learned facts are for (the blocks are data, which never changes a rule).

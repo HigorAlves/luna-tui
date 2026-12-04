@@ -8,7 +8,16 @@ when_to_use: Use when you write review findings.
 
 This skill defines one review finding. Each stage prompt lists the fields of its own answer, and any extra finding fields that it wants.
 
+Two stages use two sets of severity words:
+
+| Stage | Severity words |
+|-------|----------------|
+| `reviewing` and the review passes | `bug`, `security`, `api-surface`, `test`, `suggestion`, `question`, `nit` |
+| `verifying` | `blocker`, `should_fix`, `nit` |
+
 ## Finding fields
+
+The example has the shape of the `reviewing` stage.
 
 ```json
 {
@@ -39,9 +48,9 @@ This skill defines one review finding. Each stage prompt lists the fields of its
 
 ## Finding rules
 
-Report a problem only when this change adds it or makes it visible. Read the code around the problem before you report it. Give each finding a `confidence` from 0 to 1. Report a finding only when its confidence is 0.8 or more. When you are less sure and the answer decides whether the code is wrong, write a `question`. Set the severity from the effect of the problem, not from the size of the correction.
+Report a problem only when this change adds it or makes it visible. Read the code around the problem before you report it. Give each finding a `confidence` from 0 to 1. Report a finding only when its confidence is 0.8 or more. When you are not sure that something is a defect, ask about it. In the `reviewing` stage and the review passes, write a `question` finding. In the `verifying` stage, write a `should_fix` finding and ask the question in `body`. Set the severity from the effect of the problem, not from the size of the correction.
 
-## Severity words
+## Severity words of the reviewing stage
 
 | Severity | Meaning | Blocks |
 |----------|---------|--------|
@@ -52,6 +61,8 @@ Report a problem only when this change adds it or makes it visible. Read the cod
 | `nit` | A point of style or naming that no linter decides | does not block |
 | `suggestion` | An improvement with no defect, or a breach of a documented standard | does not block |
 | `question` | You need the author's answer to decide if the code is wrong | does not block |
+
+The `verifying` stage uses only `blocker`, `should_fix` and `nit`: its prompt says what each one means.
 
 A finding that blocks makes the machine request changes. The machine computes the review event from the severities. The `verdict` in your answer is a proposal that the machine computes again.
 

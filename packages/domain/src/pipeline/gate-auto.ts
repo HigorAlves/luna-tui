@@ -290,6 +290,9 @@ export class NoGateToHoldError extends Error {
   }
 }
 
+/** How much of the machine's suggestion a record line keeps: every suggestion of STOPS fits whole (MD-003 made flaky_tests' longer than the old 160). */
+export const AUTO_LINE_SUGGESTION_MAX = 300;
+
 /** The automatic answers for the ship gate's record: how many, and one line each (what stopped, what the machine did). */
 export function autoAnswerRecord(approvals: ReadonlyArray<{ kind: string; decision: string | null; response: Record<string, unknown> | null; requested: Record<string, unknown>; decidedAt: Date | null }>): { count: number; lines: string[] } | null {
   const answered = approvals.filter((a) => a.kind === "escalated" && a.decision === "approved" && a.response?.by === "machine");
@@ -297,7 +300,7 @@ export function autoAnswerRecord(approvals: ReadonlyArray<{ kind: string; decisi
   const lines = answered.slice(-20).map((a) => {
     const stopped = cleanReason(str(a.requested.reason)) || "a stop";
     const did = str(a.response?.suggestion) || "ran the stage again";
-    return `${a.decidedAt ? `${a.decidedAt.toISOString().slice(0, 16).replace("T", " ")} ` : ""}stopped: ${stopped.slice(0, 160)}; the machine: ${did.slice(0, 160)}`;
+    return `${a.decidedAt ? `${a.decidedAt.toISOString().slice(0, 16).replace("T", " ")} ` : ""}stopped: ${stopped.slice(0, 160)}; the machine: ${did.slice(0, AUTO_LINE_SUGGESTION_MAX)}`;
   });
   return { count: answered.length, lines };
 }

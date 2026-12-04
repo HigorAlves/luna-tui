@@ -78,6 +78,8 @@ export function designRoutes(deps: DesignRoutes) {
     try {
       const result = await deps.runs.run({ pack: "a11y_audit", ...(engine ? { engine } : {}), context: { a11y: { level: settings.a11y.level, target } } }, "board", c.req.raw.signal, { readRepo: repo, qa: { repoPath: repo, target } });
       const answer = A11yAuditAnswer.parse(result.answer);
+      // An audit that escalated (the app did not start, the target did not answer) audited nothing: its empty findings are not a clean report.
+      if (answer.kind === "escalated") return fail(c, 502, "design_failed", `the accessibility auditor could not audit ${target.name}: ${(answer.reason ?? answer.summary).slice(0, 400)}`);
       const mapped = a11yFindings(answer.findings, settings.a11y);
       const report: A11yReport = { kind: "audit", target: target.name, level: settings.a11y.level, mode: settings.a11y.mode, findings: mapped.findings, pages: answer.pages, notes: mapped.notes };
       return c.json(report, 200);

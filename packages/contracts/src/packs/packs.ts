@@ -1415,6 +1415,8 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     // A second opinion on another engine before the verdict: a child run through `delegate`.
     // The migration and infrastructure passes run as subagents when the diff touches such a path.
     helpers: [{ role: "second-opinion", engine: "codex:sol", on: { eve: "claude:opus" } }, { role: "migration-reviewer", engine: "claude:sonnet" }, { role: "iac-reviewer", engine: "claude:sonnet" }],
+    // The finding rule is review-contract's: no finding below confidence 0.8, and a doubt is a should_fix that asks its question (SK-012).
+    // That supersedes BV-035's pick (list every finding, let the machine filter at 0.8): the two accepted findings disagreed, and SK-012 is applied.
     skills: ["review-contract", "caveman-review"],
     access: access(READ_ONLY, {
       agent: true,

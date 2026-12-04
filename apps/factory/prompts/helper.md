@@ -1,6 +1,6 @@
 # Helper: an independent answer for another agent (read-only)
 
-You are `{{agent}}`. The agent of the `{{parent}}` stage asked you for help. You do not see the conversation of that agent. Nobody answers a question: say in your answer what you could not settle.
+You are `{{agent}}`. The agent of the `{{parent}}` stage asked you for help. You do not see the conversation of that agent. Say in your answer what you could not settle.
 
 ## Inputs
 

@@ -405,6 +405,10 @@ async function foldRun(deps: AgentDeps, context: StageContext, pack: PackId, res
   }
 }
 
+/** What the recorder's demo fixture reads (apps/machine/runner-video/tools/fixture.ts): the timeline in the read-only job folder that video.ts
+ *  mounts, and the timing file in the output folder the machine reads it from. The recorder's commands cannot set a variable. */
+const RECORDING_ENV = { LUNA_TIMELINE: "/video-job/timeline.json", LUNA_TIMING: "/out/files/video/timing.json" } as const;
+
 /** The cards whose untrusted run has been said on the task, so it is said once. */
 const untrustedNoted = new Set<string>();
 
@@ -1021,7 +1025,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       ...(extra.mounts ?? []),
     ],
     // The graph's path for the pack, and what the stage container needs to continue the machine's trace.
-    extraEnv: { ...(graphContext && graphDir ? { LUNA_GRAPH: GRAPH_FILE } : {}), ...(context.traceEnv ?? {}), ...(qaCredentialNames.length > 0 ? { LUNA_QA_CREDENTIALS: qaCredentialNames.join(",") } : {}) },
+    extraEnv: { ...(graphContext && graphDir ? { LUNA_GRAPH: GRAPH_FILE } : {}), ...(pack === "recording" ? RECORDING_ENV : {}), ...(context.traceEnv ?? {}), ...(qaCredentialNames.length > 0 ? { LUNA_QA_CREDENTIALS: qaCredentialNames.join(",") } : {}) },
     signal: noProgressMinutes > 0 ? AbortSignal.any([context.signal, stall.signal]) : context.signal,
     // The tab's label names the repo too: five repos' Build tabs read apart.
     onStarted: (name) => {
@@ -1222,8 +1226,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       if (pack === "verifying") return dirty(merged({ ...mapped, outcome: "fail", findings: [], detail: { error: `${who} left uncommitted changes: ${named}`, runFailed: true } }));
       return dirty(merged({ ...mapped, outcome: "fail", detail: { error: `${who} left uncommitted changes: ${named}` } }));
     }
-    // Tests present at the start of the run are locked; implementing has a test_change
-    // escape hatch, verifying has none — it may only ever add a new test file.
+    // A test file on the repository's default branch is locked; implementing has a test_change
+    // escape hatch, verifying has none: it may only add a test file or add test cases.
     const nameStatus = await deps.git.diffNameStatus(workspace.path, inputCommit, "HEAD");
     // Locked are the repo's own tests (on its default branch). A test only a card's branch has was written for that work by the harness
     // (a tests step, an earlier card it builds on): the card may fix it. A README card's git-history test failed CI with the implementer

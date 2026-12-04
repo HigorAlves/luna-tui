@@ -70,6 +70,13 @@ describe("POST /design/audit", () => {
     expect((await noImage.json()).error).toBe("qa_image_missing");
     expect((await appUnderTest({ ...declared, design: { [REPO]: "off" } }).post("/design/audit", { repo: REPO, target: "staging" })).status).toBe(409);
   });
+
+  it("answers 502 with the auditor's reason when the audit escalated, never an empty report that reads as clean", async () => {
+    const h = appUnderTest({ repos: [REPO], qaTargets: { [REPO]: [staging] }, answer: { kind: "escalated", summary: "no app", reason: "the target did not answer", options: [], pages: [], findings: [] } });
+    const res = await h.post("/design/audit", { repo: REPO, target: "staging" });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ error: "design_failed", message: expect.stringContaining("the target did not answer") });
+  });
 });
 
 it("refuses both packs through POST /runs, naming their routes", async () => {

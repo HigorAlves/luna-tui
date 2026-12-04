@@ -133,11 +133,13 @@ describe("allow-roots", () => {
       expect(bash(command, WRITABLE)).toEqual({ allow: false, reason: expect.stringMatching(/expan|substitution/) });
     });
 
-    it("lets a literal $ through in single quotes, and a credential the stage names", () => {
+    it("lets a literal $ through in single quotes", () => {
       expect(bash("echo 'costs $5' '$(id)'", WRITABLE)).toEqual({ allow: true });
-      expect(bash('echo "$QA_PASSWORD"', { ...WRITABLE, expandable: ["QA_PASSWORD"] })).toEqual({ allow: true });
-      expect(bash('echo "${QA_PASSWORD}"', { ...WRITABLE, expandable: ["QA_PASSWORD"] })).toEqual({ allow: true });
-      expect(bash("echo $GH_TOKEN", { ...WRITABLE, expandable: ["QA_PASSWORD"] })).toMatchObject({ allow: false });
+    });
+
+    it("refuses a QA credential too: a stage uses it through qa-fill or process.env, never in a command line", () => {
+      expect(bash('agent-browser fill "#password" "$QA_PASSWORD"', WRITABLE)).toMatchObject({ allow: false, reason: expect.stringMatching(/expan/) });
+      expect(bash('echo "${QA_PASSWORD}"', WRITABLE)).toMatchObject({ allow: false });
     });
   });
 

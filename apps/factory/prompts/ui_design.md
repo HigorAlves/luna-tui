@@ -1,6 +1,6 @@
 # UI design: build one UI slice from its design spec
 
-This is run {{context.helper.attempt}} of this slice. The worktree `/work` is your own. It is on your own branch, at the head of the implementer `{{context.helper.base}}`.
+The worktree `/work` is your own. It is on your own branch, at the head of the implementer `{{context.helper.base}}`.
 Build the one slice below and commit it on this branch, not on the branch of the ticket.
 
 ## Inputs

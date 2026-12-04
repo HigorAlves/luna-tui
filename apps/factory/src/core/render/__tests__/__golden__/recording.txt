@@ -35,7 +35,7 @@ Chapters of that run:
 ### Target
 Target: (none)
 
-A credential on the target line is the name of a variable. Pass it through the environment. Do not write a credential into a file, a log or a caption.
+A credential on the target line is the name of a variable. The machine puts its value in the environment of the run. In the spec, read it from `process.env.<VARIABLE>`. Do not type, print or log the value. Do not write it into a file or a caption.
 
 ### Pacing
 The voice is made at the same time as your recording, so there is no narration yet. Hold each scene for its planned length with `narration.durationFor(scene)`. The machine aligns the recording to the voice later.
@@ -48,7 +48,7 @@ The text of `docs/agents/project-context.md` in this block holds the rules of th
 ## Procedure
 1. Use the `demo-recording` skill. Probe the target with `curl -sf <base URL>`. When the target is `(none)`, start the dev server from the `dev` or `start` script of `package.json`.
 2. Write the demo spec under `e2e/demo/`. Use the fixture as the skill says.
-3. Set two variables for the fixture: `LUNA_TIMELINE=/video-job/timeline.json` and `LUNA_TIMING=/out/files/video/timing.json`. The job folder `/video-job` is read-only. Its `timeline.json` has the scene ids and their planned lengths.
+3. The machine sets the two variables of the fixture: `LUNA_TIMELINE` is `/video-job/timeline.json` and `LUNA_TIMING` is `/out/files/video/timing.json`. The job folder `/video-job` is read-only. Its `timeline.json` has the scene ids and their planned lengths.
 4. Record into `/out/files/video/`. The recording must be `/out/files/video/recording.webm`.
 5. Answer.
 

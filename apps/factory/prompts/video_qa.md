@@ -46,7 +46,7 @@ Also at `/evidence/timeline.json`. The real scene times of the film are in `/evi
 
 ## Answer
 - Answer `{message, verdict, scores, defects, weakestScene, confidence}`.
-- `message`: in two or three sentences, what stopped the film and what you could not see.
+- `message`: in two or three sentences, what stopped the film and what you could not see. No person reads it at the gate.
 - `defects[]`: each has `priority` (`P0`, `P1` or `P2`), `t`, `scene`, `element`, `symptom`, `mechanism` and a `fix` that can be measured.
   - Give `t` in seconds of the finished film.
   - Give `scene` as a scene `id` from the timeline.

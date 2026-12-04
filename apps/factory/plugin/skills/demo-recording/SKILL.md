@@ -13,7 +13,8 @@ Drive the browser with Playwright, slowly, as a person would show the app.
 - The image has Playwright and Chromium. Do not install them.
 - Start the browser with `/usr/local/bin/chromium-qa`.
 - Give Playwright the proxy in `HTTPS_PROXY` as `proxy.server`.
-- Set Playwright's video option to record into `/out/files/video/`. Copy or rename the result to `/out/files/video/recording.webm`.
+- Set Playwright's video option to record into `/out/files/video/`.
+- After `narration.finish(page)`, save the video with `await page.video().saveAs("/out/files/video/recording.webm")`.
 
 ## The fixture
 
@@ -34,4 +35,4 @@ await narration.finish(page);                // closes the page, so the video is
 - There is no narration when you record. `narration.durationFor(scene)` reads the planned length from `/video-job/timeline.json`.
 - The scene ids are the ids of the timeline.
 - `caption(page, text, ms)` puts a caption on the page for `ms`. `cta(page, text, ms)` puts a call to action on the page in the same way.
-- The fixture reads `LUNA_TIMELINE` and `LUNA_TIMING`. The prompt gives their values.
+- The fixture reads `LUNA_TIMELINE` and `LUNA_TIMING`. The machine sets both.

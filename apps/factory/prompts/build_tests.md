@@ -1,6 +1,6 @@
 # Build tests: one failing test for each scenario, before the code
 
-This is attempt {{attempt}}. The worktree is `/work`. It is on the branch `{{task.branch}}`.
+The worktree is `/work`. It is on the branch `{{task.branch}}`.
 Write one failing test for each scenario below, before the production code exists. Report the failure of each test. Do not commit: the machine checks the diff and the reds, and it makes the commit.
 
 ## Inputs

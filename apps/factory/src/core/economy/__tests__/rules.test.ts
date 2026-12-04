@@ -131,7 +131,7 @@ describe("redirectText", () => {
   it("fills the template with the counts of the segment", () => {
     const s = segment(20, STUCK_SIGNS);
     expect(redirectText(s)).toBe(
-      "Process check (automated): you made 4 edits in 1 file(s) (most in `a.ts`) and ran 0 check(s). The same failure came back 4 time(s). Change your approach: read the failing test again, and test a different cause before you edit. If your prompt tells you to stop in this case, stop as it says.",
+      "Process check (automated): you made 4 edits in 1 file(s) (most in `a.ts`) and ran 0 check(s). The same failure came back 4 time(s). Change your approach: read the failing test again, and test a different cause before you edit. If your role or your prompt tells you to stop in this case, stop as it says.",
     );
   });
 

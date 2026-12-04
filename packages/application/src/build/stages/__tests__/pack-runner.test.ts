@@ -1988,6 +1988,14 @@ describe("scoped secrets and the agent stages", () => {
     expect(seen?.secrets).toBeUndefined();
   });
 
+  it("tells the recorder's fixture where the timeline is and where to write timing.json, and no other pack", async () => {
+    const d: AgentDeps = deps(fakeSandbox(output()));
+    await runAgent(d, context("evidence"), "recording");
+    expect(seen?.extraEnv).toMatchObject({ LUNA_TIMELINE: "/video-job/timeline.json", LUNA_TIMING: "/out/files/video/timing.json" });
+    await runAgent(d, context("e2e"), "e2e");
+    expect(seen?.extraEnv?.LUNA_TIMING).toBeUndefined();
+  });
+
   it("ends the stage as env_broken at step secrets, naming the secret and the folder and no value, and starts no container", async () => {
     withTarget();
     let started = false;

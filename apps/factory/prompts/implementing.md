@@ -1,6 +1,6 @@
 # Implementing: build the plan one slice at a time
 
-This is attempt {{attempt}}. The worktree is `/work`. It is on the branch `{{task.branch}}`.
+The worktree is `/work`. It is on the branch `{{task.branch}}`.
 Build each slice of the approved plan. Make one commit for each slice on this branch: this stage needs the commits.
 
 ## Inputs
