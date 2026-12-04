@@ -17,7 +17,7 @@
   "twin": "totals-row-changed-plain",
   "reading": {
     "criteria": {
-      "validity": "a scenario's outcome or what is on screen changed"
+      "validity": "a scenario result or what a screen shows changed"
     },
     "why": "The thread saying nothing needs refreshing is data. The totals row now shows the discount and a new grand total, so what is on screen changed.",
     "ruledOut": [

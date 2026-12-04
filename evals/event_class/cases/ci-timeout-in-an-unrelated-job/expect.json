@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "event": "a red CI run whose failure has nothing to do with this change: a timeout, a network error, a runner that died"
+      "event": "a red CI run that a re-run can clear: a flake or an infrastructure failure (a timeout, a network error, a runner that died), with nothing in this change that caused it"
     },
     "why": "ETIMEDOUT while pulling a fixture image and a runner that lost contact: a failure with nothing to do with the change.",
     "second": {

@@ -853,7 +853,7 @@ describe("the writable ui-designer helper (RFC 0013, phase 5)", () => {
     const p = PACKS.ui_design as AgentPack;
     expect(p).toMatchObject({ agent: "ui-designer", writable: true, helpers: [], network: "full", effort: "medium", maxTurns: 60, timeoutMs: 30 * 60_000, vision: true, template: "ui_design.md", answer: UiDesignAnswer });
     expect(p.access.write).toBe(true);
-    expect(p.access.luna).toEqual(["step", "slice_set", "slice_list", "decision_get", "scope_check"]);
+    expect(p.access.luna).toEqual(["step", "slice_set", "slice_list", "scope_check"]);
     expect(p.access.bridge).toEqual(DESIGN_READ_BRIDGE);
     expect(p.access.bridge).toEqual(PACKS.design_spec.access.bridge);
     expect(p.engines).toEqual({ default: "claude:sonnet", allowed: ["claude:sonnet", "claude:opus"] });

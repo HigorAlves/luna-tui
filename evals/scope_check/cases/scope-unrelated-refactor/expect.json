@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "unrelated_refactors": "Is every change in service of the plan: no renames, reformatting, moves or clean-ups of code the plan's steps do not touch? Read the summary and the changed files; a change that only tidies code beside the work is a no."
+      "unrelated_refactors": "Does every change serve the plan? Read the summary and the changed files. Answer yes when the change has no unrelated refactor. Answer no when it renames, reformats, moves or cleans code that the plan's steps do not touch."
     },
     "why": "The summary admits renaming formatPrice and reflowing totals.ts, which the export does not use: a clean-up beside the work.",
     "second": {

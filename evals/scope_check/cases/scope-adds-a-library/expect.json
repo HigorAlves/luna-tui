@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "no_new_dependency": "Does the change add no dependency, or only ones the plan or a declared reason calls for? The new dependencies are listed."
+      "no_new_dependency": "Does the change add no dependency, or only ones the plan or a declared reason calls for? The state lists the new dependencies."
     },
     "why": "The change adds left-pad-csv, which the plan does not call for and no declared reason justifies.",
     "second": {

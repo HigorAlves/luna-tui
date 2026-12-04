@@ -56,3 +56,33 @@ describe("access", () => {
     expect(NO_ACCESS.bridge).toEqual([]);
   });
 });
+
+describe("pack grants that the text uses (SK-007, BV-081, PQ-040, PL-077, SK-072)", () => {
+  it("turns skills off for the four packs that load none", async () => {
+    const { PACKS } = await import("../packs.ts");
+    for (const id of ["council_security", "council_second", "design_spec", "design_parity"] as const) {
+      const pack = PACKS[id];
+      expect(pack.kind === "agent" && pack.access.skills, id).toBe(false);
+    }
+  });
+  it("gives addressing only the step tool, and no ledger", async () => {
+    const { PACKS } = await import("../packs.ts");
+    expect(PACKS.addressing.kind === "agent" && PACKS.addressing.access.luna).toEqual(["step"]);
+  });
+  it("drops decision_get where the prompt prints no decisions, slice_list from reviewing_memory, and web and gh from the test designers", async () => {
+    const { PACKS } = await import("../packs.ts");
+    const luna = (id: keyof typeof PACKS) => { const p = PACKS[id]; return p.kind === "agent" ? p.access.luna : []; };
+    expect(luna("build_tests")).not.toContain("decision_get");
+    expect(luna("ui_design")).not.toContain("decision_get");
+    expect(luna("reviewing_memory")).not.toContain("slice_list");
+    for (const id of ["test_design", "test_design_fast"] as const) {
+      const p = PACKS[id];
+      expect(p.kind === "agent" && p.access.web, id).toBe(false);
+      expect(p.kind === "agent" && p.access.commands, id).not.toContain("gh issue view");
+    }
+  });
+  it("loads no code-discovery for ticket_chat, which has no graph", async () => {
+    const { PACKS } = await import("../packs.ts");
+    expect(PACKS.ticket_chat.kind === "agent" && PACKS.ticket_chat.skills).not.toContain("code-discovery");
+  });
+});

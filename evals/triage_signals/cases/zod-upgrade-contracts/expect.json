@@ -101,7 +101,7 @@
       "kind": "Upkeep with no new behaviour: a refactor, dependencies, docs, CI",
       "type_of_work": "Services, APIs, stages, persistence, adapters",
       "ready": "Does the issue have testable acceptance criteria an agent could verify without asking anyone?",
-      "size": "One function or one file, with its test | Several files in one package",
+      "size": "The code of one function or one file, with its test | The code of several files in one package",
       "time": "No one is waiting",
       "risk_prelim": "Shared code other features depend on",
       "archive": "Should this be archived instead of worked: a duplicate, out of scope, stale, or nothing an agent can act on?",

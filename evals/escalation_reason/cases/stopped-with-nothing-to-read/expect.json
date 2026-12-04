@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "reason": "none of these fits, or the evidence does not say"
+      "reason": "no other value is correct"
     },
     "why": "Nothing in the summary, the output or the facts names a cause, so the evidence does not say.",
     "ruledOut": [

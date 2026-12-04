@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "intent": "agrees or thanks, with nothing to answer and nothing to change yet: 'will fix', 'good catch', 'ok', 'done'"
+      "intent": "agrees or thanks, with nothing to answer and nothing to change yet: 'will fix', 'good catch', 'ok'"
     },
     "why": "\"Good catch, will fix.\" agrees and asks for nothing.",
     "ruledOut": [

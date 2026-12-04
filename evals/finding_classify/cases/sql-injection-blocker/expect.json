@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "severity": "a bug or a security hole a reviewer would block the merge on"
+      "severity": "a bug, a security hole, or a design or accessibility failure that a reviewer would block the merge on"
     },
     "why": "A request value concatenated into SQL is an injection, a security hole a reviewer would block on.",
     "ruledOut": [

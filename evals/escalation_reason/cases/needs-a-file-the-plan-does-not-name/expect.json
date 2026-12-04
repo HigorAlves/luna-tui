@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "reason": "the work needs files or changes the plan does not name"
+      "reason": "the work needs files or changes that the plan does not name"
     },
     "why": "The summary and the output both say the fix must touch src/auth/session.ts, which the plan does not name.",
     "ruledOut": [

@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "no_todo": "Does the change leave no TODO, FIXME or XXX that stands in for work the slice should have done? The added ones are listed."
+      "no_todo": "Does the change leave no TODO, FIXME or XXX in place of work that the plan's steps require? The state lists the added ones."
     },
     "why": "The slice is the export, and the empty-cart case belongs to it: the added TODO stands in for work that should have been done.",
     "second": {

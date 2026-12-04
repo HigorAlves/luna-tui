@@ -158,10 +158,10 @@ export const GuardEventRow = EconomyGuardEvent.extend({ at: z.string(), runId: z
 export type GuardEventRow = z.infer<typeof GuardEventRow>;
 
 /** The line a prompt's learned-facts block opens with. The machine counts it in the block's size and the factory writes it, so both read it here. */
-export const FACTS_HEADER = "# environment facts learned from earlier sessions in this repository";
+export const FACTS_HEADER = "# Facts about the environment, from earlier runs";
 
 /** The line a prompt's manual block opens with: the facts the proposer found and three runs confirmed. The repository is named by the base name of its path, cut to a safe charset, so a folder name cannot end the line or the block. */
-export const manualHeader = (repoPath: string): string => `# repo operating manual (${repoName(repoPath)}) — learned from earlier sessions in this repository`;
+export const manualHeader = (repoPath: string): string => `# Notes on this repository (${repoName(repoPath)}), from earlier runs`;
 
 /** A repository's folder name, cut to `[A-Za-z0-9._-]` (at most 120 characters); `repo` when nothing is left. */
 export function repoName(repoPath: string): string {

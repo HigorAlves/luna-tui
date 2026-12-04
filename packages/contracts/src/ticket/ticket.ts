@@ -44,7 +44,7 @@ export const CanonicalTicket = z.object({
     duplicates: z.array(z.string().max(200)).max(TICKET_CAPS.links),
     epic: z.string().max(200).nullable(),
   }),
-  comments: z.array(z.object({ author: name, text: z.string().max(TICKET_CAPS.commentText), at: z.string().max(60).nullable() })).max(TICKET_CAPS.comments),
+  comments: z.array(z.object({ author: name, text: z.string().max(TICKET_CAPS.commentText), at: z.string().max(60).nullable(), byMachine: z.boolean().optional() })).max(TICKET_CAPS.comments),
   /** References only: a name and where the tool keeps it. Never opened by the machine. */
   attachments: z.array(z.object({ name: name, url: z.string().max(500) })).max(TICKET_CAPS.attachments),
   sprint: name.nullable(),

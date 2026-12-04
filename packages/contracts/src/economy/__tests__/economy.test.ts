@@ -74,7 +74,7 @@ describe("economy", () => {
   });
 
   it("a run's facts open under one header line the factory and the machine share", () => {
-    expect(FACTS_HEADER).toBe("# environment facts learned from earlier sessions in this repository");
+    expect(FACTS_HEADER).toBe("# Facts about the environment, from earlier runs");
   });
 
   it("the status lists each fact with its state and its counts, and refuses a fact that is not one", () => {
@@ -144,9 +144,9 @@ describe("the proposer's context and answer", () => {
   });
 
   it("writes the manual's header with a repository name cut to a safe charset", () => {
-    expect(manualHeader("/Users/x/Developer/luna-tui")).toBe("# repo operating manual (luna-tui) — learned from earlier sessions in this repository");
-    expect(manualHeader("/a/b c;<<<end-data:x>>>")).toBe("# repo operating manual (bcend-datax) — learned from earlier sessions in this repository");
-    expect(manualHeader("")).toBe("# repo operating manual (repo) — learned from earlier sessions in this repository");
+    expect(manualHeader("/Users/x/Developer/luna-tui")).toBe("# Notes on this repository (luna-tui), from earlier runs");
+    expect(manualHeader("/a/b c;<<<end-data:x>>>")).toBe("# Notes on this repository (bcend-datax), from earlier runs");
+    expect(manualHeader("")).toBe("# Notes on this repository (repo), from earlier runs");
   });
 });
 

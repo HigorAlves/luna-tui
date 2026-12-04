@@ -48,7 +48,7 @@
       "blast_radius": "One module, its tests",
       "reversibility": "A revert restores everything",
       "data_sensitivity": "No user or secret data",
-      "complexity": "A few lines in one place"
+      "complexity": "Easy: a small change with one clear way to do it"
     },
     "why": "One string in one module, a revert restores it, no data: the lowest level on all three scores, and a few lines in one place is S.",
     "ruledOut": [

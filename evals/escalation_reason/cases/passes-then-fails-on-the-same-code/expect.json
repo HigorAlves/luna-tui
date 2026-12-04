@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "reason": "a test fails and passes on its own, with no change to the code it covers"
+      "reason": "a test fails and passes with no change to the code"
     },
     "why": "The same test passed and failed on the same commit: it flips with no change to the code it covers.",
     "ruledOut": [
