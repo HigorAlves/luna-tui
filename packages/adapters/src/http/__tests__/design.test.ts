@@ -59,7 +59,7 @@ describe("POST /design/audit", () => {
     const h = appUnderTest({ repos: [REPO], qaTargets: { [REPO]: [staging] }, answer: { summary: "s", pages: [], findings: [judgedTrap] } });
     const res = await h.post("/design/audit", { repo: REPO, target: "staging" });
     expect(await res.json()).toMatchObject({ kind: "audit", target: "staging", level: "AA", mode: "gate", findings: [expect.objectContaining({ severity: "blocker", category: "accessibility" })] });
-    expect(h.runs.run).toHaveBeenCalledWith({ pack: "a11y_audit", context: { a11y: { level: "AA" } } }, "board", expect.anything(), { readRepo: REPO, qa: { repoPath: REPO, target: staging } });
+    expect(h.runs.run).toHaveBeenCalledWith({ pack: "a11y_audit", context: { a11y: { level: "AA", target: staging } } }, "board", expect.anything(), { readRepo: REPO, qa: { repoPath: REPO, target: staging } });
   });
 
   it("refuses a target the repo does not declare, a missing QA image, and a repo with design off", async () => {

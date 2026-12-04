@@ -48,7 +48,7 @@ export type ShipDecisionPack = "event_class" | "comment_intent" | "fix_scope" | 
 export type ShipDecide = (pack: ShipDecisionPack, ship: ShipContext, repoPath: string | null) => Promise<Record<string, unknown>>;
 export type LoopPack = "pr_reply" | "addressing" | "verifying" | "ci_watch";
 /** What a sub-run is handed: the ship context for pr_reply; for the others the extra the pack reads. */
-export type LoopExtra = ShipContext | { threads?: ThreadsContext; baseCommit?: string; ci?: CiContext; /** false: no install before the run (`AgentExtra.install`). */ install?: false };
+export type LoopExtra = ShipContext | { threads?: ThreadsContext; baseCommit?: string; /** verifying in a fix round: the run checks only this fix. */ fixDelta?: { base: string; request: string }; ci?: CiContext; /** false: no install before the run (`AgentExtra.install`). */ install?: false };
 
 /** What the review loop needs beyond the monitor's own: the decisions, the packs and the project's checks. */
 export interface ReviewLoop {
@@ -443,7 +443,7 @@ export async function fixRound(deps: FixDeps, context: StageContext, input: FixI
   }
   let reviewedFindings: unknown[] | undefined;
   if (input.scope === "re_verify_partial") {
-    const reviewed = await deps.loop.runPack("verifying", subContext(ctxWork, `verify-${input.label}`), { baseCommit: before });
+    const reviewed = await deps.loop.runPack("verifying", subContext(ctxWork, `verify-${input.label}`), { baseCommit: before, fixDelta: { base: before, request: input.threadSummary.slice(0, 500) } });
     if (reviewed.outcome !== "pass") {
       return stop(escalated(`the review of the fix found a problem: ${reasonOf(reviewed)}`, "other", { findings: (reviewed.detail?.findings as Finding[] | undefined) ?? reviewed.findings ?? [] }));
     }

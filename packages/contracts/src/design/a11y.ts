@@ -38,8 +38,12 @@ export const A11yFinding = z
   .refine((f) => (f.source === "axe" ? f.rule !== null && f.impact !== null : f.rule === null && f.impact === null), { message: "an axe finding names its rule and impact; a judged one names neither" });
 export type A11yFinding = z.infer<typeof A11yFinding>;
 
-/** What the machine hands the audit: the WCAG 2.2 level the repo audits at. */
-export const A11yContext = z.object({ level: z.enum(["AA", "AAA"]) });
+/** What the machine hands the audit: the WCAG 2.2 level the repo audits at, and on demand the QA target it audits (the same shape as `QaTarget`;
+ *  stage.ts imports this file, so the target is declared here). The input moves the target to `context.qaTargets`. */
+export const A11yContext = z.object({
+  level: z.enum(["AA", "AAA"]),
+  target: z.object({ name: z.string(), baseUrl: z.string(), credential: z.string().nullable().optional(), reentrant: z.boolean().optional() }).optional(),
+});
 export type A11yContext = z.infer<typeof A11yContext>;
 
 export const A11yAuditAnswer = z.object({

@@ -228,6 +228,8 @@ export interface AgentExtra {
   video?: VideoContext | null;
   /** verifying after a shipped PR's fix: the commit to diff against, over the branch's fork point (only the delta is reviewed). */
   baseCommit?: string;
+  /** verifying in a fix round on a shipped PR: the fix's base and what the review asked (`context.fixDelta`). */
+  fixDelta?: { base: string; request: string };
   /** pr_reply: the thread and the pack, built by the host; a reviewer's text only ever rides here. */
   ship?: ShipContext;
   /** reviewing_memory: the learned facts the retro may promote. */
@@ -587,6 +589,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     approvals: context.approvals,
     priorFindings: pack === "implementing" ? (context.priorFindings ?? []) : [],
     baseCommit,
+    ...(extra.fixDelta ? { fixDelta: extra.fixDelta } : {}),
     ...(testsCommit ? { testsCommit } : {}),
     ...(context.unlockedTests?.length ? { unlockedTests: context.unlockedTests } : {}),
     graph: graphContext,
@@ -1201,6 +1204,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     if (left.length > 0) {
       const who = pack === "implementing" ? "implementer" : "verifying";
       const named = left.slice(0, 10).join(", ") + (left.length > 10 ? `, and ${left.length - 10} more` : "");
+      // Verifying's own leftover is no finding for Build to fix: the run failed, and verifying runs again (the unanswered path), as for a run that errored.
+      if (pack === "verifying") return dirty(merged({ ...mapped, outcome: "fail", findings: [], detail: { error: `${who} left uncommitted changes: ${named}`, runFailed: true } }));
       return dirty(merged({ ...mapped, outcome: "fail", detail: { error: `${who} left uncommitted changes: ${named}` } }));
     }
     // Tests present at the start of the run are locked; implementing has a test_change
@@ -1254,6 +1259,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
       // Undo the commit itself, so the next attempt does not start from it.
       await deps.git.resetWorktree(workspace.path, inputCommit);
       const hint = pack === "implementing" ? " without a test_change request" : "";
+      // Verifying changed a locked test: its own fault, not the change's. It runs again (the unanswered path); Build is not sent a finding.
+      if (pack === "verifying") return merged({ ...mapped, outcome: "fail", findings: [], detail: { error: replayError ?? `modified existing test file(s): ${locked.join(", ")}`, lockedFiles: locked, runFailed: true } });
       return merged({
         ...mapped,
         outcome: "fail",
@@ -1270,8 +1277,8 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           body:
             replayError ??
             (pack === "implementing"
-              ? "Tests present at the start of the run are locked; answer kind test_change instead of editing them."
-              : "Tests present at the start of the run are locked; add a new test file instead of editing this one."),
+              ? "A test file that exists on the repository's default branch is locked; answer kind test_change instead of editing it."
+              : "A test file that exists on the repository's default branch is locked; add a new test file instead of editing this one."),
           suggestion_code: null,
           confidence: 1,
         })),

@@ -52,7 +52,7 @@ export interface VideoPipelineDeps {
 export interface VideoInput {
   scenarios: TestCase[];
   record: TriageRecord | null;
-  pack: { summary: string; howToVerify: string; risk: VideoContext["pack"]["risk"] };
+  pack: { summary: string; howToVerify: string; risk: VideoContext["pack"]["risk"]; commitSha?: string };
   /** The browser run's packet dir (`files/qa`): steps.jsonl and the manifest's chapters. */
   e2eDir: string | undefined;
   target: QaTarget | null;

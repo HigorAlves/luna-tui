@@ -722,6 +722,10 @@ const videoText = (video: StageInput["context"]["video"]) => ({
   report: jsonText(video?.report),
   transcript: txt(video?.transcript),
   sheets: bullets(video?.sheets),
+  // What the Evidence Pack will say, from the facts the machine assembled before the film: task.evidence is empty on a first film.
+  pack: video?.pack
+    ? [`Summary: ${video.pack.summary}`, `How to verify: ${video.pack.howToVerify}`, `Risk: ${video.pack.risk ?? "unknown"}`, `Commit: ${video.pack.commitSha ? video.pack.commitSha.slice(0, 7) : "unknown"}`].join("\n")
+    : NONE,
   fixCards: bullets(
     (video?.fixCards ?? []).map((c) => {
       const where = [c.t != null ? `t=${c.t}` : "", c.scene ? `scene=${c.scene}` : "", c.element ? `el=${c.element}` : ""].filter(Boolean).join(" ");
@@ -825,13 +829,16 @@ function graphText(graph: StageInput["context"]["graph"]): string {
 
 /** Said to the implementer when every file the approved plan touches is documentation (the machine reads it off the plan's files). */
 const DOCS_ONLY_BUILD =
-  "This plan changes only documentation. Write no test and no test file. For each slice: change the files, commit, then set the slice `committed`. Do not set a slice `red`. Run a command only when a scenario names it, and run only that command. If a scenario names a suite for the whole package or the whole repository, do not run it: the verifying stage judges that scenario against the machine's own checks. If this branch added a test file that only checks the text, delete that file. The locked-tests rule does not apply to it.";
+  "This plan changes only documentation. Write no test and no test file. For each slice: change the files, commit, then set the slice `committed`. Do not set a slice `red`. Run a command only when a scenario names it, and run only that command. If a scenario names a suite for the whole package or the whole repository, do not run it: the verifying stage judges that scenario against the machine's own checks. If this branch added a test file that only checks the text, delete that file: this is the one case where you delete a test file. The locked-tests rule does not apply to it.";
 /** Said to the implementer of a PR task, which has no plan (FB-004: a test change has no re-plan to go to; FB-005: a resumed run's ledger already holds slices). */
 const PR_FALLBACK =
   "This ticket has no plan: it is a PR task that fixes CI or a review thread. The ticket and the prior findings are the plan. Stay on the current branch: it is the PR's own. If the ledger is empty, call `slice_init` with one slice for each prior finding, in order. If the ledger already has slices, call `slice_list` and fix each prior finding in a new commit. Do not call `slice_init` then. A test change cannot go to a re-plan, because there is no plan. If a locked test must change, answer kind \"escalated\". Name the test and the cause in `reason`.";
 /** Said to the verifier when every file the approved plan touches is documentation. */
 const DOCS_ONLY_VERIFY =
   "This change is only documentation. Write no test. Check each scenario by reading the files and the diff. Run a command only when the scenario names it, and run only that command. Do not run a suite for the whole package or the whole repository.";
+/** Said to verifying in a fix round on a shipped PR: only the fix is checked, and the run commits nothing. */
+const fixDeltaText = (base: string): string =>
+  `\nThis run checks one fix on a shipped pull request, not the whole change. The fix is \`git diff ${base}..HEAD\`. Check that the fix does what the review asked: the request is below. Check that the fix breaks no criterion. Do not fail a criterion that the fix does not touch. In this run, add no test, write no file and do not commit: a commit stops the push of the fix.`;
 /** Said to the test designer when every file the plan touches is documentation. */
 const DOCS_ONLY_SCENARIOS =
   "This plan touches only documentation (the machine read it off the plan's files). Every scenario is a check a reviewer makes by reading the files or the diff, or the repo's existing command that already covers them: never a new test or test file, and never a command the repo does not have.";
@@ -983,6 +990,9 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.helper.base}}": helper.base,
     "{{context.helper.conflict}}": helper.conflict,
     "{{context.docsOnly}}": input.context.docsOnly ? (pack.id === "verifying" ? DOCS_ONLY_VERIFY : DOCS_ONLY_BUILD) : "",
+    // A fix round on a shipped PR: the run checks that one fix, and its own commits would stop the push.
+    "{{context.fixDelta}}": input.context.fixDelta ? fixDeltaText(input.context.fixDelta.base) : "",
+    "{{context.fixDelta.request}}": input.context.fixDelta?.request ?? "",
     "{{context.plan.docsOnly}}": input.context.plan?.docsOnly ? DOCS_ONLY_SCENARIOS : "",
     // The machine's own words around a hex sha it checked; the files are the writer's, so they go in as data.
     "{{context.testsCommit}}": input.context.testsCommit
@@ -1025,6 +1035,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.video.transcript}}": video.transcript,
     "{{context.video.sheets}}": video.sheets,
     "{{context.video.fixCards}}": video.fixCards,
+    "{{context.video.pack}}": video.pack,
     "{{task.evidence}}": evidenceText(input.task.evidence),
     "{{context.slack.me}}": slack.me,
     "{{context.slack.watches}}": slack.watches,

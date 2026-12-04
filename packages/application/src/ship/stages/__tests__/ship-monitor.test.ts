@@ -1215,7 +1215,7 @@ describe("the review loop: fixes", () => {
     const { run } = review(world);
     await run();
     const verifying = world.runPack.mock.calls.find((c) => c[0] === "verifying");
-    expect(verifying![2]).toEqual({ baseCommit: HEAD });
+    expect(verifying![2]).toEqual({ baseCommit: HEAD, fixDelta: { base: HEAD, request: expect.any(String) } });
   });
 
   it("resets and asks a person when the checks fail after the fix: nothing is pushed or posted", async () => {

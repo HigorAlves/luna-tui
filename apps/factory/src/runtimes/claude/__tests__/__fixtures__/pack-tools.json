@@ -572,7 +572,9 @@
       "Bash(agent-browser:*)",
       "Bash(npx agent-browser:*)",
       "Bash(command -v:*)",
-      "Bash(ffmpeg:*)"
+      "Bash(ffmpeg:*)",
+      "Bash(qa-fill:*)",
+      "Bash(qa-capture:*)"
     ],
     "tools": [
       "Read",
@@ -628,7 +630,8 @@
       "Bash(agent-browser:*)",
       "Bash(npx agent-browser:*)",
       "Bash(command -v:*)",
-      "Bash(qa-axe:*)"
+      "Bash(qa-axe:*)",
+      "Bash(qa-fill:*)"
     ],
     "tools": [
       "Read",

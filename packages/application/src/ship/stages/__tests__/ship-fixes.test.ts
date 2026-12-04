@@ -179,7 +179,7 @@ describe("a fix round on the shipped PR", () => {
     const good = setup();
     expect((await fixRound(good.deps, good.context, good.input({ scope: "re_verify_partial" }))).ok).toBe(true);
     const verify = good.runPack.mock.calls.find((c) => c[0] === "verifying")!;
-    expect(verify[2]).toEqual({ baseCommit: B });
+    expect(verify[2]).toEqual({ baseCommit: B, fixDelta: { base: B, request: expect.any(String) } });
     expect(verify[1].runId).toBe("run1-verify-1");
 
     const bad = setup({ verifying: { outcome: "fail", detail: { summary: "a bug in the rename" } } });

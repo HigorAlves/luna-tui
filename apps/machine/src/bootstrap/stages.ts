@@ -460,8 +460,8 @@ export async function buildRealStages(
     },
     runPack: (pack, subContext, extra) => {
       if (pack === "pr_reply") return runAgent(deps, subContext, "pr_reply", { ship: extra as ShipContext });
-      const more = extra as { threads?: AgentExtra["threads"]; baseCommit?: string; ci?: AgentExtra["ci"]; install?: false };
-      return runAgent(deps, subContext, pack, { ...(more.threads ? { threads: more.threads } : {}), ...(more.baseCommit ? { baseCommit: more.baseCommit } : {}), ...(more.ci ? { ci: more.ci } : {}), ...(more.install === false ? { install: false as const } : {}) });
+      const more = extra as { threads?: AgentExtra["threads"]; baseCommit?: string; fixDelta?: AgentExtra["fixDelta"]; ci?: AgentExtra["ci"]; install?: false };
+      return runAgent(deps, subContext, pack, { ...(more.threads ? { threads: more.threads } : {}), ...(more.baseCommit ? { baseCommit: more.baseCommit } : {}), ...(more.fixDelta ? { fixDelta: more.fixDelta } : {}), ...(more.ci ? { ci: more.ci } : {}), ...(more.install === false ? { install: false as const } : {}) });
     },
     checks: deltaChecks,
     // Before the machine resolves a thread it answered: a confident yes on the code, read at call time (the decisions bind late); anything else leaves it open.

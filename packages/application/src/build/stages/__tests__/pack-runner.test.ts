@@ -1050,6 +1050,9 @@ describe("agent stages through packs", () => {
       const result = await runAgent(d, context("verifying"), "verifying");
       expect(result.outcome).toBe("fail");
       expect(result.detail?.lockedFiles).toEqual(["test/cart.test.js"]);
+      // Verifying's own fault: the run failed (it runs again), and Build is sent no finding to fix.
+      expect(result.detail?.runFailed).toBe(true);
+      expect(result.findings ?? []).toEqual([]);
     });
 
     it("verifying can add a new test and commit cleanly", async () => {
@@ -1143,7 +1146,8 @@ describe("agent stages through packs", () => {
     const d = deps(fakeSandbox(output(), (r) => writeFileSync(join(r.worktree, "junk.txt"), "x")));
     const result = await runAgent(d, context("verifying"), "verifying");
     expect(result.outcome).toBe("fail");
-    expect(result.detail).toMatchObject({ error: "verifying left uncommitted changes: ?? junk.txt" });
+    expect(result.detail).toMatchObject({ error: "verifying left uncommitted changes: ?? junk.txt", runFailed: true });
+    expect(result.findings ?? []).toEqual([]);
     expect(existsSync(join(seen!.worktree, "junk.txt"))).toBe(false);
   });
 
