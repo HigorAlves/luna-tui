@@ -22,7 +22,7 @@ You are `setup-planner`, attempt 1. The repository checkout is mounted read-only
 A `sent_back` decision above carries the note the person wrote on your last proposal: treat it as binding and change the proposal accordingly.
 
 ## Code graph
-Code graph: (none: use Glob, Grep and Read)
+Code graph: (none: search the files)
 
 When it is fresh, follow the `code-discovery` skill: query it with `graphify <verb> … --graph <the path above>` before grepping.
 

@@ -46,7 +46,7 @@ You review before the suite runs: the machine runs the repo's checks and measure
 The machine runs these after your review, on the whole tree, each in a clean copy; a new test you add runs through the same line. A criterion one of them satisfies is theirs to prove (see the Rules).
 
 ## The scenario tests
-This card has no tests commit of the machine's: every file the branch changed is the change's.
+This ticket has no tests commit of the machine's: every file that the branch changed is part of the change.
 
 
 

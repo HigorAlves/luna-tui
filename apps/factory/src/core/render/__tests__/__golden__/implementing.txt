@@ -41,7 +41,7 @@ Slices (in order; seed the ledger from these):
 
 
 
-No plan (a PR task fixing CI or a review thread): the ticket and the prior findings are the plan. Seed the ledger with one slice per prior finding, in order, and stay on the current branch, which is the PR's own.
+This ticket has no plan: it is a PR task that fixes CI or a review thread. The ticket and the prior findings are the plan. Stay on the current branch: it is the PR's own. If the ledger is empty, call `slice_init` with one slice for each prior finding, in order. If the ledger already has slices, call `slice_list` and fix each prior finding in a new commit. Do not call `slice_init` then. A test change cannot go to a re-plan, because there is no plan. If a locked test must change, answer kind "escalated". Name the test and the cause in `reason`.
 
 ## Decisions so far
 (none)
@@ -53,7 +53,7 @@ Scenarios test_design named, as a guide (verifying proves these, not you):
 (none)
 
 ## Code graph
-Code graph: (none: use Glob, Grep and Read)
+Code graph: (none: search the files)
 
 When it is fresh, follow the `code-discovery` skill: query it with `graphify <verb> … --graph <the path above>` before grepping.
 

@@ -23,7 +23,7 @@ Branch: task/t1-fix
 The machine matched the goal's words against the graph's labels and paths. Confirm it, drop what does not belong, add what it missed, and give every file a role. If it says none, search the graph yourself.
 
 ## Code graph
-Code graph: (none: use Glob, Grep and Read)
+Code graph: (none: search the files)
 
 Follow the `code-discovery` skill: query it with `graphify <verb> … --graph <the path above>` before grepping.
 

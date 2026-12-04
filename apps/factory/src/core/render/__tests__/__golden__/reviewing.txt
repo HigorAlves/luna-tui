@@ -19,7 +19,7 @@ Fix the bug
 (none)
 
 ## Code graph
-Code graph: (none: use Glob, Grep and Read)
+Code graph: (none: search the files)
 
 When it names a graph, use it for the blast radius of the change (step 2 below), per the `code-discovery` skill: `graphify affected "<symbol>" --depth 2 --graph <the path above>` for each changed symbol, then read the callers the diff did not touch. With no graph, `Grep`.
 

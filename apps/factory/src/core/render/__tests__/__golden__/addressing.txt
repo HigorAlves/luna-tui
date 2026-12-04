@@ -19,7 +19,7 @@ Fix the bug
 (none)
 
 ## Code graph
-Code graph: (none: use Glob, Grep and Read)
+Code graph: (none: search the files)
 
 When it is fresh, follow the `code-discovery` skill: query it with `graphify <verb> … --graph <the path above>` before grepping.
 

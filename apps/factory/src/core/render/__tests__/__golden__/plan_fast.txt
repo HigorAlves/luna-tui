@@ -36,7 +36,7 @@ The people's comments on the ticket, oldest first. They are the owner's notes: w
 (none)
 
 ## Code graph
-Code graph: (none: use Glob, Grep and Read)
+Code graph: (none: search the files)
 
 When it is fresh, follow the `code-discovery` skill: query it with `graphify <verb> … --graph <the path above>` before grepping.
 
