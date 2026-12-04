@@ -1,36 +1,55 @@
-# CODE MAP — place the goal in the code (read-only)
+# Code map: place the goal in the code
 
-You are `{{agent}}`, attempt {{attempt}}. The worktree is `/work`. The plan stage is about to start; map where this ticket's goal lives so the planner and the plan check work inside it.
+Map where the goal of this ticket lives in the code, so that the planner and the plan check work inside that part. The plan stage starts after you. The worktree is `/work`.
 
-## Ticket
+## Inputs
+
+### Ticket
 Title: {{task.title}}
 Branch: {{task.branch}}
 
 {{task.description}}
 
-## Record
-{{task.record}}
-
-## Ticket criteria
+Ticket criteria:
 {{task.criteria}}
 
-## The machine's shortlist
+### Record
+{{task.record}}
+
+### The machine's shortlist
 {{context.plan.shortlist}}
 
-The machine matched the goal's words against the graph's labels and paths. Confirm it, drop what does not belong, add what it missed, and give every file a role. If it says none, search the graph yourself.
+The machine matched the words of the goal against the labels and paths of the graph. Confirm the shortlist, drop what does not belong and add what it missed. If the shortlist is `(none)`, search the graph yourself.
 
-## Code graph
+### Code graph
 {{context.graph}}
 
-Follow the `code-discovery` skill: query it with `graphify <verb> … --graph <the path above>` before grepping.
+{{> code-graph}}
 
-## Project context
+### Project context
 {{context.projectContext}}
 
-## What to do
-1. Place the record's goal in the code with the graph: `god-nodes`, one `query` on the goal, `affected` on the symbols it names. At most a handful of calls.
-2. Answer `components`, `files` (repo-relative, at most 40, each `{path, role}` with `role` one of `change` (the change edits it), `read` (context only) or `test` (where its checks live)), `entry_points` (the handlers, commands or jobs where the flow the goal changes starts), `owners` (CODEOWNERS for those paths when the repo has one, else the top three of `git shortlog -sn --since=6.months HEAD -- <files>`), a calibrated `confidence` and, when something could not be placed, a `note`.
+{{> project-context}}
+
+## Procedure
+Use the graph path from the "Code graph" line in each command. Send the calls that do not depend on each other in one message.
+1. Run `graphify god-nodes --graph <path>` one time, for the hubs of the graph.
+2. Run `graphify query "<the goal, in the words of the repository>" --graph <path> --budget 1500` one time.
+3. Run `graphify affected "<symbol>" --depth 2 --graph <path>` for at most two symbols that the query names. Its results are leads, not verdicts.
+4. Read at most two cited locations, to be sure of a file.
+5. Find the owners, then answer.
+
+When the graph is stale, use it for leads and search with Grep in the areas that the change touches before you name a file. With no graph, answer from what Glob and Grep find, with a low confidence.
 
 ## Rules
-- Read-only: no edits; the output is the map.
-- Read only what the graph cites. A stale graph is a lead: grep the areas the task changes.
+- {{> read-only-stage}}
+- Read only what the graph cites.
+
+## Answer
+- `components`: the parts of the system that the goal touches: graph communities, by the name that you would give them, or top-level folders.
+- `files`: at most 40 entries `{path, role}`, with paths from the repository root, each path once. List the `change` files first.
+  - `role` is `change` for a file that the change edits, and `read` for a file that it only needs to understand. `test` is a test file of either.
+- `entry_points`: where the flow that the goal changes starts (a handler, a command, a job), as symbols or paths. Write `[]` when the goal has no single entry.
+- `owners`: the CODEOWNERS entries for those paths when `/work/.github/CODEOWNERS` or `/work/CODEOWNERS` exists. Otherwise the top three names from `git shortlog -sn --since=6.months HEAD -- <files>`. Name `HEAD`: without a revision, git shortlog reads stdin and prints nothing.
+- `confidence`: from 0 to 1. A value of 0.5 means you cannot tell. Give a low value when the graph is stale, the query was noisy or the goal names nothing that the graph knows.
+- `note`: what you could not place, in one sentence. Leave it out when nothing is missing.

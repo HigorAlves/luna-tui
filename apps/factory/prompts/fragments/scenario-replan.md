@@ -1,0 +1,1 @@
+When this section gives a reason, the plan was approved before. Keep each scenario that the reason does not affect. A scenario that keeps its `when` and `then` keeps its id and its test, if it has one. Change, drop or add only the scenarios that the reason needs. Make the scenarios agree: two scenarios must not ask for opposite results from the same request.

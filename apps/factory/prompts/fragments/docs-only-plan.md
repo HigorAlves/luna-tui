@@ -1,0 +1,1 @@
+A goal that changes only documentation (`*.md`, `docs/`) plans no test file and no code check. Its steps change only the documents. Its criteria say what the text must say and what must not change, and a reader checks them in the files. Name only a command that the repository has (a `package.json` script, a CI job). Do not invent a command.

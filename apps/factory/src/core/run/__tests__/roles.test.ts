@@ -22,10 +22,9 @@ describe("roles", () => {
 
   it("names a revision for git shortlog: with none it reads stdin and the owners come back empty", () => {
     const prompt = readFileSync(join(ROLES, "..", "prompts", "code_map.md"), "utf8");
-    for (const text of [readRole(ROLES, "code-mapper").body, prompt]) {
-      expect(text).toContain("git shortlog -sn --since=6.months HEAD -- <files>");
-      expect(text).not.toMatch(/shortlog[^`]*months -- /);
-    }
+    // The command is in the prompt only: the role keeps the mapper's limits.
+    expect(prompt).toContain("git shortlog -sn --since=6.months HEAD -- <files>");
+    for (const text of [readRole(ROLES, "code-mapper").body, prompt]) expect(text).not.toMatch(/shortlog[^`]*months -- /);
   });
 
   it("gives the model the body as it follows the frontmatter, byte for byte", () => {

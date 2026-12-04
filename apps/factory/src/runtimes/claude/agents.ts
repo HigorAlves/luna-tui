@@ -14,11 +14,6 @@ type HelperSpec = Pick<AgentDefinition, "tools" | "skills" | "maxTurns">;
 /** What a subagent helper runs as when the pack's role dispatches it: read-only, its own skills;
  *  its engine is the pack's helper entry's. */
 const HELPER: Partial<Record<AgentRole, HelperSpec>> = {
-  "security-reviewer": {
-    tools: ["Read", "Glob", "Grep", "Bash(git diff:*)", "Bash(git log:*)"],
-    skills: [`${PLUGIN_NAME}:review-contract`],
-    maxTurns: 25,
-  },
   // One reviewer per regime of the compliance lead: read the diff and the code around it, nothing else.
   "soc2-reviewer": { tools: ["Read", "Glob", "Grep"], maxTurns: 20 },
   "hipaa-reviewer": { tools: ["Read", "Glob", "Grep"], maxTurns: 20 },

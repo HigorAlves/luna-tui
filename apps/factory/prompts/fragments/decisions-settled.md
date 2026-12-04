@@ -1,1 +1,1 @@
-The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules.
+The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules. The `decision_get` tool returns the full decisions for one key: a decision word such as `sent_back`, or the text of a question.
