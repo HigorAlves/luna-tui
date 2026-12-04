@@ -70,6 +70,20 @@ describe("caseResult", () => {
     expect(caseResult("slack_triage", expectation, good, { error: "judge timed out" }).pass).toBe(false);
   });
 
+  it("merges the repository checks after the answer's: a failed one fails the case, and one nobody graded fails as not graded", () => {
+    const withRepo = Expect.parse({ ...expectation, checks: [...expectation.checks, { kind: "clean" }, { kind: "changed", within: ["src/**"] }] });
+    const good = run("c1", output({ items: [verdict("m1", "P0")] }));
+    // gradeAnswer leaves the repository checks to gradeRepo.
+    expect(gradeAnswer("slack_triage", withRepo, good).checks.map((c) => c.check)).toEqual(["outcome = pass", 'items[id=m1].priority = "P0"', "items count 1..1"]);
+    const graded = [{ check: "nothing left uncommitted", pass: true, detail: null }, { check: "files changed since start within src/**", pass: true, detail: null }];
+    expect(caseResult("slack_triage", withRepo, good, null, graded)).toMatchObject({ pass: true });
+    expect(caseResult("slack_triage", withRepo, good, null, [graded[0]!, { ...graded[1]!, pass: false, detail: "outside src/**: README.md" }]).pass).toBe(false);
+    const missing = caseResult("slack_triage", withRepo, good, null, [graded[0]!]);
+    expect(missing.pass).toBe(false);
+    expect(missing.checks.at(-1)).toEqual({ check: "files changed since start within src/**", pass: false, detail: "not graded" });
+    expect(caseResult("slack_triage", withRepo, good, null).checks.filter((c) => c.detail === "not graded")).toHaveLength(2);
+  });
+
   it("falls back to the wall time, and to no cost, when the runtime reports none", () => {
     const bare = run("c1", output({ items: [verdict("m1", "P0")] }, { usage: { turns: 1, costUsd: null, durationMs: 0, model: "" } }));
     expect(caseResult("slack_triage", expectation, bare, null)).toMatchObject({ durationMs: 9000, costUsd: null, model: null });

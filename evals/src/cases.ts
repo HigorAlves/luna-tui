@@ -5,13 +5,15 @@
 import { type Effort, EffortId, type BridgeGrant, type McpServerConfig, type EngineId, EvalJudgeAnswer, PACKS, PACK_LIMITS, type PackId, StageInput } from "@hardness/contracts";
 import { limitsFor } from "@hardness/domain/pipeline";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { join, sep } from "node:path";
 
 import type { Datapoint } from "@hardness/machine/telemetry";
 
 import { casesOfDatapoints } from "./datasets.ts";
-import { type CheckResult, Expect } from "./expect.ts";
+import { type CheckResult, Expect, isRepoCheck, refsOf } from "./expect.ts";
+import { RepoSpec, caseCommitNames, placeholdersIn, substitute, withDummies } from "./repo-spec.ts";
+import { CHECKOUT_PACKS, fixtureTestCommand } from "./workspace.ts";
 import type { JudgeVerdict } from "./grade.ts";
 
 export interface EvalCase {
@@ -23,6 +25,12 @@ export interface EvalCase {
   mcpDir?: string;
   /** The case's `mounts/` folder: each subfolder is mounted read-only at `/<name>` (the parity cases' `/evidence`). */
   mountsDir?: string;
+  /** The case's folder, where `case:` refs, `files/` and `golden/` are. Absent for a case from a dataset. */
+  caseDir?: string;
+  /** The case's repo.json: how its repository is built on its fixture. */
+  repo?: RepoSpec;
+  /** stage.json and expect.json as written, placeholders in place: `resolveCase` fills them once the repository is built. Set when either holds one. */
+  raw?: { stage: unknown; expect: unknown };
 }
 
 /** The read-only mounts a case's `mounts/` folder asks for. */
@@ -63,22 +71,72 @@ export function loadCases(evalsDir: string, pack: PackId, only: string[] = []): 
   const ids = existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort() : [];
   const missing = only.filter((id) => !ids.includes(id));
   if (missing.length > 0) throw new Error(`no ${pack} case named ${missing.join(", ")} (have: ${ids.join(", ") || "none"})`);
-  return ids
-    .filter((id) => only.length === 0 || only.includes(id))
-    .map((id) => {
-      const where = join(dir, id);
-      const input = StageInput.safeParse(readJson(join(where, "stage.json")));
-      if (!input.success) throw new Error(`${where}/stage.json: ${input.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
-      if (input.data.pack !== pack) throw new Error(`${where}/stage.json: pack ${input.data.pack}, but the case is under ${pack}`);
-      const expect = Expect.safeParse(readJson(join(where, "expect.json")));
-      if (!expect.success) throw new Error(`${where}/expect.json: ${expect.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
-      const mcpDir = join(where, "mcp");
-      const mountsDir = join(where, "mounts");
-      const found = { id, pack, input: input.data, expect: expect.data, ...(existsSync(mountsDir) ? { mountsDir } : {}) };
-      if (!existsSync(mcpDir)) return found;
-      if (bridgeGrantsOf(pack).length === 0) throw new Error(`${pack} has no design tools: the mcp folder of case ${id} cannot be replayed`);
-      return { ...found, mcpDir };
-    });
+  return ids.filter((id) => only.length === 0 || only.includes(id)).map((id) => loadCase(join(dir, id), id, pack, join(evalsDir, "..")));
+}
+
+const issues = (error: { issues: Array<{ path: PropertyKey[]; message: string }> }) => error.issues.map((i) => `${i.path.map(String).join(".")}: ${i.message}`).join("; ");
+
+function loadCase(where: string, id: string, pack: PackId, repoRoot: string): EvalCase {
+  const rawStage = readJson(join(where, "stage.json"));
+  const rawExpect = readJson(join(where, "expect.json"));
+  const repoFile = join(where, "repo.json");
+  let repo: RepoSpec | undefined;
+  if (existsSync(repoFile)) {
+    const parsed = RepoSpec.safeParse(readJson(repoFile));
+    if (!parsed.success) throw new Error(`${where}/repo.json: ${issues(parsed.error)}`);
+    repo = parsed.data;
+  }
+  let stagePlaces, expectPlaces;
+  try {
+    stagePlaces = placeholdersIn(rawStage);
+    expectPlaces = placeholdersIn(rawExpect);
+  } catch (error) {
+    throw new Error(`${where}: ${(error as Error).message}`);
+  }
+  const input = StageInput.safeParse(withDummies(rawStage));
+  if (!input.success) throw new Error(`${where}/stage.json: ${issues(input.error)}`);
+  if (input.data.pack !== pack) throw new Error(`${where}/stage.json: pack ${input.data.pack}, but the case is under ${pack}`);
+  const expect = Expect.safeParse(withDummies(rawExpect));
+  if (!expect.success) throw new Error(`${where}/expect.json: ${issues(expect.error)}`);
+  const mcpDir = join(where, "mcp");
+  const mountsDir = join(where, "mounts");
+  const fixture = input.data.task.repoPath.startsWith(FIXTURE_PREFIX);
+  const names = caseCommitNames(repo);
+  const problems: string[] = [];
+  const repoChecks = expect.data.checks.filter(isRepoCheck);
+  const placed = [...stagePlaces.commits, ...expectPlaces.commits];
+  if (!fixture && (repo || repoChecks.length > 0 || placed.length > 0)) problems.push(`repo.json, repository checks and commit placeholders need a fixture repoPath (${FIXTURE_PREFIX}...), not ${JSON.stringify(input.data.task.repoPath)}`);
+  for (const name of placed) if (!names.includes(name)) problems.push(`no commit named ${name} (have: ${names.join(", ")})`);
+  for (const check of repoChecks) for (const ref of refsOf(check)) if (!names.includes(ref)) problems.push(`a ${check.kind} check names the commit ${ref}, which the case does not have (have: ${names.join(", ")})`);
+  if (fixture && repoChecks.some((c) => (c.kind === "run" && c.command === undefined) || (c.kind === "accepted" && c.replay)) && !fixtureTestCommand(join(repoRoot, input.data.task.repoPath))) problems.push(`a run check with no command (or an accepted replay) needs ${input.data.task.repoPath}/.golden/tickets.json with a test command`);
+  if (CHECKOUT_PACKS.has(pack) && repoChecks.some((c) => c.kind === "commits" || c.kind === "answerCommit")) problems.push(`${pack} runs as a read-only checkout: it has no commits to check`);
+  if (existsSync(mountsDir) && existsSync(join(where, "golden"))) {
+    const golden = realpathSync(join(where, "golden"));
+    for (const mount of mountsOf(mountsDir)) {
+      const real = realpathSync(mount.host);
+      if (real === golden || golden.startsWith(`${real}${sep}`) || real.startsWith(`${golden}${sep}`)) problems.push(`mounts/ reaches golden/ (${mount.container}): a golden leg is never mounted`);
+    }
+  }
+  if (problems.length > 0) throw new Error(`${where}: ${problems.join("; ")}`);
+  const hasPlaces = placed.length > 0;
+  const found: EvalCase = { id, pack, input: input.data, expect: expect.data, caseDir: where, ...(repo ? { repo } : {}), ...(hasPlaces ? { raw: { stage: rawStage, expect: rawExpect } } : {}), ...(existsSync(mountsDir) ? { mountsDir } : {}) };
+  if (!existsSync(mcpDir)) return found;
+  if (bridgeGrantsOf(pack).length === 0) throw new Error(`${pack} has no design tools: the mcp folder of case ${id} cannot be replayed`);
+  return { ...found, mcpDir };
+}
+
+/** The diff ranges a case's placeholders ask for (`${diff:a..b}`), as commit names. */
+export const diffsAsked = (evalCase: EvalCase): Array<{ from: string; to: string }> => (evalCase.raw ? [...placeholdersIn(evalCase.raw.stage).diffs, ...placeholdersIn(evalCase.raw.expect).diffs] : []);
+
+/** The case with its placeholders filled from the built repository (each commit's sha, each diff's text), parsed again. A case with none is returned as it is. */
+export function resolveCase(evalCase: EvalCase, known: { commits: Record<string, string>; diffs: Record<string, string> }): EvalCase {
+  if (!evalCase.raw) return evalCase;
+  const where = evalCase.caseDir ?? evalCase.id;
+  const input = StageInput.safeParse(substitute(evalCase.raw.stage, known));
+  if (!input.success) throw new Error(`${where}/stage.json once resolved: ${issues(input.error)}`);
+  const expect = Expect.safeParse(substitute(evalCase.raw.expect, known));
+  if (!expect.success) throw new Error(`${where}/expect.json once resolved: ${issues(expect.error)}`);
+  return { ...evalCase, input: input.data, expect: expect.data };
 }
 
 /** The folder mounted at /work for a case: an empty one, or a fresh git repo made from its fixture. */

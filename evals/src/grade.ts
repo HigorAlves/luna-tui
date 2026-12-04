@@ -6,7 +6,7 @@ import { type ConfidencePolicy, type Effort, type EngineId, PACKS, type PackId, 
 import { type Calibration, type DecisionGrade, calibrate } from "./calibration.ts";
 import { decisionPack, matches, type Label } from "./labels.ts";
 
-import { type CheckResult, type Expect, runCheck } from "./expect.ts";
+import { type CheckResult, type Expect, describeCheck, isRepoCheck, runCheck } from "./expect.ts";
 
 /** What one case's container left: a readable output, or why there is none. */
 export interface CaseRun {
@@ -59,17 +59,18 @@ export function gradeDecision(pack: PackId, expect: Expect, answer: Record<strin
   };
 }
 
-/** (a) and (b): the schema, then the deterministic checks. The answer is returned for the judge. */
+/** (a) and (b): the schema, then the deterministic checks over the answer (a repository check is graded by `gradeRepo` and merged by `caseResult`). The answer is returned for the judge. */
 export function gradeAnswer(pack: PackId, expect: Expect, run: CaseRun): { answer: Record<string, unknown> | null; schema: CheckResult; checks: CheckResult[] } {
   const schemaCheck = `answer on the ${pack} schema`;
-  const failed = (detail: string) => ({ answer: null, schema: { check: schemaCheck, pass: false, detail }, checks: expect.checks.map((c) => ({ ...runCheck(null, c), detail: "no answer" })) });
+  const answerChecks = expect.checks.filter((c) => !isRepoCheck(c));
+  const failed = (detail: string) => ({ answer: null, schema: { check: schemaCheck, pass: false, detail }, checks: answerChecks.map((c) => ({ ...runCheck(null, c), detail: "no answer" })) });
   const output = run.output;
   if (!output) return failed(run.error ?? "no output");
   if (!output.ok) return failed(typeof output.error === "string" ? output.error : output.error ? JSON.stringify(output.error) : output.summary || "the stage failed");
   const parsed = PACKS[pack].answer.safeParse(output.answer);
   if (!parsed.success) return failed(parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; "));
   const answer = output.answer as Record<string, unknown>;
-  const checks = expect.checks.map((check) => runCheck(answer, check));
+  const checks = answerChecks.map((check) => runCheck(answer, check));
   if (expect.outcome) {
     const pass = output.outcome === expect.outcome;
     checks.unshift({ check: `outcome = ${expect.outcome}`, pass, detail: pass ? null : `found ${output.outcome}` });
@@ -77,9 +78,17 @@ export function gradeAnswer(pack: PackId, expect: Expect, run: CaseRun): { answe
   return { answer, schema: { check: schemaCheck, pass: true, detail: null }, checks };
 }
 
-/** The case's result: it passes when the schema, every check and (unless skipped) the judge pass. */
-export function caseResult(pack: PackId, expect: Expect, run: CaseRun, judge: JudgeVerdict | null): CaseResult {
-  const { answer, schema, checks } = gradeAnswer(pack, expect, run);
+/** The repository checks' results in the case's order: a check the caller did not grade fails as not graded, so a case never passes on a check nobody ran. */
+export function repoResults(expect: Expect, graded: readonly CheckResult[]): CheckResult[] {
+  const asked = expect.checks.filter(isRepoCheck);
+  return asked.map((check, i) => graded[i] ?? { check: describeCheck(check), pass: false, detail: "not graded" });
+}
+
+/** The case's result: it passes when the schema, every check (the answer's and the repository's) and (unless skipped) the judge pass. */
+export function caseResult(pack: PackId, expect: Expect, run: CaseRun, judge: JudgeVerdict | null, repoChecks: readonly CheckResult[] = []): CaseResult {
+  const graded = gradeAnswer(pack, expect, run);
+  const { answer, schema } = graded;
+  const checks = [...graded.checks, ...repoResults(expect, repoChecks)];
   const decision = answer ? gradeDecision(pack, expect, answer) : null;
   const judged = judge === null || ("pass" in judge && judge.pass);
   const usage = run.output?.usage;

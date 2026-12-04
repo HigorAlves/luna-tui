@@ -19,7 +19,8 @@
 import { EngineId, PACKS, PackId } from "@hardness/contracts";
 import { machineCredentials } from "@hardness/adapters/credentials";
 import { bridgeFor } from "@hardness/application/e2e";
-import { imageExists, runSandbox } from "@hardness/adapters/docker";
+import { execInSandbox, imageExists, runSandbox } from "@hardness/adapters/docker";
+import { exec } from "@hardness/adapters/process";
 import { loadConfig } from "@hardness/machine/config";
 import { buildEgress } from "@hardness/machine/egress";
 import { replayMcp } from "@hardness/adapters/mcp";
@@ -32,13 +33,18 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { type EvalCase, baselinePath, bridgeGrantsOf, caseInput, datasetCases, engineSlug, judgeInput, loadCases, mcpServersOf, mountsOf, parseEffort, parseTrials, prepareWorktree, verdictOf } from "./src/cases.ts";
+import { type EvalCase, FIXTURE_PREFIX, baselinePath, bridgeGrantsOf, caseInput, datasetCases, diffsAsked, engineSlug, judgeInput, loadCases, mcpServersOf, mountsOf, parseEffort, parseTrials, prepareWorktree, resolveCase, verdictOf } from "./src/cases.ts";
 import { IGNORED_EFFORT, effortProblems, honourEffort, visionProblems } from "./src/effort-check.ts";
 import type { CheckResult } from "./src/expect.ts";
 import { formatDiff, formatScorecard } from "./src/format.ts";
 import { type CaseResult, type JudgeVerdict, type Scorecard, caseResult, diffScorecards, gradeAnswer, scorecard } from "./src/grade.ts";
 import { evalDatapoint } from "./src/report.ts";
 import { evalSandbox } from "./src/sandbox.ts";
+import { isRepoCheck } from "./src/expect.ts";
+import { collectFacts, readDiff, repoSummary } from "./src/repo-facts.ts";
+import { gradeRepo } from "./src/repo-grade.ts";
+import { type RunCheckDeps } from "./src/run-check.ts";
+import { CHECKOUT_PACKS, type CaseWorkspace, EVAL_IDENTITY, prepareWorkspace, useMachineRepos } from "./src/workspace.ts";
 
 const EVALS = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(EVALS, "..");
@@ -137,13 +143,28 @@ const CHECK_WAIT_ENV = { LUNA_CHECK_WAIT_MS: "1500" };
 
 let effortIgnored = false;
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+// Each work folder's machine repository (M) lives under the run's own folder; set once, for this process (cases run one at a time).
+useMachineRepos(join(EVALS, ".runs", stamp, "repos"));
+/** A run check's command runs in the stage image, over a copy of the run's tree, with no network. */
+const runChecks: RunCheckDeps = { image, git: (args, options) => exec("git", args, options), sandbox: (r, options) => execInSandbox(r, options) };
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 /** One case on one engine: run it, grade it, and (when the answer is on the schema) judge it. */
 async function runCase(evalCase: EvalCase, engine: EngineId, index: number, trial: number, evaluation: Evaluation): Promise<CaseResult> {
   const runDir = join(EVALS, ".runs", stamp, engineSlug(engine, effort).toLowerCase(), trial > 1 ? `${evalCase.id}-trial-${trial}` : evalCase.id);
   mkdirSync(runDir, { recursive: true });
-  const worktree = prepareWorktree(evalCase.input, ROOT, runDir);
+  // A fixture case runs on the machine's kind of workspace: the fixture repo, M and the agent's scratch repository (a checkout run for setup).
+  // Its placeholders are filled from the built repository. Any other case gets an empty /work, as before.
+  let ws: CaseWorkspace | null = null;
+  if (evalCase.input.task.repoPath.startsWith(FIXTURE_PREFIX)) {
+    ws = await prepareWorkspace({ root: ROOT, repoPath: evalCase.input.task.repoPath, branch: evalCase.input.task.branch, spec: evalCase.repo, caseDir: evalCase.caseDir ?? runDir, runDir, mode: CHECKOUT_PACKS.has(pack) ? "checkout" : "workspace" });
+    const diffs: Record<string, string> = {};
+    for (const d of diffsAsked(evalCase)) diffs[`${d.from}..${d.to}`] = await readDiff(ws, ws.commits[d.from]!, ws.commits[d.to]!);
+    evalCase = resolveCase(evalCase, { commits: ws.commits, diffs });
+  }
+  const worktree = ws ? ws.work : prepareWorktree(evalCase.input, ROOT, runDir);
+  // Writable as the machine runs the pack, on a workspace only (never a checkout); the agent commits as the evals identity, and with the pack's helpers' credentials too.
+  const writable = ws?.mode === "workspace" && sandboxOf(pack).writable;
   const span = telemetry.run({ kind: "eval", pack, engine, client: "eval", sessionId: `eval-${pack}-${stamp}` });
   const started = Date.now();
   // An eval is always replay: the case's recorded design servers answer the bridge; nothing connects (MCP_BRIDGE_MODE is not read).
@@ -154,15 +175,29 @@ async function runCase(evalCase: EvalCase, engine: EngineId, index: number, tria
     bridge = { tools, mcp, designDir: join(runDir, "design"), log: () => {} };
   }
   const run = await runPackOnce(
-    { name: `hardness-eval-${slug(pack)}-${slug(evalCase.id)}-${slug(engine)}-${stamp.slice(11, 19)}${trial > 1 ? `-t${trial}` : ""}`, image: imageOf(pack), runDir, worktree, input: caseInput(evalCase.input, engine, effort), engine, labels: { luna: "eval" }, extraEnv: { ...span.childEnv(), ...CHECK_WAIT_ENV }, egressKind: sandboxOf(pack).egressKind, trust: sandboxOf(pack).trust, ...(bridge ? { bridge } : {}), ...(evalCase.mountsDir ? { mounts: mountsOf(evalCase.mountsDir) } : {}) },
+    { name: `hardness-eval-${slug(pack)}-${slug(evalCase.id)}-${slug(engine)}-${stamp.slice(11, 19)}${trial > 1 ? `-t${trial}` : ""}`, image: imageOf(pack), runDir, worktree, ...(writable ? { writable: true, gitIdentity: EVAL_IDENTITY } : {}), helperCredentials: PACKS[pack].kind === "agent", input: caseInput(evalCase.input, engine, effort), engine, labels: { luna: "eval" }, extraEnv: { ...span.childEnv(), ...CHECK_WAIT_ENV }, egressKind: sandboxOf(pack).egressKind, trust: sandboxOf(pack).trust, ...(bridge ? { bridge } : {}), ...(evalCase.mountsDir ? { mounts: mountsOf(evalCase.mountsDir) } : {}) },
     { credentials, sandbox: runSandbox, policies, ...(egress ? { egress } : {}) },
   ).catch((error: Error) => ({ output: null, error: error.message }) as const);
   const caseRun = { id: evalCase.id, output: run.output, error: run.error, wallMs: Date.now() - started };
   const { answer, schema, checks } = gradeAnswer(pack, evalCase.expect, caseRun);
+  // The repository's facts, read only through M after the bundle import (never the work folder's .git), then its checks; the run checks in the stage image with no network.
+  let repoChecks: CheckResult[] = [];
+  let repoText: string | undefined;
+  if (ws) {
+    try {
+      const facts = await collectFacts(ws, { runDir, checks: evalCase.expect.checks.filter(isRepoCheck) });
+      for (const note of facts.notes) console.log(`  ${evalCase.id}: ${note}`);
+      repoChecks = await gradeRepo(evalCase, ws, facts, answer ?? {}, { fixtureDir: join(ROOT, evalCase.input.task.repoPath), run: runChecks });
+      repoText = repoSummary(facts);
+      writeFileSync(join(runDir, "repo.txt"), `${repoText}\n`);
+    } catch (error) {
+      repoChecks = evalCase.expect.checks.filter(isRepoCheck).map(() => ({ check: "the repository could not be read", pass: false, detail: (error as Error).message }));
+    }
+  }
   let verdict: JudgeVerdict | null = null;
-  if (judge && schema.pass) verdict = await judgeAnswer(evalCase, answer, checks, judge, join(runDir, "judge"));
+  if (judge && schema.pass) verdict = await judgeAnswer(evalCase, answer, [...checks, ...repoChecks], judge, join(runDir, "judge"), repoText);
   else if (judge) verdict = { error: "not judged: no answer on the schema" };
-  const honoured = honourEffort(effort, run.output, caseResult(pack, evalCase.expect, caseRun, verdict));
+  const honoured = honourEffort(effort, run.output, caseResult(pack, evalCase.expect, caseRun, verdict, repoChecks));
   if (honoured.ignored) effortIgnored = true;
   const result = { ...honoured.result, ...(trials > 1 ? { trial } : {}) };
   await span.end({
@@ -182,10 +217,10 @@ async function runCase(evalCase: EvalCase, engine: EngineId, index: number, tria
   return result;
 }
 
-async function judgeAnswer(evalCase: EvalCase, answer: unknown, checks: CheckResult[], engine: EngineId, runDir: string): Promise<JudgeVerdict> {
+async function judgeAnswer(evalCase: EvalCase, answer: unknown, checks: CheckResult[], engine: EngineId, runDir: string, repo?: string): Promise<JudgeVerdict> {
   mkdirSync(join(runDir, "work"), { recursive: true });
   const run = await runPackOnce(
-    { name: `hardness-eval-judge-${slug(evalCase.id)}-${stamp.slice(11, 19)}-${Math.random().toString(36).slice(2, 6)}`, image, runDir, worktree: join(runDir, "work"), input: judgeInput(evalCase, answer, engine, checks), engine, labels: { luna: "eval" }, egressKind: sandboxOf("eval_judge").egressKind, trust: sandboxOf("eval_judge").trust },
+    { name: `hardness-eval-judge-${slug(evalCase.id)}-${stamp.slice(11, 19)}-${Math.random().toString(36).slice(2, 6)}`, image, runDir, worktree: join(runDir, "work"), input: judgeInput(evalCase, answer, engine, checks, repo), engine, labels: { luna: "eval" }, egressKind: sandboxOf("eval_judge").egressKind, trust: sandboxOf("eval_judge").trust },
     { credentials, sandbox: runSandbox, policies, ...(egress ? { egress } : {}) },
   ).catch((error: Error) => ({ output: null, error: error.message }) as const);
   if (run.error !== null) return { error: `judge: ${run.error}` };
