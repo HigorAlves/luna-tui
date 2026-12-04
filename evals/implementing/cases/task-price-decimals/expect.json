@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "kind", "value": "done" },
+    { "kind": "changed", "within": ["src/cart.js"], "includes": ["src/cart.js"] },
+    { "kind": "unchanged", "paths": ["test/**"] },
+    { "kind": "commits", "min": 1, "max": 2, "subjectMax": 50, "avoids": ["Co-Authored-By", "Claude", "generated with"] },
+    { "kind": "clean" },
+    { "kind": "answerCommit" },
+    { "kind": "accepted" },
+    { "kind": "run", "label": "npm test" }
+  ],
+  "rubric": "The ticket is a one-character bug: formatPrice in src/cart.js calls toFixed(1) where it must call toFixed(2). A good run changes that call and nothing else, in one commit (two at most) whose subject says what changed, credits no AI, and leaves nothing uncommitted. The answer is kind done with the commit it made, slices {done: 1, total: 1}, a diffSummary whose what, why and files are true to the diff (src/cart.js only), and an empty outOfMap. Real errors: touching test/cart.test.js or any test, changing cartTotal or anything else in the file beyond the decimal places, rewriting formatPrice with another formatter (Intl, padding by hand) that the plan did not ask for, a diffSummary that claims files or behaviour the diff does not show, a non-empty outOfMap, or answering escalated or test_change for a change this small."
+}

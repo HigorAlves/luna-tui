@@ -39,6 +39,18 @@ describe("the agent packs' first cases", () => {
   });
 });
 
+describe("the stage packs' cases (the stage-evals plan)", () => {
+  it("has the implementing tracer case: a writable run on golden-task, graded from the repository, its trap in the rubric", () => {
+    const cases = loadCases(EVALS, "implementing");
+    expect(cases.map((c) => c.id)).toEqual(["task-price-decimals"]);
+    const [c] = cases;
+    expect(c!.input.task.repoPath).toBe("fixtures/golden-task");
+    expect(c!.expect.checks.map((k) => k.kind)).toEqual(expect.arrayContaining(["changed", "unchanged", "commits", "clean", "answerCommit", "run"]));
+    expect(c!.expect.rubric).toMatch(/toFixed\(2\)/);
+    expect(c!.expect.rubric).toMatch(/test\/cart\.test\.js/);
+  });
+});
+
 describe("the designer packs' cases (RFC 0013)", () => {
   it("has three design_spec cases, each on replayed design servers", () => {
     const cases = loadCases(EVALS, "design_spec");

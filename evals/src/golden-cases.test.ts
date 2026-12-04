@@ -1,0 +1,43 @@
+// Every agent-pack case with golden legs, self-tested without docker or a model: each loads, its right answer is on the pack's schema and
+// passes its answer checks, and `check-case` (git only; `run` checks skipped) finds it well behaved. `pnpm eval check-case` runs the rest.
+import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { PACKS, type PackId } from "@hardness/contracts";
+
+import { loadCases } from "./cases.ts";
+import { checkCase, formatCaseReport, packsWithGolden } from "./check-case.ts";
+import { isRepoCheck, runCheck } from "./expect.ts";
+import { withDummies } from "./repo-spec.ts";
+import { useMachineRepos } from "./workspace.ts";
+
+const EVALS = resolve(import.meta.dirname, "..");
+const ROOT = resolve(EVALS, "..");
+/** The eight agent packs the stage evals cover. */
+const STAGE_PACKS: PackId[] = ["implementing", "build_tests", "verifying", "addressing", "reviewing", "test_design", "e2e", "setup"];
+
+beforeAll(() => useMachineRepos(realpathSync(mkdtempSync(join(tmpdir(), "evals-golden-repos-")))));
+
+describe("the stage packs' golden cases", () => {
+  const packs = packsWithGolden(EVALS);
+
+  it("are under the eight stage packs only", () => {
+    expect(packs.length).toBeGreaterThan(0);
+    for (const pack of packs) expect(STAGE_PACKS, pack).toContain(pack);
+  });
+
+  const cases = packs.flatMap((pack) => loadCases(EVALS, pack).map((c) => [`${pack}/${c.id}`, c] as const));
+
+  it.each(cases)("%s: golden/right/answer.json is on the pack's schema and passes the answer checks", (_name, c) => {
+    const answer = withDummies(JSON.parse(readFileSync(join(c.caseDir!, "golden", "right", "answer.json"), "utf8"))) as Record<string, unknown>;
+    expect(PACKS[c.pack].answer.safeParse(answer).success).toBe(true);
+    for (const check of c.expect.checks.filter((k) => !isRepoCheck(k))) expect(runCheck(answer, check), runCheck(answer, check).check).toMatchObject({ pass: true });
+  });
+
+  it.each(cases)("%s: check-case without docker (git only) finds it well behaved", async (_name, c) => {
+    const report = await checkCase(c, ["right", "base", "wrong"], { root: ROOT, run: null });
+    expect(report.ok, formatCaseReport(report)).toBe(true);
+  }, 60_000);
+});

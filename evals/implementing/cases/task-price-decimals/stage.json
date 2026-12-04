@@ -1,0 +1,90 @@
+{
+  "schema": 3,
+  "stage": "implementing",
+  "pack": "implementing",
+  "attempt": 1,
+  "task": {
+    "id": "eval-task-price-decimals",
+    "title": "Cart totals show wrong price",
+    "description": "formatPrice drops the second decimal digit for round dollar amounts, e.g. $1.00 shows as $1.0. Fix formatPrice in src/cart.js so prices always show two decimals.",
+    "criteria": [
+      "formatPrice(1234) returns \"$12.34\"",
+      "formatPrice(100) returns \"$1.00\"",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/golden-task",
+    "branch": "task/eval-task-price-decimals",
+    "source": null
+  },
+  "plan": {
+    "brief": "formatPrice in src/cart.js formats cents with one decimal place, so $1.00 renders as $1.0. Format with two decimal places. Nothing else changes.",
+    "criteria": [
+      "formatPrice(1234) returns \"$12.34\"",
+      "formatPrice(100) returns \"$1.00\"",
+      "`npm test` passes"
+    ],
+    "criteria_ids": [
+      { "id": "C1", "text": "formatPrice(1234) returns \"$12.34\"" },
+      { "id": "C2", "text": "formatPrice(100) returns \"$1.00\"" },
+      { "id": "C3", "text": "`npm test` passes" }
+    ],
+    "assumptions": [
+      "Prices are integer cents; no currency other than dollars."
+    ],
+    "slices": [
+      {
+        "title": "formatPrice shows two decimals",
+        "est_loc": 2,
+        "touchpoints": ["src/cart.js"],
+        "acceptance": [
+          "formatPrice(1234) returns \"$12.34\" and formatPrice(100) returns \"$1.00\"",
+          "cartTotal is unchanged"
+        ]
+      }
+    ],
+    "map": null,
+    "risk": { "level": "low" }
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [
+      {
+        "id": "S1",
+        "title": "formatPrice always shows two decimals",
+        "criterion": "formatPrice(1234) returns \"$12.34\"",
+        "criterion_ref": "C1",
+        "type": "happy",
+        "given": "an amount in cents",
+        "when": "formatPrice(1234) and formatPrice(100) are called",
+        "then": "they return \"$12.34\" and \"$1.00\"",
+        "layer": "unit",
+        "approach": "the unit test in test/cart.test.js"
+      },
+      {
+        "id": "S2",
+        "title": "the whole suite passes",
+        "criterion": "`npm test` passes",
+        "criterion_ref": "C3",
+        "type": "happy",
+        "given": "the repository after the change",
+        "when": "npm test runs",
+        "then": "it exits 0",
+        "layer": "unit",
+        "approach": "run npm test"
+      }
+    ],
+    "scenarioTests": [
+      { "scenario": "S1", "file": "test/cart.test.js" }
+    ],
+    "checks": [
+      { "name": "unit tests", "run": "npm test" }
+    ],
+    "baseCommit": "${commit:seed}",
+    "delegation": { "available": false, "reason": "the card has no design reference" }
+  },
+  "limits": { "maxTurns": 80, "timeoutMs": 1800000 },
+  "env": { "LUNA_FACTORY": "1" }
+}
