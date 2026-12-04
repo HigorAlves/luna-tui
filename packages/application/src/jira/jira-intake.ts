@@ -16,7 +16,7 @@ import { type IssueContext, type JiraIntakeAnswer, type TaskClassification, clas
 
 import type { Policy } from "@hardness/domain/projects";
 import { issueId } from "@hardness/domain/shared";
-import { canonicalTicketOf } from "@hardness/domain/tickets";
+import { canonicalTicketOf, markMine } from "@hardness/domain/tickets";
 import { inScope, scopeConfigured, settled } from "@hardness/domain/tickets";
 import type { TaskRow } from "@hardness/domain/tasks";
 import { type IssueClassifier, confidentQuestion } from "@application/agents/classify.ts";
@@ -269,7 +269,9 @@ export class JiraIntake {
     const page = await run.jira.search(jql, { maxResults: INTAKE_PAGE });
     pass.check();
     this.warnedAuth.delete(site.site);
-    for (const issue of page.issues) {
+    // The comments this machine's own account posted are marked, so no pack takes them for a person's.
+    const self = await site.identity().then((me) => me.accountId, () => null);
+    for (const issue of page.issues.map((i) => markMine(i, self))) {
       pass.check();
       const id = issueId(site.site, issue.key);
       // The ticket machine's scope narrows the repo's JQL: an issue that is not assigned to me or my team is ignored, silently.

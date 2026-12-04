@@ -353,6 +353,18 @@ describe("why Build escalated is a typed decision", () => {
     expect(await lastMove(none, await approvedCard(none))).toMatchObject({ escalation: "flaky_tests" });
   });
 
+  it("does not give the judge the machine's own spent-budget sentence as the agent's words", async () => {
+    const asked: Array<{ escalation: { agentWord?: string; facts: unknown } }> = [];
+    const events = spentLedger("red");
+    const p = build(async (_pack, check) => (asked.push(check as never), choice("too_complex", 0.9)), async () => ({ outcome: "fail" as const, events }));
+    await approvedCard(p);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const check of asked) {
+      expect(check.escalation).not.toHaveProperty("agentWord");
+      expect(JSON.stringify(check.escalation.facts)).toMatch(/budget/i);
+    }
+  });
+
   it("ends a spent budget at a person as the typed kind budget, whatever the decision called it, with no more runs", async () => {
     const ran: number[] = [];
     const events = Array.from({ length: 16 }, (_, i) => ({ at: new Date(i).toISOString(), kind: i % 2 ? "slice.green" : "slice.red", payload: { id: 1 } }));
@@ -1309,7 +1321,7 @@ describe("the triage record: a correction and its ground truth", () => {
     await p.start(task.id);
     const row = await p.get(task.id);
     expect(row.state).toBe("awaiting_approval");
-    expect(row.record?.qa).toEqual([{ question: expect.stringContaining("bug or a feature"), answer: "bug", by: "council", field: "kind", evidence: ["src/a.ts:1"] }]);
+    expect(row.record?.qa).toEqual([{ question: expect.stringContaining("What kind of work is this"), answer: "bug", by: "council", field: "kind", evidence: ["src/a.ts:1"] }]);
     expect(learned).toEqual([]);
   });
 
@@ -2966,6 +2978,11 @@ describe("the token economy around a stage", () => {
       const events = await p.events(id);
       expect(events.some((e) => e.kind === "transition" && e.payload.to === "test_design" && e.payload.outcome === "test_change")).toBe(true);
       expect(events.find((e) => e.kind === "build.test_change_request")?.payload).toMatchObject({ files: ["web/cart.test.ts"], request: expect.stringContaining("web/cart.test.ts") });
+      // The planner reads that the loop guard raised it, not the implementer, and that the code can be the wrong part.
+      const replan = await (p as unknown as { replanEvidence(id: string): Promise<{ raised_by: string; reason: string } | null> }).replanEvidence(id);
+      expect(replan).toMatchObject({ raised_by: "loop guard (implementing)", reason: expect.stringContaining("The loop guard stopped the run") });
+      expect(replan?.reason).toContain("The tests or the code can be wrong.");
+      expect(replan?.reason).not.toContain("The implementer asks");
     });
 
     it("takes the too-complex path, as a fact with the evidence, when the repeated failure is not in locked tests", async () => {
@@ -4814,7 +4831,7 @@ describe("ingested stage output", () => {
   });
 
   it("posts the questions the machine built from the signals by itself, once, and refuses one that carries a token", async () => {
-    const built = [{ question: "Is this a bug or a feature? The model read it as a bug, 0.62", recommended: "bug" }];
+    const built = [{ question: "Is this a bug or a feature? The triage signals read it as a bug, 0.62", recommended: "bug" }];
     stubs.plan("triage", { outcome: "needs_input", needsInput: built, detail: { summary: "s", questionsBy: "machine" } });
     const task = await newTask();
     await pipeline.start(task.id);

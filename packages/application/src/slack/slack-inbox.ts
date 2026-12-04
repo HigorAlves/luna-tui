@@ -1229,7 +1229,7 @@ export class SlackInbox implements SlackInboxPort {
     const toModel: TriageItem[] = [...rows.values()].map((row) => ({
       id: row.id,
       channel: row.channel.kind === "dm" ? `dm with @${row.channel.name}` : `#${row.channel.name}`,
-      author: `@${row.author.name}${row.author.isBot ? " (app)" : ""}`,
+      author: `@${row.author.name}`,
       text: row.text,
       context: row.context.map((m) => `@${m.user.name}: ${m.text}`),
       matched: row.matched,

@@ -459,7 +459,7 @@ export function e2eRunner(deps: E2eDeps): StageRunner {
         const { verdict, answer, recordId } = await judgeCheck(
           decide,
           "e2e_failure_cause",
-          { kind: "e2e", e2e: { verdict: detail.verdict, summary: detail.summary ?? "", criteria: [{ text: row.text, result: row.result }], attempt: context.attempt } },
+          { kind: "e2e", e2e: { verdict: detail.verdict, summary: detail.summary ?? "", criteria: [{ text: row.text, result: row.result, ...(row.seen ? { note: row.seen.slice(0, 1000) } : {}) }], attempt: context.attempt } },
           repoPath,
           (await deps.overrides?.(repoPath)) ?? {},
         );

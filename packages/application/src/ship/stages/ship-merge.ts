@@ -95,7 +95,7 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
    * that stopped because it could not decide never has its partial edits shipped, however the checks come out.
    */
   const askPack = async (id: string, body: string, label: string, noInstall: boolean, failed: string, paths: string[]): Promise<StageResult | null> => {
-    const thread = { id, path: null, line: null, comments: [{ author: "machine", body: body.slice(0, 6000), at: new Date().toISOString() }] };
+    const thread = { id, path: null, line: null, comments: [{ author: "machine", body: body.slice(0, 10_000), at: new Date().toISOString() }] };
     const addressed = await deps.loop.runPack("addressing", subContext(ctxWork, label), { threads: { pr: pr!, threads: [thread] }, ...(noInstall ? { install: false as const } : {}) });
     const answer = PrAddressAnswer.safeParse(addressed.detail?.answer);
     const stoppedFor = addressed.outcome === "escalated" ? addressed.detail?.escalation : answer.success && answer.data.kind === "escalated" ? answer.data.escalation : undefined;
@@ -144,10 +144,12 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
     const unread = await readPr();
     if (unread) return stop(unread);
     const listed = conflicted.slice(0, CONFLICTS_SHOWN).map((p) => `- ${p}`).join("\n");
+    const cutNote = conflicted.length > CONFLICTS_SHOWN ? `There are ${conflicted.length} conflicted files. The first ${CONFLICTS_SHOWN} are listed. Find the rest with \`git grep -lE "^(<{7}|>{7})( |$)"\` and resolve them too. Touch no file that has no markers.` : "";
     const body = [
       `The branch conflicts with ${input.base.name} (${input.base.sha.slice(0, 7)}), which moved since the branch left it. The machine merged it; git's conflict markers are committed in:`,
       listed,
-      "Resolve every conflict in those files and touch no other file. Keep this card's change. Carry in what the base added or changed: it is newer than the branch, so a fact, a section or a code path the base brought stays, written the way this card writes (its style, its rules). Remove every marker line. A file one side deleted is removed with `git rm <path>`. Then commit. Run git as plain `git status` and `git commit` from the folder you are in; a command that starts `git -C` is refused.",
+      ...(cutNote ? [cutNote] : []),
+      "Resolve every conflict in the files listed above. Do not change a file that has no conflict. Keep the change of this branch. Keep what the base added or changed, because it is newer. Write it in the style of this branch. Remove every marker line. Remove a file that one side deleted with `git rm <path>`. Then commit. Run git as plain `git status` and `git commit` from the folder you are in; a command that starts `git -C` is refused.",
     ].join("\n");
     // Markers in a manifest or lockfile break the machine's install before the pack begins (DISC-53: packages/ui/package.json, `yarn install
     // --immutable`); the pack then resolves text without the dependencies, and the checks below install on the resolved tree.
@@ -192,7 +194,7 @@ export async function mergeRound(deps: FixDeps, context: StageContext, input: Me
       `The machine merged ${input.base.name} (${input.base.sha.slice(0, 7)}) into the branch and the conflicts are resolved, but these checks fail on the merged tree while they pass on the branch before the merge and on ${input.base.name}: the merge itself broke them.`,
       failures.slice(0, 4000),
       ...(verify.length > 0 ? [`Before you commit, run these from the folder you are in and fix what they report in the files you changed (an error in a file you did not touch is not yours):\n${verify.join("\n")}`] : []),
-      "Fix them. You may edit the files that had conflicts and the files this card's branch changes; no other file. Keep this card's change and keep what the base brought: where the card deleted or moved code that the base changed, leave it deleted (`git rm <path>`) and carry the base's change to where the card moved that code. Then commit. Run git as plain `git status` and `git commit` from the folder you are in; a command that starts `git -C` is refused.",
+      "Fix them. You may edit the files that had conflicts and the files this branch changes. Do not edit any other file. Keep the change of this branch. Keep what the base brought. When the branch deleted or moved code that the base changed, leave it deleted with `git rm <path>`. Then carry the base's change to where the branch moved that code. Then commit. Run git as plain `git status` and `git commit` from the folder you are in; a command that starts `git -C` is refused.",
     ].join("\n\n");
     const asked = await askPack("merge-fix", body, `merge-fix-${input.label}${round > 1 ? `-${round}` : ""}`, false, `the checks failed after merging ${input.base.name} and the pack could not fix them`, conflicted);
     if (asked) return { stop: asked };

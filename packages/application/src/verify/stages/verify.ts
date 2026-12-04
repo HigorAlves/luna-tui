@@ -62,7 +62,7 @@ export interface VerifyDeps {
   /** The commit a clone is at now; default: git's. Read after the review, to tell whether the reviewer committed. */
   headOf?: (path: string) => Promise<string>;
   /** Runs the verifying review pack; null when agents are off, which skips the review. */
-  runPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) => Promise<StageResult>) | null;
+  runPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string; detectedChecks?: CheckSpec[] }) => Promise<StageResult>) | null;
   /** The compliance review beside the review pack, when the repo declares regimes (`slugOf` names the repo's GitHub slug for its wiki); its findings join the review's. */
   compliance?: ComplianceDeps & { slugOf: (repoPath: string) => Promise<string | null> };
   /** The docs-drift note beside the review pack, when the repo has docs (`slugOf` names the repo for the pack); its sections join the report as nits and never change the verdict. */
@@ -370,13 +370,15 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
       return { checks: rows, ...(rows.length === steadyCommands.length ? {} : { note: "the steady checks had not all finished when the review found a blocker" }) };
     };
     if (deps.runPack) {
-      pack = await deps.runPack(reviewContext, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}) });
+      // With no luna.yaml checks, the verifier is told the checks the machine detected, so it can name them in a finding's `check` (FV-008).
+      const detectedChecks: CheckSpec[] = declared ? [] : commands.map((c) => ({ name: c.name, run: c.cmd }));
+      pack = await deps.runPack(reviewContext, { ...(state.radius.length ? { blastRadius: state.radius } : {}), ...(state.image ? { image: state.image } : {}), ...(detectedChecks.length ? { detectedChecks } : {}) });
       if (signal.aborted) return aborted();
       // Whether a second reviewer read the change, and how much of it: said on the report whichever way the stage ends.
       const opinion = secondOpinionOf(pack.detail?.helpers);
       if (opinion) classification = { secondOpinion: opinion };
       const note = secondOpinionNote(opinion);
-      if (note) opinionFinding = [normaliseFinding({ path: "", line: 0, start_line: null, severity: "nit", category: "tests", title: note.title, body: note.body, suggestion_code: null, confidence: 1 })];
+      if (note) opinionFinding = [normaliseFinding({ path: "", line: 0, start_line: null, severity: "nit", category: "tests", title: note.title, body: note.body, suggestion_code: null, confidence: 1, review_note: true })];
       // A deliberate escalation is the pack's own answer, verbatim: it has no findings to compute a verdict from.
       if (pack.outcome === "escalated") return { ...pack, detail: { ...pack.detail, step: "review" } };
       const answer = answerOf(pack.detail);

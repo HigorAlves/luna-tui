@@ -73,9 +73,30 @@ describe("decompositionLoop", () => {
   it("treats a question under its flag bar (the repository's luna.yaml can raise it) as a finding too, and lets a yes between the bars through", async () => {
     const { deps, seen } = setup({ check: [{ ...yes, no_overlap: { value: true, p: 0.8 } }, yes] });
     await decompositionLoop({ ...deps, bars: { no_overlap: { proceed: 0.95, flag: 0.9 } } }, input());
-    expect(seen[1]!.issues).toEqual(["a piece of the work is in more than one child"]);
+    // An unsure "yes" is a doubt, not a defect: the decomposer is told the check was not sure, and which child to look at again.
+    expect(seen[1]!.issues).toEqual(["the split check was not sure that every piece of the work is in exactly one child. Check each child again; change only a child that fails."]);
     const between = setup({ check: [{ ...yes, no_overlap: { value: true, p: 0.6 } }] });
     expect(await decompositionLoop(between.deps, input())).toMatchObject({ ok: true, rounds: 1 });
+  });
+
+  it("calls a sure \"no\" a defect and an unsure answer either way a doubt, never a defect", async () => {
+    const sure = setup({ check: [{ ...yes, stand_alone: { value: false, p: 0.05 } }, yes] });
+    await decompositionLoop(sure.deps, input());
+    expect(sure.seen[1]!.issues).toEqual(["a child cannot be merged and tested on its own"]);
+    const unsure = setup({ check: [{ ...yes, covers: { value: false, p: 0.55 } }, yes] });
+    await decompositionLoop({ ...unsure.deps, bars: { covers: { proceed: 0.9, flag: 0.8 } } }, input());
+    expect(unsure.seen[1]!.issues).toEqual(["the split check was not sure that the children together do everything the original asks. Check each child again; change only a child that fails."]);
+  });
+
+  it("hands the decomposer the steps of the plan that was over the limit, capped, and none when there is no plan", async () => {
+    const steps = [{ description: "do it all", files: ["src/a.ts"], est_loc: 3000 }];
+    const planned = setup({});
+    await decompositionLoop(planned.deps, input({ planSteps: steps }));
+    expect(planned.seen[0]!.planSteps).toEqual(steps);
+    expect(planned.asked[0]!.planSteps).toEqual(steps);
+    const none = setup({});
+    await decompositionLoop(none.deps, input());
+    expect(none.seen[0]).not.toHaveProperty("planSteps");
   });
 
   it("stops after maxRounds with the reason, the last children and what was still wrong", async () => {

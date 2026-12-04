@@ -62,12 +62,13 @@ describe("the gate that opens for a stop", () => {
   it("replaces git's raw progress lines with the conflicting files, on the gate, the card and the event", async () => {
     const progress = "Rebasing (1/24)\rRebasing (2/24)\rRebasing (24/24)\r";
     const { gate, task, id } = await stoppedCard(build(stop({ escalation: "merge_conflict", escalationFact: "merge_conflict", reason: progress, conflicts: ["src/a.ts", "src/b.ts"] })));
-    const expected = "The base branch conflicts with the change in src/a.ts, src/b.ts.";
+    const expected = "The ui-designer's commits conflict with the implementer's in src/a.ts, src/b.ts.";
     expect(gate.requested.reason).toBe(expected);
     expect(task.reason).toBe(expected);
     const moved = (await build(stop({}), policiesWith(5)).events(id)).findLast((e) => e.kind === "transition" && e.payload.to === "escalated");
     expect(moved?.payload.reason).toBe(expected);
-    expect((gate.requested.options as string[])[0]).toMatch(/src\/a\.ts, src\/b\.ts/);
+    // A person merges the helper's commits: the machine suggests nothing for this stop.
+    expect(gate.requested.options).toEqual([]);
   });
 
   it("keeps a stop's own suggestion, fault, failing line and what was tried", async () => {

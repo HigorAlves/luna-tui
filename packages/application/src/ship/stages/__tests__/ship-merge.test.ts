@@ -202,7 +202,7 @@ describe("mergeRound: a branch that no longer merges", () => {
     const second = (runPack.mock.calls[1]![2] as { threads: { threads: Array<{ id: string; comments: Array<{ body: string }> }> } }).threads.threads[0]!;
     expect(second.id).toBe("merge-fix");
     expect(second.comments[0]!.body).toContain("GET /docs");
-    expect(second.comments[0]!.body).toContain("carry the base's change to where the card moved that code");
+    expect(second.comments[0]!.body).toContain("carry the base's change to where the branch moved that code");
     const head = git(w.remote, "rev-parse", "refs/heads/card");
     expect(wgit(w.workspace.path, "rev-list", "--parents", "-n", "1", head).split(" ").slice(1)).toEqual([w.before, w.base]);
     expect(wgit(w.workspace.path, "show", `${head}:doc.md`)).toBe("one\nresolved, with the base's audit carried in\nthree");

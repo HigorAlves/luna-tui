@@ -69,7 +69,8 @@ export function buildValidityContext(ticket: CanonicalTicket, enrichment: Ticket
     labels: ticket.labels.slice(0, 30).map((l) => text(l, 120)),
     sprint: ticket.sprint ? text(ticket.sprint, 120) : null,
     dueAt: ticket.dueAt ? text(ticket.dueAt, 60) : null,
-    comments: ticket.comments.slice(0, 10).map((c) => ({ author: text(c.author, 120), text: text(c.text, 500) })),
+    // The newest ten, oldest first: the reporter's latest answer is the one the pack must see.
+    comments: ticket.comments.slice(-10).map((c) => ({ author: text(c.author, 120), text: text(c.text, 500), ...(c.byMachine ? { byMachine: true } : {}) })),
     linked: enrichment.linked.slice(0, 20).map((l) => text(l, 200)),
     epic: enrichment.epic ? text(enrichment.epic, 200) : null,
     recent: enrichment.recent.slice(0, 10).map((r) => ({ key: text(r.key, 200), title: text(r.title, 300) })),

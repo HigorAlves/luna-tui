@@ -15,6 +15,7 @@ import type { InboxParts, SlackCredentials, SlackHubOptions } from "@hardness/ap
 import type { LegacySlackConfig, SlackSettingsPort } from "@hardness/application/slack";
 import { createSlackTriager } from "@hardness/application/slack";
 import { ThreadReplies } from "@hardness/application/slack";
+import { columnOf } from "@hardness/contracts";
 import { SLACK_HOST } from "@hardness/domain/projects";
 import { evidenceView } from "@hardness/domain/slack";
 import { slackRef } from "@hardness/domain/slack";
@@ -22,6 +23,13 @@ import { pgSlackStores, slackArea } from "./areas/slack.ts";
 import { later } from "./later.ts";
 import type { Machine } from "./machine.ts";
 import { repliesAllowed } from "./replies.ts";
+
+/** 1st, 2nd, 3rd, 4th, 11th, 21st. */
+const ordinal = (n: number): string => {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix}`;
+};
 
 const PROBLEMS = { unauthorized: "Slack refused the token", missing_scope: "the token misses a scope Slack asks for", unreachable: "Slack could not be reached", rate_limited: "Slack limits the rate of calls" } as const;
 
@@ -113,12 +121,13 @@ export function buildSlack(m: Machine): Pick<Machine, "slack" | "slackStore" | "
           const task = await m.pipeline.get(id).catch(() => null);
           if (!task) return null;
           // The PR address is read where Ship reads it (the last shipping run); the evidence goes through the allowlist.
-          return { state: task.state.replace(/_/g, " "), title: task.title, pr: await m.pipeline.prLinkOf(id), evidence: evidenceView(task.evidence) };
+          // The board column, the word people see on the board; an escalated card stays in the column of the stage it resumes at.
+          return { state: columnOf(task.state, task.resumeTo, task.session), title: task.title, pr: await m.pipeline.prLinkOf(id), evidence: evidenceView(task.evidence) };
         },
         rank: async (id) => {
           const list = await m.backlog.list();
           const at = list.findIndex((i) => i.id === id);
-          return at < 0 ? null : `it ranks ${at + 1} of ${list.length}`;
+          return at < 0 ? null : `it ranks ${ordinal(at + 1)} of ${list.length}`;
         },
         docs: (repo, text) => repoDocs(repo, text),
         tone: (channel, isPrivate) => conversationDrafts.recentEdits(channel, isPrivate),

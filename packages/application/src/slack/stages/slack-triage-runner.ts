@@ -60,7 +60,7 @@ export function rulesText(context: TriageContext): string {
 export function slackContext(items: TriageItem[], context: TriageContext): SlackTriageContext {
   return {
     me: context.me,
-    watches: context.watches.filter((w) => w.enabled).map((w) => ({ label: w.label, kind: w.kind })),
+    watches: context.watches.filter((w) => w.enabled).map((w) => ({ label: w.label, kind: w.kind, key: `${w.kind}:${w.value}` })),
     rules: rulesText(context),
     items: items.map((item) => ({
       id: item.id,

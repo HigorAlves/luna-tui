@@ -156,7 +156,7 @@ describe("a fix round on the shipped PR", () => {
     expect(s.pushed()).toEqual([["push", "-u", "origin", "hardness/t1"]]);
     expect(s.github.replyToThread.mock.calls).toEqual([["o/a", "T1", "Renamed."]]);
     expect(s.github.resolveThread.mock.calls).toEqual([["o/a", "T1"]]);
-    expect(s.decide).toHaveBeenCalledWith("evidence_valid", { kind: "fix", fix: expect.objectContaining({ changed: ["src/export.ts", "src/other.ts"], threadSummary: "rename x in the export" }) }, "/repo");
+    expect(s.decide).toHaveBeenCalledWith("evidence_valid", { kind: "fix", fix: expect.objectContaining({ changed: ["src/export.ts", "src/other.ts"], threadSummary: "rename x in the export", pack: { summary: "Adds the export.", howToVerify: "h", findings: [] } }) }, "/repo");
     expect(s.saved).toHaveLength(1);
     expect(s.saved[0]).toMatchObject({ commitSha: N, fixes: [{ sha: N, scope: "in_place", summary: "rename x in the export" }] });
     expect(s.publish).toHaveBeenCalledWith(expect.objectContaining({ slug: "o/a", number: 3, localDir: `/ev/t1/${B}` }));

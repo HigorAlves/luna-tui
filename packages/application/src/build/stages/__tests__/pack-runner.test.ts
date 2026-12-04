@@ -9,6 +9,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { FACTORY_DEFAULTS, PACKS, StageInput, type StageOutput } from "@hardness/contracts";
+import { NO_PROGRESS_SUGGESTION } from "@hardness/domain/build";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fixedCredentials } from "@hardness/testing/adapters/credentials";
@@ -597,6 +598,16 @@ describe("agent stages through packs", () => {
     it("is left alone on the card's first Build run", async () => {
       await runAgent(withHistory(null, []), planned("Add export"), "implementing");
       expect((seen!.input as unknown as StageInput).context.ledger).toBeUndefined();
+    });
+
+    it("starts a PR task's new round on new findings from an empty ledger, and keeps one with a slice not yet committed (FB-005)", async () => {
+      const finding = { severity: "blocker", category: "correctness", path: "a.ts", line: 1, title: "CI is red", body: "b", confidence: 0.9 };
+      const pr = { ...context("implementing"), priorFindings: [finding] } as unknown as StageContext;
+      const done = { schema: 1 as const, slices: [{ id: 1, title: "old fix", status: "committed" as const, commit: "a".repeat(40) }] };
+      await runAgent(withHistory(done, [{ stage: "implementing" }]), pr, "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger).toBeUndefined();
+      await runAgent(withHistory(earlier, [{ stage: "implementing" }]), pr, "implementing");
+      expect((seen!.input as unknown as StageInput).context.ledger?.slices).toHaveLength(2);
     });
   });
 
@@ -1655,7 +1666,7 @@ describe("the engine a stage runs on", () => {
         const result = await runAgent({ ...withMinutes(45, clock), sandbox: idle(clock, saw) }, context("implementing"), pack);
         expect(saw.value).toBe(true);
         expect(result.outcome).toBe("fail");
-        expect(result.detail).toMatchObject({ error: expect.stringMatching(/^the run made no progress/), noProgress: true, fault: "unknown", options: [expect.stringMatching(/run Build again/)], tried: expect.any(Array) });
+        expect(result.detail).toMatchObject({ error: expect.stringMatching(/^the run made no progress/), noProgress: true, fault: "unknown", options: [NO_PROGRESS_SUGGESTION], tried: expect.any(Array) });
       });
     }
 

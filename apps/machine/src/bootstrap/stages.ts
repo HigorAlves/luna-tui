@@ -133,7 +133,7 @@ export interface RealStagesResult {
   resolveConflicts?: DeliverDeps["resolveConflicts"];
   /** The verifying stage's review pack, or null when agents are off; `main.ts` passes this
    *  straight into `verifyRunner({ runPack: verifyPack, ... })`. */
-  verifyPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) => Promise<StageResult>) | null;
+  verifyPack: ((context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string; detectedChecks?: CheckSpec[] }) => Promise<StageResult>) | null;
   /** The card's CI-reproduce checks (`reproduceChecksOf`), which `main.ts` adds to Verify's list for each run; none when stages are stubs. */
   reproduceChecks: (context: StageContext) => Promise<CheckSpec[]>;
   /** Runs a project's checks inside the runner image; null when stages are stubs. */
@@ -424,8 +424,8 @@ export async function buildRealStages(
     ...(graphs ? { graph: graphs.graph, ensureGraph: graphs.ensure, graphReady } : {}),
     ...(economy ? { economy } : {}),
   };
-  const verifyPack = (context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) =>
-    runAgent(deps, context, "verifying", { ...(extra?.blastRadius?.length ? { blastRadius: extra.blastRadius } : {}), ...(extra?.coverage ? { coverage: extra.coverage } : {}), ...(extra?.image ? { image: extra.image } : {}) });
+  const verifyPack = (context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string; detectedChecks?: CheckSpec[] }) =>
+    runAgent(deps, context, "verifying", { ...(extra?.blastRadius?.length ? { blastRadius: extra.blastRadius } : {}), ...(extra?.coverage ? { coverage: extra.coverage } : {}), ...(extra?.image ? { image: extra.image } : {}), ...(extra?.detectedChecks?.length ? { detectedChecks: extra.detectedChecks } : {}) });
   const agents = agentRunners(deps);
   const publishByPolicy = publishChosen(async (repoPath) => (await policies.for(repoPath)).factory.evidence.storage, { fs: Container.get(FS), evidenceStorage: Container.get(EVIDENCE_STORAGE) });
   const saveEvidence = (taskId: string, pack: EvidencePack) => evidenceDeps.save(taskId, { evidence: pack });
@@ -522,7 +522,7 @@ export async function buildRealStages(
     implementing: buildTestsStep({
       // The command a CI finding of this card reproduced with is one more check of its Build: it failed in CI and must pass (listed in Build's input, run by the sweep).
       implement: buildWithWriters(async (context, extra) => runAgent(deps, context, "implementing", { ...extra, ...(await reproduceFor(context).then((checks) => (checks.length > 0 ? { reproduceChecks: checks } : {}))) })),
-      runWriter: (context, extra) => runAgent(deps, context, "build_tests", extra.plan ? { plan: extra.plan } : {}),
+      runWriter: (context, extra) => runAgent(deps, context, "build_tests", { ...(extra.plan ? { plan: extra.plan } : {}), ...(extra.machineChecks?.length ? { machineChecks: extra.machineChecks } : {}) }),
       judgeRed: async (check, repoPath, waive) => {
         const policy = repoPath ? await policies.for(repoPath) : null;
         return judgeRedCheck(buildDecisions?.decide ?? null, check, repoPath, policy?.decisions ?? {}, undefined, waive);

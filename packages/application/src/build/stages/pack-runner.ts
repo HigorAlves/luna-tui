@@ -212,6 +212,10 @@ export interface AgentExtra {
   design?: DesignContext;
   /** a11y_audit: the WCAG level the repo asks for; absent, AA. */
   a11yLevel?: "AA" | "AAA";
+  /** verifying, when luna.yaml declares no checks: the checks the machine detected and will run (FV-008). */
+  detectedChecks?: CheckSpec[];
+  /** build_tests: the scenario ids the machine checks itself (commands, browser scenarios). */
+  machineChecks?: string[];
   /** e2e: the captures the browser run is asked to take for the frames its scenarios cite (RFC 0013). */
   parityPlan?: CapturePlan;
   /** design_parity: what the browser run captured, the plan it followed and the approved spec; the captures themselves are mounted. */
@@ -241,7 +245,7 @@ export interface AgentExtra {
   /** implementing: the tests Build's tests step made, one per scenario. */
   scenarioTests?: { scenario: string; file: string }[];
   /** implementing, after a failed regression sweep: the failing checks and their output tails. */
-  sweepFailures?: { name: string; tail: string }[];
+  sweepFailures?: { name: string; tail: string; own?: string[]; base?: string }[];
   /** implementing: the checks of a CI finding's reproduce command (`reproduceChecksOf`), listed with the repository's own checks. */
   reproduceChecks?: CheckSpec[];
   /** Extra mounts for the container, after the worktree's own (the critic's /evidence, read-only). */
@@ -578,6 +582,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     ...(extra.design ? { design: extra.design } : {}),
     ...(helperRun ? { helper: extra.helper! } : {}),
     ...(extra.a11yLevel ? { a11yLevel: extra.a11yLevel } : {}),
+    ...(extra.machineChecks?.length ? { machineChecks: extra.machineChecks } : {}),
     ...(extra.parityPlan ? { parityPlan: extra.parityPlan } : {}),
     ...(extra.parity ? { parity: extra.parity } : {}),
     engine: choice.engine,
@@ -606,7 +611,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     // The recorder drives the one target the film is recorded against; the e2e pack picks from the repo's list.
     qaTargets: pack === "recording" ? (extra.video?.target ? [extra.video.target] : []) : BROWSER_PACKS.has(pack) ? (e2eTarget ? [e2eTarget] : []) : policy.qaTargets,
     ...(extra.video ? { video: extra.video } : {}),
-    checks: pack === "implementing" && extra.reproduceChecks?.length ? withReproduce(policy.checks, extra.reproduceChecks) : policy.checks,
+    checks: pack === "implementing" && extra.reproduceChecks?.length ? withReproduce(policy.checks, extra.reproduceChecks) : pack === "verifying" && !policy.checks?.length && extra.detectedChecks?.length ? extra.detectedChecks : policy.checks,
     ...(economyInput ? { economy: economyInput } : {}),
     ...(slotted ? { runSlots: true } : {}),
     ...(extra.factCandidates?.length ? { factCandidates: extra.factCandidates } : {}),
@@ -619,6 +624,12 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     for (const row of history.ledger?.slices ?? []) if (row.status === "committed" && row.commit && (await deps.git.isAncestor(workspace.path, row.commit, inputCommit).catch(() => false))) kept.add(row.commit);
     const rebuilt = resumeLedger({ planned: (input.plan?.slices ?? []).flatMap((s) => (Slice.safeParse(s).success ? [Slice.parse(s)] : [])), previous: history.ledger, reachable: (sha) => kept.has(sha) });
     if (rebuilt) input.context.ledger = rebuilt;
+  }
+  // A run with no plan (a PR task) whose last ledger is all committed starts a new round on new findings: it starts from an empty
+  // ledger, so the agent seeds one slice per finding with slice_init and does not inherit the last round's rows (FB-005).
+  // A ledger with a slice not yet committed is a resumed attempt and is kept.
+  if (pack === "implementing" && (input.plan?.slices?.length ?? 0) === 0 && input.priorFindings.length > 0 && input.context.ledger && input.context.ledger.slices.length > 0 && input.context.ledger.slices.every((s) => s.status === "committed")) {
+    delete input.context.ledger;
   }
 
   // A parallel writer reads its own steps in full and the others in a line each, starts from a ledger of its steps alone, and has the turns and time of a plan of that size.
@@ -791,7 +802,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
           planPresent: helperRun || input.plan != null,
           ...(helperRun ? { locks: () => ({ other: [...extra.helper!.locks.theirs], owner: "implementer" as const }) } : {}),
           // A parallel writer is measured from the commit its workspace was made at, over its own steps' files, and holds none of the other writers'.
-          ...(writerRun ? { locks: () => ({ other: [...extra.writer!.locked], owner: "implementer" as const }) } : {}),
+          ...(writerRun ? { locks: () => ({ other: [...extra.writer!.locked], owner: "writer" as const }) } : {}),
           ...(helperCoordinator ? { locks: () => helperCoordinator.delegatedLockSets().map((l) => ({ other: l.files, owner: "ui-designer" as const, since: l.base })), picked: helperCoordinator.picked } : {}),
           ...(extra.scenarioTests?.length ? { scenarioTests: extra.scenarioTests } : {}),
           ...(extra.testsFiles?.length ? { protectedPaths: extra.testsFiles } : {}),
@@ -1299,7 +1310,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
         const issues = scopeIssues(facts, await checks.lastJudged());
         mapped.detail = { ...mapped.detail, scope: { ...(mapped.detail?.scope as object), issues } };
         const asFinding = (issue: ScopeIssue) => ({
-          path: issue.kind === "undeclared_file" || issue.kind === "test_removed" ? issue.text.split(":")[0]! : "",
+          path: issue.path ?? "",
           line: 0,
           start_line: null,
           severity: issue.severity === "blocker" ? "scope" : issue.severity,
@@ -1314,7 +1325,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
             ...mapped,
             outcome: "fail",
             detail: { ...mapped.detail, scopeRed: true, error: `scope check failed: ${blockers.map((i) => `${SCOPE_TITLES[i.kind]}${i.path ? ` (${i.path})` : ""}`).join("; ").slice(0, 1500)}` },
-            findings: blockers.map((i) => ({ ...asFinding(i), body: SCOPE_ADVICE[i.kind] ?? i.text })),
+            findings: blockers.map((i) => ({ ...asFinding(i), body: SCOPE_ADVICE[i.kind] ? `${i.text}. ${SCOPE_ADVICE[i.kind]}` : i.text })),
           });
         }
         const rides = issues.filter((i) => i.severity !== "blocker").map(asFinding);

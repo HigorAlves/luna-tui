@@ -242,7 +242,7 @@ export class TicketMachine implements TicketIntake {
     pass.check();
 
     if (ctx.question) {
-      const decline = await declineDraft(this.deps.reply, ticket.key, base, (why) => (refused = why));
+      const decline = await declineDraft(this.deps.reply, ticket.key, { ...base, replyPath: "question" }, (why) => (refused = why));
       return done("question", { outcome: "question" }, decline ? [decline] : []);
     }
     const validity = await checkValidity(this.deps.validity, ticket, enrichment, candidates);
@@ -273,7 +273,7 @@ export class TicketMachine implements TicketIntake {
     const recommendation = splitWhy ? { action: "split" as const, reason: splitWhy } : await recommendWithDecision(this.deps.recommend, record, context);
     const drafts = [assessmentDraft(ticket.key, record, recommendation.action === "split" ? null : recommendation.action, sized?.decision.sure ? { estLoc: sized.decision.estLoc, estFiles: sized.decision.estFiles } : null)];
     if (recommendation.action === "decline") {
-      const decline = await declineDraft(this.deps.reply, ticket.key, context, (why) => (refused = why));
+      const decline = await declineDraft(this.deps.reply, ticket.key, { ...context, replyPath: "recommended decline" }, (why) => (refused = why));
       if (decline) drafts.push(decline);
     }
     // A recommendation of `split` runs the decomposition loop: a valid split is a draft for a tap, none is a person's decision. Nothing is created here.
@@ -361,7 +361,7 @@ export class TicketMachine implements TicketIntake {
       const empty = { linked: [], epic: null, recent: [], files: [], shortlist: [] };
       const base = buildValidityContext(row.canonical, empty, []);
       const context: TicketContext = last ? { ...base, assessment: { priority: last.priority, size: last.size, blastRadius: last.blastRadius, costOfDelay: last.costOfDelay, costOfDoing: last.costOfDoing, score: last.score } } : base;
-      const draft = await declineDraft(this.deps.reply, row.key, context);
+      const draft = await declineDraft(this.deps.reply, row.key, { ...context, replyPath: "declined from the backlog" });
       if (!draft) continue;
       await this.deps.store.updateDrafts(row.id, (current) => {
         const ds = current as unknown as Draft[];

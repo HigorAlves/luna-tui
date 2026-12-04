@@ -121,7 +121,7 @@ export async function confirmOnBase(swept: SweepOutcome, deps: SweepBaselineDeps
       const onBase = new Set(failingLinesOf(there.tail));
       const own = failingLinesOf(whole(f)).filter((line) => !onBase.has(line));
       if (own.length === 0) return f;
-      return { ...f, tail: `${f.tail}\n--- only these failing lines are this change's; the others fail on the base (${base.slice(0, 8)}) too and are not yours to fix ---\n${[...new Set(own)].join("\n")}` };
+      return { ...f, own: [...new Set(own)], base: base.slice(0, 8) };
     });
     if (red.length === 0) return { ...outcome, failed: marked };
     const failed = marked;
