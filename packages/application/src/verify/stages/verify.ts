@@ -2,10 +2,10 @@
 // blocker stands do the project's own checks run in the task worktree. A blocker fails the stage with the
 // findings and no suite run; a red check fails it with its output as a finding of category `tests`.
 import { FACTORY_DEFAULTS, type CheckSpec, type FactoryConfig, type CoverageSummary, type DecisionOverrides, type Finding, type ServiceSpec, mergeDuplicateFindings, normaliseFinding, severityOf, sizeScale } from "@hardness/contracts";
-import { approvedPlan, sizeLinesOf } from "@hardness/domain/pipeline";
+import { approvedPlan, approvedScenarios, sizeLinesOf } from "@hardness/domain/pipeline";
 import { appendFile, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
-import { secondOpinionNote, secondOpinionOf } from "@hardness/domain/verify";
+import { caseTitleOf, secondOpinionNote, secondOpinionOf } from "@hardness/domain/verify";
 import { alsoOnBase, failingLinesOnlyIn } from "./sweep-baseline.ts";
 import { rerunFailingFiles } from "./flaky-rerun.ts";
 import { seconds } from "./sweep.ts";
@@ -286,12 +286,13 @@ export function verifyRunner(deps: VerifyDeps): StageRunner {
     const assemble = (pack: StageResult, findings: Finding[], extra: Record<string, unknown>): StageResult => {
       const answer = answerOf(pack.detail);
       const results = Array.isArray(answer?.results) ? answer.results : [];
-      // One verdict per case, by the title the pack copied verbatim from the approved case. The
-      // cases are matched by title only: a reworded title is an unproven case, as the prompt says,
-      // and the project's own test names are not mapped to cases at all.
+      // One verdict per case, by the title the pack copied from the approved case. A title that opens with the case's id (`S3 <title>`,
+      // as the prompt prints the case) is that case's; a reworded title is an unproven case, as the prompt says, and the project's own
+      // test names are not mapped to cases at all.
+      const scenarios = approvedScenarios(context.approvals as never);
       const cases = results.flatMap((r) => {
         const row = r as { title?: unknown; outcome?: unknown };
-        return typeof row.title === "string" ? [{ title: row.title, ok: row.outcome === "pass" }] : [];
+        return typeof row.title === "string" ? [{ title: caseTitleOf(row.title, scenarios), ok: row.outcome === "pass" }] : [];
       });
       const asked = pack.outcome === "needs_input";
       const resultsFailed = results.some((r) => (r as { outcome?: string }).outcome === "fail");
