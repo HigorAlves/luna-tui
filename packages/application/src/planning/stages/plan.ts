@@ -153,12 +153,12 @@ function problemsOf(pack: DecisionPackName, answer: Record<string, unknown>, lev
   if (pack === "plan_check") {
     return [
       ...(score(answer, "fits_record") < 0.5
-        ? ["The plan check found that the plan builds something other than the record's goal, or far more. Compare each step with the goal; remove the steps the goal does not need."]
+        ? ["the plan check found that the plan builds something other than the record's goal, or far more"]
         : score(answer, "fits_record") < 1.5
-          ? ["The plan check found that the plan misses part of the record's goal or adds work nobody asked for. Add a step for each part of the goal the plan does not build, and remove any step the goal does not need."]
+          ? ["the plan check found that the plan misses part of the record's goal or adds work nobody asked for"]
           : []),
       ...(flag(answer, "risk_appropriate") === false
-        ? [`the plan check found the plan not appropriate to its ${level ?? "given"} risk${level === "high" ? ": a high-risk plan names a migration or a flag strategy and keeps its steps small" : ""}`]
+        ? [`the plan check found the plan not appropriate to its ${level ?? "given"} risk${level === "high" ? ": a high-risk plan keeps its steps small and, when it moves data or changes a shared contract, names a migration or a flag strategy" : ""}`]
         : []),
     ];
   }

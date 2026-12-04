@@ -425,6 +425,11 @@ describe("agent stages through packs", () => {
     expect(seen!.cacheVolume).toBe("hardness-cache-repo");
   });
 
+  it("hands triage the record fields its last answer left out as context.triage.missing (FI-002, MS-005)", async () => {
+    await runners(fakeSandbox(output())).triage!({ ...context("triage"), triageMissing: ["`summary`"] });
+    expect((seen?.input as StageInput).context.triage).toEqual({ missing: ["`summary`"] });
+  });
+
   it("keeps triage's outcome, record and reply on the stage detail, and defaults the outcome to plan", async () => {
     const record = { kind: "question", goal: "answer how to run the board", size: "tiny", urgency: "normal", risk: "none", reason: "asks how, changes nothing" };
     const conversation = { kind: "brief", summary: "s", outcome: "conversation", record, reply: "Use `pnpm dev`." };

@@ -59,7 +59,7 @@ export const LUNA_TOOLS = {
   },
   slice_list: { description: "The slice ledger as it stands.", input: {} },
   slice_delegate: {
-    description: "Hand one pending UI slice to the ui-designer, which builds it in its own container while you continue: { slice: 3, message: '...' }. The result comes at once: the ui-designer's handle and the files that you must not change, or the machine's refusal. After a refusal, build the slice yourself. `pickError` on any result: read the message and do what it says.",
+    description: "Hand one pending UI slice to the ui-designer, which builds it in its own worktree while you continue: { slice: 3, message: '...' }. The result comes at once: the ui-designer's handle and the files that you must not change, or the machine's refusal. After a refusal, build the slice yourself. `pickError` on any result: read the message and do what it says.",
     input: { slice: z.number().int(), message: z.string().max(2000).optional() },
   },
   slice_wait: {

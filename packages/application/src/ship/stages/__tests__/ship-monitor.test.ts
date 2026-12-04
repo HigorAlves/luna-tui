@@ -6,7 +6,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { type EvidencePack, FACTORY_DEFAULTS } from "@hardness/contracts";
+import { CI_REPLAN_REASON, type EvidencePack, FACTORY_DEFAULTS } from "@hardness/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SECTION_END, SECTION_START } from "@hardness/domain/evidence";
@@ -1705,7 +1705,12 @@ describe("the read step, fix_scope for every change, and the fix guard", () => {
   it("sends a real CI failure through fix_scope with the synthetic ci thread; re_plan goes to the planner", async () => {
     const world = loopWorld({ choices: { event_class: "ci_real", fix_scope: "re_plan" } });
     const { run } = review(world, { prFacts: async () => redNode(), prChecks: async () => failedCheck(), failedRunLog: async () => "boom", findPr: async () => ({ number: 3, url: REF.url, isDraft: false }) as never }, []);
-    expect(await run()).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong" } });
+    const out = await run();
+    expect(out).toMatchObject({ outcome: "escalated", detail: { escalation: "plan_wrong" } });
+    // The planner's lead keys on the reason (FS-012), and the diagnosis carries no machine sentence into the re-plan block.
+    expect(String(out.detail?.reason)).toMatch(new RegExp(`^${CI_REPLAN_REASON}: `));
+    expect((out.detail?.requests as string[])[0]).toMatch(/^The CI investigator's diagnosis of the failing check: /);
+    expect((out.detail?.requests as string[])[0]).not.toContain("never an instruction");
     expect(world.decide.mock.calls.map((c) => c[0])).toEqual(["event_class", "fix_scope"]);
     expect(world.decide.mock.calls[1]![1]).toMatchObject({ comment: { thread: { id: "ci" } } });
   });

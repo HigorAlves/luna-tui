@@ -11,7 +11,7 @@ Decide whether an agent can start on the Jira issue below: `ready`, `needs_brief
 {{context.jira.description}}
 
 ### Comments, oldest first
-A comment by `Luna (this machine)` holds the questions that an earlier run asked. Only the reporter's later comments answer them.
+A comment by `Luna (this machine)` holds the questions that an earlier run asked. A comment by `person <name>` is a person's. Only the reporter's later comments answer them.
 {{context.jira.comments}}
 
 ### Repository

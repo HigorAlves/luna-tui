@@ -2911,6 +2911,18 @@ describe("the token economy around a stage", () => {
     expect(asked[0]![1].escalation.facts).toContain("the loop guard stopped the run: the same test fails after each edit after 31 calls");
   });
 
+  it("hands the decision a spent budget the tests step or the parallel build flagged as the machine's fact, never as the agent's own words (MA-003)", async () => {
+    const asked: Array<[string, Record<string, any>]> = [];
+    const spent = { outcome: "escalated" as const, detail: { escalation: "other", reason: "Build's budget is spent: the card has no minutes left for the next run; a person decides", budgetSpent: true } };
+    const p = build(noEconomy(), async () => spent, async (pack: string, check: Record<string, any>) => (asked.push([pack, check]), { reason: { choice: "other", confidence: 0.9 } }));
+    const id = await approvedCard(p);
+    expect((await p.get(id)).state).toBe("escalated");
+    const escalation = asked.find(([pack]) => pack === "escalation_reason")![1].escalation;
+    expect(escalation.agentReason ?? null).toBeNull();
+    expect(escalation.agentWord ?? "").not.toContain("budget is spent");
+    expect(escalation.facts).toContain("Build's budget is spent: the card has no minutes left for the next run");
+  });
+
   it("escalates a run the watch ended for want of progress with no retry and no decision to ask, and the gate carries the contract's fields and the machine's suggestion", async () => {
     const stalled = { outcome: "fail" as const, detail: { error: `${NO_PROGRESS}: nothing turned red, green or committed in 45 minutes of work`, noProgress: true, options: ["run Build again, and take another way to it"], fault: "unknown", failing: "FAIL cart.test.ts", tried: ["12 tool calls and 3 edits, none of them new progress"] } };
     const asked: string[] = [];

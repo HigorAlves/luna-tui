@@ -25,6 +25,8 @@ A small model guessed these signals, each with its confidence. The machine write
 
 {{> decisions-settled}}
 
+{{context.triage.missing}}
+
 A `sent_back at awaiting_approval` line means that a person refused your last outcome. Do not pick that outcome again. The note on the line, if any, says what the person wants.
 
 ### What intake gathered

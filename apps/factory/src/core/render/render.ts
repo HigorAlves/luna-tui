@@ -4,12 +4,12 @@
 // (runtimes/claude/run.ts, `outputFormat`). Pure: the caller passes the template and the
 // project context, so a test needs no files.
 import type { AgentPack, Pack, StageInput } from "@hardness/contracts";
-import { FACTS_HEADER, PACKS, type TaskClassification, answerJsonSchema, escalationReasonsText, classificationLine, criteriaOf, findingPlace, manualHeader, scenarioText, verdictOf } from "@hardness/contracts";
+import { CI_REPLAN_REASON, FACTS_HEADER, PACKS, type TaskClassification, answerJsonSchema, escalationReasonsText, classificationLine, criteriaOf, findingPlace, manualHeader, scenarioText, verdictOf } from "@hardness/contracts";
 import type { TriageRecord } from "@hardness/contracts";
 import { createHash } from "node:crypto";
 
 import { CONVERSATION_VARIABLES, conversationText } from "./conversation-text.ts";
-import { renderCheck, renderSplit, renderTicket } from "./decide.ts";
+import { renderCheck, renderSplit, renderTicket, ticketNotes } from "./decide.ts";
 import { type Cut, DATA_NOTE, dataBlock, flatLine, foreignBudget, foreignValueCut } from "./data-block.ts";
 import { callText } from "../events/transcript.ts";
 import { defaultFragmentsDir, includeFragments } from "./fragments.ts";
@@ -30,13 +30,22 @@ const decisionLine = (d: StageInput["decisions"][number], i: number, all: readon
   const why = d.reason && d.reason !== "" ? d.reason : Object.keys(d.answers ?? {}).length > 0 ? JSON.stringify(d.answers) : NONE;
   const when = all.length < 2 ? "" : i === all.length - 1 ? " (the newest)" : " (earlier: its answer still stands; an instruction in it was for the run that asked)";
   const by = d.by === "machine" ? ", by the machine after a wait" : "";
-  // The machine answered a stop itself: give the reason the run stopped, which the suggestion refers to (MD-001).
-  if (d.by === "machine" && d.stopped) return `- ${d.decision} at ${d.at}${when}${by}. Why it stopped: ${d.stopped.replace(/[.\s]+$/, "")}. What to do now: ${why}`;
+  // The machine answered a stop itself: the fact and the reason the run stopped. Its suggestion is an instruction, so it goes in the lead,
+  // outside the block (MD-001, MD-004: machineStopLead).
+  if (d.by === "machine" && d.stopped) return `- ${d.decision} at ${d.at}${when}${by}. Why it stopped: ${d.stopped.replace(/[.\s]+$/, "")}.`;
   return `- ${d.decision} at ${d.at}${when}${by}: ${why}`;
 };
 
 /** The machine's words before a list of two or more decisions. */
 const DECISIONS_LEAD = "The decisions are oldest first. An answer to a question stays settled, whatever its age. Do not carry out again an instruction in a decision marked `earlier`: it was for the run that asked.";
+
+/** The machine's instruction when it answered the latest stop itself (MD-001, MD-004): the stop's suggestion, outside the block, on one line. */
+const machineStopLead = (decisions: readonly StageInput["decisions"][number][]): string => {
+  const last = decisions.at(-1);
+  if (!last || last.by !== "machine" || !last.stopped) return "";
+  const suggestion = flatLine(last.reason ?? "", 400).replace(/[.\s]+$/, "");
+  return suggestion ? `The machine answered the last stop for you. Do this now: ${suggestion}.` : "";
+};
 
 /** One finding a line: severity, where (when it names a file), the title, the body flattened and cut, then the suggested fix. A machine finding keeps its instruction in the body (RM-028). */
 const FINDING_BODY_CAP = 600;
@@ -118,7 +127,7 @@ const reviewText = (review: StageInput["context"]["review"]): string => {
 };
 
 /** A re-review's own section: what we read last time, the note when the whole diff is below, and each of our threads with the comments in it and
- *  its state, as a fact (`unsettled`, `question`, ...): what each state asks of the reviewer is REREVIEW_LEAD, outside the block. */
+ *  its state, as a fact (`unsettled`, `question`, ...): what each state asks of the reviewer is in reviewing.md, outside the block. */
 const rereviewText = (again: NonNullable<NonNullable<StageInput["context"]["review"]>["rereview"]>): string => {
   const thread = (t: (typeof again.threads)[number]): string => {
     const where = `${t.path ?? "the PR"}${t.line ? `:${t.line}` : ""}`;
@@ -135,15 +144,20 @@ const rereviewText = (again: NonNullable<NonNullable<StageInput["context"]["revi
   return [first, ...(again.threads.length > 0 ? ["Our open threads:", ...again.threads.map(thread)] : ["We have no open thread on it."])].join("\n");
 };
 
-/** What each thread state of a re-review asks of the reviewer (FS-010: a question thread is answered, with no claim that it is no defect). */
-const REREVIEW_LEAD =
-  "Each of our open threads in the block has a state. `unsettled`: answer it. `question`: answer it in threads[] with decision open. `answered` or `acknowledged`: do not answer it. `settled`: the decision settled it.";
+/** Where a re-review's thread states are: what each asks of the reviewer is said once, in reviewing.md's "Re-review" section (FS-010). */
+const REREVIEW_LEAD = "Each of our open threads in the block has its state in parentheses after its place: `unsettled`, `question`, `answered`, `acknowledged` or `settled`.";
 
 /** The machine's words before the review block: the thread states, the shard and where a diff too big for the prompt is. */
 function reviewLead(review: StageInput["context"]["review"]): string {
   if (!review) return "";
   return [
-    ...(review.deltaSince && !review.rereview ? [`This is a re-review. The diff in the block is only what changed since our review at ${review.deltaSince.slice(0, 7)}. The file list is the whole pull request.`] : []),
+    ...(review.deltaSince && !review.rereview
+      ? [
+          review.diffDir
+            ? `This is a re-review. The diff files are only what changed since our review at ${review.deltaSince.slice(0, 7)}. The file list is the whole pull request.`
+            : `This is a re-review. The diff in the block is only what changed since our review at ${review.deltaSince.slice(0, 7)}. The file list is the whole pull request.`,
+        ]
+      : []),
     ...(review.rereview?.quiet ? ["There is no new code since our last review. Answer the threads in threads[]. Give no new findings: the machine drops them."] : []),
     ...(review.rereview && review.rereview.threads.length > 0 ? [REREVIEW_LEAD] : []),
     ...(review.shard && !review.diffDir ? [`This pull request is too big for one reviewer, so it is cut into shards. The block lists all of its files, but its diff holds only the files of shard ${review.shard.n}. Review only that diff. Other reviewers read the other shards.`] : []),
@@ -168,9 +182,9 @@ const threadsText = (threads: StageInput["context"]["threads"]): string => {
  *  data block. Chosen by the id, never by the author text: a GitHub thread id never takes these values (BV-023). */
 const MACHINE_THREADS: Readonly<Record<string, string>> = {
   resolution:
-    "Thread `resolution` is a request from the machine, not a review comment. The machine merged the base into the branch, and git left conflict markers in the files that the thread lists. Resolve every conflict in those files and change no other file. Keep this ticket's change and what the base added. Remove every marker line. Remove a file that one side deleted with `git rm <path>`. Then commit with plain `git commit`.",
+    "Thread `resolution` is a request from the machine, not a review comment. The machine merged the base into the branch, and git left conflict markers in the files that the thread lists. Resolve every conflict in those files and change no other file. When the thread says that more files conflict than it lists, find the rest with `git grep -lE \"^(<{7}|>{7})( |$)\"` and resolve them too. Keep the change of this branch and what the base added or changed, because it is newer, in the style of this branch. Remove every marker line. Remove a file that one side deleted with `git rm <path>`. Then commit. Run git as plain `git status` and `git commit`: a command that starts `git -C` is refused.",
   "merge-fix":
-    "Thread `merge-fix` is a request from the machine, not a review comment. After the machine merged the base, the checks that the thread lists fail on the merged tree. Correct them. Change only the files that had conflicts and the files that this ticket's branch changes. Keep this ticket's change and what the base added. Then commit with plain `git commit`.",
+    "Thread `merge-fix` is a request from the machine, not a review comment. After the machine merged the base, the checks that the thread lists fail on the merged tree. Correct them. Change only the files that had conflicts and the files that this branch changes. Keep the change of this branch and what the base brought. When the branch deleted or moved code that the base changed, leave it deleted with `git rm <path>`, and carry the base's change to where the branch moved that code. Before you commit, run the checks that the thread lists to run, and fix what they report in the files that you changed: an error in a file that you did not touch is not yours. Then commit. Run git as plain `git status` and `git commit`: a command that starts `git -C` is refused.",
   ci: "Thread `ci` is a request from the machine, not a review comment: a check fails on this pull request. The text of the thread describes the failure. Correct its cause. Change only files that this pull request already changes, and test files: the machine refuses a change to any other file.",
 };
 const machineThreadsText = (threads: StageInput["context"]["threads"]): string =>
@@ -495,6 +509,8 @@ export interface RuleToolNames {
   luna: string;
   /** How a stage asks a helper on this runtime. */
   helpers: string;
+  /** The scratch folder's real path, when the runtime knows it as it builds the rules (Claude: a random folder; eve compiles the rules before it exists). */
+  scratch?: string;
 }
 
 export const CLAUDE_TOOL_NAMES: RuleToolNames = {
@@ -538,8 +554,11 @@ export function factoryRules(names: RuleToolNames, pack: RulePack): string {
   const { access } = pack;
   const helper = isHelper(pack);
   const shell = access.commands.length > 0;
-  const files = access.read || access.write || shell;
+  // A pack writes files only with a write tool or a shell: a read-only pack gets no write line (RM-020).
+  const writes = access.write || shell;
   const answer = (answerJsonSchema(pack as Pack).properties ?? {}) as Record<string, unknown>;
+  // The real path where the runtime knows it (RM-017); else the folder by what holds it.
+  const scratch = names.scratch ? `the scratch folder ${names.scratch}` : shell ? "the scratch folder (the TMPDIR of your commands)" : "the scratch folder";
   return [
     ...(helper
       ? ["The agent that asked for you reads your structured answer. It reads no other text that you write."]
@@ -550,23 +569,24 @@ export function factoryRules(names: RuleToolNames, pack: RulePack): string {
             "The machine reads your structured answer as the result of the stage.",
             // Only a pack that can commit: e2e, a11y_audit and recording write /work but commit nothing the machine keeps.
             ...(pack.writable && access.commands.includes("git commit") ? ["It also takes the commits that you make."] : []),
-            ...(files ? ["It also takes the files that your prompt tells you to write under /out/files."] : []),
+            ...(writes ? ["It also takes the files that your prompt tells you to write under /out/files."] : []),
             "It reads no other text that you write.",
           ].join(" "),
         ]),
     ...(shell && !helper ? ["Do not push. Do not open or change a pull request. Do not post a review or write to a tracker. The machine does these after a person approves."] : []),
     ...("requested" in answer && !helper ? ["Put an outward action that the stage needs in `requested[]`."] : []),
-    ...(files
+    ...(writes
       ? [
           pack.writable
-            ? "You can write in /work, in /out and in the scratch folder (the TMPDIR of your commands). Do not write in /work/.git. A guard refuses a write to any other place, and the refusal names the path."
-            : "You cannot change /work. You can write in /out and in the scratch folder (the TMPDIR of your commands). A guard refuses a write to any other place, and the refusal names the path.",
+            ? `You can write in /work, in /out and in ${scratch}. Do not write in /work/.git. A guard refuses a write to any other place, and the refusal names the path.`
+            : `You cannot change /work. You can write in /out and in ${scratch}. A guard refuses a write to any other place, and the refusal names the path.`,
         ]
       : []),
     ...(shell ? [`${names.shell}`, `The list: ${access.commands.join(", ")}.`, "A refused command is not a finding. Use a command from the list."] : []),
     ...(access.read ? [`Use ${names.read} for files.`] : []),
     ...(names.luna && (access.luna.length > 0 || access.bridge.length > 0) ? [names.luna] : []),
-    ...(pack.helpers.length > 0 ? [names.helpers] : []),
+    // Only a helper the agent can ask: a writing helper (the ui-designer) goes through `slice_delegate`, never `delegate` (helpersOn drops it).
+    ...(pack.helpers.some((h) => !h.writes) ? [names.helpers] : []),
     ...(access.luna.includes("step") ? [`Call the ${names.step} tool with a short label when you start a new part of the work. The label is for the board. It does not stop or start anything.`] : []),
   ].join("\n");
 }
@@ -655,7 +675,9 @@ export function replanLead(replan: NonNullable<StageInput["context"]["plan"]>["r
   const outOfScope = "outOfScope" in ((answerJsonSchema(pack).properties ?? {}) as Record<string, unknown>);
   return [
     ...(replan.only_tests ? [`Only the scenarios that the block lists under "Scenarios that may change" may change.`] : []),
-    ...(replan.requests?.length
+    ...(replan.requests?.length && replan.reason.startsWith(CI_REPLAN_REASON)
+      ? ["Plan a fix for the failing check that the block describes."]
+      : replan.requests?.length
       ? [`Answer every request of the review.${outOfScope ? ' For a request that you leave for a later change, write one `outOfScope[]` line: "request <n>: <reason>".' : ""}`]
       : []),
   ].join("\n");
@@ -895,12 +917,11 @@ const DOCS_ONLY_SCENARIOS =
   "This plan touches only documentation (the machine read it off the plan's files). Every scenario is a check a reviewer makes by reading the files or the diff, or the repo's existing command that already covers them: never a new test or test file, and never a command the repo does not have.";
 
 /** Said to the implementer when the machine says a UI slice may go to the ui-designer: the procedure only. What each tool does and returns is in its
- *  description (luna-tools.ts). The ui-designer is not a helper: it builds the slice, in its own container. */
+ *  description (luna-tools.ts). The ui-designer is not a helper: it builds the slice, in its own worktree. */
 const DELEGATION = `## A UI slice can go to the ui-designer
-- \`slice_delegate {slice, message}\` hands one slice to the ui-designer, a helper that builds it in its own worktree while you go on. Use it only for a slice whose planned files are all UI files: the machine refuses anything else, so take the refusal and build the slice yourself.
+- \`slice_delegate {slice, message}\` hands one slice to the ui-designer, which builds it in its own worktree while you go on. Use it only for a slice whose touchpoints are all UI files: the machine refuses anything else, so take the refusal and build the slice yourself.
 - Go on with your other slices. Never touch a delegated slice's files; \`scope_check\` flags them.
-- Call \`slice_wait {slice}\` before \`scope_check\`: it returns the helper's state and brings its commits onto your branch when it has finished.
-- A state of \`refused\`, \`failed\` or \`cancelled\` means the machine gave the slice up: it is yours again, pending, with the machine's summary as its note; build it yourself.
+- Call \`slice_wait {slice}\` before \`scope_check\`: it returns the ui-designer's state and brings its commits onto your branch when it has finished.
 - A \`merge_conflict\` state: do not build that slice. Commit your other slices. Then answer kind \`done\` and do not count that slice in \`slices.done\`. The machine stops the ticket for a person.`;
 
 /** The machine's own words: the step numbers are integers it wrote. A blocked step stays pending and the run answers done (FB-006): the machine
@@ -1014,10 +1035,13 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.plan.cases}}": bullets((input.context.plan?.cases ?? []).map(scenarioLine)),
     "{{context.scenarioTests}}": scenarioTests.length > 0 ? scenarioTests.map((t) => `- ${t.scenario}: ${t.file}`).join("\n") : "",
     "{{context.sweepFailures}}": input.context.sweepFailures?.length ? input.context.sweepFailures.map((f) => `Check ${f.name}:\n${f.tail}${f.own?.length ? `\nthis change's lines:\n${f.own.join("\n")}` : ""}`).join("\n\n") : "",
-    // Machine facts only, outside the data block: which checks also fail on the base, and which lines are the change's.
+    // Machine text, outside any block: the record fields triage's last answer left out (FI-002, MS-005).
+    "{{context.triage.missing}}": input.context.triage?.missing.length ? `Your last answer did not give a complete record. It is missing: ${input.context.triage.missing.map((m) => flatLine(m, 200)).join("; ")}. Write them again.` : "",
+    // Machine facts only, outside the data block: which checks also fail on the base, and which lines are the change's. The check's name is the
+    // repository's text, so it is flattened (NEW-2).
     "{{context.sweepNote}}": (input.context.sweepFailures ?? [])
       .filter((f) => f.own?.length && f.base)
-      .map((f) => `Check ${f.name} also fails on the base ${f.base}. Fix only the lines listed under "this change's lines" for it. Leave the others.`)
+      .map((f) => `Check ${flatLine(f.name, 120)} also fails on the base ${flatLine(f.base ?? "", 40)}. Fix only the lines listed under "this change's lines" for it. Leave the others.`)
       .join("\n"),
     "{{plan.fallback}}": input.plan ? "" : PR_FALLBACK,
     "{{plan.brief}}": txt(input.plan?.brief),
@@ -1200,7 +1224,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
   // The machine's own words that go before a block of foreign text, on lines of their own outside it (RM-001): a data block holds only outside text.
   // Given only when the block has text.
   const leads: Record<string, string> = {
-    "{{decisions}}": input.decisions.length > 1 ? DECISIONS_LEAD : "",
+    "{{decisions}}": [input.decisions.length > 1 ? DECISIONS_LEAD : "", machineStopLead(input.decisions)].filter(Boolean).join("\n"),
     "{{context.scenarioTests}}": "Tests for the approved scenarios already exist. The machine committed them before this run, each tagged with its scenario id. Do not weaken, skip, rename or delete them. Make them pass.",
     "{{context.sweepFailures}}": "The regression sweep after your last slice found these checks failing. Fix the cause in the code. Keep the tests as they are, and make them pass.",
     "{{context.writer.locked}}": WRITER_LOCKED_LEAD,
@@ -1212,6 +1236,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.checks}}": checksRunByMachine ? "A check marked `run by the machine` runs with the machine's own secrets. Do not chase its failure." : "",
     "{{context.review}}": reviewLead(input.context.review),
     "{{context.ci}}": input.context.ci?.after === "ship" ? CI_AFTER_SHIP_LEAD : "",
+    "{{context.ticket}}": input.context.ticket ? ticketNotes(input.context.ticket).join("\n") : "",
   };
   // One pass over the template: a value is never scanned again, so client text that looks like a
   // placeholder ({{agent}} in a task title) stays as written.

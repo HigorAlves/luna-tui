@@ -56,11 +56,11 @@ Report a `nit` only when the documented standards of the repository tell reviewe
 ## Re-review
 
 - The diff is only what changed since the machine's last review, unless the section says that the whole diff is here. Review that diff and nothing older.
-- Answer each thread marked "unsettled" in `threads[]` with `{threadId, decision, severity, body}`. First read the code as it is now.
+- Answer each thread in state `unsettled` in `threads[]` with `{threadId, decision, severity, body}`. First read the code as it is now.
 - `decision: "resolve"`: the problem is gone, or the author's reason holds. `body` is a short acknowledgement.
 - `decision: "open"`: the problem stands. `body` starts with "Still open because" and says what is still wrong. Set `severity` to what the problem deserves now. It counts toward the verdict like a finding.
-- A thread marked "the author asked a question": answer it directly, with `decision: "open"`. Use severity `question`. When the question shows a real defect, use that defect's severity. `body` is the answer itself, without "Still open because".
-- A thread that the decision settled, or that is marked acknowledged, needs no answer.
+- A thread in state `question` (the author asked a question): answer it directly, with `decision: "open"`. Use severity `question`. When the question shows a real defect, use that defect's severity. `body` is the answer itself, without "Still open because".
+- A thread in state `answered`, `acknowledged` or `settled` needs no answer.
 - Do not reopen what the author fixed. Do not repeat an open thread as a finding.
 
 ## Rules

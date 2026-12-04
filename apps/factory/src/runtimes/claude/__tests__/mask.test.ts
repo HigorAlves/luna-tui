@@ -68,7 +68,10 @@ describe("the Claude runtime with a mask", () => {
   it("tells the model which commands its shell may run, and that a refusal naming none does not mean the shell is broken", async () => {
     const { options } = await optionsFor("plan");
     const append = (options?.systemPrompt as { append: string }).append;
-    expect(append).toContain(factoryRules(CLAUDE_TOOL_NAMES, PACKS.plan));
+    // The scratch folder by its real path: the Claude shell expands no `$TMPDIR` (RM-017).
+    expect(append).toMatch(/You can write in \/out and in the scratch folder \/\S+\. A guard refuses/);
+    expect(append).not.toContain("the TMPDIR of your commands");
+    expect(append).toContain(factoryRules(CLAUDE_TOOL_NAMES, PACKS.plan).split("\n")[0]!);
     expect(append).toContain("git log, git diff");
     expect(append).toContain("It does not mean that Bash is broken.");
     const none = (await optionsFor("ticket_reply")).options;

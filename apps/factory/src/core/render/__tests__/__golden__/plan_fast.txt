@@ -33,7 +33,7 @@ If this section is not `(none)`, the approved plan was found wrong while it was 
 ### Decisions
 (none)
 
-The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules. The `decision_get` tool returns the full decisions for one key: a decision word such as `sent_back`, or the text of a question. An answer to a question stays settled, whatever its age.
+The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules. The `decision_get` tool returns the full decisions for one key: a decision word such as `sent_back`, or the text of a question. When the machine answered the last stop itself, the line before the block is the instruction for this run. An answer to a question stays settled, whatever its age.
 
 ### Where the graph points
 (none)

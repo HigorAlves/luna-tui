@@ -120,7 +120,7 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
     additionalDirectories: [paths.input, paths.out, paths.scratch, ...(paths.images ?? [])],
     agent: pack.agent,
     agents: agentDefinitions(pack, join(paths.factoryRoot, "roles"), engine.modelId, ctx.effort ?? pack.effort),
-    systemPrompt: { type: "preset" as const, preset: "claude_code" as const, append: [factoryRules(CLAUDE_TOOL_NAMES, pack), ...bridgeRule(bridgeNames(input.bridge))].join("\n") },
+    systemPrompt: { type: "preset" as const, preset: "claude_code" as const, append: [factoryRules({ ...CLAUDE_TOOL_NAMES, scratch: paths.scratch }, pack), ...bridgeRule(bridgeNames(input.bridge))].join("\n") },
     plugins: [{ type: "local" as const, path: join(paths.factoryRoot, "plugin") }],
     // Always the pack's own skills (SK-008), masked or not: the SDK offers only these (it hides the plugin's others from the model and rejects their
     // calls), so a Claude run sees the same set as an eve run of the same pack.

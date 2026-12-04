@@ -205,6 +205,13 @@ describe("buildStageInput's pack and plan", () => {
     expect(buildStageInput({ task, stage: "verifying", attempt: 1, approvals: [], priorFindings: [], sweepFailures }).context.sweepFailures).toBeUndefined();
   });
 
+  it("hands triage the record fields it left out as context.triage.missing, and no other pack (FI-002, MS-005)", () => {
+    const triageMissing = ["`summary`", "`record.reason`"];
+    expect(buildStageInput({ task, stage: "triage", attempt: 1, approvals: [], priorFindings: [], triageMissing }).context.triage).toEqual({ missing: triageMissing });
+    expect(buildStageInput({ task, stage: "triage", attempt: 1, approvals: [], priorFindings: [] }).context.triage).toBeUndefined();
+    expect(buildStageInput({ task, stage: "implementing", attempt: 1, approvals: [], priorFindings: [], triageMissing }).context.triage).toBeUndefined();
+  });
+
   it("carries the planner's migration and flags from the plan document to Build, and leaves them out when there are none", () => {
     const document = { goal: "g", steps: [], acceptance_criteria: [], out_of_scope: [], assumptions: [], rollback: "r", migration: "add the column, then backfill, then read it", flags: ["new_export"], version: 2 };
     const approvals = [approval({ requested: { brief: "b", criteria: [], assumptions: [], slices, plan: document } })];
