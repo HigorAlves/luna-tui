@@ -1687,6 +1687,9 @@ export const EvalJudgeContext = z.object({
   checks: z.string(),
   /** The pack's structured answer, as JSON. */
   answer: z.string(),
+  /** What the run changed in the case's repository, for a pack that writes: the files, the stat and the diff from the start to the committed tip and
+   *  to the work tree, read by the runner through its own git directory and capped. Absent for a case with no repository. */
+  repo: z.string().optional(),
 });
 export type EvalJudgeContext = z.infer<typeof EvalJudgeContext>;
 

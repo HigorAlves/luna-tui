@@ -17,10 +17,15 @@ The machine's stage input for the case, as JSON. The pack saw it rendered as a p
 ### The answer under test
 {{context.eval.answer}}
 
+### What the run changed in the repository
+The evals runner read this after the run: the changed files, the stat and the diff. It covers the start to the committed tip, and the start to the work tree. It is `(none)` when the case has no repository.
+{{context.eval.repo}}
+
 ## Procedure
 
 1. Read the input first, then the rubric, then the answer.
 2. Check the answer against the rubric and the input: what is right, what is missing and what is wrong.
+   When the repository section has a diff, grade the change itself, and check each claim of the answer about it against the diff.
 3. Set the score with the scale in your role.
 
 ## Rules

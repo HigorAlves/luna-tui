@@ -512,6 +512,7 @@ const evalText = (judged: StageInput["context"]["eval"]) => ({
   input: txt(judged?.input),
   checks: txt(judged?.checks),
   answer: txt(judged?.answer),
+  repo: txt(judged?.repo),
 });
 
 /** How a runtime names the tools the rules mention. */
@@ -1243,6 +1244,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     "{{context.eval.input}}": judged.input,
     "{{context.eval.checks}}": judged.checks,
     "{{context.eval.answer}}": judged.answer,
+    "{{context.eval.repo}}": judged.repo,
     "{{attempt}}": txt(input.attempt),
     "{{agent}}": agent,
   };
