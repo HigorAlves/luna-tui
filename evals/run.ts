@@ -131,6 +131,10 @@ for (const engine of engines) {
   if (!PACKS[pack].engines.allowed.includes(engine)) console.log(`note: ${engine} is not in ${pack}'s allowed engines; running it as a candidate`);
 }
 
+/** No machine answers the checks mailbox in an eval: a scope_check or a red check reads `skipped` after this wait instead of the machine's 90 s.
+ *  The request files stay in out/checks for a check to read. */
+const CHECK_WAIT_ENV = { LUNA_CHECK_WAIT_MS: "1500" };
+
 let effortIgnored = false;
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -150,7 +154,7 @@ async function runCase(evalCase: EvalCase, engine: EngineId, index: number, tria
     bridge = { tools, mcp, designDir: join(runDir, "design"), log: () => {} };
   }
   const run = await runPackOnce(
-    { name: `hardness-eval-${slug(pack)}-${slug(evalCase.id)}-${slug(engine)}-${stamp.slice(11, 19)}${trial > 1 ? `-t${trial}` : ""}`, image: imageOf(pack), runDir, worktree, input: caseInput(evalCase.input, engine, effort), engine, labels: { luna: "eval" }, extraEnv: span.childEnv(), egressKind: sandboxOf(pack).egressKind, trust: sandboxOf(pack).trust, ...(bridge ? { bridge } : {}), ...(evalCase.mountsDir ? { mounts: mountsOf(evalCase.mountsDir) } : {}) },
+    { name: `hardness-eval-${slug(pack)}-${slug(evalCase.id)}-${slug(engine)}-${stamp.slice(11, 19)}${trial > 1 ? `-t${trial}` : ""}`, image: imageOf(pack), runDir, worktree, input: caseInput(evalCase.input, engine, effort), engine, labels: { luna: "eval" }, extraEnv: { ...span.childEnv(), ...CHECK_WAIT_ENV }, egressKind: sandboxOf(pack).egressKind, trust: sandboxOf(pack).trust, ...(bridge ? { bridge } : {}), ...(evalCase.mountsDir ? { mounts: mountsOf(evalCase.mountsDir) } : {}) },
     { credentials, sandbox: runSandbox, policies, ...(egress ? { egress } : {}) },
   ).catch((error: Error) => ({ output: null, error: error.message }) as const);
   const caseRun = { id: evalCase.id, output: run.output, error: run.error, wallMs: Date.now() - started };

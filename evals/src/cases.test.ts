@@ -85,6 +85,19 @@ describe("the runs' inputs", () => {
     expect(run).toMatchObject({ engine: "codex:sol", limits: { maxTurns: PACK_LIMITS.triage.maxTurns, timeoutMs: PACK_LIMITS.triage.timeoutMs }, task: { repoPath: "fixtures/golden-task" } });
   });
 
+  it("scales the limits as the machine does (limitsFor): implementing by its slices, verifying by its scenarios, reviewing by its files", () => {
+    const base = input();
+    const slices = Array.from({ length: 3 }, (_, i) => ({ title: `s${i}`, est_loc: 10, touchpoints: ["a.js"], acceptance: "x" }));
+    const plan = { brief: "b", criteria: ["c"], assumptions: [], slices, map: [], risk: "low" };
+    const implementing = caseInput({ ...base, pack: "implementing", stage: "implementing", plan } as never, "claude:sonnet");
+    expect(implementing.limits.maxTurns).toBe(PACK_LIMITS.implementing.maxTurns * 3);
+    const cases = Array.from({ length: 25 }, (_, i) => ({ id: `S${i}`, title: `t${i}`, given: "g", when: "w", then: "t", layer: "unit" }));
+    const verifying = caseInput({ ...base, pack: "verifying", stage: "verifying", context: { projectContext: null, testCases: cases } } as never, "claude:opus");
+    expect(verifying.limits.maxTurns).toBe(PACK_LIMITS.verifying.maxTurns * 3);
+    // One slice is the pack's own cap, as before.
+    expect(caseInput({ ...base, pack: "implementing", stage: "implementing", plan: { ...plan, slices: slices.slice(0, 1) } } as never, "claude:sonnet").limits).toEqual({ maxTurns: PACK_LIMITS.implementing.maxTurns, timeoutMs: PACK_LIMITS.implementing.timeoutMs });
+  });
+
   it("adds an effort to the run only when one is given", () => {
     expect(caseInput(input(), "codex:sol")).not.toHaveProperty("effort");
     expect(caseInput(input(), "codex:sol", "high")).toMatchObject({ effort: "high" });
@@ -105,6 +118,8 @@ describe("the runs' inputs", () => {
     expect(JSON.parse(judged.context.eval!.input)).toMatchObject({ task: { title: "Cart totals" }, plan: null });
     // Each check with its result: the judge reads that the runner's verdict is final, and does not grade a check again.
     expect(JSON.parse(judged.context.eval!.checks)).toEqual([{ check: "kind = brief", pass: false, detail: "found plan" }]);
+    expect(judged.context.eval).not.toHaveProperty("repo");
+    expect(judgeInput(evalCase, {}, "claude:opus", [], "M\tsrc/cart.js").context.eval!.repo).toBe("M\tsrc/cart.js");
   });
 
   it("reads the judge's verdict, or why it is unusable", () => {

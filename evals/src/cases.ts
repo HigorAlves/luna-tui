@@ -3,6 +3,7 @@
 // repo names a fixture as its `task.repoPath` (`fixtures/golden-task`), copied fresh per run
 // without `.golden/`, which holds the reference fixes and hidden tests no model may see.
 import { type Effort, EffortId, type BridgeGrant, type McpServerConfig, type EngineId, EvalJudgeAnswer, PACKS, PACK_LIMITS, type PackId, StageInput } from "@hardness/contracts";
+import { limitsFor } from "@hardness/domain/pipeline";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -97,14 +98,16 @@ export function prepareWorktree(input: StageInput, repoRoot: string, runDir: str
   return work;
 }
 
-/** The case's input as it runs today: on `engine`, with the pack's current limits. */
+/** The case's input as it runs today: on `engine`, with the limits the machine would give it (`limitsFor`: the pack's cap, grown by the
+ *  plan's slices, the scenarios, the criteria or the files under review, as the pipeline grows it). */
 export function caseInput(input: StageInput, engine: EngineId, effort?: Effort): StageInput {
-  const { maxTurns, timeoutMs } = PACK_LIMITS[input.pack];
+  const work = { scenarios: input.context.testCases?.length ?? 0, criteria: input.plan?.criteria.length ?? input.task.criteria.length, files: input.context.review?.files.length ?? 0 };
+  const { maxTurns, timeoutMs } = limitsFor({ pack: input.pack, slices: input.plan?.slices ?? [], approvals: [], work });
   return { ...input, engine, limits: { maxTurns, timeoutMs }, ...(effort ? { effort } : {}) };
 }
 
 /** What the judge reads about one case and one answer: with each deterministic check's result, so it does not grade a check again. */
-export function judgeInput(evalCase: EvalCase, answer: unknown, engine: EngineId, checks: CheckResult[]): StageInput {
+export function judgeInput(evalCase: EvalCase, answer: unknown, engine: EngineId, checks: CheckResult[], repo?: string): StageInput {
   const { task, plan, decisions, context } = evalCase.input;
   const { maxTurns, timeoutMs } = PACK_LIMITS.eval_judge;
   return {
@@ -127,6 +130,7 @@ export function judgeInput(evalCase: EvalCase, answer: unknown, engine: EngineId
         input: JSON.stringify({ task, plan, decisions, context }, null, 2),
         checks: JSON.stringify(checks.map(({ check, pass, detail }) => ({ check, pass, detail })), null, 2),
         answer: JSON.stringify(answer, null, 2),
+        ...(repo ? { repo } : {}),
       },
     },
     limits: { maxTurns, timeoutMs },
