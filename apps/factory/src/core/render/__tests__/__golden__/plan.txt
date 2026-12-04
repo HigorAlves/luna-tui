@@ -8,7 +8,9 @@ Turn the record of this ticket into a plan that an implementer can follow withou
 ## Inputs
 
 ### Ticket
-Title: Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 Branch: task/t1-fix
 
 (none)
@@ -31,7 +33,7 @@ The machine scored this risk level before you started. The level is the product 
 ### Why you are planning this again
 (none)
 
-If this section is not `(none)`, the approved plan was found wrong while it was built, verified or reviewed. Plan again for the same goal and criteria. Correct what the evidence shows. Answer each request of the review. If you leave a request for a later change, name it and give the reason. Then write `changed`: one or two sentences on what you changed from the plan that was found wrong.
+If this section is not `(none)`, the approved plan was found wrong while it was built, verified or reviewed. Plan again for the same goal and criteria. Correct what the evidence shows. Then write `changed`: one or two sentences on what you changed from the plan that was found wrong.
 
 The approved plan that was found wrong:
 Brief: (none)

@@ -9,7 +9,7 @@ Each round starts from nothing: you are not given the findings of an earlier rou
 ## Inputs
 
 ### Plan
-Ticket: {{task.title}}
+{{task.title}}
 
 Brief: {{plan.brief}}
 
@@ -129,7 +129,7 @@ The machine runs these after your review, on the whole worktree, and only when y
   - `severity` is `blocker`, `should_fix` or `nit`.
   - `category` is one of `correctness`, `missing_criterion`, `security`, `error_handling`, `convention`, `performance` and `tests`.
   - `criterion_ref` is the id of the criterion (C1, C2, ...), or null.
-  - `suggested_fix` is the correction, or null.
+  - `suggested_fix`: how to correct the problem, in one or two sentences, or null. A helper's finding can have `suggestion_code` instead; keep it.
 - `verdict` is `"fail"` when a result is `"fail"`, or when a finding is a `blocker` with a `confidence` of 0.8 or more. Else it is `"pass"`.
 - A `should_fix` or a `nit` never fails the stage. List it anyway.
 - `summary`: one or two terse sentences. Say what you proved and what you found.

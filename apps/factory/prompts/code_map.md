@@ -5,7 +5,7 @@ Map where the goal of this ticket lives in the code, so that the planner and the
 ## Inputs
 
 ### Ticket
-Title: {{task.title}}
+{{task.title}}
 Branch: {{task.branch}}
 
 {{task.description}}

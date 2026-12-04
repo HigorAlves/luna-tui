@@ -8,7 +8,7 @@ import { type Located, fastLane, ownersCheck } from "@hardness/domain/planning";
 import { goalRefOf } from "@hardness/domain/planning";
 import { trustOf } from "@hardness/domain/shared";
 import { MAX_SUMMARY_WORDS, composeRecord, recordGaps } from "@hardness/domain/planning";
-import { askedQuestions, triageVerdicts, withPersonAnswers } from "@hardness/domain/planning";
+import { askedQuestions, flaggedSignals, triageVerdicts, withPersonAnswers } from "@hardness/domain/planning";
 
 import type { TaskRow } from "@hardness/domain/tasks";
 import type { StageContext, StageResult, StageRunner } from "@application/shared/ports.ts";
@@ -209,7 +209,10 @@ export function withTriageSignals(triage: StageRunner, deps: TriageSignalDeps): 
       finished.add(rerun);
       return rerun;
     };
-    const enriched = classification ? { ...context, task: { ...task, classification } } : context;
+    // The agent sees `flagged` only on the signals the machine itself flagged, after the repo's policy (FI-003): a reading kept from before is judged the same way.
+    const reading = classification ?? task.classification ?? null;
+    const flagged = reading ? flaggedSignals(triageVerdicts(reading, (repo?.factory ?? FACTORY_DEFAULTS).triage, { ...(repo?.decisions?.triage_signals ? { overrides: repo.decisions.triage_signals } : {}) }), reading) : [];
+    const enriched = reading ? { ...context, task: { ...task, classification: { ...reading, ...(flagged.length ? { flagged } : {}) } } } : context;
     // A field under its flag bar is the person's to settle, not the agent's: the stage stops and asks, and the signals
     // are read again with the answers. Only a reading taken this time can ask.
     if (classification) {

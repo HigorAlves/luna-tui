@@ -16,7 +16,9 @@ The worktree is `/work`, on the pull request's own branch `task/t1-fix`. Answer 
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 (none)
 

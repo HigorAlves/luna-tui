@@ -8,7 +8,9 @@ Map where the goal of this ticket lives in the code, so that the planner and the
 ## Inputs
 
 ### Ticket
-Title: Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 Branch: task/t1-fix
 
 (none)

@@ -17,7 +17,9 @@ Build the one slice below and commit it on this branch, not on the branch of the
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 (none)
 

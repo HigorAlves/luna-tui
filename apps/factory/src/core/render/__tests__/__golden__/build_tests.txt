@@ -17,7 +17,9 @@ Write one failing test for each scenario below, before the production code exist
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 Goal: (none)
 
@@ -27,7 +29,7 @@ Brief: (none)
 (none)
 
 The machine does not list two kinds of scenario here, and it asks no test for them:
-- a command check. Its `when` names a command of the repository, and its `then` asks only that the command pass ("it exits 0"). The repository's commands are its package scripts, its `luna.yaml` checks, its script files and the test and lint commands of its toolchains. The machine runs the command when the code exists.
+- a command check. Its `when` names a command of the repository, and its `then` asks only that the command pass ("it exits 0"). The repository's commands are its package scripts at the root and in sub-folders, its `luna.yaml` checks and the files under `scripts/`. The toolchain commands are `cargo test`, `cargo clippy`, `cargo build`, `cargo fmt`, `go test`, `go vet` and `pytest`. The machine runs the command when the code exists.
 - a browser scenario (layer `e2e`). The `e2e` stage runs it in a browser when the code exists.
 
 A listed scenario that only runs a command is one whose command the machine did not find. Write a test that runs it, or list it in `holdsToday` when it passes today.

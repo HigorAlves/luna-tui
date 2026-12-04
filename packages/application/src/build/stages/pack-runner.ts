@@ -1409,9 +1409,10 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
   }
   if (pack === "test_design" || pack === "test_design_fast") {
     const answer = answerOf(output.answer);
-    // The v2.2 scenarios (given/when/then, each tied to its criterion by id) first; an answer with v1 cases keeps them.
+    // The v2.2 scenarios (given/when/then, each tied to its criterion by id) first; an answer with v1 cases keeps them. The criteria are read with
+    // the ids the designer was shown: the stored ids when the plan carries them (a gate edit leaves C1, C3), else by position (FT-010).
     const parsed = z.array(AnswerScenario).safeParse(answer?.scenarios);
-    const scenarios = parsed.success && parsed.data.length > 0 ? scenariosOfAnswer(parsed.data, criteriaOf(extra.plan?.criteria ?? task.criteria), extra.plan?.round ?? 1, [...everApproved(context.approvals), ...approvedScenarios(context.approvals), ...((extra.plan?.cases ?? []) as Scenario[])]) : null;
+    const scenarios = parsed.success && parsed.data.length > 0 ? scenariosOfAnswer(parsed.data, extra.plan?.criteria_ids?.length ? extra.plan.criteria_ids : criteriaOf(extra.plan?.criteria ?? task.criteria), extra.plan?.round ?? 1, [...everApproved(context.approvals), ...approvedScenarios(context.approvals), ...((extra.plan?.cases ?? []) as Scenario[])]) : null;
     const cases = scenarios ?? answer?.cases;
     // A narrow test change's answer says which locked scenario each one replaces (`replaces`, in the answer's order); the plan stage merges by it.
     const replaces = scenarios && parsed.success ? parsed.data.map((a) => a.replaces ?? null) : undefined;

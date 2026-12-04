@@ -82,6 +82,23 @@ const QUESTION: Record<TriageField, string> = {
   archive: "Should this be archived instead of worked?",
 };
 
+/** The signal names the machine flagged, after the repo's policy: what the triage agent sees marked `flagged` (FI-003). A field at `ask`
+ *  never reaches the agent, so it has no mark. Urgency is flagged on its lowest sub-score, the one that gave the field its confidence. */
+export function flaggedSignals(verdicts: Record<TriageField, FieldVerdict>, c: TaskClassification): string[] {
+  const signals = c.signals ?? {};
+  const names: string[] = [];
+  if (verdicts.kind.verdict === "flag") names.push("kind");
+  if (verdicts.size.verdict === "flag") names.push("size");
+  if (verdicts.urgency.verdict === "flag") {
+    const subs = SUB_SCORES.filter((name) => signals[name]);
+    const lowest = Math.min(...subs.map((name) => signals[name]!.confidence));
+    names.push(...subs.filter((name) => signals[name]!.confidence === lowest));
+  }
+  if (verdicts.risk.verdict === "flag") names.push("risk_prelim");
+  if (verdicts.archive.verdict === "flag") names.push("archive");
+  return names;
+}
+
 /** One question to the person for each field at `ask`: the field, the triage signals' guess and how sure they were. The guess is the default. */
 export function askedQuestions(verdicts: Record<TriageField, FieldVerdict>): AskedQuestion[] {
   return Object.values(verdicts)

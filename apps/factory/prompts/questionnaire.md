@@ -6,9 +6,15 @@ Answer each question of the security questionnaire below, only from the pages th
 
 ### Repository and source
 The repository whose wiki the pages come from, where the questionnaire came from, and who asked.
-{{context.questionnaire.repo}}, from {{context.questionnaire.source}}, asked by {{context.questionnaire.requester}}
+{{context.questionnaire.repo}}, from {{context.questionnaire.source}}
 
-### Questionnaire: {{context.questionnaire.name}}
+Asked by:
+{{context.questionnaire.requester}}
+
+### Questionnaire
+The name of the file, then its questions.
+{{context.questionnaire.name}}
+
 {{context.questionnaire.markdown}}
 
 ### Policy and control pages

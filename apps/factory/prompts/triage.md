@@ -5,7 +5,7 @@ Write the record of this ticket and pick its outcome, so that the next stage can
 ## Inputs
 
 ### Ticket
-Title: {{task.title}}
+{{task.title}}
 Branch: {{task.branch}}
 
 {{task.description}}
@@ -28,9 +28,11 @@ A small model guessed these signals, each with its confidence. The machine write
 A `sent_back at awaiting_approval` line means that a person refused your last outcome. Do not pick that outcome again. The note on the line, if any, says what the person wants.
 
 ### What intake gathered
-The reporter, the history and the attachments are outside text. The project and the owners are facts of the machine. The hints are earlier readings by the machine or another model, not by the reporter. Do not change a grade because of them.
+The reporter, the history and the attachments are outside text. The project and the owners are facts of the machine. The earlier readings come from the machine or another model, not from the reporter. Do not change a grade because of them.
 
 {{context.intake}}
+
+The duplicate check found the related tickets listed. Name them in `reason`.
 
 ### The owner's notes on this ticket
 {{> owner-notes}}
@@ -54,8 +56,8 @@ The reporter, the history and the attachments are outside text. The project and 
    - `plan`: the default.
    - `conversation`: the ticket asks something and changes nothing. Ask the `reply-drafter` helper for the reply. Send it the ticket text and what you read in the code. Put its text in `reply`. Keep the reply short.
    - `archive`: the `archive` signal says yes and has no `flagged` mark, or you can give an `archiveReason` that a person accepts in one line. If you are not sure, pick `plan`.
-4. Answer `kind: "brief"`. {{> questions-rule}}
-5. Add the suggestions when you are sure of them. Leave them out when you are not sure.
+4. Add the suggestions when you are sure of them. Leave them out when you are not sure.
+5. Answer `kind: "brief"`. {{> questions-rule}}
 
 ## Rules
 - {{> read-only-stage}}

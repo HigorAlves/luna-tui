@@ -5,7 +5,9 @@ Write the scenarios that prove each criterion of a small plan. A scenario must f
 ## Inputs
 
 ### Ticket
-{{task.title}} (branch {{task.branch}})
+{{task.title}}
+
+Branch: {{task.branch}}
 
 Goal: {{task.goal}}
 
@@ -49,6 +51,7 @@ The luna tool `decision_get` returns the full decisions for one key.
 
 ## Rules
 {{context.plan.docsOnly}}
+{{context.plan.browser}}
 - {{> read-only-stage}}
 - Design from the criteria and the goal only. Do not design around a solution that you imagine.
 - {{> verify-from-branch}}

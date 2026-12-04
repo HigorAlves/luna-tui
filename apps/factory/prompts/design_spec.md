@@ -34,5 +34,13 @@ If this is (none), call no design tool and answer an empty spec: `missing: ["no 
 - A scenario can cite a frame by its id, and a later review checks that frame.
 
 ## Answer
-- Answer the spec: `{frames, tokens, components, a11yNotes, missing, confidence}`.
-- Each frame has `states[]`. A state is `{state, nodeId, suggestion}`. A suggestion is `{source: "mobbin", ref, note}`. Write `null` when the file draws the state.
+Answer the spec: `{frames, tokens, components, a11yNotes, missing, confidence}`.
+- `frames`: each frame that the ticket needs, by its Figma node id, its name and its viewport.
+- `tokens`: color, type, spacing and radius. Take each from a Figma variable when the file has one, and name the variable. Otherwise name the node that you read it from.
+- `components`: each component that the frames use, and its Code Connect mapping when one exists.
+- Each frame has `states[]`: `default`, `hover`, `focus`, `disabled`, `loading`, `empty` and `error`. A state is `{state, nodeId, suggestion}`.
+  - A state that the file draws names its node, and its `suggestion` is `null`.
+  - A state that the file does not draw has `nodeId: null`. Its `suggestion` is `{source: "mobbin", ref, note}`, or `null`.
+- `a11yNotes`: what the annotations of the file say about accessibility, for each frame.
+- `missing`: what you could not read, one line each. Examples: a server that is down, a frame that is not found.
+- `confidence`: from 0 to 1.

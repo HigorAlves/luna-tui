@@ -8,7 +8,9 @@ Compare each capture of the build with the Figma frame that it was built from. T
 ## Inputs
 
 ### Ticket
-Fix the bug
+<<<data:task.title>>>
+| Fix the bug
+<<<end-data:task.title>>>
 
 ### The captures
 The browser run took these captures, one line each.
