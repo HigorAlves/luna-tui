@@ -23,10 +23,9 @@ export const jiraCredentials = (m: Pick<Machine, "serviceCredentials">): JiraCre
 export function buildJira(m: Machine): JiraArea {
   const { config, policies, agentDeps, bus } = m;
   const publish = (task: TaskRow): void =>
-    void Promise.all([m.slaClocks.for(task), m.pipeline.glance(task.id), m.pipeline.taskUsage(task.id)]).then(
-      ([sla, glance, usage]) => bus.publish({ type: "task.updated", task: toTask(task, usage, sla, glance, m.pipeline.budgetOf(task)), seq: Number(task.seq) }),
-      (error: unknown) => console.error("could not publish task update", error),
-    );
+    void Promise.all([m.slaClocks.for(task), m.pipeline.glance(task.id), m.pipeline.taskUsage(task.id)])
+      .then(([sla, glance, usage]) => bus.publish({ type: "task.updated", task: toTask(task, usage, sla, glance, m.pipeline.budgetOf(task)), seq: Number(task.seq) }))
+      .catch((error: unknown) => console.error("could not publish task update", error));
   const known = (id: string) => m.serviceCredentials.active("jira").find((c) => c.id === id);
   return jiraArea({
     credentials: { list: () => jiraCredentials(m) },
