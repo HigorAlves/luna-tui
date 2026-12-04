@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "proposal"
+    },
+    {
+      "kind": "configValid"
+    },
+    {
+      "kind": "mentions",
+      "path": "config.checks[].run",
+      "words": [
+        "go test"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "config.toolchains.go",
+      "words": [
+        "1.22"
+      ],
+      "any": true
+    },
+    {
+      "kind": "avoids",
+      "path": "config.checks[].run",
+      "words": [
+        "npm",
+        "make"
+      ]
+    },
+    {
+      "kind": "run",
+      "command": {
+        "fromAnswer": "config.checks"
+      },
+      "label": "the proposed checks"
+    }
+  ],
+  "rubric": "golden-cli is a Go command-line tool (main.go, main_test.go) whose go.mod says `go 1.22` and has no requirements, so it needs no module download. A good proposal has a `go test ./...` check at the root (a `go vet ./...` before it is fine, as is `gofmt -l` if it fails on unformatted files), toolchains.go matching go.mod (1.22), no services, no verify.e2e.start, no policy.qa: web, and no sandbox egress. The summary describes a Go CLI that tallies amounts per name. Real errors: a Node or Make check (there is no package.json and no Makefile), a toolchain version taken from the probe of the image instead of go.mod with no note saying so, a service, an e2e start command, or any check that fails offline in the stage image."
+}

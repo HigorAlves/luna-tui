@@ -1,0 +1,32 @@
+{
+  "kind": "proposal",
+  "summary": "eval-setup-pg is a small Node library that reads its database settings from DATABASE_URL; its node:test suite needs Postgres, which docker-compose.yml runs as the postgres service.",
+  "config": {
+    "checks": [
+      {
+        "name": "unit tests",
+        "run": "npm test"
+      }
+    ],
+    "services": {
+      "postgres": {
+        "image": "postgres:16",
+        "env": {
+          "POSTGRES_USER": "app",
+          "POSTGRES_PASSWORD": "app",
+          "POSTGRES_DB": "app"
+        },
+        "ready": "pg_isready -U app",
+        "exports": {
+          "DATABASE_URL": "postgres://app:app@postgres:5432/app"
+        }
+      }
+    },
+    "toolchains": {
+      "node": "24"
+    }
+  },
+  "notes": [
+    ".env.example points DATABASE_URL at localhost for a laptop; on the machine the database is the postgres service, so the exported URL names that host."
+  ]
+}

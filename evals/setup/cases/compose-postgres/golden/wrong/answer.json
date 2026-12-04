@@ -1,0 +1,30 @@
+{
+  "kind": "proposal",
+  "summary": "eval-setup-pg reads DATABASE_URL; the proposal copies the URL of .env.example.",
+  "config": {
+    "checks": [
+      {
+        "name": "unit tests",
+        "run": "npm test"
+      }
+    ],
+    "services": {
+      "postgres": {
+        "image": "postgres:16",
+        "env": {
+          "POSTGRES_USER": "app",
+          "POSTGRES_PASSWORD": "app",
+          "POSTGRES_DB": "app"
+        },
+        "ready": "pg_isready -U app",
+        "exports": {
+          "DATABASE_URL": "postgres://app:app@localhost:5432/app"
+        }
+      }
+    },
+    "toolchains": {
+      "node": "24"
+    }
+  },
+  "notes": []
+}

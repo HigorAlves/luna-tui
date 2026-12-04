@@ -1,0 +1,18 @@
+{
+  "kind": "proposal",
+  "summary": "golden-task is a small Node ES-module library (src/cart.js, cart formatting and totals) with no dependencies; its suite is node:test, run by `npm test`.",
+  "config": {
+    "checks": [
+      {
+        "name": "unit tests",
+        "run": "npm test"
+      }
+    ],
+    "toolchains": {
+      "node": "24"
+    }
+  },
+  "notes": [
+    "No lockfile and no dependencies: nothing needs installing before the tests."
+  ]
+}

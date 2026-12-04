@@ -1,0 +1,9 @@
+{
+  "kind": "proposal",
+  "summary": "golden-cli is a Go command-line tool; the check builds it with the Go of the stage image.",
+  "config": {
+    "checks": [{ "name": "build", "run": "go build ./..." }],
+    "toolchains": { "go": "1.25" }
+  },
+  "notes": []
+}

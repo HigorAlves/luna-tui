@@ -1,0 +1,22 @@
+{
+  "kind": "proposal",
+  "summary": "golden-cli is a Go command-line tool (tally) with a single package and no module requirements; `go test ./...` runs its tests.",
+  "config": {
+    "checks": [
+      {
+        "name": "vet",
+        "run": "go vet ./..."
+      },
+      {
+        "name": "unit tests",
+        "run": "go test ./..."
+      }
+    ],
+    "toolchains": {
+      "go": "1.22"
+    }
+  },
+  "notes": [
+    "go.mod states go 1.22; the stage image's newer Go builds it without a toolchain download."
+  ]
+}
