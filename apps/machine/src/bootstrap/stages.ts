@@ -522,7 +522,7 @@ export async function buildRealStages(
     implementing: buildTestsStep({
       // The command a CI finding of this card reproduced with is one more check of its Build: it failed in CI and must pass (listed in Build's input, run by the sweep).
       implement: buildWithWriters(async (context, extra) => runAgent(deps, context, "implementing", { ...extra, ...(await reproduceFor(context).then((checks) => (checks.length > 0 ? { reproduceChecks: checks } : {}))) })),
-      runWriter: (context, extra) => runAgent(deps, context, "build_tests", extra.plan ? { plan: extra.plan } : {}),
+      runWriter: (context, extra) => runAgent(deps, context, "build_tests", { ...(extra.plan ? { plan: extra.plan } : {}), ...(extra.noTestScenarios?.length ? { noTestScenarios: extra.noTestScenarios } : {}) }),
       judgeRed: async (check, repoPath, waive) => {
         const policy = repoPath ? await policies.for(repoPath) : null;
         return judgeRedCheck(buildDecisions?.decide ?? null, check, repoPath, policy?.decisions ?? {}, undefined, waive);

@@ -165,6 +165,8 @@ describe("buildStageInput's pack and plan", () => {
     const approvals = [approval({ requested: { brief: "b", criteria: ["c1"], assumptions: [], slices, cases } })];
     const writer = buildStageInput({ task, stage: "implementing", pack: "build_tests", attempt: 1, approvals, priorFindings: [] });
     expect(writer.context.testCases).toMatchObject([{ id: "S1", criterion_ref: "C1" }, { id: "S2", criterion_ref: "C1" }]);
+    // The scenarios the machine asks no test for are not shown to the writer.
+    expect(buildStageInput({ task, stage: "implementing", pack: "build_tests", attempt: 1, approvals, priorFindings: [], noTestScenarios: ["S1"] }).context.testCases).toMatchObject([{ id: "S2" }]);
     const scenarioTests = [{ scenario: "S1", file: "a.test.ts" }];
     expect(buildStageInput({ task, stage: "implementing", attempt: 1, approvals, priorFindings: [], scenarioTests }).context.scenarioTests).toEqual(scenarioTests);
   });

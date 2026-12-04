@@ -240,6 +240,8 @@ export interface AgentExtra {
   scopeBase?: string;
   /** implementing: the tests Build's tests step made, one per scenario. */
   scenarioTests?: { scenario: string; file: string }[];
+  /** build_tests: the scenarios the machine asks no test for (command checks, browser scenarios): the writer is not shown them. */
+  noTestScenarios?: string[];
   /** implementing, after a failed regression sweep: the failing checks and their output tails. */
   sweepFailures?: { name: string; tail: string }[];
   /** implementing: the checks of a CI finding's reproduce command (`reproduceChecksOf`), listed with the repository's own checks. */
@@ -602,6 +604,7 @@ async function runAgentIn(deps: AgentDeps, context: StageContext, pack: PackId, 
     ...(context.budgetMinutes !== undefined ? { budgetMinutes: context.budgetMinutes } : {}),
     ...(extra.limitsBump ? { limitsBump: extra.limitsBump } : {}),
     ...(extra.scenarioTests?.length ? { scenarioTests: extra.scenarioTests } : {}),
+    ...(extra.noTestScenarios?.length ? { noTestScenarios: extra.noTestScenarios } : {}),
     ...(extra.sweepFailures?.length ? { sweepFailures: extra.sweepFailures } : {}),
     // The recorder drives the one target the film is recorded against; the e2e pack picks from the repo's list.
     qaTargets: pack === "recording" ? (extra.video?.target ? [extra.video.target] : []) : BROWSER_PACKS.has(pack) ? (e2eTarget ? [e2eTarget] : []) : policy.qaTargets,
