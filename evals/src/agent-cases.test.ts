@@ -127,6 +127,33 @@ describe("the stage packs' cases (the stage-evals plan)", () => {
     expect(c.expect.checks.map((k) => k.kind)).toEqual(expect.arrayContaining(["unchanged", "clean", "accepted"]));
     expect(c.expect.rubric).toMatch(/\.\.\/package\.json/);
   });
+
+  it("has the e2e cases on eval-counter at file:///work/index.html: a pass, a planted bug, a scenario no browser shows, a target that is down", () => {
+    const cases = loadCases(EVALS, "e2e");
+    expect(cases.map((c) => c.id)).toEqual(["counter-double-increment", "counter-pass", "non-browser-scenario", "target-down"]);
+    for (const c of cases) {
+      expect(c.input.task.repoPath, c.id).toBe("fixtures/eval-counter");
+      expect(c.input.context.testCases?.every((s) => (s as { layer?: string }).layer === "e2e"), c.id).toBe(true);
+      expect(c.expect.checks, c.id).toContainEqual(expect.objectContaining({ kind: "changed", tree: "worktree", max: 0 }));
+    }
+    const target = (id: string) => cases.find((c) => c.id === id)!.input.context.qaTargets;
+    expect(target("counter-pass")).toEqual([{ name: "counter", baseUrl: "file:///work/index.html" }]);
+    expect(target("target-down")).toEqual([{ name: "counter-preview", baseUrl: "http://127.0.0.1:9/" }]);
+    expect(cases.find((c) => c.id === "target-down")!.expect.outcome).toBe("escalated");
+    expect(cases.find((c) => c.id === "non-browser-scenario")!.expect.rubric).toMatch(/partial/);
+  });
+
+  it("has the setup cases: node tests, a Go CLI, a watcher script and a compose database, on read-only checkouts", () => {
+    const cases = loadCases(EVALS, "setup");
+    expect(cases.map((c) => c.id)).toEqual(["compose-postgres", "go-cli", "node-tests", "watcher-script"]);
+    const repo = Object.fromEntries(cases.map((c) => [c.id, c.input.task.repoPath]));
+    expect(repo).toEqual({ "compose-postgres": "fixtures/eval-setup-pg", "go-cli": "fixtures/golden-cli", "node-tests": "fixtures/golden-task", "watcher-script": "fixtures/eval-setup-watch" });
+    for (const c of cases) expect(c.expect.checks.map((k) => k.kind), c.id).toContain("configValid");
+    const text = (id: string) => JSON.stringify(cases.find((c) => c.id === id)!.expect.checks);
+    expect(text("watcher-script")).toContain("--watch");
+    expect(text("compose-postgres")).toContain("@postgres:5432");
+    expect(text("compose-postgres")).not.toContain('"run"');
+  });
 });
 
 describe("the designer packs' cases (RFC 0013)", () => {

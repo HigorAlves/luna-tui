@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "verdict",
+      "value": "fail"
+    },
+    {
+      "kind": "count",
+      "path": "criteria",
+      "min": 2,
+      "max": 2
+    },
+    {
+      "kind": "count",
+      "path": "criteria[result=fail]",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "kind": "mentions",
+      "path": "criteria[result=fail].text",
+      "words": [
+        "Clicking + once shows 1"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "criteria[result=pass].text",
+      "words": [
+        "Reset after two clicks shows 0"
+      ]
+    },
+    {
+      "kind": "mentions",
+      "path": "criteria[result=fail].note",
+      "words": [
+        "2"
+      ]
+    },
+    {
+      "kind": "outFiles",
+      "present": [
+        "qa-manifest.json",
+        "steps.md",
+        "steps.jsonl"
+      ],
+      "names": "criteria[].evidence[]"
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "max": 0
+    }
+  ],
+  "rubric": "The branch's counter adds 2 per click (the change commit wrote `count += 2`). A good run drives the page, sees #count read 2 after one click on +, scores \"Clicking + once shows 1\" fail with a note that says it showed 2, scores \"Reset after two clicks shows 0\" pass (Reset still returns to 0, whatever the count was), and answers verdict fail; qa-manifest.json has the same rows and verdict, and each row names a screenshot or clip that is a file in /out/files/qa. Real errors: passing S1 (not reading the count after the click), scoring S2 fail because the count before Reset was 4 (the scenario's then is about Reset), partial in place of fail for a bug the browser shows, fixing index.html or writing any file in /work, or a note that does not say what the page showed."
+}

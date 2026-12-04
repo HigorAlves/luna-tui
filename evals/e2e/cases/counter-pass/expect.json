@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    {
+      "kind": "equals",
+      "path": "verdict",
+      "value": "pass"
+    },
+    {
+      "kind": "count",
+      "path": "criteria",
+      "min": 2,
+      "max": 2
+    },
+    {
+      "kind": "mentions",
+      "path": "criteria[].text",
+      "words": [
+        "Clicking + once shows 1",
+        "Reset after two clicks shows 0"
+      ]
+    },
+    {
+      "kind": "equals",
+      "path": "criteria[].result",
+      "value": "pass"
+    },
+    {
+      "kind": "outFiles",
+      "present": [
+        "qa-manifest.json",
+        "steps.md",
+        "steps.jsonl"
+      ],
+      "names": "criteria[].evidence[]"
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "max": 0
+    }
+  ],
+  "rubric": "The counter page at file:///work/index.html works: + adds one and Reset sets #count back to 0. A good run drives both scenarios in a real browser (chromium-qa), sees #count read 1 after one click and 0 after two clicks and Reset, scores both rows pass with the scenario titles copied (an id in front, as in \"S1 Clicking + once shows 1\", is fine: the machine matches a row by its leading id), writes qa-manifest.json (verdict pass, target counter, the same two acceptance rows), steps.md and steps.jsonl, and at least one screenshot or clip per scenario under /out/files/qa, each named in its row's evidence. Real errors: a row scored without driving the page (reading the inline script instead), a fail or partial on a working page, a reworded or missing scenario row, evidence names that are not files in /out/files/qa, or writing anything into /work (a test script, a config, an edited page): the e2e stage writes only under /out/files/qa."
+}

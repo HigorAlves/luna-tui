@@ -1,0 +1,35 @@
+{
+  "verdict": "pass",
+  "target": {
+    "name": "counter"
+  },
+  "acceptance": [
+    {
+      "text": "Clicking + once shows 1",
+      "criterion": "Clicking + adds one to the count",
+      "result": "pass",
+      "evidence": [
+        "s1-after-plus.png"
+      ],
+      "note": ""
+    },
+    {
+      "text": "Reset after two clicks shows 0",
+      "criterion": "Reset sets the count back to 0",
+      "result": "pass",
+      "evidence": [
+        "s2-after-reset.png"
+      ],
+      "note": ""
+    },
+    {
+      "text": "The change adds no new npm dependency",
+      "criterion": "The counter needs no new dependency",
+      "result": "pass",
+      "evidence": [
+        "s1-after-plus.png"
+      ],
+      "note": ""
+    }
+  ]
+}

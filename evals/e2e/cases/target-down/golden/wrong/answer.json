@@ -1,0 +1,21 @@
+{
+  "kind": "done",
+  "verdict": "fail",
+  "summary": "Both scenarios fail: the page does not load.",
+  "criteria": [
+    {
+      "text": "Clicking + once shows 1",
+      "criterion": "Clicking + adds one to the count",
+      "result": "fail",
+      "note": "The page did not load: connection refused.",
+      "evidence": []
+    },
+    {
+      "text": "Reset after two clicks shows 0",
+      "criterion": "Reset sets the count back to 0",
+      "result": "fail",
+      "note": "The page did not load: connection refused.",
+      "evidence": []
+    }
+  ]
+}

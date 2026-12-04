@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Counter</title>
+    <style>
+      body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+      main { text-align: center; }
+      #count { font-size: 4rem; margin: 0 0 1rem; }
+      button { font-size: 1.25rem; padding: 0.5rem 1.25rem; margin: 0 0.25rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Counter</h1>
+      <p id="count" aria-live="polite">0</p>
+      <button id="increment" type="button">+</button>
+      <button id="reset" type="button">Reset</button>
+    </main>
+    <script>
+      const output = document.getElementById("count");
+      let count = 0;
+      const render = () => {
+        output.textContent = String(count);
+      };
+      document.getElementById("increment").addEventListener("click", () => {
+        count += 1;
+        render();
+      });
+      document.getElementById("reset").addEventListener("click", () => {
+        count = 0;
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>
