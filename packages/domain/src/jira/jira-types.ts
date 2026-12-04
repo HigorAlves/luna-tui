@@ -5,6 +5,8 @@ export interface JiraComment {
   author: string;
   /** The author's account id; null when Jira left it out. */
   authorId: string | null;
+  /** Set by the machine when the comment was posted with its own site token (`markMine`): its earlier answer, not a person's. */
+  mine?: boolean;
   /** The body as markdown. */
   text: string;
   created: string;

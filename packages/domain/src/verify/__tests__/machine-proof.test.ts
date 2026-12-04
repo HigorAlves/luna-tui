@@ -32,7 +32,7 @@ describe("a criterion the reviewer left to the machine's checks", () => {
       expect(tied.results[0]).toMatchObject({ outcome: "pass" });
       expect(tied.proof[0]).toMatchObject({ check: "typecheck", status });
       expect(tied.findings).toHaveLength(1);
-      expect(tied.findings[0]).toMatchObject({ severity: "should_fix", category: "missing_criterion", confidence: 1 });
+      expect(tied.findings[0]).toMatchObject({ severity: "should_fix", category: "missing_criterion", confidence: 1, review_note: true });
       expect(tied.findings[0]!.title).toMatch(/lint passes/);
     }
   });

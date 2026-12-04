@@ -17,8 +17,8 @@ describe("toPlainText", () => {
   });
 
   it("keeps a link's label, or its url without one, and unescapes", () => {
-    expect(toPlainText("see <https://github.com/o/a/pull/1|PR #1> and <https://x.y> &amp; a &lt;b&gt;")).toBe("see PR #1 and https://x.y & a <b>");
-    expect(toPlainText("<mailto:a@b.c|mail me>")).toBe("mail me");
+    expect(toPlainText("see <https://github.com/o/a/pull/1|PR #1> and <https://x.y> &amp; a &lt;b&gt;")).toBe("see PR #1 (https://github.com/o/a/pull/1) and https://x.y & a <b>");
+    expect(toPlainText("<mailto:a@b.c|mail me>")).toBe("mail me (mailto:a@b.c)");
   });
 
   it("uses a date token's fallback text", () => {

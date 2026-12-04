@@ -627,6 +627,12 @@ describe("PR task routes", () => {
     expect(red[1]?.retries).toEqual({ ...NO_RETRIES, ci: 1, total: 1 });
   });
 
+  it("a PR task's test_change escalates with the request as its reason: it has no plan to re-plan (FB-004)", () => {
+    const step = transition(at("implementing", { route: "ci_fix" }), { type: "stage_done", outcome: "test_change", reason: "test/a.test.ts asserts the old status" });
+    expect(step).toMatchObject({ state: "escalated", resumeTo: "implementing" });
+    expect(step.reason).toContain("test/a.test.ts asserts the old status");
+  });
+
   it(`ci_fix escalates after ${LOOP_CAP} red runs, and a failed push escalates at once`, () => {
     const start = at("ci_watch", { route: "ci_fix", retries: { ...NO_RETRIES, ci: LOOP_CAP - 1, total: 2 } });
     const step = transition(start, fail);

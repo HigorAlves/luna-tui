@@ -19,6 +19,8 @@ export interface GhIssue {
   authorAssociation?: string;
   /** The login that opened it; absent when the adapter did not read it. */
   author?: string;
+  /** Its newest comments, oldest first; absent when the adapter did not read them. `mine` marks the machine's own. */
+  comments?: Array<{ author: string; body: string; at: string; mine?: boolean }>;
 }
 
 /** A PR merged in a window, with the facts a change record is computed from. */
