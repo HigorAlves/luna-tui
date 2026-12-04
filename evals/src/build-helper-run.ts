@@ -10,7 +10,10 @@ import type { EngineId } from "@hardness/contracts";
 import { machineCredentials } from "@hardness/adapters/credentials";
 import { loadConfig } from "@hardness/machine/config";
 import { buildEgress } from "@hardness/machine/egress";
-import { exec } from "@hardness/adapters/process";
+import { runSandbox, sandboxPort } from "@hardness/adapters/docker";
+import { fsPort } from "@hardness/adapters/fs";
+import { gitPort } from "@hardness/adapters/git";
+import { exec, processPort } from "@hardness/adapters/process";
 import { replayMcp } from "@hardness/adapters/mcp";
 import { type AgentDeps, runAgent } from "@hardness/application/build";
 import { PolicyStore } from "@hardness/application/projects";
@@ -55,6 +58,12 @@ export async function runBuildTrial(c: LoadedBuildCase, delegation: "on" | "off"
     image: options.image,
     qaImage: process.env.RUNNER_QA_IMAGE ?? "hardness-runner-qa:dev",
     credentials: machineCredentials(sandbox.credentials),
+    // The ports runAgent requires, as the machine's bootstrap passes them (stages.ts): the docker sandbox, the host's git, files and processes.
+    sandbox: runSandbox,
+    git: gitPort,
+    fs: fsPort,
+    process: processPort,
+    sandboxPort,
     worktreesDir: join(root, "worktrees"),
     stateDir: join(root, "state"),
     watcher: { follow: async () => {}, close: async () => {} },
@@ -66,7 +75,7 @@ export async function runBuildTrial(c: LoadedBuildCase, delegation: "on" | "off"
     hostExec: exec,
     policies,
     ...(egress ? { egress } : {}),
-  } as unknown as AgentDeps;
+  } satisfies AgentDeps;
 
   const rows: BuildTrial["rows"] = [];
   const link = `https://www.figma.com/design/${c.fileKey}/eval?node-id=${c.nodeId.replace(":", "-")}`;
