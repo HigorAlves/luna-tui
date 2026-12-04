@@ -52,7 +52,7 @@ Answer `{frames, findings, designInput, confidence, summary}`.
   - Set `status` to `compared` or `not_compared`. Give `reason` when it is `not_compared`.
   - Set `capture` to the image path of the line. Set `render` to the path that `get_screenshot` gave, or null.
 - `findings`: for each finding, give these fields.
-  - `level` and `kind`. `kind` is `token`, `layout` or `state`. Use `content` only for a wrong text or image.
+  - `level` and `kind`. `kind` is `token`, `layout` or `state`. Use `content` only for an image or an icon that is missing or wrong. A text that differs from the design, for example placeholder copy, is not a finding.
   - `frame`, `node` (the Figma node, 80 characters or fewer) and `element` (a selector from the styles file).
   - `viewport` and `state`.
   - `expected` and `actual`: the value in the frame and the value in the build, 200 characters or fewer each.
