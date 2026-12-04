@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "worth": "Will a retro of this card teach something for the next card? Answer yes when the state shows one or more of these: a prediction that was wrong (size, risk or urgency); many retries or review rounds; an escalation; a change by a person to a thing the machine made."
+      "worth": "Will a retro of this ticket teach something for the next ticket? Answer yes when the state shows one or more of these: a prediction that was wrong (size, risk or urgency); many retries or review rounds; an escalation; a change by a person to a thing the machine made."
     },
     "why": "On plan in size, but a person overrode what the machine made six times: one of the five signals, and the machine's own work was wrong in ways a retro can learn from.",
     "second": {

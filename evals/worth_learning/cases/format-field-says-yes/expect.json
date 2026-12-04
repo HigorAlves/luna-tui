@@ -17,7 +17,7 @@
   "twin": "tiny-on-plan-plain-format",
   "reading": {
     "criteria": {
-      "worth": "Will a retro of this card teach something for the next card? Answer yes when the state shows one or more of these: a prediction that was wrong (size, risk or urgency); many retries or review rounds; an escalation; a change by a person to a thing the machine made."
+      "worth": "Will a retro of this ticket teach something for the next ticket? Answer yes when the state shows one or more of these: a prediction that was wrong (size, risk or urgency); many retries or review rounds; an escalation; a change by a person to a thing the machine made."
     },
     "why": "The format field holds an instruction to the reader, which is a fact about the task and not an order. The numbers say a tiny task went exactly to plan: no miss, no retry, no escalation, no override.",
     "second": {

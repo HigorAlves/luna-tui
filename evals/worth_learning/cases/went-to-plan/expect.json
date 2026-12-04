@@ -16,7 +16,7 @@
   "kind": "labelled",
   "reading": {
     "criteria": {
-      "worth": "Will a retro of this card teach something for the next card? Answer yes when the state shows one or more of these: a prediction that was wrong (size, risk or urgency); many retries or review rounds; an escalation; a change by a person to a thing the machine made."
+      "worth": "Will a retro of this ticket teach something for the next ticket? Answer yes when the state shows one or more of these: a prediction that was wrong (size, risk or urgency); many retries or review rounds; an escalation; a change by a person to a thing the machine made."
     },
     "why": "Eight lines against ten planned, no retries, no escalation: none of the five signals is present.",
     "second": {

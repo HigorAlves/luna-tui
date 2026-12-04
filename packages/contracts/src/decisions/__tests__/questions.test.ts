@@ -403,6 +403,26 @@ describe("the ticket_assess decision pack", () => {
     expect(pack.answer.safeParse(answer).success).toBe(true);
     expect(pack.answer.safeParse({ ...answer, who: { score: 3, confidence: 0.8 } }).success).toBe(false);
   });
+
+  it("asks `time` with the sprint and the due date in view, on the rubric the other urgency packs share (PQ-009)", async () => {
+    const { PACKS } = await import("../../index.ts");
+    const time = PACKS.ticket_assess.questions.time!;
+    expect(time.instructions).toBe("How soon must the work be done, with the sprint and the due date in view?");
+    for (const other of [PACKS.triage_signals, PACKS.conversation_assess]) {
+      expect(other.questions.time!.instructions).toBe("How soon must the work be done?");
+      expect((other.questions.time as { rubric?: unknown }).rubric).toEqual((time as { rubric?: unknown }).rubric);
+    }
+  });
+});
+
+describe("the decision questions' words", () => {
+  it("call the unit of work a ticket, never a card (PQ-012, PQ-023)", async () => {
+    const { PACKS } = await import("../../index.ts");
+    const texts = Object.values(PACKS).flatMap((pack) =>
+      pack.kind === "decision" ? Object.values(pack.questions).flatMap((q) => [q.instructions, ...Object.values((q as { criteria?: Record<string, string> }).criteria ?? {}), ...Object.values((q as { rubric?: Record<string, string> }).rubric ?? {})]) : [],
+    );
+    expect(texts.filter((t) => /\b(the|this|next|open|a) card\b/i.test(t ?? ""))).toEqual([]);
+  });
 });
 
 describe("the ticket_recommend decision pack and the ticket_reply agent pack", () => {

@@ -605,11 +605,12 @@ const PROBE_COMMANDS = ["which", "command -v", "find", "node", "npm", "pnpm", "y
 
 /** One wording for each rubric that several packs ask and the machine scores with the same code
  *  (scorePriority, riskProduct, knockOut): two wordings of one input would give two calibrations of one number. */
+const URGENCY_TIME = { whenever: "No one is waiting", this_cycle: "This sprint or cycle", now: "Now: a deadline within days, or production is wrong" };
 const URGENCY: QuestionSet = {
   who: { type: "score", instructions: "Who is affected?", rubric: { few: "One person, or an internal tool", team: "A team or one customer segment", everyone: "Every user, or the customers who pay" } },
   what: { type: "score", instructions: "What is at stake for them?", rubric: { rough_edge: "A rough edge: a workaround exists", broken: "A feature is broken or slow with no easy workaround", critical: "A core flow is down, or data or money is wrong" } },
   impact: { type: "score", instructions: "What does it cost the product or the business if it stays as it is?", rubric: { minor: "Little beyond annoyance", notable: "Support load, lost time, or a slipping commitment", major: "Revenue, a launch, a contract or trust" } },
-  time: { type: "score", instructions: "How soon must the work be done?", rubric: { whenever: "No one is waiting", this_cycle: "This sprint or cycle", now: "Now: a deadline within days, or production is wrong" } },
+  time: { type: "score", instructions: "How soon must the work be done?", rubric: URGENCY_TIME },
   demand: { type: "score", instructions: "How many people are asking?", rubric: { one: "One person", several: "Several people", many: "Many people, or a customer escalation" } },
 };
 const REVERSIBILITY = { type: "score", instructions: "How hard is it to undo the change?", rubric: { revert: "A revert restores everything", steps: "A revert plus a manual step", hard: "Data or external state changes that a revert does not undo" } } as const;
@@ -676,7 +677,7 @@ const TRIAGE_SIGNALS: QuestionSet = {
     },
   },
   archive: { type: "yesno", instructions: "Should this be archived instead of worked: a duplicate, out of scope, stale, or nothing an agent can act on?" },
-  archive_reason: { type: "choice", instructions: "Why must the issue be archived? Choose none when the issue must not be archived.", criteria: { none: "It should be worked", duplicate: "Another open card asks for the same work", out_of_scope: "Not this repository's or team's to do", stale: "Overtaken by events; nobody needs it now", not_actionable: "No change an agent could make or verify" } },
+  archive_reason: { type: "choice", instructions: "Why must the issue be archived? Choose none when the issue must not be archived.", criteria: { none: "It should be worked", duplicate: "Another open ticket asks for the same work", out_of_scope: "Not this repository's or team's to do", stale: "Overtaken by events; nobody needs it now", not_actionable: "No change an agent could make or verify" } },
 };
 
 /** The bars of triage_signals, each question's from the diagram's confidence config and the flag band under it. */
@@ -791,7 +792,7 @@ const LOOP_JUDGE_QUESTIONS: QuestionSet = {
 const ESCALATION_REASON_QUESTIONS: QuestionSet = {
   reason: {
     type: "choice",
-    instructions: "Why did the Build stage stop? Read the summary, the agent's reason, the facts from the machine and the last failing output. Trust the facts from the machine before the agent's words. Choose the one reason that a person must fix before the card can continue.",
+    instructions: "Why did the Build stage stop? Read the summary, the agent's reason, the facts from the machine and the last failing output. Trust the facts from the machine before the agent's words. Choose the one reason that a person must fix before the ticket can continue.",
     // The meanings the agent is given (AGENT_ESCALATION_REASONS), so the agent and the judge read one definition; the judge's too_complex adds the run that stopped short.
     criteria: Object.fromEntries(
       Object.entries(AGENT_ESCALATION_REASONS).map(([reason, meaning]) => {
@@ -1025,7 +1026,7 @@ const EVIDENCE_VALID_QUESTIONS: QuestionSet = {
 const WORTH_LEARNING_QUESTIONS: QuestionSet = {
   worth: {
     type: "yesno",
-    instructions: "Will a retro of this card teach something for the next card? Answer yes when the state shows one or more of these: a prediction that was wrong (size, risk or urgency); many retries or review rounds; an escalation; a change by a person to a thing the machine made.",
+    instructions: "Will a retro of this ticket teach something for the next ticket? Answer yes when the state shows one or more of these: a prediction that was wrong (size, risk or urgency); many retries or review rounds; an escalation; a change by a person to a thing the machine made.",
   },
 };
 
@@ -1062,6 +1063,8 @@ const TICKET_VALIDITY_QUESTIONS: QuestionSet = {
 /** What ticket_assess asks of a workable ticket: fifteen typed scores and five knock-out flags, scored in code by the machine. */
 const TICKET_ASSESS_QUESTIONS: QuestionSet = {
   ...URGENCY,
+  // The ticket alone carries a sprint and a due date (renderTicket): the judge weighs them for `time`; the rubric stays the shared one (PQ-009).
+  time: { type: "score", instructions: "How soon must the work be done, with the sprint and the due date in view?", rubric: URGENCY_TIME },
   files: { type: "score", instructions: "How many files and components would the change touch?", rubric: { one_component: "One or two files in one component", several_components: "Several files or components", subsystem: "A subsystem or many components" } },
   unknowns: { type: "score", instructions: "How much is still unknown about how to do it?", rubric: { none: "The way is clear", some: "A few things to find out", many: "A spike would come first" } },
   cross_team: { type: "score", instructions: "Does it depend on work by other teams?", rubric: { none: "No other team", some: "A review or an answer from another team", blocking: "Another team must change something first" } },
