@@ -73,8 +73,11 @@ export function STYLE_PROBE() {
 const clip = (value) => (typeof value === "string" ? value.slice(0, STRING_MAX) : value);
 const shaped = (row) => Object.fromEntries(Object.entries(row ?? {}).map(([k, v]) => [k, k === "rect" ? v : clip(v)]));
 
-/** Captures one scenario state: viewport, screenshot, then styles (written only after the screenshot succeeded). Answers `{ elements }`. */
-export async function capture(page, args, { dir }) {
+export const PARITY_DIR = "/out/files/qa/parity";
+
+/** Captures one scenario state: viewport, screenshot, then styles (written only after the screenshot succeeded). Answers `{ elements }`.
+ *  `dir` defaults to the folder the machine reads the captures from, so a Playwright script may call `capture(page, args)`. */
+export async function capture(page, args, { dir = PARITY_DIR } = {}) {
   const bad = checkArgs(args);
   if (bad) throw new Error(bad);
   const { scenario, viewport, state, width, height } = args;

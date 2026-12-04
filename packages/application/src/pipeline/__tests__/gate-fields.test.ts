@@ -41,7 +41,7 @@ describe("the gate that opens for a stop", () => {
   it("carries the suggestion, whose fault it is and when the machine will answer, filled at once", async () => {
     const { gate } = await stoppedCard(build(stop({ escalation: "flaky_tests", reason: "the same test failed once" })));
     expect(gate.requested).toMatchObject({ reason: "the same test failed once", fault: "base", escalation: "flaky_tests" });
-    expect((gate.requested.options as string[])[0]).toMatch(/run the failing tests again/);
+    expect((gate.requested.options as string[])[0]).toMatch(/^Run the failing tests again\./);
     const auto = gate.requested.auto as { at: string; action: string; attempt: number; of: number };
     expect(auto).toMatchObject({ action: "suggestion", attempt: 1, of: 2 });
     // Counted from the row's own time, five minutes on.

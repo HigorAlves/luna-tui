@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { NO_PROGRESS } from "@domain/build/build-progress.ts";
-import { STOPS, autoPlan, cleanReason, explainGate, machineAnswers, stopKindOf, stopSignature, suggestionOf, type StopFacts } from "../gate-auto.ts";
+import { AUTO_LINE_SUGGESTION_MAX, STOPS, autoAnswerRecord, autoPlan, cleanReason, explainGate, machineAnswers, stopKindOf, stopSignature, suggestionOf, type StopFacts } from "../gate-auto.ts";
 
 const facts = (over: Partial<StopFacts> = {}): StopFacts => ({ reason: "something stopped", resumeTo: "implementing", route: "feature", requested: {}, ...over });
 const CONFIG = { afterMinutes: 5, max: 2, cardMax: 10 };
@@ -352,5 +352,14 @@ describe("a wait of the machine's own that ran out, labelled as an environment s
   it("leaves a real environment step to a person when the stop is not the machine's own", () => {
     const secret = facts({ escalation: "env_broken", reason: "a secret is missing", requested: { step: "checks", fault: "environment" } });
     expect(plan({ facts: secret })).toMatchObject({ autoOff: expect.stringMatching(/environment needs a change/) });
+  });
+});
+
+describe("the ship gate's record of automatic answers", () => {
+  it("keeps every suggestion of the table whole", () => {
+    for (const stop of Object.values(STOPS)) if (stop.suggest) expect(stop.suggest.length).toBeLessThanOrEqual(AUTO_LINE_SUGGESTION_MAX);
+    const suggestion = STOPS.flaky_tests.suggest!;
+    const record = autoAnswerRecord([{ kind: "escalated", decision: "approved", response: { by: "machine", suggestion }, requested: { reason: "the upload test failed once" }, decidedAt: OPENED }]);
+    expect(record?.lines[0]).toContain(suggestion);
   });
 });
