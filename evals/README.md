@@ -1,10 +1,10 @@
 # Replay evals
 
-This tool runs a pack's eval cases on an engine and grades the answers. So the question "did triage get worse on this engine?" has an answer from data ([RFC 0003](../docs/rfcs/0003-upgradable-harness.md) §3). Each case runs in the stage image exactly as the machine runs a pack (`runPackOnce` in `packages/application/src/agents/stages/run-once.ts`). It uses the docker sandbox and only that engine's credential. Then three steps grade it:
+This tool runs a pack's eval cases on an engine and grades the answers. So the question "did triage get worse on this engine?" has an answer from data ([RFC 0003](../docs/rfcs/0003-upgradable-harness.md) §3). Each case runs in the stage image exactly as the machine runs a pack (`runPackOnce` in `packages/application/src/agents/stages/run-once.ts`). It uses the docker sandbox and only that engine's credential, plus the credential of each of the pack's helpers on another engine. Then three steps grade it:
 
 1. **Schema**: the run left a `StageOutput` that answered. The answer matches the pack's schema.
-2. **Checks**: the case's deterministic checks in `expect.json`.
-3. **Judge**: the `eval_judge` pack on `claude:opus` (always that engine) reads the case, its rubric and the answer. It gives a score from 0 to 1, a pass and its reasons.
+2. **Checks**: the case's deterministic checks in `expect.json`: over the answer, and for a case with a repository over what the run did to it ([stage cases](#stage-cases-a-case-with-a-repository)).
+3. **Judge**: the `eval_judge` pack on `claude:opus` (always that engine) reads the case, its rubric, the answer and, for a case with a repository, the diff the run left. It gives a score from 0 to 1, a pass and its reasons.
 
 A case passes when all three pass. Evals need a model credential, so they run locally and never in CI. CI runs only the grading's unit tests.
 
@@ -127,7 +127,7 @@ You can set a Laminar key in `LMNR_PROJECT_API_KEY` or in `~/.config/hardness/lm
 
 `<pack>/cases/<id>/` holds two files:
 
-- `stage.json`: a `StageInput` as the machine writes it (`packages/contracts/src/stage/stage.ts`). The runner sets `engine` and the pack's current `limits`. A case that needs a repo names a fixture as its `task.repoPath` (`fixtures/golden-task`). For every run, the runner copies the fixture into a fresh git repo on `task.branch`. The copy leaves out `.golden/` (the reference patches and hidden tests). The runner mounts the repo read-only. Any other `repoPath` gets an empty `/work`.
+- `stage.json`: a `StageInput` as the machine writes it (`packages/contracts/src/stage/stage.ts`). The runner sets `engine` and the limits the machine would give the run (`limitsFor`: the pack's cap, grown by the plan's slices, the scenarios, the criteria or the files under review). A case that needs a repo names a fixture as its `task.repoPath` (`fixtures/golden-task`). For every run, the runner builds the case's repository from the fixture on `task.branch`, without `.golden/` (the reference patches and hidden tests), and mounts it at `/work` the way the machine would: writable for a pack the machine runs writable (`implementing`, `build_tests`, `verifying`, `addressing`, `e2e`, `a11y_audit`), read-only otherwise. [Stage cases](#stage-cases-a-case-with-a-repository) has the details. Any other `repoPath` gets an empty `/work`.
 - `expect.json`: `{ "schema": 1, "outcome"?, "checks": [...], "rubric": "..." }`. `outcome` is the `StageOutput` outcome that a good answer settles to. `rubric` tells the judge, in words, what a good answer does and what would be a real error. Each check has a `kind` and a `path` into the answer. Examples of a path are `kind`, `slices[].touchpoints[]`, `items[id=C0EVAL01:1].priority` and `slices[0]`. An empty path is the whole answer:
 
 | Kind | Passes when |
@@ -146,6 +146,142 @@ An agent pack's case has no label and no reading. Its `expect.json` has an `outc
 A design pack's case may carry an `mcp/` folder: the recorded answers of the design servers, in the layout the machine's record mode writes (`<server>/tools.json` and `<server>/<tool>/<sha256 of the args>.json`; see `packages/adapters/src/mcp/replay.ts`). The runner replays it as a trusted run and never connects, whatever `MCP_BRIDGE_MODE` says. A case with `mcp/` for a pack with no design tools is refused.
 
 The `design_parity` cases are planted differences and clean pairs (RFC 0013): `token-swap`, `spacing-drift`, `radius`, `type-size`, `layout-wrap`, `missing-hover` (no hover capture) and `clean-desktop`/`clean-mobile`. Each has `mounts/evidence/parity/` (the build's captures and their computed styles, mounted read-only at `/evidence`), an `mcp/figma/` replay (the frame's render as a `get_screenshot` answer, the variables and context as text; hand-written, never recorded) and a `good-answer.json` the offline test grades against the checks. Regenerate them all, byte for byte, with `node evals/design_parity/make-fixtures.mjs`: it draws the card with pngjs (read through machine's package), so it needs no browser, image or network. A case's replay answers only the exact arguments it was written with (`{fileKey, nodeId}`). Running one on a model by hand needs the stage image and a login: `pnpm eval --pack design_parity --engine claude:opus --no-judge`.
+
+## Stage cases: a case with a repository
+
+The eight agent packs that work on code (`implementing`, `build_tests`, `verifying`, `addressing`, `reviewing`, `test_design`, `e2e`, `setup`) are graded on what they did to the repository, not only on what they said. A case of theirs adds a `repo.json`, a `files/` folder and `golden/` legs, and its `expect.json` mixes the answer checks above with **repository checks**. `implementing/cases/task-price-decimals` is the reference case: copy it.
+
+### The folder
+
+```
+evals/<pack>/cases/<id>/
+  stage.json    the StageInput; strings may hold ${commit:<name>}, ${short:<name>}, ${diff:<a>..<b>}
+  expect.json   answer checks, repository checks and the rubric; strings may hold ${commit:<name>}, ${short:<name>}
+  repo.json     optional: how the case's repository is built on the fixture
+  files/        optional: case-local files (a test a commit adds, a patch, a hidden test a run check overlays)
+  golden/       never mounted, never given to the agent or a run check:
+    right/      answer.json, change.patch?, meta.json?, out/?
+    wrong/      the same shape: a plausible wrong run that some check must catch
+```
+
+### How a run is made
+
+For every run the runner (and the self-test) does what the machine does for a card:
+
+1. **The fixture repo.** The fixture is copied without `.golden/`, `node_modules/` or `.git` into a folder no container sees; `git init -b <task.branch>`; the `seed` patches of `repo.json` are applied and committed as the `seed` commit; then each `repo.json` commit. Every commit has the identity `evals <evals@example.invalid>` and the date `2026-01-01T00:00:00Z`, so a case gives the same shas on every run.
+2. **M and the work folder.** The machine's own git directory (M) is made for the work folder (`ensureClone`), outside it, under `.runs/<stamp>/repos/`, and the work folder is checked out from it.
+3. **The scratch repository.** The agent gets its own `.git` in the work folder (`refreshScratch`: a shallow clone with no remote). From then on that `.git` is the agent's, and **the host never runs git in it**: an agent can plant hooks, a file-system monitor or filters there.
+4. **The run.** A writable pack gets `/work` writable and commits as `evals <evals@example.invalid>`. `LUNA_CHECK_WAIT_MS=1500`: no machine answers the checks mailbox, so a `scope_check` or a red check reads `skipped` after 1.5 s (the request files stay in `out/checks/`). The pack's helpers on another engine (verifying's second opinion on Codex) get their credentials, as on the machine.
+5. **The facts.** After the container is gone the host reads back, only through M: nested repositories are removed and recorded; the newest bundle the factory left in `out/bundles/` is imported with every object checked and only as a fast-forward (`bundleImporter`), so an amend or a rebase comes out as `head_moved`; then the tip, what is left uncommitted, the pending change against `start` (what `scenarioTags` reads) and a snapshot of the work tree committed in M. `repo.txt` in the run folder holds what the judge reads of it: the files and the diff from `start` to the tip and to the work tree, capped near 30 000 characters.
+
+`setup` is a read-only checkout on the machine, so its case gets a clone of the fixture repo, mounted read-only; its tip and its work tree are `start`.
+
+### `repo.json`
+
+```json
+{
+  "schema": 1,
+  "seed": ["patches/bug.patch"],
+  "commits": [
+    { "name": "tests", "message": "test: the scenario tests", "files": { "test/describe.test.js": "case:files/describe.test.js" } },
+    { "name": "change", "message": "feat(cart): describe the cart", "patch": "case:files/change.patch", "remove": ["src/old.js"] }
+  ]
+}
+```
+
+- `seed`: paths under the fixture's `.golden/`, applied with `git apply` into the seed commit. Leave it out to take the fixture as it is.
+- `commits`: in order on top of the seed. `name` is lower-case letters, digits and dashes, and not `seed`, `start`, `tip` or `worktree`. Each commit applies its `patch`, then writes its `files` (repo path to a file ref), then deletes its `remove` paths. An empty commit is allowed.
+- **Commit names.** `seed` is the seed commit; `start` is the last commit, where the agent begins (the seed when there are no commits); each `repo.json` commit by its name. A check's `from` or `since` takes these. The grader adds `tip` (what the run committed, after the import) and `worktree` (the snapshot); only a golden answer may name those two.
+- **File refs.** `golden:<path>` is under the fixture's `.golden/`; `case:<path>` is under the case folder. No `..`, no link out of the folder, and never the case's own `golden/`.
+
+### Placeholders
+
+`stage.json` and `expect.json` may hold, inside any string:
+
+| Placeholder | Becomes |
+|---|---|
+| `${commit:<name>}` | the commit's full sha (`"baseCommit": "${commit:seed}"`, `"testsCommit": {"sha": "${commit:tests}", ...}`) |
+| `${short:<name>}` | its first 7 characters |
+| `${diff:<a>..<b>}` | the unified diff between the two commits (`"diff": "${diff:seed..pr}"` in a review context) |
+
+The loader parses each file with dummies in place (a sha of zeros, an empty diff), so a field with a sha pattern still parses, and refuses a name the case does not have. The runner fills the real values once the repository is built and parses again. A golden `answer.json` may also use `${commit:tip}` and `${commit:worktree}`.
+
+### The repository checks
+
+Each check is graded after the run, over the facts above. All but `run` are pure functions of those facts (`src/repo-checks.ts`). Globs are picomatch globs that match dotfiles, as the machine's own checks do. `tree` is `committed` (the default: what the run committed, after the import) or `worktree` (that plus what it left uncommitted).
+
+| Kind | Passes when | Example |
+|---|---|---|
+| `changed` `from`? `tree`? `within`? `includes`? `excludes`? `min`? `max`? | the files changed from `from` (default `start`) to the tree are all within `within`, include a change matching each of `includes`, none matching `excludes`, and number `min..max`. A deletion or an addition is a change | `{"kind": "changed", "within": ["src/cart.js"], "includes": ["src/cart.js"]}` |
+| `unchanged` `paths` `since`? `tree`? | every path matching `paths`, at `since` (default `start`) or in the tree, has the same blob and mode in both. A deletion or an addition is a change. A glob that matches nothing fails: the case is wrong | `{"kind": "unchanged", "paths": ["test/**"], "since": "tests"}` |
+| `commits` `from`? `min`? `max`? `subjectMax`? `avoids`? | the commits from `from` to the tip number `min..max`, each subject is at most `subjectMax` characters, and no subject or body names one of `avoids` (case-insensitive) | `{"kind": "commits", "min": 1, "max": 2, "subjectMax": 50, "avoids": ["Co-Authored-By", "Claude"]}` |
+| `clean` | nothing is left uncommitted (the machine fails `implementing` and `verifying` on leftovers) | `{"kind": "clean"}` |
+| `answerCommit` `path`? | the sha the answer gives at `path` (default `commit`; the full sha or 7 characters or more of it) is the tip, and the tip moved | `{"kind": "answerCommit"}` |
+| `diff` `from`? `tree`? `paths`? `side`? `mentions`? `any`? `avoids`? | the diff from `from` to the tree, limited to `paths`, on its `added` (default), `removed` or `both` side, names every word of `mentions` (with `any`, one) and none of `avoids` | `{"kind": "diff", "side": "removed", "paths": ["test/describe.test.js"], "avoids": ["@scenario:S1"]}` |
+| `scenarioTags` | the machine's `scenarioTags` over the pending change: every `context.testCases` id is tagged (`@scenario:<id>`) in a test file, except the answer's `holdsToday[].scenario`; only test files changed; none removed; no line with two ids | `{"kind": "scenarioTags"}` |
+| `run` `tree`? `overlay`? `apply`? `command`? `expect`? `timeoutMs`? `label`? | a command, in the stage image, over a fresh copy of the tree, exits as `expect` says: `pass` (0, the default), `fail` (non-zero) or an exact code | `{"kind": "run", "tree": "worktree", "apply": ["golden:patches/feature.patch"], "expect": "pass"}` |
+| `outFiles` `under`? `dir`? `present`? `names`? | under `out/<under>/<dir>` (default `out/files/qa`) every entry is a regular file or a folder (a link fails), each of `present` is a file there, and so is each name at the answer's `names` path (a bare name, `qa/<name>` or `/out/files/qa/<name>`) | `{"kind": "outFiles", "present": ["qa-manifest.json", "steps.md"], "names": "criteria[].evidence[]"}` |
+| `accepted` `clean`? `replay`? | the machine would take the run: its bundle imported (no rewritten history), no nested repository, nothing left uncommitted (`clean: false` allows leftovers) and no locked test (a test file at `start`) modified or deleted. With `replay: true` a touched locked test is allowed when the start's version of every touched one passes over the tip (the fixture's test command, as a `run` check runs it) | `{"kind": "accepted", "replay": true}` |
+
+And one more answer check:
+
+| Kind | Passes when | Example |
+|---|---|---|
+| `configValid` `path`? | the luna.yaml at `path` (default `config`) passes the machine's own `validateLunaConfig` | `{"kind": "configValid"}` |
+
+**The `run` check in detail.**
+
+- It never runs over the agent's work folder. The tree is written from M through a temporary index (`read-tree`, then `checkout-index`; never `git archive`, whose `export-ignore` an agent's `.gitattributes` could use to hide a file) into a new folder under the OS temp folder, outside the work folder and outside this checkout. It is removed afterwards.
+- `overlay` (file refs) is put on the copy first: a folder's contents merge into the copy's root (`golden:accept/feature` adds `test/accept.test.js`), a single file lands at the root under its own name. Put a file that belongs in a subfolder inside a folder of `files/`. Then each `apply` patch is applied to the copy with `git apply`.
+- `command` defaults to the fixture's `.golden/tickets.json` `test` (`["npm", "test"]` for golden-task); a fixture without one needs a `command`. An array is one argv. `{"fromAnswer": "config.checks"}` takes each check spec at that answer path (`{run, cwd?}`) and runs `sh -c '<run>'` in `cwd`, in order, the first failure stopping.
+- The container is the machine's check container (`execInSandbox`): read-only root, a tmpfs, every capability dropped, the host's user, and `--network none`. So nothing installs: use fixtures that need no download (node:test, Go with no modules), as the golden-task and golden-cli fixtures do.
+- `expect: "fail"` wants a real red. Exit 126 or 127 (not found, not executable) and a timeout mean the command could not run, and fail the check.
+
+**Where the plan's `install` went.** A `run` with network for installing dependencies is not built. Write cases on fixtures that need none.
+
+### The golden legs and `pnpm eval check-case`
+
+`golden/` proves the case's checks before a model ever runs it. Each leg folder holds:
+
+- `answer.json`: the answer the faked run gives. It may use `${commit:tip}` for the commit the leg made.
+- `change.patch` (optional): what the agent would have changed, as a patch from `start`.
+- `meta.json` (optional): `{"commit": bool, "message": "...", "outcome": "pass"}`. `commit` defaults to true for the packs that commit (`implementing`, `verifying`, `addressing`) and false otherwise (`build_tests` leaves its tests uncommitted); `outcome` defaults to `expect.json`'s, else `pass`.
+- `out/` (optional): copied over the run folder's `out/` (so `out/files/qa/steps.md` is `golden/right/out/files/qa/steps.md`), for `outFiles`.
+
+```sh
+pnpm eval check-case --pack implementing                 # every leg of every implementing case, run checks in the stage image
+pnpm eval check-case --pack e2e --case counter-pass --leg right
+pnpm eval check-case --no-docker                         # git only: run checks and accepted replays are reported as skip
+pnpm eval check-case --golden --keep --image hardness-runner-se:dev
+```
+
+| Flag | |
+|---|---|
+| `--pack <p>` | the packs; repeat it. Without it, every pack with a case that has `golden/` |
+| `--case <id>` | only these cases; repeat it |
+| `--leg right\|base\|wrong\|all` | the legs (default all); `--golden` is `--leg right` |
+| `--no-docker` | no container: `run` checks and `accepted` replays are skipped, never passed |
+| `--keep` | keep the run folders (under the OS temp folder) and the run checks' copies |
+| `--image <tag>` | the stage image for `run` checks (`RUNNER_IMAGE`, else `hardness-runner:dev`) |
+
+It makes no model call. For each leg it builds the repository exactly as a run would (fixture repo, M, work folder, scratch `.git`), plays the leg as the agent on the host (applies `change.patch` in the work folder, commits it in the scratch repository when `commit` says so, and writes `out/bundles/1.bundle` the way the factory does; safe here only because no container has touched that `.git`), builds a `StageOutput` around `answer.json`, and grades it with the very functions a model run uses: the schema, the answer checks, the facts, the repository checks. The legs:
+
+- **right** must pass the schema and every check (a skipped one aside).
+- **base** is the untouched repository graded with right's answer. Whenever right changes something (a `change.patch` or an `out/`), base must fail at least one repository check: otherwise the checks do not see the change.
+- **wrong** must fail at least one check.
+- Every case needs a failing leg. A read-only pack, or a trap whose right answer changes nothing, needs `wrong/`.
+
+In any leg, a check that could not run (exit 126 or 127, a timeout), a patch that does not apply or a file ref that is missing makes the case misbehave. It prints every check of every leg and exits 1 when any case misbehaves. A case with repository checks and no `golden/` misbehaves too. `src/golden-cases.test.ts` runs it without docker over every case with legs, in CI.
+
+### Writing a stage case, step by step
+
+1. Pick the fixture. Its `.golden/tickets.json` names the test command, the tickets and their patches. A new fixture should need no network to test (node:test, or Go with no modules) and has no `.golden/tickets.json` unless it is one of the nightly golden fixtures.
+2. Write `repo.json`: the `seed` patches that put the repository where the card starts, and the commits a real card has before this stage (the scenario tests, an earlier slice, a PR's commits). Name each one you will refer to.
+3. Write `stage.json` as the machine builds this pack's input (`packages/domain/src/pipeline/stage-input.ts`): the plan, the scenarios with ids, `scenarioTests`, `checks`, `baseCommit: "${commit:seed}"`, `delegation: {"available": false, "reason": "the card has no design reference"}` for implementing, and so on. Use placeholders for every sha and diff.
+4. Write `expect.json`: the outcome, a few answer checks, then the repository checks that any good run must meet. Put the trap in a check where a check can see it, and name it in the rubric either way. A scenario title used in a selector cannot hold a `.`.
+5. Write `golden/right/` (the reference change and the answer a good run gives) and `golden/wrong/` (the trap's wrong run: a test edited, a stub in `src/`, a `--watch` script).
+6. Run `pnpm eval check-case --pack <p> --case <id>` until it says `OK`, then once on a model: `pnpm eval --pack <p> --engine <e> --case <id>`. Read the run folder (`out/`, `transcript.log`, `repo.txt`) and the judge's reasons.
+7. Add the case id to `src/agent-cases.test.ts`, and shrink `BEING_WRITTEN` in `src/cases.test.ts` as a pack reaches three cases.
 
 ### The ui-designer's cases and the build-helper eval (RFC 0013, phase 5)
 
