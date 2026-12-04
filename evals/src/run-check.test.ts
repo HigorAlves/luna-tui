@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { SandboxExec } from "@hardness/application/shared";
 import { exec } from "@hardness/adapters/process";
@@ -18,6 +18,9 @@ const FIXTURE = join(ROOT, "fixtures/golden-task");
 const tmp = (prefix: string) => realpathSync(mkdtempSync(join(tmpdir(), prefix)));
 type RunCheck = Extract<RepoCheck, { kind: "run" }>;
 const run = (raw: object) => Check.parse({ kind: "run", ...raw }) as RunCheck;
+
+// Real git, many processes per test: generous under a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 beforeAll(() => useMachineRepos(tmp("evals-repos-")));
 

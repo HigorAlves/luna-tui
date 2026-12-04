@@ -64,7 +64,8 @@ function overlay(source: string, copy: string): void {
   else cpSync(source, join(copy, basename(source)), { force: true });
 }
 
-const tail = (r: ExecResult) => `${r.stdout}\n${r.stderr}`.trim().slice(-600);
+/** The end of a command's output, on one line (a check's detail is one line in the scorecard and the self-test). */
+const tail = (r: ExecResult) => `${r.stdout}\n${r.stderr}`.trim().slice(-600).replace(/\s*\n\s*/g, " | ");
 const shellQuote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 
 /** The argument lists a `run` check runs, in order. `{fromAnswer}` takes each check spec at the path (`{run, cwd?}`), through `sh -c` in its folder. */

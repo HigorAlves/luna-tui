@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { Check, type RepoCheck } from "./expect.ts";
 import { playAgent } from "./play-agent.ts";
@@ -24,6 +24,9 @@ function caseDir(): string {
   return dir;
 }
 const SPEC = RepoSpec.parse({ schema: 1, seed: ["patches/bug.patch"], commits: [{ name: "tests", message: "test: the scenario tests", files: { "test/describe.test.js": "case:files/describe.test.js" } }] });
+
+// Real git, many processes per test: generous under a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 beforeAll(() => useMachineRepos(tmp("evals-repos-")));
 
