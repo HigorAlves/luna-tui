@@ -513,15 +513,15 @@ export function jevCallOf(questions: QuestionSet, state: DecisionState): { state
   return { state: data, questions: Object.fromEntries(Object.entries(questions).map(([name, q]) => [name, { ...q, instructions: [q.instructions, extra].filter(Boolean).join(" ") }])) as QuestionSet };
 }
 
+/** The state on Claude and eve. The title, the labels and the source are often foreign (an issue's title, a ticket's labels), so they sit in the
+ *  data block with the description; only the machine's own notes stay outside it (NEW-5). Jev gets the whole state as data: see jevCallOf. */
 export function renderDecision(questions: QuestionSet, state: DecisionState): string {
-  const extras = [state.labels?.length ? `Labels: ${flatLine(state.labels.join(", "))}` : "", state.source ? `Source: ${flatLine(state.source)}` : ""].filter(Boolean);
+  const head = [`Title: ${flatLine(state.title)}`, state.labels?.length ? `Labels: ${flatLine(state.labels.join(", "))}` : "", state.source ? `Source: ${flatLine(state.source)}` : ""].filter(Boolean);
   return [
     "# State",
     DATA_NOTE,
-    `**${flatLine(state.title)}**`,
     ...(state.notes ?? []),
-    dataBlock("state.description", state.description, DescriptionCap),
-    ...extras,
+    dataBlock("state.description", [...head, "", state.description].join("\n"), DescriptionCap),
     ...(state.answers?.length ? [state.answersNote ?? ANSWERS_NOTE, dataBlock("state.answers", state.answers.map((a) => `- ${a}`).join("\n"))] : []),
     "",
     "# Questions",
