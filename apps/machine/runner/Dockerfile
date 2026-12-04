@@ -1,8 +1,30 @@
 # Stage container: runs one pipeline stage through the factory runner and exits.
 # Built by `pnpm --filter @hardness/machine runner:build` (runner/build.sh) with the repository
-# root as the build context, so the factory package and the contracts it shares with the
-# machine are copied in from this checkout. Credentials are passed by the machine at
+# root as the build context. The factory is built here from this checkout (tsdown bundles it with
+# contracts); the image carries the bundle, its roles, prompts and plugin, the built eve agents and
+# only the npm dependencies the bundle leaves external. Credentials are passed by the machine at
 # `docker run` time and are never part of the image.
+
+# The factory's build stage: the workspace's own lockfile, the factory and the contracts it bundles built
+# with tsdown, and the eve agent of every pack an eve engine may run compiled and built from the factory's
+# sources (roles and packs are static; the build needs no Docker daemon). It stays under the path the final
+# image uses, since eve's build records absolute paths. Only its outputs go into the image below.
+# .pnpmfile.cjs keeps eve's optional framework peers (next, react, vite) out, which the lockfile records.
+FROM node:24-slim AS factory
+WORKDIR /opt/luna/factory-src
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+COPY config config
+COPY packages/contracts/package.json packages/contracts/
+COPY apps/factory/package.json apps/factory/
+RUN corepack enable \
+ && corepack pnpm install --frozen-lockfile --filter @hardness/factory... \
+ && rm -rf /root/.cache /root/.local/share/pnpm
+COPY packages/contracts packages/contracts
+COPY apps/factory apps/factory
+RUN corepack pnpm --filter "@hardness/factory..." run build \
+ && cd apps/factory && node --conditions=development src/runtimes/eve/build.ts \
+ && rm -rf /root/.cache
+
 FROM node:24-slim
 
 ARG GH_VERSION=2.63.2
@@ -77,11 +99,10 @@ RUN npm install -g --no-audit --no-fund --prefix /opt/luna/codex "@openai/codex@
  && rm -rf /root/.npm
 ENV CODEX_HOME=/tmp/.codex EVE_TELEMETRY_DISABLED=1
 
-# The factory runner and the contracts package it shares with the machine, installed with the
-# workspace's own lockfile so the image runs exactly what the checkout tests. The Agent SDK
-# and eve are installed now, so a stage needs no network to start. .pnpmfile.cjs keeps eve's
-# optional framework peers (next, react, vite) out, which the lockfile records.
-# --filter-prod, not --filter: the factory's dev-only workspace deps (the shared tsconfig and vitest presets)
+# The factory runner, installed with the workspace's own lockfile: only what the bundle leaves external (the Agent SDK,
+# eve, TypeSafe's SDK, ai, lmnr, zod and their native parts), installed now so a stage needs no network to start.
+# contracts is bundled into dist/main.mjs; its manifest is here only because the lockfile's importer lists it.
+# --filter-prod, not --filter: the factory's dev-only workspace deps (the shared tsconfig, tsdown and vitest presets)
 # would otherwise come along, with vitest, vite and jsdom behind them.
 WORKDIR /opt/luna/factory-src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
@@ -99,13 +120,13 @@ RUN version="$(node -p "require('./package.json').packageManager.replace(/^pnpm@
  && ln -s /opt/luna/pnpm/lib/node_modules/pnpm/pnpm /opt/luna/bin/pnpm \
  && /opt/luna/bin/pnpm --version \
  && rm -rf /root/.npm
-COPY packages/contracts/src packages/contracts/src
-COPY apps/factory apps/factory
-# The eve agent of every pack an eve engine may run, compiled and built now (roles and packs are
-# static): a stage on an eve engine starts the built server and sends its prompt. The build
-# needs no Docker daemon.
-RUN cd apps/factory && node src/runtimes/eve/build.ts \
- && rm -rf /root/.cache
+# What the factory reads at run time, beside its bundle (main.mjs finds them one folder above itself): the roles, the
+# prompts, the plugin's skills, and the built eve agents.
+COPY --from=factory /opt/luna/factory-src/apps/factory/dist apps/factory/dist
+COPY apps/factory/roles apps/factory/roles
+COPY apps/factory/prompts apps/factory/prompts
+COPY apps/factory/plugin apps/factory/plugin
+COPY --from=factory /opt/luna/factory-src/apps/factory/.eve-agents apps/factory/.eve-agents
 # Declared here, not at the top: every RUN after an ARG sees it as environment, so a new commit
 # hash would otherwise rebuild the apt, pip, Go, Rust and Codex layers on every branch.
 ARG FACTORY_REF=unknown

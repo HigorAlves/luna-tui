@@ -1,12 +1,14 @@
 // The nightly housekeeping, once at boot and then daily.
 import { FACTORY_DEFAULTS } from "@hardness/contracts";
-import { removeLeftovers } from "../adapters/git/clone.ts";
-import { checkGit } from "../adapters/git/helper.ts";
-import { pruneOldRuns, prunePackRuns, pruneTombstones, TOMBSTONE_RETENTION_DAYS } from "../adapters/persistence/prune.ts";
-import { evidenceRetentionDays, sweepEvidenceStore } from "../application/evidence-store.ts";
-import { expireKept } from "../application/kept-sandboxes.ts";
-import { openTaskIdsOf, pruneLearning } from "../application/learning-prune.ts";
-import { sweepImages, sweepJiraIntakeRuns, sweepRunFolders, sweepSlackTriageRuns, sweepTaskState, sweepWorktrees } from "../application/sweep.ts";
+import { removeLeftovers } from "@hardness/adapters/git";
+import { checkGit } from "@hardness/adapters/git";
+import { pruneOldRuns, prunePackRuns, pruneTombstones, TOMBSTONE_RETENTION_DAYS } from "@hardness/adapters/persistence";
+import { evidenceRetentionDays, sweepEvidenceStore } from "@hardness/application/evidence";
+import { expireKept } from "@hardness/application/sandbox";
+import { openTaskIdsOf, pruneLearning } from "@hardness/application/agents";
+import { sweepImages, sweepJiraIntakeRuns, sweepRunFolders, sweepSlackTriageRuns, sweepTaskState, sweepWorktrees } from "@hardness/application/ops";
+import { GIT, PROCESS } from "@hardness/application/shared";
+import { Container } from "../container.ts";
 import type { Machine } from "./machine.ts";
 
 export async function startHousekeeping(m: Machine): Promise<void> {
@@ -36,7 +38,7 @@ export async function startHousekeeping(m: Machine): Promise<void> {
       return pruned > 0 ? `pruned ${pruned} task tombstone(s) older than ${TOMBSTONE_RETENTION_DAYS} days` : null;
     });
     await step("worktrees", async () => {
-      const swept = await sweepWorktrees(db, config.worktreeRetentionDays);
+      const swept = await sweepWorktrees(db, config.worktreeRetentionDays, { git: Container.get(GIT), process: Container.get(PROCESS) });
       return swept.worktrees > 0 ? `removed ${swept.worktrees} closed task worktree(s), ${swept.branches} merged branch(es)` : null;
     });
     await step("git version", async () => {
@@ -83,7 +85,7 @@ export async function startHousekeeping(m: Machine): Promise<void> {
       return removed > 0 ? `removed ${removed} failed jira intake run folder(s)` : null;
     });
     await step("images", async () => {
-      const removed = await sweepImages();
+      const removed = await sweepImages((command, args) => Container.get(PROCESS).exec(command, args));
       return removed.length > 0 ? `untagged ${removed.join(", ")}` : null;
     });
   }

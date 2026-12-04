@@ -1,10 +1,10 @@
 // The GitHub, Jira and Slack loops: which there are, when each can run, and what a changed credential or setting does to them.
 import type { CredentialKind } from "@hardness/contracts";
 
-import { type DomainLoop, DomainLoops } from "../application/domain-loops.ts";
-import type { Fence } from "../application/fence.ts";
-import { GitHubIntake } from "../application/intake.ts";
-import { MINUTE_MS } from "../application/ticker.ts";
+import { type DomainLoop, DomainLoops } from "@hardness/application/projects";
+import type { Fence } from "@hardness/application/ops";
+import { GitHubIntake } from "@hardness/application/github";
+import { MINUTE_MS } from "@hardness/application/inbox";
 import { hotSwap } from "./hot-swap.ts";
 import type { Machine } from "./machine.ts";
 

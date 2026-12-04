@@ -5,4 +5,4 @@ export PATH="/opt/luna/bin:$PATH"
 export LUNA_FACTORY_ROOT=/opt/luna/factory-src/apps/factory
 export CODEX_HOME="${CODEX_HOME:-/tmp/.codex}" EVE_TELEMETRY_DISABLED=1 GOTOOLCHAIN="${GOTOOLCHAIN:-local}"
 # luna-env puts the secrets the machine mounted at /run/luna-secrets into the environment before node starts, so the factory's presence checks pass.
-exec /opt/luna/bin/luna-env /opt/luna/bin/node /opt/luna/factory-src/apps/factory/src/main.ts "$@"
+exec /opt/luna/bin/luna-env /opt/luna/bin/node /opt/luna/factory-src/apps/factory/dist/main.mjs "$@"

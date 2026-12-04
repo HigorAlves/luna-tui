@@ -10,7 +10,7 @@ const script = join(__dirname, "../../scripts/facts.mjs")
 
 function fixtureRepo() {
   const root = mkdtempSync(join(tmpdir(), "luna-facts-"))
-  mkdirSync(join(root, "packages/contracts/src"), { recursive: true })
+  for (const dir of ["", "packs", "decisions", "card"]) mkdirSync(join(root, "packages/contracts/src", dir), { recursive: true })
   mkdirSync(join(root, "apps/machine/runner"), { recursive: true })
   mkdirSync(join(root, "apps/machine/runner-qa"), { recursive: true })
   writeFileSync(join(root, "apps/machine/runner/Dockerfile"), "FROM x")
@@ -20,7 +20,7 @@ function fixtureRepo() {
     `export const COLUMNS = [\n  "A",\n  "B",\n  "C",\n] as const;\nexport const TaskState = z.enum([\n  "one",\n  "two",\n]);\n`,
   )
   writeFileSync(
-    join(root, "packages/contracts/src/packs.ts"),
+    join(root, "packages/contracts/src/packs/packs.ts"),
     `export const PACKS: Record<PackId, Pack> = {\n  triage: {\n    id: "triage",\n  },\n  e2e: {\n    id: "e2e",\n  },\n  evidence: {\n    id: "evidence",\n  },\n  ci_watch: {\n    id: "ci_watch",\n  },\n};\n`,
   )
   return root
@@ -37,7 +37,7 @@ describe("facts", () => {
 
   it("lists each decision slot's default engine when the contracts carry the defaults file, and compares it by value", () => {
     const root = fixtureRepo()
-    writeFileSync(join(root, "packages/contracts/src/decision-defaults.json"), JSON.stringify({ risk_score: { default: "jev" }, event_class: { default: "claude:haiku" } }))
+    writeFileSync(join(root, "packages/contracts/src/decisions/decision-defaults.json"), JSON.stringify({ risk_score: { default: "jev" }, event_class: { default: "claude:haiku" } }))
     expect(collectFacts(root)).toMatchObject({ packs: 4, decisionDefaults: { event_class: "claude:haiku", risk_score: "jev" } })
     expect(diffFacts({ decisionDefaults: { a: "jev" } }, { decisionDefaults: { a: "jev" } })).toEqual([])
     expect(diffFacts({ decisionDefaults: { a: "jev" } }, { decisionDefaults: { a: "claude:haiku" } })).toEqual(['decisionDefaults: {"a":"jev"} → {"a":"claude:haiku"}'])

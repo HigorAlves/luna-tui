@@ -6,10 +6,10 @@ import { homedir } from "node:os";
 
 import { type TracesConfig, tracesConfig } from "../config.ts";
 import { COLLECTOR_HINT, type CollectorProbe, probeCollector } from "./collector.ts";
-import { type LaminarSdk, createLaminarTelemetry } from "../adapters/laminar/index.ts";
-import { type Telemetry, type TracingStatus, noTelemetry, tracingOf, watchTelemetry } from "../application/telemetry.ts";
+import { type LaminarSdk, createLaminarTelemetry } from "@hardness/adapters/laminar";
+import { type Telemetry, type TracingStatus, noTelemetry, tracingOf, watchTelemetry } from "@hardness/application/agents";
 
-export type { Telemetry, RunSpan, RunStart, RunEnd, Evaluation, EvaluationCase, Datapoint, QueueItem } from "../application/telemetry.ts";
+export type { Telemetry, RunSpan, RunStart, RunEnd, Evaluation, EvaluationCase, Datapoint, QueueItem } from "@hardness/application/agents";
 export type { TracesConfig } from "../config.ts";
 
 export interface BuildTelemetryDeps {

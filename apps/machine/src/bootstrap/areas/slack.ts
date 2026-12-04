@@ -2,17 +2,17 @@
 // Its routes are the core ones (`routes/slack.routes.ts`), which answer with the hub.
 import { mkdir, readFile } from "node:fs/promises";
 
-import { SocketMode } from "../../adapters/slack/socket-mode.ts";
-import { createSlack } from "../../adapters/slack/web-api.ts";
-import { PgSlackRetention } from "../../adapters/persistence/slack-retention.ts";
-import { PgSlackStore } from "../../adapters/persistence/slack-store.ts";
-import { PgSlackWorkspaces } from "../../adapters/persistence/slack-workspaces.ts";
-import { type SlackCredentialRow, type SlackCredentials, SlackHub, type SlackHubOptions } from "../../application/slack-hub.ts";
-import { SlackRetention, type SlackRetentionOptions, type SlackRetentionStore } from "../../application/slack-retention.ts";
-import { type LegacySlackConfig, type SlackSettingsPort, SlackSettingsReader } from "../../application/slack-settings.ts";
-import type { SlackStore } from "../../application/slack-store.ts";
-import type { SlackWorkspaceStore } from "../../application/slack-workspaces.ts";
-import { messageOf } from "../../application/slack.ts";
+import { SocketMode } from "@hardness/adapters/slack";
+import { createSlack } from "@hardness/adapters/slack";
+import { PgSlackRetention } from "@hardness/adapters/persistence";
+import { PgSlackStore } from "@hardness/adapters/persistence";
+import { PgSlackWorkspaces } from "@hardness/adapters/persistence";
+import { type SlackCredentialRow, type SlackCredentials, SlackHub, type SlackHubOptions } from "@hardness/application/slack";
+import { SlackRetention, type SlackRetentionOptions, type SlackRetentionStore } from "@hardness/application/slack";
+import { type LegacySlackConfig, type SlackSettingsPort, SlackSettingsReader } from "@hardness/application/slack";
+import type { SlackStore } from "@hardness/application/slack";
+import type { SlackWorkspaceStore } from "@hardness/application/slack";
+import { messageOf } from "@hardness/application/slack";
 import type { DataSource } from "typeorm";
 
 export interface SlackStores {

@@ -3,9 +3,9 @@
 // turn has to be cancelled.
 import type { Pack } from "@hardness/contracts";
 
-import { CallJoin, type Emit } from "../../core/events.ts";
-import { EMPTY_RUN, type RunOutcome, budgetSpent } from "../../core/output.ts";
-import { eveTokens, sumTokens } from "../../core/usage.ts";
+import { CallJoin, type Emit } from "../../core/events/events.ts";
+import { EMPTY_RUN, type RunOutcome, budgetSpent } from "../../core/run/output.ts";
+import { eveTokens, sumTokens } from "../../core/telemetry/usage.ts";
 import { GUARDED } from "./compile.ts";
 import type { EconomyTap } from "./economy.ts";
 

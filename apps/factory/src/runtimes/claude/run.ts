@@ -2,25 +2,25 @@
 // (its role as `agent`, its helpers as `agents`, the plugin's skills, its access as tool lists, the
 // guards as PreToolUse hooks, the luna tools as an in-process MCP server) and `query()` is
 // followed to its result, its messages and the hooks' decisions turned into run events as it goes.
-import { claudeTokens, sumTokens } from "../../core/usage.ts";
+import { claudeTokens, sumTokens } from "../../core/telemetry/usage.ts";
 import type { Options, Query } from "@anthropic-ai/claude-agent-sdk";
-import { type Pack, answerJsonSchema, lowestBar } from "@hardness/contracts";
+import { type Pack, answerJsonSchema, lowestBar, CHECKS_DIR } from "@hardness/contracts";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { decisionSummary, renderDecision, stateOf } from "../../core/decide.ts";
-import { DELEGATE } from "../../core/delegate.ts";
+import { decisionSummary, renderDecision, stateOf } from "../../core/render/decide.ts";
+import { DELEGATE } from "../../core/run/delegate.ts";
 import { maskedPack } from "../../core/economy/mask.ts";
 import { economySession } from "../../core/economy/session.ts";
-import { CallJoin } from "../../core/events.ts";
-import type { GuardContext } from "../../core/guards.ts";
-import { GRAPH_ROOT } from "../../core/roots.ts";
+import { CallJoin } from "../../core/events/events.ts";
+import type { GuardContext } from "../../core/guards/guards.ts";
+import { GRAPH_ROOT } from "../../core/guards/roots.ts";
 
-import { EMPTY_RUN, type RunOutcome, timeRanOut } from "../../core/output.ts";
-import { bridgeNames } from "../../core/luna-tools.ts";
-import { FACTORY_RULES, bridgeRule } from "../../core/render.ts";
-import { NO_TELEMETRY } from "../../core/telemetry.ts";
-import { type Instructions, NO_INSTRUCTIONS, type RunContext, type Runtime, deadlineMs } from "../../core/runtime.ts";
+import { EMPTY_RUN, type RunOutcome, timeRanOut } from "../../core/run/output.ts";
+import { bridgeNames } from "../../core/tools/luna-tools.ts";
+import { FACTORY_RULES, bridgeRule } from "../../core/render/render.ts";
+import { NO_TELEMETRY } from "../../core/telemetry/telemetry.ts";
+import { type Instructions, NO_INSTRUCTIONS, type RunContext, type Runtime, deadlineMs } from "../../core/run/runtime.ts";
 import { claudeTools } from "./access.ts";
 import { PLUGIN_NAME, agentDefinitions } from "./agents.ts";
 import { slotClient } from "../../core/economy/slot-mailbox.ts";
@@ -111,7 +111,7 @@ async function run(ctx: RunContext, transport?: Transport): Promise<RunOutcome> 
       })
     : {};
   // Run slots (RFC 0014): when the machine answers, a shell command that tests, builds or installs waits for a slot first (bounded) and gives it back when the call ends.
-  const slots = input.context.runSlots ? slotClient({ checksDir: join(paths.out, "checks"), work: paths.work }) : null;
+  const slots = input.context.runSlots ? slotClient({ checksDir: join(paths.out, CHECKS_DIR), work: paths.work }) : null;
   const slotPost = slots ? postToolUseSlots(slots) : { PostToolUse: [], PostToolUseFailure: [] };
   // `delegate` rides on the luna server when the pack hands work to a helper on another runtime.
   const { tools, allowedTools } = claudeTools(pack.access, paths.work, bridgeNames(input.bridge));

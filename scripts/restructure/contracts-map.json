@@ -1,0 +1,833 @@
+[
+  {
+    "from": "packages/contracts/src/a11y.test.ts",
+    "to": "packages/contracts/src/design/__tests__/a11y.test.ts",
+    "kind": "test",
+    "feature": "design",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/a11y.ts",
+    "to": "packages/contracts/src/design/a11y.ts",
+    "kind": "src",
+    "feature": "design",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/access.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/access.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/access.ts",
+    "to": "packages/contracts/src/packs/access.ts",
+    "kind": "src",
+    "feature": "packs",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/answer-schema.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/answer-schema.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move",
+    "reason": "no matching source file; tests the packs feature"
+  },
+  {
+    "from": "packages/contracts/src/api.ts",
+    "to": "packages/contracts/src/api/api.ts",
+    "kind": "src",
+    "feature": "api",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/archive-reason.test.ts",
+    "to": "packages/contracts/src/stage/__tests__/archive-reason.test.ts",
+    "kind": "test",
+    "feature": "stage",
+    "action": "move",
+    "reason": "no matching source file; tests the stage feature"
+  },
+  {
+    "from": "packages/contracts/src/backlog.test.ts",
+    "to": "packages/contracts/src/card/__tests__/backlog.test.ts",
+    "kind": "test",
+    "feature": "card",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/backlog.ts",
+    "to": "packages/contracts/src/card/backlog.ts",
+    "kind": "src",
+    "feature": "card",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/bridge-grants.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/bridge-grants.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move",
+    "reason": "no matching source file; tests the packs feature"
+  },
+  {
+    "from": "packages/contracts/src/budgets.ts",
+    "to": "packages/contracts/src/planner/budgets.ts",
+    "kind": "src",
+    "feature": "planner",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/card-events.test.ts",
+    "to": "packages/contracts/src/card/__tests__/card-events.test.ts",
+    "kind": "test",
+    "feature": "card",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/card-events.ts",
+    "to": "packages/contracts/src/card/card-events.ts",
+    "kind": "src",
+    "feature": "card",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/card.test.ts",
+    "to": "packages/contracts/src/card/__tests__/card.test.ts",
+    "kind": "test",
+    "feature": "card",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/card.ts",
+    "to": "packages/contracts/src/card/card.ts",
+    "kind": "src",
+    "feature": "card",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/ci-reproduce.test.ts",
+    "to": "packages/contracts/src/stage/__tests__/ci-reproduce.test.ts",
+    "kind": "test",
+    "feature": "stage",
+    "action": "move",
+    "reason": "no matching source file; tests the stage feature"
+  },
+  {
+    "from": "packages/contracts/src/columns.ts",
+    "to": "packages/contracts/src/card/columns.ts",
+    "kind": "src",
+    "feature": "card",
+    "action": "move",
+    "reason": "facts.mjs reads this path by regex"
+  },
+  {
+    "from": "packages/contracts/src/compliance-review.test.ts",
+    "to": "packages/contracts/src/compliance/__tests__/compliance-review.test.ts",
+    "kind": "test",
+    "feature": "compliance",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/compliance-review.ts",
+    "to": "packages/contracts/src/compliance/compliance-review.ts",
+    "kind": "src",
+    "feature": "compliance",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/compliance.test.ts",
+    "to": "packages/contracts/src/compliance/__tests__/compliance.test.ts",
+    "kind": "test",
+    "feature": "compliance",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/compliance.ts",
+    "to": "packages/contracts/src/compliance/compliance.ts",
+    "kind": "src",
+    "feature": "compliance",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/config-prepare.test.ts",
+    "to": "packages/contracts/src/config/__tests__/config-prepare.test.ts",
+    "kind": "test",
+    "feature": "config",
+    "action": "move",
+    "reason": "no matching source file; tests the config feature"
+  },
+  {
+    "from": "packages/contracts/src/config-v22.test.ts",
+    "to": "packages/contracts/src/config/__tests__/config-v22.test.ts",
+    "kind": "test",
+    "feature": "config",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/config-v22.ts",
+    "to": "packages/contracts/src/config/config-v22.ts",
+    "kind": "src",
+    "feature": "config",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/context-complete.test.ts",
+    "to": "packages/contracts/src/ticket/__tests__/context-complete.test.ts",
+    "kind": "test",
+    "feature": "ticket",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/context-complete.ts",
+    "to": "packages/contracts/src/ticket/context-complete.ts",
+    "kind": "src",
+    "feature": "ticket",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/conversation.test.ts",
+    "to": "packages/contracts/src/slack/__tests__/conversation.test.ts",
+    "kind": "test",
+    "feature": "slack",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/conversation.ts",
+    "to": "packages/contracts/src/slack/conversation.ts",
+    "kind": "src",
+    "feature": "slack",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/coverage.test.ts",
+    "to": "packages/contracts/src/plan/__tests__/coverage.test.ts",
+    "kind": "test",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/coverage.ts",
+    "to": "packages/contracts/src/plan/coverage.ts",
+    "kind": "src",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/decision-defaults.json",
+    "to": "packages/contracts/src/decisions/decision-defaults.json",
+    "kind": "json",
+    "feature": "decisions",
+    "action": "move",
+    "reason": "read at runtime via new URL('./decision-defaults.json', import.meta.url) in decision-defaults.ts, so it moves with it; facts.mjs reads it by path"
+  },
+  {
+    "from": "packages/contracts/src/decision-defaults.test.ts",
+    "to": "packages/contracts/src/decisions/__tests__/decision-defaults.test.ts",
+    "kind": "test",
+    "feature": "decisions",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/decision-defaults.ts",
+    "to": "packages/contracts/src/decisions/decision-defaults.ts",
+    "kind": "src",
+    "feature": "decisions",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/decisions.test.ts",
+    "to": "packages/contracts/src/decisions/__tests__/decisions.test.ts",
+    "kind": "test",
+    "feature": "decisions",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/decisions.ts",
+    "to": "packages/contracts/src/decisions/decisions.ts",
+    "kind": "src",
+    "feature": "decisions",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/design-parity.test.ts",
+    "to": "packages/contracts/src/design/__tests__/design-parity.test.ts",
+    "kind": "test",
+    "feature": "design",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/design-parity.ts",
+    "to": "packages/contracts/src/design/design-parity.ts",
+    "kind": "src",
+    "feature": "design",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/design-report.ts",
+    "to": "packages/contracts/src/design/design-report.ts",
+    "kind": "src",
+    "feature": "design",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/design-spec.test.ts",
+    "to": "packages/contracts/src/design/__tests__/design-spec.test.ts",
+    "kind": "test",
+    "feature": "design",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/design-spec.ts",
+    "to": "packages/contracts/src/design/design-spec.ts",
+    "kind": "src",
+    "feature": "design",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/design.test.ts",
+    "to": "packages/contracts/src/design/__tests__/design.test.ts",
+    "kind": "test",
+    "feature": "design",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/design.ts",
+    "to": "packages/contracts/src/design/design.ts",
+    "kind": "src",
+    "feature": "design",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/docs-drift.test.ts",
+    "to": "packages/contracts/src/compliance/__tests__/docs-drift.test.ts",
+    "kind": "test",
+    "feature": "compliance",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/docs-drift.ts",
+    "to": "packages/contracts/src/compliance/docs-drift.ts",
+    "kind": "src",
+    "feature": "compliance",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/economy-vocabulary.test.ts",
+    "to": "packages/contracts/src/economy/__tests__/economy-vocabulary.test.ts",
+    "kind": "test",
+    "feature": "economy",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/economy-vocabulary.ts",
+    "to": "packages/contracts/src/economy/economy-vocabulary.ts",
+    "kind": "src",
+    "feature": "economy",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/economy.test.ts",
+    "to": "packages/contracts/src/economy/__tests__/economy.test.ts",
+    "kind": "test",
+    "feature": "economy",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/economy.ts",
+    "to": "packages/contracts/src/economy/economy.ts",
+    "kind": "src",
+    "feature": "economy",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/egress.test.ts",
+    "to": "packages/contracts/src/egress/__tests__/egress.test.ts",
+    "kind": "test",
+    "feature": "egress",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/egress.ts",
+    "to": "packages/contracts/src/egress/egress.ts",
+    "kind": "src",
+    "feature": "egress",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/engines.test.ts",
+    "to": "packages/contracts/src/engines/__tests__/engines.test.ts",
+    "kind": "test",
+    "feature": "engines",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/engines.ts",
+    "to": "packages/contracts/src/engines/engines.ts",
+    "kind": "src",
+    "feature": "engines",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/entry-contract.test.ts",
+    "to": "packages/contracts/src/plan/__tests__/entry-contract.test.ts",
+    "kind": "test",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/entry-contract.ts",
+    "to": "packages/contracts/src/plan/entry-contract.ts",
+    "kind": "src",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/events.test.ts",
+    "to": "packages/contracts/src/stage/__tests__/events.test.ts",
+    "kind": "test",
+    "feature": "stage",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/events.ts",
+    "to": "packages/contracts/src/stage/events.ts",
+    "kind": "src",
+    "feature": "stage",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/factory-contract.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/factory-contract.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move",
+    "reason": "no matching source file; tests the packs feature"
+  },
+  {
+    "from": "packages/contracts/src/finding.test.ts",
+    "to": "packages/contracts/src/stage/__tests__/finding.test.ts",
+    "kind": "test",
+    "feature": "stage",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/finding.ts",
+    "to": "packages/contracts/src/stage/finding.ts",
+    "kind": "src",
+    "feature": "stage",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/foreman.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/foreman.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/foreman.ts",
+    "to": "packages/contracts/src/packs/foreman.ts",
+    "kind": "src",
+    "feature": "packs",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/gates.test.ts",
+    "to": "packages/contracts/src/card/__tests__/gates.test.ts",
+    "kind": "test",
+    "feature": "card",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/gates.ts",
+    "to": "packages/contracts/src/card/gates.ts",
+    "kind": "src",
+    "feature": "card",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/github.test.ts",
+    "to": "packages/contracts/src/github/__tests__/github.test.ts",
+    "kind": "test",
+    "feature": "github",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/github.ts",
+    "to": "packages/contracts/src/github/github.ts",
+    "kind": "src",
+    "feature": "github",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/inbox.ts",
+    "to": "packages/contracts/src/api/inbox.ts",
+    "kind": "src",
+    "feature": "api",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/index.test.ts",
+    "to": "packages/contracts/src/__tests__/index.test.ts",
+    "kind": "test",
+    "feature": "(root)",
+    "action": "move",
+    "reason": "no matching source file; tests the package root"
+  },
+  {
+    "from": "packages/contracts/src/index.ts",
+    "to": "packages/contracts/src/index.ts",
+    "kind": "src",
+    "feature": "(root)",
+    "action": "keep",
+    "reason": "root barrel: every consumer imports @hardness/contracts; also holds TaskState read by facts.mjs"
+  },
+  {
+    "from": "packages/contracts/src/jira-settings.ts",
+    "to": "packages/contracts/src/jira/jira-settings.ts",
+    "kind": "src",
+    "feature": "jira",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/jira-site.ts",
+    "to": "packages/contracts/src/jira/jira-site.ts",
+    "kind": "src",
+    "feature": "jira",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/jira.ts",
+    "to": "packages/contracts/src/jira/jira.ts",
+    "kind": "src",
+    "feature": "jira",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/machine-policy.test.ts",
+    "to": "packages/contracts/src/egress/__tests__/machine-policy.test.ts",
+    "kind": "test",
+    "feature": "egress",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/machine-policy.ts",
+    "to": "packages/contracts/src/egress/machine-policy.ts",
+    "kind": "src",
+    "feature": "egress",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/machine-settings.ts",
+    "to": "packages/contracts/src/settings/machine-settings.ts",
+    "kind": "src",
+    "feature": "settings",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/mcp.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/mcp.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/mcp.ts",
+    "to": "packages/contracts/src/packs/mcp.ts",
+    "kind": "src",
+    "feature": "packs",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/models.ts",
+    "to": "packages/contracts/src/models.ts",
+    "kind": "src",
+    "feature": "(root)",
+    "action": "keep",
+    "reason": "CLAUDE.md: the only file that names a model ID; engines.test.ts and facts.mjs depend on the path"
+  },
+  {
+    "from": "packages/contracts/src/network.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/network.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move",
+    "reason": "no matching source file; tests the packs feature"
+  },
+  {
+    "from": "packages/contracts/src/ops.ts",
+    "to": "packages/contracts/src/api/ops.ts",
+    "kind": "src",
+    "feature": "api",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/packs.ts",
+    "to": "packages/contracts/src/packs/packs.ts",
+    "kind": "src",
+    "feature": "packs",
+    "action": "move",
+    "reason": "facts.mjs reads this path by regex"
+  },
+  {
+    "from": "packages/contracts/src/plan-check.test.ts",
+    "to": "packages/contracts/src/plan/__tests__/plan-check.test.ts",
+    "kind": "test",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/plan-check.ts",
+    "to": "packages/contracts/src/plan/plan-check.ts",
+    "kind": "src",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/plan.test.ts",
+    "to": "packages/contracts/src/plan/__tests__/plan.test.ts",
+    "kind": "test",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/plan.ts",
+    "to": "packages/contracts/src/plan/plan.ts",
+    "kind": "src",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/planner.test.ts",
+    "to": "packages/contracts/src/planner/__tests__/planner.test.ts",
+    "kind": "test",
+    "feature": "planner",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/planner.ts",
+    "to": "packages/contracts/src/planner/planner.ts",
+    "kind": "src",
+    "feature": "planner",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/projects.ts",
+    "to": "packages/contracts/src/planner/projects.ts",
+    "kind": "src",
+    "feature": "planner",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/questions.test.ts",
+    "to": "packages/contracts/src/decisions/__tests__/questions.test.ts",
+    "kind": "test",
+    "feature": "decisions",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/questions.ts",
+    "to": "packages/contracts/src/decisions/questions.ts",
+    "kind": "src",
+    "feature": "decisions",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/readme.test.ts",
+    "to": "packages/contracts/src/__tests__/readme.test.ts",
+    "kind": "test",
+    "feature": "(root)",
+    "action": "move",
+    "reason": "no matching source file; tests the package root"
+  },
+  {
+    "from": "packages/contracts/src/reports.test.ts",
+    "to": "packages/contracts/src/stage/__tests__/reports.test.ts",
+    "kind": "test",
+    "feature": "stage",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/reports.ts",
+    "to": "packages/contracts/src/stage/reports.ts",
+    "kind": "src",
+    "feature": "stage",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/review-helpers.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/review-helpers.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move",
+    "reason": "no matching source file; tests the packs feature"
+  },
+  {
+    "from": "packages/contracts/src/risk-level.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/risk-level.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move",
+    "reason": "no matching source file; tests the packs feature"
+  },
+  {
+    "from": "packages/contracts/src/scoring.test.ts",
+    "to": "packages/contracts/src/stage/__tests__/scoring.test.ts",
+    "kind": "test",
+    "feature": "stage",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/scoring.ts",
+    "to": "packages/contracts/src/stage/scoring.ts",
+    "kind": "src",
+    "feature": "stage",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/session.test.ts",
+    "to": "packages/contracts/src/card/__tests__/session.test.ts",
+    "kind": "test",
+    "feature": "card",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/session.ts",
+    "to": "packages/contracts/src/card/session.ts",
+    "kind": "src",
+    "feature": "card",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/settings.ts",
+    "to": "packages/contracts/src/settings/settings.ts",
+    "kind": "src",
+    "feature": "settings",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/size-scale.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/size-scale.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move",
+    "reason": "no matching source file; tests the packs feature"
+  },
+  {
+    "from": "packages/contracts/src/size.test.ts",
+    "to": "packages/contracts/src/plan/__tests__/size.test.ts",
+    "kind": "test",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/size.ts",
+    "to": "packages/contracts/src/plan/size.ts",
+    "kind": "src",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/slack-settings.test.ts",
+    "to": "packages/contracts/src/slack/__tests__/slack-settings.test.ts",
+    "kind": "test",
+    "feature": "slack",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/slack-settings.ts",
+    "to": "packages/contracts/src/slack/slack-settings.ts",
+    "kind": "src",
+    "feature": "slack",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/slack.ts",
+    "to": "packages/contracts/src/slack/slack.ts",
+    "kind": "src",
+    "feature": "slack",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/split.test.ts",
+    "to": "packages/contracts/src/plan/__tests__/split.test.ts",
+    "kind": "test",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/split.ts",
+    "to": "packages/contracts/src/plan/split.ts",
+    "kind": "src",
+    "feature": "plan",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/stage.test.ts",
+    "to": "packages/contracts/src/stage/__tests__/stage.test.ts",
+    "kind": "test",
+    "feature": "stage",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/stage.ts",
+    "to": "packages/contracts/src/stage/stage.ts",
+    "kind": "src",
+    "feature": "stage",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/stream.ts",
+    "to": "packages/contracts/src/api/stream.ts",
+    "kind": "src",
+    "feature": "api",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/suggestion.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/suggestion.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move",
+    "reason": "no matching source file; tests the packs feature"
+  },
+  {
+    "from": "packages/contracts/src/ticket-chat.test.ts",
+    "to": "packages/contracts/src/ticket/__tests__/ticket-chat.test.ts",
+    "kind": "test",
+    "feature": "ticket",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/ticket-chat.ts",
+    "to": "packages/contracts/src/ticket/ticket-chat.ts",
+    "kind": "src",
+    "feature": "ticket",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/ticket.test.ts",
+    "to": "packages/contracts/src/ticket/__tests__/ticket.test.ts",
+    "kind": "test",
+    "feature": "ticket",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/ticket.ts",
+    "to": "packages/contracts/src/ticket/ticket.ts",
+    "kind": "src",
+    "feature": "ticket",
+    "action": "move"
+  },
+  {
+    "from": "packages/contracts/src/verify-result.test.ts",
+    "to": "packages/contracts/src/packs/__tests__/verify-result.test.ts",
+    "kind": "test",
+    "feature": "packs",
+    "action": "move",
+    "reason": "no matching source file; tests the packs feature"
+  }
+]

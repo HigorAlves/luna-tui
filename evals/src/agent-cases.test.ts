@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { replayMcp } from "@hardness/machine/mcp-replay";
+import { replayMcp } from "@hardness/adapters/mcp";
 import { loadCases, mcpServersOf, mountsOf } from "./cases.ts";
 import { Expect, runCheck } from "./expect.ts";
 import { casesTable } from "./preflight.ts";

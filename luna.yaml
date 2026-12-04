@@ -5,45 +5,32 @@
 # so a card is proven by what CI will run. Fast checks come first; `paths` keeps a change to one package
 # from running the others (a docs-only card runs none of them).
 #
-# The packages: contracts (zod schemas shared by all), machine (the daemon, needs Postgres), factory (the
-# stage runner), evals (decision-pack evals), site (Next.js landing site), board (the Rust TUI).
+# The packages: contracts (zod schemas shared by all), domain, application and adapters (the machine's layers),
+# machine (the composition root), factory (the stage runner), evals (decision-pack evals), site (Next.js landing
+# site), board (the Rust TUI).
 
 checks:
-  - name: contracts typecheck
-    run: pnpm --filter @hardness/contracts typecheck
-    paths: ["packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
-    minutes: 1
-  - name: contracts tests
-    run: pnpm --filter @hardness/contracts test
-    paths: ["packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
-    minutes: 1
-
-  - name: factory typecheck
-    run: pnpm --filter @hardness/factory typecheck
-    paths: ["apps/factory/**", "packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
-    minutes: 1
-  - name: factory tests
-    run: pnpm --filter @hardness/factory test
-    paths: ["apps/factory/**", "packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
+  # The same turbo runs CI makes: every package and app, so the layer packages, the machine, the factory, the evals and the site's typecheck. The site's tests are their own check below.
+  - name: typecheck
+    run: pnpm turbo run typecheck
+    paths: ["apps/machine/**", "apps/factory/**", "apps/site/**", "evals/**", "packages/**", "config/**", "turbo.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
+    minutes: 4
+  - name: build
+    run: pnpm turbo run build --filter='!site'
+    paths: ["apps/machine/**", "apps/factory/**", "evals/**", "packages/**", "config/**", "turbo.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
+    minutes: 3
+  - name: tests
+    run: pnpm turbo run test --filter='!site' --concurrency=2
+    paths: ["apps/machine/**", "apps/factory/**", "evals/**", "packages/**", "config/**", "turbo.json", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
+    minutes: 10
+  - name: boundaries
+    run: pnpm boundaries
+    paths: ["packages/**", "apps/machine/**", "apps/factory/**", "evals/**", ".dependency-cruiser*", "scripts/boundaries/**", "pnpm-lock.yaml"]
     minutes: 2
-
-  - name: evals typecheck
-    run: pnpm --filter @hardness/evals typecheck
-    paths: ["evals/**", "packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
-    minutes: 1
-  - name: evals tests
-    run: pnpm --filter @hardness/evals test
-    paths: ["evals/**", "packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
-    minutes: 1
-
-  - name: machine typecheck
-    run: pnpm --filter @hardness/machine typecheck
-    paths: ["apps/machine/**", "packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
+  - name: boundaries fixture
+    run: pnpm boundaries:fixture
+    paths: [".dependency-cruiser*", "scripts/boundaries/**"]
     minutes: 2
-  - name: machine tests
-    run: pnpm --filter @hardness/machine test
-    paths: ["apps/machine/**", "packages/contracts/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
-    minutes: 8
   - name: golden fixtures
     run: node apps/machine/scripts/golden-task.mjs --selftest
     paths: ["fixtures/**", "apps/machine/scripts/golden-*.mjs"]
@@ -62,14 +49,10 @@ checks:
     run: pnpm --filter site lint
     paths: ["apps/site/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
     minutes: 1
-  - name: site typecheck
-    run: pnpm --filter site typecheck
-    paths: ["apps/site/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
-    minutes: 2
   - name: site tests
     run: pnpm --filter site test
     paths: ["apps/site/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
-    minutes: 1
+    minutes: 3
   - name: site build
     run: pnpm --filter site build
     paths: ["apps/site/**", "config/**", "pnpm-workspace.yaml", "pnpm-lock.yaml"]
@@ -86,7 +69,8 @@ checks:
     paths: ["apps/board/**"]
     minutes: 4
 
-# The machine's suite runs against a real Postgres (freshTestDatabase drops and recreates a schema per file).
+# The suites run against a real Postgres (freshTestDatabase drops and recreates a schema per file; each package's TEST_DB_SUFFIX
+# appends to the database name, and the superuser creates it).
 # The service is the same one CI starts; the key is its hostname. Throwaway local values only.
 services:
   postgres:

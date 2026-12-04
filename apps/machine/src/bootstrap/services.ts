@@ -2,29 +2,31 @@
 // decisions that are bound late, once PackRuns exists.
 import type { BudgetAlert, EvidenceContext } from "@hardness/contracts";
 import { join } from "node:path";
-import { machineCredentials } from "../adapters/credentials/index.ts";
-import { imageId, imageLabel, removeContainer, runSandbox } from "../adapters/docker/docker.ts";
-import { fileStore as economyStore } from "../adapters/economy/store.ts";
-import { defaultBranchFile } from "../adapters/git/worktree.ts";
-import { graphifyGraph } from "../adapters/graph/graphify.ts";
-import { Bus } from "../adapters/http/bus.ts";
-import { StreamWatcher } from "../adapters/http/watch.ts";
-import { finishedRunsOf } from "../adapters/persistence/finished-runs.ts";
-import { PgTaskStore } from "../adapters/persistence/task-store.ts";
-import { economy as economyOver, noEconomy, type Propose } from "../application/economy.ts";
-import { EngineBudgetWatch, engineBudgetGate, gatedCredentials, runtimeKillSwitch } from "../application/engine-gates.ts";
-import { RepoMap } from "../application/repo-map.ts";
-import { currentStackFacts } from "../application/stack.ts";
-import type { Decide } from "../application/stages/check-decide.ts";
-import { CONTEXT_FILE } from "../application/stages/memory.ts";
-import type { PlanDeps } from "../application/stages/plan.ts";
-import type { ShipDecide } from "../application/stages/ship-fixes.ts";
-import { StubStages } from "../application/stages/stubs.ts";
-import type { TriageSignalDeps } from "../application/stages/triage-signals.ts";
-import { sandboxSizeOf } from "../domain/sandbox-bounds.ts";
+import { CREDENTIALS, PROCESS } from "@hardness/application/shared";
+import { Container } from "../container.ts";
+import { machineCredentials } from "@hardness/adapters/credentials";
+import { imageId, imageLabel, removeContainer, runSandbox } from "@hardness/adapters/docker";
+import { fileStore as economyStore } from "@hardness/adapters/economy";
+import { defaultBranchFile } from "@hardness/adapters/git";
+import { graphifyGraph } from "@hardness/adapters/graph";
+import { Bus } from "@hardness/adapters/http";
+import { StreamWatcher } from "@hardness/adapters/http";
+import { finishedRunsOf } from "@hardness/adapters/persistence";
+import { PgTaskStore } from "@hardness/adapters/persistence";
+import { economy as economyOver, noEconomy, type Propose } from "@hardness/application/economy";
+import { EngineBudgetWatch, engineBudgetGate, gatedCredentials, runtimeKillSwitch } from "@hardness/application/agents";
+import { RepoMap } from "@hardness/application/projects";
+import { currentStackFacts } from "@hardness/application/ship";
+import type { Decide } from "@hardness/application/verify";
+import { CONTEXT_FILE } from "@hardness/application/pipeline";
+import type { PlanDeps } from "@hardness/application/planning";
+import type { ShipDecide } from "@hardness/application/ship";
+import { StubStages } from "@hardness/application/pipeline";
+import type { TriageSignalDeps } from "@hardness/application/planning";
+import { sandboxSizeOf } from "@hardness/domain/shared";
 import type { DesignDecisions } from "./stages.ts";
-import type { Pipeline } from "../application/pipeline.ts";
-import type { TaskRow } from "../domain/task.ts";
+import type { Pipeline } from "@hardness/application/pipeline";
+import type { TaskRow } from "@hardness/domain/tasks";
 import type { Machine } from "./machine.ts";
 
 /** A stacked card's parent: what a workspace is cut from, the base it drops and the parent's facts now. */
@@ -68,6 +70,8 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
     runtimeKillSwitch(config.disabledRuntimes),
     engineBudgetGate({ budgets: config.engineBudgets, repoBudgets: repoEngineBudgets, spend: engineSpend }),
   ]);
+  // The one binding of the credentials token: the gated loader, so a use case that reads the port gets the relay's placeholder and both gates.
+  Container.set(CREDENTIALS, credentials);
   if (config.disabledRuntimes.length > 0) console.log(`runtimes off (MACHINE_DISABLE_RUNTIMES): ${config.disabledRuntimes.join(", ")}`);
   /** Triage's signals: the classifier is built after the stages (it needs PackRuns), so it is bound below. */
   const triageSignals: TriageSignalDeps = { classify: null, graph, policy: (repoPath) => policies.for(repoPath), save: (id, patch) => engineSpend.updateTask(id, patch) };
@@ -108,6 +112,6 @@ export function buildServices(m: Machine): Pick<Machine, "github" | "bus" | "stu
   /** Ship's review-loop decisions run through PackRuns as the `ship` client: bound once it exists. */
   const shipDecisions: { decide: ShipDecide | null } = { decide: null };
   /** Where each `owner/name` lives on this machine, for GitHub intake and the PR inbox alike. */
-  const repoMap = new RepoMap({ map: config.repoMap, reposDir: config.reposDir, file: join(config.stateDir, "repo-links.json") });
+  const repoMap = new RepoMap({ exec: Container.get(PROCESS).exec, map: config.repoMap, reposDir: config.reposDir, file: join(config.stateDir, "repo-links.json") });
   return { github, bus, stubs, watcher, factProposer, economy, graph, engineSpend, raiseAlert, engineBudgets, credentials, triageSignals, planDecisions, designDecisions, buildDecisions, verifyDecisions, evidenceDecisions, shipDecisions, stackDeps, repoMap };
 }

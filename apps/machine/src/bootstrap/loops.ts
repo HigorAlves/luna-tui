@@ -1,6 +1,8 @@
 // The machine's own timers, and how they stop. The GitHub, Jira and Slack loops are in `domains.ts`.
-import { GraphWatch } from "../application/graph-watch.ts";
-import { MINUTE_MS, Ticker } from "../application/ticker.ts";
+import { GIT } from "@hardness/application/shared";
+import { Container } from "../container.ts";
+import { GraphWatch } from "@hardness/application/graph";
+import { MINUTE_MS, Ticker } from "@hardness/application/inbox";
 import type { Machine } from "./machine.ts";
 import { startSlaTick } from "./sla-tick.ts";
 
@@ -11,6 +13,7 @@ export function startLoops(m: Machine): { stop: () => void } {
     graph,
     policies,
     repos: knownRepos,
+    defaultHead: (repoPath) => Container.get(GIT).defaultHead(repoPath),
     skip: (repoPath) => pulls.isCloning(repoPath),
   });
   // The graph watch's ticker, started again when settings/machine changes its interval.

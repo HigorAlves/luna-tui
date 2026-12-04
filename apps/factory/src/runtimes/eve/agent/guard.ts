@@ -1,9 +1,9 @@
-// The core guards (core/guards.ts) as eve tool approvals: a refused call never starts and the model
+// The core guards (apps/factory/src/core/guards/guards.ts) as eve tool approvals: a refused call never starts and the model
 // reads the reason (the spike's finding; eve's hooks fire only after the fact). The policy is the
 // stage's, passed by the runner in LUNA_EVE_GUARD; without one every guarded call is refused.
 import type { ApprovalStatus } from "eve/tools/approval";
 
-import { type GuardContext, type GuardedCall, checkCall } from "../../../core/guards.ts";
+import { type GuardContext, type GuardedCall, checkCall } from "../../../core/guards/guards.ts";
 
 function policy(): GuardContext {
   try {

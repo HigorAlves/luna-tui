@@ -1,21 +1,24 @@
 // GitHub pull requests: the inbox's poller, one PR on demand, the watch of a card's PR and the tasks an action makes.
 import { FACTORY_DEFAULTS, PrAction, type PullRequest, isTerminal } from "@hardness/contracts";
-import { syncPrHead } from "../adapters/git/clone.ts";
-import { originSlugOf } from "../adapters/git/worktree.ts";
-import { exec } from "../adapters/process/exec.ts";
-import { PrDesk } from "../application/pr-desk.ts";
-import { createPrTask } from "../application/pr-tasks.ts";
-import { PrWatch } from "../application/pr-watch.ts";
-import { GitHubPulls, taskChangeOf } from "../application/pulls.ts";
-import { learnAtMerge } from "../application/review-truth.ts";
-import { firstOnPr } from "../domain/pull-request.ts";
-import { pushBranch } from "../application/stages/deliver.ts";
+import { syncPrHead } from "@hardness/adapters/git";
+import { Container } from "../container.ts";
+import { GIT, PROCESS } from "@hardness/application/shared";
+import { originSlugOf } from "@hardness/adapters/git";
+import { exec } from "@hardness/adapters/process";
+import { PrDesk } from "@hardness/application/github";
+import { createPrTask } from "@hardness/application/github";
+import { PrWatch } from "@hardness/application/github";
+import { GitHubPulls, taskChangeOf } from "@hardness/application/github";
+import { learnAtMerge } from "@hardness/application/agents";
+import { firstOnPr } from "@hardness/domain/github";
+import { pushBranch } from "@hardness/application/ship";
 import type { Machine } from "./machine.ts";
 
 export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWatch" | "prTasks"> {
   const { config, policies, decisionTruth, github, bus, repoMap } = m;
   const pulls = new GitHubPulls({
     github,
+    process: Container.get(PROCESS),
     accounts: () => m.live.routed.accounts(),
     routing: () => m.live.routed.routing(),
     // Read at each poll: settings/machine may change it.
@@ -48,7 +51,7 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
     repoll: () => pulls.pollOnce(),
     accountOf: (slug) => m.live.routed.require(slug),
     originOf: originSlugOf,
-    push: (branch, cwd) => pushBranch(exec, branch, cwd),
+    push: (branch, cwd) => pushBranch(Container.get(GIT), exec, branch, cwd),
   });
   /** Cards at `pr_watch` wait for their PR's merge or close; this loop reads each PR on the poller's interval and moves the card. */
   const prWatch = new PrWatch({
@@ -71,7 +74,7 @@ export function buildPulls(m: Machine): Pick<Machine, "pulls" | "prDesk" | "prWa
     policy: async (repoPath) => (repoPath ? (await policies.for(repoPath)).factory.review : FACTORY_DEFAULTS.review),
   });
   const prTasks = {
-    dispatch: (pr: PullRequest, action: PrAction) => createPrTask({ worktreesDir: config.worktreesDir, pipeline: m.pipeline, requireAccount: (repo) => m.live.routed.require(repo) }, pr, action),
+    dispatch: (pr: PullRequest, action: PrAction) => createPrTask({ worktreesDir: config.worktreesDir, git: Container.get(GIT), pipeline: m.pipeline, requireAccount: (repo) => m.live.routed.require(repo) }, pr, action),
   };
   return { pulls, prDesk, prWatch, prTasks };
 }

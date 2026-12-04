@@ -54,3 +54,6 @@ graphify-out/
 # Written by gpui-shell for the herdr app; it asks to be ignored
 gpui-kit.d.ts
 herdr-app/**/jsconfig.json
+
+# RFC 0016 post-move.mjs run state (not committed)
+scripts/restructure/.post-move-ledger.json

@@ -3,20 +3,20 @@ import type { InboxAction, InboxSettings, McpServerConfig, RepoHealth, TaskGate,
 import { isTerminal } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import type { Bus } from "../../adapters/http/bus.ts";
-import { inboxErrors, inboxRoutes } from "../../adapters/http/routes/inbox.routes.ts";
-import { toTask } from "../../adapters/http/serialize.ts";
-import { PgInboxStore, PgTicketFacts } from "../../adapters/persistence/inbox-store.ts";
-import type { ComplianceDrafts } from "../../application/compliance-drafts.ts";
-import { Inbox, type InboxNews, type InboxReader } from "../../application/inbox.ts";
-import type { InboxStore } from "../../application/inbox-store.ts";
-import type { Pipeline } from "../../application/pipeline.ts";
-import type { PullsPort } from "../../application/pulls.ts";
-import type { SlaClocks } from "../../application/sla.ts";
-import type { SlackInboxPort } from "../../application/slack-inbox.ts";
-import type { TicketMachine } from "../../application/ticket-machine.ts";
-import type { TicketFacts } from "../../domain/inbox.ts";
-import type { TaskRow } from "../../domain/task.ts";
+import type { Bus } from "@hardness/adapters/http";
+import { inboxErrors, inboxRoutes } from "@hardness/adapters/http";
+import { toTask } from "@hardness/adapters/http";
+import { PgInboxStore, PgTicketFacts } from "@hardness/adapters/persistence";
+import type { ComplianceDrafts } from "@hardness/application/compliance";
+import { Inbox, type InboxNews, type InboxReader } from "@hardness/application/inbox";
+import type { InboxStore } from "@hardness/application/inbox";
+import type { Pipeline } from "@hardness/application/pipeline";
+import type { PullsPort } from "@hardness/application/github";
+import type { SlaClocks } from "@hardness/application/inbox";
+import type { SlackInboxPort } from "@hardness/application/slack";
+import type { TicketMachine } from "@hardness/application/tickets";
+import type { TicketFacts } from "@hardness/domain/inbox";
+import type { TaskRow } from "@hardness/domain/tasks";
 
 export interface InboxAreaDeps {
   db: DataSource;
@@ -24,7 +24,7 @@ export interface InboxAreaDeps {
   pipeline: Pick<Pipeline, "list" | "glances" | "decide" | "lastSeq">;
   /** Its own clocks: the board's remember what they showed, so that a flip is published, and a reading of them here would hide one. */
   sla: Pick<SlaClocks, "forAll">;
-  /** What a ticket can be asked: the board's own rules (`domain/board-moves.ts` of the tickets area). */
+  /** What a ticket can be asked: the board's own rules (`packages/domain/src/tasks/board-moves.ts` of the tickets area). */
   ticketActions(row: TaskRow, gate: TaskGate | null): InboxAction[];
   pulls?: Pick<PullsPort, "snapshot">;
   slack?: Pick<SlackInboxPort, "snapshot">;

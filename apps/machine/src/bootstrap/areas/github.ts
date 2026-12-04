@@ -1,14 +1,14 @@
 // The GitHub area of RFC 0015: the accounts and which one each repository uses, and a client's own writes on a PR.
 import type { Context } from "hono";
 
-import { githubAreaRoutes, githubErrors, type PullsAccounts } from "../../adapters/http/routes/github-area.routes.ts";
-import { githubRefusal } from "../../adapters/http/routes/kit.ts";
-import type { GitHubAccountStore, GitHubPicks } from "../../application/github-accounts.ts";
-import { type GitHub, GitHubError } from "../../application/github.ts";
-import { NoPullError } from "../../application/pulls.ts";
-import { PrWrites } from "../../application/pr-writes.ts";
-import type { SendOnce } from "../../application/send-once.ts";
-import { GITHUB_HOST } from "../../domain/github-routing.ts";
+import { githubAreaRoutes, githubErrors, type PullsAccounts } from "@hardness/adapters/http";
+import { githubRefusal } from "@hardness/adapters/http";
+import type { GitHubAccountStore, GitHubPicks } from "@hardness/application/github";
+import { type GitHub, GitHubError } from "@hardness/application/shared";
+import { NoPullError } from "@hardness/application/github";
+import { PrWrites } from "@hardness/application/github";
+import type { SendOnce } from "@hardness/application/ops";
+import { GITHUB_HOST } from "@hardness/domain/github";
 
 export interface GitHubAreaDeps {
   store: GitHubAccountStore;

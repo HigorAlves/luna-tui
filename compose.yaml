@@ -174,7 +174,7 @@ services:
       GIT_CONFIG_KEY_1: credential.https://github.com.helper
       GIT_CONFIG_VALUE_1: ""
       GIT_CONFIG_KEY_7: credential.https://github.com.helper
-      GIT_CONFIG_VALUE_7: "!node /app/apps/machine/src/adapters/git/credential-helper.mjs"
+      GIT_CONFIG_VALUE_7: "!node /opt/luna/credential-helper.mjs"
       GIT_CONFIG_KEY_2: user.name
       GIT_CONFIG_VALUE_2: ${LUNA_GIT_NAME:-}
       GIT_CONFIG_KEY_3: user.email

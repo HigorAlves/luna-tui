@@ -1,24 +1,24 @@
 // The settings and credentials, and the GitHub, Jira and Slack clients behind one stable port each. A credential stored, replaced or deleted over the API
 // swaps the client behind its port with no restart; what the rest of the machine holds stays the same object. `hot-swap.ts` stops and starts the loops
 // around a swap.
-import { fixedSettings, machineValues, seedMachineValues, settleMachineValues } from "../application/machine-settings.ts";
+import { fixedSettings, machineValues, seedMachineValues, settleMachineValues } from "@hardness/application/projects";
 import { randomUUID } from "node:crypto";
 
-import { createGitHub } from "../adapters/github/octokit.ts";
-import { GitCredentials } from "../adapters/git/credential-socket.ts";
-import { PgGitHubPicks } from "../adapters/persistence/github-picks.ts";
-import { PgIdempotencyStore } from "../adapters/persistence/idempotency-store.ts";
-import { pgSettings } from "../adapters/persistence/settings-store.ts";
-import { boundFetch } from "../adapters/settings/bound-fetch.ts";
-import { credentialFiles } from "../adapters/settings/credential-files.ts";
-import { hostsOf, identify } from "../adapters/settings/identify.ts";
-import { type GitHubAccountStore, type GitHubPicks, heardPicks, memoryPicks } from "../application/github-accounts.ts";
-import { RoutedGitHub } from "../application/routed-github.ts";
-import { Fence } from "../application/fence.ts";
-import { type ServiceCredential, ServiceCredentials, mainSecret } from "../application/service-credentials.ts";
-import { Settings } from "../application/settings.ts";
+import { createGitHub } from "@hardness/adapters/github";
+import { GitCredentials } from "@hardness/adapters/git";
+import { PgGitHubPicks } from "@hardness/adapters/persistence";
+import { PgIdempotencyStore } from "@hardness/adapters/persistence";
+import { pgSettings } from "@hardness/adapters/persistence";
+import { boundFetch } from "@hardness/adapters/settings";
+import { credentialFiles } from "@hardness/adapters/settings";
+import { hostsOf, identify } from "@hardness/adapters/settings";
+import { type GitHubAccountStore, type GitHubPicks, heardPicks, memoryPicks } from "@hardness/application/github";
+import { RoutedGitHub } from "@hardness/application/github";
+import { Fence } from "@hardness/application/ops";
+import { type ServiceCredential, ServiceCredentials, mainSecret } from "@hardness/application/projects";
+import { Settings } from "@hardness/application/projects";
 import type { Config } from "../config.ts";
-import { GITHUB_HOST, SLACK_HOST, hostOfSite } from "../domain/credential-host.ts";
+import { GITHUB_HOST, SLACK_HOST, hostOfSite } from "@hardness/domain/projects";
 import type { CredentialKind, SettingsArea } from "@hardness/contracts";
 import type { Machine } from "./machine.ts";
 

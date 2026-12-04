@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "baseUrl": ".",
+    "paths": { "@domain/*": ["packages/domain/src/*"] }
+  }
+}

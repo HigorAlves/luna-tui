@@ -6,10 +6,10 @@
 // catalog's price.
 import { type QuestionSet, type ResolvedEngine, lowestBar } from "@hardness/contracts";
 
-import { decisionSummary, stateOf } from "../../core/decide.ts";
-import { EMPTY_RUN, type RunOutcome } from "../../core/output.ts";
-import { NO_TELEMETRY } from "../../core/telemetry.ts";
-import { NO_INSTRUCTIONS, type RunContext, type Runtime, deadlineMs } from "../../core/runtime.ts";
+import { decisionSummary, stateOf } from "../../core/render/decide.ts";
+import { EMPTY_RUN, type RunOutcome } from "../../core/run/output.ts";
+import { NO_TELEMETRY } from "../../core/telemetry/telemetry.ts";
+import { NO_INSTRUCTIONS, type RunContext, type Runtime, deadlineMs } from "../../core/run/runtime.ts";
 import { gatewayTransport } from "./gateway.ts";
 import { typesafeTransport } from "./typesafe.ts";
 

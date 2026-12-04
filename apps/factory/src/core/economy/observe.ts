@@ -8,7 +8,11 @@ import {
   BUILD_HEADS,
   BUILD_SUBS,
   INTERP_VERSIONED_RE,
+  CREDENTIAL_NAME,
+  ENV_NAME,
+  ENV_VALUE,
   INTERPRETERS,
+  NETWORK_ERRORS,
   type Observation,
   PACKAGE_TOOLS,
   RUNNER_HEADS,
@@ -18,7 +22,7 @@ import {
   TASK_HEADS,
 } from "@hardness/contracts";
 
-import { errorClassOf, failureSignature, isErrorOutput, NETWORK_ERRORS, splitLines } from "./fingerprint-failure.ts";
+import { errorClassOf, failureSignature, isErrorOutput, splitLines } from "./fingerprint-failure.ts";
 import { shellEditTargets } from "./shell-edits.ts";
 import { exitStatusCovers, HEREDOC_RE, runnerVerdict, RUN_FAILED_RE, statusOfTests } from "./test-status.ts";
 
@@ -75,10 +79,6 @@ const LOADED_GENERIC_RE =
 const ENV_NEED_RE = /environment variable\s+['"`]?([A-Z][A-Z0-9_]{2,})/;
 const ENV_PREFIX_RE = /(?:^|[\s;&(])(?:export\s+)?([A-Z][A-Z0-9_]{2,})=(['"]?)([\w.\-/:]+)\2/;
 const ENV_INCODE_RE = /os\.environ(?:\.setdefault\(\s*|\[\s*)['"]([A-Z][A-Z0-9_]{2,})['"]\s*(?:,|\]\s*=)\s*['"]([\w.\-/:]+)['"]/;
-const ENV_NAME = /^[A-Z][A-Z0-9_]{2,59}$/;
-const ENV_VALUE = /^[\w.\-/:]{1,60}$/;
-/** A name that may hold a secret: its value is never read, whatever it is set to. */
-const CREDENTIAL_NAME = /TOKEN|SECRET|PASSWORD|PASSWD|KEY|CREDENTIAL|AUTH|COOKIE|SESSION/i;
 const ENV_FAILED_RE = /Traceback \(most recent call last\)|^\w*Error\b|\b[Ee]xit [Cc]ode[:=\s]+[1-9]/m;
 const EXIT_CODE_RE = /\bexit code[:=\s]+(\d+)/i;
 

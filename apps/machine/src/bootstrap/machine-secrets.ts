@@ -6,11 +6,11 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { resolvedRefSecrets, storedMcpSecrets } from "../adapters/mcp/tokens.ts";
+import { resolvedRefSecrets, storedMcpSecrets } from "@hardness/adapters/mcp";
 import type { Config } from "../config.ts";
 
 const ENV_KEYS = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "TYPESAFE_API_KEY", "AI_GATEWAY_API_KEY"] as const;
-/** The files `~/.config/hardness` may hold a provider credential in (`adapters/credentials/claude.ts`). */
+/** The files `~/.config/hardness` may hold a provider credential in (`packages/adapters/src/credentials/claude.ts`). */
 const CLAUDE_FILES = [["CLAUDE_OAUTH_TOKEN_FILE", "claude-oauth-token"], ["ANTHROPIC_API_KEY_FILE", "anthropic-api-key"]] as const;
 /** A value shorter than this is not a secret worth hunting for: redacting it would mangle ordinary text. */
 const MIN_LENGTH = 8;

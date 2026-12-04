@@ -44,8 +44,6 @@ const ERROR_CLASSES: ReadonlyArray<readonly [string, RegExp]> = [
   ["unreachable", /Network is unreachable|No route to host|Connection timed out|Operation timed out|timed out after|ETIMEDOUT/i],
 ];
 
-export const NETWORK_ERRORS: ReadonlySet<string> = new Set(["connection_refused", "name_resolution", "unreachable"]);
-
 export interface ErrorClassHit {
   name: string;
   /** The pattern that matched, so a caller can find the line it hit. */

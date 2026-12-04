@@ -1,15 +1,17 @@
 // The Jira area over the machine's parts. Built right after the pipeline, whose events its sync answers; what is built later is read as it is called.
 import { readdir } from "node:fs/promises";
 
-import { toTask } from "../adapters/http/serialize.ts";
-import { createJira } from "../adapters/jira/rest.ts";
-import { intakeCheckouts } from "../application/jira-intake.ts";
-import type { JiraCredential } from "../application/jira-sites.ts";
-import { keptSends } from "../application/jira-sends-kept.ts";
-import { mainSecret } from "../application/service-credentials.ts";
-import { createJiraTriager } from "../application/stages/jira-intake-runner.ts";
+import { toTask } from "@hardness/adapters/http";
+import { createJira } from "@hardness/adapters/jira";
+import { intakeCheckouts } from "@hardness/application/jira";
+import type { JiraCredential } from "@hardness/application/jira";
+import { keptSends } from "@hardness/application/jira";
+import { mainSecret } from "@hardness/application/projects";
+import { GIT } from "@hardness/application/shared";
+import { Container } from "../container.ts";
+import { createJiraTriager } from "@hardness/application/jira";
 import { JiraSettings } from "@hardness/contracts";
-import type { TaskRow } from "../domain/task.ts";
+import type { TaskRow } from "@hardness/domain/tasks";
 import { type JiraArea, jiraArea } from "./areas/jira.ts";
 import { later } from "./later.ts";
 import type { Machine } from "./machine.ts";
@@ -21,10 +23,9 @@ export const jiraCredentials = (m: Pick<Machine, "serviceCredentials">): JiraCre
 export function buildJira(m: Machine): JiraArea {
   const { config, policies, agentDeps, bus } = m;
   const publish = (task: TaskRow): void =>
-    void Promise.all([m.slaClocks.for(task), m.pipeline.glance(task.id), m.pipeline.taskUsage(task.id)]).then(
-      ([sla, glance, usage]) => bus.publish({ type: "task.updated", task: toTask(task, usage, sla, glance, m.pipeline.budgetOf(task)), seq: Number(task.seq) }),
-      (error: unknown) => console.error("could not publish task update", error),
-    );
+    void Promise.all([m.slaClocks.for(task), m.pipeline.glance(task.id), m.pipeline.taskUsage(task.id)])
+      .then(([sla, glance, usage]) => bus.publish({ type: "task.updated", task: toTask(task, usage, sla, glance, m.pipeline.budgetOf(task)), seq: Number(task.seq) }))
+      .catch((error: unknown) => console.error("could not publish task update", error));
   const known = (id: string) => m.serviceCredentials.active("jira").find((c) => c.id === id);
   return jiraArea({
     credentials: { list: () => jiraCredentials(m) },
@@ -43,7 +44,7 @@ export function buildJira(m: Machine): JiraArea {
     },
     publish: { task: publish, changed: (site) => bus.publish({ type: "jira.changed", site }) },
     intake: {
-      triager: agentDeps ? createJiraTriager(agentDeps) : null,
+      triager: agentDeps ? createJiraTriager({ ...agentDeps, git: Container.get(GIT) }) : null,
       classifier: { classify: async (issue, options) => (m.classifier ? m.classifier.classify(issue, options) : null) },
       tickets: later(() => m.ticketMachine),
       questionnaires: later(() => m.questionnaires),

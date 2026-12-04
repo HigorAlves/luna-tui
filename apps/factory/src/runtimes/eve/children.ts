@@ -1,7 +1,7 @@
 // The runner's side of a native subagent (RFC 0002, phase 7; compile.ts's `delegate` workflow tool).
 // The parent's agent calls `delegate`; for a helper that is a native subagent the tool asks this
 // class's `start` for the child's prompt, then opens the child itself with ctx.agent. The child
-// runs inside the eve server, so what `delegate` does for a child on the bridge (core/delegate.ts)
+// runs inside the eve server, so what `delegate` does for a child on the bridge (apps/factory/src/core/run/delegate.ts)
 // is done here by following its stream: its limits come out of what the parent has left
 // (prepareChild, the same checks), the runner counts its model calls and cancels it at its turn cap
 // or its time limit, its folder /out/children/<n>/ is written when it ends, and the parent's
@@ -13,14 +13,15 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
-import { type ChildOptions, type PreparedChild, prepareChild } from "../../core/delegate.ts";
-import { type Emit, stamped } from "../../core/events.ts";
-import { runInfo } from "../../core/fingerprint.ts";
-import { lunaHandlers } from "../../core/luna-tools.ts";
-import { EMPTY_RUN, type RunOutcome, finish, settle, timeRanOut } from "../../core/output.ts";
-import type { Runtime } from "../../core/runtime.ts";
+import { type ChildOptions, type PreparedChild, prepareChild } from "../../core/run/delegate.ts";
+import { type Emit, stamped } from "../../core/events/events.ts";
+import { runInfo } from "../../core/run/fingerprint.ts";
+import { lunaHandlers } from "../../core/tools/luna-tools.ts";
+import { EMPTY_RUN, type RunOutcome, finish, settle, timeRanOut } from "../../core/run/output.ts";
+import type { Runtime } from "../../core/run/runtime.ts";
 import { eveSubagents } from "./compile.ts";
 import { type SessionEvent, TurnFollower } from "./follower.ts";
+import { STAGE_FILE } from "@hardness/contracts";
 
 /** How long a cancelled child may take to settle before the runner stops following it. */
 const CANCEL_GRACE_MS = 5_000;
@@ -208,7 +209,7 @@ export class SubagentChildren {
     clearTimeout(child.timer);
     const { pack, engine, out } = child.prepared;
     {
-      const luna = lunaHandlers({ ledgerPath: join(out, "ledger.json"), decisions: this.o.input.decisions, emit: child.emit });
+      const luna = lunaHandlers({ ledgerPath: join(out, STAGE_FILE.ledger), decisions: this.o.input.decisions, emit: child.emit });
       if (run.rateLimited) child.emit({ kind: "rate_limit", payload: { resetsAt: run.resetsAt } });
       const info = this.o.runtime ? runInfo(this.o.runtime, engine, pack, child.prepared.template, this.o.paths.factoryRoot) : null;
       finish(out, pack, run, { ledger: luna.state.ledger, events: child.events, run: info });

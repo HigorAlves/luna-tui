@@ -1,0 +1,580 @@
+[
+  {
+    "type": "cycle",
+    "from": "packages/application/src/build/stages/pack-runner.ts",
+    "to": "packages/application/src/e2e/stages/e2e.ts",
+    "unresolvedTo": "@application/e2e/stages/e2e.ts",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/application/src/e2e/stages/e2e.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/build/stages/pack-runner.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/application/src/review/stages/rereview.ts",
+    "to": "packages/application/src/ship/stages/ship-fixes.ts",
+    "unresolvedTo": "@application/ship/stages/ship-fixes.ts",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/application/src/ship/stages/ship-fixes.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/review/stages/pr-review.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/review/stages/rereview.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/application/src/ship/stages/ship-merge.ts",
+    "to": "packages/application/src/review/stages/pr-review.ts",
+    "unresolvedTo": "@application/review/stages/pr-review.ts",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/application/src/review/stages/pr-review.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/review/stages/rereview.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ship/stages/ship-fixes.ts",
+        "dependencyTypes": [
+          "undetermined",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ship/stages/deliver.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/application/src/ship/stages/ship-merge.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/api/api.ts",
+    "to": "packages/contracts/src/index.ts",
+    "unresolvedTo": "../index.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/api.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/api/api.ts",
+    "to": "packages/contracts/src/jira/jira.ts",
+    "unresolvedTo": "../jira/jira.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/jira/jira.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/api.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/api/api.ts",
+    "to": "packages/contracts/src/packs/packs.ts",
+    "unresolvedTo": "../packs/packs.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/packs/packs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/slack/slack.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/api.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/api/api.ts",
+    "to": "packages/contracts/src/planner/planner.ts",
+    "unresolvedTo": "../planner/planner.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/planner/planner.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/stream.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/api.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/api/api.ts",
+    "to": "packages/contracts/src/slack/slack.ts",
+    "unresolvedTo": "../slack/slack.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/slack/slack.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/api.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/api/ops.ts",
+    "to": "packages/contracts/src/index.ts",
+    "unresolvedTo": "../index.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/ops.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/api/ops.ts",
+    "to": "packages/contracts/src/slack/slack.ts",
+    "unresolvedTo": "../slack/slack.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/slack/slack.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/api.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/ops.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/api/stream.ts",
+    "to": "packages/contracts/src/index.ts",
+    "unresolvedTo": "../index.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/stream.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/jira/jira-settings.ts",
+    "to": "packages/contracts/src/index.ts",
+    "unresolvedTo": "../index.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/jira/jira-settings.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/jira/jira.ts",
+    "to": "packages/contracts/src/index.ts",
+    "unresolvedTo": "../index.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/jira/jira.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/plan/plan.ts",
+    "to": "packages/contracts/src/stage/stage.ts",
+    "unresolvedTo": "../stage/stage.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/stage/stage.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/plan/plan.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/planner/planner.ts",
+    "to": "packages/contracts/src/api/stream.ts",
+    "unresolvedTo": "../api/stream.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/api/stream.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/planner/planner.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/stage/events.ts",
+    "to": "packages/contracts/src/packs/packs.ts",
+    "unresolvedTo": "../packs/packs.ts",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular-between-features"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/packs/packs.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/slack/slack.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/api/api.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/contracts/src/stage/events.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  }
+]

@@ -4,25 +4,25 @@
 import type { JiraProblemCode, JiraSettings, TaskState } from "@hardness/contracts";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
-import type { Fence } from "../../application/fence.ts";
-import { JiraTickets } from "../../adapters/tickets/jira-tickets.ts";
-import { createJira } from "../../adapters/jira/rest.ts";
-import { jiraIssuesRoutes } from "../../adapters/http/routes/jira-issues.routes.ts";
-import { type Jira, noTokenJira } from "../../application/jira.ts";
-import { JiraIntake, type JiraIntakeOptions } from "../../application/jira-intake.ts";
-import { JiraIssues, type JiraIssuesOptions } from "../../application/jira-issues.ts";
-import { JiraMapping } from "../../application/jira-mapping.ts";
-import { intakeCandidates } from "../../application/jira-intake.ts";
-import type { Sends } from "../../application/jira-sends.ts";
-import { type JiraCredential, type JiraCredentials, type JiraIdentity, JiraSites } from "../../application/jira-sites.ts";
-import { JiraSync, type JiraSyncOptions } from "../../application/jira-sync.ts";
-import { JiraTasks, type JiraTasksOptions } from "../../application/jira-tasks.ts";
-import { jiraValues } from "../../application/jira-values.ts";
-import { JiraWatch, type JiraWatchOptions } from "../../application/jira-watch.ts";
-import { KeyedLock } from "../../application/keyed-lock.ts";
-import type { Tickets } from "../../application/tickets.ts";
-import type { EventRow, TaskRow } from "../../domain/task.ts";
-import type { Policy } from "../../domain/policy.ts";
+import type { Fence } from "@hardness/application/ops";
+import { JiraTickets } from "@hardness/adapters/tickets";
+import { createJira } from "@hardness/adapters/jira";
+import { jiraIssuesRoutes } from "@hardness/adapters/http";
+import { type Jira, noTokenJira } from "@hardness/application/jira";
+import { JiraIntake, type JiraIntakeOptions } from "@hardness/application/jira";
+import { JiraIssues, type JiraIssuesOptions } from "@hardness/application/jira";
+import { JiraMapping } from "@hardness/application/jira";
+import { intakeCandidates } from "@hardness/application/jira";
+import type { Sends } from "@hardness/application/jira";
+import { type JiraCredential, type JiraCredentials, type JiraIdentity, JiraSites } from "@hardness/application/jira";
+import { JiraSync, type JiraSyncOptions } from "@hardness/application/jira";
+import { JiraTasks, type JiraTasksOptions } from "@hardness/application/jira";
+import { jiraValues } from "@hardness/application/jira";
+import { JiraWatch, type JiraWatchOptions } from "@hardness/application/jira";
+import { KeyedLock } from "@hardness/application/jira";
+import type { Tickets } from "@hardness/application/tickets";
+import type { EventRow, TaskRow } from "@hardness/domain/tasks";
+import type { Policy } from "@hardness/domain/projects";
 
 /** How often the linked issues are read again. */
 export const WATCH_EVERY_MS = 5 * 60_000;

@@ -11,11 +11,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { delegationFor, withChildren, withDelegate } from "../../core/delegate.ts";
-import { lunaHandlers } from "../../core/luna-tools.ts";
-import { EMPTY_RUN, type RunOutcome, finish, settle } from "../../core/output.ts";
-import type { RunContext, Runtime } from "../../core/runtime.ts";
-import { transcript as printer } from "../../core/transcript.ts";
+import { delegationFor, withChildren, withDelegate } from "../../core/run/delegate.ts";
+import { lunaHandlers } from "../../core/tools/luna-tools.ts";
+import { EMPTY_RUN, type RunOutcome, finish, settle } from "../../core/run/output.ts";
+import type { RunContext, Runtime } from "../../core/run/runtime.ts";
+import { transcript as printer } from "../../core/events/transcript.ts";
 
 /** One model turn. A call's result is what the model reads next, and `say` is text the model
  *  writes before it; `echo` puts the last result into the answer's summary, so a check can see

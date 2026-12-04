@@ -4,23 +4,25 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { Task } from "@hardness/contracts";
+import { FS } from "@hardness/application/shared";
+import { Container } from "../../container.ts";
 import type { DataSource } from "typeorm";
 
-import { everyRepoSecret } from "../../adapters/credentials/repo-secrets.ts";
-import { dockerLogs } from "../../adapters/docker/container-logs.ts";
-import { liveRuns } from "../../adapters/docker/docker.ts";
-import type { Bus } from "../../adapters/http/bus.ts";
-import { ChangeFeed, type Listen } from "../../adapters/http/change-feed.ts";
-import { runFilesRoutes } from "../../adapters/http/routes/run-files.routes.ts";
-import { PgIdempotencyStore } from "../../adapters/persistence/idempotency-store.ts";
-import { listenTo } from "../../adapters/persistence/listen.ts";
-import { EvidenceStore } from "../../application/evidence-store.ts";
-import type { IdempotencyStore } from "../../application/idempotency.ts";
-import { RunFiles } from "../../application/run-files.ts";
-import { type ContainerLogs, type LiveRuns, RunLogs } from "../../application/run-logs.ts";
-import type { SecretStore } from "../../application/secrets.ts";
-import type { Pipeline } from "../../application/pipeline.ts";
-import type { TaskRow } from "../../domain/task.ts";
+import { everyRepoSecret } from "@hardness/adapters/credentials";
+import { dockerLogs } from "@hardness/adapters/docker";
+import { liveRuns } from "@hardness/adapters/docker";
+import type { Bus } from "@hardness/adapters/http";
+import { ChangeFeed, type Listen } from "@hardness/adapters/http";
+import { runFilesRoutes } from "@hardness/adapters/http";
+import { PgIdempotencyStore } from "@hardness/adapters/persistence";
+import { listenTo } from "@hardness/adapters/persistence";
+import { EvidenceStore } from "@hardness/application/evidence";
+import type { IdempotencyStore } from "@hardness/application/ops";
+import { RunFiles } from "@hardness/application/ops";
+import { type ContainerLogs, type LiveRuns, RunLogs } from "@hardness/application/ops";
+import type { SecretStore } from "@hardness/application/projects";
+import type { Pipeline } from "@hardness/application/pipeline";
+import type { TaskRow } from "@hardness/domain/tasks";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -43,10 +45,11 @@ export interface StreamAreaDeps {
 
 export function streamArea(deps: StreamAreaDeps) {
   const { db, bus, pipeline, stateDir } = deps;
-  const evidence = new EvidenceStore(stateDir);
+  const evidence = new EvidenceStore(stateDir, Container.get(FS));
   const runsOf = (taskId: string) => pipeline.stageRuns(taskId);
   const logs = new RunLogs({
     stateDir,
+    fs: Container.get(FS),
     runsOf,
     repoOf: async (taskId) => (await pipeline.get(taskId)).repoPath,
     live: deps.live ?? liveRuns,
@@ -56,6 +59,7 @@ export function streamArea(deps: StreamAreaDeps) {
   });
   const files = new RunFiles({
     stateDir,
+    fs: Container.get(FS),
     artifactsOf: (taskId) => pipeline.artifacts(taskId),
     runsOf,
     evidenceShaOf: async (taskId) => (await pipeline.get(taskId)).evidence?.commitSha ?? null,

@@ -2,23 +2,23 @@
 import { EngineId, isTerminal } from "@hardness/contracts";
 import type { DataSource } from "typeorm";
 
-import type { Bus } from "../../adapters/http/bus.ts";
-import type { DesignRoutes } from "../../adapters/http/design.ts";
-import { jobRunners } from "../../adapters/http/job-runners.ts";
-import { parseSince } from "../../adapters/http/metrics.ts";
-import type { RouteDeps } from "../../adapters/http/routes/kit.ts";
-import { opsErrors, opsRoutes } from "../../adapters/http/routes/ops.routes.ts";
-import { toTask } from "../../adapters/http/serialize.ts";
-import { PgJobStore } from "../../adapters/persistence/job-store.ts";
-import { computeMetrics } from "../../adapters/persistence/metrics-query.ts";
-import type { FloorDeps } from "../../application/floor.ts";
-import type { JobKeys, JobStore } from "../../application/job-store.ts";
-import { Jobs, type JobsDeps } from "../../application/jobs.ts";
-import type { Pipeline } from "../../application/pipeline.ts";
-import { Poke } from "../../application/poke.ts";
-import type { RepoRefs } from "../../application/repo-refs.ts";
-import { economyMetrics } from "../../domain/economy/metrics.ts";
-import { engineInfo } from "../../domain/engines.ts";
+import type { Bus } from "@hardness/adapters/http";
+import type { DesignRoutes } from "@hardness/adapters/http";
+import { jobRunners } from "@hardness/adapters/http";
+import { parseSince } from "@hardness/adapters/http";
+import type { RouteDeps } from "@hardness/adapters/http";
+import { opsErrors, opsRoutes } from "@hardness/adapters/http";
+import { toTask } from "@hardness/adapters/http";
+import { PgJobStore } from "@hardness/adapters/persistence";
+import { computeMetrics } from "@hardness/adapters/persistence";
+import type { FloorDeps } from "@hardness/application/ops";
+import type { JobKeys, JobStore } from "@hardness/application/ops";
+import { Jobs, type JobsDeps } from "@hardness/application/ops";
+import type { Pipeline } from "@hardness/application/pipeline";
+import { Poke } from "@hardness/application/ops";
+import type { RepoRefs } from "@hardness/application/projects";
+import { economyMetrics } from "@hardness/domain/economy";
+import { engineInfo } from "@hardness/domain/agents";
 
 export interface OpsAreaDeps extends Pick<RouteDeps, "credentials" | "engineBudgets" | "repoHealth" | "economy" | "compliance"> {
   db: DataSource;

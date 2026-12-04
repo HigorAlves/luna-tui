@@ -1,0 +1,76 @@
+1 tasks
+d: task, transition, task-view, task-timeline, card-fields, card-events, card-history, card-search, board-facts, board-moves, field-seq, reserved-kinds, foreman
+a: task-store, refusal, changes, entity-messages, invalidations
+2 pipeline
+d: gate-auto, build-entry, backoff, transient, stuck, task-budget, replan, approvers, finding-sets, stronger-engine, split, stack, control-plane, notices, recipe, stage-input, fix-guard
+a: pipeline, ports, stage-facts, close-task, context-setup, reports, retro-outputs, retro-text, stack, split-depth, task-scope, worktree-release, recipes
+s: stubs, escalation, memory, ingest, checkpoint, setup
+3 planning
+d: triage-policy, triage-record, triage-suggestion, fast-lane, goal-ref, design-routing, scenario-merge, scenario-tags, step-groups, diff-lines, planned-module, test-change, test-excerpt
+a: hints, size-estimate
+s: plan, decompose, triage-signals, ticket-comments
+4 build
+d: build-budget, build-progress, locked-files, scope, scope-facts, delegation, helper-events, rendered, writer-ledger, writing-size, ledger-resume, diff-summary, egress-kind, red-review, detect, run-slots
+a: run-slots, checks-slots
+s: pack-runner, parallel-build, build-tests, build-watch, red-vote, helper-runs, run-slot-mailbox, scenario-reds, stage-credentials, usage
+5 verify
+d: checks, check-env, check-states, command-check, base-answers, base-rerun, coverage, machine-proof, second-opinion, verify-order, docs-only, rust-test-regions
+a: reproduce-checks, repo-commands, env-broken
+s: verify, verify-steady, sweep, sweep-baseline, flaky-rerun, checks-session, docs-drift, ci, classify-findings, check-decide
+6 review
+d: review-rule, self
+a: pr-link, review-tickets
+s: pr-review, rereview, review-answers, review-diff, review-diff-files, review-helpers, review-risk, review-summary, criteria-check, recalibrate, diff-section, compliance-review, already-raised, pr-address, thread-followup, thread-settled
+7 ship
+d: prbody, commit-template, merge-readiness, ship-events, ship-sla, failure-gist, affected-scenarios
+a: ship-cursor, ship-loop, ship-view, ship-gate-probe, freeze, tracked-pass
+s: deliver, ship, ship-fixes, ship-merge, ship-monitor, ship-watch, base-merge, already-merged, github-stop
+8 evidence
+d: evidence-markdown, evidence-pack, evidence-refresh, evidence-stale, fix-card, screen-text, terminal-capture, preview-url
+a: evidence-publish, evidence-storage, evidence-store, frame-privacy, video-jobs
+s: evidence, video
+9 e2e
+d: e2e-manifest, send-back, a11y-findings, parity-plan, parity-publish, design-budget, design-parity, design-ref, bridge
+a: parity-captures, design-publish, app-session
+s: e2e, design-run, design-parity, design-bridge
+10 sandbox
+d: sandbox-bounds, trust, env-hash, install-plan, image-spec, dockerfile-key, devcontainer, egress, registry-hosts, toolchain-check
+a: install, prepare, egress-policy, approve-base, repo-image-source, repo-images, kept-sandboxes, repo-health
+11 agents
+d: engine-choice, engines, engine-budgets, packs, context-packs, record-context
+a: engine, engine-gates, pack-runs, classify, mcp, decision-log, decision-truth, ground-truth, review-truth, conversation-truth, learning-prune, telemetry
+s: run-once
+12 economy
+d: economy/detector, economy/envelope, economy/envfacts, economy/fold, economy/ledger, economy/lifecycle, economy/metrics, economy/observe-run, economy/propose, economy/prune, economy/render-facts, economy/stop
+a: economy
+13 graph
+d: graph-impact, graph-locate, blast-radius, codeowners
+a: graph, graph-watch, graph-ready
+14 projects
+d: policy, luna-config, config-proposal, json-merge-patch, credential-host
+a: policy, project-settings, projects, project-directory, project-backfill, settings, machine-settings, service-credentials, secrets, config-proof, config-proofs, repo-signals, repo-refs, repo-map, readiness, domain-loops
+15 github
+d: github-routing, pull-request, pr-activity, github-gates
+a: github, github-accounts, routed-github, pulls, pr-desk, pr-tasks, pr-watch, pr-writes, task-pr, intake, intake-dedup
+16 jira
+d: jira-site, jira-link, jira-mapping, jira-fields
+a: jira, jira-intake, jira-issues, jira-mapping, jira-repos-move, jira-sends, jira-sends-kept, jira-sites, jira-sync, jira-tasks, jira-values, jira-watch, keyed-lock, joined-pass
+s: jira-intake-runner
+17 tickets
+d: ticket, ticket-scope, ticket-score, ticket-recommend, ticket-sla, planner-days, backlog
+a: tickets, ticket-assess, ticket-drafts, ticket-enrich, ticket-events, ticket-machine, ticket-validity, planner, planner-clock, planner-settings, planner-store, sessions, session-prs, backlog, suggestions, budgets, budget-store
+18 slack
+d: slack-actions, slack-item, slack-ref, slack-rules, slack-runs, slack-settings-rules, slack-text, address-rule, conversation, conversation-candidate, conversation-evidence, conversation-quiet, conversation-relation, conversation-scope, conversation-score
+a: slack, slack-hub, slack-inbox, slack-retention, slack-retention-files, slack-send, slack-settings, slack-store, slack-triage, slack-workspaces, conversation-actions, conversation-draft, conversation-drafts, conversation-enrich, conversation-machine, channel-claims, threads, repo-docs
+s: slack-triage-runner
+19 inbox
+d: inbox, inbox-notices, sla
+a: inbox, inbox-store, inbox-values, sla, sla-actions, ticker
+20 compliance
+d: access-review, breach, incident, incident-signal, postmortem, change-evidence, questionnaire, status-report, release-notes, action-items, datadog-site
+a: access-review, breach-assessment, breach-card, change-evidence, compliance-drafts, compliance-writers, incidents, incident-postmortem, questionnaires, release-notes, status-report, vulns, wiki, datadog, sentry, jira-actions
+21 ops
+d: run-log
+a: jobs, job-store, floor, run-files, run-logs, sweep, idempotency, send-once, send-once-kept, fence, hot-port, poke
+shared
+d: canonical-json, redact-secrets, similarity, text-file, postable, secrets-check

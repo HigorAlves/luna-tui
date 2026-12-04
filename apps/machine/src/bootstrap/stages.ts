@@ -2,114 +2,118 @@
 // credential and the runner image are available), the host-only runners that always run
 // for real, and the stub fallback.
 import { FACTORY_DEFAULTS, PACKS, credentialOwner, designSettings, parityBarOf } from "@hardness/contracts";
-import { checkEnv } from "../domain/check-env.ts";
-import { cardOf } from "../domain/card-fields.ts";
-import { designRefOf } from "../domain/design-ref.ts";
+import { checkEnv } from "@hardness/domain/verify";
+import { cardOf } from "@hardness/domain/shared";
+import { designRefOf } from "@hardness/domain/e2e";
 import type { EvidencePack, QuestionsContext, ShipContext, TaskRoute, TaskState } from "@hardness/contracts";
 
 import type { CheckSpec, CoverageSummary, Ledger, RunSummary } from "@hardness/contracts";
 
 import type { Config } from "../config.ts";
-import { type Credentials, machineCredentials, removeStaleCodexTemps } from "../adapters/credentials/index.ts";
-import { EvidenceStore } from "../application/evidence-store.ts";
-import { publishChosen } from "../application/evidence-publish.ts";
-import type { Graph } from "../application/graph.ts";
-import type { Watcher } from "../application/ports.ts";
-import type { TruthSink } from "../application/decision-truth.ts";
-import type { Decide } from "../application/stages/check-decide.ts";
+import { machineCredentials, removeStaleCodexTemps } from "@hardness/adapters/credentials";
+import type { Credentials } from "@hardness/application/shared";
+import { HOST_GIT } from "@hardness/domain/shared";
+import { EvidenceStore } from "@hardness/application/evidence";
+import { publishChosen } from "@hardness/application/evidence";
+import type { Graph } from "@hardness/application/graph";
+import type { Watcher } from "@hardness/application/shared";
+import type { TruthSink } from "@hardness/application/agents";
+import type { Decide } from "@hardness/application/verify";
 import { mcpFactory } from "./mcp.ts";
-import { type AgentDeps, type AgentExtra, agentRunners, runAgent } from "../application/stages/pack-runner.ts";
-import { ciWatchRunner } from "../application/stages/ci.ts";
-import { e2eRunner, missingQaImageRunner } from "../application/stages/e2e.ts";
-import { runDesignParity } from "../application/stages/design-parity.ts";
-import { pairImages } from "../adapters/image/parity-pairs.ts";
-import { designSpecOf } from "../domain/stage-input.ts";
-import { type EvidenceDeps, type EvidenceStageDeps, evidenceStage } from "../application/stages/evidence.ts";
-import { type RetroFacts, memoryReviewRunner } from "../application/stages/memory.ts";
-import type { StageContext, StageResult, StageRunner } from "../application/ports.ts";
-import { type PlanDeps, planStage } from "../application/stages/plan.ts";
-import { type TriageSignalDeps, withTriageSignals } from "../application/stages/triage-signals.ts";
-import { prAddressRunner } from "../application/stages/pr-address.ts";
-import type { Jira } from "../application/jira.ts";
-import { type PrReviewDeps, prReviewRunner } from "../application/stages/pr-review.ts";
-import { videoPipeline } from "../application/stages/video.ts";
-import { scanImages } from "../application/video-jobs.ts";
-import { judgePrivacy } from "../application/frame-privacy.ts";
-import { setupRunner } from "../application/stages/setup.ts";
-import { mergeRunner } from "../application/stages/ship.ts";
-import { shipWatchRunner } from "../application/stages/ship-watch.ts";
-import { type ReviewLoop, type ShipDecide } from "../application/stages/ship-fixes.ts";
-import { withBaseMerge } from "../application/stages/base-merge.ts";
-import { mergeRound } from "../application/stages/ship-merge.ts";
-import type { DeliverDeps } from "../application/stages/deliver.ts";
-import { type ShipMonitorDeps, shipMonitor } from "../application/stages/ship-monitor.ts";
-import { threadSettled } from "../application/stages/thread-settled.ts";
-import { excerptOf, verifyRunner } from "../application/stages/verify.ts";
-import { loadCredential } from "../adapters/credentials/claude.ts";
-import { type ApprovedBases, approvedBases } from "../adapters/fs/approved-bases.ts";
-import { dockerImages } from "../adapters/docker/image-build.ts";
-import { repoSlug } from "../adapters/graph/slug.ts";
-import { ensureGraphReady } from "../application/graph-ready.ts";
-import { type RepoImageEvent, repoImages as makeRepoImages } from "../application/repo-images.ts";
-import { type RepoImageSource, repoImageSource } from "../application/repo-image-source.ts";
+import { Container } from "../container.ts";
+import { EVIDENCE_STORAGE, FREEZE, FS, GIT, PROCESS, SANDBOX, type SandboxResult, type SandboxRun } from "@hardness/application/shared";
+import { type AgentDeps, type AgentExtra, agentRunners, runAgent } from "@hardness/application/build";
+import { ciWatchRunner } from "@hardness/application/verify";
+import { e2eRunner, missingQaImageRunner } from "@hardness/application/e2e";
+import { runDesignParity } from "@hardness/application/e2e";
+import { pairImages } from "@hardness/adapters/image";
+import { designSpecOf } from "@hardness/domain/pipeline";
+import { type EvidenceDeps, type EvidenceStageDeps, evidenceStage } from "@hardness/application/evidence";
+import { type RetroFacts, memoryReviewRunner } from "@hardness/application/pipeline";
+import type { StageContext, StageResult, StageRunner } from "@hardness/application/shared";
+import { type PlanDeps, planStage } from "@hardness/application/planning";
+import { type TriageSignalDeps, withTriageSignals } from "@hardness/application/planning";
+import { prAddressRunner } from "@hardness/application/review";
+import type { Jira } from "@hardness/application/jira";
+import { type PrReviewDeps, prReviewRunner } from "@hardness/application/review";
+import { videoPipeline } from "@hardness/application/evidence";
+import { scanImages } from "@hardness/application/evidence";
+import { judgePrivacy } from "@hardness/application/evidence";
+import { setupRunner } from "@hardness/application/pipeline";
+import { mergeRunner } from "@hardness/application/ship";
+import { shipWatchRunner } from "@hardness/application/ship";
+import { type ReviewLoop, type ShipDecide } from "@hardness/application/ship";
+import { withBaseMerge } from "@hardness/application/ship";
+import { mergeRound } from "@hardness/application/ship";
+import type { DeliverDeps } from "@hardness/application/ship";
+import { type ShipMonitorDeps, shipMonitor } from "@hardness/application/ship";
+import { threadSettled } from "@hardness/application/review";
+import { excerptOf, verifyRunner } from "@hardness/application/verify";
+import { loadCredential } from "@hardness/adapters/credentials";
+import { type ApprovedBases, approvedBases } from "@hardness/adapters/fs";
+import { dockerImages } from "@hardness/adapters/docker";
+import { repoSlug } from "@hardness/adapters/graph";
+import { ensureGraphReady } from "@hardness/application/graph";
+import { type RepoImageEvent, repoImages as makeRepoImages } from "@hardness/application/sandbox";
+import { type RepoImageSource, repoImageSource } from "@hardness/application/sandbox";
 import { homedir } from "node:os";
-import { machineProjectSecrets } from "../adapters/credentials/project-secrets.ts";
-import { PACKAGE_MANAGER_CONFIG, configFilesChanged } from "../application/install.ts";
-import { InstallFailedError, type InstallInput, type InstallOutcome, ensureInstalled } from "../application/install.ts";
-import { checkGit, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "../adapters/git/helper.ts";
-import { pickEngine } from "../application/engine.ts";
-import { type Grouping, withWriters, writerRoom } from "../application/stages/parallel-build.ts";
-import { groupsOf, independent, remaining } from "../domain/step-groups.ts";
-import { removeNestedRepositories } from "../adapters/git/machine-repo.ts";
-import { removeDiffFiles, writeDiffFiles } from "../application/stages/review-diff-files.ts";
-import { ensureClone, inUseClones, isClone, localPrDiff, ownCommitsSince, removeClone, reviewClone, syncPrHead } from "../adapters/git/clone.ts";
-import { type ProofRig, proofAppDeps } from "../application/config-proof.ts";
-import type { DesignBudget } from "../domain/design-budget.ts";
-import type { Waiver } from "../domain/design-parity.ts";
-import { sandboxSizeOf } from "../domain/sandbox-bounds.ts";
-import { type Trust, trustOf } from "../domain/trust.ts";
-import { runtimeChecker } from "../adapters/docker/runtimes.ts";
-import { seccompChecker } from "../adapters/docker/seccomp.ts";
+import { machineProjectSecrets } from "@hardness/adapters/credentials";
+import { PACKAGE_MANAGER_CONFIG, configFilesChanged } from "@hardness/application/sandbox";
+import { InstallFailedError, type InstallInput, type InstallOutcome, ensureInstalled } from "@hardness/application/sandbox";
+import { checkGit, dropHelperRefs, helperWorkspace, isAncestor, landPicked, pickOnto, settleLanding, takeHelperCommits } from "@hardness/adapters/git";
+import { pickEngine } from "@hardness/application/agents";
+import { type Grouping, withWriters, writerRoom } from "@hardness/application/build";
+import { groupsOf, independent, remaining } from "@hardness/domain/planning";
+import { removeNestedRepositories } from "@hardness/adapters/git";
+import { removeDiffFiles, writeDiffFiles } from "@hardness/application/review";
+import { ensureClone, inUseClones, isClone, localPrDiff, ownCommitsSince, removeClone, reviewClone, syncPrHead } from "@hardness/adapters/git";
+import { type ProofRig, proofAppDeps } from "@hardness/application/projects";
+import type { DesignBudget } from "@hardness/domain/e2e";
+import type { Waiver } from "@hardness/domain/e2e";
+import { sandboxSizeOf } from "@hardness/domain/shared";
+import { type Trust, trustOf } from "@hardness/domain/shared";
+import { runtimeChecker } from "@hardness/adapters/docker";
+import { seccompChecker } from "@hardness/adapters/docker";
 import { randomUUID } from "node:crypto";
-import { resizeContainer } from "../adapters/docker/resize.ts";
-import { holdingSlot } from "../application/checks-slots.ts";
-import { runSlots } from "../application/run-slots.ts";
-import { execInSandbox, imageExists, imageId, imageLabel, readHostCapacity, hostCapacity, removeLeftoverContainers, removeVerifyCacheVolumes, runSandbox, sandboxExecutor, setHostCapacity, setSecretsRoot } from "../adapters/docker/docker.ts";
-import { setCardCacheRemover } from "../application/worktree-release.ts";
-import { removeLeftoverApps } from "../adapters/docker/app.ts";
-import { openCardNetwork, openPlainNetwork, removeLeftoverNetworks } from "../adapters/docker/egress.ts";
-import { startServices } from "../adapters/docker/services.ts";
-import { type AppDeps, openApp, openPreview } from "../application/app-session.ts";
-import { type EgressPolicy, blockedPayloads } from "../application/egress-policy.ts";
+import { resizeContainer } from "@hardness/adapters/docker";
+import { holdingSlot } from "@hardness/application/build";
+import { runSlots } from "@hardness/application/build";
+import { execInSandbox, imageExists, imageId, imageLabel, readHostCapacity, hostCapacity, removeLeftoverContainers, removeVerifyCacheVolumes, runSandbox, sandboxExecutor, setHostCapacity, setSecretsRoot } from "@hardness/adapters/docker";
+import { setCardCacheRemover } from "@hardness/application/pipeline";
+import { removeLeftoverApps } from "@hardness/adapters/docker";
+import { openCardNetwork, openPlainNetwork, removeLeftoverNetworks } from "@hardness/adapters/docker";
+import { startServices } from "@hardness/adapters/docker";
+import { type AppDeps, openApp, openPreview } from "@hardness/application/e2e";
+import { type EgressPolicy, blockedPayloads } from "@hardness/application/sandbox";
 import { buildEgress } from "./egress.ts";
-import { PackRuns, type PackRunsDeps } from "../application/pack-runs.ts";
-import { PolicyStore } from "../application/policy.ts";
-import { keepFolder } from "../application/kept-sandboxes.ts";
-import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "../adapters/git/clone.ts";
-import { at } from "../adapters/git/machine-repo.ts";
-import { repoPrivateOf } from "../application/design-publish.ts";
-import { HOST_GIT, probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "../adapters/git/worktree.ts";
-import { checkpointPush } from "../application/stages/checkpoint.ts";
-import { judgeRedCheck } from "../application/stages/build-watch.ts";
-import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "../application/stages/sweep.ts";
-import { confirmOnBase } from "../application/stages/sweep-baseline.ts";
-import { baseAnswerStore } from "../adapters/fs/base-answer-store.ts";
-import { ensurePrepared, withPrepare } from "../application/prepare.ts";
-import { noIdentityDetail } from "../application/env-broken.ts";
+import { PackRuns, type PackRunsDeps } from "@hardness/application/agents";
+import { PolicyStore } from "@hardness/application/projects";
+import { keepFolder } from "@hardness/application/sandbox";
+import { hostBaselineWorkspace, hostFreshWorkspace, publishBranch } from "@hardness/adapters/git";
+import { at } from "@hardness/adapters/git";
+import { repoPrivateOf } from "@hardness/application/e2e";
+import { probeBaseConflict, changedPaths, changedSince, diffSince, fileAtRev, diffNameStatus, originSlugOf, dirtyFiles, gitIdentity, blobsAtRepo, branchBase, commitAll, currentBranch, headCommit, lockfilesAt, nestedLockfilesAt, restoreFiles, readCommitDiff, resetWorktree, stagePending } from "@hardness/adapters/git";
+import { checkpointPush } from "@hardness/application/pipeline";
+import { judgeRedCheck } from "@hardness/application/build";
+import { type SweepOutcome, runChecks, runSweep, sweepMemoriesOf } from "@hardness/application/verify";
+import { confirmOnBase } from "@hardness/application/verify";
+import { baseAnswerStore } from "@hardness/adapters/fs";
+import { ensurePrepared, withPrepare } from "@hardness/application/sandbox";
+import { noIdentityDetail } from "@hardness/application/verify";
 import { rmSync } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
-import { readRegularFile } from "../adapters/fs/bounded.ts";
-import { testExcerpt } from "../domain/test-excerpt.ts";
-import { readRepoCommands } from "../application/repo-commands.ts";
-import { reproduceChecksOf, withReproduce } from "../application/reproduce-checks.ts";
-import { buildTestsStep } from "../application/stages/build-tests.ts";
-import { exec } from "../adapters/process/exec.ts";
-import { type GitHub, noTokenGitHub } from "../application/github.ts";
-import { type ComplianceDeps } from "../application/stages/compliance-review.ts";
-import { type DocsDriftDeps } from "../application/stages/docs-drift.ts";
-import { sharedWiki } from "../adapters/git/wiki.ts";
-import { type ShipGateProbe, shipGateProbe } from "../application/ship-gate-probe.ts";
+import { readRegularFile } from "@hardness/adapters/fs";
+import { testExcerpt } from "@hardness/domain/planning";
+import { readRepoCommands } from "@hardness/application/verify";
+import { reproduceChecksOf, withReproduce } from "@hardness/application/verify";
+import { buildTestsStep } from "@hardness/application/build";
+import { exec } from "@hardness/adapters/process";
+import { type GitHub, noTokenGitHub } from "@hardness/application/shared";
+import { type ComplianceDeps } from "@hardness/application/review";
+import { type DocsDriftDeps } from "@hardness/application/verify";
+import { sharedWiki } from "@hardness/adapters/git";
+import { type ShipGateProbe, shipGateProbe } from "@hardness/application/ship";
 
 /** What the designer agents' stages ask the pipeline (RFC 0013): the card's design budget now, and whether a person turned design off for it. */
 export interface DesignDecisions {
@@ -138,7 +142,7 @@ export interface RealStagesResult {
   proofRig: ProofRig | null;
   /** What any pack run outside the pipeline needs (the Slack inbox's triage, Jira intake): the image,
    *  the credentials, the state dir, the worktrees dir and each repo's luna.yaml; null when agents are off or something is missing. */
-  agentDeps: { egress?: EgressPolicy; image: string; approvals: ApprovedBases; repoImages: ReturnType<typeof makeRepoImages>; imageSource: RepoImageSource; imageEvents: ImageEventSink; repoImageOf: (repoPath: string, signal?: AbortSignal) => Promise<string>; credentials: Credentials; stateDir: string; worktreesDir: string; policies: PolicyStore } | null;
+  agentDeps: { egress?: EgressPolicy; image: string; approvals: ApprovedBases; repoImages: ReturnType<typeof makeRepoImages>; imageSource: RepoImageSource; imageEvents: ImageEventSink; repoImageOf: (repoPath: string, signal?: AbortSignal) => Promise<string>; credentials: Credentials; sandbox: (run: SandboxRun) => Promise<SandboxResult>; stateDir: string; worktreesDir: string; policies: PolicyStore } | null;
   /** What `Pipeline.tick` asks of an open release question (merged, withdrawn, kept); null when stages are stubs. */
   shipGateProbe: ShipGateProbe | null;
   /** The compliance review beside the review and Verify packs: the repo's regimes, its wiki's control pages and the pack's run; null when stages are stubs. */
@@ -252,7 +256,7 @@ export async function buildRealStages(
   const imageEvents: ImageEventSink = { sink: (event) => console.warn(`repository image: ${JSON.stringify(event)}`) };
   const approvals = approvedBases(config.stateDir);
   // luna.yaml's base, else the devcontainer's image, both read from the user's checkout; its `containerEnv` reaches the repo's own commands only.
-  const imageSource = repoImageSource({ policies, machinePolicy: config.sandboxPolicy });
+  const imageSource = repoImageSource({ fs: Container.get(FS), policies, machinePolicy: config.sandboxPolicy });
   const containerEnvOf = async (repoPath: string) => (await imageSource.for(repoPath)).containerEnv;
   const repoImages = makeRepoImages({
     machineImage: config.runnerImage,
@@ -290,9 +294,9 @@ export async function buildRealStages(
   });
   // The machine installs from the lockfile before a stage that writes, and before a check on a card's workspace (Verify's fresh one included).
   const installOnly = (input: InstallInput): Promise<InstallOutcome> =>
-    ensureInstalled({ stateDir: config.stateDir, policies, containerEnvOf, repoImages, imageId, lockfilesAt, nestedLockfilesAt, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles, configChanged: (i) => configFilesChanged({ cardBlobs: (w, c, names) => lockfilesAt(w, c, names), userBlobs: (r, c, names) => blobsAtRepo(r, c, names), baseOf: (w, r) => branchBase(w, r) }, i) }, input);
-  // After a successful install, the repository's own `sandbox.prepare` commands run once in the same clone (application/prepare.ts); none set, nothing runs.
-  const install = withPrepare(installOnly, (input) => ensurePrepared({ stateDir: config.stateDir, policies, containerEnvOf, repoImages, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles }, input));
+    ensureInstalled({ stateDir: config.stateDir, sandbox: Container.get(SANDBOX), policies, containerEnvOf, repoImages, imageId, lockfilesAt, nestedLockfilesAt, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles, configChanged: (i) => configFilesChanged({ cardBlobs: (w, c, names) => lockfilesAt(w, c, names), userBlobs: (r, c, names) => blobsAtRepo(r, c, names), baseOf: (w, r) => branchBase(w, r) }, i) }, input);
+  // After a successful install, the repository's own `sandbox.prepare` commands run once in the same clone (packages/application/src/sandbox/prepare.ts); none set, nothing runs.
+  const install = withPrepare(installOnly, (input) => ensurePrepared({ stateDir: config.stateDir, sandbox: Container.get(SANDBOX), policies, containerEnvOf, repoImages, exec: execInSandbox, ...(egress ? { egress } : {}), removeNested: removeNestedRepositories, dirtyFiles, restoreFiles }, input));
   const installFor = async (options: { repoPath?: string; cwd?: string; trust?: Trust; signal?: AbortSignal }): Promise<void> => {
     if (options.repoPath && options.cwd && isClone(options.cwd)) {
       const installed = await install({ taskId: "_checks", repoPath: options.repoPath, workspace: options.cwd, commit: await headCommit(options.cwd), ...(options.trust ? { trust: options.trust } : {}), ...(options.signal ? { signal: options.signal } : {}) });
@@ -335,6 +339,7 @@ export async function buildRealStages(
     openCardNetwork,
     openPlainNetwork,
     startServices,
+    sandbox: Container.get(SANDBOX),
     exec: execInSandbox,
     docker: (args, options) => exec("docker", args, options ?? {}),
     checkRuntime: runtimeChecker(exec),
@@ -391,6 +396,11 @@ export async function buildRealStages(
     qaImage: config.runnerQaImage,
     ...(videoImage ? { videoImage: config.runnerVideoImage } : {}),
     credentials,
+    sandbox: (run: SandboxRun) => Container.get(SANDBOX).runSandbox(run),
+    git: Container.get(GIT),
+    fs: Container.get(FS),
+    process: Container.get(PROCESS),
+    sandboxPort: Container.get(SANDBOX),
     worktreesDir: config.worktreesDir,
     stateDir: config.stateDir,
     // The MCP servers a pack may bridge (RFC 0013): one client per stage run.
@@ -417,19 +427,21 @@ export async function buildRealStages(
   const verifyPack = (context: StageContext, extra?: { blastRadius?: string[]; coverage?: CoverageSummary; image?: string }) =>
     runAgent(deps, context, "verifying", { ...(extra?.blastRadius?.length ? { blastRadius: extra.blastRadius } : {}), ...(extra?.coverage ? { coverage: extra.coverage } : {}), ...(extra?.image ? { image: extra.image } : {}) });
   const agents = agentRunners(deps);
-  const publishByPolicy = publishChosen(async (repoPath) => (await policies.for(repoPath)).factory.evidence.storage);
+  const publishByPolicy = publishChosen(async (repoPath) => (await policies.for(repoPath)).factory.evidence.storage, { fs: Container.get(FS), evidenceStorage: Container.get(EVIDENCE_STORAGE) });
   const saveEvidence = (taskId: string, pack: EvidencePack) => evidenceDeps.save(taskId, { evidence: pack });
-  const evidenceStore = new EvidenceStore(config.stateDir);
+  const evidenceStore = new EvidenceStore(config.stateDir, Container.get(FS));
   /** The card's CI-reproduce checks (`reproduceChecksOf`): from the machine's stored ci_watch result, checked again against the repository's own commands, one `ci.reproduce_dropped` event for each that no longer validates. */
   const reproduceFor = (context: StageContext) =>
     reproduceChecksOf(
-      { latest: (taskId) => evidenceDeps.latestFinish(taskId, "ci_watch"), commands: async (repoPath) => readRepoCommands(repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)) },
+      { latest: (taskId) => evidenceDeps.latestFinish(taskId, "ci_watch"), commands: async (repoPath) => readRepoCommands(Container.get(FS), repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)) },
       context.task,
       async (kind, payload) => void (await context.emit?.(kind, payload).catch(() => {})),
     );
   /** The project's checks over what changed since `since` (a commit the machine read): luna.yaml's list, no review pack. */
   const deltaChecks = (context: StageContext, since: string, base?: string) =>
     verifyRunner({
+      git: Container.get(GIT),
+      fs: Container.get(FS),
       exec: checksExec,
       runPack: null,
       stateDir: config.stateDir,
@@ -499,7 +511,7 @@ export async function buildRealStages(
         if (!repoPath || !worktreePath || !branch) return;
         const shown = await publishBranch(repoPath, worktreePath, branch);
         if (!shown.ok) await context.note?.(shown.note).catch(() => {});
-        await checkpointPush({ exec, branch, cwd: worktreePath, follows: "green", signal: context.signal, tip: () => headCommit(worktreePath), ...(context.emit ? { emit: context.emit } : {}), ...(context.note ? { note: context.note } : {}) });
+        await checkpointPush({ git: Container.get(GIT), exec, branch, cwd: worktreePath, follows: "green", signal: context.signal, tip: () => headCommit(worktreePath), ...(context.emit ? { emit: context.emit } : {}), ...(context.note ? { note: context.note } : {}) });
       },
     });
   // What each card's sweeps found, by commit and check set: a round that ends on a commit already swept is answered from it.
@@ -516,7 +528,7 @@ export async function buildRealStages(
         return judgeRedCheck(buildDecisions?.decide ?? null, check, repoPath, policy?.decisions ?? {}, undefined, waive);
       },
       // The user's checkout is the source, never the card's folder: a card cannot turn its own scenario into a check.
-      repoCommands: async (repoPath) => readRepoCommands(repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)),
+      repoCommands: async (repoPath) => readRepoCommands(Container.get(FS), repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)),
       readTest: async (worktree, file, scenario) => {
         // The path is a tagged file git named in the diff: it stays inside the worktree, and a link or a big file is never read.
         const path = resolve(worktree, file);
@@ -567,7 +579,7 @@ export async function buildRealStages(
         const branch = task.branch;
         const confirmed = await confirmOnBase(swept, {
           checks: withReproduce(policy.checks, reproduced) ?? [],
-          // What the base answered is kept on the machine's disk and shared with Verify's comparison (adapters/fs/base-answer-store.ts).
+          // What the base answered is kept on the machine's disk and shared with Verify's comparison (packages/adapters/src/fs/base-answer-store.ts).
           answers: {
             cache: baseAnswerStore(config.stateDir).forRepo(repoPath),
             image: (await repoImages.ensure(repoPath, undefined, task.id).catch(() => null))?.image ?? "",
@@ -583,7 +595,7 @@ export async function buildRealStages(
       },
       checkpoint: async (context, worktree, follows) => {
         if (!context.task.branch) return;
-        await checkpointPush({ exec, branch: context.task.branch, cwd: worktree, follows, signal: context.signal, tip: () => headCommit(worktree), ...(context.emit ? { emit: context.emit } : {}), ...(context.note ? { note: context.note } : {}) });
+        await checkpointPush({ git: Container.get(GIT), exec, branch: context.task.branch, cwd: worktree, follows, signal: context.signal, tip: () => headCommit(worktree), ...(context.emit ? { emit: context.emit } : {}), ...(context.note ? { note: context.note } : {}) });
         // The machine's own commit (the tests step) shows in the user's repository like the agent's.
         if (context.task.repoPath) {
           const shown = await publishBranch(context.task.repoPath, worktree, context.task.branch);
@@ -649,16 +661,18 @@ export async function buildRealStages(
       ...(graphs ? { graph: graphs.graph, graphReady } : {}),
     }),
     // Setup reads the repo checkout itself (no worktree yet) and proves what it proposes in the image.
-    setup: setupRunner({ runPack: (context) => runAgent(deps, context, "setup", { checkout: true }), exec: checksExec, rig: proofRig, machinePolicy: config.sandboxPolicy, stateDir: config.stateDir }),
+    setup: setupRunner({ git: Container.get(GIT), runPack: (context) => runAgent(deps, context, "setup", { checkout: true }), exec: checksExec, rig: proofRig, machinePolicy: config.sandboxPolicy, stateDir: config.stateDir }),
     // ci_watch polls the PR's checks on the host and only calls its pack when one is red.
     ci_watch: ciWatchRunner({
+      git: Container.get(GIT),
+      process: Container.get(PROCESS),
       github,
       ...githubWatch,
       runPack: (context, ci) => runAgent(deps, context, "ci_watch", { ci }),
       // A conflict the rebase cannot settle goes to the same merge round Deliver uses (declared below, called later).
       resolveConflicts: (context, input) => resolveConflicts!(context, input),
       // A finding's `reproduce` is checked against the repository's own commands, read from the user's checkout (never the card's folder).
-      reproduceCommands: async (repoPath) => readRepoCommands(repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)),
+      reproduceCommands: async (repoPath) => readRepoCommands(Container.get(FS), repoPath, ((await policies.for(repoPath)).checks ?? []).map((c) => c.run)),
       // What kind of red it is is a typed decision (ci_failure_class), bound late like the other decisions; the investigator is asked for the fix only for a real failure.
       get decide() {
         return verifyDecisions?.decide ?? null;
@@ -674,6 +688,8 @@ export async function buildRealStages(
     // e2e skips repos with no web surface; without the QA image it passes with a note.
     e2e: qaImage
       ? e2eRunner({
+          fs: Container.get(FS),
+          git: Container.get(GIT),
           runPack: (context, extra, pack) => runAgent(deps, context, pack ?? "e2e", extra ?? {}),
           // The accessibility audit after the browser run (RFC 0013): the repo's design settings, a person's "design off" for the card, and the design budget (late-bound).
           design: {
@@ -718,6 +734,7 @@ export async function buildRealStages(
     // Evidence runs on the host from what e2e left in the state dir: it picks a format (a decision), assembles the pack and keeps its media.
     evidence: evidenceStage({
       stateDir: config.stateDir,
+      fs: Container.get(FS),
       latestE2e,
       latestFinish: evidenceDeps.latestFinish,
       ...(evidenceDeps.reports ? { reports: evidenceDeps.reports } : {}),
@@ -740,9 +757,11 @@ export async function buildRealStages(
         }
       },
       privacy: async (texts, repoPath, taskId) => judgePrivacy(verifyDecisions?.decide ?? null, (await policies.for(repoPath)).decisions, texts, repoPath, { truth, taskId }),
-      ...(videoImage ? { scanImages: (dir: string, signal: AbortSignal) => scanImages({ sandbox: runSandbox, image: config.runnerVideoImage, limitsOf: async () => sandboxSizeOf(await policies.for(null), "untrusted") }, { id: dir.split("/").pop() ?? "shots", dir, signal }) } : {}),
+      ...(videoImage ? { scanImages: (dir: string, signal: AbortSignal) => scanImages({ fs: Container.get(FS), sandbox: runSandbox, image: config.runnerVideoImage, limitsOf: async () => sandboxSizeOf(await policies.for(null), "untrusted") }, { id: dir.split("/").pop() ?? "shots", dir, signal }) } : {}),
       video: videoImage
         ? videoPipeline({
+            fs: Container.get(FS),
+            git: { head: (path) => Container.get(GIT).headCommit(path), reset: (path, ref) => Container.get(GIT).resetWorktree(path, ref) },
             sandbox: runSandbox,
             image: config.runnerVideoImage,
             stateDir: config.stateDir,
@@ -832,9 +851,10 @@ export async function buildRealStages(
         : {}),
     }),
     // `t` on a PR: the same answering round as the ship watch (`answerOwed`), on the review loop the watch uses.
-    addressing: prAddressRunner({ github, loop: reviewLoop, policies, evidence: { load: async () => null } }),
+    addressing: prAddressRunner({ git: Container.get(GIT), process: Container.get(PROCESS), github, loop: reviewLoop, policies, evidence: { load: async () => null } }),
     // The watch: the PR is made ready with the pack on it, then watched until a merge is due or a person is needed.
     awaiting_ship: shipWatchRunner({
+        git: Container.get(GIT),
         exec,
         github,
         ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}),
@@ -843,6 +863,9 @@ export async function buildRealStages(
         // Then the PR is watched until it merges: by policy the machine merges it, else a person does.
         stateDir: config.stateDir,
         monitor: shipMonitor({
+          git: Container.get(GIT),
+          process: Container.get(PROCESS),
+          freezePort: Container.get(FREEZE),
           github,
           ...githubWatch,
           ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, clearBase: stack.clearBase, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}),
@@ -863,7 +886,7 @@ export async function buildRealStages(
         }),
     }),
     // The merge (decided again on GitHub's facts at that moment).
-    shipping: mergeRunner({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}), policies, evidence: { load: evidenceDeps.load }, truth: truth ?? null, stateDir: config.stateDir, ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}), get pollMs() {
+    shipping: mergeRunner({ git: Container.get(GIT), freezePort: Container.get(FREEZE), github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch, ...(stack.hasChildren ? { hasChildren: stack.hasChildren } : {}) } } : {}), policies, evidence: { load: evidenceDeps.load }, truth: truth ?? null, stateDir: config.stateDir, ...(graphs?.rebuild ? { onMerged: graphs.rebuild } : {}), get pollMs() {
         return config.shipPoll.intervalMs ?? FACTORY_DEFAULTS.ship.poll_minutes * 60_000;
       } }),
     // The retro, after the merge: its proposal waits at the same state for a person, and a card with nothing to learn closes by itself.
@@ -881,7 +904,7 @@ export async function buildRealStages(
     }),
   };
   const resolveConflicts: DeliverDeps["resolveConflicts"] = (context, input) =>
-    mergeRound({ github, loop: reviewLoop, policies, evidence: { load: evidenceDeps.load, save: saveEvidence, publish: publishByPolicy, store: evidenceStore }, stateDir: config.stateDir }, context, input);
+    mergeRound({ git: Container.get(GIT), process: Container.get(PROCESS), github, loop: reviewLoop, policies, evidence: { load: evidenceDeps.load, save: saveEvidence, publish: publishByPolicy, store: evidenceStore }, stateDir: config.stateDir }, context, input);
   // The end of Build: a branch that conflicts with its base is merged now, so Verify proves the merged tree (`withBaseMerge`). The default branch is GitHub's answer for the slug.
   if (real.implementing) {
     real.implementing = withBaseMerge(real.implementing, {
@@ -894,7 +917,7 @@ export async function buildRealStages(
       mergeRound: (context, input) => resolveConflicts!(context, { ...input, slug: input.slug }),
     });
   }
-  return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, reproduceChecks: reproduceFor, checksExec, proofRig, shipGateProbe: shipGateProbe({ github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
+  return { stubReason: null, compliance, docsDrift, real, resolveConflicts, verifyPack, reproduceChecks: reproduceFor, checksExec, proofRig, shipGateProbe: shipGateProbe({ git: Container.get(GIT), freezePort: Container.get(FREEZE), github, ...(stack ? { stack: { facts: stack.facts, defaultBranch: stack.defaultBranch } } : {}), policies, evidence: { load: evidenceDeps.load }, stateDir: config.stateDir }), agentDeps: { ...(egress ? { egress } : {}), image: config.runnerImage, approvals, repoImages, imageSource, imageEvents, repoImageOf: async (repoPath: string, signal?: AbortSignal) => (await repoImages.ensure(repoPath, signal)).image, credentials, sandbox: (run: SandboxRun) => Container.get(SANDBOX).runSandbox(run), stateDir: config.stateDir, worktreesDir: config.worktreesDir, policies } };
 }
 
 /** Packs on demand (`POST /runs`): on whenever agents are, off (undefined, the route's 503) only

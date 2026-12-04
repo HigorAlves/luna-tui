@@ -3,31 +3,31 @@
 //   out: /out/result.json (StageOutput), /out/events.jsonl, /out/ledger.json, /out/files/**
 //   cwd: /work, the task's worktree
 // Stdout is a readable transcript; the board's watch pane follows it with `docker logs -f`. The
-// runtime reports the run as events (core/events.ts): core prints them (core/transcript.ts) and
+// runtime reports the run as events (apps/factory/src/core/events/events.ts): core prints them (apps/factory/src/core/events/transcript.ts) and
 // writes them to /out/events.jsonl.
 // LUNA_STAGE_DRY_RUN=1 renders the prompt and the SDK options without a model call.
 // LUNA_STAGE_DEBUG=1 also writes every SDK message to /out/raw.jsonl.
-// A helper on another runtime runs as a child of the stage (core/delegate.ts), into /out/children/<n>/.
+// A helper on another runtime runs as a child of the stage (apps/factory/src/core/run/delegate.ts), into /out/children/<n>/.
 // This file reads the input, renders the prompt and writes the result; the run itself is the
 // runtime's (src/runtimes/).
-import { PACKS, type RunEvent, type RunInfo, effortProblem, resolveEngine, visionProblem } from "@hardness/contracts";
+import { PACKS, type RunEvent, type RunInfo, effortProblem, resolveEngine, visionProblem, STAGE_FILE } from "@hardness/contracts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { makeBundler } from "./core/bundles.ts";
-import { delegationFor, withChildren, withDelegate } from "./core/delegate.ts";
-import { type Emit, stamped } from "./core/events.ts";
-import { runInfo } from "./core/fingerprint.ts";
-import { lunaHandlers } from "./core/luna-tools.ts";
-import { EMPTY_RUN, type RunOutcome, finish, settle } from "./core/output.ts";
-import { cutReason } from "./core/data-block.ts";
-import { IMAGE_ROOTS } from "./core/roots.ts";
-import { renderPromptReport } from "./core/render.ts";
-import { factoryTelemetry } from "./core/telemetry.ts";
-import { readJson, readStageInput } from "./core/stage-io.ts";
-import { transcript } from "./core/transcript.ts";
+import { makeBundler } from "./core/run/bundles.ts";
+import { delegationFor, withChildren, withDelegate } from "./core/run/delegate.ts";
+import { type Emit, stamped } from "./core/events/events.ts";
+import { runInfo } from "./core/run/fingerprint.ts";
+import { lunaHandlers } from "./core/tools/luna-tools.ts";
+import { EMPTY_RUN, type RunOutcome, finish, settle } from "./core/run/output.ts";
+import { cutReason } from "./core/render/data-block.ts";
+import { IMAGE_ROOTS } from "./core/guards/roots.ts";
+import { renderPromptReport } from "./core/render/render.ts";
+import { factoryTelemetry } from "./core/telemetry/telemetry.ts";
+import { readJson, readStageInput } from "./core/run/stage-io.ts";
+import { transcript } from "./core/events/transcript.ts";
 import { mailboxJudge } from "./core/economy/judge-mailbox.ts";
 import { RUNTIMES } from "./runtimes/index.ts";
 
@@ -59,7 +59,7 @@ const emit: Emit = (event) => {
 const checkWaitMs = DRY ? 0 : Number(env.LUNA_CHECK_WAIT_MS ?? 90_000);
 // The agent commits in its own repository in /work/.git; its commits leave as bundles, at each slice and when the run ends.
 const bundler = makeBundler({ work: WORK, out: OUT });
-const luna = lunaHandlers({ onSliceCommitted: () => void bundler.bundle(), bundleNow: () => void bundler.bundle(), work: WORK, ledgerPath: join(OUT, "ledger.json"), ledger: input.context.ledger ?? null, decisions: input.decisions, bridge: input.bridge, delegation: input.context.delegation, emit, checksDir: join(OUT, "checks"), checkWaitMs: Number.isFinite(checkWaitMs) ? checkWaitMs : 90_000 });
+const luna = lunaHandlers({ onSliceCommitted: () => void bundler.bundle(), bundleNow: () => void bundler.bundle(), work: WORK, ledgerPath: join(OUT, STAGE_FILE.ledger), ledger: input.context.ledger ?? null, decisions: input.decisions, bridge: input.bridge, delegation: input.context.delegation, emit, checksDir: join(OUT, "checks"), checkWaitMs: Number.isFinite(checkWaitMs) ? checkWaitMs : 90_000 });
 
 // Laminar, when the machine's traces are on: this run's spans nest under the machine's span for it.
 const telemetry = await factoryTelemetry(env);
@@ -69,7 +69,7 @@ out(`luna factory · pack ${pack.id} as ${pack.kind === "decision" ? "a decision
 
 // Script-only pack (evidence): no model. The outcome comes from the QA manifest e2e left.
 if (pack.kind === "script") {
-  const manifest = readJson(join(OUT, "files", "qa", "qa-manifest.json")) as { verdict?: string } | null;
+  const manifest = readJson(join(OUT, "files", "qa", STAGE_FILE.qaManifest)) as { verdict?: string } | null;
   const verdict = manifest?.verdict ?? null;
   const good = verdict === "pass" || verdict === "skipped";
   const note = good ? `qa ${verdict}` : manifest ? `qa verdict: ${verdict ?? "missing"}` : "qa-manifest.json missing or unreadable";
@@ -101,7 +101,7 @@ finish(OUT, pack, run, { ledger: luna.state.ledger, events, run: info });
 
 async function runStage(): Promise<RunOutcome> {
   // A decision pack has no prompt template: its runtime renders the questions and the input itself
-  // (core/decide.ts for Claude and eve, Jev's own wire for Jev).
+  // (apps/factory/src/core/render/decide.ts for Claude and eve, Jev's own wire for Jev).
   let prompt = "";
   let template = JSON.stringify(pack.kind === "decision" ? pack.questions : null);
   if (pack.kind !== "decision") {
@@ -125,7 +125,7 @@ async function runStage(): Promise<RunOutcome> {
   const runtime = RUNTIMES[engine.runtime];
   if (!runtime) return { ...EMPTY_RUN, error: `engine ${engine.id} runs on ${engine.runtime}, which is not available in this factory yet` };
   // The run's effort, else the pack's own. Only one the input names is checked here: a pack's own
-  // is held to its engines by packages/contracts/src/engines.test.ts.
+  // is held to its engines by packages/contracts/src/engines/__tests__/engines.test.ts.
   const effort = input!.effort ?? (pack.kind === "agent" ? pack.effort : "low");
   const problem = input!.effort ? effortProblem(pack.id, engine.id, input!.effort) : null;
   if (problem) return { ...EMPTY_RUN, error: `invalid stage input: ${problem}` };

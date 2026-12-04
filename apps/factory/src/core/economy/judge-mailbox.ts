@@ -7,11 +7,11 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { REDIRECT_MAX } from "@hardness/contracts";
+
 import type { JudgePort } from "./session.ts";
 import type { Verdict } from "./guard.ts";
 
-/** The most a redirect may hold, as the pack's answer allows. */
-const REDIRECT_MAX = 1200;
 /** How long an answer is waited for: the job timeout upstream gives the judge. */
 const ANSWER_TIMEOUT_MS = 300_000;
 

@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { loadCredential } from "../../src/adapters/credentials/claude.ts";
+import { loadCredential } from "@hardness/adapters/credentials";
 import { createEgressProxy, systemResolve } from "./proxy.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));

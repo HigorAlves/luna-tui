@@ -1,15 +1,16 @@
-#!/usr/bin/env node
 // Applies the "hardness gates" ruleset to a repo's default branch, so the structural rules
 // hold whatever an agent does: one approving review from someone other than the last pusher,
 // reviews dismissed when the branch moves, no deletion, no force-push, and (when named) the
 // CI checks that must be green. Creates the ruleset or updates the one with that name.
 //
-//   node apps/machine/scripts/github-gates.mjs owner/name [--checks board,machine] [--dry-run]
+//   pnpm --filter @hardness/machine gates owner/name [--checks board,machine] [--dry-run]
+//
+// Run it through that script: it imports @hardness/domain from source (tsx), which plain `node` cannot load on a fresh clone.
 //
 // Needs `gh` signed in as someone who administers the repo.
 import { execFileSync } from "node:child_process";
 
-import { RULESET_NAME, rulesetFor } from "../src/domain/github-gates.ts";
+import { RULESET_NAME, rulesetFor } from "@hardness/domain/github";
 
 const args = process.argv.slice(2);
 const repo = args.find((a) => !a.startsWith("--"));

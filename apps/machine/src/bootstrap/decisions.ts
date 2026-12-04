@@ -5,11 +5,12 @@ import { homedir } from "node:os";
 
 import { stateDirFrom } from "../config.ts";
 
-export { DecisionLog } from "../application/decision-log.ts";
-export { type ContextPackId, type PackContext, contextSchema, isContextPack } from "../domain/context-packs.ts";
-export { redact, safe } from "../domain/evidence-markdown.ts";
-export { maskPhones, maskPii } from "../domain/secrets-check.ts";
-export { buildContextPackInput } from "../domain/stage-input.ts";
+export { DecisionLog } from "@hardness/application/agents";
+export { type ContextPackId, type PackContext, contextSchema, isContextPack } from "@hardness/domain/agents";
+export { redact } from "@hardness/domain/shared";
+export { safe } from "@hardness/domain/shared";
+export { maskPhones, maskPii } from "@hardness/domain/shared";
+export { buildContextPackInput } from "@hardness/domain/pipeline";
 
 /** The machine's state dir as the machine resolves it (`MACHINE_STATE_DIR`, else the XDG-style default). */
 export const machineStateDir = (env: NodeJS.ProcessEnv = process.env): string => stateDirFrom(env, env.HOME ?? homedir());

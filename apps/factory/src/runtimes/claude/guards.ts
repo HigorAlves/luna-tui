@@ -1,4 +1,4 @@
-// The core guards (core/guards.ts) as the Agent SDK's PreToolUse hooks: one matcher for Bash, one
+// The core guards (apps/factory/src/core/guards/guards.ts) as the Agent SDK's PreToolUse hooks: one matcher for Bash, one
 // for the write tools, one for the read tools, one for WebFetch. A refused call gets the SDK's deny shape with the
 // reason for the model. Every decision, allowed or refused, is also handed to `onDecision`, which
 // the runtime turns into the call's event.
@@ -8,9 +8,9 @@ import type { Observation } from "@hardness/contracts";
 import type { GuardStep } from "../../core/economy/guard.ts";
 import type { EconomySession } from "../../core/economy/session.ts";
 import { SLOT_WAIT_MS, type SlotClient } from "../../core/economy/slot-mailbox.ts";
-import { type GuardContext, type GuardDecision, type GuardedCall, checkCall } from "../../core/guards.ts";
+import { type GuardContext, type GuardDecision, type GuardedCall, checkCall } from "../../core/guards/guards.ts";
 
-export { branchPrefixFor, guardBash, guardWrite, type GuardContext } from "../../core/guards.ts";
+export { branchPrefixFor, guardBash, guardWrite, type GuardContext } from "../../core/guards/guards.ts";
 
 const WRITE_TOOLS = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 const READ_TOOLS = ["Read", "Glob", "Grep"];

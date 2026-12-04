@@ -13,7 +13,7 @@ another image (a repository's own base) and run there: `COPY --from=<runner imag
 | `lib/` | the shared libraries those two need, everything except glibc itself (libstdc++, libgcc, pcre2 ...) |
 | `python/` | a relocatable standalone Python (python-build-standalone, pinned) with the pinned Graphify installed in it; the base image's Python is never used or touched |
 | `graph-tools/build.py` | the graph build, run with `python/bin/python3` |
-| `factory-src/` | the factory and contracts with their production dependencies and built eve agents; `/factory-src` is a symlink to it in the runner image |
+| `factory-src/` | the factory (its tsdown bundle `apps/factory/dist/main.mjs`, with contracts inside, plus its roles, prompts and plugin) with the npm dependencies the bundle leaves external and the built eve agents; `/factory-src` is a symlink to it in the runner image |
 | `egress/proxy.ts` | the egress proxy: one file of erasable TypeScript that imports only `node:` modules; the machine starts it as a second container of the image (`/opt/luna/bin/node /opt/luna/egress/proxy.ts --listen 3128 --allow ... --allow-private ...`), never inside a stage; `--check` exits 0 when it runs on the layer's Node |
 | `KEY` | the layer's key (see below) |
 

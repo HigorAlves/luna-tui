@@ -2,8 +2,10 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { fullOpenApiDocument } from "../src/adapters/http/openapi/full-document.ts";
+import { fullOpenApiDocument } from "@hardness/adapters/http";
+
+import { openApiParts } from "../src/bootstrap/areas/index.ts";
 
 const out = fileURLToPath(new URL("../openapi.json", import.meta.url));
-writeFileSync(out, `${JSON.stringify(await fullOpenApiDocument(), null, 2)}\n`);
+writeFileSync(out, `${JSON.stringify(await fullOpenApiDocument(openApiParts()), null, 2)}\n`);
 console.log(`wrote ${out}`);

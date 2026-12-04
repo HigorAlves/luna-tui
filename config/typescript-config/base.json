@@ -10,6 +10,8 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    // Workspace packages resolve to their src through the exports map's development condition.
+    "customConditions": ["development"],
     // TypeScript 7 no longer loads @types packages on its own.
     "types": ["node"]
   }

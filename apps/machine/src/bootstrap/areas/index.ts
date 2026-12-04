@@ -1,23 +1,23 @@
 // The areas of RFC 0015, in the order their routes are mounted. An area is one factory in this folder; adding one is its import and one line in `AREAS`.
 import { homedir } from "node:os";
 
-import { machineProjectSecrets } from "../../adapters/credentials/project-secrets.ts";
-import type { Area } from "../../adapters/http/area.ts";
+import { machineProjectSecrets } from "@hardness/adapters/credentials";
+import type { Area } from "@hardness/adapters/http";
 import type { Machine } from "../machine.ts";
-import { jiraFailure } from "../../adapters/http/routes/jira.errors.ts";
-import { jiraIssuesRoutes } from "../../adapters/http/routes/jira-issues.routes.ts";
-import { BadCursorError } from "../../application/jira-issues.ts";
-import { keptSends } from "../../application/jira-sends-kept.ts";
-import { keptSendOnce } from "../../application/send-once-kept.ts";
+import { jiraFailure } from "@hardness/adapters/http";
+import { jiraIssuesRoutes } from "@hardness/adapters/http";
+import { BadCursorError } from "@hardness/application/jira";
+import { keptSends } from "@hardness/application/jira";
+import { keptSendOnce } from "@hardness/application/ops";
 import { githubArea } from "./github.ts";
-import { sessionPrReader } from "../../application/session-prs.ts";
+import { sessionPrReader } from "@hardness/application/tickets";
 import { inboxOf, opsOf } from "../inbox.ts";
 import { projectsArea } from "./projects.ts";
 import { settingsArea } from "./settings.ts";
 import { streamArea } from "./stream.ts";
 import { ticketsArea } from "./tickets.ts";
 
-export type { Area, AreaLoop, CapabilityArea } from "../../adapters/http/area.ts";
+export type { Area, AreaLoop, CapabilityArea } from "@hardness/adapters/http";
 
 /** What a factory is given: every part of the machine. It is built once everything else is, so a part may be read as the factory runs. */
 export type AreaDeps = Machine;
@@ -69,6 +69,12 @@ export const AREAS: readonly AreaFactory[] = [
   projectsArea,
   (m) => ticketsArea({ stores: m.ticketStores, pipeline: m.pipeline, bus: m.bus, serialize: m.serialize, repoOf: m.repoAddressOf, repos: m.addressedRepos, enabled: () => m.settings.enabled("planner"), prReader: sessionPrReader(m.github), prReady: () => m.live.has("github"), idempotency: m.idempotency, send: (message) => void (message.type === "budgets.changed" && m.bus.publish(message)) }),
 ];
+
+/** What the OpenAPI document is built from: every area, over a machine nothing of which is called. */
+export const openApiParts = () => {
+  const machine = unusedMachine();
+  return { areas: buildAreas(machine), idempotency: machine.idempotency };
+};
 
 export const buildAreas = (deps: AreaDeps): Area[] => AREAS.map((area) => area(deps));
 

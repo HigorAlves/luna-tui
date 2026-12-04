@@ -21,15 +21,24 @@
     "board:test": "cargo test --manifest-path apps/board/Cargo.toml",
     "board:keys": "cargo run --manifest-path apps/board/Cargo.toml -- --keys-md apps/board/README.md",
     "golden": "pnpm --filter @hardness/machine golden",
-    "eval": "node evals/cli.ts",
-    "mcp": "node apps/machine/scripts/mcp.ts",
+    "eval": "pnpm --filter @hardness/evals eval",
+    "mcp": "pnpm --filter @hardness/machine exec tsx --conditions=development scripts/mcp.ts",
     "site:dev": "pnpm --filter site dev",
     "site:build": "pnpm --filter site build",
     "site:test": "pnpm --filter site test",
     "icons": "node scripts/export-icons.mjs",
-    "icons:gen": "node scripts/gen-brand.mjs"
+    "icons:gen": "node scripts/gen-brand.mjs",
+    "build": "turbo run build",
+    "boundaries": "depcruise packages apps/machine apps/factory evals --config .dependency-cruiser.cjs --ignore-known",
+    "boundaries:baseline": "bash scripts/boundaries/baseline.sh",
+    "boundaries:fixture": "node scripts/boundaries/fixture.test.mjs"
   },
   "devDependencies": {
+    "@hardness/adapters": "workspace:*",
+    "@hardness/application": "workspace:*",
+    "@hardness/domain": "workspace:*",
+    "@swc/core": "1.16.22",
+    "dependency-cruiser": "18.8.0",
     "turbo": "^2.11.13"
   }
 }

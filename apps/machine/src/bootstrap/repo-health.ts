@@ -1,7 +1,7 @@
 // Each repository's image and graph health, as `GET /repos`, the floor and the inbox read it.
 import type { RepoHealth } from "@hardness/contracts";
 
-import { repoHealthOf } from "../application/repo-health.ts";
+import { repoHealthOf } from "@hardness/application/sandbox";
 import type { Machine } from "./machine.ts";
 
 export function repoHealth(m: Machine): () => Promise<RepoHealth[]> {

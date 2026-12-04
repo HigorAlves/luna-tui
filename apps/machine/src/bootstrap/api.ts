@@ -1,19 +1,19 @@
 // The HTTP API over everything built.
 import { serve } from "@hono/node-server";
-import { fileStore as economyStore } from "../adapters/economy/store.ts";
-import { taskDiff } from "../adapters/git/diff.ts";
-import { gitIdentity } from "../adapters/git/worktree.ts";
-import { createApp } from "../adapters/http/app.ts";
-import { createMcpApi } from "../adapters/http/mcp.ts";
-import { instanceIdOf } from "../adapters/persistence/settings-store.ts";
-import { pgRepoSignals } from "../adapters/persistence/repo-signals.ts";
-import { exec } from "../adapters/process/exec.ts";
-import { approveRepoBase } from "../application/approve-base.ts";
-import { ConfigProofs } from "../application/config-proofs.ts";
-import { readinessProblems } from "../application/readiness.ts";
-import { loadCursor } from "../application/ship-cursor.ts";
-import { shipViewOf } from "../application/ship-view.ts";
-import { tracingOf } from "../application/telemetry.ts";
+import { fileStore as economyStore } from "@hardness/adapters/economy";
+import { taskDiff } from "@hardness/adapters/git";
+import { gitIdentity } from "@hardness/adapters/git";
+import { createApp } from "@hardness/adapters/http";
+import { createMcpApi } from "@hardness/adapters/http";
+import { instanceIdOf } from "@hardness/adapters/persistence";
+import { pgRepoSignals } from "@hardness/adapters/persistence";
+import { exec } from "@hardness/adapters/process";
+import { approveRepoBase } from "@hardness/application/sandbox";
+import { ConfigProofs } from "@hardness/application/projects";
+import { readinessProblems } from "@hardness/application/projects";
+import { loadCursor } from "@hardness/application/ship";
+import { shipViewOf } from "@hardness/application/ship";
+import { tracingOf } from "@hardness/application/agents";
 import type { Machine } from "./machine.ts";
 import { economyOf, repoHealth } from "./repo-health.ts";
 
