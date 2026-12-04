@@ -99,7 +99,7 @@
   "dependencies": {
     "@hardness/contracts": "workspace:*",
     "picomatch": "4.0.7",
-    "yaml": "2.8.1",
+    "yaml": "2.8.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
