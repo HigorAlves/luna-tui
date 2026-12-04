@@ -1217,6 +1217,8 @@ export const PlanContext = z.object({
   /** The machine's fact that the repository never gets a browser run (luna.yaml `qa: none`, or no web surface in the checkout): the test designer
    *  is told not to use layer `e2e`, which no stage would run (FT-001). Absent when a browser run can happen. */
   browser: z.literal("none").optional(),
+  /** The machine's fact that the ticket has an approved plan: the top-level `plan` is that plan, not the one under review (NEW-1). Absent when no plan was approved. */
+  approved: z.literal(true).optional(),
   record: TriageRecord.nullable(),
   brief: z.string(),
   criteria: z.array(z.string()),

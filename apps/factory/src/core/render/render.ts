@@ -688,13 +688,17 @@ export function replanText(replan: NonNullable<StageInput["context"]["plan"]>["r
 }
 
 /** The machine's words before the re-plan block: which scenarios a narrow test change may change (test_design.md holds its rules, RM-031), and how to answer a whole review's requests (FP-014:
- *  the plan names a request it leaves in `outOfScope[]`, when its answer has that field). */
+ *  the plan names a request it leaves in `outOfScope[]`, when its answer has that field). The requests and the CI fix are the planner's to answer: a test designer writes
+ *  scenarios for criteria, so it gets only the narrow test change's line. */
 export function replanLead(replan: NonNullable<StageInput["context"]["plan"]>["replan"], pack: Pack): string {
   if (!replan) return "";
   const outOfScope = "outOfScope" in ((answerJsonSchema(pack).properties ?? {}) as Record<string, unknown>);
+  const planner = pack.id === "plan" || pack.id === "plan_fast";
   return [
     ...(replan.only_tests ? [`Only the scenarios that the block lists under "Scenarios that may change" may change.`] : []),
-    ...(replan.requests?.length && replan.reason.startsWith(CI_REPLAN_REASON)
+    ...(!planner
+      ? []
+      : replan.requests?.length && replan.reason.startsWith(CI_REPLAN_REASON)
       ? ["Plan a fix for the failing check that the block describes."]
       : replan.requests?.length
       ? [`Answer every request of the review.${outOfScope ? ' For a request that you leave for a later change, write one `outOfScope[]` line: "request <n>: <reason>".' : ""}`]
@@ -1062,6 +1066,8 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     // text, so it stays on that check's entry inside the block (NEW-3, MS-004).
     "{{context.sweepNote}}": (input.context.sweepFailures ?? []).some((f) => f.own?.length && f.base) ? SWEEP_BASE_NOTE : "",
     "{{plan.fallback}}": input.plan ? "" : PR_FALLBACK,
+    // The machine's label over the top-level plan: an approved plan when one exists, else the plan under review (NEW-1).
+    "{{context.plan.approved}}": input.context.plan?.approved ? "The approved plan that was found wrong:" : "This was the last plan:",
     "{{plan.brief}}": txt(input.plan?.brief),
     "{{plan.criteria}}": bullets(input.plan?.criteria),
     // The ids the machine checks coverage against: the plan under design (context.plan) when there is one, else the approved plan. The top-level
@@ -1086,7 +1092,7 @@ export function renderPromptReport({ pack, input, template: raw, projectContext,
     ),
     // The plan under review (PL-020): the planner's own last plan, not the approved one the re-plan started from.
     "{{context.plan.checked}}": input.context.plan && (input.context.plan.brief || input.context.plan.slices.length > 0)
-      ? [`Brief: ${input.context.plan.brief || "(none)"}`, ...input.context.plan.slices.map((s, i) => `${i + 1}. ${s.title} (files ${s.touchpoints.join(", ") || "?"}): ${s.acceptance.join("; ") || "(no done_when)"}`)].join("\n")
+      ? [`Brief: ${input.context.plan.brief || "(none)"}`, ...input.context.plan.slices.map((s, i) => `${i + 1}. ${s.title} (files ${s.touchpoints.join(", ") || "?"}): ${s.acceptance.join("; ") || "(no done_when)"}${s.needs ? `; needs ${s.needs.length ? s.needs.join(", ") : "none"}` : ""}`)].join("\n")
       : NONE,
     "{{decisions}}": input.decisions.length > 0 ? input.decisions.map(decisionLine).join("\n") : NONE,
     "{{priorFindings}}": input.priorFindings.length > 0 ? input.priorFindings.map(findingLine).join("\n") : NONE,

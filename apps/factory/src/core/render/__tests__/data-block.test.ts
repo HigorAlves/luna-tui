@@ -101,7 +101,9 @@ describe("the variables a template may use", () => {
     for (const name of ["context.coverage", "context.video.narration", "skills"]) expect(VARIABLES[name], name).toBeUndefined();
     expect(VARIABLES["task.classification"]).toBe("line");
     // A foreign single line is a block too, so the data note covers it (NEW-1).
-    for (const name of ["context.jira.classification", "context.questionnaire.name", "context.questionnaire.requester", "task.title"]) expect(VARIABLES[name], name).toBe("block");
+    for (const name of ["context.jira.classification", "context.questionnaire.name", "context.questionnaire.requester", "task.title", "task.goal"]) expect(VARIABLES[name], name).toBe("block");
+    // Triage's goal sentence is written from the ticket, so it is capped as a title is (NEW-6).
+    expect(CAPS["task.goal"]).toBe(2_000);
   });
 
   it("name the ticket's description and the comments, a failing output and a plan's brief as blocks", () => {

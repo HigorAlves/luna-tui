@@ -28,12 +28,12 @@ The record holds the grades that the machine read from the signals of the ticket
 ### Why you are planning this again
 (none)
 
-If this section is not `(none)`, the approved plan was found wrong while it was built, verified or reviewed. Plan again for the same goal and criteria. Correct what the evidence shows. Then write `changed`: one or two sentences on what you changed from the plan that was found wrong.
+If this section is not `(none)`, the approved plan was found wrong while it was built, verified or reviewed. Plan again for the same goal and criteria. Correct what the evidence shows.
 
 ### Decisions
 (none)
 
-The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules. The `decision_get` tool returns the full decisions for one key: a decision word such as `sent_back`, or the text of a question. When the machine answered the last stop itself, the line before the block says what to do with its answer. An answer to a question stays settled, whatever its age.
+The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules. The `decision_get` tool returns the full decisions for one key: a decision word such as `sent_back`, or the text of a question. When the machine answered the last stop itself, the line before the block is the instruction for this run.
 
 ### Where the graph points
 (none)

@@ -33,18 +33,19 @@ The machine scored this risk level before you started. The level is the product 
 ### Why you are planning this again
 (none)
 
-If this section is not `(none)`, the approved plan was found wrong while it was built, verified or reviewed. Plan again for the same goal and criteria. Correct what the evidence shows. Then write `changed`: one or two sentences on what you changed from the plan that was found wrong.
+If this section is not `(none)`, the approved plan was found wrong while it was built, verified or reviewed. Plan again for the same goal and criteria. Correct what the evidence shows.
 
-The approved plan that was found wrong:
+This was the last plan:
 Brief: (none)
 (none)
 
 ### What was found wrong with your last plan
 (none)
 
-These lines come from the plan check, the plan council or a person. If this section lists lines, correct each one. Keep each part of the plan that no line names.
+These lines come from the plan check, the plan council, the fast planner or a person. If this section lists lines, correct each one. Keep each part of the plan that no line names.
 - A line that starts with `council` is a finding of a council member. It can name the step that it is about, such as `council security, step 3 (src/a.ts)`.
 - A line that starts with `person` is the note of the person who sent the plan back.
+- A line that starts with `fast planner` is why the fast planner refused the lane. It is not about a plan of yours. Plan the full change with that reason in mind.
 - Every other line is from the plan check.
 
 The plan that these lines are about:
@@ -63,7 +64,7 @@ A line about a scenario names one of these scenarios. Keep the criterion that th
 ### Decisions
 (none)
 
-The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules. The `decision_get` tool returns the full decisions for one key: a decision word such as `sent_back`, or the text of a question. When the machine answered the last stop itself, the line before the block says what to do with its answer. An answer to a question stays settled, whatever its age.
+The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules. The `decision_get` tool returns the full decisions for one key: a decision word such as `sent_back`, or the text of a question. When the machine answered the last stop itself, the line before the block is the instruction for this run.
 
 ### Code map
 (none)
@@ -123,7 +124,7 @@ Each step is `{description, files[], done_when[], est_loc, needs[]}`; `title` is
 Do not write `slices` and do not write ids.
 - `needs` on each step: the numbers (1, 2, ...) of the earlier steps that must be done before this step can be built and tested. Write `[]` when it needs none. Name only earlier steps.
   - The machine builds steps that do not need each other at the same time. Give a step its own files when that does not make the change worse.
-  - Name a need only when the step cannot be built and tested without it. Do not let two steps edit the same file.
+  - Name a need only when the step cannot be built and tested without it. The machine builds steps that edit the same file together, one after the other.
 - `outOfScope[]`: what a reader can expect that this change does not do.
 - `changed`: only when "Why you are planning this again" is not `(none)`. One or two sentences on what you changed from the plan that was found wrong. Say what changed, not what the plan is.
 - `rollback`: a paragraph that a person can follow to undo the change. Include what a revert does not undo.

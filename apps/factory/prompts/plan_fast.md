@@ -28,7 +28,7 @@ The record holds the grades that the machine read from the signals of the ticket
 ### Decisions
 {{decisions}}
 
-{{> decisions-settled}} An answer to a question stays settled, whatever its age.
+{{> decisions-settled}}
 
 ### Where the graph points
 {{context.plan.map}}

@@ -178,6 +178,16 @@ describe("buildStageInput's pack and plan", () => {
     }
   });
 
+  it("marks context.plan approved only when a plan gate was approved, so the planner's label over the top-level plan is true (NEW-1)", () => {
+    const gate = { id: "g", taskId: "t1", kind: "awaiting_approval", decision: "approved", reason: null, requested: { brief: "approved brief", criteria: ["c1"], assumptions: [], slices: [] }, response: null, createdAt: new Date(), decidedAt: new Date() } as ApprovalRow;
+    const replanned = buildStageInput({ task, stage: "test_design", pack: "plan", attempt: 2, approvals: [gate], priorFindings: [], plan: planContext });
+    expect(replanned.context.plan?.approved).toBe(true);
+    expect(replanned.plan?.brief).toBe("approved brief");
+    expect(StageInput.safeParse(replanned).success).toBe(true);
+    const first = buildStageInput({ task, stage: "test_design", pack: "plan", attempt: 2, approvals: [], priorFindings: [], plan: planContext });
+    expect(first.context.plan).not.toHaveProperty("approved");
+  });
+
   it("hands the test designer the criteria and the goal and no step, brief or assumption, in context.plan and in the plan it reads", () => {
     const withPlan = { ...planContext, risk: { level: "high" as const }, map: { components: [], files: [], entry_points: [], owners: [], confidence: 0.5 } };
     for (const pack of ["test_design", "test_design_fast"] as const) {

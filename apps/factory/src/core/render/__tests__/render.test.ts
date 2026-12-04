@@ -543,6 +543,23 @@ describe("renderPrompt", () => {
     expect(prompt).toContain("- person: rename it");
     expect(prompt).toContain("The criteria of that plan:\nC1: C1 exports csv");
   });
+  it("shows each step's needs in the plan under review, so a correction round can keep them (PL-020)", () => {
+    const slices = [{ title: "a", est_loc: 1, touchpoints: ["a.ts"], acceptance: ["ok"], needs: [] }, { title: "b", est_loc: 1, touchpoints: ["b.ts"], acceptance: ["ok"], needs: [1] }, { title: "c", est_loc: 1, touchpoints: ["c.ts"], acceptance: ["ok"] }];
+    const out = renderPrompt({ pack: PACKS.plan, input: { ...input, context: { ...input.context, plan: { record: null, brief: "b", criteria: [], assumptions: [], slices } } } as never, template: "{{context.plan.checked}}" });
+    expect(out).toContain("1. a (files a.ts): ok; needs none\n2. b (files b.ts): ok; needs 1\n3. c (files c.ts): ok");
+    expect(out).not.toContain("3. c (files c.ts): ok; needs");
+  });
+  it("labels the top-level plan as the approved one only when a plan was approved (NEW-1)", () => {
+    const real = readFileSync(new URL("../../../../prompts/plan.md", import.meta.url), "utf8");
+    const plan = { record: null, brief: "draft", criteria: [], assumptions: [], slices: [] };
+    const render = (p: unknown) => renderPrompt({ pack: PACKS.plan, input: { ...input, pack: "plan", stage: "planning", context: { ...input.context, plan: p } } as never, template: real });
+    const approved = render({ ...plan, approved: true });
+    expect(approved).toContain("The approved plan that was found wrong:\nBrief: do it");
+    expect(approved).not.toContain("This was the last plan:");
+    const first = render(plan);
+    expect(first).toContain("This was the last plan:\nBrief: do it");
+    expect(first).not.toContain("The approved plan that was found wrong");
+  });
   it("prints the planner's migration and flags for Build and Verify, or none", () => {
     const render = (plan: unknown) => renderPrompt({ pack: PACKS.implementing, input: { ...input, plan } as never, template: "{{plan.migration}}|{{plan.flags}}" });
     expect(render({ brief: "b", criteria: [], assumptions: [], migration: "add the column, then backfill", flags: ["new_export"] })).toContain("add the column, then backfill");
@@ -557,6 +574,22 @@ describe("renderPrompt", () => {
     const prompt = renderQuoted({ pack: PACKS.plan, input: { ...input, context: { ...input.context, plan: { record: null, brief: "", criteria: [], assumptions: [], slices: [], replan } } } as never, template: "{{context.plan.replan}}" });
     expect(prompt).toContain('Answer every request of the review. For a request that you leave for a later change, write one `outOfScope[]` line: "request <n>: <reason>".\n<<<data:context.plan.replan>>>');
     expect(replanText({ raised_by: "awaiting_ship", reason: "r", thread: "first only", requests: ["a.ts:1: bo: do x"] })).not.toContain("Reviewer's thread");
+  });
+
+  it("asks only the planner packs to answer a review's requests or to fix a red check, never the test designers (RM-031)", () => {
+    const plan = { record: null, brief: "", criteria: [], assumptions: [], slices: [] };
+    const review = { raised_by: "awaiting_ship", reason: "the review says the plan is wrong", requests: ["a.ts:1: bo: do x"] };
+    const ci = { raised_by: "awaiting_ship", reason: `${CI_REPLAN_REASON} lint`, requests: ["lint fails on a.ts"] };
+    const render = (pack: "plan" | "plan_fast" | "test_design" | "test_design_fast", replan: unknown) => renderQuoted({ pack: PACKS[pack], input: { ...input, pack, context: { ...input.context, plan: { ...plan, replan } } } as never, template: "{{context.plan.replan}}" });
+    for (const pack of ["plan", "plan_fast"] as const) {
+      expect(render(pack, review)).toContain("Answer every request of the review.");
+      expect(render(pack, ci)).toContain("Plan a fix for the failing check that the block describes.");
+    }
+    for (const pack of ["test_design", "test_design_fast"] as const) {
+      expect(render(pack, review)).not.toContain("Answer every request");
+      expect(render(pack, ci)).not.toContain("Plan a fix");
+      expect(render(pack, { ...review, only_tests: { tests: ["a.test.ts"], scenarios: [], reason: "r", locked: "l" } })).toContain('Only the scenarios that the block lists under "Scenarios that may change" may change.');
+    }
   });
 
   it("renders a narrow test change for the designer: the scenarios in question, the tests, the reason and that everything else is locked", () => {

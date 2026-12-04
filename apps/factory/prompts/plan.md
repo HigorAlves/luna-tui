@@ -30,16 +30,17 @@ The machine scored this risk level before you started. The level is the product 
 
 {{> replan-evidence}}
 
-The approved plan that was found wrong:
+{{context.plan.approved}}
 Brief: {{plan.brief}}
 {{plan.steps}}
 
 ### What was found wrong with your last plan
 {{context.plan.review}}
 
-These lines come from the plan check, the plan council or a person. If this section lists lines, correct each one. Keep each part of the plan that no line names.
+These lines come from the plan check, the plan council, the fast planner or a person. If this section lists lines, correct each one. Keep each part of the plan that no line names.
 - A line that starts with `council` is a finding of a council member. It can name the step that it is about, such as `council security, step 3 (src/a.ts)`.
 - A line that starts with `person` is the note of the person who sent the plan back.
+- A line that starts with `fast planner` is why the fast planner refused the lane. It is not about a plan of yours. Plan the full change with that reason in mind.
 - Every other line is from the plan check.
 
 The plan that these lines are about:
@@ -58,7 +59,7 @@ A line about a scenario names one of these scenarios. Keep the criterion that th
 ### Decisions
 {{decisions}}
 
-{{> decisions-settled}} An answer to a question stays settled, whatever its age.
+{{> decisions-settled}}
 
 ### Code map
 {{context.plan.map}}
@@ -113,7 +114,7 @@ A step that builds a frame names the id of the frame in `done_when`. Do not inve
 {{> plan-step-shape}}
 - `needs` on each step: the numbers (1, 2, ...) of the earlier steps that must be done before this step can be built and tested. Write `[]` when it needs none. Name only earlier steps.
   - The machine builds steps that do not need each other at the same time. Give a step its own files when that does not make the change worse.
-  - Name a need only when the step cannot be built and tested without it. Do not let two steps edit the same file.
+  - Name a need only when the step cannot be built and tested without it. The machine builds steps that edit the same file together, one after the other.
 - `outOfScope[]`: what a reader can expect that this change does not do.
 - `changed`: only when "Why you are planning this again" is not `(none)`. One or two sentences on what you changed from the plan that was found wrong. Say what changed, not what the plan is.
 - `rollback`: a paragraph that a person can follow to undo the change. Include what a revert does not undo.

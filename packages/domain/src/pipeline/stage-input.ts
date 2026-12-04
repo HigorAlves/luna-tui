@@ -444,7 +444,7 @@ export function buildStageInput(opts: {
       ...(task.hints && pack === "triage" && task.hints.labels.length > 0 ? { labels: task.hints.labels } : {}),
       ci: opts.ci ?? null,
       graph: opts.graph ?? null,
-      ...(opts.plan ? { plan: reviewed ?? opts.plan } : {}),
+      ...(opts.plan ? { plan: { ...(reviewed ?? opts.plan), ...(approvedPlan(approvals) ? { approved: true as const } : {}) } } : {}),
       ...(pack === "a11y_audit" ? { a11y: { level: opts.a11yLevel ?? "AA" } } : {}),
       ...(pack === "build_tests" && opts.machineChecks?.length ? { machineChecks: opts.machineChecks.slice(0, 200).map((id) => safe(id).slice(0, 40)) } : {}),
       ...(pack === "e2e" && opts.parityPlan ? { parityPlan: opts.parityPlan } : {}),
