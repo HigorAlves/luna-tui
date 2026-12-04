@@ -65,8 +65,8 @@ A check whose name starts with `ci: ` failed in CI for this ticket. Run it and c
 
 ## Procedure
 {{context.docsOnly}}
-1. Call `mcp__luna__slice_list`.
-   - If the ledger has no slices, make one entry for each slice of the plan, in order: `{"id": 1, "title": "..."}`. Count the ids from 1. Then call `mcp__luna__slice_init` with `{slices: [...]}`.
+1. Call `slice_list`.
+   - If the ledger has no slices, make one entry for each slice of the plan, in order: `{"id": 1, "title": "..."}`. Count the ids from 1. Then call `slice_init` with `{slices: [...]}`.
    - If the prompt has no plan, make one slice for each finding, in order.
    - If the ledger has slices, keep them. Start at the first slice that is not `committed`.
 2. Build each slice with the steps under "Slice steps".
@@ -75,7 +75,7 @@ A check whose name starts with `ci: ` failed in CI for this ticket. Run it and c
 4. Correct each finding under "Findings to fix" at its cause. Add a test for it. Make a new commit: do not amend.
    - A finding of severity `question` is context. Do not change code only because of a question.
    - A finding can name a rule that the text breaks: a word limit, a voice or a style. Then correct each place in the changed files that breaks the rule.
-5. Call `mcp__luna__scope_check` with `{diffSummary, outOfMap}`. Correct what it reports one time, in a new commit.
+5. Call `scope_check` with `{diffSummary, outOfMap}`. Correct what it reports one time, in a new commit.
 6. Read your diff: `git diff {{context.baseCommit}}..HEAD`. If the base is `(none)`, find the first commit of your branch with `git log --oneline`. Write `diffSummary` from the diff. Then answer.
 
 ### Slice steps

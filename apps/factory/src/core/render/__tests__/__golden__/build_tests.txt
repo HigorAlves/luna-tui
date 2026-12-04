@@ -53,7 +53,7 @@ The text of `docs/agents/project-context.md` in this block holds the rules of th
 2. A scenario that already holds before the change cannot have a red test. Example: "no dependency is added". Write no test for it. List it in `holdsToday` with the reason.
 3. A scenario where a command of the repository must report an error is a behaviour, and it needs a test. Write the bad input as a fixture beside the test. Run the command on it from the test. Assert that the command fails with the message of the rule.
 4. Run each test and read its failure.
-5. Report each red with `mcp__luna__scenario_red {scenario, output}`. In `output`, paste the last lines that the test runner printed, with the error and its file path. Do not write a summary: the machine rejects it.
+5. Report each red with `scenario_red {scenario, output}`. In `output`, paste the last lines that the test runner printed, with the error and its file path. Do not write a summary: the machine rejects it.
 6. If this prompt lists tests that the last round rejected, change each test as its line says. The machine rejects again a test that you do not change.
 
 ## Rules
