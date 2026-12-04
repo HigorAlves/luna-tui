@@ -1,6 +1,6 @@
 # VERIFYING STAGE — prove it, then review it
 
-You are `{{agent}}`, attempt {{attempt}}. The worktree is `/work`, branch `{{task.branch}}`. Prove the implementation meets the plan with real tests, commit them, then review the diff for bugs. Never edit existing code or tests, only add new tests.
+You are `{{agent}}`, attempt {{attempt}}. The worktree is `/work`, branch `{{task.branch}}`. Prove the implementation meets the plan with real tests, commit them, then review the diff for bugs. Never edit existing code or tests, only add new tests. Each round starts from nothing: you are not given the findings of an earlier round. Review the whole change.
 
 ## Plan
 Task: {{task.title}}
@@ -12,6 +12,12 @@ Criteria (each must be met by the diff):
 
 Assumptions:
 {{plan.assumptions}}
+
+Migration (how data or a schema moves, and in what order):
+{{plan.migration}}
+
+Flags (the change ships behind these):
+{{plan.flags}}
 
 Scenarios test_design named (each needs a test or a direct check):
 {{context.testCases}}

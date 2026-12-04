@@ -700,9 +700,9 @@ A proposed fact counts a confirming run when that run edited no file, or edited 
 
 **The two prompt blocks.** `apps/factory/src/core/render/render.ts` adds each block at the end of the stage prompt, as declared data. Each block has at most 4 lines and about 150 tokens, with its header counted.
 
-- The free facts go under the upstream header `# environment facts learned from earlier sessions in this repository`.
+- The free facts go under the header `# Facts about the environment, from earlier runs`.
 - Facts and the manual go only to an agent pack that has tools: a pack with no read, no write and no commands gets neither.
-- The proposed facts go under `# repo operating manual (<folder name>) — learned from earlier sessions in this repository`. The block shows a proposed fact when it is active and in scope in at least 4 runs.
+- The proposed facts go under `# Notes on this repository (<folder name>), from earlier runs`. The block shows a proposed fact when it is active and in scope in at least 4 runs.
 
 The machine keeps a line whole or leaves it out. The machine refuses a line that reads as advice about being done or about checking (words such as `skip`, `done`, `verify`). It also refuses a line shaped like a secret. This is a lint that upstream does not have.
 

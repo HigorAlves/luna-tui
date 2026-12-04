@@ -15,6 +15,7 @@ Goal: {{task.goal}}
 
 What coverage found wrong with the last scenarios (a criterion with no scenario, one that names a limit or an error and has no edge or failure scenario, scenarios that do not pin their criterion):
 {{context.plan.coverageNotes}}
+For a criterion with no `edge` or `failure` scenario: add one if the criterion has a limit or an error. If it has none, add nothing. When a scenario does not pin its criterion, find each scenario that would pass if its criterion were not met. Change only those, with `replaces`.
 
 If this lists criteria, an earlier round of scenarios missed them: write scenarios for each. These are the scenarios so far. The machine keeps every one of them: answer only with the scenarios you add or change, never repeat one that stays. To change one, answer its new form with `replaces` set to its id. To remove one that no longer holds, list it in `drops[]` as `{id, reason}`:
 {{context.plan.cases}}
@@ -29,10 +30,11 @@ When the re-plan above says "Only these scenarios may change", it is a narrow ch
 ## The design's frames
 {{context.plan.frames}}
 
-A browser scenario that checks a frame sets `frame_ref` to its id.
+Each frame listed above needs a scenario of layer `e2e` that sets `frame_ref` to the frame id. A frame that no `e2e` scenario cites is not compared with the build.
 
 ## Decisions so far
 {{decisions}}
+The luna tool `decision_get` returns one decision by name.
 
 ## Prior findings
 {{priorFindings}}

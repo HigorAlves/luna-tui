@@ -15,12 +15,14 @@ Goal: {{task.goal}}
 
 What coverage found wrong with the last scenarios (a criterion with no scenario, one that names a limit or an error and has no edge or failure scenario, scenarios that do not pin their criterion):
 {{context.plan.coverageNotes}}
+For a criterion with no `edge` or `failure` scenario: add one if the criterion has a limit or an error. If it has none, add nothing. When a scenario does not pin its criterion, find each scenario that would pass if its criterion were not met. Change only those, with `replaces`.
 
 If this lists criteria, an earlier round of scenarios missed them: write scenarios for each, keeping the ones that already hold. These were the earlier scenarios:
 {{context.plan.cases}}
 
 ## Decisions so far
 {{decisions}}
+The luna tool `decision_get` returns one decision by name.
 
 ## Prior findings
 {{priorFindings}}

@@ -48,4 +48,4 @@ Sentences of 8 to 18 words. Describe what the viewer sees now. Define a term the
 
 ## Fixing
 
-Given fix cards (a time, a scene, an element, the problem, a priority), change only the scenes they name. Keep every other scene's id, text and times.
+Given fix cards (a time, a scene, an element, the problem, a priority), change only the scenes they name. A fix that names no scene applies to the whole film: change the fewest scenes that fix it. Keep every other scene's id, text and times.

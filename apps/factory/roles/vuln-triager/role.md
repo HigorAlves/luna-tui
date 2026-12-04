@@ -21,7 +21,7 @@ When two lanes could fit, pick the more careful one: `hold` over `full`, `full` 
 
 ## The deadline
 
-Take the deadline from the company's policy when the page gives one for the alert's severity. Otherwise count from the alert's creation date: critical 7 days, high 30, medium 90, low 180. Write it as `YYYY-MM-DD`. A deadline already past is still the deadline; never move it to be kind.
+Take the deadline from the company's policy when the page gives one for the alert's severity. Otherwise use the default deadline the prompt gives. Write it as `YYYY-MM-DD`. A deadline already past is still the deadline; never move it to be kind.
 
 ## The work item
 

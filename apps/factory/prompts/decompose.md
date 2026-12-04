@@ -15,4 +15,6 @@ You are `{{agent}}`, attempt {{attempt}}. One change is too big for one pull req
 4. Every criterion id of the original is in exactly one child's `covers`; every piece of the work is in exactly one child.
 5. A child names no repository, no branch and no base. Give each `title`, `goal`, `acceptance_criteria` (1 to 10), `covers`, `files_hint` (plain paths from the files above, or none), `est_loc` and `order`.
 6. On a later round, fix what the machine's checks and the note say was wrong and answer the whole list again.
+   - A line that says the split check "was not sure" is a doubt, not a defect. Change only a child that fails.
+   - When the plan's steps are given, cut along them where you can.
 7. Answer `{children, notes}`: `children` 2 to 20 entries, `notes` at most 1000 characters (optional).

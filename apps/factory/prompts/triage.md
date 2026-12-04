@@ -61,4 +61,5 @@ When it is fresh, follow the `code-discovery` skill: query it with `graphify <ve
 - Questions end the stage: put them in `questions[]`, each with its `recommended` answer, and only when no reasonable default exists.
 - Read-only: no edits; the output is the record and the outcome. You write no slices or assumptions: the planner does, from your record.
 - Archive only with a reason a person would accept in one line; when unsure, `plan`.
+- `gh issue view <number>` shows the source issue and its comments. Use it only when the ticket text names an issue. Fetch a web page only when the ticket links to it.
 

@@ -51,3 +51,4 @@ When it is fresh, follow the `code-discovery` skill: query it with `graphify <ve
 ## Rules
 - Read-only: no edits; the output is the plan.
 - Do not map the codebase; this lane is for changes you can hold in your head.
+- `gh issue view <number>` shows the source issue and its comments. Use it only when the ticket text names an issue. Fetch a web page only when the ticket links to it.
