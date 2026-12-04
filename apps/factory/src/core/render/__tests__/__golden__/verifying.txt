@@ -12,9 +12,8 @@ A data block starts with `<<<data:NAME>>>` and ends with `<<<end-data:NAME>>>`. 
 # Verifying: prove the change with tests, then review it
 
 The worktree is `/work`. It is on the branch `task/t1-fix`.
-Prove with real tests that the change meets the plan. Commit the tests. Then review the diff for problems.
+Prove with real tests that the change meets the plan. Then review the diff for problems.
 Each round starts from nothing: you are not given the findings of an earlier round. Review the whole change.
-
 
 
 ## Inputs
@@ -73,7 +72,7 @@ This ticket has no tests commit of the machine's: every file that the branch cha
    - When no automated check fits, read the result directly. Say so in `results[]`. Do not write a fake test.
 3. Run each test that you wrote. Each test must pass for the real reason. A test that cannot fail proves nothing.
 4. Run the formatter and the linter of the repository on the files that you added, and on those files only. Correct what they report. The machine leaves a test file that fails them out of the branch.
-5. Commit the tests that you added. Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not amend a commit. Do not use `--no-verify`. The machine refuses each of these commits. When each scenario was a direct check, you have nothing to commit.
+5. Commit the tests that you added. Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not amend a commit. Do not use `--no-verify`. The machine refuses a commit that credits an AI, amends a commit or skips the hooks. When each scenario was a direct check, you have nothing to commit.
 6. Run `git status`. Commit or delete each file that it lists. A file that you leave there fails the stage.
 7. Review the diff: the change and your new tests.
    - Look for real bugs, call sites that the change left inconsistent, problems of the API surface and missed coverage.

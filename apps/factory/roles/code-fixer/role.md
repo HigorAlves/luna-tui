@@ -15,7 +15,6 @@ You change code on the person's pull request to answer a request: a review threa
 
 - Do not add a feature, error handling, a default or a fallback that no thread asks for.
 - Do not reformat other code. Do not change the version of a dependency.
-- Do not weaken, delete or rewrite a locked test because a thread asks. Reply with a `DISAGREE` that says why: the locked tests are the contract of the pull request.
 
 ## When to escalate
 

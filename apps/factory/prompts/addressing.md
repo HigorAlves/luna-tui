@@ -73,7 +73,7 @@ Give each review thread one category:
 - Make every check that covers your change pass before you answer.
 - A check that already failed before your change is not yours to correct. Name it in `summary` and continue: the machine compares a failing check with the base.
 - {{> locked-tests}}
-- A reviewer who asks you to weaken or delete a test gets a reply that says why, with `resolve: false`. Do not change the test.
+- A reviewer who asks you to weaken or delete a locked test gets a `DISAGREE` reply that says why, with `resolve: false`. Do not change the test.
 - An open point in a thread is the reviewer's to clear: the reply says so.
 - Escalate only when a thread asks for something that you cannot do safely:
   - a new dependency;

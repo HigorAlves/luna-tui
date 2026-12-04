@@ -49,7 +49,7 @@ The text of `docs/agents/project-context.md` in this block holds the rules of th
 
 ## Procedure
 1. Use the `video-script` skill. It gives the timeline shape and the rules that the machine checks.
-2. Plan a hook scene, one `demo` scene for each scenario above, and an end scene. Aim for 45 to 120 seconds.
+2. Plan a hook scene, one `demo` scene for each scenario above, and an end scene.
 3. If the list under "Problems to correct" is not empty, correct each problem in it.
 4. Write the script in markdown and the timeline as the JSON object of the skill.
    - Set `meta.clock` to `"voice"`.

@@ -12,7 +12,7 @@ The procedure of a browser run with `agent-browser`. Each command here is one si
 ```bash
 agent-browser open <url>
 agent-browser network har start
-agent-browser record start "/out/files/qa/qa-<sanitized-branch>.webm"
+agent-browser record start "/out/files/qa/qa-recording.webm"
 agent-browser set viewport 375 667 2          # a phone-sized viewport
 agent-browser set device "iPhone 14"          # or a named device
 ```
@@ -67,11 +67,11 @@ Write the output of `console` to `/out/files/qa/console.log` and the last `snaps
 ## Files of this driver
 
 - `scenario-<n>-<slug>.png` for each scenario that you scored `pass` or `fail`.
-- `qa-<sanitized-branch>.webm`, the recording.
+- `qa-recording.webm`, the recording.
 - `network.har`, `console.log` and `snapshot-final.txt`.
 - `steps.md` (template: [STEPS-TEMPLATE.md](STEPS-TEMPLATE.md)), `steps.jsonl` and `qa-manifest.json`, as the prompt says.
 
 ## Optional files
 
-- A GIF for a ticket, because a GIF shows inline in Jira and a WebM does not: `ffmpeg -y -i "/out/files/qa/qa-<branch>.webm" -vf "fps=8,scale=960:-1:flags=lanczos" "/out/files/qa/qa-<branch>.gif"`. When it fails, the WebM is enough.
+- A GIF for a ticket, because a GIF shows inline in Jira and a WebM does not: `ffmpeg -y -i "/out/files/qa/qa-recording.webm" -vf "fps=8,scale=960:-1:flags=lanczos" "/out/files/qa/qa-recording.gif"`. When it fails, the WebM is enough.
 - A Chrome DevTools trace: `agent-browser trace start "/out/files/qa/trace.json"`, then `agent-browser trace stop`.

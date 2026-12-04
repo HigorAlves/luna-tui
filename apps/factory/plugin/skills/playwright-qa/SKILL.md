@@ -24,13 +24,12 @@ const proxy = process.env.HTTPS_PROXY;
 const bypass = (process.env.NO_PROXY ?? "").split(",").map((n) => n.trim()).filter(Boolean).join(",");
 const browser = await chromium.launch({ executablePath: "/usr/local/bin/chromium-qa", ...(proxy ? { proxy: { server: proxy, ...(bypass ? { bypass } : {}) } } : {}) });
 const context = await browser.newContext({ baseURL: "<base URL>", recordVideo: { dir: "/out/files/qa/pw/video" }, recordHar: { path: "/out/files/qa/network.har" } });
-await context.tracing.start({ screenshots: true, snapshots: true });
 ```
 
 - Write one async function for each approved scenario, in the order of the prompt. Give it the scenario title, copied without a change.
 - Give each scenario its own page. Write its console messages to `/out/files/qa/console-<n>.log`.
 - Take `/out/files/qa/scenario-<n>-<slug>.png` at the moment the scenario shows its result.
-- Stop the trace of each scenario into `/out/files/qa/trace-<n>.zip`.
+- Start a trace when each scenario starts: `await context.tracing.start({ screenshots: true, snapshots: true })`. Stop it when the scenario ends: `await context.tracing.stop({ path: "/out/files/qa/trace-<n>.zip" })`.
 - Catch the failure of each scenario: write the error and go on to the next one.
 - For a login, read the credential from `process.env.<VARIABLE>`, as the prompt says.
 - At the end, close the context and the browser, so the videos and the HAR are written.
@@ -43,17 +42,17 @@ When the app is wrong and not the script, the scenario is `fail`. Write what hap
 
 ## 3. The recording
 
-Join the scenario videos, in the order of the scenarios, into `/out/files/qa/qa-<branch>.webm`. Write the list of videos with the Write tool to `/out/files/qa/pw/list.txt`. Then run `ffmpeg -f concat -safe 0 -i /out/files/qa/pw/list.txt -c copy /out/files/qa/qa-<branch>.webm`.
+Join the scenario videos, in the order of the scenarios, into `/out/files/qa/qa-recording.webm`. Write the list of videos with the Write tool to `/out/files/qa/pw/list.txt`. Then run `ffmpeg -f concat -safe 0 -i /out/files/qa/pw/list.txt -c copy /out/files/qa/qa-recording.webm`.
 
 The `start` of each chapter is the sum of the lengths of the videos before it.
 
 ## 4. Files of this driver
 
-- `qa-<branch>.webm`, the joined recording.
+- `qa-recording.webm`, the joined recording.
 - For each scenario: `scenario-<n>-<slug>.png`, `trace-<n>.zip` and `console-<n>.log`.
 - `network.har`.
 - `steps.md` with one `### Scenario <n> — <title>` section for each scenario, `steps.jsonl` and `qa-manifest.json`, as the prompt says.
-- In a manifest row, `evidence[]` holds the file names `qa-<branch>.webm` and `trace-<n>.zip`. The chapter's `start` gives the time.
+- In a manifest row, `evidence[]` holds the file names `qa-recording.webm` and `trace-<n>.zip`. The chapter's `start` gives the time.
 
 ## 5. Fallback
 

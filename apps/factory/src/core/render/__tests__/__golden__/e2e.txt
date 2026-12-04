@@ -59,7 +59,7 @@ The text of `docs/agents/project-context.md` in this block holds the rules of th
 5. Record a video of the run.
 6. Take the design captures, if "Design captures" lists commands. Take each one at the moment its scenario shows that state.
    - Run the command as written in an `agent-browser` session.
-   - In a Playwright script, call `capture` from `/usr/local/lib/qa-capture.mjs`: `await capture(page, { scenario, viewport, state, width, height })`.
+   - In a Playwright script, call `capture` from `/usr/local/lib/qa-capture.mjs`: `await capture(page, { scenario, viewport, state, width, height }, { dir: "/out/files/qa/parity" })`.
    - Capture only after the page has settled. The first capture right after `open` stalls for about ten seconds. Load the page, wait for it to render, then capture.
    - The tool sets the viewport, takes the screenshot and records the computed styles. Do not write under `/out/files/qa/parity/` yourself.
    - When you cannot reach a state, skip it and name it in `summary`. A capture is evidence for the design review. It is not the result of a scenario.

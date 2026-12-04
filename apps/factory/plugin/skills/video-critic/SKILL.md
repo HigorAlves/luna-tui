@@ -29,7 +29,3 @@ The prompt lists the contact sheets. The beats sheet has a frame 0.3 s after eac
 - `continuity`: one scene leads to the next.
 - `truth`: the film shows nothing that the browser run did not do.
 - `sync`: the voice matches the picture.
-
-## Message
-
-`message`: in two or three sentences, what stopped the film and what you could not see. No person reads it at the gate.

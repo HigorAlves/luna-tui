@@ -13,28 +13,15 @@ From `writing-plans`. Read when you write the steps: what each field of a step m
 
 ## What a step gives the engineer
 
-The engineer builds each step with a test first. Each `done_when` line must let the engineer write these actions without a guess:
+The engineer builds each step with a test first. Name the files of the step so that the engineer does not guess:
 
-````markdown
+```markdown
 ### Step N: [Component name]
 
 Files:
 - Create: `exact/path/to/file.py`
 - Modify: `exact/path/to/existing.py` (the `function()` block)
 - Test: `tests/exact/path/to/test.py`
-
-1. Write the failing test for the first done_when line
-
-```python
-def test_specific_behavior():
-    result = function(input)
-    assert result == expected
 ```
 
-2. Run it and see it fail: `pytest tests/path/test.py::test_name -v`, expected: FAIL with "function not defined"
-3. Write the smallest code that passes
-4. Run it and see it pass: the same command, expected: PASS
-5. Commit
-````
-
-A `done_when` line must give actions 1 and 2: a test to write, a command to run and an expected output. If it does not, no test can fail it yet. Write it again.
+Each `done_when` line names a test to write, a command to run and the expected output, for example `pytest tests/path/test.py::test_name -v` fails with "function not defined". If a line does not, no test can fail it yet. Write it again.

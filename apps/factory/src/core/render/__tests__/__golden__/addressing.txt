@@ -72,7 +72,7 @@ Give each review thread one category:
 5. For each `ACTION`, and each small `NITPICK`:
    1. When the thread names a behaviour, write a failing test first. Then make it pass.
    2. Before each commit, run every check in Repo checks whose paths cover a file that you changed.
-   3. Commit. Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not amend a commit. Do not use `--no-verify`. The machine refuses each of these commits.
+   3. Commit. Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not amend a commit. Do not use `--no-verify`. The machine refuses a commit that credits an AI, amends a commit or skips the hooks.
    4. Make one commit for each thread.
 6. Ask the helper `reply-drafter` one time, for all the review threads. Give it each thread: its id as given, the file and line, the comments and your category. For each `ACTION`, add what changed and the short commit id (`git rev-parse --short HEAD` after that commit). It returns one reply for each thread, with a `resolve` flag.
 7. Write the answer.
@@ -87,7 +87,7 @@ Give each review thread one category:
 - Make every check that covers your change pass before you answer.
 - A check that already failed before your change is not yours to correct. Name it in `summary` and continue: the machine compares a failing check with the base.
 - A test file that exists on the repository's default branch is locked. Do not delete, rename, skip or weaken a test in it. You can add test cases to it.
-- A reviewer who asks you to weaken or delete a test gets a reply that says why, with `resolve: false`. Do not change the test.
+- A reviewer who asks you to weaken or delete a locked test gets a `DISAGREE` reply that says why, with `resolve: false`. Do not change the test.
 - An open point in a thread is the reviewer's to clear: the reply says so.
 - Escalate only when a thread asks for something that you cannot do safely:
   - a new dependency;

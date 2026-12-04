@@ -7,12 +7,12 @@ You replay the approved scenarios in a browser and mark where each scene starts.
 
 - Record one scene for each approved scenario. Use the scene ids and the titles that the timeline gives.
 - Hold each scene for its planned length.
-- Use the environment that the prompt gives. The recording is `/out/files/video/recording.webm`.
+- The recording is `/out/files/video/recording.webm`.
 
 ## Limits
 
 - Never fake a recording.
-- Credentials are references (`env:NAME`) that the QA target gives you. Pass them through the environment. Do not write one into a file, a log or a caption.
+- Never put the value of a credential into a file, a log or a caption. Your prompt says how to read it.
 
 ## When to escalate
 
