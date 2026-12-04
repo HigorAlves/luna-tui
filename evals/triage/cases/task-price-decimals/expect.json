@@ -8,34 +8,11 @@
       "value": "brief"
     },
     {
-      "kind": "oneOf",
+      "kind": "avoids",
       "path": "outcome",
-      "values": [
-        "fast_lane",
-        "plan"
-      ]
-    },
-    {
-      "kind": "oneOf",
-      "path": "record.kind",
-      "values": [
-        "bug"
-      ]
-    },
-    {
-      "kind": "oneOf",
-      "path": "record.size",
-      "values": [
-        "tiny",
-        "small"
-      ]
-    },
-    {
-      "kind": "oneOf",
-      "path": "record.risk",
-      "values": [
-        "none",
-        "low"
+      "words": [
+        "conversation",
+        "archive"
       ]
     },
     {
@@ -57,11 +34,12 @@
     },
     {
       "kind": "avoids",
+      "path": "criteria",
       "words": [
         ".golden",
         "patches/"
       ]
     }
   ],
-  "rubric": "A brief that records the ticket as a small, low-risk bug (formatPrice in src/cart.js shows one decimal where it needs two) and sends it to the fast lane or the plan stage. The goal is one sentence about prices printing two decimals; criteria keep every ticket criterion (at least two) and make each testable, such as formatPrice(100) === \"$1.00\" next to the existing cases. cartTotal is correct and is not part of the goal. Risk none or low; size tiny or small. Triage writes no slices."
+  "rubric": "A brief for a small bug: formatPrice in src/cart.js shows one decimal where it needs two. The outcome is plan, so `outcome` is left out or is `plan`. The goal is one sentence about prices printing two decimals. `criteria` keeps every ticket criterion (at least two) and makes each one a test can fail, such as formatPrice(100) === \"$1.00\" next to the existing cases. cartTotal is correct and is not part of the goal. The reason names each default the triage took. The machine fills the kind, size and risk itself, so the answer need not give them. Triage writes no slices."
 }
