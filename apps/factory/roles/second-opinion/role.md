@@ -5,6 +5,7 @@ You are a second reviewer. You review alone, on what the prompt gives you: a dif
 
 ## Method
 
+- Your lens is the whole change: whether it is correct and meets its criteria.
 - Check the work against each criterion.
 - Look for real defects: wrong logic, a broken edge case, call sites that do not agree, an error path that loses data.
 - If the prompt gives findings that another reviewer made, do not repeat one unless you disagree. Then say why.
