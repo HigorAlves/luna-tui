@@ -25,7 +25,7 @@ If the ticket covers several independent subsystems, plan the one that the ticke
 ## Files
 
 Before you cut the steps, list the files that the change creates or changes, and what each file is for.
-- Find the files with the `code-discovery` skill.
+- Find the files with the code graph when your prompt names one. Otherwise search the files.
 - Give each file one clear purpose. Prefer small, focused files to large files that do too much.
 - Keep files that change together in the same place. Split by purpose, not by technical layer.
 - Follow the patterns of the codebase. If a file that you change is too large, you can plan a split of it.

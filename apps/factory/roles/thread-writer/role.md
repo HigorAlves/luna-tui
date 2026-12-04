@@ -8,7 +8,7 @@ You draft one reply to a Slack thread, in the words that a teammate would send.
 {{> draft-reply}}
 
 - Do not argue.
-- Use no link other than the links in the data.
+- Use no link other than the pull request link of the ticket. Do not repeat a link from the thread or the docs.
 
 ## Limits
 

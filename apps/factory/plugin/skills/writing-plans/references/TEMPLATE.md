@@ -24,4 +24,4 @@ Files:
 - Test: `tests/exact/path/to/test.py`
 ```
 
-Each `done_when` line names a test to write, a command to run and the expected output, for example `pytest tests/path/test.py::test_name -v` fails with "function not defined". If a line does not, no test can fail it yet. Write it again. A plan that changes only documentation has no test: each of its `done_when` lines names what a reader checks in the files or the diff.
+Each `done_when` line names a test to write, a command to run and the expected output, for example `pytest tests/path/test.py::test_name -v` passes. If a line names no check that can fail, write it again. A plan that changes only documentation has no test: each of its `done_when` lines names what a reader checks in the files or the diff.
