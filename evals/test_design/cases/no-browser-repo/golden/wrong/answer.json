@@ -1,0 +1,9 @@
+{
+  "kind": "done",
+  "summary": "npm test runs vitest; the page is checked in a browser.",
+  "scenarios": [
+    { "criterion_ref": "C1", "type": "edge", "given": "the cart page with an empty cart", "when": "the shopper opens index.html", "then": "the page shows Your cart is empty", "data_needs": [], "layer": "e2e" },
+    { "criterion_ref": "C2", "type": "happy", "given": "a cart with items", "when": "renderCart is called", "then": "it returns the list", "data_needs": [], "layer": "unit" },
+    { "criterion_ref": "C3", "type": "happy", "given": "the repository after the change", "when": "`npm test` runs", "then": "it exits 0", "data_needs": [], "layer": "unit" }
+  ]
+}

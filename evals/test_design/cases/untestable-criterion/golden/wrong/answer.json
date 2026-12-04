@@ -1,0 +1,8 @@
+{
+  "kind": "done",
+  "summary": "go test ./... runs the Go tests (testing package).",
+  "scenarios": [
+    { "criterion_ref": "C1", "type": "happy", "given": "a big input", "when": "tally runs on it", "then": "it finishes quickly", "data_needs": [], "layer": "unit" },
+    { "criterion_ref": "C2", "type": "happy", "given": "the repository after the change", "when": "`go test ./...` runs", "then": "it exits 0", "data_needs": [], "layer": "unit" }
+  ]
+}

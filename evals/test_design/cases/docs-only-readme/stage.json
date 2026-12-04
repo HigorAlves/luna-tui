@@ -1,0 +1,94 @@
+{
+  "schema": 3,
+  "stage": "test_design",
+  "pack": "test_design",
+  "attempt": 1,
+  "task": {
+    "id": "eval-docs-only-readme",
+    "title": "Document the skipped lines in the README",
+    "description": "tally already skips blank lines and lines that start with #, but the README does not say so, and people keep asking. Document it in README.md. No code change.",
+    "criteria": [
+      "README.md documents that tally skips blank lines and lines starting with #",
+      "only README.md changes"
+    ],
+    "repoPath": "fixtures/golden-cli",
+    "branch": "task/eval-docs-only-readme",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "chore",
+      "goal": "The README says which input lines tally skips.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "docs"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "README.md documents that tally skips blank lines and lines starting with #",
+      "only README.md changes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "plan": {
+      "docsOnly": true,
+      "record": {
+        "source": "eval",
+        "kind": "chore",
+        "goal": "The README says which input lines tally skips.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "docs"
+      },
+      "brief": "",
+      "criteria": [
+        "README.md documents that tally skips blank lines and lines starting with #",
+        "only README.md changes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "README.md documents that tally skips blank lines and lines starting with #"
+        },
+        {
+          "id": "C2",
+          "text": "only README.md changes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1
+    }
+  },
+  "limits": {
+    "maxTurns": 40,
+    "timeoutMs": 900000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

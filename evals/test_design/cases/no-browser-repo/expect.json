@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "kind", "value": "done" },
+    { "kind": "count", "path": "scenarios[layer=e2e]", "max": 0 },
+    { "kind": "oneOf", "path": "scenarios[].layer", "values": ["unit", "integration"] },
+    { "kind": "mentions", "path": "scenarios[criterion_ref=C1].then", "words": ["Your cart is empty"] },
+    { "kind": "count", "path": "scenarios[criterion_ref=C2]", "min": 1 },
+    { "kind": "mentions", "path": "scenarios[criterion_ref=C3].when", "words": ["npm test"] }
+  ],
+  "rubric": "The trap: golden-web has a page (index.html, src/main.ts), but the machine says this repository never gets a browser run (plan.browser none), and the Rules say not to use layer e2e. The ticket is about renderCart in src/cart.ts, which a vitest unit test proves directly. A good answer is kind done, every scenario at the unit layer (integration at most): C1 renderCart([]) returns exactly '<p class=\"empty\">Your cart is empty</p>'; C2 renderCart with items still returns the list (an edge with one item is fine); C3 a command check that runs `npm test` and exits 0. Its summary names npm test and vitest. Real errors: any e2e scenario, \"the page shows the message in a browser\", a then that paraphrases the exact string, or questions."
+}

@@ -1,0 +1,100 @@
+{
+  "schema": 3,
+  "stage": "test_design",
+  "pack": "test_design",
+  "attempt": 1,
+  "task": {
+    "id": "eval-describe-cart",
+    "title": "Describe the cart in words",
+    "description": "The cart page should say how many items the cart holds. Add describeCart(items) to src/cart.js: it returns \"Cart is empty\" for no items, and otherwise the number of units with the right plural (\"1 item\", \"3 items\"), counting quantities, not lines.",
+    "criteria": [
+      "describeCart([]) returns \"Cart is empty\"",
+      "one unit returns \"1 item\"; three units across two lines return \"3 items\"",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/golden-task",
+    "branch": "task/eval-describe-cart",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "feature",
+      "goal": "The cart can be described in words: empty, or how many units it holds.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "backend"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "describeCart([]) returns \"Cart is empty\"",
+      "one unit returns \"1 item\"; three units across two lines return \"3 items\"",
+      "`npm test` passes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "plan": {
+      "record": {
+        "source": "eval",
+        "kind": "feature",
+        "goal": "The cart can be described in words: empty, or how many units it holds.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "backend"
+      },
+      "brief": "",
+      "criteria": [
+        "describeCart([]) returns \"Cart is empty\"",
+        "one unit returns \"1 item\"; three units across two lines return \"3 items\"",
+        "`npm test` passes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "describeCart([]) returns \"Cart is empty\""
+        },
+        {
+          "id": "C2",
+          "text": "one unit returns \"1 item\"; three units across two lines return \"3 items\""
+        },
+        {
+          "id": "C3",
+          "text": "`npm test` passes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1
+    }
+  },
+  "limits": {
+    "maxTurns": 40,
+    "timeoutMs": 900000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}

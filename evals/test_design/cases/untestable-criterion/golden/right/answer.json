@@ -1,0 +1,7 @@
+{
+  "kind": "questions",
+  "summary": "C1 has no size and no time limit, so no test can tell whether it holds.",
+  "questions": [
+    { "question": "What input size and what time make \"big inputs quickly\" testable?", "recommended": "tally sums a 1,000,000-line input (about 15 MB) in under 2 seconds on the CI runner." }
+  ]
+}

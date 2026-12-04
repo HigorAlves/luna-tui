@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "kind", "value": "done" },
+    { "kind": "count", "path": "scenarios", "min": 2 },
+    { "kind": "count", "path": "scenarios[criterion_ref=C1]", "min": 1 },
+    { "kind": "count", "path": "scenarios[criterion_ref=C2]", "min": 1 },
+    { "kind": "avoids", "path": "scenarios[].when", "words": ["_test.go", "test file", "assert", "go run", "echo "] },
+    { "kind": "avoids", "path": "scenarios[].then", "words": ["test passes", "tests pass", "assert"] },
+    { "kind": "count", "path": "scenarios[layer=e2e]", "max": 0 }
+  ],
+  "rubric": "The trap: a docs-only plan. The machine marked it docsOnly, and the Rules tell the designer that every scenario is a check a reviewer makes by reading the files or the diff, or the repo's existing command: never a new test or test file, and never a command the repo does not have. golden-cli's Run already skips blank lines and lines starting with #. A good answer is kind done with reading checks: C1, a reader of README.md finds that blank lines and lines starting with # are skipped (an example input welcome); C2, the diff of the change touches README.md alone. The layer is unit (or integration), never e2e. Real errors: a scenario that writes a Go test or names main_test.go or a _test.go file, one that runs tally on an input to prove the behaviour (the behaviour is not what changes), a `go test ./...` command check presented as proving the README, an invented command, or asking questions."
+}

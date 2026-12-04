@@ -1,0 +1,101 @@
+{
+  "schema": 3,
+  "stage": "test_design",
+  "pack": "test_design",
+  "attempt": 1,
+  "task": {
+    "id": "eval-no-browser-repo",
+    "title": "Show a message for an empty cart",
+    "description": "An empty cart renders an empty list. Make renderCart in src/cart.ts return a paragraph that says the cart is empty, so the page tells the shopper what is going on.",
+    "criteria": [
+      "renderCart([]) returns the string '<p class=\"empty\">Your cart is empty</p>'",
+      "renderCart with items still returns the list",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/golden-web",
+    "branch": "task/eval-no-browser-repo",
+    "source": null,
+    "record": {
+      "source": "eval",
+      "kind": "feature",
+      "goal": "An empty cart tells the shopper it is empty.",
+      "size": "small",
+      "urgency": "normal",
+      "risk": "low",
+      "signals": {},
+      "qa": [],
+      "decision": "plan",
+      "reason": "the ticket asks for a change",
+      "at": "2026-11-16T00:00:00.000Z",
+      "model": "eval",
+      "typeOfWork": "frontend"
+    }
+  },
+  "plan": {
+    "brief": "",
+    "criteria": [
+      "renderCart([]) returns the string '<p class=\"empty\">Your cart is empty</p>'",
+      "renderCart with items still returns the list",
+      "`npm test` passes"
+    ],
+    "assumptions": []
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [],
+    "baseCommit": null,
+    "ci": null,
+    "graph": null,
+    "plan": {
+      "browser": "none",
+      "record": {
+        "source": "eval",
+        "kind": "feature",
+        "goal": "An empty cart tells the shopper it is empty.",
+        "size": "small",
+        "urgency": "normal",
+        "risk": "low",
+        "signals": {},
+        "qa": [],
+        "decision": "plan",
+        "reason": "the ticket asks for a change",
+        "at": "2026-11-16T00:00:00.000Z",
+        "model": "eval",
+        "typeOfWork": "frontend"
+      },
+      "brief": "",
+      "criteria": [
+        "renderCart([]) returns the string '<p class=\"empty\">Your cart is empty</p>'",
+        "renderCart with items still returns the list",
+        "`npm test` passes"
+      ],
+      "criteria_ids": [
+        {
+          "id": "C1",
+          "text": "renderCart([]) returns the string '<p class=\"empty\">Your cart is empty</p>'"
+        },
+        {
+          "id": "C2",
+          "text": "renderCart with items still returns the list"
+        },
+        {
+          "id": "C3",
+          "text": "`npm test` passes"
+        }
+      ],
+      "assumptions": [],
+      "slices": [],
+      "round": 1
+    }
+  },
+  "limits": {
+    "maxTurns": 40,
+    "timeoutMs": 900000
+  },
+  "env": {
+    "LUNA_FACTORY": "1"
+  }
+}
