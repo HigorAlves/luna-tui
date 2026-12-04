@@ -1,0 +1,1 @@
+Put each comment on a line that the diff changes. For a line of the new file, set `side` to `RIGHT`. For a removed line, set `side` to `LEFT`. GitHub refuses the full review when one comment is on a line that the diff does not change.

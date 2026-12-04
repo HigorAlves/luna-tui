@@ -9,7 +9,7 @@
 // final: later requests get it at once. The parent's stream gets a `child` event as each starts and as it ends,
 // and the parent's usage the children's cost (`withChildren`).
 import { type AgentPack, type AgentRole, type EngineId, HELPER_LIMITS, type Helper, type HelperRun, type Pack, type ResolvedEngine, type RunEvent, type RuntimeId, type StageInput, credentialOwner, helperPack, helperTurns, helpersOn, resolveEngine, STAGE_FILE } from "@hardness/contracts";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -19,6 +19,7 @@ import { runInfo } from "./fingerprint.ts";
 import { lunaHandlers } from "../tools/luna-tools.ts";
 import { EMPTY_RUN, type RunOutcome, finish, settle } from "./output.ts";
 import { readRole } from "./roles.ts";
+import { readTemplate } from "../render/fragments.ts";
 import { type RunContext, type Runtime, deadlineMs } from "./runtime.ts";
 import { transcript } from "../events/transcript.ts";
 
@@ -211,7 +212,7 @@ export function prepareChild(o: ChildOptions, helper: Helper, message: string, n
   const limits = childLimits(o, childTurns);
   if ("error" in limits) return limits;
   const pack = helperPack(o.pack, helper);
-  const template = readFileSync(join(o.paths.factoryRoot, "prompts", pack.template), "utf8");
+  const template = readTemplate(o.paths.factoryRoot, pack.template);
   const prompt = template.replaceAll("{{agent}}", helper.role).replaceAll("{{parent}}", o.pack.id).replaceAll("{{turns}}", String(limits.maxTurns)).replaceAll("{{message}}", () => message);
   return { pack, engine: resolveEngine(helper.engine), out: join(o.paths.out, "children", String(n)), template, prompt, limits };
 }

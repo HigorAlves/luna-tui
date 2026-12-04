@@ -1,0 +1,4 @@
+- `P0`: production is down, a person cannot work until the person answers, or a decision is necessary today.
+- `P1`: a question waits for the person, a review is requested, or a deadline is less than 48 hours away.
+- `P2`: the item is for the person's information, or the request is not urgent.
+- `P3`: the item is social or automatic, or a different person answered it.

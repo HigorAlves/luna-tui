@@ -1,0 +1,1 @@
+Use a credential only with the command `qa-fill <selector> <VARIABLE>`. `<VARIABLE>` is the name after `env:` on the target line. `qa-fill` reads the value from the environment and fills the field. Do not type the value. Do not read, print or write the value.

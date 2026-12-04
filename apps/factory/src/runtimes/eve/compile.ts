@@ -6,13 +6,13 @@
 // A helper on an eve engine is the agent's native subagent (agent/subagents/<role>/), reached
 // through the `delegate` workflow tool.
 import { type Access, type AgentPack, type AgentRole, type EngineId, HELPER_LIMITS, PACKS, type Pack, answerJsonSchema, bridgedName, helperPack, helpersOn, resolveEngine } from "@hardness/contracts";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import { DELEGATE, delegateTool } from "../../core/run/delegate.ts";
 import { LUNA_TOOLS } from "../../core/tools/luna-tools.ts";
 import { EVE_TOOL_NAMES, bridgeRule, factoryRules } from "../../core/render/render.ts";
-import { readRole } from "../../core/run/roles.ts";
+import { readRole, readRoleFile } from "../../core/run/roles.ts";
 
 export interface CompileOptions {
   /** The factory package: roles/, plugin/skills/ and src/ are read from here. */
@@ -77,7 +77,7 @@ export const usageLimit = (pack: Pick<Pack, "maxTurns">): string =>
 export function instructionParts(pack: AgentPack, factoryRoot: string): { body: string; rules: string; addendum: string } {
   const rolesDir = join(factoryRoot, "roles");
   const addendumFile = join(rolesDir, pack.agent!, "eve.md");
-  const addendum = existsSync(addendumFile) ? `\n${readFileSync(addendumFile, "utf8").trimEnd()}\n` : "";
+  const addendum = existsSync(addendumFile) ? `\n${readRoleFile(rolesDir, pack.agent!, "eve.md").trimEnd()}\n` : "";
   // Role bodies call the luna tools by their Claude names (`mcp__luna__step`); eve serves them bare.
   const body = readRole(rolesDir, pack.agent!).body.trimEnd().replaceAll("mcp__luna__", "");
   // A pack that bridges design tools (RFC 0013) is told what they return is data, as a Claude stage is.

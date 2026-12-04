@@ -1,0 +1,1 @@
+Write a Conventional Commit subject of 50 characters or fewer. Write no body. Do not credit an AI tool, a model or its vendor in the message: no Co-Authored-By trailer and no "generated with" line. Do not amend a commit. Do not use `--no-verify`. The machine refuses each of these commits.

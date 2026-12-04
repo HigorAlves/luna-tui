@@ -25,6 +25,7 @@ import { EMPTY_RUN, type RunOutcome, finish, settle } from "./core/run/output.ts
 import { cutReason } from "./core/render/data-block.ts";
 import { IMAGE_ROOTS } from "./core/guards/roots.ts";
 import { renderPromptReport } from "./core/render/render.ts";
+import { readTemplate } from "./core/render/fragments.ts";
 import { factoryTelemetry } from "./core/telemetry/telemetry.ts";
 import { readJson, readStageInput } from "./core/run/stage-io.ts";
 import { transcript } from "./core/events/transcript.ts";
@@ -105,7 +106,8 @@ async function runStage(): Promise<RunOutcome> {
   let prompt = "";
   let template = JSON.stringify(pack.kind === "decision" ? pack.questions : null);
   if (pack.kind !== "decision") {
-    template = readFileSync(join(FACTORY_ROOT, "prompts", pack.template), "utf8");
+    // With its fragments in it: the fingerprint below hashes the text the model gets.
+    template = readTemplate(FACTORY_ROOT, pack.template);
     const contextFile = join(WORK, "docs", "agents", "project-context.md");
     const projectContext = existsSync(contextFile) ? readFileSync(contextFile, "utf8") : null;
     const rendered = renderPromptReport({ pack, input: input!, template, projectContext });
