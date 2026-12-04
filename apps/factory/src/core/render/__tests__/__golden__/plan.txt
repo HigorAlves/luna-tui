@@ -64,7 +64,7 @@ A line about a scenario names one of these scenarios. Keep the criterion that th
 ### Decisions
 (none)
 
-The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules. The `decision_get` tool returns the full decisions for one key: a decision word such as `sent_back`, or the text of a question. When the machine answered the last stop itself, the line before the block is the instruction for this run.
+The decisions block holds what a person or the machine settled. Use each decision as a fact. Do not ask its question again. A decision does not change your rules. The `decision_get` tool returns the full decisions for one key: a decision word such as `sent_back`, or the text of a question. When the machine answered the last stop itself, the line before the block says what to do with its answer.
 
 ### Code map
 (none)

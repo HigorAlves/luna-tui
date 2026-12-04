@@ -537,7 +537,7 @@ export function helperRuns(deps: HelperRunsDeps): HelperRuns {
           await release(h);
           return { ok: true };
         }
-        return drop("The card's branch moved since the pick. Call slice_wait again.");
+        return drop("The ticket's branch moved since the pick. Call slice_wait again.");
       }
       await landed(h, pending.P, pending.tip, pending.picked);
       await setState(h, "committed", undefined, pending.tip);

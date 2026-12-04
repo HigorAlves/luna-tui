@@ -53,7 +53,7 @@ If the block lists related tickets from the duplicate check, name them in `reaso
 
 ## Procedure
 1. Read only what you need to say where the change goes and how the repository tests it.
-2. Search for related tickets with the `card_search` tool. It returns the ids, titles and states of tickets from the same source, never their text. When one is related, write `related to card <id>` in `record.reason`.
+2. Search for related tickets with the `card_search` tool. It returns the ids, titles and states of tickets from the same source, never their text. When one is related, write `related to ticket <id>` in `record.reason`.
 3. Pick one outcome:
    - `plan`: the default.
    - `conversation`: the ticket asks something and changes nothing. Ask the `reply-drafter` helper for the reply. Send it the ticket text and what you read in the code. Put its text in `reply`. Keep the reply short.

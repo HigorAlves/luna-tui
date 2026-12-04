@@ -49,7 +49,7 @@ export const LUNA_TOOLS = {
   },
   card_search: {
     description:
-      "Search the titles of this repository's cards (open ones and those closed in the last 90 days) for a topic, so you can say \"related to card X\". Read-only. The result has `cards`: at most 10 of { id, title, state }, only cards that came from the same source as this one (a GitHub card sees GitHub cards), and nothing from another repository; never a summary or a description. An empty list or the verdict skipped means that nothing matched or the machine did not answer: continue.",
+      "Search the titles of this repository's tickets (open ones and those closed in the last 90 days) for a topic, so you can say \"related to ticket X\". Read-only. The result has `cards`: at most 10 of { id, title, state }, only tickets that came from the same source as this one (a GitHub ticket sees GitHub tickets), and nothing from another repository; never a summary or a description. An empty list or the verdict skipped means that nothing matched or the machine did not answer: continue.",
     input: { query: z.string().min(1).max(300) },
   },
   scenario_red: {
