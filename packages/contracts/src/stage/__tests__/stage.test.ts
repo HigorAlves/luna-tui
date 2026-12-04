@@ -543,6 +543,8 @@ describe("PR tasks", () => {
     expect(PACKS.reviewing.skills).toEqual(expect.arrayContaining(["inline-review", "review-contract", "caveman-review"]));
     expect(PACKS.addressing).toMatchObject({ agent: "code-fixer", helpers: [{ role: "reply-drafter", engine: "claude:haiku" }] });
     expect(PACKS.addressing.skills).toEqual(expect.arrayContaining(["receiving-code-review", "verification-before-completion"]));
+    // ci_watch's prompt holds every field of a CI finding: the review contract's severity table and question rule do not fit a CI fix.
+    expect(PACKS.ci_watch.skills).toEqual([]);
     for (const pack of AGENT_PACKS) {
       expect(Array.isArray(pack.helpers), pack.id).toBe(true);
       // A role with subagent helpers (on Claude, beside a Claude default) needs the Agent tool to

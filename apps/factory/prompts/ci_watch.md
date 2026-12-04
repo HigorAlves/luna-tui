@@ -46,7 +46,7 @@ The machine fetched the pull request, every check and the end of the failed log,
   - A test that the change does not touch can still fail because of the change. Examples: new files make a scan or a build slower; a shared module, config or export moved; a setup that the test uses changed.
   - Before you answer `flake`, check two things. Does the failing test read, import, scan or time anything that the change added or changed? Does the failure grow with the size of the change? If yes, the diff caused it: answer `fixable`.
   - Run history is not needed: you have none, and the machine re-runs the job to confirm.
-  - When the inputs have a `Re-runs` line, the failure is not intermittent. Do not answer `flake`: answer `fixable` with the cause, or `needs_debug`.
+  - When the inputs have a `Re-runs` line, the failure is not intermittent. Do not answer `flake`. Answer the verdict that the cause shows: `fixable`, `infra` or `needs_debug`.
 - `infra`: a problem outside the repository causes the failure.
 - `conflict_unresolvable`: the branch conflicts with its base. The machine handles a conflict that GitHub reports before it asks you. A conflict that you find in the log is one that the machine did not clear.
 - `needs_debug`: the cause needs investigation beyond the diff. A failure that you cannot connect to a cause is also `needs_debug`.

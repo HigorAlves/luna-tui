@@ -1577,7 +1577,8 @@ export const PACKS: Record<Exclude<PackId, DecisionPackId>, AgentPack> & Record<
     kind: "agent",
     agent: "ci-investigator",
     helpers: [],
-    skills: ["review-contract"],
+    // The prompt holds every field of a CI finding: the review contract's severity table and question rule do not fit a CI fix (NEW-4).
+    skills: [],
     access: access(READ_ONLY, {
       // Read-only gh only: the machine re-runs a flake itself, so `gh run rerun` is not on the list.
       commands: ["gh run view", "gh run list", "gh pr checks", "gh pr view", "git log", "git diff"],
