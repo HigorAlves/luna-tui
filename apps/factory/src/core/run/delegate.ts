@@ -44,17 +44,20 @@ export interface DelegateTool {
   input: { helper: z.ZodType<AgentRole>; message: z.ZodString };
 }
 
+/** The two input descriptions of `delegate`, on every runtime (eve's tool imports them). */
+export const DELEGATE_INPUT = { helper: "The helper's role", message: "Everything the helper needs: what to read and what to answer." } as const;
+
 export function delegateTool(helpers: Helper[], rolesDir: string): DelegateTool {
   const roles = helpers.map((h) => h.role) as [AgentRole, ...AgentRole[]];
   const list = helpers.map((h) => `- ${h.role} (${h.engine}): ${readRole(rolesDir, h.role).description}`);
   return {
     description: [
-      "Ask a helper for an independent answer. It runs on its own engine, reads /work but changes nothing, and never sees this conversation: put everything it needs in `message`.",
+      "Ask a helper for an independent answer. It runs on its own engine, reads /work and changes nothing. The helper does not see this conversation.",
       "Helpers:",
       ...list,
       "Returns { answer, findings? }, or an error when the helper could not answer: go on without it then. `partial` means it read only a part; `notCovered` says what it did not read.",
     ].join("\n"),
-    input: { helper: z.enum(roles).describe("The helper's role"), message: z.string().min(1).describe("Everything the helper needs: what to look at and what to answer") },
+    input: { helper: z.enum(roles).describe(DELEGATE_INPUT.helper), message: z.string().min(1).describe(DELEGATE_INPUT.message) },
   };
 }
 

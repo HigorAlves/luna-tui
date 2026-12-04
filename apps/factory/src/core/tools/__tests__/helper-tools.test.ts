@@ -372,6 +372,9 @@ describe("the pick handshake", () => {
     state(s.checks, 3, { state: "committed", attempt: 1 });
     const got = (await s.luna.call("slice_wait", { slice: 3, waitSeconds: 1 })) as { error?: string };
     expect(got.error).toContain("slice 3");
+    // No person is present: the message names the stage's own way out (RM-033, PQ-027).
+    expect(got.error).toContain("Do not reset the branch. Stop. Answer kind escalated, escalation other, and give this message as the reason.");
+    expect(got.error).not.toContain("person");
     expect(s.luna.state.ledger.slices[2]!.status).toBe("pending");
   });
 
@@ -520,7 +523,7 @@ describe("what a helper out changes in the other tools", () => {
     void delegateOk(s.checks);
     await s.luna.call("slice_delegate", { slice: 3 });
     state(s.checks, 3, { state: "running", attempt: 1 });
-    expect(await s.luna.call("scope_check", { diffSummary: "d", outOfMap: [] })).toEqual({ verdict: "wait", problems: ["slice 3 is with ui-designer; call slice_wait"] });
+    expect(await s.luna.call("scope_check", { diffSummary: "d", outOfMap: [] })).toEqual({ verdict: "wait", problems: ["the ui-designer holds slice 3; call slice_wait"] });
     expect(existsSync(join(s.checks, "scope-request.json"))).toBe(false);
   });
 

@@ -28,11 +28,8 @@ const HELPER: Partial<Record<AgentRole, HelperSpec>> = {
   // The path-triggered reviewers: the changed files and the code around them, nothing else.
   "migration-reviewer": { tools: ["Read", "Glob", "Grep"], maxTurns: 20 },
   "iac-reviewer": { tools: ["Read", "Glob", "Grep"], maxTurns: 20 },
-  "reply-drafter": {
-    tools: ["Read", "Glob", "Grep"],
-    skills: [`${PLUGIN_NAME}:receiving-code-review`],
-    maxTurns: 15,
-  },
+  // The role holds its own wording rules: no skill (SK-077).
+  "reply-drafter": { tools: ["Read", "Glob", "Grep"], maxTurns: 15 },
 };
 
 /** The helpers the SDK runs as subagents: the ones on a Claude engine. The rest are `delegate`'s. */

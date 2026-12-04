@@ -44,8 +44,9 @@ function guarded(narrow?: Narrowing, exec: Executor = runArgv, vision = VISION) 
   return {
     bash: defineTool({
       description: [
-        "Run one command from this stage's allow-list in the worktree and return its exit code, stdout and stderr.",
-        "This is not a shell: the command runs as one process. Quote an argument with spaces ('...' or \"...\"); there are no pipes, redirection, globs, variables, substitution, chaining or cd.",
+        "Run one command from the allow-list of this stage in the worktree. The result is the exit code, stdout and stderr.",
+        "The command runs as one process, not in a shell. Put quotes around an argument that has spaces.",
+        "Do not use pipes, redirection, globs, variables, substitution, chains or cd. git runs in /work already: write `git log`, not `git -C /work log`.",
       ].join("\n"),
       inputSchema: z.object({ command: z.string().describe("The command line, e.g. git log --oneline -20") }),
       approval: ({ toolInput }) => approve("exec", toolInput, narrow),

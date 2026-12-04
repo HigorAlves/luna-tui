@@ -199,3 +199,21 @@ describe("bridged tools", () => {
     expect(await setup({ checksDir: undefined }).luna.call("figma_get_screenshot", {})).toEqual({ skipped: true });
   });
 });
+
+describe("what the luna tools say of themselves", () => {
+  it("lists each result value with one action, and calls the ui-designer by its name, never a helper (PQ-038, RM-052)", () => {
+    expect(LUNA_TOOLS.scope_check.description).toContain("wait: call slice_wait for each slice that `problems` names, then call scope_check again.");
+    expect(LUNA_TOOLS.slice_wait.description).toContain("merge_conflict: do not build it; complete your other slices and answer.");
+    expect(LUNA_TOOLS.slice_wait.description).toContain("refused, failed or cancelled: the slice is yours again; build it.");
+    expect(LUNA_TOOLS.slice_set.description).toContain("Do not change a locked test: your prompt says what to answer.");
+    expect(LUNA_TOOLS.card_search.description).toContain("The result has `cards`");
+    for (const tool of ["slice_delegate", "slice_wait"] as const) expect(LUNA_TOOLS[tool].description).not.toMatch(/helper/);
+  });
+
+  it("describes decision_get by the keys the machine writes, and the step tool by its input only (PQ-026, RM-022)", () => {
+    expect(LUNA_TOOLS.decision_get.description).toContain("(answered, approved, rejected, sent_back)");
+    expect(LUNA_TOOLS.decision_get.description).toContain("{ decided: null }");
+    expect(LUNA_TOOLS.decision_get.description).not.toContain("driver");
+    expect(LUNA_TOOLS.step.description).not.toMatch(/gate|board/);
+  });
+});

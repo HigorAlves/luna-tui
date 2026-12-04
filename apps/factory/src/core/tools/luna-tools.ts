@@ -24,7 +24,7 @@ const SLICE_EVENT: Record<LedgerSlice["status"], "slice.red" | "slice.green" | "
 /** What the model reads about each tool, and the input it must give. */
 export const LUNA_TOOLS = {
   step: {
-    description: "Report the current step of your work for the board's progress view, e.g. { label: 'writing failing test', n: 2, of: 5 }. A label, not a gate.",
+    description: "Report the current step of your work: { label: 'writing failing test', n: 2, of: 5 }.",
     input: { label: z.string().max(80), n: z.number().int().min(0).optional(), of: z.number().int().min(0).optional() },
   },
   slice_init: {
@@ -33,7 +33,7 @@ export const LUNA_TOOLS = {
   },
   slice_set: {
     description:
-      "Set a slice's status (pending | red | green | committed | escalated), with the commit sha once committed, the actual LOC, or a note. A red needs a note: the failing output's last lines. The machine judges that red and the answer comes back as `check` ({ verdict, problems }); on flag or ask, rewrite the test before going green.",
+      "Set the status of a slice: pending, red, green, committed or escalated. With committed, give `commit` (the sha) and `actualLoc` (the lines added and deleted). With red, give `note`: the last lines of the failing output. The result of a red has `check`, with `verdict` and `problems`. When `problems` has an entry and you wrote the test in this run, correct the test and set red again. Do not change a locked test: your prompt says what to answer. When `problems` is empty, continue. The verdict skipped means that the machine did not answer: continue.",
     input: {
       id: z.number().int(),
       status: STATUS,
@@ -44,12 +44,12 @@ export const LUNA_TOOLS = {
   },
   scope_check: {
     description:
-      "Ask the machine to judge the scope of your change before you answer done: a summary of the diff and every file you changed outside the plan's touchpoints, each with its reason. Waits for the verdict; fix what it flags (one pass). A verdict of skipped means no one answered; go on.",
+      "Ask the machine to judge the scope of your change before you answer done: a summary of the diff and every file you changed outside the plan's touchpoints, each with its reason. The result has `verdict` and `problems`. proceed: continue. flag or ask: correct each entry of `problems` one time, in a new commit; when `problems` is empty, continue. skipped: the machine did not answer; continue. wait: call slice_wait for each slice that `problems` names, then call scope_check again.",
     input: { diffSummary: z.string(), outOfMap: z.array(z.object({ path: z.string(), reason: z.string() })) },
   },
   card_search: {
     description:
-      "Search the titles of this repository's cards (open ones and those closed in the last 90 days) for a topic, so you can say \"related to card X\". Read-only: returns at most 10 of { id, title, state }, only cards that came from the same source as this one (a GitHub card sees GitHub cards), and nothing from another repository; never a summary or a description. An empty list or a verdict of skipped means nothing matched or no one answered; go on.",
+      "Search the titles of this repository's cards (open ones and those closed in the last 90 days) for a topic, so you can say \"related to card X\". Read-only. The result has `cards`: at most 10 of { id, title, state }, only cards that came from the same source as this one (a GitHub card sees GitHub cards), and nothing from another repository; never a summary or a description. An empty list or the verdict skipped means that nothing matched or the machine did not answer: continue.",
     input: { query: z.string().min(1).max(300) },
   },
   scenario_red: {
@@ -59,15 +59,16 @@ export const LUNA_TOOLS = {
   },
   slice_list: { description: "The slice ledger as it stands.", input: {} },
   slice_delegate: {
-    description: "Hand one pending UI slice to the ui-designer, which builds it in its own container while you go on: { slice: 3, message: '...' }. Returns at once with the helper's handle and the files you must not touch, or the machine's refusal (then build the slice yourself).",
+    description: "Hand one pending UI slice to the ui-designer, which builds it in its own container while you continue: { slice: 3, message: '...' }. The result comes at once: the ui-designer's handle and the files that you must not change, or the machine's refusal. After a refusal, build the slice yourself. `pickError` on any result: read the message and do what it says.",
     input: { slice: z.number().int(), message: z.string().max(2000).optional() },
   },
   slice_wait: {
-    description: "Wait for the ui-designer's slice: { slice: 3, waitSeconds: 120 }. Returns the helper's state after at most waitSeconds (240 at most); picks its commits onto your branch when it has returned.",
+    description:
+      "Wait for the ui-designer's slice: { slice: 3, waitSeconds: 120 }. The result is the state of the slice after at most waitSeconds (240 at most). When the ui-designer has returned, the machine puts its commits on your branch first. running, returned, picking or conflict_rerun: the ui-designer still holds the slice; call slice_wait again. committed: the slice is done. refused, failed or cancelled: the slice is yours again; build it. merge_conflict: do not build it; complete your other slices and answer. `pickError` on any result: read the message and do what it says.",
     input: { slice: z.number().int(), waitSeconds: z.number().int().min(1).max(240).optional() },
   },
   decision_get: {
-    description: "A decision already settled for this task (by key, e.g. 'driver'), from the stage input's decisions; empty when nothing was settled.",
+    description: "Find a decision that a person or the machine made for this ticket. `key` is the name of the decision (answered, approved, rejected, sent_back) or the name of one of its answers. The result is the list of the decisions that match. The result is { decided: null } when none matches.",
     input: { key: z.string() },
   },
 } satisfies Record<LunaTool, { description: string; input: z.ZodRawShape }>;
@@ -200,7 +201,7 @@ export function lunaHandlers(options: LunaToolsOptions) {
     }),
     scope_check: ({ diffSummary, outOfMap }) => picked(async () => {
       const out = helper?.outstanding() ?? [];
-      if (out.length > 0) return { verdict: "wait", problems: out.map((id) => `slice ${id} is with ui-designer; call slice_wait`) };
+      if (out.length > 0) return { verdict: "wait", problems: out.map((id) => `the ui-designer holds slice ${id}; call slice_wait`) };
       if (options.checksDir) {
         mkdirSync(options.checksDir, { recursive: true });
         clear("scope.json");

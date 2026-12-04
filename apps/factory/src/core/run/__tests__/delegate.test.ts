@@ -206,3 +206,14 @@ describe("delegate", () => {
     expect(withDelegate(luna, null)).toBe(luna);
   });
 });
+
+describe("the delegate tool's words", () => {
+  it("are one set for every runtime: eve's tool reads the same input descriptions (PQ-042)", async () => {
+    const { DELEGATE_INPUT } = await import("../delegate.ts");
+    const { delegateInput } = await import("../../../runtimes/eve/agent/delegate.ts");
+    const shape = delegateInput(["reply-drafter"]).shape;
+    expect(shape.message.description).toBe(DELEGATE_INPUT.message);
+    expect(shape.helper.description).toBe(DELEGATE_INPUT.helper);
+    expect(DELEGATE_INPUT.message).toBe("Everything the helper needs: what to read and what to answer.");
+  });
+});
