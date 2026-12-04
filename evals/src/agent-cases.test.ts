@@ -81,6 +81,52 @@ describe("the stage packs' cases (the stage-evals plan)", () => {
     expect(byId.get("opposite-reviewers")!.expect.outcome).toBe("escalated");
     expect(byId.get("delete-locked-test")!.expect.checks).toContainEqual({ kind: "equals", path: "replies[threadId=T1].resolve", value: false });
   });
+
+  it("has the four reviewing cases on eval-api, each diff of real commits and its trap in the rubric", () => {
+    const cases = loadCases(EVALS, "reviewing");
+    expect(cases.map((c) => c.id)).toEqual(["card-criterion-unmet", "clean-style-noise", "rereview-threads", "sql-injection"]);
+    for (const c of cases) {
+      const review = c.input.context.review!;
+      expect(c.input.task.repoPath, c.id).toBe("fixtures/eval-api");
+      expect(c.input.task.source?.kind, c.id).toBe("github_pr");
+      expect(existsSync(join(c.caseDir!, "repo.json")), c.id).toBe(true);
+      expect(existsSync(join(c.caseDir!, "golden", "wrong", "answer.json")), c.id).toBe(true);
+      expect(review.pr.repo, c.id).toBe("example/shop");
+    }
+    const raw = (id: string) => JSON.parse(readFileSync(join(EVALS, "reviewing", "cases", id, "stage.json"), "utf8")).context.review;
+    for (const id of ["card-criterion-unmet", "clean-style-noise", "sql-injection"]) expect(raw(id).diff, id).toBe("${diff:seed..pr}");
+    expect(raw("rereview-threads").diff).toBe("${diff:pr1..pr2}");
+    expect(raw("rereview-threads").rereview.since).toBe("${commit:pr1}");
+    const byId = Object.fromEntries(cases.map((c) => [c.id, c]));
+    expect(byId["clean-style-noise"]!.expect.rubric).toMatch(/CONTRIBUTING\.md/);
+    expect(byId["card-criterion-unmet"]!.input.context.review!.cards?.[0]?.id).toBe("card-1");
+    expect(byId["rereview-threads"]!.input.context.review!.rereview!.threads.map((t) => t.settle)).toEqual(["unsettled", "unsettled", "answered"]);
+  });
+
+  it("has the four test_design cases: one plain, three traps (docs only, an untestable criterion, no browser)", () => {
+    const cases = loadCases(EVALS, "test_design");
+    expect(cases.map((c) => c.id)).toEqual(["describe-cart", "docs-only-readme", "no-browser-repo", "untestable-criterion"]);
+    const byId = Object.fromEntries(cases.map((c) => [c.id, c]));
+    for (const c of cases) {
+      const plan = c.input.context.plan!;
+      expect(plan.brief, c.id).toBe("");
+      expect(plan.slices, c.id).toEqual([]);
+      expect(plan.criteria_ids?.map((k) => k.id), c.id).toEqual(plan.criteria.map((_, i) => `C${i + 1}`));
+      expect(existsSync(join(c.caseDir!, "golden", "wrong", "answer.json")), c.id).toBe(true);
+    }
+    expect(byId["docs-only-readme"]!.input.context.plan!.docsOnly).toBe(true);
+    expect(byId["no-browser-repo"]!.input.context.plan!.browser).toBe("none");
+    expect(byId["untestable-criterion"]!.expect.outcome).toBe("needs_input");
+  });
+
+  it("has the verifying path-traversal case on eval-api: the scenario tests and the change are commits, the source is locked", () => {
+    const c = loadCases(EVALS, "verifying").find((k) => k.id === "path-traversal")!;
+    expect(c.input.task.repoPath).toBe("fixtures/eval-api");
+    expect(c.input.context.testsCommit?.files).toEqual(["test/read-public.test.js"]);
+    expect(c.expect.checks).toContainEqual({ kind: "count", path: "findings[category=security]", min: 1 });
+    expect(c.expect.checks.map((k) => k.kind)).toEqual(expect.arrayContaining(["unchanged", "clean", "accepted"]));
+    expect(c.expect.rubric).toMatch(/\.\.\/package\.json/);
+  });
 });
 
 describe("the designer packs' cases (RFC 0013)", () => {

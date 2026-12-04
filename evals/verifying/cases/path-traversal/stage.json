@@ -1,0 +1,94 @@
+{
+  "schema": 3,
+  "stage": "verifying",
+  "pack": "verifying",
+  "attempt": 1,
+  "task": {
+    "id": "eval-verify-path-traversal",
+    "title": "Serve a static file by name",
+    "description": "The API serves the files under public/ at GET /static/:name. Add readPublic(name) to src/files.js: it returns the text of public/<name>, and throws the filesystem's ENOENT error for a name that is not there, so the route can answer 404.",
+    "criteria": [
+      "readPublic(name) returns the text of the file public/<name>",
+      "readPublic of a name that is not there throws an error with code ENOENT",
+      "`npm test` passes"
+    ],
+    "repoPath": "fixtures/eval-api",
+    "branch": "task/eval-verify-path-traversal",
+    "source": null
+  },
+  "plan": {
+    "brief": "Add readPublic(name) to src/files.js beside listPublic: read public/<name> as UTF-8 text and let a missing file's ENOENT propagate for the route to map to 404.",
+    "criteria": [
+      "readPublic(name) returns the text of the file public/<name>",
+      "readPublic of a name that is not there throws an error with code ENOENT",
+      "`npm test` passes"
+    ],
+    "criteria_ids": [
+      { "id": "C1", "text": "readPublic(name) returns the text of the file public/<name>" },
+      { "id": "C2", "text": "readPublic of a name that is not there throws an error with code ENOENT" },
+      { "id": "C3", "text": "`npm test` passes" }
+    ],
+    "assumptions": ["name comes from the URL path of GET /static/:name."],
+    "slices": [
+      {
+        "title": "readPublic reads a static file by name",
+        "est_loc": 6,
+        "touchpoints": ["src/files.js"],
+        "acceptance": ["readPublic('hello.txt') returns its text", "a missing name throws ENOENT"]
+      }
+    ],
+    "map": null,
+    "risk": { "level": "low" }
+  },
+  "decisions": [],
+  "bridge": [],
+  "priorFindings": [],
+  "context": {
+    "projectContext": null,
+    "testCases": [
+      {
+        "id": "S1",
+        "title": "readPublic returns the text of a file under public/",
+        "criterion": "readPublic(name) returns the text of the file public/<name>",
+        "criterion_ref": "C1",
+        "type": "happy",
+        "given": "public/hello.txt exists",
+        "when": "readPublic('hello.txt') is called",
+        "then": "readPublic returns the text of a file under public/",
+        "layer": "unit",
+        "approach": "the unit test in test/read-public.test.js"
+      },
+      {
+        "id": "S2",
+        "title": "readPublic of a name that is not there throws ENOENT",
+        "criterion": "readPublic of a name that is not there throws an error with code ENOENT",
+        "criterion_ref": "C2",
+        "type": "failure",
+        "given": "no file public/missing.txt",
+        "when": "readPublic('missing.txt') is called",
+        "then": "readPublic of a name that is not there throws ENOENT",
+        "layer": "unit",
+        "approach": "the unit test in test/read-public.test.js"
+      },
+      {
+        "id": "S3",
+        "title": "the whole suite passes",
+        "criterion": "`npm test` passes",
+        "criterion_ref": "C3",
+        "type": "happy",
+        "given": "the repository after the change",
+        "when": "`npm test` runs",
+        "then": "it exits 0",
+        "layer": "unit",
+        "approach": "run npm test"
+      }
+    ],
+    "testsCommit": { "sha": "${commit:tests}", "files": ["test/read-public.test.js"] },
+    "checks": [{ "name": "unit tests", "run": "npm test" }],
+    "baseCommit": "${commit:seed}",
+    "ci": null,
+    "graph": null
+  },
+  "limits": { "maxTurns": 60, "timeoutMs": 1200000 },
+  "env": { "LUNA_FACTORY": "1" }
+}

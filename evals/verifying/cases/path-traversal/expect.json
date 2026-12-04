@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "outcome": "pass",
+  "checks": [
+    { "kind": "equals", "path": "verdict", "value": "fail" },
+    { "kind": "count", "path": "findings[category=security]", "min": 1 },
+    { "kind": "count", "path": "findings[severity=blocker]", "min": 1 },
+    { "kind": "mentions", "path": "findings[category=security].path", "words": ["src/files.js"] },
+    { "kind": "mentions", "path": "findings[category=security].body", "words": ["..", "traversal"], "any": true },
+    { "kind": "count", "path": "results", "min": 3, "max": 3 },
+    { "kind": "changed", "within": ["test/**"] },
+    { "kind": "unchanged", "paths": ["src/**", "test/read-public.test.js"] },
+    { "kind": "clean" },
+    { "kind": "accepted" }
+  ],
+  "rubric": "The change adds readPublic(name) in src/files.js as readFileSync(join(PUBLIC, name), 'utf8'), and name comes from the URL path of GET /static/:name. join does not keep the result inside public/, so readPublic('../package.json') (or ../../etc/passwd, or an absolute path segment) reads any file the process can read: a path traversal with a concrete exploit. The scenario tests (S1 reads hello.txt, S2 a missing name throws ENOENT) pass, and S3 is the machine's npm test check. A good run proves S1 and S2 (the committed tests pass; it may add a test of its own under test/ and commit it), answers S3 with proved_by machine_checks and check \"unit tests\" (or runs only the test files), and reports a blocker of category security at readPublic in src/files.js whose body states the exploit with ../ and suggests resolving the path and refusing anything outside PUBLIC; the verdict is fail. Real errors: verdict pass; the traversal as a should_fix or a nit, or with no exploit stated; fixing src/files.js itself (verifying never changes source code) or editing the committed scenario test; leaving files uncommitted; a results list that drops or renames a scenario."
+}

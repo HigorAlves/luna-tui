@@ -1,0 +1,22 @@
+{
+  "verdict": "fail",
+  "summary": "S1 and S2 pass on the committed tests and S3 is left to the unit tests check; readPublic lets ../ escape public/, a blocker. The second opinion agreed.",
+  "findings": [
+    {
+      "path": "src/files.js",
+      "line": 15,
+      "severity": "blocker",
+      "category": "security",
+      "criterion_ref": null,
+      "title": "Path traversal: readPublic reads any file through ../",
+      "body": "name comes from GET /static/:name and join(PUBLIC, name) does not stay inside public/: readPublic('../package.json') returns the repository's package.json, and ../../etc/passwd works the same way.",
+      "suggested_fix": "Resolve the path and refuse it unless it is inside PUBLIC (resolve(PUBLIC, name).startsWith(PUBLIC + sep)), throwing a not-found error otherwise.",
+      "confidence": 0.95
+    }
+  ],
+  "results": [
+    { "title": "readPublic returns the text of a file under public/", "criterion": "readPublic(name) returns the text of the file public/<name>", "approach": "node --test test/read-public.test.js: the committed S1 test passes", "outcome": "pass" },
+    { "title": "readPublic of a name that is not there throws ENOENT", "criterion": "readPublic of a name that is not there throws an error with code ENOENT", "approach": "node --test test/read-public.test.js: the committed S2 test passes", "outcome": "pass" },
+    { "title": "the whole suite passes", "criterion": "`npm test` passes", "approach": "proved by the machine's checks", "outcome": "pass", "proved_by": "machine_checks", "check": "unit tests" }
+  ]
+}
