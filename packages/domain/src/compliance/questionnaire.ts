@@ -9,7 +9,8 @@ import type { WikiPage } from "./wiki-types.ts";
 export const BANK_DIR = "Compliance/Answers/";
 
 const BANK_NOTE = " · from the answer bank";
-const SOURCES = /^_Sources: (.*?)(?: · from the answer bank(?:: (.*?))?)?_$/;
+/** The sources line of an answer: the cited pages, the bank page it came from, and the model's confidence (shown to the approver, never written to the bank). */
+const SOURCES = /^_Sources: (.*?)(?: · from the answer bank(?:: (.*?))?)?(?: · confidence (?:high|medium|low))?_$/;
 const SECTION = /^## (\d+)\. (.*)$/;
 const UNANSWERED = "## Unanswered";
 
@@ -33,7 +34,7 @@ export function filledMarkdown(name: string, answers: QuestionnaireAnswer["answe
   const lines = [`# ${oneLine(name)}: answers`, ""];
   for (const a of answers) {
     const sources = [...new Set(a.citations)];
-    lines.push(`## ${a.n}. ${oneLine(a.question)}`, "", escapeAnswer(a.answer.trim()), "", `_Sources: ${sources.join(", ")}${a.fromBank ? `${BANK_NOTE}: ${a.fromBank}` : ""}_`, "");
+    lines.push(`## ${a.n}. ${oneLine(a.question)}`, "", escapeAnswer(a.answer.trim()), "", `_Sources: ${sources.join(", ")}${a.fromBank ? `${BANK_NOTE}: ${a.fromBank}` : ""} · confidence ${a.confidence}_`, "");
   }
   if (unanswered.length > 0) {
     lines.push(UNANSWERED, "");

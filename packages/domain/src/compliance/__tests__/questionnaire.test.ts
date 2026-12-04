@@ -15,7 +15,7 @@ const filled = [
   "",
   "Yes, with AES-256.",
   "",
-  "_Sources: Compliance/Policies/Encryption.md_",
+  "_Sources: Compliance/Policies/Encryption.md · confidence high_",
   "",
   "## 2. Is **MFA** enforced for `admin` users?",
   "",
@@ -23,7 +23,7 @@ const filled = [
   "",
   "SSO with MFA is required.",
   "",
-  "_Sources: Compliance/Controls/Access.md · from the answer bank: Compliance/Answers/is-mfa-enforced-5d38d7.md_",
+  "_Sources: Compliance/Controls/Access.md · from the answer bank: Compliance/Answers/is-mfa-enforced-5d38d7.md · confidence medium_",
   "",
   "## Unanswered",
   "",
@@ -32,7 +32,7 @@ const filled = [
 ].join("\n");
 
 describe("filledMarkdown", () => {
-  it("renders a section per answer with its sources, marks a bank answer, and lists the unanswered", () => {
+  it("renders a section per answer with its sources and its confidence for the approver, marks a bank answer, and lists the unanswered", () => {
     expect(filledMarkdown("acme-vendor.csv", answers, unanswered)).toBe(filled);
   });
 
@@ -48,6 +48,13 @@ describe("filledMarkdown", () => {
 });
 
 describe("parseFilled", () => {
+  it("reads a sources line with or without the confidence: a draft from before it was shown still parses, and the confidence never reaches the sources", () => {
+    const old = filled.replace(" · confidence high_", "_").replace(" · confidence medium_", "_");
+    expect(parseFilled(old)).toEqual(parseFilled(filled));
+    expect(parseFilled(filled).flatMap((a) => a.sources).some((s) => s.includes("confidence"))).toBe(false);
+    expect(parseFilled(filled)[1]!.fromBank).toBe("Compliance/Answers/is-mfa-enforced-5d38d7.md");
+  });
+
   it("reads the sections back, skipping the unanswered", () => {
     expect(parseFilled(filled)).toEqual([
       { n: 1, question: "Do you encrypt data at rest?", answer: "Yes, with AES-256.", sources: ["Compliance/Policies/Encryption.md"], fromBank: null },

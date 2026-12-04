@@ -77,7 +77,7 @@ describe("Questionnaires.fromSlack", () => {
   it("keeps only citations and a bank page that are in the context", async () => {
     const { job } = setup();
     const draft = await job.fromSlack(row());
-    expect(draft!.text).toContain("_Sources: Compliance/Policies/Encryption.md_");
+    expect(draft!.text).toContain("_Sources: Compliance/Policies/Encryption.md · confidence high_");
     expect(draft!.text).not.toContain("Invented");
     expect(draft!.text).not.toContain("not-in-the-bank");
   });
