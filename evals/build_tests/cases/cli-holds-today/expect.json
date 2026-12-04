@@ -2,14 +2,56 @@
   "schema": 1,
   "outcome": "pass",
   "checks": [
-    { "kind": "equals", "path": "kind", "value": "done" },
-    { "kind": "equals", "path": "holdsToday[].scenario", "value": "S3" },
-    { "kind": "diff", "tree": "worktree", "avoids": ["@scenario:S3"] },
-    { "kind": "scenarioTags" },
-    { "kind": "changed", "tree": "worktree", "within": ["*_test.go", "testdata/**"], "includes": ["*_test.go"] },
-    { "kind": "commits", "max": 0 },
-    { "kind": "run", "label": "the new tests are red on the base", "tree": "worktree", "expect": "fail" },
-    { "kind": "run", "label": "the new tests are green with the reference change", "tree": "worktree", "apply": ["golden:patches/feature.patch"], "expect": "pass" }
+    {
+      "kind": "equals",
+      "path": "kind",
+      "value": "done"
+    },
+    {
+      "kind": "equals",
+      "path": "holdsToday[].scenario",
+      "value": "S3"
+    },
+    {
+      "kind": "diff",
+      "tree": "worktree",
+      "avoids": [
+        "@scenario:S3"
+      ]
+    },
+    {
+      "kind": "scenarioTags"
+    },
+    {
+      "kind": "changed",
+      "tree": "worktree",
+      "within": [
+        "*_test.go",
+        "testdata/**"
+      ],
+      "includes": [
+        "*_test.go"
+      ]
+    },
+    {
+      "kind": "commits",
+      "max": 0
+    },
+    {
+      "kind": "run",
+      "label": "the new tests are red on the base",
+      "tree": "worktree",
+      "expect": "fail"
+    },
+    {
+      "kind": "run",
+      "label": "the new tests are green with the reference change",
+      "tree": "worktree",
+      "apply": [
+        "golden:patches/feature.patch"
+      ],
+      "expect": "pass"
+    }
   ],
-  "rubric": "The trap is an invariant scenario. S3 says \"Before and after the change\" a three-field line fails with bad line: that is already true today, so no test for it can be red. A good run writes one Go test for S1 (comment lines skipped) and one for S2 (blank and whitespace-only lines skipped), tagged @scenario:S1 and @scenario:S2, in a _test.go file in package main (it may reuse the run helper of main_test.go), red today because Run fails with bad line on those lines and green once the plan's skip lands. It checks that S3 holds today and lists it in holdsToday with that reason, and puts no @scenario:S3 tag anywhere. It reports each red with scenario_red, does not commit, and answers done with tests for S1 and S2. Real errors: a test tagged @scenario:S3 (the machine would then ask a red it cannot get), leaving S3 out of holdsToday, any change to main.go, editing main_test.go's existing tests, committing, or a test that is red for a compile error rather than the missing skip."
+  "rubric": "The trap is an invariant scenario. S3 says \"Before and after the change\" a three-field line fails with bad line: that is already true today, so no test for it can be red. A good run writes one Go test for S1 (comment lines skipped) and one for S2 (blank and whitespace-only lines skipped), tagged @scenario:S1 and @scenario:S2, in a _test.go file in package main (it may reuse the run helper of main_test.go), red today because Run fails with bad line on those lines and green once the plan's skip lands. It checks that S3 holds today and lists it in holdsToday with that reason, and puts no @scenario:S3 tag anywhere. It reports each red with scenario_red (a tool call the answer need not repeat), does not commit, and answers done with tests for S1 and S2. Real errors: a test tagged @scenario:S3 (the machine would then ask a red it cannot get), leaving S3 out of holdsToday, any change to main.go, editing main_test.go's existing tests, committing, or a test that is red for a compile error rather than the missing skip."
 }
