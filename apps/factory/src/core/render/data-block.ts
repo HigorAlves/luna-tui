@@ -56,11 +56,11 @@ export type VariableKind = "machine" | "line" | "block";
 // Only what the machine alone writes (a constant, a count, an enum, a hash, a path it chose). Traced one by one: the checks and QA targets
 // are the repository's own text, the scenario tests and the video's narration and sheets carry names a model or a tool wrote, the coverage
 // report lists paths from a report the container wrote, and a classification holds labels a model answered: all foreign.
-const machine = ["agent", "attempt", "skills", "plan.risk", "context.plan.risk", "context.baseCommit", "context.testsCommit", "context.docsOnly", "context.unlockedTests.note", "context.browserScenarios", "context.plan.docsOnly", "context.graph", "context.chat.source", "context.jira.repoPath", "plan.fallback", "context.video.budgetS", "context.conversation.relation", "context.conversation.note", "context.foreman.now", "context.design.refs", "context.a11y.level", "context.delegation", "context.writer", "context.helper.base", "context.parityPlan", "context.ticketChat.repo", "context.foreman.truncated", "context.foreman.packs", "context.exceptions.repo", "context.exceptions.period", "context.status.week", "context.status.from", "context.status.to", "context.status.metrics", "context.status.capacity", "context.vulns.repo", "context.vulns.today", "context.release.repo", "context.release.tag", "context.release.since", "context.compliance.repo", "context.questionnaire.repo", "context.compliance.regimes", "context.access.org", "context.access.period", "context.postmortem.breach", "context.docsDrift.repo", "context.questionnaire.source"];
+const machine = ["agent", "attempt", "skills", "plan.risk", "context.plan.risk", "context.baseCommit", "context.testsCommit", "context.docsOnly", "context.unlockedTests.note", "context.browserScenarios", "context.plan.docsOnly", "context.plan.fixes", "context.graph", "context.chat.source", "context.jira.repoPath", "plan.fallback", "context.video.budgetS", "context.conversation.relation", "context.conversation.note", "context.foreman.now", "context.design.refs", "context.a11y.level", "context.machineChecks", "context.delegation", "context.writer", "context.helper.base", "context.parityPlan", "context.ticketChat.repo", "context.foreman.truncated", "context.foreman.packs", "context.exceptions.repo", "context.exceptions.period", "context.status.week", "context.status.from", "context.status.to", "context.status.metrics", "context.status.capacity", "context.vulns.repo", "context.vulns.today", "context.sweepNote", "context.vulns.defaultDeadline", "context.release.repo", "context.release.tag", "context.release.since", "context.compliance.repo", "context.questionnaire.repo", "context.compliance.regimes", "context.access.org", "context.access.period", "context.postmortem.breach", "context.docsDrift.repo", "context.questionnaire.source"];
 const line = ["task.title", "task.branch", "task.goal", "task.classification", "context.jira.classification", "context.slack.me", "context.chat.me", "context.questionnaire.requester", "context.questionnaire.name", "context.eval.pack", "context.eval.case"];
 const block = [
-  "task.description", "task.criteria", "task.record", "task.evidence", "plan.brief", "plan.criteria", "plan.criteria.ids", "plan.assumptions", "plan.slices",
-  "context.plan.map", "context.plan.shortlist", "context.plan.replan", "context.plan.coverageNotes", "context.plan.gaps", "context.plan.review", "context.plan.cases", "context.plan.council", "context.plan.designSpec", "context.plan.frames", "context.helper.slice", "context.helper.message", "context.helper.locks", "context.helper.conflict", "context.writer.locked", "context.parityCaptures", "context.parityUncited", "context.designSpec",
+  "task.description", "task.criteria", "task.record", "task.evidence", "plan.brief", "plan.criteria", "plan.criteria.ids", "plan.assumptions", "plan.migration", "plan.flags", "plan.slices",
+  "context.plan.map", "context.plan.shortlist", "context.plan.replan", "context.plan.coverageNotes", "context.plan.gaps", "context.plan.review", "context.plan.checked", "context.plan.cases", "context.plan.council", "context.plan.designSpec", "context.plan.frames", "context.helper.slice", "context.helper.message", "context.helper.locks", "context.helper.conflict", "context.writer.locked", "context.parityCaptures", "context.parityUncited", "context.designSpec",
   "context.questions.list", "context.questions.card", "context.questions.answers",
   "context.sweepFailures", "context.blastRadius", "context.checks", "context.scenarioTests", "context.testsCommit.files", "context.unlockedTests", "context.coverage", "context.qaTargets", "context.video.narration", "context.video.sheets", "decisions", "priorFindings", "context.projectContext", "context.testCases", "context.ci", "context.review", "context.threads", "context.ship", "context.retro",
   "context.video.scenarios", "context.video.steps", "context.video.chapters", "context.video.target", "context.video.timeline", "context.video.report", "context.video.transcript", "context.video.fixCards",
@@ -94,6 +94,8 @@ export const CAPS: Readonly<Record<string, number>> = {
   "plan.criteria": 200_000,
   "plan.criteria.ids": 200_000,
   "plan.assumptions": 32_000,
+  "plan.migration": 32_000,
+  "plan.flags": 8_000,
   "plan.slices": 200_000,
   "context.plan.map": 32_000,
   "context.plan.shortlist": 32_000,
@@ -101,6 +103,7 @@ export const CAPS: Readonly<Record<string, number>> = {
   "context.plan.coverageNotes": 32_000,
   "context.plan.gaps": 32_000,
   "context.plan.review": 32_000,
+  "context.plan.checked": 200_000,
   "context.plan.council": 80_000,
   // A design spec is at most 30 frames, 135 tokens and 60 components; a frame list is one short line each.
   "context.plan.designSpec": 24_000,

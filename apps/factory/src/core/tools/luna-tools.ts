@@ -24,7 +24,7 @@ const SLICE_EVENT: Record<LedgerSlice["status"], "slice.red" | "slice.green" | "
 /** What the model reads about each tool, and the input it must give. */
 export const LUNA_TOOLS = {
   step: {
-    description: "Report the current step of your work for the board's progress view, e.g. { label: 'writing failing test', n: 2, of: 5 }. A label, not a gate.",
+    description: "Report a short progress label for the board. `n` and `of` are optional: the number of this part and the total (for example label 2 of 5). The label is not a gate.",
     input: { label: z.string().max(80), n: z.number().int().min(0).optional(), of: z.number().int().min(0).optional() },
   },
   slice_init: {

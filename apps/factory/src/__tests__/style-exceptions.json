@@ -1006,7 +1006,7 @@
   "apps/factory/prompts/video_fix.md": {
     "terms": {
       "card": {
-        "count": 2,
+        "count": 1,
         "reason": "seed: the text before the rewrite"
       }
     },
@@ -1053,7 +1053,7 @@
       }
     },
     "longSentences": {
-      "count": 4,
+      "count": 3,
       "reason": "seed: the text before the rewrite"
     },
     "sections": {

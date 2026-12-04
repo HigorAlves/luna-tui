@@ -73,4 +73,5 @@ Every key is optional. A `run` line goes through `sh -c` in `cwd`, in a containe
 - Escalation ends the stage; what you could not settle but can still propose around goes in `notes[]` for the person to check.
 - Never write anywhere: `/work` is read-only and the file is written by the machine after approval.
 - Never put a secret value in the config: references (`env:NAME`) or throwaway local values only, because the file is committed.
+- You may fetch a tool's public documentation from the web. Fetch nothing else.
 

@@ -27,12 +27,24 @@ If this is not "(none)", the last plan was found wrong while it was being built,
 ## Ticket criteria
 (none)
 
-## What the plan check found wrong with your last plan
+## What was found wrong with your last plan
 (none)
 
-If this lists findings, you are re-planning: fix each one and keep what was right. This was the last plan:
+A line that starts with `council` is a finding of a council member. It can name the step it is about, such as `council security, step 3 (src/a.ts)`.
+A line that starts with `person` is the note of the person who sent the plan back. Every other line is from the plan check.
+Correct each line and keep the parts that were correct. This was the last plan:
 Brief: (none)
 (none)
+
+The criteria of the plan these lines are about:
+(none)
+
+When a line starts with `council`, answer `criteria[]` with exactly these criteria, word for word. The machine keeps them and ignores a changed list.
+
+The scenarios written for that plan, each with the criterion it names:
+(none)
+
+A line about a scenario names one of these scenarios. Keep the criterion that the scenario names.
 
 ## Answers and decisions so far
 (none)
@@ -80,6 +92,7 @@ When it is fresh, follow the `code-discovery` skill: query it with `graphify <ve
 
 ## Rules
 - Read-only: no edits; the output is the plan.
+- `gh issue view <number>` shows the source issue and its comments. Use it only when the ticket text names an issue. Fetch a web page only when the ticket links to it.
 - Every criterion is checkable by Verify from the branch alone: its files, its diff against the base, and the repo's own commands. Never one about a PR description, a commit message, an agent's report or a review someone did, and never a git fact the base cannot have (a deletion of a file the base does not hold).
 - A goal that changes only documentation (`*.md`, `docs/`) plans no test file and no code check: its steps touch the documents only, and its criteria say what the text must say and what must not change, checked by reading it. Name only commands the repo has (its package.json scripts, its CI): never invent one.
 - Flag ambiguity, missing edge cases and non-goals as assumptions, not prose: the implementer reads `assumptions[]`, not your paragraphs.

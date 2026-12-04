@@ -44,6 +44,7 @@ Fix the bug
 - `flake` re-runs the failed jobs, up to the repository's limit, and passes if one goes green. Still red after that, you are asked again with `reruns` in the CI section: a failure that survived re-runs is not intermittent, so answer `fixable` with the cause (or `needs_debug` with the proving line); a `flake` answer then asks a person and nothing goes back to implementing.
 - `infra`, `needs_debug` and `conflict_unresolvable` escalate to a person with your `reason` and `options`.
 - `green` passes.
+- After ship, the machine already judged the failure real and uses only your findings, not your verdict. An escalation still reaches a person.
 
 ## Rules
 - Uncertainty goes in `summary`, with `needs_debug`: nobody answers a question during the run.

@@ -50,7 +50,7 @@ describe("agent definitions", () => {
     }
     const reviewing = readFileSync(join(ROOT, "prompts", "reviewing.md"), "utf8");
     expect(reviewing).not.toContain("Agent tool");
-    expect(reviewing).toContain("on every review");
+    expect(reviewing).toContain("when there is new code");
     expect(defsFor("migration-reviewer")).toMatch(/CONCURRENTLY[\s\S]*GDPR Art\. 5\(1\)\(e\)/);
     expect(defsFor("iac-reviewer")).toMatch(/0\.0\.0\.0\/0[\s\S]*SOC2 CC6\.6/);
   });
