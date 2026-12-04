@@ -10,6 +10,7 @@ import type { RunEvent } from "@hardness/contracts";
 
 import type { RunContext } from "../../../core/run/runtime.ts";
 import { transcript } from "../../../core/events/transcript.ts";
+import { DECISION_DATA_NOTE } from "../../../core/render/decide.ts";
 import { type Decide, gatewayTransport } from "../gateway.ts";
 import { costOf, jevRuntime, jevTransport } from "../run.ts";
 import { type JevClient, typesafeTransport } from "../typesafe.ts";
@@ -83,7 +84,8 @@ describe("the Jev runtime", () => {
     const { ctx } = context();
     await jevRuntime(() => typesafeTransport(() => client)).run(ctx);
     const [request, options] = systemOne.mock.calls[0] as unknown as [Record<string, any>, { signal?: AbortSignal }];
-    expect(request.state).toEqual(issue);
+    // The data note rides in the state: the questions and the state are all Jev is told (PQ-002).
+    expect(request.state).toEqual({ note: DECISION_DATA_NOTE, ...issue });
     expect(request.model).toBe(resolveEngine("jev").modelId);
     expect(request.questions.ready).toEqual({ type: "noul", instructions: expect.stringMatching(/acceptance criteria/) });
     expect(Object.keys(request.questions)).toEqual(["kind", "type_of_work", "ready", "size", "who", "what", "impact", "time", "demand", "risk_prelim", "archive", "archive_reason"]);
@@ -93,7 +95,7 @@ describe("the Jev runtime", () => {
   it("falls back to the task's title and description when the input carries no issue", async () => {
     const { client, systemOne } = fake();
     await jevRuntime(() => typesafeTransport(() => client)).run(context({ input: input({}) }).ctx);
-    expect((systemOne.mock.calls[0] as unknown as [{ state: unknown }])[0].state).toEqual({ title: "From the task", description: "Task text" });
+    expect((systemOne.mock.calls[0] as unknown as [{ state: unknown }])[0].state).toEqual({ note: DECISION_DATA_NOTE, title: "From the task", description: "Task text" });
   });
 
   it("answers in the pack's schema, with the model, one turn, the duration, the tokens and their cost at the catalog's price", async () => {
@@ -169,7 +171,7 @@ describe("the Jev runtime", () => {
     expect(systemOne).not.toHaveBeenCalled();
     expect(run).toMatchObject({ ok: true, text: "dry-run" });
     const printed = JSON.parse(lines.join("\n").slice(lines.join("\n").indexOf("{")));
-    expect(printed).toMatchObject({ model: resolveEngine("jev").modelId, state: issue, questions: { ready: { type: "noul" } } });
+    expect(printed).toMatchObject({ model: resolveEngine("jev").modelId, state: { note: DECISION_DATA_NOTE, ...issue }, questions: { ready: { type: "noul" } } });
   });
 });
 
@@ -206,7 +208,7 @@ describe("the Jev runtime on the Vercel AI Gateway", () => {
     await jevRuntime(() => transport).run(context().ctx);
     const call = decide.mock.calls[0]![0];
     expect(call.model).toBe("typesafe-ai/jev");
-    expect(call.state).toEqual(issue);
+    expect(call.state).toEqual({ note: DECISION_DATA_NOTE, ...issue });
     expect(call.questions.ready).toEqual({ type: "boolean", instructions: expect.stringMatching(/acceptance criteria/) });
     expect(call.questions.who).toMatchObject({ type: "score", criteria: [expect.stringMatching(/^few: /), expect.anything(), expect.stringMatching(/^everyone: /)] });
     expect(call.questions.size).toMatchObject({ type: "choice", criteria: expect.objectContaining({ XS: expect.any(String), XL: expect.any(String) }) });
@@ -253,7 +255,7 @@ describe("the Jev runtime on the Vercel AI Gateway", () => {
     await jevRuntime(() => transport).run(ctx);
     expect(decide).not.toHaveBeenCalled();
     const printed = JSON.parse(lines.join("\n").slice(lines.join("\n").indexOf("{")));
-    expect(printed).toMatchObject({ model: "typesafe-ai/jev", state: issue, questions: { ready: { type: "boolean" } } });
+    expect(printed).toMatchObject({ model: "typesafe-ai/jev", state: { note: DECISION_DATA_NOTE, ...issue }, questions: { ready: { type: "boolean" } } });
   });
 });
 
